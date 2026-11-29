@@ -1,19 +1,16 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DashboardLayoutItem, DashboardRole, WidgetColSpan } from '../types';
 import { WIDGET_REGISTRY, isWidgetFeaturePermitted } from '../widgetRegistry';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { normalizeRoleCode } from '../../../utils/roleUtils';
 import DeferredWidgetMount from './DeferredWidgetMount';
-import { 
-  GripVerticalIcon, 
-  EyeIcon, 
-  EyeOffIcon, 
-  ArrowUpIcon, 
+import {
+  GripVerticalIcon,
+  ArrowUpIcon,
   ArrowDownIcon,
   Squares2X2Icon,
-  ArrowsUpDownIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
 } from '../../../components/ui/Icons';
 
 export interface DashboardGridEngineProps {
@@ -25,6 +22,40 @@ export interface DashboardGridEngineProps {
   widgetPropsMap?: Record<string, any>;
   isFeatureEnabled?: (featureKey?: string) => boolean;
   isSuperAdmin?: boolean;
+}
+
+const MASONRY_ROW_UNIT = 4;
+const MIN_GRID_COLS = 2;
+const MAX_GRID_COLS = 12;
+
+const GRID_COL_CLASS_MAP: Record<number, string> = {
+  2: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-2',
+  3: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-3',
+  4: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-4',
+  5: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-5',
+  6: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-6',
+  7: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-7',
+  8: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-8',
+  9: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-9',
+  10: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-10',
+  11: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-11',
+  12: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-12',
+};
+
+const WIDTH_CYCLE_STEPS = [3, 4, 6, 8, 9, 12];
+
+function resolveGridCols(item: DashboardLayoutItem, defaultSpan: WidgetColSpan = 2): number {
+  const raw =
+    typeof item.gridCols === 'number' && item.gridCols >= MIN_GRID_COLS
+      ? item.gridCols
+      : (item.colSpan || defaultSpan) * 3;
+  return Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, Math.round(raw)));
+}
+
+function getWidgetHeightBounds(minHeight?: number, maxHeight?: number) {
+  const minH = Math.max(140, minHeight ?? 160);
+  const maxH = Math.max(minH + 120, maxHeight ?? 960);
+  return { minH, maxH };
 }
 
 interface WidgetErrorBoundaryProps {
@@ -58,7 +89,7 @@ class WidgetErrorBoundary extends React.Component<WidgetErrorBoundaryProps, Widg
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-5 rounded-2xl theme-bg-surface shadow-xs h-full flex flex-col items-center justify-center text-center space-y-2 select-none">
+        <div className="p-5 rounded-2xl theme-bg-surface shadow-xs flex flex-col items-center justify-center text-center space-y-2 select-none">
           <div className="text-xs font-bold theme-text-primary">
             {this.props.widgetTitle}
           </div>
@@ -72,6 +103,80 @@ class WidgetErrorBoundary extends React.Component<WidgetErrorBoundaryProps, Widg
   }
 }
 
+interface MasonryGridItemProps {
+  id: string;
+  widgetId: string;
+  colClass: string;
+  isMultiCol: boolean;
+  draggable: boolean;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+  onDrop: (e: React.DragEvent) => void;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * Wraps each widget in a fine-grained CSS Grid masonry cell so short widgets
+ * hug their own content cleanly without vertical bottom voids or stretched neighbors.
+ */
+const MasonryGridItem: React.FC<MasonryGridItemProps> = ({
+  id,
+  widgetId,
+  colClass,
+  isMultiCol,
+  draggable,
+  onDragStart,
+  onDragOver,
+  onDragEnd,
+  onDrop,
+  className = '',
+  children,
+}) => {
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [rowSpan, setRowSpan] = useState<number>(0);
+
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el || !isMultiCol) {
+      setRowSpan(0);
+      return;
+    }
+
+    const updateSpan = () => {
+      const h = el.offsetHeight;
+      if (h > 0) {
+        const nextSpan = Math.max(1, Math.ceil(h / MASONRY_ROW_UNIT));
+        setRowSpan((prev) => (prev !== nextSpan ? nextSpan : prev));
+      }
+    };
+
+    updateSpan();
+    const observer = new ResizeObserver(updateSpan);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isMultiCol]);
+
+  return (
+    <div
+      id={id}
+      data-widget-id={widgetId}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragEnd={onDragEnd}
+      onDrop={onDrop}
+      style={isMultiCol && rowSpan > 0 ? { gridRowEnd: `span ${rowSpan}` } : undefined}
+      className={`${colClass} min-w-0 transition-[opacity,transform] duration-150 ${className}`}
+    >
+      <div ref={measureRef} className="w-full pb-4 @[640px]:pb-5">
+        {children}
+      </div>
+    </div>
+  );
+};
+
 export default function DashboardGridEngine({
   items,
   role,
@@ -84,119 +189,173 @@ export default function DashboardGridEngine({
 }: DashboardGridEngineProps) {
   const navigate = useNavigate();
   const gridRef = useRef<HTMLDivElement>(null);
+  const [isMultiCol, setIsMultiCol] = useState<boolean>(false);
   const [draggedWidgetId, setDraggedWidgetId] = useState<string | null>(null);
   const [dragOverWidgetId, setDragOverWidgetId] = useState<string | null>(null);
 
-  // Active border-drag resizing state
+  // Track grid container width to enable/disable masonry row-spanning at >= 640px
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const syncCols = () => {
+      setIsMultiCol(el.clientWidth >= 640);
+    };
+    syncCols();
+    const observer = new ResizeObserver(syncCols);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   type ResizeMode = 'HORIZONTAL' | 'VERTICAL' | 'BOTH';
 
   interface ResizingState {
     widgetId: string;
     mode: ResizeMode;
-    startX: number;
-    startY: number;
-    startSpan: WidgetColSpan;
-    previewSpan: WidgetColSpan;
-    minSpan: WidgetColSpan;
-    maxSpan: WidgetColSpan;
+    startCols: number;
+    previewCols: number;
+    minHeight: number;
+    maxHeight: number;
+    startWidth: number;
     startHeight: number;
     previewHeight: number | null;
+    aspectRatio: number;
   }
 
-  // Active drag resizing state (supports horizontal width, vertical height, or diagonal corner)
   const [resizing, setResizing] = useState<ResizingState | null>(null);
 
-  // Interactive drag resize initiator (Width, Height, or Diagonal)
+  /**
+   * Computes smooth 12-column width + clamped height cleanly for horizontal, vertical,
+   * and aspect-ratio-preserving diagonal resizing (hold Shift on corner for freeform).
+   */
+  const computeResizeDimensions = (
+    dx: number,
+    dy: number,
+    shiftKey: boolean,
+    mode: ResizeMode,
+    startCols: number,
+    startWidth: number,
+    startHeight: number,
+    minH: number,
+    maxH: number,
+    oneColWidth: number,
+    aspectRatio: number
+  ): { cols: number; height: number } => {
+    let nextCols = startCols;
+    let nextHeight = startHeight;
+
+    if (mode === 'BOTH' && !shiftKey) {
+      const diagLen = Math.hypot(startWidth, startHeight) || 1;
+      const ux = startWidth / diagLen;
+      const uy = startHeight / diagLen;
+      const projection = dx * ux + dy * uy;
+      const rawTargetHeight = Math.max(minH, Math.min(maxH, startHeight + projection * uy));
+      nextHeight = Math.round(rawTargetHeight / 10) * 10;
+
+      const proportionalWidth = nextHeight / Math.max(0.15, aspectRatio);
+      const estimatedCols = Math.round(proportionalWidth / Math.max(40, oneColWidth));
+      nextCols = Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, estimatedCols));
+      return { cols: nextCols, height: Math.max(minH, Math.min(maxH, nextHeight)) };
+    }
+
+    if (mode === 'HORIZONTAL' || mode === 'BOTH') {
+      const deltaCols = Math.round(dx / Math.max(40, oneColWidth));
+      nextCols = Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, startCols + deltaCols));
+    }
+
+    if (mode === 'VERTICAL' || mode === 'BOTH') {
+      const rawHeight = startHeight + dy;
+      nextHeight = Math.max(minH, Math.min(maxH, Math.round(rawHeight / 10) * 10));
+    }
+
+    return { cols: nextCols, height: nextHeight };
+  };
+
+  // Interactive pointer drag resize initiator (Width, Height, or Proportional Diagonal)
   const handleResizeStart = (
-    e: React.MouseEvent,
+    e: React.PointerEvent,
     widgetId: string,
     mode: ResizeMode,
-    currentSpan: WidgetColSpan,
+    currentCols: number,
     currentHeight: number | undefined,
-    minSpan: WidgetColSpan = 1,
-    maxSpan: WidgetColSpan = 4
+    widgetMinHeight?: number,
+    widgetMaxHeight?: number
   ) => {
     e.preventDefault();
     e.stopPropagation();
 
     const startX = e.clientX;
     const startY = e.clientY;
-    const startSpan = currentSpan;
+    const { minH, maxH } = getWidgetHeightBounds(widgetMinHeight, widgetMaxHeight);
 
-    // Detect actual rendered height if custom height is not already set
-    let initialHeight = currentHeight;
-    if (!initialHeight) {
-      const el = document.getElementById(`dashboard-widget-${widgetId}`);
-      initialHeight = el ? Math.round(el.getBoundingClientRect().height) : 380;
-    }
+    const bodyEl = document.getElementById(`dashboard-widget-body-${widgetId}`);
+    const cardEl = bodyEl || document.getElementById(`dashboard-widget-${widgetId}`);
+    const rect = cardEl ? cardEl.getBoundingClientRect() : null;
+    const gridWidth = gridRef.current?.clientWidth || 1200;
+    const oneColWidth = gridWidth / MAX_GRID_COLS;
+    const startWidth = rect?.width ? Math.max(140, Math.round(rect.width)) : oneColWidth * currentCols;
+    const measuredHeight = currentHeight || (rect?.height ? Math.round(rect.height) : 320);
+    const initialHeight = Math.max(minH, Math.min(maxH, measuredHeight));
+    const aspectRatio = initialHeight / Math.max(140, startWidth);
 
     setResizing({
       widgetId,
       mode,
-      startX,
-      startY,
-      startSpan,
-      previewSpan: startSpan,
-      minSpan,
-      maxSpan,
+      startCols: currentCols,
+      previewCols: currentCols,
+      minHeight: minH,
+      maxHeight: maxH,
+      startWidth,
       startHeight: initialHeight,
       previewHeight: initialHeight,
+      aspectRatio,
     });
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      let nextSpan = startSpan;
-      let nextHeight: number | null = initialHeight ?? null;
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const { cols, height } = computeResizeDimensions(
+        moveEvent.clientX - startX,
+        moveEvent.clientY - startY,
+        moveEvent.shiftKey,
+        mode,
+        currentCols,
+        startWidth,
+        initialHeight,
+        minH,
+        maxH,
+        gridRef.current?.clientWidth ? gridRef.current.clientWidth / MAX_GRID_COLS : oneColWidth,
+        aspectRatio
+      );
 
-      if (mode === 'HORIZONTAL' || mode === 'BOTH') {
-        if (gridRef.current) {
-          const gridWidth = gridRef.current.clientWidth || 1200;
-          const oneColWidth = gridWidth / 4;
-          const diffX = moveEvent.clientX - startX;
-          const deltaCols = Math.round(diffX / oneColWidth);
-          nextSpan = Math.max(minSpan, Math.min(maxSpan, startSpan + deltaCols)) as WidgetColSpan;
-        }
-      }
-
-      if (mode === 'VERTICAL' || mode === 'BOTH') {
-        const diffY = moveEvent.clientY - startY;
-        const rawHeight = (initialHeight || 380) + diffY;
-        // Clamp height between 220px and 850px, snapped to 10px increments
-        nextHeight = Math.max(220, Math.min(850, Math.round(rawHeight / 10) * 10));
-      }
-
-      setResizing((prev) => (prev ? { ...prev, previewSpan: nextSpan, previewHeight: nextHeight } : null));
+      setResizing((prev) => (prev ? { ...prev, previewCols: cols, previewHeight: height } : null));
     };
 
-    const handleMouseUp = (upEvent: MouseEvent) => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+    const handlePointerUp = (upEvent: PointerEvent) => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
 
-      let finalSpan = startSpan;
-      let finalHeight: number | undefined = currentHeight;
-
-      if (mode === 'HORIZONTAL' || mode === 'BOTH') {
-        if (gridRef.current) {
-          const gridWidth = gridRef.current.clientWidth || 1200;
-          const oneColWidth = gridWidth / 4;
-          const diffX = upEvent.clientX - startX;
-          const deltaCols = Math.round(diffX / oneColWidth);
-          finalSpan = Math.max(minSpan, Math.min(maxSpan, startSpan + deltaCols)) as WidgetColSpan;
-        }
-      }
-
-      if (mode === 'VERTICAL' || mode === 'BOTH') {
-        const diffY = upEvent.clientY - startY;
-        const rawHeight = (initialHeight || 380) + diffY;
-        finalHeight = Math.max(220, Math.min(850, Math.round(rawHeight / 10) * 10));
-      }
+      const { cols, height } = computeResizeDimensions(
+        upEvent.clientX - startX,
+        upEvent.clientY - startY,
+        upEvent.shiftKey,
+        mode,
+        currentCols,
+        startWidth,
+        initialHeight,
+        minH,
+        maxH,
+        gridRef.current?.clientWidth ? gridRef.current.clientWidth / MAX_GRID_COLS : oneColWidth,
+        aspectRatio
+      );
 
       onUpdateItems(
         items.map((item) => {
           if (item.widgetId !== widgetId) return item;
+          const nextCols = mode === 'HORIZONTAL' || mode === 'BOTH' ? cols : resolveGridCols(item);
+          const legacySpan = Math.max(1, Math.min(4, Math.round(nextCols / 3))) as WidgetColSpan;
           return {
             ...item,
-            colSpan: mode === 'HORIZONTAL' || mode === 'BOTH' ? finalSpan : item.colSpan,
-            height: mode === 'VERTICAL' || mode === 'BOTH' ? finalHeight : item.height,
+            gridCols: nextCols,
+            colSpan: legacySpan,
+            height: mode === 'VERTICAL' || mode === 'BOTH' ? height : item.height,
           };
         })
       );
@@ -204,8 +363,8 @@ export default function DashboardGridEngine({
       setResizing(null);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
   };
 
   // Drag and drop handlers by unique widgetId (immune to filtered display arrays)
@@ -247,7 +406,6 @@ export default function DashboardGridEngine({
     const [movedItem] = newItems.splice(fromIndex, 1);
     newItems.splice(toIndex, 0, movedItem);
 
-    // Re-assign sequential order ranks
     const reordered = newItems.map((item, idx) => ({
       ...item,
       order: idx + 1,
@@ -284,55 +442,20 @@ export default function DashboardGridEngine({
     onUpdateItems(reordered);
   };
 
-  // Toggle widget visibility
-  const handleToggleVisibility = (widgetId: string) => {
-    const updated = items.map((item) =>
-      item.widgetId === widgetId ? { ...item, isVisible: !item.isVisible } : item
-    );
-    onUpdateItems(updated);
-  };
-
-  // Cycle col-span: 1 -> 2 -> 3 -> 4 -> 1
-  const handleCycleColSpan = (widgetId: string, minSpan: WidgetColSpan = 1, maxSpan: WidgetColSpan = 4) => {
+  // Cycle width across 12-column increments: 25% -> 33% -> 50% -> 67% -> 75% -> 100%
+  const handleCycleWidth = (widgetId: string) => {
     const updated = items.map((item) => {
       if (item.widgetId !== widgetId) return item;
-      let nextSpan = (item.colSpan % 4) + 1;
-      if (nextSpan < minSpan) nextSpan = minSpan;
-      if (nextSpan > maxSpan) nextSpan = minSpan;
-      return { ...item, colSpan: nextSpan as WidgetColSpan };
+      const widgetDef = WIDGET_REGISTRY[widgetId];
+      const currentCols = resolveGridCols(item, widgetDef?.defaultColSpan);
+      const nextStep =
+        WIDTH_CYCLE_STEPS.find((step) => step > currentCols) ?? WIDTH_CYCLE_STEPS[0];
+      const legacySpan = Math.max(1, Math.min(4, Math.round(nextStep / 3))) as WidgetColSpan;
+      return { ...item, gridCols: nextStep, colSpan: legacySpan };
     });
     onUpdateItems(updated);
   };
 
-  // Height Presets: Auto (natural content height), Compact (280px), Medium (400px), Tall (560px)
-  const HEIGHT_PRESETS: Array<{ label: string; value?: number }> = [
-    { label: 'Auto', value: undefined },
-    { label: 'Compact', value: 280 },
-    { label: 'Medium', value: 400 },
-    { label: 'Tall', value: 560 },
-  ];
-
-  // Cycle height preset: Auto -> Compact -> Medium -> Tall -> Auto
-  const handleCycleHeight = (widgetId: string) => {
-    const updated = items.map((item) => {
-      if (item.widgetId !== widgetId) return item;
-      const currentH = item.height;
-      let nextIdx = 0;
-      if (currentH === undefined) {
-        nextIdx = 1; // Compact (280px)
-      } else if (currentH <= 320) {
-        nextIdx = 2; // Medium (400px)
-      } else if (currentH <= 460) {
-        nextIdx = 3; // Tall (560px)
-      } else {
-        nextIdx = 0; // Auto
-      }
-      return { ...item, height: HEIGHT_PRESETS[nextIdx].value };
-    });
-    onUpdateItems(updated);
-  };
-
-  // Update widget inner settings (e.g. metricOrder for kpi_metrics)
   const handleReorderWidgetMetrics = (widgetId: string, newOrder: string[]) => {
     const updated = items.map((item) => {
       if (item.widgetId !== widgetId) return item;
@@ -350,32 +473,17 @@ export default function DashboardGridEngine({
   const { isFeatureEnabled: contextIsFeatureEnabled } = useFeatureControl();
   const effectiveIsFeatureEnabled = isFeatureEnabledOverride || contextIsFeatureEnabled;
 
-  // Filter display items strictly via Feature & Module Control (`dashboard_widget_*` and parent module flags)
   const displayItems = items.filter((item) => {
     const def = WIDGET_REGISTRY[item.widgetId];
     if (!def) return false;
     if (!isWidgetFeaturePermitted(def, effectiveIsFeatureEnabled)) {
       return false;
     }
-    if (!isEditMode && item.isVisible === false) {
+    if (item.isVisible === false) {
       return false;
     }
     return true;
   });
-
-  const getColSpanClass = (span: WidgetColSpan = 1) => {
-    switch (span) {
-      case 4:
-        return 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-4';
-      case 3:
-        return 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-3';
-      case 2:
-        return 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-2';
-      case 1:
-      default:
-        return 'col-span-1';
-    }
-  };
 
   return (
     <div className={`space-y-6 w-full min-w-0 ${isEditMode ? 'pb-28 sm:pb-32' : ''}`}>
@@ -418,215 +526,208 @@ export default function DashboardGridEngine({
           )}
         </div>
       ) : (
-        /* Dynamic 4-Column Responsive Grid with container queries & dense auto-flow packing */
+        /* 12-Column Dense Masonry Grid (Zero row-stretching voids; free sizing across 2/12 to 12/12) */
         <div
           ref={gridRef}
-          className="@container grid grid-cols-1 @[640px]:grid-cols-2 @[1024px]:grid-cols-4 gap-4 @[640px]:gap-5 w-full min-w-0 items-stretch [grid-auto-flow:dense]"
+          style={isMultiCol ? { gridAutoRows: `${MASONRY_ROW_UNIT}px` } : undefined}
+          className="@container grid grid-cols-1 @[640px]:grid-cols-2 @[1024px]:grid-cols-12 gap-x-4 @[640px]:gap-x-5 gap-y-0 w-full min-w-0 items-start [grid-auto-flow:dense]"
         >
-        {displayItems.map((layoutItem, index) => {
-          const widgetDef = WIDGET_REGISTRY[layoutItem.widgetId];
-          if (!widgetDef) return null;
+          {displayItems.map((layoutItem, index) => {
+            const widgetDef = WIDGET_REGISTRY[layoutItem.widgetId];
+            if (!widgetDef) return null;
 
-          const WidgetComponent = widgetDef.component;
-          // Merge user-customized widget settings with runtime props
-          const widgetProps = {
-            ...(widgetPropsMap[layoutItem.widgetId] || {}),
-            ...(layoutItem.settings || {}),
-            isEditMode,
-            onReorderMetrics: (order: string[]) => handleReorderWidgetMetrics(layoutItem.widgetId, order),
-          };
-          const isHidden = layoutItem.isVisible === false;
-          const isDraggingThis = draggedWidgetId === layoutItem.widgetId;
-          const isDragOverThis = dragOverWidgetId === layoutItem.widgetId;
-          const isResizingThis = resizing?.widgetId === layoutItem.widgetId;
-          const currentSpan = isResizingThis
-            ? resizing.previewSpan
-            : layoutItem.colSpan || widgetDef.defaultColSpan;
-          const effectiveHeight = isResizingThis && resizing.mode !== 'HORIZONTAL'
-            ? resizing.previewHeight || undefined
-            : layoutItem.height;
+            const WidgetComponent = widgetDef.component;
+            const widgetProps = {
+              ...(widgetPropsMap[layoutItem.widgetId] || {}),
+              ...(layoutItem.settings || {}),
+              isEditMode,
+              onReorderMetrics: (order: string[]) =>
+                handleReorderWidgetMetrics(layoutItem.widgetId, order),
+            };
 
-          return (
-            <div
-              key={`${layoutItem.widgetId}-${layoutItem.settings?.displayMode || 'def'}`}
-              id={`dashboard-widget-${layoutItem.widgetId}`}
-              data-widget-id={layoutItem.widgetId}
-              draggable={isEditMode && !isResizingThis}
-              onDragStart={(e) => handleDragStart(e, layoutItem.widgetId)}
-              onDragOver={(e) => handleDragOver(e, layoutItem.widgetId)}
-              onDragEnd={handleDragEnd}
-              onDrop={(e) => handleDrop(e, layoutItem.widgetId)}
-              style={effectiveHeight ? { height: `${effectiveHeight}px` } : undefined}
-              className={`${getColSpanClass(currentSpan)} min-w-0 h-full flex flex-col transition-all duration-150 relative group/card ${
-                isDraggingThis ? 'opacity-40 scale-[0.98]' : 'opacity-100'
-              } ${isDragOverThis ? 'bg-[var(--accent-main)]/10 rounded-3xl' : ''} ${
-                isResizingThis ? 'shadow-xl z-30' : ''
-              }`}
-            >
-              {/* Right Border Interactive Drag Handle (Drag to resize 1 to 4 cols) */}
-              {isEditMode && (
-                <div
-                  onMouseDown={(e) =>
-                    handleResizeStart(
-                      e,
-                      layoutItem.widgetId,
-                      'HORIZONTAL',
-                      currentSpan,
-                      layoutItem.height,
-                      widgetDef.minColSpan || 1,
-                      widgetDef.maxColSpan || 4
-                    )
-                  }
-                  className="absolute -right-2 top-0 w-4 h-full cursor-col-resize z-30 flex items-center justify-center group/resize select-none"
-                  title="Click and drag border horizontally to resize columns (1 to 4)"
-                >
-                  <div className="w-1.5 h-10 rounded-full theme-bg-surface shadow-md group-hover/resize:theme-bg-accent group-hover/resize:h-14 transition-all" />
-                </div>
-              )}
+            const isDraggingThis = draggedWidgetId === layoutItem.widgetId;
+            const isDragOverThis = dragOverWidgetId === layoutItem.widgetId;
+            const isResizingThis = resizing?.widgetId === layoutItem.widgetId;
 
-              {/* Bottom Border Interactive Drag Handle (Drag to resize height up/down) */}
-              {isEditMode && (
-                <div
-                  onMouseDown={(e) =>
-                    handleResizeStart(
-                      e,
-                      layoutItem.widgetId,
-                      'VERTICAL',
-                      currentSpan,
-                      layoutItem.height,
-                      widgetDef.minColSpan || 1,
-                      widgetDef.maxColSpan || 4
-                    )
-                  }
-                  className="absolute left-0 -bottom-2 w-full h-4 cursor-row-resize z-30 flex items-center justify-center group/resize-bottom select-none"
-                  title="Click and drag bottom border vertically to resize height"
-                >
-                  <div className="h-1.5 w-16 rounded-full theme-bg-surface shadow-md group-hover/resize-bottom:theme-bg-accent group-hover/resize-bottom:w-24 transition-all" />
-                </div>
-              )}
+            const currentCols = isResizingThis
+              ? resizing.previewCols
+              : resolveGridCols(layoutItem, widgetDef.defaultColSpan);
+            const widthPct = Math.round((currentCols / MAX_GRID_COLS) * 100);
+            const colClass = GRID_COL_CLASS_MAP[currentCols] || GRID_COL_CLASS_MAP[6];
 
-              {/* Bottom-Right Corner Diagonal Drag Handle (Drag to resize width and height simultaneously) */}
-              {isEditMode && (
-                <div
-                  onMouseDown={(e) =>
-                    handleResizeStart(
-                      e,
-                      layoutItem.widgetId,
-                      'BOTH',
-                      currentSpan,
-                      layoutItem.height,
-                      widgetDef.minColSpan || 1,
-                      widgetDef.maxColSpan || 4
-                    )
-                  }
-                  className="absolute -right-2.5 -bottom-2.5 w-6 h-6 cursor-se-resize z-40 flex items-center justify-center group/resize-corner select-none"
-                  title="Click and drag corner diagonally to resize width and height simultaneously"
-                >
-                  <div className="w-3 h-3 rounded-full theme-bg-surface shadow-md border-2 border-[var(--accent-main)]/70 group-hover/resize-corner:scale-125 group-hover/resize-corner:theme-bg-accent transition-all" />
-                </div>
-              )}
+            const { minH, maxH } = getWidgetHeightBounds(widgetDef.minHeight, widgetDef.maxHeight);
+            const rawEffectiveHeight =
+              isResizingThis && resizing.mode !== 'HORIZONTAL'
+                ? resizing.previewHeight || undefined
+                : layoutItem.height;
+            const effectiveHeight =
+              rawEffectiveHeight !== undefined
+                ? Math.max(minH, Math.min(maxH, rawEffectiveHeight))
+                : undefined;
 
-              {/* Edit Mode Customization Overlay & Action Bar */}
-              {isEditMode && (
-                <div className="mb-2 p-2 rounded-xl theme-bg-surface shadow-xs flex items-center justify-between gap-2 z-10 select-none animate-fade-in border-0">
-                  {/* Left: Drag Handle & Widget Title */}
-                  <div className="flex items-center gap-2 min-w-0 cursor-grab active:cursor-grabbing">
-                    <GripVerticalIcon className="w-4 h-4 theme-text-secondary shrink-0" />
-                    <span className="text-xs font-bold theme-text-primary truncate">
-                      {widgetDef.title}
-                    </span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded theme-bg-sub theme-text-secondary shrink-0">
-                      {currentSpan}/4 Cols • {effectiveHeight ? `${effectiveHeight}px` : 'Auto H'}
-                    </span>
-                  </div>
+            return (
+              <MasonryGridItem
+                key={`${layoutItem.widgetId}-${layoutItem.settings?.displayMode || 'def'}`}
+                id={`dashboard-widget-${layoutItem.widgetId}`}
+                widgetId={layoutItem.widgetId}
+                colClass={colClass}
+                isMultiCol={isMultiCol}
+                draggable={isEditMode && !isResizingThis}
+                onDragStart={(e) => handleDragStart(e, layoutItem.widgetId)}
+                onDragOver={(e) => handleDragOver(e, layoutItem.widgetId)}
+                onDragEnd={handleDragEnd}
+                onDrop={(e) => handleDrop(e, layoutItem.widgetId)}
+                className={`${isDraggingThis ? 'opacity-40 scale-[0.98]' : 'opacity-100'} ${
+                  isDragOverThis ? 'bg-[var(--accent-main)]/10 rounded-3xl' : ''
+                } ${isResizingThis ? 'z-30' : ''}`}
+              >
+                {/* Relative @container Widget Shell holding Floating Zero-Offset Edit Bar & True-Border Resize Handles */}
+                <div className="@container relative w-full group/card">
+                  {/* Floating Zero-Height Responsive Edit Mode Overlay Bar */}
+                  {isEditMode && (
+                    <div className="absolute top-2 inset-x-2 px-2.5 py-1.5 rounded-2xl theme-bg-surface/95 backdrop-blur-md shadow-md flex flex-wrap @[320px]:flex-nowrap items-center justify-between gap-1.5 z-30 select-none animate-fade-in border-0">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1 cursor-grab active:cursor-grabbing">
+                        <GripVerticalIcon className="w-3.5 h-3.5 theme-text-secondary shrink-0" />
+                        <span className="text-[11px] font-bold theme-text-primary truncate">
+                          {widgetDef.title}
+                        </span>
+                        <span className="hidden @[260px]:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded theme-bg-sub theme-text-secondary shrink-0 whitespace-nowrap">
+                          {widthPct}% • {effectiveHeight ? `${effectiveHeight}px` : 'Auto H'}
+                        </span>
+                      </div>
 
-                  {/* Right: Controls (Resize, Move, Visibility) */}
-                  <div className="flex items-center gap-1 shrink-0">
-                    {/* Width Switcher */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCycleColSpan(
+                      <div className="flex items-center gap-1 shrink-0 ms-auto">
+                        <button
+                          type="button"
+                          onClick={() => handleCycleWidth(layoutItem.widgetId)}
+                          className="px-1.5 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0 whitespace-nowrap"
+                          title="Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border"
+                        >
+                          <Squares2X2Icon className="w-3 h-3 theme-accent shrink-0" />
+                          <span>{widthPct}%</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => handleMoveStep(layoutItem.widgetId, 'UP')}
+                          className="p-1 rounded-lg theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary disabled:opacity-40 cursor-pointer border-0"
+                          title="Move Up"
+                        >
+                          <ArrowUpIcon className="w-3 h-3" />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={index === displayItems.length - 1}
+                          onClick={() => handleMoveStep(layoutItem.widgetId, 'DOWN')}
+                          className="p-1 rounded-lg theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary disabled:opacity-40 cursor-pointer border-0"
+                          title="Move Down"
+                        >
+                          <ArrowDownIcon className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {/* Right Border Interactive Drag Handle (Smooth 2/12 to 12/12 width resize) */}
+                  {isEditMode && (
+                    <div
+                      onPointerDown={(e) =>
+                        handleResizeStart(
+                          e,
                           layoutItem.widgetId,
-                          widgetDef.minColSpan || 1,
-                          widgetDef.maxColSpan || 4
+                          'HORIZONTAL',
+                          currentCols,
+                          effectiveHeight,
+                          minH,
+                          maxH
                         )
                       }
-                      className="px-2 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0"
-                      title="Toggle Width (1-Col, 2-Col, 3-Col, Full Width)"
+                      className="absolute -right-2 top-0 w-4 h-full cursor-col-resize z-30 flex items-center justify-center group/resize select-none touch-none"
+                      title="Drag horizontally to resize width smoothly"
                     >
-                      <Squares2X2Icon className="w-3 h-3 theme-accent" />
-                      <span>{currentSpan === 4 ? 'Full' : `${currentSpan}-Col`}</span>
-                    </button>
+                      <div className="w-1.5 h-10 rounded-full theme-bg-surface shadow-md group-hover/resize:theme-bg-accent group-hover/resize:h-14 transition-all" />
+                    </div>
+                  )}
 
-                    {/* Height Switcher */}
-                    <button
-                      type="button"
-                      onClick={() => handleCycleHeight(layoutItem.widgetId)}
-                      className="px-2 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0"
-                      title="Toggle Height Preset (Auto, Compact 280px, Medium 400px, Tall 560px)"
+                  {/* Bottom Border Interactive Drag Handle (Drag up/down cleanly within min..max bounds) */}
+                  {isEditMode && (
+                    <div
+                      onPointerDown={(e) =>
+                        handleResizeStart(
+                          e,
+                          layoutItem.widgetId,
+                          'VERTICAL',
+                          currentCols,
+                          effectiveHeight,
+                          minH,
+                          maxH
+                        )
+                      }
+                      className="absolute left-0 -bottom-2 w-full h-4 cursor-row-resize z-30 flex items-center justify-center group/resize-bottom select-none touch-none"
+                      title={`Drag vertically to resize height (min ${minH}px)`}
                     >
-                      <ArrowsUpDownIcon className="w-3 h-3 theme-accent" />
-                      <span>{effectiveHeight ? (effectiveHeight <= 320 ? 'Compact' : effectiveHeight <= 460 ? 'Medium' : 'Tall') : 'Auto H'}</span>
-                    </button>
+                      <div className="h-1.5 w-16 rounded-full theme-bg-surface shadow-md group-hover/resize-bottom:theme-bg-accent group-hover/resize-bottom:w-24 transition-all" />
+                    </div>
+                  )}
 
-                    {/* Step Up / Down */}
-                    <button
-                      type="button"
-                      disabled={index === 0}
-                      onClick={() => handleMoveStep(layoutItem.widgetId, 'UP')}
-                      className="p-1 rounded-lg theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary disabled:opacity-40 cursor-pointer border-0"
-                      title="Move Up"
+                  {/* Bottom-Right Corner Proportional Diagonal Handle (Locks aspect ratio; hold Shift for freeform) */}
+                  {isEditMode && (
+                    <div
+                      onPointerDown={(e) =>
+                        handleResizeStart(
+                          e,
+                          layoutItem.widgetId,
+                          'BOTH',
+                          currentCols,
+                          effectiveHeight,
+                          minH,
+                          maxH
+                        )
+                      }
+                      className="absolute -right-2.5 -bottom-2.5 w-6 h-6 cursor-se-resize z-40 flex items-center justify-center group/resize-corner select-none touch-none"
+                      title="Drag corner diagonally to resize proportionally (hold Shift for freeform)"
                     >
-                      <ArrowUpIcon className="w-3 h-3" />
-                    </button>
+                      <div className="w-3 h-3 rounded-full theme-bg-surface shadow-md border-2 border-[var(--accent-main)]/70 group-hover/resize-corner:scale-125 group-hover/resize-corner:theme-bg-accent transition-all" />
+                    </div>
+                  )}
 
-                    <button
-                      type="button"
-                      disabled={index === displayItems.length - 1}
-                      onClick={() => handleMoveStep(layoutItem.widgetId, 'DOWN')}
-                      className="p-1 rounded-lg theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary disabled:opacity-40 cursor-pointer border-0"
-                      title="Move Down"
-                    >
-                      <ArrowDownIcon className="w-3 h-3" />
-                    </button>
+                  {/* Live Dimension & Ratio Floating Indicator while actively dragging */}
+                  {isResizingThis && (
+                    <div className="pointer-events-none absolute bottom-3 right-3 z-40 px-2.5 py-1 rounded-xl theme-bg-accent theme-accent-text text-[11px] font-mono font-bold shadow-lg">
+                      {widthPct}% ({currentCols}/12) • {effectiveHeight ?? resizing.startHeight}px
+                      {resizing.mode === 'BOTH' ? ` • ${resizing.aspectRatio.toFixed(2)}:1` : ''}
+                    </div>
+                  )}
 
-                    {/* Visibility Toggle */}
-                    <button
-                      type="button"
-                      onClick={() => handleToggleVisibility(layoutItem.widgetId)}
-                      className={`p-1 rounded-lg transition-all cursor-pointer border-0 ${
-                        isHidden
-                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                          : 'theme-bg-sub theme-text-secondary hover:theme-text-primary'
-                      }`}
-                      title={isHidden ? 'Show Widget' : 'Hide Widget'}
-                    >
-                      {isHidden ? <EyeOffIcon className="w-3.5 h-3.5" /> : <EyeIcon className="w-3.5 h-3.5" />}
-                    </button>
+                  {/* Widget Body (Hugs natural content in Auto H to eliminate bottom void; scrolls cleanly when compact) */}
+                  <div
+                    id={`dashboard-widget-body-${layoutItem.widgetId}`}
+                    style={
+                      effectiveHeight !== undefined
+                        ? { height: `${effectiveHeight}px`, minHeight: `${minH}px` }
+                        : undefined
+                    }
+                    className={`w-full min-w-0 ${
+                      effectiveHeight !== undefined
+                        ? 'overflow-y-auto overflow-x-hidden rounded-3xl [&>*]:!h-auto [&>*]:min-h-full'
+                        : '[&>*]:!h-auto'
+                    }`}
+                  >
+                    <WidgetErrorBoundary widgetTitle={widgetDef.title}>
+                      <DeferredWidgetMount
+                        isImmediate={index < 3 || isEditMode}
+                        title={widgetDef.title}
+                      >
+                        <WidgetComponent {...widgetProps} />
+                      </DeferredWidgetMount>
+                    </WidgetErrorBoundary>
                   </div>
                 </div>
-              )}
-
-              {/* Widget Body (Dimmed if hidden in edit mode, full height stretch, scrollable when height is constrained) */}
-              <div
-                className={`h-full flex-1 flex flex-col justify-start min-h-0 ${
-                  effectiveHeight ? 'overflow-y-auto' : ''
-                } ${isHidden && isEditMode ? 'opacity-40 filter grayscale-[50%]' : ''}`}
-              >
-                <WidgetErrorBoundary widgetTitle={widgetDef.title}>
-                  <DeferredWidgetMount
-                    isImmediate={index < 3 || isEditMode}
-                    title={widgetDef.title}
-                  >
-                    <WidgetComponent {...widgetProps} />
-                  </DeferredWidgetMount>
-                </WidgetErrorBoundary>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              </MasonryGridItem>
+            );
+          })}
+        </div>
       )}
     </div>
   );

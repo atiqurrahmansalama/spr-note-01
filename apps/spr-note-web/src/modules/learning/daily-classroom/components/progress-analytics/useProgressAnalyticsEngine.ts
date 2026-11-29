@@ -236,15 +236,15 @@ export function useProgressAnalyticsEngine(
     const kpis: ProgressKPI[] = [
       {
         id: "total_pages",
-        label: "Total Pages Covered",
+        label: "Total Pages",
         value: `${totalPages} Pages`,
-        subValue: `Avg ${averagePagesPerReport}p per session · ${avgPagesPerDay}p daily`,
+        subValue: `${avgPagesPerDay}p daily`,
         sparkline: padSparkline(sparklinePages, totalPages),
         trend: calculateDelta(sparklinePages),
       },
       {
         id: "total_mistakes",
-        label: "Mistakes (Errors)",
+        label: "Mistakes",
         value: totalMistakes,
         subValue: `Across ${totalReports} sessions`,
         sparkline: padSparkline(sparklineMistakes, totalMistakes),
@@ -252,7 +252,7 @@ export function useProgressAnalyticsEngine(
       },
       {
         id: "total_stucks",
-        label: "Stucks (Hesitations)",
+        label: "Stucks",
         value: totalStucks,
         subValue: `Total pauses noted`,
         sparkline: padSparkline(sparklineStucks, totalStucks),
@@ -262,7 +262,7 @@ export function useProgressAnalyticsEngine(
         id: "active_students",
         label: "Students Recited",
         value: studentCount,
-        subValue: `Covering ${trendPoints.length} day timeline`,
+        subValue: `${trendPoints.length} ${trendPoints.length === 1 ? "day" : "days"} timeline`,
         sparkline: padSparkline(sparklineStudents, studentCount),
         trend: calculateDelta(sparklineStudents),
       },

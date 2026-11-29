@@ -26,7 +26,7 @@ export default function RecitationTrendsChartWidget({
   reports: propReports,
   defaultMetric = 'combined',
   title = 'Daily Recitation Progress & Trends',
-  subtitle = '7-Day chronological recitation performance, volume & accuracy',
+  subtitle = '',
   className = '',
 }: RecitationTrendsChartWidgetProps) {
   const navigate = useNavigate();

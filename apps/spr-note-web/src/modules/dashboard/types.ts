@@ -166,6 +166,8 @@ export interface WidgetDefinition {
   defaultColSpan: WidgetColSpan;
   minColSpan?: WidgetColSpan;
   maxColSpan?: WidgetColSpan;
+  minHeight?: number;
+  maxHeight?: number;
   widgetFeatureKey: string;
   requiredFeatureKey?: string | string[];
   component: React.ComponentType<any>;
@@ -175,6 +177,8 @@ export interface DashboardLayoutItem {
   widgetId: string;
   order: number;
   colSpan: WidgetColSpan;
+  /** Optional fine-grained 12-column desktop span (2..12) for smooth non-locked resizing */
+  gridCols?: number;
   height?: number;
   rowSpan?: number;
   isVisible: boolean;

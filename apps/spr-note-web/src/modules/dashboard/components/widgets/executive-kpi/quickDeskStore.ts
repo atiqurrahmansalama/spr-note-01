@@ -1,4 +1,4 @@
-import type { PinnedPageItem, RecentPageItem } from './quickDeskTypes';
+import type { PinnedPageItem, QuickDeskLimits, RecentPageItem } from './quickDeskTypes';
 
 export const QUICK_DESK_UPDATE_EVENT = 'spr_quick_desk_updated';
 
@@ -22,6 +22,17 @@ function getRecentsStorageKey(tenantId?: string, userId?: string): string {
   const safeUser = userId && userId !== 'null' && userId !== 'undefined' ? String(userId) : 'default';
   return `spr_quick_desk_recents_${safeTenant}_${safeUser}`;
 }
+
+function getLimitsStorageKey(tenantId?: string, userId?: string): string {
+  const safeTenant = tenantId && tenantId !== 'ALL' && tenantId !== 'null' && tenantId !== 'undefined' ? String(tenantId) : 'default';
+  const safeUser = userId && userId !== 'null' && userId !== 'undefined' ? String(userId) : 'default';
+  return `spr_quick_desk_limits_${safeTenant}_${safeUser}`;
+}
+
+const DEFAULT_DISPLAY_LIMITS: QuickDeskLimits = {
+  maxPinned: 0,
+  maxRecents: 0,
+};
 
 // Zero hardcoded defaults: Users start with an empty clean desk and dynamically pin pages they have permission for.
 const DEFAULT_PINNED_PAGES: PinnedPageItem[] = [];
@@ -135,12 +146,45 @@ export const quickDeskStore = {
         ...item,
         visitedAt: Date.now(),
       };
-      // Keep up to 10 most recent items
-      const updated = [newEntry, ...filtered].slice(0, 10);
+      // Keep up to 20 most recent items
+      const updated = [newEntry, ...filtered].slice(0, 20);
       localStorage.setItem(getRecentsStorageKey(tenantId, userId), JSON.stringify(updated));
       broadcastDeskUpdate();
     } catch (e) {
       console.warn('Failed to record visited page:', e);
+    }
+  },
+
+  getDisplayLimits(tenantId?: string, userId?: string): QuickDeskLimits {
+    if (typeof window === 'undefined') return DEFAULT_DISPLAY_LIMITS;
+    try {
+      const raw = localStorage.getItem(getLimitsStorageKey(tenantId, userId));
+      if (!raw) return DEFAULT_DISPLAY_LIMITS;
+      const parsed = JSON.parse(raw);
+      return {
+        maxPinned: Math.max(0, Math.min(30, Number(parsed?.maxPinned) || 0)),
+        maxRecents: Math.max(0, Math.min(20, Number(parsed?.maxRecents) || 0)),
+      };
+    } catch {
+      return DEFAULT_DISPLAY_LIMITS;
+    }
+  },
+
+  setDisplayLimits(
+    tenantId: string | undefined,
+    limits: QuickDeskLimits,
+    userId?: string
+  ): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const normalized: QuickDeskLimits = {
+        maxPinned: Math.max(0, Math.min(30, Number(limits.maxPinned) || 0)),
+        maxRecents: Math.max(0, Math.min(20, Number(limits.maxRecents) || 0)),
+      };
+      localStorage.setItem(getLimitsStorageKey(tenantId, userId), JSON.stringify(normalized));
+      broadcastDeskUpdate();
+    } catch (e) {
+      console.warn('Failed to save quick desk limits:', e);
     }
   },
 

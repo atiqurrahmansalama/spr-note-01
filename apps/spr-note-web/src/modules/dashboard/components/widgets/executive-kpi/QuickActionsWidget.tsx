@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../../../../i18n';
 import { useQuickCommandDesk } from './useQuickCommandDesk';
 import IconButton from '../../../../../components/ui/IconButton';
+import Modal from '../../../../../components/ui/Modal';
+import CustomButton from '../../../../../components/ui/CustomButton';
+import CustomInput from '../../../../../components/ui/CustomInput';
 import {
   SparklesIcon,
   BookOpenIcon,
@@ -18,6 +21,9 @@ import {
   BookmarkIcon,
   TrashIcon,
   DotsVerticalIcon,
+  EditIcon,
+  CheckIcon,
+  AdjustmentsHorizontalIcon,
 } from '../../../../../components/ui/Icons';
 
 export interface QuickActionsWidgetProps {
@@ -86,15 +92,22 @@ export default function QuickActionsWidget({
   const {
     pinnedPages,
     recentPages,
+    displayLimits,
     addPin,
     removePin,
     isPinned,
     clearRecents,
     removeRecent,
+    updateDisplayLimits,
   } = useQuickCommandDesk();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isEditingItems, setIsEditingItems] = useState(false);
+  const [isLimitsModalOpen, setIsLimitsModalOpen] = useState(false);
+  const [draftMaxPinned, setDraftMaxPinned] = useState<string>(String(displayLimits.maxPinned));
+  const [draftMaxRecents, setDraftMaxRecents] = useState<string>(String(displayLimits.maxRecents));
   const menuRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -108,13 +121,55 @@ export default function QuickActionsWidget({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [isMenuOpen]);
 
-  // Exclude pinned pages from the Recently Visited Pages list
+  // Clicking anywhere outside the Quick Command Desk card exits inline edit mode
+  useEffect(() => {
+    if (!isEditingItems || isLimitsModalOpen) return;
+    const handleOutsideCardClick = (e: PointerEvent) => {
+      if (cardRef.current && !cardRef.current.contains(e.target as Node)) {
+        setIsEditingItems(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsideCardClick);
+    return () => document.removeEventListener('pointerdown', handleOutsideCardClick);
+  }, [isEditingItems, isLimitsModalOpen]);
+
+  const openLimitsModal = () => {
+    setDraftMaxPinned(String(displayLimits.maxPinned));
+    setDraftMaxRecents(String(displayLimits.maxRecents));
+    setIsMenuOpen(false);
+    setIsLimitsModalOpen(true);
+  };
+
+  const handleSaveLimits = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const parsedPinned = Math.max(0, Math.min(30, Number.parseInt(draftMaxPinned, 10) || 0));
+    const parsedRecents = Math.max(0, Math.min(20, Number.parseInt(draftMaxRecents, 10) || 0));
+    updateDisplayLimits({ maxPinned: parsedPinned, maxRecents: parsedRecents });
+    setIsLimitsModalOpen(false);
+  };
+
+  // Exclude pinned pages from the Recently Visited Pages list, then apply user-configured display caps
   const unpinnedRecentPages = useMemo(() => {
     return recentPages.filter((r) => !isPinned(r.path));
   }, [recentPages, isPinned]);
 
+  const visiblePinnedPages = useMemo(() => {
+    if (displayLimits.maxPinned > 0) {
+      return pinnedPages.slice(0, displayLimits.maxPinned);
+    }
+    return pinnedPages;
+  }, [pinnedPages, displayLimits.maxPinned]);
+
+  const visibleRecentPages = useMemo(() => {
+    if (displayLimits.maxRecents > 0) {
+      return unpinnedRecentPages.slice(0, displayLimits.maxRecents);
+    }
+    return unpinnedRecentPages;
+  }, [unpinnedRecentPages, displayLimits.maxRecents]);
+
   return (
     <div
+      ref={cardRef}
       className={`@container p-4 @[480px]:p-5 rounded-3xl theme-bg-surface shadow-xs hover:shadow-md h-full flex flex-col justify-start space-y-4 select-none min-w-0 border-0 ${className}`}
     >
       {/* 1. Header Toolbar */}
@@ -127,9 +182,6 @@ export default function QuickActionsWidget({
             <h3 className="text-sm font-bold theme-text-primary truncate">
               {title || t('quickCommandDesk', 'Quick Command Desk')}
             </h3>
-            <p className="hidden @[640px]:block text-[11px] theme-text-secondary mt-0.5 truncate">
-              {t('quickCommandDeskSub', 'Instant pinned bookmarks & recently visited pages')}
-            </p>
           </div>
         </div>
 
@@ -139,14 +191,44 @@ export default function QuickActionsWidget({
             icon={DotsVerticalIcon}
             variant="ghost"
             size="sm"
-            active={isMenuOpen}
+            active={isMenuOpen || isEditingItems}
             title="Quick Command Desk Options"
             ariaLabel="Quick Command Desk Options"
             onClick={() => setIsMenuOpen((prev) => !prev)}
           />
 
           {isMenuOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-48 p-1.5 rounded-2xl theme-bg-surface border-0 ring-0 shadow-xl z-30 animate-fade-in">
+            <div className="absolute right-0 top-full mt-1.5 w-48 p-1.5 rounded-2xl theme-bg-surface border-0 ring-0 shadow-xl z-30 animate-fade-in space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingItems((prev) => !prev);
+                  setIsMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold theme-text-primary hover:theme-bg-app hover:theme-accent cursor-pointer transition-all border-0 select-none text-left"
+              >
+                {isEditingItems ? (
+                  <>
+                    <CheckIcon className="w-3.5 h-3.5 theme-accent" />
+                    <span>{t('doneEditing', 'Done Editing')}</span>
+                  </>
+                ) : (
+                  <>
+                    <EditIcon className="w-3.5 h-3.5 theme-accent" />
+                    <span>{t('edit', 'Edit')}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={openLimitsModal}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold theme-text-primary hover:theme-bg-app hover:theme-accent cursor-pointer transition-all border-0 select-none text-left"
+              >
+                <AdjustmentsHorizontalIcon className="w-3.5 h-3.5 theme-accent" />
+                <span>{t('displayLimits', 'Display Limits')}</span>
+              </button>
+
               <button
                 type="button"
                 disabled={recentPages.length === 0}
@@ -177,7 +259,7 @@ export default function QuickActionsWidget({
           </span>
         </div>
 
-        {pinnedPages.length === 0 ? (
+        {visiblePinnedPages.length === 0 ? (
           <div className="py-4 text-center text-xs theme-text-secondary theme-bg-app rounded-2xl p-3 shadow-2xs space-y-1">
             <p className="font-semibold theme-text-primary">No Pinned Pages Yet</p>
             <p className="text-[11px] max-w-sm mx-auto">
@@ -186,7 +268,7 @@ export default function QuickActionsWidget({
           </div>
         ) : (
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-4 gap-2">
-            {pinnedPages.map((pin) => {
+            {visiblePinnedPages.map((pin) => {
               const style = ACTION_COLOR_STYLES[pin.color || 'accent'] || ACTION_COLOR_STYLES.accent;
               const ItemIcon = getShortcutIcon(pin.path);
 
@@ -213,14 +295,18 @@ export default function QuickActionsWidget({
                     </div>
                   </div>
 
-                  {/* Unpin Action (Reused Project IconButton) */}
+                  {/* Unpin Action (Always visible in Edit mode, hover-revealed otherwise) */}
                   <IconButton
                     icon={CloseIcon}
                     variant="ghost"
                     size="xs"
                     title="Unpin page"
                     ariaLabel="Unpin page"
-                    className="opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0"
+                    className={`${
+                      isEditingItems
+                        ? 'opacity-100 theme-bg-surface text-rose-500 shadow-2xs'
+                        : 'opacity-0 group-hover:opacity-100'
+                    } hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0`}
                     onClick={(e) => {
                       e.stopPropagation();
                       removePin(pin.id);
@@ -242,7 +328,7 @@ export default function QuickActionsWidget({
           </span>
         </div>
 
-        {unpinnedRecentPages.length === 0 ? (
+        {visibleRecentPages.length === 0 ? (
           <div className="py-4 text-center text-xs theme-text-secondary theme-bg-app rounded-2xl p-3 shadow-2xs space-y-1">
             <p className="font-semibold theme-text-primary">No Recent Pages Tracked Yet</p>
             <p className="text-[11px] max-w-sm mx-auto">
@@ -251,7 +337,7 @@ export default function QuickActionsWidget({
           </div>
         ) : (
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-4 gap-2">
-            {unpinnedRecentPages.map((recent) => {
+            {visibleRecentPages.map((recent) => {
               const ItemIcon = getShortcutIcon(recent.path);
 
               return (
@@ -278,7 +364,7 @@ export default function QuickActionsWidget({
                     </div>
                   </div>
 
-                  {/* Actions: Pin & Remove (Reused Project IconButton) */}
+                  {/* Actions: Save/Pin & Close (Always visible in Edit mode, hover-revealed otherwise) */}
                   <div className="flex items-center gap-0.5 shrink-0">
                     <IconButton
                       icon={PinIcon}
@@ -286,7 +372,11 @@ export default function QuickActionsWidget({
                       size="xs"
                       title="Pin to desk"
                       ariaLabel="Pin to desk"
-                      className="opacity-0 group-hover:opacity-100 hover:theme-accent hover:theme-bg-surface transition-all shrink-0"
+                      className={`${
+                        isEditingItems
+                          ? 'opacity-100 theme-bg-surface theme-accent shadow-2xs'
+                          : 'opacity-0 group-hover:opacity-100'
+                      } hover:theme-accent hover:theme-bg-surface transition-all shrink-0`}
                       onClick={(e) => {
                         e.stopPropagation();
                         addPin({
@@ -304,7 +394,11 @@ export default function QuickActionsWidget({
                       size="xs"
                       title="Remove from recents"
                       ariaLabel="Remove from recents"
-                      className="opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0"
+                      className={`${
+                        isEditingItems
+                          ? 'opacity-100 theme-bg-surface text-rose-500 shadow-2xs'
+                          : 'opacity-0 group-hover:opacity-100'
+                      } hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0`}
                       onClick={(e) => {
                         e.stopPropagation();
                         removeRecent(recent.path);
@@ -317,6 +411,124 @@ export default function QuickActionsWidget({
           </div>
         )}
       </div>
+
+      {/* Configure Display Limits Modal */}
+      <Modal
+        isOpen={isLimitsModalOpen}
+        onClose={() => setIsLimitsModalOpen(false)}
+        size="md"
+        icon={AdjustmentsHorizontalIcon}
+        title={t('displayLimitsTitle', 'Quick Command Desk Display Limits')}
+        subtitle={t('displayLimitsSub', 'Choose how many Pinned Shortcuts and Recently Visited Pages appear on this widget.')}
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <CustomButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsLimitsModalOpen(false)}
+            >
+              {t('cancel', 'Cancel')}
+            </CustomButton>
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => handleSaveLimits()}
+            >
+              {t('saveChanges', 'Save Limits')}
+            </CustomButton>
+          </div>
+        }
+      >
+        <form onSubmit={handleSaveLimits} className="space-y-5 @container">
+          {/* Pinned Shortcuts Count */}
+          <div className="p-4 rounded-2xl theme-bg-app space-y-3 border-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PinIcon className="w-4 h-4 theme-accent" />
+                <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                  {t('pinnedShortcuts', 'Pinned Shortcuts')}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono theme-text-secondary">
+                {Number(draftMaxPinned) > 0 ? `${draftMaxPinned} items` : 'Show All'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[0, 3, 4, 6, 8, 12].map((preset) => {
+                const isSelected = Number(draftMaxPinned) === preset;
+                return (
+                  <button
+                    key={`pin-preset-${preset}`}
+                    type="button"
+                    onClick={() => setDraftMaxPinned(String(preset))}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border-0 transition-all ${
+                      isSelected
+                        ? 'theme-bg-accent theme-accent-text shadow-xs'
+                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
+                    }`}
+                  >
+                    {preset === 0 ? 'All' : preset}
+                  </button>
+                );
+              })}
+            </div>
+
+            <CustomInput
+              type="number"
+              variant="card"
+              label={t('customLimitLabel', 'Custom limit (0 = show all)')}
+              value={draftMaxPinned}
+              onChange={(val: string) => setDraftMaxPinned(val)}
+            />
+          </div>
+
+          {/* Recently Visited Pages Count */}
+          <div className="p-4 rounded-2xl theme-bg-app space-y-3 border-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ClockIcon className="w-4 h-4 theme-accent" />
+                <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                  {t('recentPages', 'Recently Visited Pages')}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono theme-text-secondary">
+                {Number(draftMaxRecents) > 0 ? `${draftMaxRecents} items` : 'Show All'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[0, 3, 4, 6, 8, 12].map((preset) => {
+                const isSelected = Number(draftMaxRecents) === preset;
+                return (
+                  <button
+                    key={`recent-preset-${preset}`}
+                    type="button"
+                    onClick={() => setDraftMaxRecents(String(preset))}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border-0 transition-all ${
+                      isSelected
+                        ? 'theme-bg-accent theme-accent-text shadow-xs'
+                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
+                    }`}
+                  >
+                    {preset === 0 ? 'All' : preset}
+                  </button>
+                );
+              })}
+            </div>
+
+            <CustomInput
+              type="number"
+              variant="card"
+              label={t('customLimitLabel', 'Custom limit (0 = show all)')}
+              value={draftMaxRecents}
+              onChange={(val: string) => setDraftMaxRecents(val)}
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

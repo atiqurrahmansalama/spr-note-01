@@ -163,10 +163,6 @@ export default function DashboardHeader({
         <h1 className="text-xl @[640px]:text-2xl font-bold tracking-tight theme-text-primary truncate">
           {t(greetingKey, defaultGreeting, { name: userName || 'Administrator' })}
         </h1>
-
-        <p className="text-xs @[640px]:text-sm theme-text-secondary leading-relaxed max-w-2xl">
-          {t('welcomeSubtitle', 'Here is what is happening across your institutional workspace today.')}
-        </p>
       </div>
 
       {/* Controls: Date Badge, Role Switcher & (on >= 640px) 3-Dot Menu */}

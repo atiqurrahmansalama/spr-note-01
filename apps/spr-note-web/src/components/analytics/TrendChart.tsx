@@ -125,7 +125,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   return (
     <div
       ref={chartContainerRef}
-      className={`@container theme-bg-surface border-0 rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3 select-none relative w-full min-w-0 overflow-hidden ${className}`}
+      className={`@container theme-bg-surface border-0 rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3 select-none relative w-full min-w-0 overflow-x-hidden ${className}`}
     >
       {/* 1. Header Toolbar: Left Title + Right Unified Controls */}
       <div className="flex flex-col @[680px]:flex-row @[680px]:items-center justify-between gap-2.5 border-b theme-border pb-2 sm:pb-2.5 w-full min-w-0">

@@ -53,10 +53,6 @@ export default function AgendaScheduleWidget({
             <h3 className="text-xs @sm:text-sm font-bold theme-text-primary leading-tight truncate">
               {title}
             </h3>
-            {/* Subtitle hidden on very narrow containers (< 480px) for seamless 1-column scalability */}
-            <p className="hidden xl:block text-[10px] @sm:text-[11px] theme-text-secondary mt-0.5 truncate">
-              Day-by-day operational agenda, events & timeline schedule
-            </p>
           </div>
         </div>
 

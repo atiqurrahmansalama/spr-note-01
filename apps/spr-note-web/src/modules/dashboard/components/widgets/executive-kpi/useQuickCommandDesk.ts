@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTenant } from '../../../../../context/TenantContext';
 import { useAuth } from '../../../../../context/AuthContext';
 import { quickDeskStore, QUICK_DESK_UPDATE_EVENT } from './quickDeskStore';
-import type { PinnedPageItem, RecentPageItem } from './quickDeskTypes';
+import type { PinnedPageItem, QuickDeskLimits, RecentPageItem } from './quickDeskTypes';
 
 export function useQuickCommandDesk() {
   const { activeTenantId } = useTenant();
@@ -17,9 +17,14 @@ export function useQuickCommandDesk() {
     quickDeskStore.getRecentPages(activeTenantId, userId)
   );
 
+  const [displayLimits, setDisplayLimitsState] = useState<QuickDeskLimits>(() =>
+    quickDeskStore.getDisplayLimits(activeTenantId, userId)
+  );
+
   const refreshDesk = useCallback(() => {
     setPinnedPages(quickDeskStore.getPinnedPages(activeTenantId, userId));
     setRecentPages(quickDeskStore.getRecentPages(activeTenantId, userId));
+    setDisplayLimitsState(quickDeskStore.getDisplayLimits(activeTenantId, userId));
   }, [activeTenantId, userId]);
 
   useEffect(() => {
@@ -66,14 +71,23 @@ export function useQuickCommandDesk() {
     [activeTenantId, userId]
   );
 
+  const updateDisplayLimits = useCallback(
+    (limits: QuickDeskLimits) => {
+      quickDeskStore.setDisplayLimits(activeTenantId, limits, userId);
+    },
+    [activeTenantId, userId]
+  );
+
   return {
     pinnedPages,
     recentPages,
+    displayLimits,
     addPin,
     removePin,
     isPinned,
     clearRecents,
     removeRecent,
+    updateDisplayLimits,
     refreshDesk,
   };
 }

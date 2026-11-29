@@ -80,7 +80,7 @@ export default function WorkingHoursWidget({
 
   return (
     <div
-      className={`p-3.5 @sm:p-5 rounded-3xl theme-bg-surface shadow-xs h-auto @[640px]:h-full flex flex-col justify-start space-y-2.5 @sm:space-y-3 select-none min-w-0 border-0 @container ${className}`}
+      className={`p-3.5 @sm:p-5 rounded-3xl theme-bg-surface shadow-xs h-auto flex flex-col justify-start space-y-2.5 @sm:space-y-3 select-none min-w-0 border-0 @container ${className}`}
     >
       {/* Top Header Row: Clean and minimal without All, Events, Shifts, Search, Grid, Timeline switches */}
       <div className="flex items-center justify-between gap-2 pb-1 shrink-0">
@@ -92,10 +92,6 @@ export default function WorkingHoursWidget({
             <h3 className="text-xs @sm:text-sm font-bold theme-text-primary leading-tight truncate">
               {title}
             </h3>
-            {/* Subtitle hidden from mid screen down (< 820px) */}
-            <p className="hidden xl:block text-[10px] @sm:text-[11px] theme-text-secondary mt-0.5 truncate">
-              Operational work shifts, active roster coverage & weekly schedules
-            </p>
           </div>
         </div>
 
@@ -127,8 +123,8 @@ export default function WorkingHoursWidget({
         </div>
       </div>
 
-      {/* Main Calendar Engine: Responsive height without empty bottom void on small screens */}
-      <div className="min-h-0 @[640px]:min-h-[420px] flex-1 flex flex-col justify-start">
+      {/* Main Calendar Engine: Natural content height with zero bottom blank void */}
+      <div className="min-h-0 flex flex-col justify-start">
         <Suspense fallback={<CalendarWidgetSkeleton />}>
           <MasterTimeCalendar
             events={events}
