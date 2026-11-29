@@ -63,6 +63,13 @@ export const MODULE_CATEGORIES: ModuleCategoryDef[] = [
     widgetIds: ['working_hours', 'academic_events', 'agenda_schedule'],
   },
   {
+    id: 'TASKS_DUTIES',
+    title: 'Tasks & Duties',
+    moduleName: 'Tasks & Duties',
+    icon: ChecklistIcon,
+    widgetIds: ['my_tasks', 'official_duties'],
+  },
+  {
     id: 'STUDENT_ADMISSION',
     title: 'Student Admission Pipeline',
     moduleName: 'Student Admission',

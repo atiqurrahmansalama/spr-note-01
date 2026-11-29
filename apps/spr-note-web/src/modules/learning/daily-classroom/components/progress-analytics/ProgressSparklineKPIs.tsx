@@ -34,8 +34,8 @@ export const ProgressSparklineKPIs: React.FC<ProgressSparklineKPIsProps> = ({
   const effectiveCols = cols || (metricItems.length <= 3 ? metricItems.length : 4);
 
   return (
-    <div className={`@container w-full ${className}`}>
-      <MetricsGrid items={metricItems} cols={effectiveCols} variant="kpi" />
+    <div className={`@container w-full flex flex-col ${className}`}>
+      <MetricsGrid items={metricItems} cols={effectiveCols} variant="kpi" className="flex-grow" />
     </div>
   );
 };

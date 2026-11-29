@@ -113,14 +113,14 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   iconWrapperClassName = '',
   children,
 }) => {
-  // Enterprise KPI Card Variant (Header with Info Icon, Big Bold Mono Metric, and Border-t Trend Footer)
+  // Enterprise KPI Card Variant (Borderless soft surface per Rule 14, clean typography & subtle hover elevation)
   if (variant === 'kpi') {
     return (
       <div
         onClick={onClick}
         title={title}
-        className={`theme-bg-surface border theme-border rounded-2xl p-2.5 @[480px]:p-3 @[1100px]:p-3.5 space-y-1.5 @[1100px]:space-y-2 transition-all duration-200 hover:border-[var(--border-hover)] select-none min-w-0 ${
-          onClick ? 'cursor-pointer hover:theme-bg-sub/30 active:scale-[0.99]' : ''
+        className={`theme-bg-surface border-0 ring-0 shadow-xs rounded-2xl p-2.5 @[480px]:p-3 @[1100px]:p-3.5 space-y-1.5 @[1100px]:space-y-2 transition-all duration-200 select-none min-w-0 ${
+          onClick ? 'cursor-pointer hover:theme-bg-sub/30 hover:shadow-sm active:scale-[0.99]' : ''
         } ${className}`}
       >
         {/* 1. Header: Label + Info Indicator / Icon */}
@@ -155,7 +155,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
         {/* 3. Footer: Trend Delta Indicator or Badge */}
         {(badge || footer) && (
-          <div className="flex items-center gap-1.5 pt-1 @[1100px]:pt-1.5 text-[10px] @[1100px]:text-[11px] font-mono border-t theme-border truncate">
+          <div className="flex items-center gap-1.5 pt-1 @[1100px]:pt-1.5 text-[10px] @[1100px]:text-[11px] font-mono truncate">
             {footer || (
               typeof badge === 'string' ? (
                 <span className="theme-accent font-bold truncate">{badge}</span>

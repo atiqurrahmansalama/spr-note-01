@@ -5,6 +5,7 @@ import { WIDGET_REGISTRY, isWidgetFeaturePermitted } from '../widgetRegistry';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { normalizeRoleCode } from '../../../utils/roleUtils';
 import DeferredWidgetMount from './DeferredWidgetMount';
+import { useDashboardTasksSync } from '../hooks/useDashboardTasksSync';
 import {
   GripVerticalIcon,
   ArrowUpIcon,
@@ -53,7 +54,7 @@ function resolveGridCols(item: DashboardLayoutItem, defaultSpan: WidgetColSpan =
 }
 
 function getWidgetHeightBounds(minHeight?: number, maxHeight?: number) {
-  const minH = Math.max(140, minHeight ?? 160);
+  const minH = Math.max(96, minHeight ?? 160);
   const maxH = Math.max(minH + 120, maxHeight ?? 960);
   return { minH, maxH };
 }
@@ -188,23 +189,38 @@ export default function DashboardGridEngine({
   isSuperAdmin = false,
 }: DashboardGridEngineProps) {
   const navigate = useNavigate();
+  useDashboardTasksSync();
   const gridRef = useRef<HTMLDivElement>(null);
   const [isMultiCol, setIsMultiCol] = useState<boolean>(false);
+  const [isDesktopLayout, setIsDesktopLayout] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [draggedWidgetId, setDraggedWidgetId] = useState<string | null>(null);
   const [dragOverWidgetId, setDragOverWidgetId] = useState<string | null>(null);
 
-  // Track grid container width to enable/disable masonry row-spanning at >= 640px
+  // Track grid container width for masonry row-spanning (>= 640px) and desktop custom sizing (>= 1024px)
   useEffect(() => {
     const el = gridRef.current;
     if (!el) return;
     const syncCols = () => {
-      setIsMultiCol(el.clientWidth >= 640);
+      const width = el.clientWidth;
+      setIsMultiCol(width >= 640);
+      setIsDesktopLayout(width >= 1024);
     };
     syncCols();
     const observer = new ResizeObserver(syncCols);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // Ensure transient drag/resize highlight state clears immediately when leaving Edit Mode
+  useEffect(() => {
+    if (!isEditMode) {
+      setDraggedWidgetId(null);
+      setDragOverWidgetId(null);
+      setResizing(null);
+    }
+  }, [isEditMode]);
 
   type ResizeMode = 'HORIZONTAL' | 'VERTICAL' | 'BOTH';
 
@@ -456,6 +472,16 @@ export default function DashboardGridEngine({
     onUpdateItems(updated);
   };
 
+  // Clear custom desktop height so widget hugs its natural content height automatically
+  const handleResetHeight = (widgetId: string) => {
+    const updated = items.map((item) => {
+      if (item.widgetId !== widgetId) return item;
+      const { height: _removed, ...rest } = item;
+      return rest;
+    });
+    onUpdateItems(updated);
+  };
+
   const handleReorderWidgetMetrics = (widgetId: string, newOrder: string[]) => {
     const updated = items.map((item) => {
       if (item.widgetId !== widgetId) return item;
@@ -556,10 +582,14 @@ export default function DashboardGridEngine({
             const colClass = GRID_COL_CLASS_MAP[currentCols] || GRID_COL_CLASS_MAP[6];
 
             const { minH, maxH } = getWidgetHeightBounds(widgetDef.minHeight, widgetDef.maxHeight);
+            // Apply custom desktop height only on desktop grid widths (>= 1024px);
+            // smaller viewports automatically stay in natural Auto Size while preserving desktop settings.
             const rawEffectiveHeight =
               isResizingThis && resizing.mode !== 'HORIZONTAL'
                 ? resizing.previewHeight || undefined
-                : layoutItem.height;
+                : isDesktopLayout
+                  ? layoutItem.height
+                  : undefined;
             const effectiveHeight =
               rawEffectiveHeight !== undefined
                 ? Math.max(minH, Math.min(maxH, rawEffectiveHeight))
@@ -591,21 +621,42 @@ export default function DashboardGridEngine({
                         <span className="text-[11px] font-bold theme-text-primary truncate">
                           {widgetDef.title}
                         </span>
-                        <span className="hidden @[260px]:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded theme-bg-sub theme-text-secondary shrink-0 whitespace-nowrap">
-                          {widthPct}% • {effectiveHeight ? `${effectiveHeight}px` : 'Auto H'}
+                        <span
+                          className="hidden @[260px]:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded theme-bg-sub theme-text-secondary shrink-0 whitespace-nowrap"
+                          title={
+                            isDesktopLayout
+                              ? undefined
+                              : 'Auto-sized on smaller screens (desktop custom size preserved)'
+                          }
+                        >
+                          {isDesktopLayout
+                            ? `${widthPct}% • ${effectiveHeight ? `${effectiveHeight}px` : 'Auto H'}`
+                            : 'Auto'}
                         </span>
+                        {isDesktopLayout && effectiveHeight !== undefined && !isResizingThis && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetHeight(layoutItem.widgetId)}
+                            className="hidden @[300px]:inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded theme-bg-accent-soft theme-accent hover:brightness-105 cursor-pointer border-0 shrink-0 whitespace-nowrap"
+                            title="Reset custom height to automatic content height"
+                          >
+                            Auto
+                          </button>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0 ms-auto">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleWidth(layoutItem.widgetId)}
-                          className="px-1.5 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0 whitespace-nowrap"
-                          title="Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border"
-                        >
-                          <Squares2X2Icon className="w-3 h-3 theme-accent shrink-0" />
-                          <span>{widthPct}%</span>
-                        </button>
+                        {isDesktopLayout && (
+                          <button
+                            type="button"
+                            onClick={() => handleCycleWidth(layoutItem.widgetId)}
+                            className="px-1.5 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0 whitespace-nowrap"
+                            title="Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border"
+                          >
+                            <Squares2X2Icon className="w-3 h-3 theme-accent shrink-0" />
+                            <span>{widthPct}%</span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -629,8 +680,8 @@ export default function DashboardGridEngine({
                       </div>
                     </div>
                   )}
-                  {/* Right Border Interactive Drag Handle (Smooth 2/12 to 12/12 width resize) */}
-                  {isEditMode && (
+                  {/* Right Border Interactive Drag Handle (Desktop 12-col >= 1024px) */}
+                  {isEditMode && isDesktopLayout && (
                     <div
                       onPointerDown={(e) =>
                         handleResizeStart(
@@ -650,8 +701,8 @@ export default function DashboardGridEngine({
                     </div>
                   )}
 
-                  {/* Bottom Border Interactive Drag Handle (Drag up/down cleanly within min..max bounds) */}
-                  {isEditMode && (
+                  {/* Bottom Border Interactive Drag Handle (Desktop >= 1024px) */}
+                  {isEditMode && isDesktopLayout && (
                     <div
                       onPointerDown={(e) =>
                         handleResizeStart(
@@ -671,8 +722,8 @@ export default function DashboardGridEngine({
                     </div>
                   )}
 
-                  {/* Bottom-Right Corner Proportional Diagonal Handle (Locks aspect ratio; hold Shift for freeform) */}
-                  {isEditMode && (
+                  {/* Bottom-Right Corner Proportional Diagonal Handle (Desktop >= 1024px) */}
+                  {isEditMode && isDesktopLayout && (
                     <div
                       onPointerDown={(e) =>
                         handleResizeStart(
@@ -688,7 +739,7 @@ export default function DashboardGridEngine({
                       className="absolute -right-2.5 -bottom-2.5 w-6 h-6 cursor-se-resize z-40 flex items-center justify-center group/resize-corner select-none touch-none"
                       title="Drag corner diagonally to resize proportionally (hold Shift for freeform)"
                     >
-                      <div className="w-3 h-3 rounded-full theme-bg-surface shadow-md border-2 border-[var(--accent-main)]/70 group-hover/resize-corner:scale-125 group-hover/resize-corner:theme-bg-accent transition-all" />
+                      <div className="w-3 h-3 rounded-full theme-bg-accent/70 shadow-md border-0 group-hover/resize-corner:scale-125 group-hover/resize-corner:theme-bg-accent transition-all" />
                     </div>
                   )}
 

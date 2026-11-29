@@ -66,6 +66,11 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
   onSearchChange,
 }) => {
   const navControlVariant = embeddedSurface ? 'card' : 'app';
+  const showTodayControl = shouldShowTodayButton;
+  const hasActionMenu = Boolean(actionMenuItems && actionMenuItems.length > 0);
+  const showTasksOverlayButton = viewMode === 'month' && showPersonalTasksToggle && !embeddedSurface;
+  const isCompactHeaderBar =
+    embeddedSurface && hideViewModeToggle && hideSearch && !hasActionMenu && !showTasksOverlayButton;
 
   return (
     <div
@@ -73,7 +78,11 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
         embeddedSurface
           ? 'p-2 sm:p-2.5 rounded-2xl border-0 theme-bg-app mb-3'
           : 'p-3 sm:p-4 rounded-3xl border-0 theme-bg-surface shadow-xs mb-4'
-      } flex flex-col @[720px]:flex-row items-stretch @[720px]:items-center justify-between gap-2.5 sm:gap-3 w-full min-w-0`}
+      } ${
+        isCompactHeaderBar
+          ? 'flex flex-row items-start justify-between gap-2'
+          : 'flex flex-col @[720px]:flex-row items-stretch @[720px]:items-center justify-between gap-2.5 sm:gap-3'
+      } w-full min-w-0`}
     >
       {/* Left Side: Month Navigator with [< Month Year >] & Hijri Date */}
       {viewMode === 'month' ? (
@@ -123,21 +132,29 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
         </div>
       )}
 
-      {/* Right Side Tools: Single Toggle View Switcher, Custom Search & ActionMenu */}
-      {(!hideViewModeToggle || !hideSearch || (actionMenuItems && actionMenuItems.length > 0)) && (
-        <div className="flex items-center gap-2 justify-start @[720px]:justify-end flex-1 @[720px]:flex-none min-w-0">
+      {/* Right Side Tools: Today Quick-Jump, Single Toggle View Switcher, Custom Search & ActionMenu */}
+      {(showTodayControl || !hideViewModeToggle || !hideSearch || hasActionMenu) && (
+        <div
+          className={`flex items-center gap-2 ${
+            isCompactHeaderBar
+              ? 'justify-end shrink-0'
+              : 'justify-start @[720px]:justify-end flex-1 @[720px]:flex-none min-w-0'
+          }`}
+        >
           {/* View Mode Toggle (Grid/Timeline) & Today Button Group */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Today Button: Placed before the Grid/Timeline view button */}
-            {shouldShowTodayButton && (
+            {/* Today Button: Matches Calendar & Events auto-hide behavior; aligns inline with Month Year without expanding bar height */}
+            {showTodayControl && (
               <CustomButton
                 type="button"
                 variant={navControlVariant}
-                size="sm"
+                size={isCompactHeaderBar ? 'xs' : 'sm'}
                 icon={CalendarIcon}
                 onClick={onJumpToday}
                 title="Jump to Today"
-                className="shrink-0 select-none transition-all duration-150"
+                className={`shrink-0 select-none transition-all duration-150 ${
+                  isCompactHeaderBar ? 'h-6 !py-0 px-2.5 text-[11px] leading-none' : ''
+                }`}
               >
                 <span>Today</span>
               </CustomButton>
@@ -157,8 +174,8 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
               </CustomButton>
             )}
 
-            {/* Personal Tasks Overlay Toggle */}
-            {viewMode === 'month' && showPersonalTasksToggle && (
+            {/* Personal Tasks Overlay Toggle (Full Calendar page only, never embedded dashboard widgets) */}
+            {showTasksOverlayButton && (
               <CustomButton
                 type="button"
                 variant={showPersonalTasks ? 'primary' : navControlVariant}

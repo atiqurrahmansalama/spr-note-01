@@ -34,28 +34,64 @@ export interface DashboardCustomizerPanelProps {
   onClose: () => void;
 }
 
+const activeHighlightTimers = new Map<string, number>();
+const activeHighlightedWidgetIds = new Set<string>();
+
 /**
- * Smoothly scrolls the main dashboard viewport to the affected widget and applies a gentle highlight pulse
+ * Removes any transient focus/highlight glow from a widget (or all widgets).
+ * Always clears inline boxShadow/borderRadius directly rather than restoring captured snapshot values.
+ */
+const clearWidgetHighlight = (widgetId?: string) => {
+  const idsToClear = widgetId ? [widgetId] : Array.from(activeHighlightedWidgetIds);
+  idsToClear.forEach((id) => {
+    const existingTimer = activeHighlightTimers.get(id);
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+      activeHighlightTimers.delete(id);
+    }
+    const targets = [
+      document.getElementById(`dashboard-widget-body-${id}`),
+      document.getElementById(`dashboard-widget-${id}`),
+    ];
+    targets.forEach((el) => {
+      if (el) {
+        el.style.removeProperty('box-shadow');
+        el.style.removeProperty('border-radius');
+      }
+    });
+    activeHighlightedWidgetIds.delete(id);
+  });
+};
+
+/**
+ * Smoothly scrolls the main dashboard viewport to the affected widget and applies a brief highlight pulse
  */
 const scrollAndHighlightDashboardWidget = (widgetId: string) => {
+  clearWidgetHighlight(widgetId);
+
   const attemptScroll = (retryCount = 0) => {
-    const el = document.getElementById(`dashboard-widget-${widgetId}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      // Temporary soft highlight animation (pure theme-friendly soft pulse)
-      el.classList.add('transition-all', 'duration-500');
-      const originalOutline = el.style.boxShadow;
-      el.style.boxShadow = '0 0 0 4px var(--accent-main, #6366f1)';
-      el.style.borderRadius = '1rem';
-      setTimeout(() => {
-        el.style.boxShadow = originalOutline;
-      }, 1500);
+    const bodyEl = document.getElementById(`dashboard-widget-body-${widgetId}`);
+    const outerEl = document.getElementById(`dashboard-widget-${widgetId}`);
+    const targetEl = bodyEl || outerEl;
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.classList.add('transition-shadow', 'duration-300');
+      targetEl.style.boxShadow = '0 0 0 3px var(--accent-main, #6366f1)';
+      targetEl.style.borderRadius = '1.5rem';
+      activeHighlightedWidgetIds.add(widgetId);
+
+      const fadeTimer = window.setTimeout(() => {
+        clearWidgetHighlight(widgetId);
+      }, 1200);
+      activeHighlightTimers.set(widgetId, fadeTimer);
     } else if (retryCount < 6) {
-      setTimeout(() => attemptScroll(retryCount + 1), 60);
+      const retryTimer = window.setTimeout(() => attemptScroll(retryCount + 1), 60);
+      activeHighlightTimers.set(widgetId, retryTimer);
     }
   };
 
-  setTimeout(() => attemptScroll(0), 50);
+  const startTimer = window.setTimeout(() => attemptScroll(0), 50);
+  activeHighlightTimers.set(widgetId, startTimer);
 };
 
 export default function DashboardCustomizerPanel({
@@ -69,6 +105,18 @@ export default function DashboardCustomizerPanel({
 }: DashboardCustomizerPanelProps) {
   const [draftLayout, setDraftLayout] = useState<DashboardLayoutItem[]>(currentLayout);
   const [expandedWidgetId, setExpandedWidgetId] = useState<string | null>(null);
+
+  // Guarantee zero leftover highlight outlines whenever Customizer unmounts or closes
+  useEffect(() => {
+    return () => {
+      clearWidgetHighlight();
+    };
+  }, []);
+
+  const handleSafeClose = () => {
+    clearWidgetHighlight();
+    onClose();
+  };
 
   const navigate = useNavigate();
   const { roles = [] } = useRoleManagement();
@@ -224,7 +272,7 @@ export default function DashboardCustomizerPanel({
         isSuperAdmin={isSuperAdmin}
         isFeatureEnabledOverride={effectiveIsFeatureEnabled}
         onNavigateToFeatureControl={() => {
-          onClose();
+          handleSafeClose();
           navigate('/section-control');
         }}
       />
@@ -267,7 +315,7 @@ export default function DashboardCustomizerPanel({
               variant="primary"
               size="sm"
               icon={CheckCircleIcon}
-              onClick={onClose}
+              onClick={handleSafeClose}
               className="rounded-xl px-6"
             >
               Done
@@ -307,7 +355,7 @@ export default function DashboardCustomizerPanel({
               size="xs"
               icon={ShieldCheckIcon}
               onClick={() => {
-                onClose();
+                handleSafeClose();
                 navigate('/section-control');
               }}
               className="mt-2 rounded-xl"

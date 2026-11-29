@@ -324,7 +324,7 @@ export default function QuickActionsWidget({
         <div className="flex items-center gap-1.5">
           <ClockIcon className="w-3.5 h-3.5 theme-accent" />
           <span className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
-            {t('recentPages', 'Recently Visited Pages')}
+            {t('recentPages', 'Recently Visited')}
           </span>
         </div>
 
@@ -491,7 +491,7 @@ export default function QuickActionsWidget({
               <div className="flex items-center gap-2">
                 <ClockIcon className="w-4 h-4 theme-accent" />
                 <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-                  {t('recentPages', 'Recently Visited Pages')}
+                  {t('recentPages', 'Recently Visited')}
                 </span>
               </div>
               <span className="text-[11px] font-mono theme-text-secondary">

@@ -23,6 +23,7 @@ import CustomButton from '../../../../components/ui/CustomButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
   CheckCircleIcon,
+  CheckIcon,
   ChecklistIcon,
   DutyIcon,
   PlusIcon,
@@ -36,7 +37,7 @@ import { useUserTasks } from '../tasks/useUserTasks';
 import { useInstitutionalDuties } from '../tasks/useInstitutionalDuties';
 import { formatDisplayDate } from '@/utils/dateUtils';
 import TaskQuickInputDock from './TaskQuickInputDock';
-import type { UserPersonalTask, InstitutionalDuty, TaskPriority, TaskStatus } from '../types';
+import type { UserPersonalTask, InstitutionalDuty, TaskStatus } from '../types';
 
 export interface MyTasksHubViewProps {
   onOpenTaskDrawer: (task?: UserPersonalTask | null, date?: string) => void;
@@ -46,6 +47,10 @@ export interface MyTasksHubViewProps {
   canAddPersonalTasks?: boolean;
   canViewOfficialDuties?: boolean;
   canManageOfficialDuties?: boolean;
+  /** Controls whether both domains render together or individually (for Dashboard widget reuse). */
+  viewScope?: 'combined' | 'tasks' | 'duties';
+  /** Enables borderless compact embedding inside Dashboard widgets without page bottom padding/dock. */
+  embeddedSurface?: boolean;
 }
 
 export function MyTasksHubView({
@@ -56,6 +61,8 @@ export function MyTasksHubView({
   canAddPersonalTasks = true,
   canViewOfficialDuties = true,
   canManageOfficialDuties = true,
+  viewScope = 'combined',
+  embeddedSurface = false,
 }: MyTasksHubViewProps) {
   const { t, formatNumber } = useCalendarTranslation();
 
@@ -171,15 +178,23 @@ export function MyTasksHubView({
     };
   }, [filteredPersonalTasks]);
 
+  const showDutiesColumn = (viewScope === 'combined' || viewScope === 'duties') && canViewOfficialDuties;
+  const showTasksColumn = (viewScope === 'combined' || viewScope === 'tasks') && canViewPersonalTasks;
+  const isDualColumn = showDutiesColumn && showTasksColumn;
+  const effectiveCanAddPersonal = canAddTasks && canAddPersonalTasks;
+  const effectiveCanManageDuties = canAddTasks && canManageOfficialDuties;
+
   return (
-    <div className="space-y-4 @container select-none pb-28 min-h-full">
-      {/* ─── 1. Unified Filter Toolbar (Status Menu, Sync Indicator & Search) ─── */}
-      <div className="p-3 sm:p-3.5 rounded-3xl theme-bg-surface shadow-xs border-0 flex flex-col @[640px]:flex-row items-stretch @[640px]:items-center justify-between gap-3">
+    <div className={`${embeddedSurface ? 'space-y-3 pb-0' : 'space-y-4 pb-28 min-h-full'} @container select-none`}>
+      {/* ─── 1. Unified Filter Toolbar (Full Calendar & Events page only; hidden in Dashboard widgets) ─── */}
+      {!embeddedSurface && (
+      <div className="p-3 sm:p-3.5 rounded-3xl theme-bg-surface shadow-xs gap-3 border-0 flex flex-col @[640px]:flex-row items-stretch @[640px]:items-center justify-between">
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Status Filter Dropdown Menu (Reusing Project Design, Exact 46px Height Matching Searchbar) */}
+          {/* Status Filter Dropdown Menu (Reusing Project Design) */}
           <div className="w-40 sm:w-48 shrink-0">
             <CustomSelect
               size="md"
+              variant="app"
               value={statusFilter}
               onChange={(val) => setStatusFilter(val || 'ALL')}
               options={statusOptions}
@@ -189,51 +204,69 @@ export function MyTasksHubView({
             />
           </div>
 
-          {/* Cloud Synchronization Status Indicator (Background Removed, Clean Theme Accent) */}
-          <button
-            type="button"
-            onClick={() => refreshDuties()}
-            disabled={loadingDuties}
-            className="h-[46px] min-h-[46px] flex items-center gap-1.5 px-2 rounded-2xl bg-transparent hover:theme-bg-elevated/40 transition cursor-pointer border-0 shrink-0 select-none text-xs"
-            title={
-              loadingDuties
-                ? t('syncing', 'Syncing duties and tasks...')
-                : t('synced', 'All tasks and duties are in sync (Click to refresh)')
-            }
-          >
-            {loadingDuties ? (
-              <RefreshIcon className="w-4 h-4 animate-spin theme-accent" />
-            ) : (
-              <CloudCheckIcon className="w-4 h-4 theme-accent" />
-            )}
-            <span className="hidden @[480px]:inline text-xs font-semibold theme-text-secondary">
-              {loadingDuties ? t('syncing', 'Syncing...') : t('synced', 'Synced')}
-            </span>
-          </button>
+          {/* Cloud Synchronization Status Indicator */}
+          {showDutiesColumn && (
+            <button
+              type="button"
+              onClick={() => refreshDuties()}
+              disabled={loadingDuties}
+              className="h-[46px] min-h-[46px] flex items-center gap-1.5 px-2 rounded-2xl bg-transparent hover:theme-bg-elevated/40 transition cursor-pointer border-0 shrink-0 select-none text-xs"
+              title={
+                loadingDuties
+                  ? t('syncing', 'Syncing duties and tasks...')
+                  : t('synced', 'All tasks and duties are in sync (Click to refresh)')
+              }
+            >
+              {loadingDuties ? (
+                <RefreshIcon className="w-4 h-4 animate-spin theme-accent" />
+              ) : (
+                <CloudCheckIcon className="w-4 h-4 theme-accent" />
+              )}
+              <span className="hidden @[480px]:inline text-xs font-semibold theme-text-secondary">
+                {loadingDuties ? t('syncing', 'Syncing...') : t('synced', 'Synced')}
+              </span>
+            </button>
+          )}
         </div>
 
-        {/* Unified Search Box (Exact 46px Height Matching Status Dropdown) */}
+        {/* Unified Search Box */}
         <div className="flex-1 @[640px]:max-w-xs min-w-0">
           <CustomInput
             type="search"
             size="md"
             variant="app"
-            placeholder={t('searchTasks', 'Search duties and personal tasks...')}
+            placeholder={
+              viewScope === 'duties'
+                ? t('searchDuties', 'Search duties...')
+                : viewScope === 'tasks'
+                  ? t('searchPersonalTasks', 'Search personal tasks...')
+                  : t('searchTasks', 'Search duties and personal tasks...')
+            }
             value={searchQuery}
             onChange={setSearchQuery}
             clearable={true}
           />
         </div>
       </div>
+      )}
 
-      {/* ─── 2. Unified 2-Column Kanban Board ─── */}
-      <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-4 items-start">
-        {/* ── COLUMN 1: Official Duties (অফিসিয়াল অর্পিত দায়িত্ব) ── */}
-        <div className="p-4 sm:p-5 rounded-3xl theme-bg-surface shadow-xs border-0 space-y-3.5">
-          {/* Column Header */}
+      {/* ─── 2. Unified 2-Column or Scoped Single-Column Board ─── */}
+      <div className={`grid grid-cols-1 ${isDualColumn ? '@[640px]:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
+        {/* ── COLUMN 1: Official Duties ── */}
+        {showDutiesColumn && (
+        <div
+          className={
+            embeddedSurface && !isDualColumn
+              ? 'space-y-3'
+              : embeddedSurface
+                ? 'p-3.5 rounded-2xl theme-bg-app/50 border-0 space-y-3'
+                : 'p-4 sm:p-5 rounded-3xl theme-bg-surface shadow-xs border-0 space-y-3.5'
+          }
+        >
+          {/* Column Header (Shown in full view or combined dual-column mode; standalone widgets already render header) */}
+          {(!embeddedSurface || isDualColumn) && (
           <div className="flex items-center justify-between gap-2 pb-1">
             <div className="flex items-center gap-2.5 min-w-0">
-              {/* Theme color driven duty icon */}
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
                 <DutyIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
@@ -241,9 +274,11 @@ export function MyTasksHubView({
                 <h3 className="text-xs sm:text-sm font-bold theme-text-primary leading-tight truncate">
                   {t('officialDuties', 'Official Duties')}
                 </h3>
-                <span className="text-[10px] sm:text-[11px] theme-text-secondary block">
-                  Delegated institutional assignments & missions
-                </span>
+                {!embeddedSurface && (
+                  <span className="text-[10px] sm:text-[11px] theme-text-secondary block">
+                    Delegated institutional assignments & missions
+                  </span>
+                )}
               </div>
             </div>
 
@@ -252,7 +287,7 @@ export function MyTasksHubView({
                 {formatNumber(filteredDuties.length)}
               </span>
 
-              {canManageOfficialDuties && canAddTasks && (
+              {effectiveCanManageDuties && (
                 <CustomButton
                   type="button"
                   variant="primary"
@@ -267,6 +302,7 @@ export function MyTasksHubView({
               )}
             </div>
           </div>
+          )}
 
           {/* Duties Body */}
           {loadingDuties ? (
@@ -331,7 +367,7 @@ export function MyTasksHubView({
                           onUpdateStatus={updateDutyStatus}
                           onOpenDetail={() => onOpenDutyDrawer?.(duty)}
                           onDelete={deleteInstitutionalDuty}
-                          canDelete={canAddTasks}
+                          canDelete={effectiveCanManageDuties}
                         />
                       ))}
                     </div>
@@ -370,7 +406,7 @@ export function MyTasksHubView({
                           onUpdateStatus={updateDutyStatus}
                           onOpenDetail={() => onOpenDutyDrawer?.(duty)}
                           onDelete={deleteInstitutionalDuty}
-                          canDelete={canAddTasks}
+                          canDelete={effectiveCanManageDuties}
                         />
                       ))}
                     </div>
@@ -402,7 +438,7 @@ export function MyTasksHubView({
                         onUpdateStatus={updateDutyStatus}
                         onOpenDetail={() => onOpenDutyDrawer?.(duty)}
                         onDelete={deleteInstitutionalDuty}
-                        canDelete={canAddTasks}
+                        canDelete={effectiveCanManageDuties}
                       />
                     ))}
                   </div>
@@ -411,10 +447,21 @@ export function MyTasksHubView({
             </div>
           )}
         </div>
+        )}
 
         {/* ── COLUMN 2: Personal Tasks & To-Do (ব্যক্তিগত নিজস্ব টাস্ক) ── */}
-        <div className="p-4 sm:p-5 rounded-3xl theme-bg-surface shadow-xs border-0 space-y-3.5">
+        {showTasksColumn && (
+        <div
+          className={
+            embeddedSurface && !isDualColumn
+              ? 'space-y-3'
+              : embeddedSurface
+                ? 'p-3.5 rounded-2xl theme-bg-app/50 border-0 space-y-3'
+                : 'p-4 sm:p-5 rounded-3xl theme-bg-surface shadow-xs border-0 space-y-3.5'
+          }
+        >
           {/* Column Header */}
+          {(!embeddedSurface || isDualColumn) && (
           <div className="flex items-center justify-between gap-2 pb-1">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
@@ -424,9 +471,11 @@ export function MyTasksHubView({
                 <h3 className="text-xs sm:text-sm font-bold theme-text-primary leading-tight truncate">
                   {t('personalTasks', 'Personal Tasks & To-Do')}
                 </h3>
-                <span className="text-[10px] sm:text-[11px] theme-text-secondary block">
-                  Self-managed personal checklists & milestones
-                </span>
+                {!embeddedSurface && (
+                  <span className="text-[10px] sm:text-[11px] theme-text-secondary block">
+                    Self-managed personal checklists & milestones
+                  </span>
+                )}
               </div>
             </div>
 
@@ -435,7 +484,7 @@ export function MyTasksHubView({
                 {formatNumber(filteredPersonalTasks.length)}
               </span>
 
-              {canAddTasks && (
+              {effectiveCanAddPersonal && (
                 <CustomButton
                   type="button"
                   variant="primary"
@@ -450,6 +499,7 @@ export function MyTasksHubView({
               )}
             </div>
           </div>
+          )}
 
           {/* Personal Tasks Body */}
           {filteredPersonalTasks.length === 0 ? (
@@ -466,7 +516,7 @@ export function MyTasksHubView({
                   : t('noPersonalTasksDesc', 'You have no personal tasks. Create a new task to stay organized.')
               }
               action={
-                canAddTasks && !searchQuery
+                effectiveCanAddPersonal && !searchQuery
                   ? {
                       label: t('addNewTask', 'New Task'),
                       icon: PlusIcon,
@@ -587,12 +637,34 @@ export function MyTasksHubView({
             </div>
           )}
         </div>
+        )}
       </div>
 
-      {/* ─── Bottom Action Dock for Fast Task Creation ─── */}
-      {canAddTasks && <TaskQuickInputDock onOpenDrawer={onOpenTaskDrawer} />}
+      {/* ─── Bottom Action Dock for Fast Task Creation (Full page only) ─── */}
+      {!embeddedSurface && canAddTasks && <TaskQuickInputDock onOpenDrawer={onOpenTaskDrawer} />}
     </div>
   );
+}
+
+/**
+ * Encodes task/duty priority directly via check button tint without noisy priority text badges,
+ * matching the Subtasks rounded checkbox + CheckIcon style cleanly.
+ */
+function getPriorityCheckButtonClass(priority: string | undefined, isCompleted: boolean): string {
+  if (isCompleted) {
+    return 'theme-bg-accent theme-accent-text shadow-xs';
+  }
+  switch (priority) {
+    case 'URGENT':
+      return 'bg-rose-500/20 hover:bg-rose-500/35 text-rose-600 dark:text-rose-400';
+    case 'HIGH':
+      return 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-600 dark:text-amber-400';
+    case 'MEDIUM':
+      return 'theme-bg-accent-soft hover:theme-bg-accent hover:theme-accent-text theme-accent';
+    case 'LOW':
+    default:
+      return 'theme-bg-surface hover:theme-bg-elevated theme-text-secondary';
+  }
 }
 
 // ─── Sub-component: Official Duty Card (Column 1) ───────────────────────────
@@ -629,20 +701,8 @@ function OfficialDutyCard({
     }
   };
 
-  const getPriorityBadge = (pri?: string) => {
-    switch (pri) {
-      case 'HIGH':
-        return { label: 'High', bg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold' };
-      case 'LOW':
-        return { label: 'Low', bg: 'theme-bg-app theme-text-secondary' };
-      case 'MEDIUM':
-      default:
-        return { label: 'Normal', bg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400' };
-    }
-  };
-
   const catBadge = getCategoryBadge(duty.category as string);
-  const priBadge = getPriorityBadge(duty.priority);
+  const checkButtonTitle = `${isCompleted ? t('markAsPending', 'Mark as Pending') : t('markAsCompleted', 'Mark as Completed')}${duty.priority ? ` (${duty.priority})` : ''}`;
 
   return (
     <div
@@ -650,21 +710,24 @@ function OfficialDutyCard({
       className="p-3.5 sm:p-4 rounded-2xl theme-bg-app hover:theme-bg-elevated/80 transition-all cursor-pointer border-0 shadow-2xs group space-y-2 select-none"
     >
       <div className="flex items-start gap-2.5">
-        {/* Checkbox */}
+        {/* Clean Priority-Tinted Checkbox (Matches Subtasks CheckIcon Style) */}
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onToggleComplete(duty.id);
           }}
-          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 transition-all duration-150 cursor-pointer border-0 ${
+          className={`group/check w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all duration-150 cursor-pointer border-0 ${getPriorityCheckButtonClass(
+            duty.priority,
             isCompleted
-              ? 'theme-bg-accent text-white shadow-xs'
-              : 'theme-bg-surface hover:theme-bg-accent-soft hover:theme-accent theme-text-secondary'
-          }`}
-          title={isCompleted ? t('markAsPending', 'Mark as Pending') : t('markAsCompleted', 'Mark as Completed')}
+          )}`}
+          title={checkButtonTitle}
         >
-          <CheckCircleIcon className="w-3.5 h-3.5" />
+          <CheckIcon
+            className={`w-3 h-3 transition-opacity ${
+              isCompleted ? 'opacity-100' : 'opacity-0 group-hover/check:opacity-75'
+            }`}
+          />
         </button>
 
         {/* Title */}
@@ -708,10 +771,6 @@ function OfficialDutyCard({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={`px-2 py-0.5 rounded-full font-semibold ${catBadge.bg}`}>
             {catBadge.label}
-          </span>
-
-          <span className={`px-2 py-0.5 rounded-full ${priBadge.bg}`}>
-            {priBadge.label}
           </span>
 
           {duty.due_date && (
@@ -787,20 +846,7 @@ function PersonalTaskCard({
 }) {
   const { t } = useCalendarTranslation();
   const isCompleted = task.status === 'COMPLETED';
-
-  const getPriorityBadge = (pri: TaskPriority) => {
-    switch (pri) {
-      case 'URGENT':
-        return 'bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold';
-      case 'HIGH':
-        return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold';
-      case 'MEDIUM':
-        return 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-semibold';
-      case 'LOW':
-      default:
-        return 'theme-bg-surface theme-text-secondary';
-    }
-  };
+  const checkButtonTitle = `${isCompleted ? t('markAsPending', 'Mark as Pending') : t('markAsCompleted', 'Mark as Completed')}${task.priority ? ` (${task.priority})` : ''}`;
 
   const completedSubtasksCount = (task.subtasks || []).filter((s) => s.completed).length;
   const totalSubtasksCount = (task.subtasks || []).length;
@@ -811,21 +857,24 @@ function PersonalTaskCard({
       className="p-3.5 sm:p-4 rounded-2xl theme-bg-app hover:theme-bg-elevated/80 transition-all cursor-pointer border-0 shadow-2xs group space-y-2 select-none"
     >
       <div className="flex items-start gap-2.5">
-        {/* Checkbox */}
+        {/* Clean Priority-Tinted Checkbox (Matches Subtasks CheckIcon Style) */}
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onToggleStatus(task.id);
           }}
-          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 transition-all duration-150 cursor-pointer border-0 ${
+          className={`group/check w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all duration-150 cursor-pointer border-0 ${getPriorityCheckButtonClass(
+            task.priority,
             isCompleted
-              ? 'theme-bg-accent text-white shadow-xs'
-              : 'theme-bg-surface hover:theme-bg-accent-soft hover:theme-accent theme-text-secondary'
-          }`}
-          title={isCompleted ? t('markAsPending', 'Mark as Pending') : t('markAsCompleted', 'Mark as Completed')}
+          )}`}
+          title={checkButtonTitle}
         >
-          <CheckCircleIcon className="w-3.5 h-3.5" />
+          <CheckIcon
+            className={`w-3 h-3 transition-opacity ${
+              isCompleted ? 'opacity-100' : 'opacity-0 group-hover/check:opacity-75'
+            }`}
+          />
         </button>
 
         {/* Title */}
@@ -862,13 +911,9 @@ function PersonalTaskCard({
         </button>
       </div>
 
-      {/* Meta Badges & Status Action */}
+      {/* Meta Badges & Status Action (Zero direct priority text or Follow-up category chips) */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 text-[10px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`px-2 py-0.5 rounded-full ${getPriorityBadge(task.priority)}`}>
-            {task.priority || 'Normal'}
-          </span>
-
           {task.dueDate && (
             <span className="inline-flex items-center gap-1 font-mono theme-text-secondary">
               <CalendarIcon className="w-3 h-3 opacity-60" />
@@ -885,12 +930,6 @@ function PersonalTaskCard({
           {totalSubtasksCount > 0 && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full theme-bg-surface font-mono font-medium theme-text-secondary">
               <span>{completedSubtasksCount}/{totalSubtasksCount} subtasks</span>
-            </span>
-          )}
-
-          {task.category && (
-            <span className="px-2 py-0.5 rounded-full theme-bg-surface theme-text-secondary">
-              {task.category}
             </span>
           )}
         </div>

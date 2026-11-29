@@ -32,6 +32,7 @@ export default function RecitationKpiCardsWidget({
       <ProgressSparklineKPIs
         kpis={analytics.kpis}
         cols={cols}
+        className="flex-grow"
       />
     </div>
   );

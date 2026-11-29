@@ -21,7 +21,8 @@ const RecitationSessionBreakdownWidget = React.lazy(() => import('./components/w
 const WorkingHoursWidget = React.lazy(() => import('./components/widgets/calendar-events/WorkingHoursWidget'));
 const AcademicEventsWidget = React.lazy(() => import('./components/widgets/calendar-events/AcademicEventsWidget'));
 const AgendaScheduleWidget = React.lazy(() => import('./components/widgets/calendar-events/AgendaScheduleWidget'));
-const PersonalTasksWidget = React.lazy(() => import('./components/widgets/calendar-events/PersonalTasksWidget'));
+const MyTasksWidget = React.lazy(() => import('./components/widgets/calendar-events/MyTasksWidget'));
+const OfficialDutiesWidget = React.lazy(() => import('./components/widgets/calendar-events/OfficialDutiesWidget'));
 
 export interface KpiCardCatalogItem {
   id: string;
@@ -94,7 +95,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     defaultColSpan: 4,
     minColSpan: 1,
     maxColSpan: 4,
-    minHeight: 140,
+    minHeight: 100,
     maxHeight: 560,
     widgetFeatureKey: 'dashboard_widget_recitation_kpis',
     requiredFeatureKey: 'progress_management',
@@ -154,7 +155,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     defaultColSpan: 4,
     minColSpan: 1,
     maxColSpan: 4,
-    minHeight: 140,
+    minHeight: 100,
     maxHeight: 560,
     widgetFeatureKey: 'dashboard_widget_kpi_metrics',
     requiredFeatureKey: 'nav_dashboard',
@@ -295,10 +296,10 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     requiredFeatureKey: ['academy_calendar_events', 'calendar_tab_agenda'],
     component: AgendaScheduleWidget,
   },
-  personal_tasks: {
-    id: 'personal_tasks',
-    title: 'My Tasks & Personal To-Do',
-    description: 'Personal task checklist, due milestones, and quick task capture with 1-click status transitions.',
+  my_tasks: {
+    id: 'my_tasks',
+    title: 'My Tasks',
+    description: 'Standalone personal task checklist, status progression, and quick task creation.',
     category: 'CALENDAR',
     allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STAFF', 'STUDENT', 'GUARDIAN'],
     defaultColSpan: 2,
@@ -306,9 +307,24 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     maxColSpan: 4,
     minHeight: 160,
     maxHeight: 820,
-    widgetFeatureKey: 'dashboard_widget_personal_tasks',
+    widgetFeatureKey: 'dashboard_widget_my_tasks',
     requiredFeatureKey: ['academy_calendar_events', 'calendar_tab_personal_tasks', 'calendar_view_personal_tasks'],
-    component: PersonalTasksWidget,
+    component: MyTasksWidget,
+  },
+  official_duties: {
+    id: 'official_duties',
+    title: 'Official Duties',
+    description: 'Standalone delegated institutional duties board with status progression and due dates.',
+    category: 'CALENDAR',
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STAFF'],
+    defaultColSpan: 2,
+    minColSpan: 1,
+    maxColSpan: 4,
+    minHeight: 160,
+    maxHeight: 820,
+    widgetFeatureKey: 'dashboard_widget_official_duties',
+    requiredFeatureKey: ['academy_calendar_events', 'calendar_tab_personal_tasks', 'calendar_view_official_duties'],
+    component: OfficialDutiesWidget,
   },
   recent_activity: {
     id: 'recent_activity',
@@ -567,14 +583,15 @@ export function getSavedLayout(tenantId: string, role: DashboardRole, userId?: s
   const globalTemplateKey = `spr_dashboard_template_GLOBAL_${roleCode}_v1`;
 
   const normalizeLayoutItems = (items: any[]): DashboardLayoutItem[] => {
-    // 1. Remove legacy monolithic widgets and removed widgets (hifz_tracker, academic_progress)
+    // 1. Remove legacy monolithic widgets and removed widgets (hifz_tracker, academic_progress, personal_tasks)
     const rawFiltered = items.filter(
       (i) =>
         i &&
         i.widgetId !== 'academic_calendar' &&
         i.widgetId !== 'upcoming_events' &&
         i.widgetId !== 'hifz_tracker' &&
-        i.widgetId !== 'academic_progress'
+        i.widgetId !== 'academic_progress' &&
+        i.widgetId !== 'personal_tasks'
     );
 
     // 2. Expand legacy monolithic recitation_trends into 3 standalone widgets
