@@ -71,6 +71,24 @@ from core.cache_utils import get_or_set_cached_data, invalidate_tenant_cache
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
+
+def _enforce_academy_entity_quota(request, target_inst, current_count, quota_field, entity_label):
+    if not target_inst:
+        return
+    is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
+    limit = getattr(target_inst, quota_field, None)
+    if limit is None:
+        return
+    if current_count >= limit:
+        if not is_super:
+            raise serializers.ValidationError({
+                "non_field_errors": [
+                    f"{entity_label} quota limit reached for {target_inst.name}. Maximum allowed is {limit}."
+                ]
+            })
+        setattr(target_inst, quota_field, current_count + 1)
+        target_inst.save(update_fields=[quota_field])
+
 class ClassSectionViewSet(viewsets.ModelViewSet):
     queryset = ClassSection.objects.filter(is_deleted=False).select_related('student_class', 'branch', 'class_teacher__user').order_by('student_class__order_rank', 'section_name')
     serializer_class = ClassSectionSerializer
@@ -116,6 +134,24 @@ class ClassSectionViewSet(viewsets.ModelViewSet):
             )
 
         return qs.select_related('student_class', 'branch', 'class_teacher__user').order_by('student_class__order_rank', 'section_name')
+
+    def perform_create(self, serializer):
+        student_class = serializer.validated_data.get('student_class')
+        branch = serializer.validated_data.get('branch')
+        tenant_id = (
+            getattr(student_class, 'institution_id', None)
+            or getattr(branch, 'institution_id', None)
+            or get_scoped_tenant_id(self.request)
+            or getattr(self.request.user, 'institution_id', None)
+        )
+        target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first() if tenant_id else None
+        if target_inst:
+            current_count = ClassSection.objects.filter(
+                student_class__institution=target_inst,
+                is_deleted=False,
+            ).count()
+            _enforce_academy_entity_quota(self.request, target_inst, current_count, 'max_sections', 'Section')
+        serializer.save()
 
     @action(detail=False, methods=['get'], url_path='metrics')
     def metrics(self, request):
@@ -298,7 +334,19 @@ class StudentClassViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         tenant_id = get_scoped_tenant_id(self.request)
-        if tenant_id:
+        department = serializer.validated_data.get('department')
+        explicit_inst = serializer.validated_data.get('institution')
+        target_inst = explicit_inst or (getattr(department, 'institution', None) if department else None)
+        if not target_inst and tenant_id:
+            target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first()
+        if not target_inst and getattr(self.request.user, 'institution_id', None):
+            target_inst = AcademicInstitution.objects.filter(id=self.request.user.institution_id, is_deleted=False).first()
+
+        if target_inst:
+            current_count = StudentClass.objects.filter(institution=target_inst, is_deleted=False).count()
+            _enforce_academy_entity_quota(self.request, target_inst, current_count, 'max_classes', 'Class')
+            serializer.save(institution=target_inst)
+        elif tenant_id:
             serializer.save(institution_id=tenant_id)
         else:
             serializer.save()
@@ -398,7 +446,24 @@ class StudentGroupViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         tenant_id = get_scoped_tenant_id(self.request)
-        if tenant_id:
+        student_class = serializer.validated_data.get('student_class')
+        section = serializer.validated_data.get('section')
+        explicit_inst = serializer.validated_data.get('institution')
+        target_inst = (
+            explicit_inst
+            or (getattr(student_class, 'institution', None) if student_class else None)
+            or (getattr(section.student_class, 'institution', None) if section and section.student_class else None)
+        )
+        if not target_inst and tenant_id:
+            target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first()
+        if not target_inst and getattr(self.request.user, 'institution_id', None):
+            target_inst = AcademicInstitution.objects.filter(id=self.request.user.institution_id, is_deleted=False).first()
+
+        if target_inst:
+            current_count = StudentGroup.objects.filter(institution=target_inst, is_deleted=False).count()
+            _enforce_academy_entity_quota(self.request, target_inst, current_count, 'max_groups', 'Group')
+            serializer.save(created_by=self.request.user, institution=target_inst)
+        elif tenant_id:
             serializer.save(created_by=self.request.user, institution_id=tenant_id)
         else:
             serializer.save(created_by=self.request.user)

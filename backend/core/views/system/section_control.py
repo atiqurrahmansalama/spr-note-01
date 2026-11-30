@@ -45,30 +45,36 @@ CAMPUS_TAB_PROMOTION_LABELS = {
 }
 
 
-def _safe_clamp_quota(value, fallback=1):
+STRUCTURE_QUOTA_DEFINITIONS = {
+    'max_institutions': ('GLOBAL_MAX_INSTITUTIONS', 1, 99),
+    'max_branches': ('GLOBAL_MAX_BRANCHES', 5, 99),
+    'max_departments': ('GLOBAL_MAX_DEPARTMENTS', 10, 99),
+    'max_classes': ('GLOBAL_MAX_CLASSES', 50, 999),
+    'max_sections': ('GLOBAL_MAX_SECTIONS', 100, 999),
+    'max_groups': ('GLOBAL_MAX_GROUPS', 100, 999),
+}
+
+
+def _safe_clamp_quota(value, fallback=1, max_val=999):
     try:
         parsed = int(value)
     except (TypeError, ValueError):
         parsed = fallback
-    return max(1, min(99, parsed))
+    return max(1, min(max_val, parsed))
 
 
 def get_global_structure_quotas():
     return {
-        'max_institutions': _safe_clamp_quota(SystemSetting.get_val('GLOBAL_MAX_INSTITUTIONS', '1'), 1),
-        'max_branches': _safe_clamp_quota(SystemSetting.get_val('GLOBAL_MAX_BRANCHES', '5'), 5),
-        'max_departments': _safe_clamp_quota(SystemSetting.get_val('GLOBAL_MAX_DEPARTMENTS', '10'), 10),
+        q_key: _safe_clamp_quota(SystemSetting.get_val(setting_key, str(fallback_val)), fallback_val, max_val)
+        for q_key, (setting_key, fallback_val, max_val) in STRUCTURE_QUOTA_DEFINITIONS.items()
     }
 
 
 def get_effective_structure_quotas(inst_obj=None, resolved_flags=None):
     quotas = get_global_structure_quotas()
     if inst_obj is not None:
-        quotas = {
-            'max_institutions': _safe_clamp_quota(getattr(inst_obj, 'max_institutions', quotas['max_institutions']), quotas['max_institutions']),
-            'max_branches': _safe_clamp_quota(getattr(inst_obj, 'max_branches', quotas['max_branches']), quotas['max_branches']),
-            'max_departments': _safe_clamp_quota(getattr(inst_obj, 'max_departments', quotas['max_departments']), quotas['max_departments']),
-        }
+        for q_key, (_, fallback_val, max_val) in STRUCTURE_QUOTA_DEFINITIONS.items():
+            quotas[q_key] = _safe_clamp_quota(getattr(inst_obj, q_key, quotas[q_key]), quotas[q_key], max_val)
     if resolved_flags:
         if not resolved_flags.get('campus_multi_academy', True):
             quotas['max_institutions'] = 1
@@ -590,7 +596,7 @@ class ControlPanelBatchUpdateView(APIView):
             )
 
             has_valid_quotas = is_structure_scope and isinstance(structure_quotas, dict) and any(
-                k in structure_quotas for k in ('max_institutions', 'max_branches', 'max_departments')
+                k in structure_quotas for k in STRUCTURE_QUOTA_DEFINITIONS.keys()
             )
 
             if not updates and not has_valid_quotas:
@@ -760,18 +766,13 @@ class ControlPanelBatchUpdateView(APIView):
                         new_state=enabled
                     )
 
-                # Apply Campus Structure Quota limits (ONLY allowed in Global Defaults or Academy Base Overrides)
+                # Apply Campus & Class Structure Quota limits (ONLY allowed in Global Defaults or Academy Base Overrides)
                 if has_valid_quotas:
-                    quota_setting_keys = {
-                        'max_institutions': ('GLOBAL_MAX_INSTITUTIONS', 1),
-                        'max_branches': ('GLOBAL_MAX_BRANCHES', 5),
-                        'max_departments': ('GLOBAL_MAX_DEPARTMENTS', 10),
-                    }
                     if scope_type == 'GLOBAL':
-                        for q_key, (setting_key, fallback_val) in quota_setting_keys.items():
+                        for q_key, (setting_key, fallback_val, max_val) in STRUCTURE_QUOTA_DEFINITIONS.items():
                             if q_key in structure_quotas:
-                                prev_val = _safe_clamp_quota(SystemSetting.get_val(setting_key, str(fallback_val)), fallback_val)
-                                new_val = _safe_clamp_quota(structure_quotas[q_key], fallback_val)
+                                prev_val = _safe_clamp_quota(SystemSetting.get_val(setting_key, str(fallback_val)), fallback_val, max_val)
+                                new_val = _safe_clamp_quota(structure_quotas[q_key], fallback_val, max_val)
                                 SystemSetting.set_val(setting_key, str(new_val))
                                 if prev_val != new_val:
                                     changed_count += 1
@@ -788,10 +789,10 @@ class ControlPanelBatchUpdateView(APIView):
                         inst_obj = resolve_institution_instance(target_inst_id)
                         if inst_obj:
                             updated_fields = []
-                            for q_key, (_, fallback_val) in quota_setting_keys.items():
+                            for q_key, (_, fallback_val, max_val) in STRUCTURE_QUOTA_DEFINITIONS.items():
                                 if q_key in structure_quotas:
-                                    prev_val = _safe_clamp_quota(getattr(inst_obj, q_key, fallback_val), fallback_val)
-                                    new_val = _safe_clamp_quota(structure_quotas[q_key], fallback_val)
+                                    prev_val = _safe_clamp_quota(getattr(inst_obj, q_key, fallback_val), fallback_val, max_val)
+                                    new_val = _safe_clamp_quota(structure_quotas[q_key], fallback_val, max_val)
                                     if prev_val != new_val:
                                         setattr(inst_obj, q_key, new_val)
                                         updated_fields.append(q_key)
@@ -907,10 +908,9 @@ class ControlPanelResetRulesView(APIView):
             if inst_obj:
                 AcademySectionOverride.objects.filter(institution=inst_obj).delete()
                 global_quotas = get_global_structure_quotas()
-                inst_obj.max_institutions = global_quotas['max_institutions']
-                inst_obj.max_branches = global_quotas['max_branches']
-                inst_obj.max_departments = global_quotas['max_departments']
-                inst_obj.save(update_fields=['max_institutions', 'max_branches', 'max_departments'])
+                for q_key in STRUCTURE_QUOTA_DEFINITIONS.keys():
+                    setattr(inst_obj, q_key, global_quotas[q_key])
+                inst_obj.save(update_fields=list(STRUCTURE_QUOTA_DEFINITIONS.keys()))
             else:
                 try:
                     AcademySectionOverride.objects.filter(institution_id=target_id).delete()

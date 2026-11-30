@@ -80,6 +80,9 @@ export interface StructureQuotas {
   max_institutions: number;
   max_branches: number;
   max_departments: number;
+  max_classes: number;
+  max_sections: number;
+  max_groups: number;
 }
 
 export interface BatchUpdatePayload {

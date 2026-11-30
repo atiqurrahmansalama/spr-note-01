@@ -222,12 +222,18 @@ export interface StructureQuotas {
   max_institutions: number;
   max_branches: number;
   max_departments: number;
+  max_classes: number;
+  max_sections: number;
+  max_groups: number;
 }
 
 const DEFAULT_STRUCTURE_QUOTAS: StructureQuotas = {
   max_institutions: 1,
   max_branches: 5,
   max_departments: 10,
+  max_classes: 50,
+  max_sections: 100,
+  max_groups: 100,
 };
 
 export interface FeatureControlContextType {
@@ -313,6 +319,9 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
             max_institutions: Number(resData.quotas.max_institutions ?? 1) || 1,
             max_branches: Number(resData.quotas.max_branches ?? 5) || 1,
             max_departments: Number(resData.quotas.max_departments ?? 10) || 1,
+            max_classes: Number(resData.quotas.max_classes ?? 50) || 1,
+            max_sections: Number(resData.quotas.max_sections ?? 100) || 1,
+            max_groups: Number(resData.quotas.max_groups ?? 100) || 1,
           });
         }
         // Cache so next page load is instant and flash-free

@@ -4,6 +4,9 @@ import {
   AcademicCapIcon,
   BuildingOfficeIcon,
   DepartmentIcon,
+  ClassIcon,
+  SectionIcon,
+  GroupIcon,
   MinusIcon,
   PlusIcon,
 } from '../../../../components/ui/Icons';
@@ -23,6 +26,7 @@ const QUOTA_META: Record<
   keyof StructureQuotas,
   {
     icon: React.ComponentType<{ className?: string }>;
+    maxLimit: number;
     titleKey: string;
     titleDefault: string;
     descKey: string;
@@ -33,6 +37,7 @@ const QUOTA_META: Record<
 > = {
   max_institutions: {
     icon: AcademicCapIcon,
+    maxLimit: 99,
     titleKey: 'quota.maxAcademiesLabel',
     titleDefault: 'Maximum Academies Allowed',
     descKey: 'quota.maxAcademiesDesc',
@@ -42,6 +47,7 @@ const QUOTA_META: Record<
   },
   max_branches: {
     icon: BuildingOfficeIcon,
+    maxLimit: 99,
     titleKey: 'quota.maxBranchesLabel',
     titleDefault: 'Maximum Branches Allowed',
     descKey: 'quota.maxBranchesDesc',
@@ -51,6 +57,7 @@ const QUOTA_META: Record<
   },
   max_departments: {
     icon: DepartmentIcon,
+    maxLimit: 99,
     titleKey: 'quota.maxDepartmentsLabel',
     titleDefault: 'Maximum Departments Allowed',
     descKey: 'quota.maxDepartmentsDesc',
@@ -58,12 +65,42 @@ const QUOTA_META: Record<
     singleHintKey: 'quota.singleDepartmentHint',
     singleHintDefault: 'Multi-Department mode is disabled; limit capped at 1',
   },
+  max_classes: {
+    icon: ClassIcon,
+    maxLimit: 999,
+    titleKey: 'quota.maxClassesLabel',
+    titleDefault: 'Maximum Classes Allowed',
+    descKey: 'quota.maxClassesDesc',
+    descDefault: 'Set how many academic classes can be created for an academy',
+    singleHintKey: 'quota.singleClassHint',
+    singleHintDefault: 'Classes module is disabled by parent',
+  },
+  max_sections: {
+    icon: SectionIcon,
+    maxLimit: 999,
+    titleKey: 'quota.maxSectionsLabel',
+    titleDefault: 'Maximum Sections Allowed',
+    descKey: 'quota.maxSectionsDesc',
+    descDefault: 'Set how many class sections can be created for an academy',
+    singleHintKey: 'quota.singleSectionHint',
+    singleHintDefault: 'Sections module is disabled by parent',
+  },
+  max_groups: {
+    icon: GroupIcon,
+    maxLimit: 999,
+    titleKey: 'quota.maxGroupsLabel',
+    titleDefault: 'Maximum Groups Allowed',
+    descKey: 'quota.maxGroupsDesc',
+    descDefault: 'Set how many student groups can be created for an academy',
+    singleHintKey: 'quota.singleGroupHint',
+    singleHintDefault: 'Groups module is disabled by parent',
+  },
 };
 
 /**
  * SectionInlineQuotaRow
  * Borderless container-responsive inline numeric limit control embedded inside
- * Academies, Branches, and Departments parent nodes for Global Defaults and Academy Overrides.
+ * Academies, Branches, Departments, Classes, Sections, and Groups parent nodes for Global Defaults and Academy Overrides.
  */
 export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
   quotaKey,
@@ -82,7 +119,7 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
 
   const handleAdjust = (nextVal: number) => {
     if (isDisabled) return;
-    const clamped = Math.max(1, Math.min(99, Number.isNaN(nextVal) ? 1 : nextVal));
+    const clamped = Math.max(1, Math.min(meta.maxLimit, Number.isNaN(nextVal) ? 1 : nextVal));
     onChange(quotaKey, clamped);
   };
 
@@ -139,7 +176,7 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
             <CustomInput
               type="number"
               min={1}
-              max={99}
+              max={meta.maxLimit}
               stepper={false}
               size="xs"
               disabled={isDisabled}
@@ -151,7 +188,7 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
 
           <button
             type="button"
-            disabled={isDisabled || effectiveValue >= 99}
+            disabled={isDisabled || effectiveValue >= meta.maxLimit}
             onClick={() => handleAdjust(effectiveValue + 1)}
             aria-label={t('quota.increaseLimit', 'Increase limit')}
             className="w-8 h-8 rounded-xl theme-bg-app hover:theme-bg-sub flex items-center justify-center theme-text-secondary hover:theme-text-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-0 transition-colors"

@@ -23,6 +23,18 @@ const DEFAULT_STRUCTURE_QUOTAS: StructureQuotas = {
   max_institutions: 1,
   max_branches: 5,
   max_departments: 10,
+  max_classes: 50,
+  max_sections: 100,
+  max_groups: 100,
+};
+
+const QUOTA_MAX_LIMITS: Record<keyof StructureQuotas, number> = {
+  max_institutions: 99,
+  max_branches: 99,
+  max_departments: 99,
+  max_classes: 999,
+  max_sections: 999,
+  max_groups: 999,
 };
 
 export function useSectionControl() {
@@ -412,6 +424,9 @@ export function useSectionControl() {
             max_institutions: Number(data.structure_quotas.max_institutions ?? 1) || 1,
             max_branches: Number(data.structure_quotas.max_branches ?? 5) || 1,
             max_departments: Number(data.structure_quotas.max_departments ?? 10) || 1,
+            max_classes: Number(data.structure_quotas.max_classes ?? 50) || 1,
+            max_sections: Number(data.structure_quotas.max_sections ?? 100) || 1,
+            max_groups: Number(data.structure_quotas.max_groups ?? 100) || 1,
           });
         } else {
           setBaselineQuotas(DEFAULT_STRUCTURE_QUOTAS);
@@ -687,7 +702,8 @@ export function useSectionControl() {
   const handleQuotaChange = useCallback(
     (quotaKey: keyof StructureQuotas, nextValue: number) => {
       if (!isStructureScope) return;
-      const safeVal = Math.max(1, Math.min(99, Number.isNaN(nextValue) ? 1 : nextValue));
+      const maxLimit = QUOTA_MAX_LIMITS[quotaKey] ?? 999;
+      const safeVal = Math.max(1, Math.min(maxLimit, Number.isNaN(nextValue) ? 1 : nextValue));
       setModifiedQuotas((prev) => {
         const next = { ...prev };
         if (safeVal === baselineQuotas[quotaKey]) {

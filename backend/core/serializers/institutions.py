@@ -61,6 +61,7 @@ class AcademicInstitutionSerializer(serializers.ModelSerializer):
             'division', 'district', 'upazila_thana', 'post_code', 'postal_code', 'street_address',
             'latitude', 'longitude', 'map_place_id',
             'max_institutions', 'max_branches', 'max_departments',
+            'max_classes', 'max_sections', 'max_groups',
             'is_verified', 'is_active', 'is_deleted',
             'total_students_count', 'total_classes_count', 'total_branches_count', 'total_departments_count', 'total_staff_count',
             'created_at', 'updated_at',
@@ -146,6 +147,9 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
     max_institutions = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
     max_branches = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
     max_departments = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
+    max_classes = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
+    max_sections = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
+    max_groups = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
 
     # Step 2: Branding & Address
     slug = serializers.SlugField(max_length=100, required=True)
@@ -225,15 +229,18 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
         admin_password = validated_data['admin_password']
         from core.models import SystemSetting
 
-        def _global_quota(setting_key, fallback):
+        def _global_quota(setting_key, fallback, max_val=999):
             try:
-                return max(1, min(99, int(SystemSetting.get_val(setting_key, str(fallback)))))
+                return max(1, min(max_val, int(SystemSetting.get_val(setting_key, str(fallback)))))
             except (TypeError, ValueError):
                 return fallback
 
-        max_institutions = validated_data.get('max_institutions') or _global_quota('GLOBAL_MAX_INSTITUTIONS', 1)
-        max_branches = validated_data.get('max_branches') or _global_quota('GLOBAL_MAX_BRANCHES', 5)
-        max_departments = validated_data.get('max_departments') or _global_quota('GLOBAL_MAX_DEPARTMENTS', 10)
+        max_institutions = validated_data.get('max_institutions') or _global_quota('GLOBAL_MAX_INSTITUTIONS', 1, 99)
+        max_branches = validated_data.get('max_branches') or _global_quota('GLOBAL_MAX_BRANCHES', 5, 99)
+        max_departments = validated_data.get('max_departments') or _global_quota('GLOBAL_MAX_DEPARTMENTS', 10, 99)
+        max_classes = validated_data.get('max_classes') or _global_quota('GLOBAL_MAX_CLASSES', 50, 999)
+        max_sections = validated_data.get('max_sections') or _global_quota('GLOBAL_MAX_SECTIONS', 100, 999)
+        max_groups = validated_data.get('max_groups') or _global_quota('GLOBAL_MAX_GROUPS', 100, 999)
         preset_type = validated_data.get('preset_type', 'HIFZ')
 
         with transaction.atomic():
@@ -261,6 +268,9 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
                 max_institutions=max_institutions,
                 max_branches=max_branches,
                 max_departments=max_departments,
+                max_classes=max_classes,
+                max_sections=max_sections,
+                max_groups=max_groups,
                 is_verified=True,
                 is_active=True,
             )

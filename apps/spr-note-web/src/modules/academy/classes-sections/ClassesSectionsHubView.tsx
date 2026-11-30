@@ -22,6 +22,7 @@ import { useRightSidebar } from '../../../context/RightSidebarContext';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { useTenant } from '../../../context/TenantContext';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
 import { isUserSuperAdmin } from '../../../utils/roleUtils';
 import { ClassManagementView } from './classes';
 import { SectionManagementView } from './sections';
@@ -32,9 +33,10 @@ import { ClassMetrics, SectionMetrics, GroupMetrics } from './types';
 export default function ClassesSectionsHubView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { openDrawer } = useRightSidebar();
-  const { isSectionEnabled } = useFeatureControl();
-  const { activeTenantId, isMultiTenantAdmin } = useTenant();
+  const { isSectionEnabled, quotas } = useFeatureControl();
+  const { activeTenantId, currentInstitution, isMultiTenantAdmin } = useTenant();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const location = useLocation();
   const urlTab = searchParams.get('tab');
   const pathTab =
@@ -278,7 +280,39 @@ export default function ClassesSectionsHubView() {
     );
   };
 
+  const effectiveQuotas = useMemo(
+    () => ({
+      maxClasses: Number(currentInstitution?.max_classes ?? quotas?.max_classes ?? 50) || 1,
+      maxSections: Number(currentInstitution?.max_sections ?? quotas?.max_sections ?? 100) || 1,
+      maxGroups: Number(currentInstitution?.max_groups ?? quotas?.max_groups ?? 100) || 1,
+    }),
+    [currentInstitution, quotas]
+  );
+
   const handlePrimaryAction = () => {
+    if (!isSuperAdmin) {
+      if (activeTab === 'classes' && (classMetrics.total_classes ?? 0) >= effectiveQuotas.maxClasses) {
+        showToast(
+          `Class limit reached (${effectiveQuotas.maxClasses}). Update quota in Feature & Module Control.`,
+          'warning'
+        );
+        return;
+      }
+      if (activeTab === 'sections' && (sectionMetrics.total_sections ?? 0) >= effectiveQuotas.maxSections) {
+        showToast(
+          `Section limit reached (${effectiveQuotas.maxSections}). Update quota in Feature & Module Control.`,
+          'warning'
+        );
+        return;
+      }
+      if (activeTab === 'groups' && (groupMetrics.total_groups ?? 0) >= effectiveQuotas.maxGroups) {
+        showToast(
+          `Group limit reached (${effectiveQuotas.maxGroups}). Update quota in Feature & Module Control.`,
+          'warning'
+        );
+        return;
+      }
+    }
     if (activeTab === 'sections') {
       openDrawer('section', { mode: 'add' });
     } else if (activeTab === 'groups') {

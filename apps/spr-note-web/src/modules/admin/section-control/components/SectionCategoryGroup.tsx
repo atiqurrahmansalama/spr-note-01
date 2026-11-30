@@ -7,11 +7,14 @@ import { SectionCategory, SectionItem, StructureQuotas } from '../types';
 
 const GROUP_QUOTA_CONFIG: Record<
   string,
-  { quotaKey: keyof StructureQuotas; multiKey: string }
+  { quotaKey: keyof StructureQuotas; multiKey?: string }
 > = {
   campus_group_academies: { quotaKey: 'max_institutions', multiKey: 'campus_multi_academy' },
   campus_group_branches: { quotaKey: 'max_branches', multiKey: 'campus_multi_branch' },
   campus_group_departments: { quotaKey: 'max_departments', multiKey: 'campus_multi_department' },
+  classes_tab_classes: { quotaKey: 'max_classes' },
+  classes_tab_sections: { quotaKey: 'max_sections' },
+  classes_tab_groups: { quotaKey: 'max_groups' },
 };
 
 export const WIDGET_SOURCE_PREREQUISITES: Record<string, { label: string; sectionKey: string }> = {
@@ -275,11 +278,15 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
                 GROUP_QUOTA_CONFIG[section.section_key] &&
                 (() => {
                   const cfg = GROUP_QUOTA_CONFIG[section.section_key];
-                  const multiChild = section.children?.find((c) => c.section_key === cfg.multiKey);
-                  const multiEnabled =
-                    modifiedFlags[cfg.multiKey] !== undefined
-                      ? modifiedFlags[cfg.multiKey]
-                      : Boolean(multiChild?.effective_enabled);
+                  const multiKey = cfg.multiKey;
+                  const multiChild = multiKey
+                    ? section.children?.find((c) => c.section_key === multiKey)
+                    : undefined;
+                  const multiEnabled = multiKey
+                    ? modifiedFlags[multiKey] !== undefined
+                      ? modifiedFlags[multiKey]
+                      : Boolean(multiChild?.effective_enabled)
+                    : true;
                   const groupActive = section.has_switch === false ? parentActive : parentActive && isEnabled;
 
                   return (
