@@ -105,9 +105,9 @@ class TicketMessage(models.Model):
 
 class InstitutionalCommunication(models.Model):
     """
-    Enterprise In-App Communications & Memos
-    ========================================
-    Internal notices, administrative memos, and official announcements.
+    Enterprise In-App Communications & Academy Announcements
+    ========================================================
+    Internal notices, administrative memos, and official campus announcements.
     """
 
     AUDIENCE_CHOICES = (
@@ -116,6 +116,21 @@ class InstitutionalCommunication(models.Model):
         ('STAFF', 'All Staff & Faculty'),
         ('STUDENTS', 'Students & Guardians'),
         ('ADMINS', 'Administrative Leadership'),
+    )
+
+    CATEGORY_CHOICES = (
+        ('GENERAL', 'General Notice'),
+        ('ACADEMIC', 'Academic & Exams'),
+        ('EVENT', 'Campus Event'),
+        ('HOLIDAY', 'Holiday / Break'),
+        ('ADMIN', 'Administrative Directive'),
+        ('URGENT', 'Urgent Alert'),
+    )
+
+    PRIORITY_CHOICES = (
+        ('NORMAL', 'Normal'),
+        ('IMPORTANT', 'Important'),
+        ('URGENT', 'Urgent'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -127,9 +142,21 @@ class InstitutionalCommunication(models.Model):
     )
     title = models.CharField(max_length=255)
     body = models.TextField()
+    category = models.CharField(max_length=32, choices=CATEGORY_CHOICES, default='GENERAL', db_index=True)
+    priority = models.CharField(max_length=16, choices=PRIORITY_CHOICES, default='NORMAL', db_index=True)
     audience = models.CharField(max_length=32, choices=AUDIENCE_CHOICES, default='ALL')
+    target_class = models.ForeignKey(
+        'core.StudentClass',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='targeted_announcements'
+    )
     is_pinned = models.BooleanField(default=False)
     is_published = models.BooleanField(default=True)
+    is_archived = models.BooleanField(default=False, db_index=True)
+    notify_in_app = models.BooleanField(default=False)
+    expires_at = models.DateTimeField(null=True, blank=True)
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

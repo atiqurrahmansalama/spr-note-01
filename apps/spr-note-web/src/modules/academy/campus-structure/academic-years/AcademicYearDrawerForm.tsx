@@ -104,8 +104,10 @@ export default function AcademicYearDrawerForm({
     };
   });
 
-  // Auto-Save / Draft Persistence
-  const storageKey = year ? `acad_year_edit_${year.id}` : `acad_year_create_${activeTenantId || 'default'}`;
+  // Auto-Save / Draft Persistence (Strictly tenant-scoped)
+  const storageKey = year
+    ? `acad_year_${activeTenantId || 'default'}_edit_${year.id}`
+    : `acad_year_create_${activeTenantId || 'default'}`;
   const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
     formData,
     setFormData,

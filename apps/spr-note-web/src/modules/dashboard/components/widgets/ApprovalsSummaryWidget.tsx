@@ -11,6 +11,7 @@ import {
   SparklesIcon,
 } from '@/components/ui/Icons';
 import { useRightSidebar } from '@/context/RightSidebarContext';
+import EmptyState from '@/components/ui/EmptyState';
 import { getApprovalSummary, getApprovals } from '@/api/approvals';
 import { useTranslation } from '@/i18n';
 import type { ApprovalSummaryCounts, ApprovalRequestItem } from '@/modules/approvals/types';
@@ -187,14 +188,16 @@ export default function ApprovalsSummaryWidget({
             {t('loadingQueue', 'Checking pending approvals...')}
           </div>
         ) : recentPending.length === 0 ? (
-          <div className="py-6 px-4 rounded-2xl theme-bg-app text-center border-0">
-            <p className="text-xs font-semibold theme-text-primary">
-              {t('allCaughtUp', 'All caught up!')}
-            </p>
-            <p className="text-[11px] theme-text-secondary mt-0.5">
-              {t('noPendingNotice', 'No applications or requests currently awaiting review.')}
-            </p>
-          </div>
+          <EmptyState
+            variant="minimal"
+            size="compact"
+            icon={ChecklistIcon}
+            iconVariant="accent"
+            iconClassName="!border-0"
+            title={t('allCaughtUp', 'All caught up!')}
+            description={t('noPendingNotice', 'No applications or requests currently awaiting review.')}
+            className="rounded-2xl theme-bg-app py-5"
+          />
         ) : (
           <div className="space-y-1.5 border-0">
             {recentPending.map((item) => {

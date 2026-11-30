@@ -70,6 +70,24 @@ class HasSectionAccess(BasePermission):
         if pk == 'me' or str(pk) == str(request.user.id):
             return True
 
+        # Allow any user to read their own StaffProfile or linked Student academic profile
+        if request.method in SAFE_METHODS:
+            staff_profile = getattr(request.user, 'staff_profile', None)
+            if section_key == 'staff_management' and pk and staff_profile:
+                if str(pk) == str(staff_profile.id) or (
+                    staff_profile.employee_id and str(pk).lower() == str(staff_profile.employee_id).lower()
+                ):
+                    return True
+            if section_key in ('staff_attendance', 'staff_daily_attendance', 'staff_leaves') and staff_profile:
+                staff_param = request.query_params.get('staff')
+                if staff_param and str(staff_param) == str(staff_profile.id):
+                    return True
+            if section_key == 'student_roster' and pk and getattr(view, 'action', None) in ('retrieve', 'full_profile'):
+                from core.services import resolve_user_linked_students
+                linked_ids = {str(s.id) for s in resolve_user_linked_students(request.user)}
+                if str(pk) in linked_ids:
+                    return True
+
         try:
             from core.services import get_resolved_feature_flags_for_user
             flags, _ = get_resolved_feature_flags_for_user(request.user)
@@ -162,6 +180,13 @@ class IsOwnerOrSuperAdmin(BasePermission):
         owner = getattr(obj, 'created_by', None) or getattr(obj, 'user', None) or getattr(obj, 'owner', None)
         if owner and owner == request.user:
             return True
+
+        # Allow guardian/student accounts to read their own linked student record
+        if request.method in SAFE_METHODS and hasattr(obj, 'uniq_id'):
+            from core.services import resolve_user_linked_students
+            linked_ids = {str(s.id) for s in resolve_user_linked_students(request.user)}
+            if str(obj.id) in linked_ids:
+                return True
 
         return False
 

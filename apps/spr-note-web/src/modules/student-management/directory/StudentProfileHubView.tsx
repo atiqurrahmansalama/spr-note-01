@@ -30,14 +30,23 @@ import {
   DocumentRenameModal,
 } from './profile';
 
-export const StudentProfileHubView: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+export interface StudentProfileHubViewProps {
+  profileIdOverride?: string;
+  isSelfProfile?: boolean;
+}
+
+export const StudentProfileHubView: React.FC<StudentProfileHubViewProps> = ({
+  profileIdOverride,
+  isSelfProfile = false,
+}) => {
+  const { id: paramId } = useParams<{ id: string }>();
+  const id = profileIdOverride || paramId;
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { isSectionEnabled } = useFeatureControl();
   const { openDrawer, closeDrawer } = useRightSidebar();
 
-  const canViewProfile = isSectionEnabled('student_roster_view_profile');
+  const canViewProfile = isSelfProfile || isSectionEnabled('student_roster_view_profile');
   const canEditStudent = isSectionEnabled('student_roster_edit_student');
   const canTransferStudent = isSectionEnabled('student_roster_academic_transfer');
 
@@ -79,7 +88,9 @@ export const StudentProfileHubView: React.FC = () => {
           }
         } else {
           showToast('Student profile not found.', 'error');
-          navigate('/students');
+          if (!isSelfProfile) {
+            navigate('/students');
+          }
         }
       } catch (err: any) {
         console.error('Error fetching student profile:', err);
@@ -337,11 +348,11 @@ export const StudentProfileHubView: React.FC = () => {
           <h2 className="text-lg font-bold theme-text-primary">Student Profile Not Found</h2>
           <button
             type="button"
-            onClick={() => navigate('/students')}
+            onClick={() => navigate(isSelfProfile ? '/profile-settings' : '/students')}
             className="inline-flex items-center gap-1.5 px-4 py-2 theme-bg-app hover:theme-bg-elevated/40 theme-text-primary rounded-2xl text-xs font-semibold cursor-pointer border-0 shadow-xs"
           >
             <ChevronLeftIcon className="w-3.5 h-3.5" />
-            <span>Return to Student Roster</span>
+            <span>{isSelfProfile ? 'Return to Profile Settings' : 'Return to Student Roster'}</span>
           </button>
         </div>
       </PageContainer>

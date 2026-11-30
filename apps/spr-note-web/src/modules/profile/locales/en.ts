@@ -18,6 +18,15 @@ export default {
   groupDangerZone: "Danger Zone & System Actions",
 
   // Items
+  myProfileTitle: "My Profile",
+  myAcademicProfileSubtitle: "View your complete academic, roster, attendance, and institution records",
+  loadingMyAcademicProfileTitle: "Loading Academic Profile...",
+  loadingMyAcademicProfileSubtitle: "Resolving your linked staff or student record",
+  myProfileNoAcademicTitle: "No Linked Academic Profile Yet",
+  myProfileNoAcademicDesc: "Your account is not linked to a Staff Roster or Student Record in the active academic workspace yet.",
+  backToProfileSettings: "Back to Profile Settings",
+  staffAcademicProfileTab: "Staff Profile",
+  studentAcademicProfileTab: "Student Profile",
   twoFactorTitle: "Two-Factor Authentication (2FA)",
   twoFactorSubtitle: "Safeguard sign-ins with TOTP Authenticator apps (Google / Microsoft Authenticator)",
   badgeEnabled: "Enabled",

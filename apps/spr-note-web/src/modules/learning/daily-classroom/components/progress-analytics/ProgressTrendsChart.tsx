@@ -312,7 +312,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
   return (
     <TrendChart
       title={title || "Daily Recitation Progress & Trends"}
-      subtitle={subtitle !== undefined ? subtitle : "Chronological progress driven by date criteria"}
+      subtitle={subtitle ?? ""}
       emptyMessage="No recitation reports found matching the selected date criteria."
       emptyIcon={BookOpenIcon}
       dataPoints={trendPoints}

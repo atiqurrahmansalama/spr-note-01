@@ -39,6 +39,8 @@ export const en = {
   admissionPipeline: 'Admission Application Pipeline',
   residentialOccupancy: 'Residential & Hostel Occupancy',
   noticeBoard: 'Institutional Notice Board',
+  noNoticesTitle: 'No Active Announcements',
+  noNoticesDesc: 'Published academy announcements will appear here automatically.',
 
   // Metrics Labels
   totalStudents: 'Total Students',

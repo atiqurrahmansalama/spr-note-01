@@ -48,11 +48,25 @@ export interface UserProfile {
     department_id?: string | number | null;
   } | null;
   staff_id?: string | number | null;
+  student_profile?: LinkedStudentSummary | null;
+  student_id?: string | number | null;
+  linked_students?: LinkedStudentSummary[];
   is_academy_admin?: boolean;
   is_staff?: boolean;
   date_joined?: string;
   last_login?: string;
   [key: string]: any;
+}
+
+export interface LinkedStudentSummary {
+  id: string | number;
+  uniq_id?: string;
+  student_id_card_number?: string;
+  name?: string;
+  roll_number?: number | null;
+  class_name?: string;
+  group_name?: string;
+  institution_id?: string | number | null;
 }
 
 export interface UserSession {

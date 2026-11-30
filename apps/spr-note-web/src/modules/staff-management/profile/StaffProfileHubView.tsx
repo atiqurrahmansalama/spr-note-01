@@ -46,8 +46,17 @@ import { StaffApplyLeaveModal } from './modals/StaffApplyLeaveModal';
 import { DocumentPreviewModal } from '@/modules/student-management/directory/profile/modals/DocumentPreviewModal';
 import { DocumentRenameModal } from '@/modules/student-management/directory/profile/modals/DocumentRenameModal';
 
-export const StaffProfileHubView: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+export interface StaffProfileHubViewProps {
+  profileIdOverride?: string;
+  isSelfProfile?: boolean;
+}
+
+export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
+  profileIdOverride,
+  isSelfProfile = false,
+}) => {
+  const { id: paramId } = useParams<{ id: string }>();
+  const id = profileIdOverride || paramId;
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { isSectionEnabled } = useFeatureControl();
@@ -55,7 +64,7 @@ export const StaffProfileHubView: React.FC = () => {
 
   // Feature Flag switches
   const canViewProfile =
-    isSectionEnabled('staff_roster_view_profile') || isSectionEnabled('staff_roster');
+    isSelfProfile || isSectionEnabled('staff_roster_view_profile') || isSectionEnabled('staff_roster');
   const canEditStaff = isSectionEnabled('staff_roster_edit_staff');
   const canAssignDuties = isSectionEnabled('staff_roster_assign_duties');
 
@@ -94,7 +103,7 @@ export const StaffProfileHubView: React.FC = () => {
         setStaff(data);
 
         // Automatically synchronize URL in address bar to human-readable employee_id slug
-        if (data?.employee_id && typeof window !== 'undefined') {
+        if (!isSelfProfile && data?.employee_id && typeof window !== 'undefined') {
           const cleanSlug = data.employee_id.toLowerCase();
           if (id && id.toLowerCase() !== cleanSlug) {
             const currentSearch = window.location.search || '';
@@ -429,11 +438,11 @@ export const StaffProfileHubView: React.FC = () => {
           The requested staff record does not exist or has been archived.
         </p>
         <button
-          onClick={() => navigate('/staff/roster')}
+          onClick={() => navigate(isSelfProfile ? '/profile-settings' : '/staff/roster')}
           className="inline-flex items-center gap-1.5 px-4 py-2 theme-bg-app hover:theme-bg-elevated/40 theme-text-primary rounded-2xl text-xs font-semibold cursor-pointer border-0 shadow-xs"
         >
           <ChevronLeftIcon className="w-3.5 h-3.5" />
-          <span>Return to Staff Directory</span>
+          <span>{isSelfProfile ? 'Return to Profile Settings' : 'Return to Staff Directory'}</span>
         </button>
       </div>
     );

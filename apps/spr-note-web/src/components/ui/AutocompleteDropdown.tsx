@@ -54,6 +54,7 @@ export interface AutocompleteDropdownProps {
   icon?: React.ComponentType<{ className?: string }> | null;
   error?: string | null;
   selectedId?: string | number | null;
+  filterOption?: (item: AutocompleteOption | string, term: string) => boolean;
   [key: string]: any;
 }
 
@@ -95,6 +96,7 @@ export default function AutocompleteDropdown({
   disabled = false,
   icon: Icon = null,
   error = null,
+  filterOption = undefined,
   id = '',
   inputId = '',
   name = '',
@@ -141,6 +143,9 @@ export default function AutocompleteDropdown({
 
       const matchesTerm = (searchTerm: string) => {
         if (!searchTerm || !searchTerm.trim()) return true;
+        if (filterOption) {
+          return filterOption(item, searchTerm.trim());
+        }
         const term = searchTerm.trim().toLowerCase();
         const labelText = (typeof item === 'string' ? item : item?.label || item?.name || '').toLowerCase();
         const sub = (
@@ -176,7 +181,7 @@ export default function AutocompleteDropdown({
       // 3. Fallback when not typing and showAllOptionsOnFocus is false
       return matchesTerm(safeSearchTerm);
     });
-  }, [options, showAllOptionsOnFocus, safeSearchTerm, readOnly, isOpen]);
+  }, [options, showAllOptionsOnFocus, safeSearchTerm, readOnly, isOpen, filterOption]);
 
   const triggerNextFocus = () => {
     if (onNextFocus) {

@@ -115,9 +115,9 @@ export const academicYearsStore = {
     const safeYears = Array.isArray(years) ? years : [];
     writeJSON(key, safeYears);
 
-    // Synchronize session names with legacy sessions store
+    // Synchronize session names with tenant-scoped sessions store
     try {
-      const existingSessions = sessions.getAll() || [];
+      const existingSessions = sessions.getAll(tenantId) || [];
       const updatedSessions = [...existingSessions];
       safeYears.forEach((y) => {
         if (
@@ -129,7 +129,7 @@ export const academicYearsStore = {
           updatedSessions.push({ id: `sess_${y.id}`, name: y.name, _local: true });
         }
       });
-      sessions.saveAll(updatedSessions);
+      sessions.saveAll(updatedSessions, tenantId);
     } catch {}
 
     if (typeof window !== 'undefined') {

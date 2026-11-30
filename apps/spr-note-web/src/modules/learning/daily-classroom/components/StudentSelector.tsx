@@ -40,6 +40,7 @@ export interface StudentSelectorProps {
   size?: "sm" | "md" | "lg";
   className?: string;
   showAllOptionsOnFocus?: boolean;
+  searchFields?: "all" | "nameAndRoll";
   actionLabel?: string | null;
   actionTo?: string | ((searchTerm: string) => string) | null;
   actionTitle?: string | null;
@@ -69,6 +70,7 @@ export default function StudentSelector({
   size = "md",
   className = "",
   showAllOptionsOnFocus = true,
+  searchFields = "all",
   actionLabel = "+ Add Student",
   actionTo,
   actionTitle = "Add new student (Quick Admission)",
@@ -389,6 +391,22 @@ export default function StudentSelector({
     return `/admission?${params.toString()}`;
   };
 
+  const nameAndRollFilterOption = useMemo(() => {
+    if (searchFields !== "nameAndRoll") return undefined;
+    return (item: AutocompleteOption | string, rawTerm: string) => {
+      const term = rawTerm.trim().toLowerCase();
+      if (!term) return true;
+      const labelText = (
+        typeof item === "string" ? item : item?.label || item?.name || ""
+      ).toLowerCase();
+      const rollVal =
+        typeof item === "object" && item?.roll_number != null
+          ? String(item.roll_number).toLowerCase()
+          : "";
+      return labelText.includes(term) || (Boolean(rollVal) && rollVal.includes(term));
+    };
+  }, [searchFields]);
+
   return (
     <div className={`w-full ${className}`}>
       <AutocompleteDropdown
@@ -399,6 +417,7 @@ export default function StudentSelector({
         selectedId={studentId ? String(studentId) : undefined}
         onChange={handleSelect}
         onQueryChange={(val) => onStudentSelect && onStudentSelect(val)}
+        filterOption={nameAndRollFilterOption}
         placeholder={placeholder}
         label={label}
         actionLabel={canAddStudent ? actionLabel : null}

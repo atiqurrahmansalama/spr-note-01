@@ -46,6 +46,9 @@ export const SectionControlView: React.FC = () => {
     dbAcademies,
     dbUsers,
     categories,
+    isStructureScope,
+    structureQuotas,
+    modifiedQuotas,
     modifiedFlags,
     modifiedCount,
     totalSectionsCount,
@@ -57,6 +60,7 @@ export const SectionControlView: React.FC = () => {
     auditLogs,
     loadingLogs,
     handleToggle,
+    handleQuotaChange,
     handleSaveBatch,
     handleDiscardChanges,
     handleResetOverrides,
@@ -281,6 +285,10 @@ export const SectionControlView: React.FC = () => {
                 modifiedFlags={modifiedFlags}
                 searchFilter={searchFilter}
                 onToggle={handleToggle}
+                showStructureQuotas={isStructureScope}
+                structureQuotas={structureQuotas}
+                modifiedQuotas={modifiedQuotas}
+                onQuotaChange={handleQuotaChange}
               />
             ))
           )}

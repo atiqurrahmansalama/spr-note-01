@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
 import SectionToggleCard from './SectionToggleCard';
+import SectionInlineQuotaRow from './SectionInlineQuotaRow';
 import { useSectionTranslation } from '../hooks/useSectionTranslation';
 import { useFeatureControl } from '../../../../context/FeatureControlContext';
-import { SectionCategory, SectionItem } from '../types';
+import { SectionCategory, SectionItem, StructureQuotas } from '../types';
+
+const GROUP_QUOTA_CONFIG: Record<
+  string,
+  { quotaKey: keyof StructureQuotas; multiKey: string }
+> = {
+  campus_group_academies: { quotaKey: 'max_institutions', multiKey: 'campus_multi_academy' },
+  campus_group_branches: { quotaKey: 'max_branches', multiKey: 'campus_multi_branch' },
+  campus_group_departments: { quotaKey: 'max_departments', multiKey: 'campus_multi_department' },
+};
 
 export const WIDGET_SOURCE_PREREQUISITES: Record<string, { label: string; sectionKey: string }> = {
   dashboard_widget_working_hours: { label: 'Working Hours', sectionKey: 'calendar_tab_working_hours' },
@@ -68,6 +78,10 @@ export interface SectionCategoryGroupProps {
   modifiedFlags: Record<string, boolean>;
   searchFilter: string;
   onToggle: (sectionKey: string, currentVal: boolean) => void;
+  showStructureQuotas?: boolean;
+  structureQuotas?: StructureQuotas;
+  modifiedQuotas?: Partial<StructureQuotas>;
+  onQuotaChange?: (quotaKey: keyof StructureQuotas, nextValue: number) => void;
 }
 
 /**
@@ -98,6 +112,10 @@ interface SectionTreeNodeProps {
   expandedMap: Record<string, boolean>;
   onToggleExpand: (sectionKey: string) => void;
   onToggle: (sectionKey: string, currentVal: boolean) => void;
+  showStructureQuotas?: boolean;
+  structureQuotas?: StructureQuotas;
+  modifiedQuotas?: Partial<StructureQuotas>;
+  onQuotaChange?: (quotaKey: keyof StructureQuotas, nextValue: number) => void;
 }
 
 /**
@@ -113,6 +131,10 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
   expandedMap,
   onToggleExpand,
   onToggle,
+  showStructureQuotas = false,
+  structureQuotas,
+  modifiedQuotas,
+  onQuotaChange,
 }) => {
   const hasLocalMod = modifiedFlags[section.section_key] !== undefined;
   const isEnabled = hasLocalMod ? modifiedFlags[section.section_key] : section.effective_enabled;
@@ -217,6 +239,10 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
                         expandedMap={expandedMap}
                         onToggleExpand={onToggleExpand}
                         onToggle={onToggle}
+                        showStructureQuotas={showStructureQuotas}
+                        structureQuotas={structureQuotas}
+                        modifiedQuotas={modifiedQuotas}
+                        onQuotaChange={onQuotaChange}
                       />
                     ))}
                   </div>
@@ -224,19 +250,50 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
               ))}
             </div>
           ) : (
-            visibleChildren.map((child) => (
-              <SectionTreeNode
-                key={child.id || child.section_key}
-                section={child}
-                depth={depth + 1}
-                parentActive={section.has_switch === false ? parentActive : parentActive && isEnabled}
-                modifiedFlags={modifiedFlags}
-                searchFilter={searchFilter}
-                expandedMap={expandedMap}
-                onToggleExpand={onToggleExpand}
-                onToggle={onToggle}
-              />
-            ))
+            <>
+              {visibleChildren.map((child) => (
+                <SectionTreeNode
+                  key={child.id || child.section_key}
+                  section={child}
+                  depth={depth + 1}
+                  parentActive={section.has_switch === false ? parentActive : parentActive && isEnabled}
+                  modifiedFlags={modifiedFlags}
+                  searchFilter={searchFilter}
+                  expandedMap={expandedMap}
+                  onToggleExpand={onToggleExpand}
+                  onToggle={onToggle}
+                  showStructureQuotas={showStructureQuotas}
+                  structureQuotas={structureQuotas}
+                  modifiedQuotas={modifiedQuotas}
+                  onQuotaChange={onQuotaChange}
+                />
+              ))}
+
+              {showStructureQuotas &&
+                structureQuotas &&
+                onQuotaChange &&
+                GROUP_QUOTA_CONFIG[section.section_key] &&
+                (() => {
+                  const cfg = GROUP_QUOTA_CONFIG[section.section_key];
+                  const multiChild = section.children?.find((c) => c.section_key === cfg.multiKey);
+                  const multiEnabled =
+                    modifiedFlags[cfg.multiKey] !== undefined
+                      ? modifiedFlags[cfg.multiKey]
+                      : Boolean(multiChild?.effective_enabled);
+                  const groupActive = section.has_switch === false ? parentActive : parentActive && isEnabled;
+
+                  return (
+                    <SectionInlineQuotaRow
+                      quotaKey={cfg.quotaKey}
+                      value={structureQuotas[cfg.quotaKey]}
+                      hasLocalMod={modifiedQuotas?.[cfg.quotaKey] !== undefined}
+                      parentActive={groupActive}
+                      multiModeEnabled={groupActive && multiEnabled}
+                      onChange={onQuotaChange}
+                    />
+                  );
+                })()}
+            </>
           )}
         </div>
       )}
@@ -249,6 +306,10 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
   modifiedFlags,
   searchFilter,
   onToggle,
+  showStructureQuotas = false,
+  structureQuotas,
+  modifiedQuotas,
+  onQuotaChange,
 }) => {
   const { t } = useSectionTranslation();
 
@@ -290,6 +351,10 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
             expandedMap={expandedMap}
             onToggleExpand={handleToggleExpand}
             onToggle={onToggle}
+            showStructureQuotas={showStructureQuotas}
+            structureQuotas={structureQuotas}
+            modifiedQuotas={modifiedQuotas}
+            onQuotaChange={onQuotaChange}
           />
         ))}
       </div>

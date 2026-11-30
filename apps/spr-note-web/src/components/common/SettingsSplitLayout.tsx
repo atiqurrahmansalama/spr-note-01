@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import PageHeader from "../ui/PageHeader";
-import { ChevronRightIcon, ArrowLeftIcon } from "../ui/Icons";
+import { ArrowLeftIcon } from "../ui/Icons";
 import CustomInput from "../ui/CustomInput";
+import SettingsMenuList, { type SettingsMenuGroup, type SettingsMenuItem } from "./SettingsMenuList";
 
 export interface SettingsSectionItem {
   id: string;
@@ -110,113 +111,31 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
     if (onSectionChange) onSectionChange(secId);
   };
 
+  const menuGroups = useMemo<SettingsMenuGroup[]>(() => {
+    return Object.keys(groupedSections).map((groupName) => ({
+      id: groupName || "default",
+      title: groupName || undefined,
+      items: groupedSections[groupName].map<SettingsMenuItem>((sec) => ({
+        id: sec.id,
+        title: sec.title,
+        icon: sec.icon,
+        tag: sec.tag,
+        badge: sec.badge,
+      })),
+    }));
+  }, [groupedSections]);
+
   /**
-   * Helper to render clean grouped navigation cards matching the reference design
+   * Renders grouped navigation cards using shared SettingsMenuList component
    */
-  const renderNavigationGroups = (_isMobile = false) => {
-    const groupKeys = Object.keys(groupedSections);
-
-    if (groupKeys.length === 0) {
-      return (
-        <div className="p-6 rounded-3xl theme-bg-surface shadow-xs border-0 text-center">
-          <p className="text-xs theme-text-secondary">No matching settings found</p>
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-4">
-        {groupKeys.map((groupName) => {
-          const items = groupedSections[groupName];
-          return (
-            <div key={groupName || "default"} className="space-y-1.5">
-              {groupName && (
-                <div className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary px-2 select-none">
-                  {groupName}
-                </div>
-              )}
-
-              <div className="rounded-3xl theme-bg-surface shadow-xs p-1.5 space-y-1 border-0">
-                {items.map((sec) => {
-                  const isActive = sec.id === activeSection;
-                  const IconComp = sec.icon;
-
-                  return (
-                    <button
-                      key={sec.id}
-                      type="button"
-                      onClick={() => handleSelectSection(sec.id)}
-                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-left transition-all cursor-pointer group select-none border-0 ${
-                        isActive
-                          ? "theme-bg-accent-soft theme-accent font-bold shadow-2xs"
-                          : "hover:theme-bg-elevated/60 theme-text-secondary hover:theme-text-primary"
-                      }`}
-                    >
-                      {/* Left: Theme-Colored Icon + Section Title */}
-                      <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                        {IconComp && (
-                          <div className="shrink-0 flex items-center justify-center">
-                            <IconComp
-                              className={`w-4 h-4 transition-colors ${
-                                isActive
-                                  ? "theme-accent"
-                                  : "theme-accent/75 group-hover:theme-accent"
-                              }`}
-                            />
-                          </div>
-                        )}
-
-                        <div className="min-w-0">
-                          <span
-                            className={`text-xs truncate block ${
-                              isActive
-                                ? "theme-accent font-bold"
-                                : "theme-text-primary font-medium group-hover:theme-text-primary"
-                            }`}
-                          >
-                            {sec.title}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Right: Optional tag/value & Chevron Right Arrow */}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {sec.tag && (
-                          <span className="text-[11px] theme-text-secondary font-medium">
-                            {sec.tag}
-                          </span>
-                        )}
-
-                        {sec.badge !== undefined && sec.badge !== null && (
-                          <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                              isActive
-                                ? "theme-bg-accent-soft theme-accent"
-                                : "theme-bg-elevated/70 theme-text-secondary"
-                            }`}
-                          >
-                            {sec.badge}
-                          </span>
-                        )}
-
-                        <ChevronRightIcon
-                          className={`w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 ${
-                            isActive
-                              ? "theme-accent"
-                              : "theme-text-secondary group-hover:theme-text-primary"
-                          }`}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
+  const renderNavigationGroups = () => (
+    <SettingsMenuList
+      groups={menuGroups}
+      activeItemId={activeSection}
+      onSelectItem={(item) => handleSelectSection(item.id)}
+      emptyText="No matching settings found"
+    />
+  );
 
   return (
     <div
@@ -249,7 +168,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
                 />
               )}
 
-              {renderNavigationGroups(true)}
+              {renderNavigationGroups()}
             </div>
           ) : (
             /* State B: Full Width Detail View (< 740px / Mobile) */
@@ -306,7 +225,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
                 className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pb-10 space-y-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:bg-transparent"
                 style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
               >
-                {renderNavigationGroups(false)}
+                {renderNavigationGroups()}
               </div>
             </div>
 

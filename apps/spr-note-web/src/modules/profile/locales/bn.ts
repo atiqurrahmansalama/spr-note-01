@@ -18,6 +18,15 @@ export default {
   groupDangerZone: "সিস্টেম অ্যাকশন ও প্রস্থান",
 
   // Items
+  myProfileTitle: "আমার প্রোফাইল",
+  myAcademicProfileSubtitle: "আপনার সম্পূর্ণ একাডেমিক, রোস্টার, উপস্থিতি এবং প্রতিষ্ঠানের তথ্য দেখুন",
+  loadingMyAcademicProfileTitle: "একাডেমিক প্রোফাইল লোড হচ্ছে...",
+  loadingMyAcademicProfileSubtitle: "আপনার যুক্ত স্টাফ বা শিক্ষার্থী প্রোফাইল অনুসন্ধান করা হচ্ছে",
+  myProfileNoAcademicTitle: "কোনো একাডেমিক প্রোফাইল যুক্ত নেই",
+  myProfileNoAcademicDesc: "সক্রিয় একাডেমিক প্রতিষ্ঠানে আপনার অ্যাকাউন্টের সাথে এখনো কোনো স্টাফ বা শিক্ষার্থী প্রোফাইল যুক্ত করা হয়নি।",
+  backToProfileSettings: "প্রোফাইল সেটিংসে ফিরে যান",
+  staffAcademicProfileTab: "স্টাফ প্রোফাইল",
+  studentAcademicProfileTab: "শিক্ষার্থী প্রোফাইল",
   twoFactorTitle: "টু-ফ্যাক্টর অথেন্টিকেশন (2FA)",
   twoFactorSubtitle: "TOTP অথেন্টিকেটর অ্যাপ (Google / Microsoft Authenticator) দিয়ে লগইন সুরক্ষিত করুন",
   badgeEnabled: "সক্রিয়",

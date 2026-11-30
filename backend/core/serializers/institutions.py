@@ -143,9 +143,9 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
     )
     eiin_or_reg_no = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     phone = serializers.CharField(max_length=30, required=True)
-    max_institutions = serializers.IntegerField(required=False, default=1, min_value=1)
-    max_branches = serializers.IntegerField(required=False, default=1, min_value=1)
-    max_departments = serializers.IntegerField(required=False, default=1, min_value=1)
+    max_institutions = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
+    max_branches = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
+    max_departments = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
 
     # Step 2: Branding & Address
     slug = serializers.SlugField(max_length=100, required=True)
@@ -223,9 +223,17 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
         admin_phone = validated_data['admin_phone']
         admin_email = validated_data.get('admin_email', '')
         admin_password = validated_data['admin_password']
-        max_institutions = validated_data.get('max_institutions', 1)
-        max_branches = validated_data.get('max_branches', 1)
-        max_departments = validated_data.get('max_departments', 1)
+        from core.models import SystemSetting
+
+        def _global_quota(setting_key, fallback):
+            try:
+                return max(1, min(99, int(SystemSetting.get_val(setting_key, str(fallback)))))
+            except (TypeError, ValueError):
+                return fallback
+
+        max_institutions = validated_data.get('max_institutions') or _global_quota('GLOBAL_MAX_INSTITUTIONS', 1)
+        max_branches = validated_data.get('max_branches') or _global_quota('GLOBAL_MAX_BRANCHES', 5)
+        max_departments = validated_data.get('max_departments') or _global_quota('GLOBAL_MAX_DEPARTMENTS', 10)
         preset_type = validated_data.get('preset_type', 'HIFZ')
 
         with transaction.atomic():

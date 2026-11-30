@@ -39,6 +39,8 @@ export const bn = {
   admissionPipeline: 'ভর্তি আবেদন পাইপলাইন',
   residentialOccupancy: 'ছাত্রাবাস ও সিট বরাদ্দ',
   noticeBoard: 'প্রাতিষ্ঠানিক নোটিশ বোর্ড',
+  noNoticesTitle: 'কোনো সক্রিয় অ্যানাউন্সমেন্ট নেই',
+  noNoticesDesc: 'একাডেমির প্রকাশিত অ্যানাউন্সমেন্টগুলো স্বয়ংক্রিয়ভাবে এখানে দেখা যাবে।',
 
   // Metrics Labels
   totalStudents: 'মোট শিক্ষার্থী',

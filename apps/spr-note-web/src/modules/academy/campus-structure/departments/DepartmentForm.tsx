@@ -70,10 +70,11 @@ export default function DepartmentForm({
   const [formData, setFormData] = useState<DepartmentFormData>(initialValues);
   const [submitting, setSubmitting] = useState(false);
 
-  // Auto-Save / Draft Persistence
+  // Auto-Save / Draft Persistence (Strictly tenant-scoped)
+  const scopedTenantKey = activeTenantId && activeTenantId !== "ALL" ? activeTenantId : formData.institution || "default";
   const storageKey = isEdit
-    ? `dept_edit_${activeDept?.id}`
-    : `dept_create_${formData.institution || "default"}`;
+    ? `dept_${scopedTenantKey}_edit_${activeDept?.id}`
+    : `dept_create_${scopedTenantKey}`;
   const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
     formData,
     setFormData,

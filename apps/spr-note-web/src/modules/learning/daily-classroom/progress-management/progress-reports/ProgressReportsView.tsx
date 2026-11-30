@@ -663,7 +663,8 @@ export default function ProgressReportsView({
             label="Student"
             actionLabel={null}
             actionTo={null}
-            placeholder="Search student, session, roll..."
+            searchFields="nameAndRoll"
+            placeholder="Search by name or roll..."
             onStudentSelect={(selected) => {
               if (!selected) {
                 setSearchQuery("");

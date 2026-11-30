@@ -18,6 +18,15 @@ export default {
   groupDangerZone: "منطقة الخطر وإجراءات النظام",
 
   // Items
+  myProfileTitle: "ملفي الشخصي",
+  myAcademicProfileSubtitle: "عرض ملفك الأكاديمي الكامل وسجلات الحضور والانتساب المؤسسي",
+  loadingMyAcademicProfileTitle: "جارٍ تحميل الملف الأكاديمي...",
+  loadingMyAcademicProfileSubtitle: "جارٍ التحقق من سجل الموظف أو الطالب المرتبط بحسابك",
+  myProfileNoAcademicTitle: "لا يوجد ملف أكاديمي مرتبط بعد",
+  myProfileNoAcademicDesc: "لم يتم ربط حسابك بسجل موظف أو طالب في المؤسسة التعليمية النشطة حتى الآن.",
+  backToProfileSettings: "العودة إلى إعدادات الملف الشخصي",
+  staffAcademicProfileTab: "ملف الموظف",
+  studentAcademicProfileTab: "ملف الطالب",
   twoFactorTitle: "المصادقة الثنائية (2FA)",
   twoFactorSubtitle: "حماية تسجيل الدخول باستخدام تطبيقات TOTP مثل Google أو Microsoft Authenticator",
   badgeEnabled: "مفعل",

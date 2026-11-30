@@ -16,6 +16,8 @@ export { default as RoutineScheduleModePicker } from './RoutineScheduleModePicke
 export { default as SaveStatusBadge } from './SaveStatusBadge';
 export { default as ScheduleTimelineDrawer } from './ScheduleTimelineDrawer';
 export { default as SettingsSplitLayout } from './SettingsSplitLayout';
+export { default as SettingsMenuList } from './SettingsMenuList';
+export type { SettingsMenuItem, SettingsMenuGroup, SettingsMenuBadgeVariant, SettingsMenuListProps } from './SettingsMenuList';
 export { default as SkeletonLoader } from './SkeletonLoader';
 export { default as UniversalManagementView } from './UniversalManagementView';
 export { default as QRCodeCardModal } from './QRCodeCardModal';

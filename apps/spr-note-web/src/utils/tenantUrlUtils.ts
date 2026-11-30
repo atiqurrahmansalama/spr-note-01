@@ -82,6 +82,15 @@ export function getPublicPortalUrl(tenant?: TenantLike | null): string {
 }
 
 /**
+ * Generates tenant-scoped admin & staff login URL:
+ * e.g. https://app.sprnote.com/a/darus-salam/login
+ */
+export function getTenantLoginUrl(tenant?: TenantLike | null): string {
+  const base = getTenantBaseUrl(tenant);
+  return `${base}/login`;
+}
+
+/**
  * Generates public role invite / join URL:
  * e.g. https://app.sprnote.com/a/darus-salam/join?token=XYZ
  */

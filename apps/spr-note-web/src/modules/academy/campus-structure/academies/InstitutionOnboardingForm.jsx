@@ -7,13 +7,23 @@ import {
   MinusIcon,
   UsersIcon,
   CheckCircleIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  RefreshIcon,
 } from '../../../../components/ui/Icons';
 import CustomInput from '../../../../components/ui/CustomInput';
 import CustomSelect from '../../../../components/ui/CustomSelect';
+import CustomButton from '../../../../components/ui/CustomButton';
 import Stepper from '../../../../components/ui/Stepper';
 import DocumentFilePicker from '../../../../components/ui/DocumentFilePicker';
 import AddressPickerInput from '../../../../components/ui/AddressPickerInput';
 import { registerInstitution, getInstitutionCategories } from '../../../../api/institutions';
+import {
+  getTenantLoginUrl,
+  getPublicPortalUrl,
+  getPublicAdmissionUrl,
+  getPublicStaffApplyUrl,
+} from '../../../../utils/tenantUrlUtils';
 import { useToast } from '../../../../context/ToastContext';
 import { useTenant } from '../../../../context/TenantContext';
 import { DrawerContainer } from '../../../../components/layout';
@@ -212,13 +222,40 @@ const FALLBACK_INSTITUTION_TYPES = [
   { value: 'OTHER', label: 'Other Educational Institution' },
 ];
 
-export default function InstitutionOnboardingForm({ onSuccess, onCancel, showStructureQuotas = false }) {
+const createInitialOnboardingForm = () => ({
+  // Step 1: Basic details
+  name: '',
+  bangla_name: '',
+  institution_type: 'MADRASA',
+  eiin_or_reg_no: '',
+  phone: '',
+  email: '',
+
+  // Step 2: Branding & Structured Address
+  slug: '',
+  logo_data: '',
+  division: 'Dhaka',
+  district: 'Dhaka',
+  upazila_thana: 'Uttara',
+  post_code: '',
+  street_address: '',
+
+  // Step 3: Admin & Presets
+  admin_name: '',
+  admin_phone: '',
+  admin_email: '',
+  admin_password: '',
+  preset_type: 'BOTH',
+});
+
+export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbedded = false }) {
   const { showToast } = useToast();
   const { switchInstitution } = useTenant();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [categories, setCategories] = useState([]);
+  const [completedResult, setCompletedResult] = useState(null);
 
   useEffect(() => {
     async function loadCats() {
@@ -234,34 +271,7 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, showStr
     loadCats();
   }, []);
 
-  const [formData, setFormData] = useState({
-    // Step 1: Basic details & Quotas
-    name: '',
-    bangla_name: '',
-    institution_type: 'MADRASA',
-    eiin_or_reg_no: '',
-    phone: '',
-    email: '',
-    max_institutions: 1,
-    max_branches: 1,
-    max_departments: 1,
-
-    // Step 2: Branding & Structured Address
-    slug: '',
-    logo_data: '',
-    division: 'Dhaka',
-    district: 'Dhaka',
-    upazila_thana: 'Uttara',
-    post_code: '',
-    street_address: '',
-
-    // Step 3: Admin & Presets
-    admin_name: '',
-    admin_phone: '',
-    admin_email: '',
-    admin_password: '',
-    preset_type: 'BOTH',
-  });
+  const [formData, setFormData] = useState(createInitialOnboardingForm);
 
   const generateSlug = (name) => {
     const clean = name
@@ -343,6 +353,17 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, showStr
       if (response?.institution?.id && switchInstitution) {
         switchInstitution(String(response.institution.id));
       }
+      setCompletedResult({
+        institution: response?.institution || {
+          name: formData.name,
+          slug: formData.slug,
+        },
+        admin_user: response?.admin_user || {
+          name: formData.admin_name,
+          phone_number: formData.admin_phone,
+          email: formData.admin_email,
+        },
+      });
       if (onSuccess) onSuccess(response);
     } catch (err) {
       console.error('[Onboarding Error]:', err);
@@ -374,8 +395,169 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, showStr
     }
   };
 
+  const handleStartAnother = () => {
+    setCompletedResult(null);
+    setStep(1);
+    setErrors({});
+    setFormData(createInitialOnboardingForm());
+  };
+
+  if (completedResult) {
+    const inst = completedResult.institution || {};
+    const admin = completedResult.admin_user || {};
+    const loginUrl = getTenantLoginUrl(inst);
+    const portalUrl = getPublicPortalUrl(inst);
+    const admissionUrl = getPublicAdmissionUrl(inst);
+    const staffApplyUrl = getPublicStaffApplyUrl(inst);
+
+    const handoverLinks = [
+      {
+        id: 'login',
+        title: 'Admin Login Link (Send to Academy Admin)',
+        badge: 'Primary Admin Access',
+        url: loginUrl,
+        copiedMsg: 'Admin login link copied!',
+      },
+      {
+        id: 'portal',
+        title: 'Public Academy Portal Link',
+        badge: 'Portal',
+        url: portalUrl,
+        copiedMsg: 'Portal link copied!',
+      },
+      {
+        id: 'admission',
+        title: 'Online Admission Link',
+        badge: 'Students',
+        url: admissionUrl,
+        copiedMsg: 'Admission link copied!',
+      },
+      {
+        id: 'staff',
+        title: 'Staff Application Link',
+        badge: 'Staff',
+        url: staffApplyUrl,
+        copiedMsg: 'Staff application link copied!',
+      },
+    ];
+
+    const copyHandoverKit = () => {
+      const kit = [
+        `Academy: ${inst.name || formData.name}`,
+        `Admin Login Link: ${loginUrl}`,
+        `Admin Name: ${admin.name || formData.admin_name}`,
+        `Admin Phone: ${admin.phone_number || formData.admin_phone}`,
+        `Admin Email: ${admin.email || formData.admin_email}`,
+        `Public Portal: ${portalUrl}`,
+        `Online Admission: ${admissionUrl}`,
+        `Staff Onboarding: ${staffApplyUrl}`,
+      ].join('\n');
+      navigator.clipboard.writeText(kit);
+      showToast('Complete admin handover details copied!', 'success');
+    };
+
+    return (
+      <DrawerContainer padding={isEmbedded ? 'none' : 'normal'} spacing="normal">
+        <div className="@container max-w-2xl mx-auto w-full space-y-5 py-2">
+          <div className="p-5 rounded-3xl theme-bg-app border-0 flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircleIcon className="w-6 h-6" />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Academy Ready
+                </span>
+                <h3 className="text-lg font-black theme-text-primary truncate">
+                  {inst.name || formData.name}
+                </h3>
+                <p className="text-xs theme-text-secondary break-words">
+                  Admin: <strong className="theme-text-primary">{admin.name || formData.admin_name}</strong> ({admin.phone_number || formData.admin_phone})
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0">
+              <CustomButton
+                variant="primary"
+                size="sm"
+                icon={CopyIcon}
+                onClick={copyHandoverKit}
+              >
+                Copy Handover Kit
+              </CustomButton>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-3.5">
+            {handoverLinks.map((lnk) => (
+              <div
+                key={lnk.id}
+                className={`p-4 rounded-2xl border-0 flex flex-col justify-between gap-3 ${
+                  lnk.id === 'login'
+                    ? 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/18 @[600px]:col-span-2'
+                    : 'theme-bg-app'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold theme-text-primary">{lnk.title}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-bg-surface theme-text-secondary">
+                      {lnk.badge}
+                    </span>
+                  </div>
+                  <p className="text-xs font-mono theme-accent break-all select-all">{lnk.url}</p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <CustomButton
+                    variant="surface"
+                    size="xs"
+                    icon={CopyIcon}
+                    fullWidth
+                    onClick={() => {
+                      navigator.clipboard.writeText(lnk.url);
+                      showToast(lnk.copiedMsg, 'success');
+                    }}
+                  >
+                    Copy Link
+                  </CustomButton>
+                  <a
+                    href={lnk.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-2 rounded-xl theme-bg-surface hover:theme-bg-elevated/50 theme-text-secondary hover:theme-text-primary flex items-center justify-center transition shadow-xs border-0 shrink-0"
+                    title="Open link"
+                  >
+                    <ExternalLinkIcon className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <CustomButton
+              variant="sub"
+              size="sm"
+              icon={RefreshIcon}
+              onClick={handleStartAnother}
+            >
+              Onboard Another Academy
+            </CustomButton>
+            {onCancel && !isEmbedded && (
+              <CustomButton variant="primary" size="sm" onClick={onCancel}>
+                Done
+              </CustomButton>
+            )}
+          </div>
+        </div>
+      </DrawerContainer>
+    );
+  }
+
   return (
-    <DrawerContainer padding="normal" spacing="normal">
+    <DrawerContainer padding={isEmbedded ? 'none' : 'normal'} spacing="normal">
       {/* Stepper Progress Bar */}
       <div className="p-3 sm:p-4 border-b theme-border shrink-0 max-w-2xl mx-auto w-full">
         <Stepper
@@ -471,14 +653,6 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, showStr
                 />
               </div>
             </div>
-
-            {/* Multi-Academy, Multi-Branch & Multi-Department Quota Capacity Configuration (Super Admin Only) */}
-            {showStructureQuotas && (
-              <CampusStructureQuotaGroup
-                values={formData}
-                onChange={(key, val) => setFormData((prev) => ({ ...prev, [key]: val }))}
-              />
-            )}
           </div>
         )}
 

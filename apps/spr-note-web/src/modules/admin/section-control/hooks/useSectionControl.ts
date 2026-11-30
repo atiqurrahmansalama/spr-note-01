@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { fetchWithAuth } from '../../../../utils/authService';
 import { useToast } from '../../../../context/ToastContext';
 import { useFeatureControl } from '../../../../context/FeatureControlContext';
+import { useTenant } from '../../../../context/TenantContext';
 import { useSectionTranslation } from './useSectionTranslation';
 import {
   ScopeType,
@@ -13,13 +14,21 @@ import {
   UserSearchResult,
   BatchUpdatePayload,
   AcademyOption,
+  StructureQuotas,
 } from '../types';
 
 const VALID_SCOPES: ScopeType[] = ['global', 'role', 'academy', 'user', 'audit'];
 
+const DEFAULT_STRUCTURE_QUOTAS: StructureQuotas = {
+  max_institutions: 1,
+  max_branches: 5,
+  max_departments: 10,
+};
+
 export function useSectionControl() {
   const { showToast } = useToast();
   const { refetchConfig } = useFeatureControl();
+  const { refreshInstitutions } = useTenant();
   const { t } = useSectionTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -90,6 +99,8 @@ export function useSectionControl() {
     }
   });
   const [modifiedFlags, setModifiedFlags] = useState<Record<string, boolean>>({});
+  const [baselineQuotas, setBaselineQuotas] = useState<StructureQuotas>(DEFAULT_STRUCTURE_QUOTAS);
+  const [modifiedQuotas, setModifiedQuotas] = useState<Partial<StructureQuotas>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [resetting, setResetting] = useState<boolean>(false);
@@ -346,6 +357,24 @@ export function useSectionControl() {
     return '';
   }, [activeScope, selectedRole, selectedAcademy, selectedUser]);
 
+  const isStructureScope = useMemo(() => {
+    if (activeScope === 'global') return true;
+    if (activeScope === 'academy') {
+      const hasRoleFilter = Boolean(selectedAcademyRole && selectedAcademyRole !== 'ALL');
+      const hasUserFilter = Boolean(selectedAcademyUser && selectedAcademyUser !== 'ALL');
+      return !hasRoleFilter && !hasUserFilter;
+    }
+    return false;
+  }, [activeScope, selectedAcademyRole, selectedAcademyUser]);
+
+  const structureQuotas = useMemo<StructureQuotas>(
+    () => ({
+      ...baselineQuotas,
+      ...modifiedQuotas,
+    }),
+    [baselineQuotas, modifiedQuotas]
+  );
+
   // 3. Fetch Rules for selected scope and target
   const isLoadingRulesRef = useRef(false);
   const loadRules = useCallback(async () => {
@@ -353,6 +382,7 @@ export function useSectionControl() {
     isLoadingRulesRef.current = true;
     setLoading(true);
     setModifiedFlags({});
+    setModifiedQuotas({});
     try {
       let url = `/api/v1/admin/section-control/tree/?scope=${activeScope}&_t=${Date.now()}`;
       if (currentTargetId) {
@@ -377,6 +407,15 @@ export function useSectionControl() {
         const data = await res.json();
         const resCats: SectionCategory[] = Array.isArray(data) ? data : data.categories || [];
         setCategories(resCats);
+        if (data?.structure_quotas && typeof data.structure_quotas === 'object') {
+          setBaselineQuotas({
+            max_institutions: Number(data.structure_quotas.max_institutions ?? 1) || 1,
+            max_branches: Number(data.structure_quotas.max_branches ?? 5) || 1,
+            max_departments: Number(data.structure_quotas.max_departments ?? 10) || 1,
+          });
+        } else {
+          setBaselineQuotas(DEFAULT_STRUCTURE_QUOTAS);
+        }
         if (resCats.length > 0) {
           try {
             localStorage.setItem('spr_section_control_tree_cache', JSON.stringify(resCats));
@@ -644,16 +683,36 @@ export function useSectionControl() {
     } catch {}
   }, []);
 
+  // Handle inline quota adjustment (Global Defaults & Academy Base Overrides only)
+  const handleQuotaChange = useCallback(
+    (quotaKey: keyof StructureQuotas, nextValue: number) => {
+      if (!isStructureScope) return;
+      const safeVal = Math.max(1, Math.min(99, Number.isNaN(nextValue) ? 1 : nextValue));
+      setModifiedQuotas((prev) => {
+        const next = { ...prev };
+        if (safeVal === baselineQuotas[quotaKey]) {
+          delete next[quotaKey];
+        } else {
+          next[quotaKey] = safeVal;
+        }
+        return next;
+      });
+    },
+    [baselineQuotas, isStructureScope]
+  );
+
   // Discard all unsaved changes
   const handleDiscardChanges = useCallback(() => {
     setModifiedFlags({});
+    setModifiedQuotas({});
     showToast(t('toasts.discardSuccess', 'Unsaved changes discarded.'), 'info');
   }, [showToast, t]);
 
   // Save Batch Updates
   const handleSaveBatch = useCallback(async () => {
     const keys = Object.keys(modifiedFlags);
-    if (keys.length === 0) {
+    const hasQuotaMods = isStructureScope && Object.keys(modifiedQuotas).length > 0;
+    if (keys.length === 0 && !hasQuotaMods) {
       showToast(t('toasts.noChanges', 'No flag changes to save.'), 'info');
       return;
     }
@@ -691,6 +750,7 @@ export function useSectionControl() {
           section_key: k,
           is_enabled: modifiedFlags[k],
         })),
+        ...(hasQuotaMods ? { structure_quotas: { ...baselineQuotas, ...modifiedQuotas } } : {}),
       };
 
       let res = await fetchWithAuth('/api/v1/admin/section-control/update/', {
@@ -712,7 +772,11 @@ export function useSectionControl() {
         broadcastUpdate();
 
         setModifiedFlags({});
+        setModifiedQuotas({});
         refetchConfig();
+        if (hasQuotaMods && refreshInstitutions) {
+          refreshInstitutions();
+        }
         loadRules();
       } else {
         const errorData = await res.json().catch(() => null);
@@ -728,6 +792,9 @@ export function useSectionControl() {
     }
   }, [
     modifiedFlags,
+    modifiedQuotas,
+    baselineQuotas,
+    isStructureScope,
     activeScope,
     currentTargetId,
     selectedAcademy,
@@ -737,6 +804,7 @@ export function useSectionControl() {
     t,
     broadcastUpdate,
     refetchConfig,
+    refreshInstitutions,
     loadRules,
   ]);
 
@@ -774,8 +842,12 @@ export function useSectionControl() {
           'success'
         );
         setModifiedFlags({});
+        setModifiedQuotas({});
         broadcastUpdate();
         refetchConfig();
+        if (refreshInstitutions) {
+          refreshInstitutions();
+        }
         loadRules();
       } else {
         showToast(t('toasts.resetError', 'Failed to reset section overrides'), 'error');
@@ -785,12 +857,13 @@ export function useSectionControl() {
     } finally {
       setResetting(false);
     }
-  }, [activeScope, currentTargetId, showToast, t, broadcastUpdate, refetchConfig, loadRules]);
+  }, [activeScope, currentTargetId, showToast, t, broadcastUpdate, refetchConfig, refreshInstitutions, loadRules]);
 
   // Force-apply Global Default to ALL accounts by clearing conflicting Role & User overrides
   const handleClearOverridesGlobally = useCallback(async () => {
     const targetKeys = Object.keys(modifiedFlags);
-    if (targetKeys.length === 0) {
+    const hasQuotaMods = isStructureScope && Object.keys(modifiedQuotas).length > 0;
+    if (targetKeys.length === 0 && !hasQuotaMods) {
       showToast(
         t('toasts.forceApplyPrompt', 'Toggle sections first, then click this to force-apply globally.'),
         'info'
@@ -810,6 +883,7 @@ export function useSectionControl() {
           section_key: k,
           is_enabled: modifiedFlags[k],
         })),
+        ...(hasQuotaMods ? { structure_quotas: { ...baselineQuotas, ...modifiedQuotas } } : {}),
       };
 
       const res = await fetchWithAuth('/api/v1/admin/section-control/update/', {
@@ -838,6 +912,7 @@ export function useSectionControl() {
         broadcastUpdate();
 
         setModifiedFlags({});
+        setModifiedQuotas({});
         refetchConfig();
         loadRules();
       } else {
@@ -848,9 +923,14 @@ export function useSectionControl() {
     } finally {
       setSaving(false);
     }
-  }, [modifiedFlags, showToast, t, broadcastUpdate, refetchConfig, loadRules]);
+  }, [modifiedFlags, modifiedQuotas, baselineQuotas, isStructureScope, showToast, t, broadcastUpdate, refetchConfig, loadRules]);
 
-  const modifiedCount = useMemo(() => Object.keys(modifiedFlags).length, [modifiedFlags]);
+  const modifiedCount = useMemo(
+    () =>
+      Object.keys(modifiedFlags).length +
+      (isStructureScope ? Object.keys(modifiedQuotas).length : 0),
+    [modifiedFlags, modifiedQuotas, isStructureScope]
+  );
 
   const totalSectionsCount = useMemo(() => {
     const countItems = (items: any[] = []): number => {
@@ -883,6 +963,9 @@ export function useSectionControl() {
     dbAcademies,
     dbUsers,
     categories,
+    isStructureScope,
+    structureQuotas,
+    modifiedQuotas,
     modifiedFlags,
     modifiedCount,
     totalSectionsCount,
@@ -894,6 +977,7 @@ export function useSectionControl() {
     auditLogs,
     loadingLogs,
     handleToggle,
+    handleQuotaChange,
     handleSaveBatch,
     handleDiscardChanges,
     handleResetOverrides,

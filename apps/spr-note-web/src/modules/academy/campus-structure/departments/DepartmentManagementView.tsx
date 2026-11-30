@@ -99,7 +99,7 @@ export default function DepartmentManagementView({
         size: "md",
         content: (
           <DepartmentForm
-            key={deptId ? `edit-dept-${deptId}` : "add-dept"}
+            key={deptId ? `edit-dept-${activeTenantId || "default"}-${deptId}` : `add-dept-${activeTenantId || "default"}`}
             department={foundDept}
             editingDepartment={foundDept}
             onSaved={() => {

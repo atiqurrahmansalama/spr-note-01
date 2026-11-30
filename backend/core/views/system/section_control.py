@@ -26,6 +26,58 @@ from core.authentication import FlexibleJWTAuthentication
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
+CAMPUS_MULTI_KEYS = {
+    'campus_multi_academy',
+    'campus_multi_branch',
+    'campus_multi_department',
+}
+
+CAMPUS_GROUP_PARENT_KEYS = {
+    'campus_group_academies',
+    'campus_group_branches',
+    'campus_group_departments',
+}
+
+CAMPUS_TAB_PROMOTION_LABELS = {
+    'campus_tab_academies': 'Academies',
+    'campus_tab_branches': 'Branches',
+    'campus_tab_departments': 'Departments',
+}
+
+
+def _safe_clamp_quota(value, fallback=1):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        parsed = fallback
+    return max(1, min(99, parsed))
+
+
+def get_global_structure_quotas():
+    return {
+        'max_institutions': _safe_clamp_quota(SystemSetting.get_val('GLOBAL_MAX_INSTITUTIONS', '1'), 1),
+        'max_branches': _safe_clamp_quota(SystemSetting.get_val('GLOBAL_MAX_BRANCHES', '5'), 5),
+        'max_departments': _safe_clamp_quota(SystemSetting.get_val('GLOBAL_MAX_DEPARTMENTS', '10'), 10),
+    }
+
+
+def get_effective_structure_quotas(inst_obj=None, resolved_flags=None):
+    quotas = get_global_structure_quotas()
+    if inst_obj is not None:
+        quotas = {
+            'max_institutions': _safe_clamp_quota(getattr(inst_obj, 'max_institutions', quotas['max_institutions']), quotas['max_institutions']),
+            'max_branches': _safe_clamp_quota(getattr(inst_obj, 'max_branches', quotas['max_branches']), quotas['max_branches']),
+            'max_departments': _safe_clamp_quota(getattr(inst_obj, 'max_departments', quotas['max_departments']), quotas['max_departments']),
+        }
+    if resolved_flags:
+        if not resolved_flags.get('campus_multi_academy', True):
+            quotas['max_institutions'] = 1
+        if not resolved_flags.get('campus_multi_branch', True):
+            quotas['max_branches'] = 1
+        if not resolved_flags.get('campus_multi_department', True):
+            quotas['max_departments'] = 1
+    return quotas
+
 
 def resolve_institution_instance(target_identifier):
     """
@@ -103,11 +155,21 @@ class EvaluatedConfigView(APIView):
             preview_tenant_id=preview_tenant_id,
         )
 
+        # Resolve effective structure quotas for active user / preview tenant
+        target_inst_obj = None
+        eval_tenant_id = preview_tenant_id or request.headers.get('X-Tenant-ID') or (
+            getattr(user, 'institution_id', None) if user else None
+        )
+        if eval_tenant_id and str(eval_tenant_id).upper() not in ('ALL', 'GLOBAL', 'DEFAULT', 'NONE', 'NULL'):
+            target_inst_obj = resolve_institution_instance(eval_tenant_id)
+        quotas = get_effective_structure_quotas(inst_obj=target_inst_obj, resolved_flags=resolved)
+
         default_google_role = SystemSetting.get_val('DEFAULT_GOOGLE_ROLE', 'GUARDIAN')
         response = Response({
             'flags': resolved,
             'config': resolved,
             'origins': origins,
+            'quotas': quotas,
             'default_google_role': default_google_role
         }, status=status.HTTP_200_OK)
 
@@ -273,7 +335,15 @@ class ControlPanelSectionTreeView(APIView):
         needs_dashboard_parent_upgrade = AppSection.objects.filter(section_key='nav_dashboard', is_parent=False).exists()
         needs_student_roster_parent_upgrade = AppSection.objects.filter(section_key='student_roster', is_parent=False).exists()
         needs_standalone_parent_upgrade = not AppSection.objects.filter(section_key='system_standalone_modules').exists()
-        if not registry_keys.issubset(db_keys) or not AppSectionCategory.objects.exists() or needs_dashboard_parent_upgrade or needs_student_roster_parent_upgrade or needs_standalone_parent_upgrade:
+        needs_campus_group_upgrade = not AppSection.objects.filter(section_key='campus_group_academies').exists()
+        if (
+            not registry_keys.issubset(db_keys)
+            or not AppSectionCategory.objects.exists()
+            or needs_dashboard_parent_upgrade
+            or needs_student_roster_parent_upgrade
+            or needs_standalone_parent_upgrade
+            or needs_campus_group_upgrade
+        ):
             sync_feature_registry_to_db()
 
         user_obj = None
@@ -304,6 +374,7 @@ class ControlPanelSectionTreeView(APIView):
 
         academy_overrides = {}
         academy_role_overrides = {}
+        inst_obj = None
         if scope in ['ACADEMY', 'INSTITUTION', 'ACADEMY_ROLE'] and target_id:
             inst_obj = resolve_institution_instance(target_id)
             if inst_obj:
@@ -398,9 +469,21 @@ class ControlPanelSectionTreeView(APIView):
                 disabled_parent = get_disabled_ancestor(key) or sec.parent_key
                 origins[key] = f"PARENT_DISABLED ({disabled_parent})"
 
+        # Determine whether campus structure sub-switches (Multi-* modes & quotas) should be exposed.
+        # Strict requirement: ONLY expose in Global Defaults & Academy Base Overrides (never Role or User overrides).
+        is_structure_scope = (scope == 'GLOBAL') or (
+            scope in ['ACADEMY', 'INSTITUTION']
+            and (not role_param or role_param == 'ALL')
+            and not user_param
+        )
+
         # 5. Build hierarchical tree: Category -> Parent Section -> Child Sections
         categories_dict = {}
         for sec in sections:
+            key = sec.section_key
+            if not is_structure_scope and (key in CAMPUS_MULTI_KEYS or key in CAMPUS_GROUP_PARENT_KEYS):
+                continue
+
             cat = sec.category
             cat_key = cat.key if cat else "SYSTEM"
             cat_title = cat.title if cat else "System & Standalone"
@@ -415,15 +498,21 @@ class ControlPanelSectionTreeView(APIView):
                     "sections": []
                 }
 
+            display_title = sec.title
+            display_parent_key = sec.parent_key
+            if not is_structure_scope and key in CAMPUS_TAB_PROMOTION_LABELS:
+                display_title = CAMPUS_TAB_PROMOTION_LABELS[key]
+                display_parent_key = "campus_profile"
+
             sec_data = {
                 "id": sec.id,
                 "section_key": sec.section_key,
-                "title": sec.title,
+                "title": display_title,
                 "description": sec.description,
                 "widget_group": widget_group_map.get(sec.section_key) or "",
                 "has_switch": has_switch_map.get(sec.section_key, True),
                 "is_parent": sec.is_parent,
-                "parent_key": sec.parent_key,
+                "parent_key": display_parent_key,
                 "is_globally_enabled": sec.is_globally_enabled,
                 "effective_enabled": resolved_effective[sec.section_key],
                 "raw_enabled": resolved_raw[sec.section_key],
@@ -452,7 +541,13 @@ class ControlPanelSectionTreeView(APIView):
             cat_data["sections"] = roots
 
         categories_tree = sorted(categories_dict.values(), key=lambda c: c["order"])
-        return Response({"categories": categories_tree}, status=status.HTTP_200_OK)
+        payload = {"categories": categories_tree}
+        if is_structure_scope:
+            if scope == 'GLOBAL':
+                payload["structure_quotas"] = get_global_structure_quotas()
+            else:
+                payload["structure_quotas"] = get_effective_structure_quotas(inst_obj=inst_obj)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class SectionControlVersionView(APIView):
@@ -473,16 +568,32 @@ class ControlPanelBatchUpdateView(APIView):
             scope_type = (request.data.get('scope_type') or request.data.get('scope') or 'GLOBAL').upper()
             target_identifier = str(request.data.get('target_identifier') or request.data.get('target_id') or request.data.get('target_user_id') or request.data.get('target_role') or request.data.get('target_group_id') or '').strip()
             updates = request.data.get('updates', [])
+            structure_quotas = request.data.get('structure_quotas')
             # When True, a GLOBAL save will also purge any conflicting Role/User overrides for those keys
             cascade_clear_overrides = bool(request.data.get('cascade_clear_overrides', False))
 
-            if not isinstance(updates, list) or len(updates) == 0:
+            if not isinstance(updates, list):
+                updates = []
+
+            if len(updates) == 0:
                 section_key = request.data.get('section_key')
                 is_enabled = request.data.get('is_enabled')
                 if section_key is not None and is_enabled is not None:
                     updates = [{'section_key': section_key, 'is_enabled': is_enabled}]
 
-            if not updates:
+            role_param_check = (request.data.get('role') or request.data.get('target_role') or request.data.get('role_code') or '').strip().upper()
+            user_param_check = str(request.data.get('user') or request.data.get('target_user') or request.data.get('target_user_id') or '').strip()
+            is_structure_scope = (scope_type == 'GLOBAL') or (
+                scope_type in ['ACADEMY', 'INSTITUTION']
+                and (not role_param_check or role_param_check == 'ALL')
+                and not user_param_check
+            )
+
+            has_valid_quotas = is_structure_scope and isinstance(structure_quotas, dict) and any(
+                k in structure_quotas for k in ('max_institutions', 'max_branches', 'max_departments')
+            )
+
+            if not updates and not has_valid_quotas:
                 return Response({'message': 'No updates provided', 'changed_count': 0}, status=status.HTTP_200_OK)
 
             # 1. Ensure all features in registry exist in the database table
@@ -516,6 +627,8 @@ class ControlPanelBatchUpdateView(APIView):
                     s_key = item.get('section_key')
                     enabled = bool(item.get('is_enabled', True))
                     if not s_key:
+                        continue
+                    if not is_structure_scope and (s_key in CAMPUS_MULTI_KEYS or s_key in CAMPUS_GROUP_PARENT_KEYS):
                         continue
 
                     # Safe section retrieval/creation with guaranteed non-null Category
@@ -647,6 +760,53 @@ class ControlPanelBatchUpdateView(APIView):
                         new_state=enabled
                     )
 
+                # Apply Campus Structure Quota limits (ONLY allowed in Global Defaults or Academy Base Overrides)
+                if has_valid_quotas:
+                    quota_setting_keys = {
+                        'max_institutions': ('GLOBAL_MAX_INSTITUTIONS', 1),
+                        'max_branches': ('GLOBAL_MAX_BRANCHES', 5),
+                        'max_departments': ('GLOBAL_MAX_DEPARTMENTS', 10),
+                    }
+                    if scope_type == 'GLOBAL':
+                        for q_key, (setting_key, fallback_val) in quota_setting_keys.items():
+                            if q_key in structure_quotas:
+                                prev_val = _safe_clamp_quota(SystemSetting.get_val(setting_key, str(fallback_val)), fallback_val)
+                                new_val = _safe_clamp_quota(structure_quotas[q_key], fallback_val)
+                                SystemSetting.set_val(setting_key, str(new_val))
+                                if prev_val != new_val:
+                                    changed_count += 1
+                                    FeatureFlagAuditLog.objects.create(
+                                        changed_by=safe_user,
+                                        scope_type='GLOBAL',
+                                        target_identifier='GLOBAL',
+                                        section_key=f'quota_{q_key}:{prev_val}->{new_val}',
+                                        previous_state=bool(prev_val > 1),
+                                        new_state=bool(new_val > 1),
+                                    )
+                    elif scope_type in ['ACADEMY', 'INSTITUTION']:
+                        target_inst_id = target_identifier or request.data.get('target_institution_id', '') or request.data.get('selected_academy', '')
+                        inst_obj = resolve_institution_instance(target_inst_id)
+                        if inst_obj:
+                            updated_fields = []
+                            for q_key, (_, fallback_val) in quota_setting_keys.items():
+                                if q_key in structure_quotas:
+                                    prev_val = _safe_clamp_quota(getattr(inst_obj, q_key, fallback_val), fallback_val)
+                                    new_val = _safe_clamp_quota(structure_quotas[q_key], fallback_val)
+                                    if prev_val != new_val:
+                                        setattr(inst_obj, q_key, new_val)
+                                        updated_fields.append(q_key)
+                                        changed_count += 1
+                                        FeatureFlagAuditLog.objects.create(
+                                            changed_by=safe_user,
+                                            scope_type='ACADEMY',
+                                            target_identifier=str(inst_obj.slug or inst_obj.id),
+                                            section_key=f'quota_{q_key}:{prev_val}->{new_val}',
+                                            previous_state=bool(prev_val > 1),
+                                            new_state=bool(new_val > 1),
+                                        )
+                            if updated_fields:
+                                inst_obj.save(update_fields=updated_fields)
+
                 # Increment global feature version so all polling clients re-fetch immediately
                 current_version = int(SystemSetting.get_val('SYSTEM_FEATURE_VERSION', '1'))
                 SystemSetting.set_val('SYSTEM_FEATURE_VERSION', str(current_version + 1))
@@ -746,6 +906,11 @@ class ControlPanelResetRulesView(APIView):
             inst_obj = resolve_institution_instance(target_id)
             if inst_obj:
                 AcademySectionOverride.objects.filter(institution=inst_obj).delete()
+                global_quotas = get_global_structure_quotas()
+                inst_obj.max_institutions = global_quotas['max_institutions']
+                inst_obj.max_branches = global_quotas['max_branches']
+                inst_obj.max_departments = global_quotas['max_departments']
+                inst_obj.save(update_fields=['max_institutions', 'max_branches', 'max_departments'])
             else:
                 try:
                     AcademySectionOverride.objects.filter(institution_id=target_id).delete()

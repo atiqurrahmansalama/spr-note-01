@@ -24,9 +24,9 @@ import { getBranches } from '../api/academy';
 
 const AcademicSessionContext = createContext(null);
 
-const STORAGE_KEY_BRANCH = 'spr_active_branch_id';
-const STORAGE_KEY_YEAR = 'spr_active_academic_year_id';
-const STORAGE_KEY_SEMESTER = 'spr_active_semester_id';
+const getBranchStorageKey = (tid) => `spr_active_branch_id_${tid || 'default'}`;
+const getYearStorageKey = (tid) => `spr_active_academic_year_id_${tid || 'default'}`;
+const getSemesterStorageKey = (tid) => `spr_active_semester_id_${tid || 'default'}`;
 
 export function AcademicSessionProvider({ children }) {
   const { activeTenantId } = useTenant();
@@ -36,15 +36,15 @@ export function AcademicSessionProvider({ children }) {
   const [academicYears, setAcademicYears] = useState([]);
   const [isSessionReady, setIsSessionReady] = useState(false);
 
-  // Persisted selections — read from localStorage on init
+  // Persisted selections — strictly tenant-scoped localStorage keys
   const [activeBranchId, setActiveBranchIdState] = useState(
-    () => localStorage.getItem(STORAGE_KEY_BRANCH) || ''
+    () => localStorage.getItem(getBranchStorageKey(tenantId)) || ''
   );
   const [activeYearId, setActiveYearIdState] = useState(
-    () => localStorage.getItem(STORAGE_KEY_YEAR) || ''
+    () => localStorage.getItem(getYearStorageKey(tenantId)) || ''
   );
   const [activeSemesterId, setActiveSemesterIdState] = useState(
-    () => localStorage.getItem(STORAGE_KEY_SEMESTER) || ''
+    () => localStorage.getItem(getSemesterStorageKey(tenantId)) || ''
   );
 
   // ─── Setters with Persistence ─────────────────────────────────────────────
@@ -52,11 +52,11 @@ export function AcademicSessionProvider({ children }) {
   const setActiveBranch = useCallback((branch) => {
     const id = typeof branch === 'object' ? (branch?.id || '') : branch;
     setActiveBranchIdState(String(id));
-    try { localStorage.setItem(STORAGE_KEY_BRANCH, String(id)); } catch {}
+    try { localStorage.setItem(getBranchStorageKey(tenantId), String(id)); } catch {}
     window.dispatchEvent(new CustomEvent('spr_active_session_changed', {
-      detail: { type: 'branch', id },
+      detail: { type: 'branch', id, tenantId },
     }));
-  }, []);
+  }, [tenantId]);
 
   const setActiveYear = useCallback((year) => {
     const id = typeof year === 'object' ? (year?.id || '') : year;
@@ -64,22 +64,22 @@ export function AcademicSessionProvider({ children }) {
     // Reset semester when year changes
     setActiveSemesterIdState('');
     try {
-      localStorage.setItem(STORAGE_KEY_YEAR, String(id));
-      localStorage.removeItem(STORAGE_KEY_SEMESTER);
+      localStorage.setItem(getYearStorageKey(tenantId), String(id));
+      localStorage.removeItem(getSemesterStorageKey(tenantId));
     } catch {}
     window.dispatchEvent(new CustomEvent('spr_active_session_changed', {
-      detail: { type: 'year', id },
+      detail: { type: 'year', id, tenantId },
     }));
-  }, []);
+  }, [tenantId]);
 
   const setActiveSemester = useCallback((semester) => {
     const id = typeof semester === 'object' ? (semester?.id || '') : semester;
     setActiveSemesterIdState(String(id));
-    try { localStorage.setItem(STORAGE_KEY_SEMESTER, String(id)); } catch {}
+    try { localStorage.setItem(getSemesterStorageKey(tenantId), String(id)); } catch {}
     window.dispatchEvent(new CustomEvent('spr_active_session_changed', {
-      detail: { type: 'semester', id },
+      detail: { type: 'semester', id, tenantId },
     }));
-  }, []);
+  }, [tenantId]);
 
   // ─── Load Academic Years (Local Store + Event Sync) ──────────────────────
 
@@ -87,8 +87,8 @@ export function AcademicSessionProvider({ children }) {
     const years = academicYearsStore.getAcademicYears(tenantId);
     setAcademicYears(years);
 
-    // Auto-select active year based on current date (today) or user-persisted preference
-    const savedYearId = localStorage.getItem(STORAGE_KEY_YEAR);
+    // Auto-select active year based on current date (today) or tenant-scoped persisted preference
+    const savedYearId = localStorage.getItem(getYearStorageKey(tenantId));
     const dateBasedActiveYear = years.find((y) => getAcademicYearStatus(y.startDate, y.endDate) === "ACTIVE");
 
     let currentYear = null;
@@ -102,10 +102,10 @@ export function AcademicSessionProvider({ children }) {
 
     if (currentYear) {
       setActiveYearIdState(String(currentYear.id));
-      try { localStorage.setItem(STORAGE_KEY_YEAR, String(currentYear.id)); } catch {}
+      try { localStorage.setItem(getYearStorageKey(tenantId), String(currentYear.id)); } catch {}
 
       // Auto-select current semester/term based on current date
-      const savedSemesterId = localStorage.getItem(STORAGE_KEY_SEMESTER);
+      const savedSemesterId = localStorage.getItem(getSemesterStorageKey(tenantId));
       const today = new Date().toISOString().split("T")[0];
       const dateBasedTerm = currentYear.terms?.find((t) => t.startDate && t.endDate && today >= t.startDate && today <= t.endDate);
 
@@ -119,8 +119,13 @@ export function AcademicSessionProvider({ children }) {
 
       if (currentTerm) {
         setActiveSemesterIdState(String(currentTerm.id));
-        try { localStorage.setItem(STORAGE_KEY_SEMESTER, String(currentTerm.id)); } catch {}
+        try { localStorage.setItem(getSemesterStorageKey(tenantId), String(currentTerm.id)); } catch {}
+      } else {
+        setActiveSemesterIdState('');
       }
+    } else {
+      setActiveYearIdState('');
+      setActiveSemesterIdState('');
     }
   }, [tenantId]);
 
@@ -129,31 +134,42 @@ export function AcademicSessionProvider({ children }) {
   const loadBranches = useCallback(async () => {
     try {
       if (typeof getBranches === 'function') {
-        const result = await getBranches({ type: 'ALL' });
+        const params = { type: 'ALL' };
+        if (tenantId && tenantId !== 'default' && tenantId !== 'ALL') {
+          params.institution = tenantId;
+        }
+        const result = await getBranches(params);
         const list = Array.isArray(result) ? result : result?.results || [];
         const activeBranches = list.filter((b) => !b.is_deleted);
         setBranches(activeBranches);
 
         // Auto-select first branch if nothing persisted or saved branch is not in activeBranches
-        const savedBranchId = localStorage.getItem(STORAGE_KEY_BRANCH);
+        const branchStorageKey = getBranchStorageKey(tenantId);
+        const savedBranchId = localStorage.getItem(branchStorageKey);
         const existsInCurrent = activeBranches.some((b) => String(b.id) === savedBranchId);
         if ((!savedBranchId || !existsInCurrent) && activeBranches.length > 0) {
           const main = activeBranches.find(
             (b) => b.branch_type === 'MAIN_CAMPUS' || b.campus_type === 'MAIN_CAMPUS'
           ) || activeBranches[0];
           setActiveBranchIdState(String(main.id));
-          try { localStorage.setItem(STORAGE_KEY_BRANCH, String(main.id)); } catch {}
+          try { localStorage.setItem(branchStorageKey, String(main.id)); } catch {}
+        } else if (existsInCurrent && savedBranchId) {
+          setActiveBranchIdState(savedBranchId);
+        } else {
+          setActiveBranchIdState('');
         }
       }
     } catch {
       // Branch API might not exist in all setups — gracefully degrade
     }
-  }, []);
+  }, [tenantId]);
 
-  // ─── Initial Load ─────────────────────────────────────────────────────────
+  // ─── Initial Load & Pristine Tenant Context Switching ────────────────────
 
   useEffect(() => {
     setIsSessionReady(false);
+    setBranches([]);
+    setActiveBranchIdState(localStorage.getItem(getBranchStorageKey(tenantId)) || '');
 
     const init = async () => {
       loadAcademicYears();

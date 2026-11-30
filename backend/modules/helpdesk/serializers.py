@@ -9,6 +9,7 @@ from core.serializers.notifications import (
     NotificationDispatchLogSerializer,
     ManualBroadcastSerializer,
 )
+from .announcements import AcademyAnnouncementSerializer
 
 __all__ = [
     'NotificationGatewayConfigSerializer',
@@ -17,4 +18,5 @@ __all__ = [
     'InAppNotificationSerializer',
     'NotificationDispatchLogSerializer',
     'ManualBroadcastSerializer',
+    'AcademyAnnouncementSerializer',
 ]

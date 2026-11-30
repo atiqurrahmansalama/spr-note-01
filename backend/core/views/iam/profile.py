@@ -47,14 +47,16 @@ class UserProfileView(APIView):
             import logging
             logging.getLogger('core').warning(f"Self-healing role sync warning on profile GET: {sync_err}")
 
-        from core.services import build_user_role_payload, is_user_academy_admin
+        from core.services import build_user_role_payload, is_user_academy_admin, resolve_user_linked_students
         role_data = build_user_role_payload(user)
 
         full_name = user.name or f"{user.first_name or ''} {user.last_name or ''}".strip()
 
-        # Institutional Context & Staff Profile Enrichment
+        # Institutional Context, Staff Profile & Linked Student Profile Enrichment
         institution = getattr(user, 'institution', None)
         staff_profile = getattr(user, 'staff_profile', None)
+        linked_students_qs = resolve_user_linked_students(user, institution)
+        primary_student = linked_students_qs[0] if linked_students_qs else None
 
         is_academy_admin = is_user_academy_admin(user)
 
@@ -86,6 +88,21 @@ class UserProfileView(APIView):
                 'department_id': staff_profile.department_id,
             }
 
+        def _serialize_linked_student(stu):
+            return {
+                'id': str(stu.id),
+                'uniq_id': stu.uniq_id or '',
+                'student_id_card_number': stu.student_id_card_number or stu.uniq_id or '',
+                'name': stu.name_en or stu.name or '',
+                'roll_number': stu.roll_number,
+                'class_name': stu.student_class.name if stu.student_class else '',
+                'group_name': stu.student_group.name if stu.student_group else (stu.group_name or ''),
+                'institution_id': str(stu.institution_id) if stu.institution_id else None,
+            }
+
+        student_data = _serialize_linked_student(primary_student) if primary_student else None
+        linked_students_data = [_serialize_linked_student(stu) for stu in linked_students_qs]
+
         return Response({
             'id': user.id,
             'name': full_name,
@@ -104,6 +121,9 @@ class UserProfileView(APIView):
             'institution_details': institution_details,
             'staff_profile': staff_data,
             'staff_id': str(staff_profile.id) if staff_profile else None,
+            'student_profile': student_data,
+            'student_id': str(primary_student.id) if primary_student else None,
+            'linked_students': linked_students_data,
             'is_academy_admin': is_academy_admin,
             'is_staff': getattr(user, 'is_staff', False) or bool(staff_profile),
             'is_superuser': user.is_superuser,

@@ -39,6 +39,8 @@ export const ur = {
   admissionPipeline: 'داخلہ درخواستوں کا فلو',
   residentialOccupancy: 'دار الاقامہ اور ہاسٹل رہائش',
   noticeBoard: 'ادارہ جاتی نوٹس بورڈ',
+  noNoticesTitle: 'کوئی فعال اعلان نہیں ہے',
+  noNoticesDesc: 'اکیڈمی کے شائع کردہ اعلانات خودکار طور پر یہاں ظاہر ہوں گے۔',
 
   // Metrics Labels
   totalStudents: 'کل طلبہ',

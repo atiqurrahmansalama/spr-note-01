@@ -56,7 +56,8 @@ const CampusProfileHubView = lazy(() => import("./modules/academy/campus-structu
 const ClassesGroupsHubView = lazy(() => import("./modules/academy/classes-sections/ClassesSectionsHubView"));
 const CalendarEventsHubView = lazy(() => import("./modules/academy/calendar-events/CalendarEventsHubView"));
 const ResidentialHubView = lazy(() => import("./modules/academy/residential/ResidentialHubView"));
-const AcademyProfileView = lazy(() => import("./modules/settings/components/AcademyProfileView"));
+const AcademyProfileView = lazy(() => import("./modules/academy/profile"));
+const AnnouncementsHubView = lazy(() => import("./modules/announcements"));
 
 // ─── Protected Academic Learning & Lesson Management Views (Lazy Loaded) ─────
 const DailyClassroomHubView = lazy(() => import("./modules/learning/daily-classroom/DailyClassroomHubView"));
@@ -66,12 +67,14 @@ const ExaminationsHubView = lazy(() => import("./modules/examinations/Examinatio
 
 // ─── Protected Admin & Role Views (Lazy Loaded) ─────────────────────────────
 const UserManagementModule = lazy(() => import("./modules/admin/user-management"));
+const OnboardingHubView = lazy(() => import("./modules/admin/onboarding"));
 const RoleManagementView = lazy(() => import("./modules/admin/role-management"));
 const ActivityAnalyticsView = lazy(() => import("./modules/admin/activity-analytics"));
 const TrashRestorationView = lazy(() => import("./modules/admin/TrashRestorationView"));
 
 // ─── Protected Settings & Personalization Views (Lazy Loaded) ───────────────
 const ProfileSettingsView = lazy(() => import("./modules/profile/ProfileSettingsView"));
+const MyAcademicProfileView = lazy(() => import("./modules/profile/MyAcademicProfileView"));
 const PersonalizeSettingsHubView = lazy(() => import("./modules/settings/preferences"));
 const SecuritySessionsView = lazy(() => import("./modules/settings/components/SecuritySessionsView"));
 const ClassroomReportFormatView = lazy(() => import("./modules/learning/daily-classroom/settings/ClassroomReportFormatView"));
@@ -190,6 +193,8 @@ export default function App(): React.ReactElement {
                 <Route path="/dashboard" element={<DashboardHubView />} />
                 <Route path="/dashboard/:roleSlug" element={<DashboardHubView />} />
                 <Route path="/approvals" element={<ApprovalsHubView />} />
+                <Route path="/announcements" element={<FeatureGuard sectionKey="app_announcements"><AnnouncementsHubView /></FeatureGuard>} />
+                <Route path="/action-helpdesk/announcements" element={<FeatureGuard sectionKey="app_announcements"><AnnouncementsHubView /></FeatureGuard>} />
                 <Route path="/helpdesk" element={<HelpdeskHubView />} />
                 <Route path="/communications" element={<CommunicationsHubView />} />
                 <Route path="/bug-reports" element={<BugReportingHubView />} />
@@ -231,10 +236,13 @@ export default function App(): React.ReactElement {
                 <Route path="/report-sessions" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
                 <Route path="/study-sessions" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
                 <Route path="/user-management" element={<FeatureGuard sectionKey="app_user_management"><UserManagementModule /></FeatureGuard>} />
+                <Route path="/app-management/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><OnboardingHubView /></FeatureGuard>} />
+                <Route path="/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><OnboardingHubView /></FeatureGuard>} />
                 <Route path="/role-management" element={<FeatureGuard sectionKey="app_role_management"><RoleManagementView showHeaderCard={true} /></FeatureGuard>} />
                 <Route path="/activity-analytics" element={<FeatureGuard sectionKey="app_activity_analytics"><ActivityAnalyticsView /></FeatureGuard>} />
                 <Route path="/trash-restoration" element={<FeatureGuard sectionKey="nav_trash"><TrashRestorationView /></FeatureGuard>} />
                 <Route path="/profile-settings" element={<FeatureGuard sectionKey="settings_profile"><ProfileSettingsView /></FeatureGuard>} />
+                <Route path="/my-profile" element={<FeatureGuard sectionKey="settings_profile"><MyAcademicProfileView /></FeatureGuard>} />
                 
                 {/* Academy Multi-Branch, Section & Period Routes */}
                 <Route path="/academy/campus-profile" element={<CampusProfileHubView />} />

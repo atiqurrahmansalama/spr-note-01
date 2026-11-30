@@ -187,11 +187,9 @@ export default function InstitutionListView({
         size: 'md',
         content: (
           <InstitutionOnboardingForm
-            showStructureQuotas={showStructureQuotas}
             onSuccess={() => {
               loadData();
               refreshInstitutions();
-              closeDrawer();
             }}
             onCancel={closeDrawer}
           />

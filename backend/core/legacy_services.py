@@ -224,7 +224,8 @@ def evaluate_section_config_for_user(user=None, preview_role=None, preview_tenan
     registry_keys = {item["key"] for item in FEATURE_REGISTRY}
     db_keys = set(AppSection.objects.values_list('section_key', flat=True))
     needs_dashboard_parent_upgrade = AppSection.objects.filter(section_key='nav_dashboard', is_parent=False).exists()
-    if not registry_keys.issubset(db_keys) or needs_dashboard_parent_upgrade:
+    needs_campus_group_upgrade = not AppSection.objects.filter(section_key='campus_group_academies').exists()
+    if not registry_keys.issubset(db_keys) or needs_dashboard_parent_upgrade or needs_campus_group_upgrade:
         sync_feature_registry_to_db()
 
     sections = AppSection.objects.all().select_related('category')
@@ -1099,6 +1100,12 @@ def delete_department_with_migration(source_dept_id, target_dept_id, performed_b
             target_dept = AcademicDepartment.objects.select_for_update().get(id=target_dept_id, is_deleted=False)
         except AcademicDepartment.DoesNotExist:
             raise ValidationError({"target_department_id": "Target destination department does not exist or is inactive."})
+
+        # Tenant Isolation Guardrail: prevent migrating classes across different institutions
+        if source_dept.institution_id != target_dept.institution_id:
+            raise ValidationError({
+                "target_department_id": "Cross-tenant department migration is strictly prohibited. Target department must belong to the same academy."
+            })
 
         # Fetch active classes under source department
         classes_to_migrate = StudentClass.objects.filter(department=source_dept, is_deleted=False)

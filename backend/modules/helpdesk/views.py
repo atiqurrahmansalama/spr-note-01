@@ -9,6 +9,7 @@ from core.views.notifications import (
     NotificationDispatchLogViewSet,
     ManualBroadcastViewSet,
 )
+from .announcements import AcademyAnnouncementViewSet
 
 __all__ = [
     'InAppNotificationViewSet',
@@ -17,4 +18,5 @@ __all__ = [
     'NotificationTriggerRuleViewSet',
     'NotificationDispatchLogViewSet',
     'ManualBroadcastViewSet',
+    'AcademyAnnouncementViewSet',
 ]

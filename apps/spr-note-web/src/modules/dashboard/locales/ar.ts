@@ -39,6 +39,8 @@ export const ar = {
   admissionPipeline: 'متابعة طلبات القبول والتسجيل',
   residentialOccupancy: 'السكن الداخلي والمهجع',
   noticeBoard: 'لوحة الإعلانات المؤسسية',
+  noNoticesTitle: 'لا توجد إعلانات نشطة',
+  noNoticesDesc: 'ستظهر إعلانات الأكاديمية المنشورة هنا تلقائياً.',
 
   // Metrics Labels
   totalStudents: 'إجمالي الطلاب',

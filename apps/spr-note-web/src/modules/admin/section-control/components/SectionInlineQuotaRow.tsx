@@ -1,0 +1,167 @@
+import React from 'react';
+import CustomInput from '../../../../components/ui/CustomInput';
+import {
+  AcademicCapIcon,
+  BuildingOfficeIcon,
+  DepartmentIcon,
+  MinusIcon,
+  PlusIcon,
+} from '../../../../components/ui/Icons';
+import { useSectionTranslation } from '../hooks/useSectionTranslation';
+import { StructureQuotas } from '../types';
+
+export interface SectionInlineQuotaRowProps {
+  quotaKey: keyof StructureQuotas;
+  value: number;
+  hasLocalMod: boolean;
+  parentActive: boolean;
+  multiModeEnabled: boolean;
+  onChange: (key: keyof StructureQuotas, nextValue: number) => void;
+}
+
+const QUOTA_META: Record<
+  keyof StructureQuotas,
+  {
+    icon: React.ComponentType<{ className?: string }>;
+    titleKey: string;
+    titleDefault: string;
+    descKey: string;
+    descDefault: string;
+    singleHintKey: string;
+    singleHintDefault: string;
+  }
+> = {
+  max_institutions: {
+    icon: AcademicCapIcon,
+    titleKey: 'quota.maxAcademiesLabel',
+    titleDefault: 'Maximum Academies Allowed',
+    descKey: 'quota.maxAcademiesDesc',
+    descDefault: 'Set how many academies can be created under this configuration',
+    singleHintKey: 'quota.singleAcademyHint',
+    singleHintDefault: 'Multi-Academy mode is disabled; limit capped at 1',
+  },
+  max_branches: {
+    icon: BuildingOfficeIcon,
+    titleKey: 'quota.maxBranchesLabel',
+    titleDefault: 'Maximum Branches Allowed',
+    descKey: 'quota.maxBranchesDesc',
+    descDefault: 'Set how many branches can be created for an academy',
+    singleHintKey: 'quota.singleBranchHint',
+    singleHintDefault: 'Multi-Branch mode is disabled; limit capped at 1',
+  },
+  max_departments: {
+    icon: DepartmentIcon,
+    titleKey: 'quota.maxDepartmentsLabel',
+    titleDefault: 'Maximum Departments Allowed',
+    descKey: 'quota.maxDepartmentsDesc',
+    descDefault: 'Set how many departments can be created for an academy',
+    singleHintKey: 'quota.singleDepartmentHint',
+    singleHintDefault: 'Multi-Department mode is disabled; limit capped at 1',
+  },
+};
+
+/**
+ * SectionInlineQuotaRow
+ * Borderless container-responsive inline numeric limit control embedded inside
+ * Academies, Branches, and Departments parent nodes for Global Defaults and Academy Overrides.
+ */
+export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
+  quotaKey,
+  value,
+  hasLocalMod,
+  parentActive,
+  multiModeEnabled,
+  onChange,
+}) => {
+  const { t, formatNumber } = useSectionTranslation();
+  const meta = QUOTA_META[quotaKey];
+  const Icon = meta.icon;
+
+  const isDisabled = !parentActive || !multiModeEnabled;
+  const effectiveValue = multiModeEnabled ? value : 1;
+
+  const handleAdjust = (nextVal: number) => {
+    if (isDisabled) return;
+    const clamped = Math.max(1, Math.min(99, Number.isNaN(nextVal) ? 1 : nextVal));
+    onChange(quotaKey, clamped);
+  };
+
+  return (
+    <div
+      className={`@container rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 theme-bg-surface shadow-2xs border-0 transition-all duration-150 ${
+        isDisabled ? 'opacity-65' : ''
+      }`}
+    >
+      <div className="flex flex-col @[480px]:flex-row @[480px]:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-8 h-8 rounded-xl theme-bg-app flex items-center justify-center theme-accent shrink-0 shadow-2xs">
+            <Icon className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-xs sm:text-[13px] theme-text-primary truncate">
+                {t(meta.titleKey, meta.titleDefault)}
+              </span>
+              {hasLocalMod && (
+                <span
+                  className="w-2 h-2 rounded-full bg-[var(--accent-main)] shrink-0 animate-pulse"
+                  title={t('badges.unsaved', 'Unsaved change')}
+                />
+              )}
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full theme-bg-accent-soft theme-accent shrink-0">
+                {t('quota.maxBadge', 'Max: {{count}}', {
+                  count: formatNumber(effectiveValue),
+                })}
+              </span>
+            </div>
+            <p className="text-[11px] theme-text-secondary leading-tight truncate">
+              {!parentActive
+                ? t('badges.disabledByParent', 'Disabled by Parent')
+                : !multiModeEnabled
+                ? t(meta.singleHintKey, meta.singleHintDefault)
+                : t(meta.descKey, meta.descDefault)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0 self-end @[480px]:self-auto">
+          <button
+            type="button"
+            disabled={isDisabled || effectiveValue <= 1}
+            onClick={() => handleAdjust(effectiveValue - 1)}
+            aria-label={t('quota.decreaseLimit', 'Decrease limit')}
+            className="w-8 h-8 rounded-xl theme-bg-app hover:theme-bg-sub flex items-center justify-center theme-text-secondary hover:theme-text-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-0 transition-colors"
+          >
+            <MinusIcon className="w-3.5 h-3.5" />
+          </button>
+
+          <div className="w-16">
+            <CustomInput
+              type="number"
+              min={1}
+              max={99}
+              stepper={false}
+              size="xs"
+              disabled={isDisabled}
+              value={effectiveValue}
+              onChange={(val: any) => handleAdjust(parseInt(String(val || '1'), 10))}
+              className="text-center font-mono font-bold text-xs"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={isDisabled || effectiveValue >= 99}
+            onClick={() => handleAdjust(effectiveValue + 1)}
+            aria-label={t('quota.increaseLimit', 'Increase limit')}
+            className="w-8 h-8 rounded-xl theme-bg-app hover:theme-bg-sub flex items-center justify-center theme-text-secondary hover:theme-text-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-0 transition-colors"
+          >
+            <PlusIcon className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SectionInlineQuotaRow;

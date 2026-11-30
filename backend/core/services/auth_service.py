@@ -134,3 +134,51 @@ def create_security_session(
         ip_address=ip_address,
         is_active=True
     )
+
+
+def resolve_user_linked_students(user, institution=None):
+    """
+    Canonical resolver for Student records associated with an authenticated user.
+    Checks GuardianProfile M2M links first, then falls back to normalized phone matching
+    on guardian contact numbers within the user's institution scope.
+    """
+    if not user or not getattr(user, 'is_authenticated', False):
+        return []
+
+    from django.db.models import Q
+    from core.models import Student
+    import re
+
+    target_inst_id = getattr(institution, 'id', None) or getattr(user, 'institution_id', None)
+    base_qs = Student.objects.filter(is_deleted=False).select_related(
+        'student_class', 'student_group', 'section', 'institution'
+    )
+
+    guardian_profile = getattr(user, 'guardian_profile', None)
+    if guardian_profile:
+        qs = guardian_profile.students.filter(is_deleted=False).select_related(
+            'student_class', 'student_group', 'section', 'institution'
+        )
+        if target_inst_id:
+            inst_matches = list(qs.filter(institution_id=target_inst_id).order_by('roll_number', 'id'))
+            if inst_matches:
+                return inst_matches
+        direct_matches = list(qs.order_by('roll_number', 'id'))
+        if direct_matches:
+            return direct_matches
+
+    phone = getattr(user, 'phone_number', None) or ''
+    cleaned_digits = re.sub(r'[^\d]', '', str(phone))
+    if len(cleaned_digits) >= 10:
+        tail_digits = cleaned_digits[-10:]
+        phone_qs = base_qs.filter(
+            Q(guardian_detail__primary_guardian_phone__endswith=tail_digits)
+            | Q(guardian_detail__father_phone__endswith=tail_digits)
+            | Q(guardian_detail__mother_phone__endswith=tail_digits)
+            | Q(guardian_detail__emergency_contact_phone__endswith=tail_digits)
+        ).distinct()
+        if target_inst_id:
+            phone_qs = phone_qs.filter(institution_id=target_inst_id)
+        return list(phone_qs.order_by('roll_number', 'id'))
+
+    return []

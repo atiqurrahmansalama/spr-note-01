@@ -13,9 +13,11 @@ from .views import (
     NotificationTriggerRuleViewSet,
     NotificationDispatchLogViewSet,
     ManualBroadcastViewSet,
+    AcademyAnnouncementViewSet,
 )
 
 router = SimpleRouter()
+router.register(r'announcements', AcademyAnnouncementViewSet, basename='academy-announcements')
 router.register(r'in-app', InAppNotificationViewSet, basename='notifications-in-app')
 router.register(r'gateways', NotificationGatewayViewSet, basename='notifications-gateways')
 router.register(r'templates', NotificationTemplateViewSet, basename='notifications-templates')

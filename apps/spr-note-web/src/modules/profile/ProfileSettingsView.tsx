@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useFeatureControl } from '../../context/FeatureControlContext';
 import { useTenant } from '../../context/TenantContext';
 import { useTranslation } from '../../i18n';
@@ -11,18 +12,18 @@ import {
   LogOutIcon,
   LockIcon,
   UserCheckIcon,
+  UserIcon,
   MailIcon,
   BuildingOfficeIcon,
 } from '../../components/ui/Icons';
 import { ConfirmModal } from '../../components/ui/Modal';
 import RouteLoadingFallback from '../../components/ui/RouteLoadingFallback';
+import SettingsMenuList, { type SettingsMenuGroup } from '../../components/common/SettingsMenuList';
 
 import { useProfileSettings } from './hooks/useProfileSettings';
 import {
   ProfileHeroCard,
   ProfileSecurityScoreCard,
-  ProfileOptionGroup,
-  ProfileOptionRow,
 } from './components';
 
 import {
@@ -41,6 +42,7 @@ import {
 import './locales';
 
 export const ProfileSettingsView: React.FC = () => {
+  const navigate = useNavigate();
   const { t, formatNumber } = useTranslation('profile');
   const { isSectionEnabled } = useFeatureControl();
   const { currentInstitution, activeTenantId, hasMultipleInstitutions } = useTenant();
@@ -244,6 +246,153 @@ export const ProfileSettingsView: React.FC = () => {
     [activeTenantId, closeDrawer, t]
   );
 
+  const profileMenuGroups = useMemo<SettingsMenuGroup[]>(() => {
+    const accessSecurityItems = [
+      {
+        id: 'profile-my-academic',
+        icon: UserIcon,
+        title: t('myProfileTitle', 'My Profile'),
+        subtitle: t('myAcademicProfileSubtitle', 'View your complete academic, roster, attendance, and institution records'),
+        onClick: () => navigate('/my-profile'),
+      },
+      ...(hasMultipleInstitutions
+        ? [
+            {
+              id: 'profile-academy-switch',
+              icon: BuildingOfficeIcon,
+              title: t('switchAcademyTitle', 'Switch Academic Institution'),
+              subtitle: currentInstitution?.name
+                ? `${currentInstitution.name} • ${t('switchAcademySubtitle', 'Change your active academic workspace')}`
+                : t('switchAcademySubtitle', 'Change your active academic workspace'),
+              onClick: () => openDrawer('profile-academy-switch'),
+            },
+          ]
+        : []),
+      {
+        id: 'profile-accounts',
+        icon: UserCheckIcon,
+        title: t('accountSwitcherTitle', 'Switch or Add Account'),
+        subtitle: t('accountSwitcherSubtitle', 'Manage saved accounts and active session switches'),
+        onClick: () => openDrawer('profile-accounts'),
+      },
+      {
+        id: 'profile-qr',
+        icon: SmartphoneIcon,
+        title: t('qrSyncTitle', 'Scan QR to Login Elsewhere'),
+        subtitle: t('qrSyncSubtitle', 'Instantly authorize login on another workstation or mobile device'),
+        onClick: () => openDrawer('profile-qr'),
+      },
+      {
+        id: 'profile-change-email',
+        icon: MailIcon,
+        title: t('changeEmailTitle', 'Change Email Address'),
+        subtitle: user?.email
+          ? `${user.email} • ${user.is_email_verified ? t('statusVerified', 'Verified') : t('statusUnverified', 'Unverified')}`
+          : t('changeEmailSubtitle', 'Update and securely verify your account email address'),
+        badge: user?.email && !user?.is_email_verified ? t('statusUnverified', 'Unverified') : undefined,
+        badgeVariant: (user?.email && !user?.is_email_verified ? 'warning' : undefined) as any,
+        onClick: () => openDrawer('profile-change-email'),
+      },
+    ];
+
+    const securityManagementItems = isSectionEnabled('settings_security')
+      ? [
+          {
+            id: 'profile-password',
+            icon: LockIcon,
+            title: isPasswordUsable
+              ? t('changePasswordTitle', 'Change Password')
+              : t('saveSetPasswordLabel', 'Set Password'),
+            subtitle: isPasswordUsable
+              ? t('changePasswordSubtitle', 'Update your account login password credentials')
+              : t('drawerSetPasswordSubtitle', 'Choose a strong password to enable password sign-in alongside Google.'),
+            badge: !isPasswordUsable ? t('notSetBadge', 'Not Set') : undefined,
+            badgeVariant: (!isPasswordUsable ? 'warning' : undefined) as any,
+            onClick: () => openDrawer('profile-password'),
+          },
+          {
+            id: 'profile-2fa',
+            icon: ShieldCheckIcon,
+            title: t('twoFactorTitle', 'Two-Factor Authentication (2FA)'),
+            subtitle: t('twoFactorSubtitle', 'Safeguard sign-ins with TOTP Authenticator apps'),
+            onClick: () => openDrawer('profile-2fa'),
+          },
+          {
+            id: 'profile-passkeys',
+            icon: PasskeyIcon,
+            title: t('passkeysTitle', 'Passkeys & Biometrics'),
+            subtitle: t('passkeysSubtitle', 'Passwordless authentication using Touch ID, Face ID, or Windows Hello'),
+            onClick: () => openDrawer('profile-passkeys'),
+          },
+          {
+            id: 'profile-sessions',
+            icon: SmartphoneIcon,
+            title: t('activeDevicesAndLogsTitle', 'Active Devices & Security Logs'),
+            subtitle: t('activeDevicesAndLogsSubtitle', 'Review connected sessions, authorized devices, and security audit logs'),
+            isActive: activeDrawerKey === 'profile-sessions' || activeDrawerKey === 'profile-logs',
+            onClick: () => openDrawer('profile-sessions'),
+          },
+          ...(isSectionEnabled('settings_backup')
+            ? [
+                {
+                  id: 'profile-export-data',
+                  icon: DownloadIcon,
+                  title: t('exportDataTitle', 'Export Personal Account Data'),
+                  subtitle: t('exportDataSubtitle', 'Download a full JSON archive of your personal profile and preferences'),
+                  onClick: handleExportData,
+                },
+              ]
+            : []),
+        ]
+      : [];
+
+    const dangerZoneItems = [
+      {
+        id: 'profile-signout',
+        icon: LogOutIcon,
+        title: t('signOutTitle', 'Sign Out of Account'),
+        subtitle: t('signOutSubtitle', 'Safely terminate current session on this device'),
+        isDanger: true,
+        onClick: requestSignOut,
+      },
+    ];
+
+    return [
+      {
+        id: 'access-security',
+        title: t('groupAccessSecurity', 'Account Access & Security'),
+        items: accessSecurityItems,
+      },
+      ...(securityManagementItems.length > 0
+        ? [
+            {
+              id: 'security-management',
+              title: t('groupSecurityManagement', 'Security & Device Management'),
+              items: securityManagementItems,
+            },
+          ]
+        : []),
+      {
+        id: 'danger-zone',
+        title: t('groupDangerZone', 'Danger Zone & System Actions'),
+        items: dangerZoneItems,
+      },
+    ];
+  }, [
+    hasMultipleInstitutions,
+    currentInstitution?.name,
+    user?.email,
+    user?.is_email_verified,
+    isPasswordUsable,
+    isSectionEnabled,
+    activeDrawerKey,
+    openDrawer,
+    navigate,
+    handleExportData,
+    requestSignOut,
+    t,
+  ]);
+
   if (loading) {
     return (
       <RouteLoadingFallback
@@ -274,121 +423,13 @@ export const ProfileSettingsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Column: Settings Groups (Independent Scroll on Desktop @[960px]) */}
-        <div className="@[960px]:col-span-7 @[1140px]:col-span-8 space-y-6 @[960px]:h-full @[960px]:overflow-y-auto no-scrollbar pb-12 flex-1">
-          {/* 1. Account Access & Security (Unified Section) */}
-          <ProfileOptionGroup title={t('groupAccessSecurity', 'Account Access & Security')}>
-            {hasMultipleInstitutions && (
-              <ProfileOptionRow
-                icon={<BuildingOfficeIcon className="w-4 h-4 theme-accent" />}
-                title={t('switchAcademyTitle', 'Switch Academic Institution')}
-                subtitle={
-                  currentInstitution?.name
-                    ? `${currentInstitution.name} • ${t('switchAcademySubtitle', 'Change your active academic workspace')}`
-                    : t('switchAcademySubtitle', 'Change your active academic workspace')
-                }
-                isActive={activeDrawerKey === 'profile-academy-switch'}
-                onClick={() => openDrawer('profile-academy-switch')}
-              />
-            )}
-
-            <ProfileOptionRow
-              icon={<UserCheckIcon className="w-4 h-4 theme-accent" />}
-              title={t('accountSwitcherTitle', 'Switch or Add Account')}
-              subtitle={t('accountSwitcherSubtitle', 'Manage saved accounts and active session switches')}
-              isActive={activeDrawerKey === 'profile-accounts'}
-              onClick={() => openDrawer('profile-accounts')}
-            />
-
-            <ProfileOptionRow
-              icon={<SmartphoneIcon className="w-4 h-4 theme-accent" />}
-              title={t('qrSyncTitle', 'Scan QR to Login Elsewhere')}
-              subtitle={t('qrSyncSubtitle', 'Instantly authorize login on another workstation or mobile device')}
-              isActive={activeDrawerKey === 'profile-qr'}
-              onClick={() => openDrawer('profile-qr')}
-            />
-
-            <ProfileOptionRow
-              icon={<MailIcon className="w-4 h-4 theme-accent" />}
-              title={t('changeEmailTitle', 'Change Email Address')}
-              subtitle={
-                user?.email
-                  ? `${user.email} • ${user.is_email_verified ? t('statusVerified', 'Verified') : t('statusUnverified', 'Unverified')}`
-                  : t('changeEmailSubtitle', 'Update and securely verify your account email address')
-              }
-              badgeText={user?.email && !user?.is_email_verified ? t('statusUnverified', 'Unverified') : undefined}
-              badgeVariant={user?.email && !user?.is_email_verified ? 'warning' : undefined}
-              isActive={activeDrawerKey === 'profile-change-email'}
-              onClick={() => openDrawer('profile-change-email')}
-            />
-          </ProfileOptionGroup>
-
-          {/* 2. Security & Device Management */}
-          {isSectionEnabled('settings_security') && (
-            <ProfileOptionGroup title={t('groupSecurityManagement', 'Security & Device Management')}>
-              <ProfileOptionRow
-                icon={<LockIcon className="w-4 h-4 theme-accent" />}
-                title={
-                  isPasswordUsable
-                    ? t('changePasswordTitle', 'Change Password')
-                    : t('saveSetPasswordLabel', 'Set Password')
-                }
-                subtitle={
-                  isPasswordUsable
-                    ? t('changePasswordSubtitle', 'Update your account login password credentials')
-                    : t('drawerSetPasswordSubtitle', 'Choose a strong password to enable password sign-in alongside Google.')
-                }
-                badgeText={!isPasswordUsable ? t('notSetBadge', 'Not Set') : undefined}
-                badgeVariant={!isPasswordUsable ? 'warning' : undefined}
-                isActive={activeDrawerKey === 'profile-password'}
-                onClick={() => openDrawer('profile-password')}
-              />
-
-              <ProfileOptionRow
-                icon={<LockIcon className="w-4 h-4 theme-accent" />}
-                title={t('twoFactorTitle', 'Two-Factor Authentication (2FA)')}
-                subtitle={t('twoFactorSubtitle', 'Safeguard sign-ins with TOTP Authenticator apps')}
-                isActive={activeDrawerKey === 'profile-2fa'}
-                onClick={() => openDrawer('profile-2fa')}
-              />
-
-              <ProfileOptionRow
-                icon={<PasskeyIcon className="w-4 h-4 theme-accent" />}
-                title={t('passkeysTitle', 'Passkeys & Biometrics')}
-                subtitle={t('passkeysSubtitle', 'Passwordless authentication using Touch ID, Face ID, or Windows Hello')}
-                isActive={activeDrawerKey === 'profile-passkeys'}
-                onClick={() => openDrawer('profile-passkeys')}
-              />
-
-              <ProfileOptionRow
-                icon={<SmartphoneIcon className="w-4 h-4 theme-accent" />}
-                title={t('activeDevicesAndLogsTitle', 'Active Devices & Security Logs')}
-                subtitle={t('activeDevicesAndLogsSubtitle', 'Review connected sessions, authorized devices, and security audit logs')}
-                isActive={activeDrawerKey === 'profile-sessions' || activeDrawerKey === 'profile-logs'}
-                onClick={() => openDrawer('profile-sessions')}
-              />
-
-              {isSectionEnabled('settings_backup') && (
-                <ProfileOptionRow
-                  icon={<DownloadIcon className="w-4 h-4 theme-accent" />}
-                  title={t('exportDataTitle', 'Export Personal Account Data')}
-                  subtitle={t('exportDataSubtitle', 'Download a full JSON archive of your personal profile and preferences')}
-                  onClick={handleExportData}
-                />
-              )}
-            </ProfileOptionGroup>
-          )}
-
-          {/* 4. Danger Zone & System Actions */}
-          <ProfileOptionGroup title={t('groupDangerZone', 'Danger Zone & System Actions')}>
-            <ProfileOptionRow
-              icon={<LogOutIcon className="w-4 h-4 theme-danger" />}
-              title={t('signOutTitle', 'Sign Out of Account')}
-              subtitle={t('signOutSubtitle', 'Safely terminate current session on this device')}
-              isDanger={true}
-              onClick={requestSignOut}
-            />
-          </ProfileOptionGroup>
+        {/* Right Column: Shared Settings Menu List (Identical design to Institution Settings) */}
+        <div className="@[960px]:col-span-7 @[1140px]:col-span-8 @[960px]:h-full @[960px]:overflow-y-auto no-scrollbar pb-12 flex-1">
+          <SettingsMenuList
+            groups={profileMenuGroups}
+            activeItemId={activeDrawerKey}
+            showSubtitles={false}
+          />
         </div>
       </div>
 

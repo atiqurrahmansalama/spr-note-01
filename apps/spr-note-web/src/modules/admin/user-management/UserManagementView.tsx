@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useTenant } from '../../../context/TenantContext';
 import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSidebarContext';
 
 // Project UI Tokens & Components
@@ -9,14 +8,12 @@ import PageHeader from '../../../components/ui/PageHeader';
 import DataViewToolbar from '../../../components/ui/DataViewToolbar';
 import DataViewFooter from '../../../components/ui/DataViewFooter';
 import CustomSelect from '../../../components/ui/CustomSelect';
-import ActionMenu from '../../../components/ui/ActionMenu';
 import Modal from '../../../components/ui/Modal';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import { RoleSelect } from '../../../components/selectors';
 import {
   UsersIcon,
   PlusIcon,
-  BuildingOfficeIcon,
   AlertTriangleIcon,
   QrCodeIcon,
 } from '../../../components/ui/Icons';
@@ -47,11 +44,9 @@ import {
   RoleInviteRecord,
   RoleInviteStatusFilter,
 } from './types';
-import InstitutionOnboardingForm from '../../academy/campus-structure/academies/InstitutionOnboardingForm';
 
 export const UserManagementView: React.FC = () => {
   const { t, formatNumber } = useUserTranslation();
-  const { refreshInstitutions } = useTenant();
   const { openDrawer, closeDrawer } = useRightSidebar();
 
   // Tab State Synchronized with URL Search Params
@@ -263,28 +258,6 @@ export const UserManagementView: React.FC = () => {
   );
 
   useDrawerRegistration(
-    'institution',
-    () => ({
-      title: t('onboardAcademy', 'Onboard New Academy'),
-      category: 'Institutions',
-      size: 'md',
-      content: (
-        <InstitutionOnboardingForm
-          key="onboard-academy"
-          showStructureQuotas={true}
-          onSuccess={() => {
-            loadUsersAndRoles();
-            refreshInstitutions();
-            closeDrawer();
-          }}
-          onCancel={closeDrawer}
-        />
-      ),
-    }),
-    [loadUsersAndRoles, refreshInstitutions, closeDrawer, t]
-  );
-
-  useDrawerRegistration(
     'role',
     (params) => {
       const mode = (params.get('mode') as 'add' | 'edit') || 'add';
@@ -356,30 +329,7 @@ export const UserManagementView: React.FC = () => {
         activeTab={activeTab}
         onChange={handleTabChange}
         rightContent={
-          activeTab === 'users' ? (
-            <ActionMenu
-              label={t('addUser', 'Add User')}
-              icon={PlusIcon}
-              size="sm"
-              variant="primary"
-              buttonClassName="font-bold shadow-xs shrink-0"
-              align="right"
-              items={[
-                {
-                  label: t('addUser', 'Add User'),
-                  title: t('createAccountSubtitle', 'Create individual user account'),
-                  icon: UsersIcon,
-                  onClick: () => openDrawer('user', { mode: 'add' }),
-                },
-                {
-                  label: t('onboardAcademy', 'Onboard Academy'),
-                  title: t('onboardAcademySubtitle', 'Register new campus or institution'),
-                  icon: BuildingOfficeIcon,
-                  onClick: () => openDrawer('institution', { mode: 'add' }),
-                },
-              ]}
-            />
-          ) : (
+          activeTab === 'invites' ? (
             <button
               type="button"
               onClick={() => openDrawer('invite')}
@@ -388,7 +338,7 @@ export const UserManagementView: React.FC = () => {
               <PlusIcon className="w-3.5 h-3.5" />
               <span>{t('invites.generateInvite', 'Generate Invite')}</span>
             </button>
-          )
+          ) : undefined
         }
       />
 

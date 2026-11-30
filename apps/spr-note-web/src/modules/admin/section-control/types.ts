@@ -76,6 +76,12 @@ export interface BatchUpdateUpdateItem {
   is_enabled: boolean;
 }
 
+export interface StructureQuotas {
+  max_institutions: number;
+  max_branches: number;
+  max_departments: number;
+}
+
 export interface BatchUpdatePayload {
   scope_type: string;
   scope: ScopeType;
@@ -84,4 +90,5 @@ export interface BatchUpdatePayload {
   role?: string;
   user?: string;
   updates: BatchUpdateUpdateItem[];
+  structure_quotas?: Partial<StructureQuotas>;
 }

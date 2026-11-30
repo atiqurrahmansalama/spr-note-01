@@ -18,6 +18,15 @@ export default {
   groupDangerZone: "خطرناک زون اور سسٹم کے اقدامات",
 
   // Items
+  myProfileTitle: "میرا پروفائل",
+  myAcademicProfileSubtitle: "اپنا مکمل تعلیمی، روسٹر، حاضری اور ادارہ جاتی ریکارڈ دیکھیں",
+  loadingMyAcademicProfileTitle: "تعلیمی پروفائل لوڈ ہو رہا ہے...",
+  loadingMyAcademicProfileSubtitle: "آپ کے اکاؤنٹ سے منسلک اسٹاف یا طالب علم کا ریکارڈ تلاش کیا جا رہا ہے",
+  myProfileNoAcademicTitle: "ابھی تک کوئی تعلیمی پروفائل منسلک نہیں ہے",
+  myProfileNoAcademicDesc: "موجودہ تعلیمی ادارے میں آپ کے اکاؤنٹ کے ساتھ ابھی کوئی اسٹاف یا طالب علم کا ریکارڈ منسلک نہیں ہے۔",
+  backToProfileSettings: "پروفائل کی ترتیبات پر واپس جائیں",
+  staffAcademicProfileTab: "اسٹاف پروفائل",
+  studentAcademicProfileTab: "طالب علم پروفائل",
   twoFactorTitle: "دو فیکٹر تصدیق (2FA)",
   twoFactorSubtitle: "TOTP ایپس (Google یا Microsoft Authenticator) کے ذریعے لاگ ان کو محفوظ بنائیں",
   badgeEnabled: "فعال",

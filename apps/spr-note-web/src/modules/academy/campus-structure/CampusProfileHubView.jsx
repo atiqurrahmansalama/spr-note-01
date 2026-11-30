@@ -43,7 +43,7 @@ export default function CampusProfileHubView() {
   const { refreshInstitutions, activeTenantId, currentInstitution, isMultiTenantAdmin } = useTenant();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const { showToast } = useToast();
-  const { isSectionEnabled } = useFeatureControl();
+  const { isSectionEnabled, quotas } = useFeatureControl();
 
   const isSuperAdmin = Boolean(
     isMultiTenantAdmin ||
@@ -51,51 +51,23 @@ export default function CampusProfileHubView() {
     (user?.user_type && user.user_type.toUpperCase() === 'SUPER_ADMIN')
   );
 
-  // Dynamic Tabs Resolution based on feature control flags and capacity quotas
+  // Dynamic Tabs Resolution based on feature control group + tab permissions
   const visibleTabs = useMemo(() => {
     const allCandidateTabs = [
-      { id: 'academies', label: 'Academies', icon: BuildingOfficeIcon, featureKey: 'campus_tab_academies' },
-      { id: 'branches', label: 'Branches', icon: BuildingOfficeIcon, featureKey: 'campus_tab_branches' },
+      { id: 'academies', label: 'Academies', icon: BuildingOfficeIcon, groupKey: 'campus_group_academies', featureKey: 'campus_tab_academies' },
+      { id: 'branches', label: 'Branches', icon: BuildingOfficeIcon, groupKey: 'campus_group_branches', featureKey: 'campus_tab_branches' },
       { id: 'academic_years', label: 'Academic Years', icon: SessionsIcon, featureKey: 'campus_tab_academic_years' },
-      { id: 'departments', label: 'Departments', icon: DepartmentIcon, featureKey: 'campus_tab_departments' },
+      { id: 'departments', label: 'Departments', icon: DepartmentIcon, groupKey: 'campus_group_departments', featureKey: 'campus_tab_departments' },
     ];
 
-    // Filter by feature control flag first
-    const featureAllowedTabs = allCandidateTabs.filter((tab) => isSectionEnabled(tab.featureKey));
+    const featureAllowedTabs = allCandidateTabs.filter(
+      (tab) =>
+        isSectionEnabled(tab.featureKey) &&
+        (!tab.groupKey || isSectionEnabled(tab.groupKey))
+    );
 
-    // Super Admin has full visibility into all feature-enabled tabs
-    if (isSuperAdmin) {
-      return featureAllowedTabs.map(({ featureKey, ...t }) => t);
-    }
-
-    const maxInst = currentInstitution?.max_institutions ?? 1;
-    const maxBranch = currentInstitution?.max_branches ?? 1;
-    const maxDept = currentInstitution?.max_departments ?? 1;
-
-    const tabs = [];
-
-    // Academies tab is only visible for institutional users if Multi-Academy (>1)
-    if (maxInst > 1 && isSectionEnabled('campus_tab_academies')) {
-      tabs.push({ id: 'academies', label: 'Academies', icon: BuildingOfficeIcon });
-    }
-
-    // Branches tab is only visible for institutional users if Multi-Branch (>1)
-    if (maxBranch > 1 && isSectionEnabled('campus_tab_branches')) {
-      tabs.push({ id: 'branches', label: 'Branches', icon: BuildingOfficeIcon });
-    }
-
-    // Departments tab is only visible for institutional users if Multi-Department (>1)
-    if (maxDept > 1 && isSectionEnabled('campus_tab_departments')) {
-      tabs.push({ id: 'departments', label: 'Departments', icon: DepartmentIcon });
-    }
-
-    // Academic Years tab
-    if (isSectionEnabled('campus_tab_academic_years')) {
-      tabs.push({ id: 'academic_years', label: 'Academic Years', icon: SessionsIcon });
-    }
-
-    return tabs.length > 0 ? tabs : featureAllowedTabs.map(({ featureKey, ...t }) => t);
-  }, [currentInstitution, isSuperAdmin, isSectionEnabled]);
+    return featureAllowedTabs.map(({ featureKey, groupKey, ...t }) => t);
+  }, [isSectionEnabled]);
 
   const defaultTab = visibleTabs[0]?.id || 'academic_years';
 
@@ -252,7 +224,7 @@ export default function CampusProfileHubView() {
           size: 'md',
           content: (
             <DepartmentForm
-              key="register-dept-drawer"
+              key={`register-dept-drawer-${activeTenantId || 'default'}`}
               onSaved={() => {
                 loadAllMetrics();
                 closeDrawer();
@@ -294,7 +266,7 @@ export default function CampusProfileHubView() {
           size: 'md',
           content: (
             <AcademicYearDrawerForm
-              key={`acad-year-drawer-${yearId || mode}`}
+              key={`acad-year-drawer-${activeTenantId || 'default'}-${yearId || mode}`}
               year={foundYear}
               onSave={(savedData) => {
                 if (savedData.id && foundYear) {
@@ -335,8 +307,46 @@ export default function CampusProfileHubView() {
     [activeTab, activeTenantId, loadAllMetrics, refreshInstitutions, closeDrawer, showToast]
   );
 
-  // Primary Action Button handler based on active tab
+  // Effective multi-mode & structure quota limits
+  const effectiveQuotas = useMemo(() => {
+    const multiAcademy = isSectionEnabled('campus_group_academies') && isSectionEnabled('campus_multi_academy');
+    const multiBranch = isSectionEnabled('campus_group_branches') && isSectionEnabled('campus_multi_branch');
+    const multiDept = isSectionEnabled('campus_group_departments') && isSectionEnabled('campus_multi_department');
+    return {
+      maxInstitutions: multiAcademy ? (currentInstitution?.max_institutions ?? quotas?.max_institutions ?? 1) : 1,
+      maxBranches: multiBranch ? (currentInstitution?.max_branches ?? quotas?.max_branches ?? 5) : 1,
+      maxDepartments: multiDept ? (currentInstitution?.max_departments ?? quotas?.max_departments ?? 10) : 1,
+      multiAcademy,
+      multiBranch,
+      multiDept,
+    };
+  }, [currentInstitution, quotas, isSectionEnabled]);
+
+  // Primary Action Button handler based on active tab & structure quota enforcement
   const handlePrimaryAction = () => {
+    if (!isSuperAdmin) {
+      if (activeTab === 'academies' && instMetrics.total_institutions >= effectiveQuotas.maxInstitutions) {
+        showToast(
+          `Academy limit reached (${effectiveQuotas.maxInstitutions}). Update quota in Feature & Module Control.`,
+          'warning'
+        );
+        return;
+      }
+      if (activeTab === 'branches' && branchMetrics.total_branches >= effectiveQuotas.maxBranches) {
+        showToast(
+          `Branch limit reached (${effectiveQuotas.maxBranches}). Update quota in Feature & Module Control.`,
+          'warning'
+        );
+        return;
+      }
+      if (activeTab === 'departments' && deptMetrics.total_departments >= effectiveQuotas.maxDepartments) {
+        showToast(
+          `Department limit reached (${effectiveQuotas.maxDepartments}). Update quota in Feature & Module Control.`,
+          'warning'
+        );
+        return;
+      }
+    }
     openDrawer('campus-action', { type: activeTab });
   };
 

@@ -3,13 +3,13 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import DataViewToolbar from '@/components/ui/DataViewToolbar';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import ActionMenu from '@/components/ui/ActionMenu';
+import EmptyState from '@/components/ui/EmptyState';
 import {
   CheckIcon,
+  ChecklistIcon,
   CloseIcon,
   EditIcon,
-  SparklesIcon,
-  TeacherIcon,
-  ClockIcon,
+  RefreshIcon,
 } from '@/components/ui/Icons';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useApprovalQueue } from '../hooks';
@@ -295,9 +295,31 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
           {t('loadingQueue', 'Loading approval queue...')}
         </div>
       ) : requests.length === 0 ? (
-        <div className="p-10 rounded-3xl theme-bg-surface text-center text-xs theme-text-secondary shadow-xs border-0">
-          {t('noRequestsFound', 'No approval requests match your criteria')}
-        </div>
+        <EmptyState
+          variant="minimal"
+          size="md"
+          icon={ChecklistIcon}
+          iconVariant="accent"
+          iconClassName="!border-0"
+          title={t('allCaughtUp', 'All Caught Up')}
+          description={t('noRequestsFound', 'No approval requests match your criteria')}
+          action={
+            searchQuery.trim() !== '' || activeDomainFilter !== 'ALL' || statusFilter !== 'PENDING'
+              ? {
+                  label: t('resetFilters', 'Reset Filters'),
+                  icon: RefreshIcon,
+                  variant: 'surface',
+                  size: 'sm',
+                  onClick: () => {
+                    setSearchQuery('');
+                    setActiveDomainFilter('ALL');
+                    setStatusFilter('PENDING');
+                  },
+                }
+              : undefined
+          }
+          className="rounded-3xl theme-bg-surface shadow-xs py-10 sm:py-12"
+        />
       ) : viewMode === 'table' ? (
         <DataTable
           columns={tableColumns}

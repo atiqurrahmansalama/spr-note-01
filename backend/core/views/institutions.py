@@ -129,6 +129,30 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         return qs.order_by('name')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
+        if not is_super:
+            from core.services import get_resolved_feature_flags_for_user
+            tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
+            target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first() if tenant_id else None
+            flags, _ = get_resolved_feature_flags_for_user(user, preview_tenant_id=tenant_id)
+            if not flags.get('campus_multi_academy', True) or not flags.get('campus_group_academies', True):
+                raise serializers.ValidationError({
+                    "non_field_errors": ["Multi-Academy creation is disabled by Feature & Module Control."]
+                })
+            max_inst_limit = getattr(target_inst, 'max_institutions', None) if target_inst else None
+            if not max_inst_limit:
+                try:
+                    max_inst_limit = int(SystemSetting.get_val('GLOBAL_MAX_INSTITUTIONS', '1'))
+                except (TypeError, ValueError):
+                    max_inst_limit = 1
+            current_inst_count = self.get_queryset().count()
+            if current_inst_count >= max_inst_limit:
+                raise serializers.ValidationError({
+                    "non_field_errors": [
+                        f"Academy quota limit reached. Maximum allowed academies: {max_inst_limit}."
+                    ]
+                })
         serializer.save()
 
     @action(detail=False, methods=['get'], url_path='metrics')
@@ -293,17 +317,21 @@ class AcademicBranchViewSet(viewsets.ModelViewSet):
         if not target_inst:
             raise serializers.ValidationError({"institution": "An Academy/Institution is required before creating a branch."})
 
-        # Enforce maximum branches limit with Super Admin / Owner auto-allocation
+        # Enforce maximum branches limit & Multi-Branch Structure Mode
         current_branches_count = AcademicBranch.objects.filter(institution=target_inst, is_deleted=False).count()
         is_super = self.request.user.is_superuser or getattr(self.request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
-        if current_branches_count >= target_inst.max_branches:
+        from core.services import get_resolved_feature_flags_for_user
+        flags, _ = get_resolved_feature_flags_for_user(self.request.user, preview_tenant_id=str(target_inst.id))
+        multi_branch_enabled = bool(flags.get('campus_multi_branch', True) and flags.get('campus_group_branches', True))
+        effective_branch_limit = target_inst.max_branches if multi_branch_enabled else 1
+        if current_branches_count >= effective_branch_limit:
             if not is_super:
                 raise serializers.ValidationError({
                     "non_field_errors": [
-                        f"Branch quota limit reached for {target_inst.name}. Current allocation is {target_inst.max_branches} branch(es)."
+                        f"Branch quota limit reached for {target_inst.name}. Current allocation is {effective_branch_limit} branch(es)."
                     ]
                 })
-            else:
+            elif multi_branch_enabled:
                 target_inst.max_branches = current_branches_count + 1
                 target_inst.save(update_fields=['max_branches'])
 
@@ -413,14 +441,23 @@ class AcademicDepartmentViewSet(viewsets.ModelViewSet):
         return qs.select_related('department_head', 'institution').order_by('order_rank', 'name')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         req_inst = self.request.data.get('institution')
-        tenant_id = req_inst or get_scoped_tenant_id(self.request)
+        scoped_tenant_id = get_scoped_tenant_id(self.request)
+
+        if not is_super and req_inst and scoped_tenant_id and str(req_inst) != str(scoped_tenant_id):
+            raise serializers.ValidationError({
+                "institution": "Cross-tenant department creation is not permitted for your account."
+            })
+
+        tenant_id = (req_inst if is_super else None) or scoped_tenant_id
         target_inst = None
-        if tenant_id and tenant_id != 'ALL':
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first()
-        elif self.request.user.institution_id:
-            target_inst = AcademicInstitution.objects.filter(id=self.request.user.institution_id, is_deleted=False).first()
-        else:
+        elif getattr(user, 'institution_id', None):
+            target_inst = AcademicInstitution.objects.filter(id=user.institution_id, is_deleted=False).first()
+        elif is_super:
             target_inst = AcademicInstitution.objects.filter(is_deleted=False).first()
 
         if not target_inst:
@@ -433,17 +470,21 @@ class AcademicDepartmentViewSet(viewsets.ModelViewSet):
                 "branch": f"The selected branch '{branch.branch_name}' does not belong to {target_inst.name}."
             })
 
-        # Enforce maximum departments quota limit with Super Admin / Owner auto-allocation
+        # Enforce maximum departments quota limit & Multi-Department Structure Mode
         current_departments_count = AcademicDepartment.objects.filter(institution=target_inst, is_deleted=False).count()
         is_super = self.request.user.is_superuser or getattr(self.request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
-        if current_departments_count >= target_inst.max_departments:
+        from core.services import get_resolved_feature_flags_for_user
+        flags, _ = get_resolved_feature_flags_for_user(self.request.user, preview_tenant_id=str(target_inst.id))
+        multi_dept_enabled = bool(flags.get('campus_multi_department', True) and flags.get('campus_group_departments', True))
+        effective_dept_limit = target_inst.max_departments if multi_dept_enabled else 1
+        if current_departments_count >= effective_dept_limit:
             if not is_super:
                 raise serializers.ValidationError({
                     "non_field_errors": [
-                        f"Department quota limit reached for {target_inst.name}. Current allocation is {target_inst.max_departments} department(s)."
+                        f"Department quota limit reached for {target_inst.name}. Current allocation is {effective_dept_limit} department(s)."
                     ]
                 })
-            else:
+            elif multi_dept_enabled:
                 target_inst.max_departments = current_departments_count + 1
                 target_inst.save(update_fields=['max_departments'])
 
@@ -452,12 +493,19 @@ class AcademicDepartmentViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='metrics')
     def metrics(self, request):
         tenant_id = get_scoped_tenant_id(request)
+        is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
         filter_kwargs = {'is_deleted': False}
         if tenant_id:
             filter_kwargs['institution_id'] = tenant_id
-        elif not (request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'):
-            if request.user.institution_id:
+        elif not is_super:
+            if getattr(request.user, 'institution_id', None):
                 filter_kwargs['institution_id'] = request.user.institution_id
+            else:
+                return Response({
+                    "total_departments": 0,
+                    "total_classes": 0,
+                    "total_enrolled_students": 0
+                }, status=status.HTTP_200_OK)
 
         total_depts = AcademicDepartment.objects.filter(**filter_kwargs).count()
         total_classes = StudentClass.objects.filter(**filter_kwargs).count()
@@ -471,9 +519,11 @@ class AcademicDepartmentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='delete-with-migration')
     def delete_with_migration(self, request, pk=None):
         from core.services import delete_department_with_migration
+        # Enforces tenant queryset + IsOwnerOrSuperAdmin object-level authorization
+        source_dept = self.get_object()
         target_dept_id = request.data.get('target_department_id')
         result = delete_department_with_migration(
-            source_dept_id=pk,
+            source_dept_id=source_dept.id,
             target_dept_id=target_dept_id,
             performed_by=request.user
         )

@@ -91,7 +91,12 @@ class StudentViewSet(viewsets.ModelViewSet):
         if tenant_id:
             base_qs = base_qs.filter(institution_id=tenant_id)
         elif not (getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN' or user.is_superuser):
-            base_qs = base_qs.none()
+            if getattr(self, 'action', None) in ('retrieve', 'full_profile'):
+                from core.services import resolve_user_linked_students
+                linked_ids = [s.id for s in resolve_user_linked_students(user)]
+                base_qs = base_qs.filter(id__in=linked_ids) if linked_ids else base_qs.none()
+            else:
+                base_qs = base_qs.none()
 
         # Optional class or group filter
         class_param = self.request.query_params.get('student_class') or self.request.query_params.get('class')

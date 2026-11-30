@@ -7,7 +7,6 @@ import CustomInput from '../../../../components/ui/CustomInput';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import CustomCheckbox from '../../../../components/ui/CustomCheckbox';
 import DocumentFilePicker from '../../../../components/ui/DocumentFilePicker';
-import { CampusStructureQuotaGroup } from './InstitutionOnboardingForm';
 import AddressPickerInput from '../../../../components/ui/AddressPickerInput';
 import { updateInstitution, getInstitutionCategories } from '../../../../api/institutions';
 import { useToast } from '../../../../context/ToastContext';
@@ -224,16 +223,6 @@ export default function InstitutionEditForm({ institution, onSuccess, onCancel, 
               />
             </div>
           </div>
-
-          {/* Institutional Quota & Multi-Campus Access Allocation (Super Admin Only) */}
-          {showStructureQuotas && (
-            <CampusStructureQuotaGroup
-              values={formData}
-              onChange={(key, val) => setFormData((prev) => ({ ...prev, [key]: val }))}
-              title="Campus Structure & Quotas"
-              subtitle="Control allowed academies, branch campuses, and department allocations"
-            />
-          )}
 
           {/* Contact Details */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

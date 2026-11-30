@@ -110,6 +110,7 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       key: "nav_action_helpdesk",
       subItems: [
         { id: "Approvals & Decisions", name: "Approvals & Decisions", i18nKey: "approvalsDecisions", path: "/approvals", matchPaths: ["/approvals"], Icon: ChecklistIcon, key: "app_approvals", adminOnly: true },
+        { id: "Academy Announcements", name: "Academy Announcements", i18nKey: "academyAnnouncements", path: "/announcements", matchPaths: ["/announcements", "/action-helpdesk/announcements"], Icon: BellIcon, key: "app_announcements" },
         { id: "Institutional Helpdesk & Issues", name: "Institutional Helpdesk & Issues", i18nKey: "institutionalHelpdesk", path: "/helpdesk", matchPaths: ["/helpdesk"], Icon: HeadsetIcon, key: "app_helpdesk" },
         { id: "Communications", name: "Communications", i18nKey: "communications", path: "/communications", matchPaths: ["/communications"], Icon: MessageSquareIcon, key: "app_communications" },
         { id: "Bug Reporting", name: "Bug Reporting", i18nKey: "bugReporting", path: "/bug-reports", matchPaths: ["/bug-reports"], Icon: BugIcon, key: "app_bug_reporting" },
@@ -117,13 +118,13 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
     },
     {
       id: "Academy",
-      name: "Academic Organization",
+      name: "Academic Work",
       i18nKey: "academy",
       Icon: BuildingOfficeIcon,
       hasSub: true,
       key: "nav_institution",
       subItems: [
-        { id: "Profile & Branding", name: "Profile & Branding", i18nKey: "institutionProfile", path: "/academy-profile", matchPaths: ["/academy-profile", "/academy/profile", "/settings/institution", "/institution-profile"], Icon: BuildingOfficeIcon, key: "settings_institution" },
+        { id: "Academy Profile", name: "Academy Profile", i18nKey: "institutionProfile", path: "/academy-profile", matchPaths: ["/academy-profile", "/academy/profile", "/settings/institution", "/institution-profile"], Icon: BuildingOfficeIcon, key: "settings_institution" },
         { id: "Campus Structure", name: "Campus Structure", i18nKey: "campusProfile", path: "/academy/campus-profile", matchPaths: ["/academy/campus-profile", "/campus-profile", "/academy/branches", "/academy/departments", "/student-management/departments"], Icon: BuildingOfficeIcon, key: "campus_profile" },
         { id: "Classes & Sections", name: "Classes & Sections", i18nKey: "classesGroups", path: "/academy/classes-groups", matchPaths: ["/academy/classes-groups", "/classes-groups", "/academy/classes", "/academy/groups", "/student-management/classes", "/student-management/groups"], Icon: ClassIcon, key: "student_classes" },
         { id: "Routine & Curriculum", name: "Routine & Curriculum", i18nKey: "routineCurriculum", path: "/academy/periods", matchPaths: ["/academy/periods"], Icon: TimerIcon, key: "class_period_slots" },
@@ -319,6 +320,7 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       adminOnly: true,
       subItems: [
         { id: "User Management", name: "User Management", i18nKey: "userManagement", path: "/user-management", matchPaths: ["/user-management"], Icon: SectionControlIcon, key: "app_user_management", adminOnly: true },
+        { id: "Academy Onboarding", name: "Academy Onboarding", i18nKey: "onboardingHub", path: "/app-management/onboarding", matchPaths: ["/app-management/onboarding", "/onboarding"], Icon: AdmissionIcon, key: "app_onboarding", adminOnly: true },
         { id: "Role Management", name: "Role Management", i18nKey: "roleManagement", path: "/role-management", matchPaths: ["/role-management"], Icon: SectionControlIcon, key: "app_role_management", adminOnly: true },
         { id: "Feature & Module Control", name: "Feature & Module Control", i18nKey: "sectionControl", path: "/section-control", matchPaths: ["/section-control"], Icon: SectionControlIcon, key: "app_section_control", superAdminOnly: true },
         { id: "Notification Management", name: "Notification Management", i18nKey: "notificationGateways", path: "/app-management/notifications", matchPaths: ["/app-management/notifications", "/notifications"], Icon: BellIcon, key: "notification_management", adminOnly: true },

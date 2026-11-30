@@ -8,18 +8,20 @@
 const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   // App Management & Core Governance
   "/approvals": () => import("../modules/approvals/ApprovalsHubView"),
+  "/announcements": () => import("../modules/announcements"),
   "/helpdesk": () => import("../modules/helpdesk/HelpdeskHubView"),
   "/communications": () => import("../modules/communications/CommunicationsHubView"),
   "/bug-reports": () => import("../modules/bug-reporting/BugReportingHubView"),
   "/section-control": () => import("../modules/admin/section-control"),
   "/user-management": () => import("../modules/admin/user-management"),
+  "/app-management/onboarding": () => import("../modules/admin/onboarding"),
   "/role-management": () => import("../modules/admin/role-management"),
   "/activity-analytics": () => import("../modules/admin/activity-analytics"),
   "/data-backup": () => import("../modules/settings/backup"),
   "/app-management/notifications": () => import("../modules/app-management/notifications/NotificationManagementView"),
 
   // Academic Organization
-  "/academy-profile": () => import("../modules/settings/components/AcademyProfileView"),
+  "/academy-profile": () => import("../modules/academy/profile"),
   "/academy/campus-profile": () => import("../modules/academy/campus-structure/CampusProfileHubView"),
   "/academy/classes-groups": () => import("../modules/academy/classes-sections/ClassesSectionsHubView"),
   "/academy/periods": () => import("../modules/academy/routine-curriculum/RoutineCurriculumHubView"),

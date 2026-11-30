@@ -41,10 +41,16 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   nav_institution: true,
   settings_institution: true,
   campus_profile: true,
+  campus_group_academies: true,
   campus_tab_academies: true,
+  campus_multi_academy: true,
+  campus_group_branches: true,
   campus_tab_branches: true,
+  campus_multi_branch: true,
   campus_tab_academic_years: true,
+  campus_group_departments: true,
   campus_tab_departments: true,
+  campus_multi_department: true,
   student_classes: true,
   classes_tab_classes: true,
   classes_action_add_class: true,
@@ -157,6 +163,7 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   nav_app_management: true,
   nav_action_helpdesk: true,
   app_approvals: true,
+  app_announcements: true,
   app_helpdesk: true,
   app_communications: true,
   app_bug_reporting: true,
@@ -167,6 +174,9 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   section_control_tab_user: true,
   section_control_tab_audit: true,
   app_user_management: true,
+  app_onboarding: true,
+  onboarding_tab_add_user: true,
+  onboarding_tab_onboard_academy: true,
   app_role_management: true,
   app_activity_analytics: true,
   notification_management: true,
@@ -208,9 +218,22 @@ const setCachedConfig = (userId: string | number | null, config: Record<string, 
   } catch {}
 };
 
+export interface StructureQuotas {
+  max_institutions: number;
+  max_branches: number;
+  max_departments: number;
+}
+
+const DEFAULT_STRUCTURE_QUOTAS: StructureQuotas = {
+  max_institutions: 1,
+  max_branches: 5,
+  max_departments: 10,
+};
+
 export interface FeatureControlContextType {
   config: Record<string, boolean>;
   origins: Record<string, string>;
+  quotas: StructureQuotas;
   loading: boolean;
   isFeatureEnabled: (featureKey?: string) => boolean;
   isSectionEnabled: (sectionKey?: string) => boolean;
@@ -223,6 +246,7 @@ export interface FeatureControlContextType {
 const FeatureControlContext = createContext<FeatureControlContextType>({
   config: {},
   origins: {},
+  quotas: DEFAULT_STRUCTURE_QUOTAS,
   loading: true,
   isFeatureEnabled: (_featureKey?: string) => true,
   isSectionEnabled: (_sectionKey?: string) => true,
@@ -237,6 +261,7 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
 
   const [config, setConfig] = useState<Record<string, boolean>>(() => getCachedConfig(userId));
   const [origins, setOrigins] = useState<Record<string, string>>({});
+  const [quotas, setQuotas] = useState<StructureQuotas>(DEFAULT_STRUCTURE_QUOTAS);
   const [loading, setLoading] = useState<boolean>(() => {
     try {
       return !Boolean(localStorage.getItem(getCacheKey(userId)));
@@ -283,6 +308,13 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
       if (evalData && typeof evalData === "object") {
         setConfig(evalData);
         setOrigins(resData.origins || {});
+        if (resData?.quotas && typeof resData.quotas === "object") {
+          setQuotas({
+            max_institutions: Number(resData.quotas.max_institutions ?? 1) || 1,
+            max_branches: Number(resData.quotas.max_branches ?? 5) || 1,
+            max_departments: Number(resData.quotas.max_departments ?? 10) || 1,
+          });
+        }
         // Cache so next page load is instant and flash-free
         setCachedConfig(forUserId ?? userId, evalData);
       }
@@ -428,6 +460,7 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
     () => ({
       config,
       origins,
+      quotas,
       loading,
       isFeatureEnabled,
       isSectionEnabled: isFeatureEnabled,
@@ -438,6 +471,7 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
     [
       config,
       origins,
+      quotas,
       loading,
       isFeatureEnabled,
       getFeatureOrigin,

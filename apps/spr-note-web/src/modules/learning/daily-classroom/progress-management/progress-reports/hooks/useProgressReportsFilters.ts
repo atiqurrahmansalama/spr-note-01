@@ -135,18 +135,12 @@ export function useProgressReportsFilters({
       const studentName = (rep.student_name || "").toLowerCase();
       const groupName = (rep.student_group || "").toLowerCase();
       const sessionName = (rep.session_name || "").toLowerCase();
-      const commentStr = (rep.comment || "").toLowerCase();
-      const rollStr = String(rep.rollNumber || "").toLowerCase();
-      const uniqStr = String(rep.uniqId || "").toLowerCase();
+      const rollStr = String(rep.rollNumber ?? "").toLowerCase();
 
       const passesSearch =
         !q ||
         studentName.includes(q) ||
-        groupName.includes(q) ||
-        sessionName.includes(q) ||
-        commentStr.includes(q) ||
-        rollStr.includes(q) ||
-        uniqStr.includes(q);
+        rollStr.includes(q);
 
       const passesGroup = selectedGroupFilter === "ALL" || groupName === selectedGroupFilter.toLowerCase();
       const passesSession = selectedSessionFilter === "ALL" || sessionName === selectedSessionFilter.toLowerCase();

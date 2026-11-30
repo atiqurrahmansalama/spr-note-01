@@ -10,6 +10,7 @@ from .auth_service import (
     create_security_session,
     build_user_role_payload,
     is_user_academy_admin,
+    resolve_user_linked_students,
 )
 from .tenant_service import provision_new_institution, update_tenant_taxonomy, resolve_request_institution
 from .student_service import register_student, promote_student_class

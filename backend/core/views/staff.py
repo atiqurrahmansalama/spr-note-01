@@ -157,6 +157,12 @@ class StaffProfileViewSet(viewsets.ModelViewSet):
 
         queryset = self.filter_queryset(self.get_queryset())
 
+        if str(lookup_value).lower() == 'me':
+            staff_profile = getattr(self.request.user, 'staff_profile', None)
+            if staff_profile:
+                return queryset.get(pk=staff_profile.id)
+            raise NotFound("No staff profile is linked to your account.")
+
         # 1. Attempt lookup by UUID (primary key)
         try:
             uuid.UUID(str(lookup_value))

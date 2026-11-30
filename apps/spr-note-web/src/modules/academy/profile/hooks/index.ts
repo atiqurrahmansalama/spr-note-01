@@ -1,0 +1,1 @@
+export { useAcademyProfile } from './useAcademyProfile';
