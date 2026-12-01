@@ -20,6 +20,8 @@ export interface PortalInputFieldProps {
   inputRef?: React.Ref<HTMLInputElement>;
   showPasswordLabel?: string;
   hidePasswordLabel?: string;
+  spellCheck?: boolean;
+  describedById?: string;
 }
 
 /**
@@ -46,6 +48,8 @@ export default function PortalInputField({
   inputRef,
   showPasswordLabel = 'Show password',
   hidePasswordLabel = 'Hide password',
+  spellCheck,
+  describedById,
 }: PortalInputFieldProps): React.JSX.Element {
   const uid = useId();
   const inputId = `${uid}-${name}`;
@@ -59,6 +63,7 @@ export default function PortalInputField({
   const hasVisibleError = Boolean(showError && error);
 
   const describedByIds: string[] = [];
+  if (describedById) describedByIds.push(describedById);
   if (hint) describedByIds.push(hintId);
   if (hasVisibleError) describedByIds.push(errorId);
   const describedBy = describedByIds.length > 0 ? describedByIds.join(' ') : undefined;
@@ -101,6 +106,7 @@ export default function PortalInputField({
           autoComplete={autoComplete}
           required={required}
           disabled={disabled}
+          spellCheck={spellCheck}
           aria-invalid={hasVisibleError ? 'true' : 'false'}
           aria-describedby={describedBy}
           className="w-full min-w-0 bg-transparent border-none outline-none theme-text-primary placeholder:theme-text-muted text-sm text-start disabled:opacity-60"

@@ -1,7 +1,7 @@
 export const ur = {
   hero: {
-    title: 'ایس پی آر نوٹ ایکو سسٹم',
-    subtitle: 'نیکسٹ جنریشن جامع اکیڈمک اور ادارہ جاتی آپریٹنگ سسٹم',
+    title: 'TaleemOS Ecosystem',
+    subtitle: 'TaleemOS ERP & LMS — One Platform. Complete Education',
     description: 'ادارہ جاتی گورننس، جامع تعلیمی انتظام، کثیر کیمپس نگرانی اور آف لائن فرسٹ کارکردگی کے لیے تیار کردہ ایک خودکار ادارہ جاتی پلیٹ فارم۔',
     versionBadge: 'ورژن {{version}}',
     buildDate: 'بلڈ: {{date}}',
@@ -38,7 +38,7 @@ export const ur = {
     title: 'سسٹم کی وضاحتیں',
     subtitle: 'رن ٹائم ٹیلی میٹری اور پلیٹ فارم ماحول کی ترتیب',
     platform: 'پلیٹ فارم رن ٹائم',
-    platformValue: 'ایس پی آر نوٹ ویب / ہائبرڈ مقامی شیل',
+    platformValue: 'TaleemOS ویب / ہائبرڈ مقامی شیل',
     dbEngine: 'ڈیٹا بیس انجن',
     dbEngineValue: 'PostgreSQL (سپابیس کلاؤڈ) + SQLite (مقامی ایج)',
     localVault: 'کلائنٹ اسٹوریج انجن',
@@ -48,7 +48,7 @@ export const ur = {
     releaseNotes: 'ریلیز نوٹس دیکھیں',
   },
   footer: {
-    copyright: '© {{year}} ایس پی آر نوٹ ایکو سسٹم۔ جملہ حقوق محفوظ ہیں۔',
+    copyright: '© {{year}} TaleemOS Ecosystem۔ جملہ حقوق محفوظ ہیں۔',
     disclaimer: 'اعلیٰ ادارہ جاتی اور تعلیمی فضیلت کے لیے جدید ترین انٹرپرائز معیارات کے مطابق ڈیزائن کیا گیا۔',
   },
 };

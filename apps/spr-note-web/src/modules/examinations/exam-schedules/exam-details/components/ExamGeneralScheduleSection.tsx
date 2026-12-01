@@ -1,7 +1,7 @@
 import React from 'react';
 import CustomInput from '../../../../../components/ui/CustomInput';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
-import CustomTimePicker from '../../../../../components/ui/CustomTimePicker';
+import { CustomTimePicker } from '@repo/ui';
 import IconButton from '../../../../../components/ui/IconButton';
 import ReusableCalendar from '../../../../../components/common/ReusableCalendar';
 import { DrawerSection } from '../../../../../components/layout';

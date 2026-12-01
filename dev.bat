@@ -8,10 +8,10 @@ echo           ECOSYSTEM DEVELOPMENT LAUNCHER (TABS)
 echo ============================================================
 echo.
 
-:: Detect Python executable (venv or system)
+:: Detect Python command relative to backend dir (prevents nested-quote errors in paths with spaces)
 set "PYTHON_CMD=python"
 if exist "%~dp0venv\Scripts\python.exe" (
-    set "PYTHON_CMD="%~dp0venv\Scripts\python.exe""
+    set "PYTHON_CMD=..\venv\Scripts\python.exe"
 )
 
 :: Detect Package Manager (pnpm or npm)
@@ -59,12 +59,12 @@ if "%USE_WT%"=="1" (
     echo [OK] Both services launched in Windows Terminal tabs!
 ) else (
     echo [!] Windows Terminal not detected. Falling back to separate windows...
-    start "SPR Note - Backend" cmd /k "cd /d "%~dp0backend" && %PYTHON_CMD% manage.py runserver"
-    start "SPR Note - Frontend" cmd /k "cd /d "%~dp0apps\spr-note-web" && %PM_CMD% run dev"
+    start "SPR Note - Backend" /D "%~dp0backend" cmd /k "%PYTHON_CMD% manage.py runserver"
+    start "SPR Note - Frontend" /D "%~dp0apps\spr-note-web" cmd /k "%PM_CMD% run dev"
     echo [OK] Both services launched in separate windows!
 )
 echo [*] Backend:  http://127.0.0.1:8000
-echo [*] Frontend: http://localhost:5173
+echo [*] Frontend: http://localhost:5174
 echo.
 pause
 exit /b 0
@@ -77,7 +77,7 @@ if "%USE_WT%"=="1" (
     start "" wt -d "%~dp0apps\our-little-universe" --title "Our Little Universe" cmd /k "%PM_CMD% run dev"
     echo [OK] Launched in Windows Terminal!
 ) else (
-    start "Our Little Universe" cmd /k "cd /d "%~dp0apps\our-little-universe" && %PM_CMD% run dev"
+    start "Our Little Universe" /D "%~dp0apps\our-little-universe" cmd /k "%PM_CMD% run dev"
     echo [OK] Launched in separate window!
 )
 echo [*] Universe App: http://localhost:5175
@@ -94,13 +94,13 @@ if "%USE_WT%"=="1" (
     echo [OK] All 3 services launched in tabs within a single Windows Terminal!
 ) else (
     echo [!] Windows Terminal not detected. Falling back to separate windows...
-    start "SPR Note - Backend" cmd /k "cd /d "%~dp0backend" && %PYTHON_CMD% manage.py runserver"
-    start "SPR Note - Frontend" cmd /k "cd /d "%~dp0apps\spr-note-web" && %PM_CMD% run dev"
-    start "Our Little Universe" cmd /k "cd /d "%~dp0apps\our-little-universe" && %PM_CMD% run dev"
+    start "SPR Note - Backend" /D "%~dp0backend" cmd /k "%PYTHON_CMD% manage.py runserver"
+    start "SPR Note - Frontend" /D "%~dp0apps\spr-note-web" cmd /k "%PM_CMD% run dev"
+    start "Our Little Universe" /D "%~dp0apps\our-little-universe" cmd /k "%PM_CMD% run dev"
     echo [OK] All 3 services launched in separate windows!
 )
 echo [*] Backend:      http://127.0.0.1:8000
-echo [*] SPR Note Web: http://localhost:5173
+echo [*] SPR Note Web: http://localhost:5174
 echo [*] Universe App: http://localhost:5175
 echo.
 pause

@@ -1,0 +1,26 @@
+export const ar = {
+  title: 'أحداث إيقاف حضور الحصص',
+  subtitle:
+    'حدد أي من أنواع العمل وجداولها وأنواع الفعاليات والفعاليات تعطل حضور الحصص تلقائياً.',
+  searchPlaceholder: 'ابحث في الأنواع أو جداول العمل أو الفعاليات...',
+  workingHoursGroup: 'Working Hours & Types',
+  eventTypesGroup: 'Calendar Events & Types',
+  workingTypesListTitle: 'أنواع العمل (ينطبق تلقائياً على كل الجداول المطابقة)',
+  workingItemsListTitle: 'جداول العمل',
+  eventTypesListTitle: 'أنواع الفعاليات (ينطبق تلقائياً على كل الفعاليات المطابقة)',
+  eventItemsListTitle: 'فعاليات التقويم',
+  itemSingular: 'عنصر',
+  itemPlural: 'عناصر',
+  offBadge: 'الحضور متوقف',
+  activeBadge: 'الحضور نشط',
+  inheritedFromType: 'من النوع',
+  inactivePreset: 'غير نشط',
+  emptyTitle: 'لا توجد ساعات عمل أو أنواع فعاليات مهيأة',
+  emptyDescription:
+    'أضف ساعات العمل وأنواعها أو فعاليات التقويم وأنواعها في إعدادات المؤسسة ليتم التحكم في الحضور هنا تلقائياً.',
+  noSearchResults: 'لم يتم العثور على أنواع أو جداول أو فعاليات مطابقة.',
+  toggledToastOn: 'تم تفعيل حضور الحصص لـ "{{name}}"',
+  toggledToastOff: 'تم إيقاف حضور الحصص لـ "{{name}}"',
+  typeToggledToastOff: 'تم إيقاف الحضور لجميع العناصر تحت نوع "{{name}}"',
+  typeToggledToastOn: 'تم تفعيل الحضور لجميع العناصر تحت نوع "{{name}}"',
+};

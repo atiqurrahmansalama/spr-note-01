@@ -26,91 +26,6 @@ function getStorageKey(tenantId?: string, userId?: string): string {
   return `spr_user_tasks_${t}_${u}`;
 }
 
-function getInitialDemoTasks(tenantId: string, userId: string): UserPersonalTask[] {
-  const today = new Date().toISOString().split('T')[0];
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-  const inThreeDays = new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0];
-
-  return [
-    {
-      id: `TASK-${Date.now()}-1`,
-      tenantId,
-      userId,
-      title: 'Review Mid-Term Recitation Progress',
-      description: 'Check mistakes and stuck counters for Hifz students and compile progress notes.',
-      dueDate: today,
-      dueTime: '11:00',
-      priority: 'HIGH',
-      status: 'PENDING',
-      category: 'Teaching',
-      color: 'blueberry',
-      subtasks: [
-        { id: 'st-1', title: 'Compile Surah Al-Baqarah recitation logs', completed: true },
-        { id: 'st-2', title: 'Highlight recurring mistake trends', completed: false },
-        { id: 'st-3', title: 'Submit report to Department Head', completed: false },
-      ],
-      isPinned: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: `TASK-${Date.now()}-2`,
-      tenantId,
-      userId,
-      title: 'Guardian Follow-up on Attendance Notice',
-      description: 'Call parent regarding consecutive unexcused absence during morning shift.',
-      dueDate: today,
-      dueTime: '15:30',
-      priority: 'URGENT',
-      status: 'PENDING',
-      category: 'Follow-up',
-      color: 'radicchio',
-      subtasks: [],
-      isPinned: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: `TASK-${Date.now()}-3`,
-      tenantId,
-      userId,
-      title: 'Prepare Next Week Lesson Plan Draft',
-      description: 'Draft lesson structure for Tajweed and Quranic phonetics chapters.',
-      dueDate: tomorrow,
-      dueTime: '10:00',
-      priority: 'MEDIUM',
-      status: 'PENDING',
-      category: 'Curriculum',
-      color: 'eucalyptus',
-      subtasks: [
-        { id: 'st-4', title: 'Select target verses and exercises', completed: false },
-        { id: 'st-5', title: 'Print copies for student desks', completed: false },
-      ],
-      isPinned: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: `TASK-${Date.now()}-4`,
-      tenantId,
-      userId,
-      title: 'Campus Facility Safety Inspection Checklist',
-      description: 'Quarterly review of residential quarters and library air conditioning.',
-      dueDate: inThreeDays,
-      dueTime: '14:00',
-      priority: 'LOW',
-      status: 'COMPLETED',
-      category: 'Admin',
-      color: 'sage',
-      completedAt: new Date().toISOString(),
-      subtasks: [],
-      isPinned: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ];
-}
-
 export const userTaskStore = {
   getTasks(tenantId?: string, userId?: string): UserPersonalTask[] {
     if (typeof window === 'undefined') return [];
@@ -118,9 +33,7 @@ export const userTaskStore = {
     try {
       const stored = localStorage.getItem(key);
       if (!stored) {
-        const initial = getInitialDemoTasks(tenantId || 'default', userId || 'me');
-        localStorage.setItem(key, JSON.stringify(initial));
-        return initial;
+        return [];
       }
       return JSON.parse(stored);
     } catch {

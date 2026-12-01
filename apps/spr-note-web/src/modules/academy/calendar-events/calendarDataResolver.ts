@@ -134,6 +134,22 @@ export function resolveWorkingHoursData(
     const holConfig = weeklyHolidaysStore.getHolidays(activeTenantId);
     if (Array.isArray(holConfig?.holidays) && holConfig.holidays.length > 0) {
       holidayDays = holConfig.holidays;
+    } else if (Array.isArray(holConfig?.weekendDays) && holConfig.weekendDays.length > 0) {
+      const codeMap: Record<string, number> = {
+        SUNDAY: 0,
+        MONDAY: 1,
+        TUESDAY: 2,
+        WEDNESDAY: 3,
+        THURSDAY: 4,
+        FRIDAY: 5,
+        SATURDAY: 6,
+      };
+      const mapped = holConfig.weekendDays
+        .map((c) => codeMap[String(c).toUpperCase().trim()])
+        .filter((n): n is number => typeof n === 'number');
+      if (mapped.length > 0) {
+        holidayDays = mapped;
+      }
     }
   } catch {}
 

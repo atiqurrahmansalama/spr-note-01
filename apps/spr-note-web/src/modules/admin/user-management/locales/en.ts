@@ -87,7 +87,7 @@ export const en = {
     lastName: 'Last Name',
     lastNamePlaceholder: 'e.g. Rahman',
     email: 'Email Address',
-    emailPlaceholder: 'user@suffahhifz.com',
+    emailPlaceholder: 'user@taleemos.com',
     phoneNumber: 'Phone Number',
     phonePlaceholder: '017XXXXXXXX',
     password: 'Initial Password',

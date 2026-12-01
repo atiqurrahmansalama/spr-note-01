@@ -224,7 +224,7 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
               <CustomInput
                 label={t('fields.email', 'Email Address')}
                 type="email"
-                placeholder={t('fields.emailPlaceholder', 'user@suffahhifz.com')}
+                placeholder={t('fields.emailPlaceholder', 'user@taleemos.com')}
                 icon={MailIcon}
                 value={formData.email}
                 onChange={(val) => setFormData({ ...formData, email: val })}

@@ -1,0 +1,26 @@
+export const en = {
+  title: 'Class Attendance Off Events',
+  subtitle:
+    'Configure which Working Types, Working Schedules, Event Types, and Calendar Events automatically turn Class Attendance off.',
+  searchPlaceholder: 'Search types, working schedules, or events...',
+  workingHoursGroup: 'Working Hours & Types',
+  eventTypesGroup: 'Calendar Events & Types',
+  workingTypesListTitle: 'Working Types (Auto-applies to all matching schedules)',
+  workingItemsListTitle: 'Working Schedules',
+  eventTypesListTitle: 'Event Types (Auto-applies to all matching events)',
+  eventItemsListTitle: 'Calendar Events',
+  itemSingular: 'item',
+  itemPlural: 'items',
+  offBadge: 'Attendance OFF',
+  activeBadge: 'Attendance Active',
+  inheritedFromType: 'From Type',
+  inactivePreset: 'Inactive',
+  emptyTitle: 'No Working Hours or Event Types Configured',
+  emptyDescription:
+    'Add Working Hours & Types or Calendar Events & Types in Institution Settings to configure automatic class attendance restrictions here.',
+  noSearchResults: 'No matching types, working schedules, or events found.',
+  toggledToastOn: '"{{name}}" class attendance set to Active',
+  toggledToastOff: '"{{name}}" class attendance set to OFF',
+  typeToggledToastOff: 'All items under type "{{name}}" set to Attendance OFF',
+  typeToggledToastOn: 'All items under type "{{name}}" set to Attendance Active',
+};

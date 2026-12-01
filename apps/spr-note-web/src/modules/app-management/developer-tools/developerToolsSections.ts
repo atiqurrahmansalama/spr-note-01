@@ -98,9 +98,9 @@ export const staffRecruitmentRulesSectionConfig: DeveloperToolsSectionItem = {
 export const workingSchedulesSectionConfig: DeveloperToolsSectionItem = {
   id: "working-schedules",
   group: "Calendar & Schedules",
-  title: "Working Hours & Shifts",
-  description: "Manage operational shifts, faculty morning/afternoon timing windows, and working session presets",
-  icon: CalendarIcon,
+  title: "Working Hours & Types",
+  description: "Manage operational shifts, faculty timing presets, and working schedule types",
+  icon: ClockIcon,
 };
 
 export const weeklyHolidaysSectionConfig: DeveloperToolsSectionItem = {
@@ -114,10 +114,12 @@ export const weeklyHolidaysSectionConfig: DeveloperToolsSectionItem = {
 export const eventTypesSectionConfig: DeveloperToolsSectionItem = {
   id: "event-types",
   group: "Calendar & Schedules",
-  title: "Calendar Event Types",
-  description: "Manage institutional event classifications, exam calendars, holidays, and campus activities",
+  title: "Calendar Events & Types",
+  description: "Manage institutional event classifications, exam calendars, holidays, and event types",
   icon: CalendarIcon,
 };
+
+export const scheduleAndEventTypesSectionConfig: DeveloperToolsSectionItem = workingSchedulesSectionConfig;
 
 export const impactScopesSectionConfig: DeveloperToolsSectionItem = {
   id: "impact-scopes",
@@ -128,6 +130,14 @@ export const impactScopesSectionConfig: DeveloperToolsSectionItem = {
 };
 
 // ─── Group 4: Attendance Policies ────────────────────────────────────────────
+
+export const attendanceDefaultViewSectionConfig: DeveloperToolsSectionItem = {
+  id: "default-view",
+  group: "Attendance Policies",
+  title: "Register View & Defaults",
+  description: "Configure default register date range view, roll-call mode, and calendar/notification automation",
+  icon: CalendarIcon,
+};
 
 export const attendanceTimingSectionConfig: DeveloperToolsSectionItem = {
   id: "timing-rules",
@@ -257,12 +267,13 @@ export const DEVELOPER_TOOLS_SECTIONS: DeveloperToolsSectionItem[] = [
   staffRecruitmentRulesSectionConfig,
 
   // Group 3: Calendar & Schedules
-  workingSchedulesSectionConfig,
   weeklyHolidaysSectionConfig,
+  workingSchedulesSectionConfig,
   eventTypesSectionConfig,
   impactScopesSectionConfig,
 
   // Group 4: Attendance Policies
+  attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
 

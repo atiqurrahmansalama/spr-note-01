@@ -513,9 +513,9 @@ function SidebarContainerComponent({
           <div className="px-4 py-3.5 border-b theme-border flex justify-between items-center shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl theme-bg-accent theme-accent-text flex items-center justify-center font-bold text-xs shadow-sm">
-                SPR
+                TO
               </div>
-              <span className="font-bold theme-text-primary text-base tracking-normal">SPR Note</span>
+              <span className="font-bold theme-text-primary text-base tracking-normal">TaleemOS</span>
             </div>
             <button
               type="button"
@@ -662,7 +662,7 @@ function SidebarContainerComponent({
 
           {!isCollapsed ? (
             <div className="flex items-center justify-between px-1.5 pt-0.5 text-[11px] theme-text-secondary select-none">
-              <span className="font-medium tracking-tight">SPR Note Ecosystem</span>
+              <span className="font-medium tracking-tight">TaleemOS Ecosystem</span>
               <button
                 type="button"
                 onClick={() => {

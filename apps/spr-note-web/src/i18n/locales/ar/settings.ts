@@ -7,7 +7,7 @@ export const settings = {
   directionRtl: 'من اليمين إلى اليسار (RTL)',
   switchLanguage: 'تغيير اللغة',
   preview: 'معاينة الخط والاتجاه',
-  previewText: 'نظام إس بي آر نوت يعزز الإدارة التعليمية الحديثة من خلال الأتمتة الذكية.',
+  previewText: 'TaleemOS ERP & LMS يعزز الإدارة التعليمية الحديثة من خلال الأتمتة الذكية.',
   fontFamily: 'عائلة الخط النشطة',
   scriptType: 'نوع الخط',
 };

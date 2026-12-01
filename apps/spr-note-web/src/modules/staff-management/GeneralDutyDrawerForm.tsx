@@ -8,7 +8,7 @@ import { getStaffDuties, assignGeneralDuty, deleteGeneralDuty } from '../../api/
 import { useToast } from '../../context/ToastContext';
 import CustomSelect from '../../components/ui/CustomSelect';
 import CustomInput from '../../components/ui/CustomInput';
-import CustomTimePicker from '../../components/ui/CustomTimePicker';
+import { CustomTimePicker } from '@repo/ui';
 import { DrawerContainer, DrawerBanner, DrawerSection, DrawerFooter } from '../../components/layout';
 import { useFormAutoSave } from '../../hooks';
 import type { StaffMember } from '../../types/staff';

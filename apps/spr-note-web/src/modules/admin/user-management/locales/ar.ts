@@ -87,7 +87,7 @@ export const ar = {
     lastName: 'اسم العائلة',
     lastNamePlaceholder: 'مثال: رحمن',
     email: 'البريد الإلكتروني',
-    emailPlaceholder: 'user@suffahhifz.com',
+    emailPlaceholder: 'user@taleemos.com',
     phoneNumber: 'رقم الهاتف',
     phonePlaceholder: '017XXXXXXXX',
     password: 'كلمة المرور الأولية',

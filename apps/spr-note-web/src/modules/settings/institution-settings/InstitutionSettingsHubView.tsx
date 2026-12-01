@@ -143,7 +143,6 @@ export const InstitutionSettingsHubView: React.FC = () => {
   const basePath = useMemo(() => {
     const p = location.pathname;
     if (p.startsWith("/institution-settings")) return "/institution-settings";
-    if (p.startsWith("/institution-settings")) return "/institution-settings";
     if (p.startsWith("/admin-tools")) return "/admin-tools";
     if (p.startsWith("/sp-management")) return "/sp-management";
     return "/institution-settings";

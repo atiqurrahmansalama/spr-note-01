@@ -12,7 +12,7 @@ import { getTeacherAttendanceMatrix, bulkMarkStudentAttendance } from '../../api
 import { attendanceTimingPolicyStore, auth as authStore } from '../../utils/localStore';
 import { isUserAcademyAdmin } from '../../utils/roleUtils';
 import { getAttendanceCellTimingState } from '../../utils/attendanceTimingEngine';
-import { DayAgendaDrawer, TimeScheduleDrawerForm } from '../academy/calendar-events';
+import { useAttendanceDateScheduleDrawer } from '../academy/calendar-events';
 
 // Icons & UI Components
 import {
@@ -125,6 +125,8 @@ export default function TeacherAttendanceView() {
     setIsFullscreen,
     setCalendarEventsVersion,
     stepLabels,
+    currentPeriodLabel,
+    currentPeriodTooltip,
     isAtMinBound,
     isAtMaxBound,
     handleStepBackward,
@@ -401,52 +403,24 @@ export default function TeacherAttendanceView() {
     });
   };
 
-  // Open Day Agenda Drawer
-  const handleOpenDayAgenda = (dateParam: any) => {
-    const fullDate = typeof dateParam === 'string' ? dateParam : (dateParam?.date || `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(dateParam?.day || 1).padStart(2, '0')}`);
-    const matchedDay = (matrixData?.days_header || enrichedDaysHeader)?.find((d: any) => d.date === fullDate);
-    const matchedEvt = matchedDay?.calendar_event;
-    const isOff = Boolean(matchedDay?.is_holiday || matchedDay?.is_disabled);
-    const offTitle = matchedDay?.holiday_title || (matchedDay?.is_disabled ? 'Academic Classes Off' : '');
+  const { openDateScheduleDetail } = useAttendanceDateScheduleDrawer({
+    activeTenantId,
+    daysHeader: matrixData?.days_header || enrichedDaysHeader,
+    isAdmin,
+    defaultCategory: 'WORKING_HOURS',
+    moduleType: 'TEACHER',
+    defaultImpacts: ['teacher_attendance'],
+    onCalendarUpdated: () => setCalendarEventsVersion((v: number) => v + 1),
+  });
 
-    openRightSidebar({
-      title: `Teacher Class Schedule: ${fullDate}`,
-      subtitle: isHijriEnabled ? `${getHijriDateString(fullDate)} • Academic Time & Master Events` : 'Academic Time & Master Events',
-      icon: CalendarIcon,
-      width: 580,
-      content: (
-        <DayAgendaDrawer
-          dateStr={fullDate}
-          activeTenantId={activeTenantId}
-          calendarEvent={matchedEvt}
-          isHoliday={isOff}
-          holidayTitle={offTitle}
-          isClassOff={isOff}
-          classOffReason={offTitle}
-          onClose={closeRightSidebar}
-          onOpenEventForm={(eventToEdit: any) => {
-            openRightSidebar({
-              title: eventToEdit ? `Edit: ${eventToEdit.title}` : 'Schedule Event / Class Holiday',
-              subtitle: `Date: ${fullDate}`,
-              icon: CalendarIcon,
-              width: 600,
-              content: (
-                <TimeScheduleDrawerForm
-                  event={eventToEdit}
-                  initialDate={fullDate}
-                  onSaveSuccess={() => {
-                    closeRightSidebar();
-                    setCalendarEventsVersion((v: number) => v + 1);
-                    showToast('Calendar event updated successfully.', 'success');
-                  }}
-                  onCancel={closeRightSidebar}
-                />
-              ),
-            });
-          }}
-        />
-      ),
-    });
+  // Open Calendar & Events Working Hours / Academic Event Detail Drawer
+  const handleOpenDayAgenda = (dateParam: any) => {
+    const fullDate =
+      typeof dateParam === 'string'
+        ? dateParam
+        : dateParam?.date ||
+          `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(dateParam?.day || 1).padStart(2, '0')}`;
+    openDateScheduleDetail(fullDate);
   };
 
   return (
@@ -494,6 +468,8 @@ export default function TeacherAttendanceView() {
             onStepBackward={handleStepBackward}
             onStepForward={handleStepForward}
             onToday={handleGoToToday}
+            currentLabel={currentPeriodLabel}
+            currentTooltip={currentPeriodTooltip}
             isToday={isCurrentPeriodToday}
             isAtMinBound={isAtMinBound}
             isAtMaxBound={isAtMaxBound}

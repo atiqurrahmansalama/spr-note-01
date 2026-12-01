@@ -43,10 +43,11 @@ def serve_media_file(request, path):
     raise Http404(f"Media file '{path}' not found")
 
 def frontend_spa_fallback(request, path=''):
-    # Redirect non-API requests from Django backend (port 8000) to React frontend (port 5173)
+    # Redirect non-API requests from Django backend (port 8000) to React frontend (port 5174)
+    frontend_base = getattr(settings, 'FRONTEND_URL', 'http://localhost:5174').rstrip('/')
     if path and not path.startswith(('api/', 'admin/', 'token/', 'register/', 'activity/', 'hifz/', 'media/', 'static/')):
-        return redirect(f'http://localhost:5173/{path}')
-    return redirect('http://localhost:5173/')
+        return redirect(f'{frontend_base}/{path}')
+    return redirect(f'{frontend_base}/')
 
 urlpatterns = [
     path('admin/', admin.site.urls),

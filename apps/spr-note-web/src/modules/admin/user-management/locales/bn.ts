@@ -87,7 +87,7 @@ export const bn = {
     lastName: 'নামের শেষ অংশ',
     lastNamePlaceholder: 'যেমন: রহমান',
     email: 'ইমেইল ঠিকানা',
-    emailPlaceholder: 'user@suffahhifz.com',
+    emailPlaceholder: 'user@taleemos.com',
     phoneNumber: 'ফোন নম্বর',
     phonePlaceholder: '০১৭১XXXXXXX',
     password: 'প্রাথমিক পাসওয়ার্ড',

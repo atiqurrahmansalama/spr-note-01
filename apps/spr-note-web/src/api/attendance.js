@@ -27,7 +27,10 @@ export const deleteAttendanceSlot = async (id) => {
  * Student Attendance & Roll Call API Services
  */
 export const getStudentAttendance = async (params = {}) => {
-  const res = await axiosInstance.get('/api/v1/attendance/students/', { params });
+  const res = await axiosInstance.get('/api/v1/attendance/students/', {
+    params: { ...params, _t: Date.now() },
+    headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+  });
   return res.data;
 };
 
@@ -42,7 +45,10 @@ export const getStudentAttendanceSummary = async (params = {}) => {
 };
 
 export const getMonthlyAttendanceMatrix = async (params = {}) => {
-  const res = await axiosInstance.get('/api/v1/attendance/students/monthly-matrix/', { params });
+  const res = await axiosInstance.get('/api/v1/attendance/students/monthly-matrix/', {
+    params: { ...params, _t: Date.now() },
+    headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+  });
   return res.data;
 };
 

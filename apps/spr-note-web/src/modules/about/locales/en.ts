@@ -1,7 +1,7 @@
 export const en = {
   hero: {
-    title: 'SPR Note Ecosystem',
-    subtitle: 'Next-Generation Comprehensive Academy Operating System',
+    title: 'TaleemOS Ecosystem',
+    subtitle: 'TaleemOS ERP & LMS — One Platform. Complete Education',
     description: 'A mission-critical management platform engineered for institutional governance, comprehensive academic administration, multi-campus operations, and idempotent offline-first performance.',
     versionBadge: 'Version {{version}}',
     buildDate: 'Build: {{date}}',
@@ -38,7 +38,7 @@ export const en = {
     title: 'System Specifications',
     subtitle: 'Runtime telemetry and platform environment configuration',
     platform: 'Platform Runtime',
-    platformValue: 'SPR Note Web / Hybrid Native Shell',
+    platformValue: 'TaleemOS Web / Hybrid Native Shell',
     dbEngine: 'Database Engines',
     dbEngineValue: 'PostgreSQL (Supabase Cloud) + SQLite (Local Edge)',
     localVault: 'Client Storage Engine',
@@ -48,7 +48,7 @@ export const en = {
     releaseNotes: 'View Release Changelog',
   },
   footer: {
-    copyright: '© {{year}} SPR Note Ecosystem. All rights reserved.',
+    copyright: '© {{year}} TaleemOS Ecosystem. All rights reserved.',
     disclaimer: 'Engineered with enterprise-grade architectural standards for mission-critical institutional and academic excellence.',
   },
 };

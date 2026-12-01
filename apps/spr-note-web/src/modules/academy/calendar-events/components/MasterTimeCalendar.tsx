@@ -350,7 +350,12 @@ export default function MasterTimeCalendar({
             embeddedSurface={embeddedSurface}
             activeTenantId={activeTenantId}
             selectedCategory={selectedCategory}
+            readOnly={readOnly}
+            canAddWorkingHours={canAddWorkingHours}
+            canAddEvents={canAddEvents}
             onOpenEventDetail={handleOpenEventDetail}
+            onOpenAddShift={() => handleOpenAddShift()}
+            onOpenAddEvent={() => handleOpenAddEvent()}
           />
         )}
       </div>

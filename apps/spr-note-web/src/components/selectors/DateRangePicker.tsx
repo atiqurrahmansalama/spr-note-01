@@ -284,10 +284,20 @@ export default function DateRangePicker({
       return;
     }
 
+    if (presetKey === "all_time") {
+      if (onRangeSelect) {
+        onRangeSelect("", "");
+      } else if (onReset) {
+        onReset();
+      }
+      setIsDropdownOpen(false);
+      setShowCustomCalendar(false);
+      setIsCustomPicking(false);
+      return;
+    }
+
     const { start, end } = getPresetDates(presetKey);
-    if (presetKey === "all_time" && onReset) {
-      onReset();
-    } else if (onRangeSelect) {
+    if (onRangeSelect) {
       onRangeSelect(start, end);
     }
     setIsDropdownOpen(false);

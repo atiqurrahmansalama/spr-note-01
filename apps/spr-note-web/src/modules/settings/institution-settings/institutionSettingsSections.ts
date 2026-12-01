@@ -98,9 +98,9 @@ export const staffRecruitmentRulesSectionConfig: InstitutionSettingsSectionItem 
 export const workingSchedulesSectionConfig: InstitutionSettingsSectionItem = {
   id: "working-schedules",
   group: "Calendar & Schedules",
-  title: "Working Hours & Shifts",
-  description: "Manage operational shifts, faculty morning/afternoon timing windows, and working session presets",
-  icon: CalendarIcon,
+  title: "Working Hours & Types",
+  description: "Manage operational shifts, faculty timing presets, and working schedule types",
+  icon: ClockIcon,
 };
 
 export const weeklyHolidaysSectionConfig: InstitutionSettingsSectionItem = {
@@ -114,10 +114,12 @@ export const weeklyHolidaysSectionConfig: InstitutionSettingsSectionItem = {
 export const eventTypesSectionConfig: InstitutionSettingsSectionItem = {
   id: "event-types",
   group: "Calendar & Schedules",
-  title: "Calendar Event Types",
-  description: "Manage institutional event classifications, exam calendars, holidays, and campus activities",
+  title: "Calendar Events & Types",
+  description: "Manage institutional event classifications, exam calendars, holidays, and event types",
   icon: CalendarIcon,
 };
+
+export const scheduleAndEventTypesSectionConfig: InstitutionSettingsSectionItem = workingSchedulesSectionConfig;
 
 export const impactScopesSectionConfig: InstitutionSettingsSectionItem = {
   id: "impact-scopes",
@@ -128,6 +130,14 @@ export const impactScopesSectionConfig: InstitutionSettingsSectionItem = {
 };
 
 // ─── Group 4: Attendance Policies ────────────────────────────────────────────
+
+export const attendanceDefaultViewSectionConfig: InstitutionSettingsSectionItem = {
+  id: "default-view",
+  group: "Attendance Policies",
+  title: "Register View & Defaults",
+  description: "Configure default register date range view, roll-call mode, and calendar/notification automation",
+  icon: CalendarIcon,
+};
 
 export const attendanceTimingSectionConfig: InstitutionSettingsSectionItem = {
   id: "timing-rules",
@@ -258,10 +268,12 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
 
   // Group 3: Calendar & Schedules
   weeklyHolidaysSectionConfig,
+  workingSchedulesSectionConfig,
   eventTypesSectionConfig,
   impactScopesSectionConfig,
 
   // Group 4: Attendance Policies
+  attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
 

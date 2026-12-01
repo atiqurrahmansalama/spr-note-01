@@ -117,9 +117,9 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
   if (isSelected) {
     statusClasses = 'theme-bg-accent text-white font-bold shadow-xs';
   } else if (isToday) {
-    statusClasses = 'theme-bg-accent-soft theme-accent font-bold hover:brightness-95';
+    statusClasses = 'theme-bg-accent-soft theme-accent font-bold hover:theme-bg-accent-soft';
   } else if (hasEvent && eventColors && showEventBackground) {
-    statusClasses = `${eventColors.bg} ${eventColors.text} font-bold hover:brightness-95`;
+    statusClasses = `${eventColors.bg} ${eventColors.text} font-bold`;
   } else if (isHoliday) {
     statusClasses = borderless
       ? 'theme-bg-elevated/60 hover:theme-bg-elevated theme-text-secondary'
@@ -147,7 +147,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
       data-today={isToday}
       className={`py-1.5 px-0.5 sm:px-1 font-mono ${
         borderless ? 'border-0 rounded-2xl' : 'border-r border-b theme-border'
-      } transition-colors cursor-pointer select-none align-middle ${statusClasses} ${className}`}
+      } cursor-pointer select-none align-middle ${statusClasses} ${className}`}
       {...restProps}
     >
       <div
@@ -213,12 +213,8 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
           </div>
         </div>
 
-        {/* Tier 3: Centered 2-Letter Weekday Name (Fixed horizontal baseline slot across all cells) */}
-        <div
-          className={`w-full h-4 sm:h-4.5 flex items-center justify-center shrink-0 ${
-            borderless ? 'border-0' : 'border-t theme-border'
-          }`}
-        >
+        {/* Tier 3: Centered 2-Letter Weekday Name (No top divider line) */}
+        <div className="w-full h-4 sm:h-4.5 flex items-center justify-center shrink-0 border-0">
           <span
             className={`text-[8px] sm:text-[9px] font-semibold uppercase leading-none text-center block ${
               isSelected ? 'text-white/80' : 'opacity-60 theme-text-primary'

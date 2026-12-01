@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import type { CalendarEvent } from '../../../types';
 import { formatTime12, getEventColors } from '../utils/calendarUtils';
 import { useTranslation } from '../../../../../../i18n';
-import { ClockIcon, CalendarIcon } from '../../../../../../components/ui/Icons';
+import EmptyState from '../../../../../../components/ui/EmptyState';
+import { ClockIcon, CalendarIcon, PlusIcon } from '../../../../../../components/ui/Icons';
 
 interface CalendarAgendaListViewProps {
   filteredEvents: CalendarEvent[];
@@ -10,7 +11,12 @@ interface CalendarAgendaListViewProps {
   embeddedSurface?: boolean;
   activeTenantId?: string;
   selectedCategory?: string;
+  readOnly?: boolean;
+  canAddWorkingHours?: boolean;
+  canAddEvents?: boolean;
   onOpenEventDetail: (evt: CalendarEvent) => void;
+  onOpenAddShift?: () => void;
+  onOpenAddEvent?: () => void;
 }
 
 export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
@@ -19,7 +25,12 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
   embeddedSurface = false,
   activeTenantId,
   selectedCategory,
+  readOnly = false,
+  canAddWorkingHours = true,
+  canAddEvents = true,
   onOpenEventDetail,
+  onOpenAddShift,
+  onOpenAddEvent,
 }) => {
   const { t, formatNumber } = useTranslation('calendar');
 
@@ -79,13 +90,52 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
   return (
     <div className={`@container ${embeddedSurface ? 'p-0 pb-4' : 'p-3 @sm:p-4 pb-5 @sm:pb-6'} space-y-6`}>
       {filteredEvents.length === 0 ? (
-        <div className="p-10 @sm:p-12 text-center text-xs theme-text-secondary border-0 rounded-2xl theme-bg-tile shadow-2xs">
-          {selectedCategory === 'WORKING_HOURS'
-            ? t('noWorkingHoursFound', 'No working hours or shifts found.')
-            : selectedCategory === 'ACADEMIC_EVENT'
-            ? t('noAcademicEventsFound', 'No academic events or milestones found.')
-            : t('noEventsOrWorkingHours', 'No events or working hours matching the filter criteria.')}
-        </div>
+        <EmptyState
+          variant={embeddedSurface ? 'flat' : 'minimal'}
+          size="md"
+          icon={selectedCategory === 'WORKING_HOURS' ? ClockIcon : CalendarIcon}
+          iconVariant="accent"
+          title={
+            selectedCategory === 'WORKING_HOURS'
+              ? t('noWorkingHoursFound', 'No working hours or shifts scheduled yet.')
+              : selectedCategory === 'ACADEMIC_EVENT'
+              ? t('noAcademicEventsFound', 'No academic events or milestones yet.')
+              : t('noEventsOrWorkingHours', 'Your agenda is completely clear.')
+          }
+          description={
+            selectedCategory === 'WORKING_HOURS'
+              ? t('noWorkingHoursEmptyDesc', 'Define your institution operational shifts, lecture sessions, or staff working hours to see them on the calendar.')
+              : selectedCategory === 'ACADEMIC_EVENT'
+              ? t('noAcademicEventsEmptyDesc', 'Add holidays, examinations, seminars, or important institutional milestones for your campus.')
+              : t('noAgendaEmptyDesc', 'Create working hours or add academic events to organize your institutional schedule.')
+          }
+          actions={
+            !readOnly
+              ? [
+                  ...(selectedCategory !== 'ACADEMIC_EVENT' && canAddWorkingHours && onOpenAddShift
+                    ? [
+                        {
+                          label: t('addWorkingHours', 'Add Working Hours'),
+                          icon: PlusIcon,
+                          variant: selectedCategory === 'WORKING_HOURS' ? 'primary' : 'soft',
+                          onClick: onOpenAddShift,
+                        },
+                      ]
+                    : []),
+                  ...(selectedCategory !== 'WORKING_HOURS' && canAddEvents && onOpenAddEvent
+                    ? [
+                        {
+                          label: t('addAcademicEvent', 'Add Academic Event'),
+                          icon: selectedCategory === 'ACADEMIC_EVENT' ? PlusIcon : CalendarIcon,
+                          variant: selectedCategory === 'ACADEMIC_EVENT' ? 'primary' : 'soft',
+                          onClick: onOpenAddEvent,
+                        },
+                      ]
+                    : []),
+                ]
+              : undefined
+          }
+        />
       ) : isWorkingHoursOnly ? (
         /* Working Hours Only View */
         <div className="space-y-2.5 @sm:space-y-3">
@@ -148,9 +198,19 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
             </div>
 
             {workingHoursEvents.length === 0 ? (
-              <div className="p-6 text-center text-xs theme-text-secondary border-0 rounded-2xl theme-bg-tile/70 shadow-2xs">
-                {t('noWorkingHoursScheduled', 'No working hours or shifts scheduled.')}
-              </div>
+              <EmptyState
+                variant="flat"
+                size="compact"
+                icon={ClockIcon}
+                iconVariant="muted"
+                title={t('noWorkingHoursFound', 'No working hours or shifts scheduled yet.')}
+                description={t('noWorkingHoursEmptyDesc', 'Define your institution operational shifts, lecture sessions, or staff working hours to see them on the calendar.')}
+                action={
+                  !readOnly && canAddWorkingHours && onOpenAddShift
+                    ? { label: t('addWorkingHours', 'Add Working Hours'), icon: PlusIcon, variant: 'soft', onClick: onOpenAddShift }
+                    : undefined
+                }
+              />
             ) : (
               workingHoursEvents.map(renderEventRow)
             )}
@@ -175,9 +235,19 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
             </div>
 
             {academicEvents.length === 0 ? (
-              <div className="p-6 text-center text-xs theme-text-secondary border-0 rounded-2xl theme-bg-tile/70 shadow-2xs">
-                {t('noAcademicEventsScheduled', 'No academic events or milestones scheduled.')}
-              </div>
+              <EmptyState
+                variant="flat"
+                size="compact"
+                icon={CalendarIcon}
+                iconVariant="muted"
+                title={t('noAcademicEventsFound', 'No academic events or milestones yet.')}
+                description={t('noAcademicEventsEmptyDesc', 'Add holidays, examinations, seminars, or important institutional milestones for your campus.')}
+                action={
+                  !readOnly && canAddEvents && onOpenAddEvent
+                    ? { label: t('addAcademicEvent', 'Add Academic Event'), icon: PlusIcon, variant: 'soft', onClick: onOpenAddEvent }
+                    : undefined
+                }
+              />
             ) : (
               academicEvents.map(renderEventRow)
             )}

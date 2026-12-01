@@ -59,7 +59,7 @@ export default function ResetPasswordView(): React.JSX.Element {
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl px-3.5 py-1.5 shadow-sm">
             <span className="font-mono text-xs font-bold tracking-tight text-white">
-              Suffah Hifz LMS
+              TaleemOS
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">

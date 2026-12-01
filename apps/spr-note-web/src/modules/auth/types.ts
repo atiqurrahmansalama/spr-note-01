@@ -1,6 +1,6 @@
 /**
  * Enterprise Auth Types & Interfaces
- * SPR Note - Suffah Hifz Management System
+ * TaleemOS ERP & LMS (TaleemOS Ecosystem)
  */
 
 export interface ForgotPasswordModalProps {

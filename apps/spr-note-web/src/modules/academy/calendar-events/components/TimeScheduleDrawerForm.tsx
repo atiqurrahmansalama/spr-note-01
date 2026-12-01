@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import CustomSelect from "../../../../components/ui/CustomSelect";
 import CustomInput from "../../../../components/ui/CustomInput";
 import CustomButton from "../../../../components/ui/CustomButton";
-import TemplateTextarea from "../../../../components/ui/TemplateTextarea";
 import {
   SaveIcon,
   ChevronIcon,
@@ -121,10 +120,20 @@ export default function TimeScheduleDrawerForm({
   event = null,
   initialDate = '',
   defaultCategory = "WORKING_HOURS",
+  defaultImpacts = null,
   formId = "time-schedule-drawer-form",
   onSave = null,
   onSaveSuccess = null,
   onCancel = null,
+}: {
+  event?: any;
+  initialDate?: string;
+  defaultCategory?: string;
+  defaultImpacts?: string[] | null;
+  formId?: string;
+  onSave?: ((payload: any) => void) | null;
+  onSaveSuccess?: ((payload: any) => void) | null;
+  onCancel?: (() => void) | null;
 }) {
   const { activeTenantId } = useTenant();
   const { showToast } = useToast() as any;
@@ -343,17 +352,21 @@ export default function TimeScheduleDrawerForm({
       };
     }
     const initialEventsList = masterCalendarStore.getEvents(activeTenantId) || [];
-    const initialTitle = defaultCategory === "WORKING_HOURS" 
-      ? (workingSchedules?.[0]?.name || "Morning Working Session") 
-      : (eventTypes?.[0]?.name || "Mid-Term Examination");
+    const initialTitle = defaultCategory === "WORKING_HOURS"
+      ? (workingSchedules?.[0]?.name || "")
+      : (eventTypes?.[0]?.name || "");
     const initialColor = resolveEventFormColor({ title: initialTitle }, defaultCategory, eventKinds, eventTypes);
+    const initialImpacts =
+      Array.isArray(defaultImpacts) && defaultImpacts.length > 0
+        ? normalizeImpacts(defaultImpacts, impactScopes)
+        : ["ALL"];
 
     return {
       title: initialTitle,
       category: defaultCategory,
       type: defaultCategory === "WORKING_HOURS" ? "WORKING_HOURS" : "ACADEMIC",
       audience: ["ALL"],
-      impacts: ["ALL"],
+      impacts: initialImpacts,
       priorityRank: initialEventsList.length + 1,
       startDate: initialDate || new Date().toISOString().split("T")[0],
       endDate: "",
@@ -444,17 +457,12 @@ export default function TimeScheduleDrawerForm({
 
     if (isWorkingHoursCategory) {
       const activeSchedules = (workingSchedules || []).filter((ws: any) => ws.is_active !== false);
-      const baseList = activeSchedules.length > 0 ? activeSchedules : [
-        { id: "ws-morning", name: "Morning Working Session", description: "Standard morning operational shifts and faculty hours" },
-        { id: "ws-afternoon", name: "Afternoon Working Session", description: "Staff & faculty afternoon working hours" },
-        { id: "ws-evening", name: "Evening Support Session", description: "Evening tutorial, revision, and support hours" },
-      ];
 
-      const opts: EventTitleOption[] = baseList.map((ws: any) => ({
+      const opts: EventTitleOption[] = activeSchedules.map((ws: any) => ({
         id: ws.id,
         value: ws.name,
         label: ws.name,
-        typeLabel: "Working Hours",
+        typeLabel: ws.type || "Working Hours",
         category: "WORKING_HOURS",
         type: "WORKING_HOURS",
         color: resolveCanonicalEventColor(ws.color, "blueberry"),
@@ -615,10 +623,31 @@ export default function TimeScheduleDrawerForm({
     const resolvedColor = resolveCanonicalEventColor(
       formData.color || resolveEventFormColor(formData, formData.category, eventKinds, eventTypes)
     );
+    const matchedPreset = eventTitleOptions.find((o) => o.value === formData.title);
+    const matchedWorkingSchedule =
+      formData.category === "WORKING_HOURS"
+        ? (workingSchedules || []).find(
+            (ws: any) =>
+              (matchedPreset?.id && String(ws.id) === String(matchedPreset.id)) ||
+              String(ws.name || "") === formData.title
+          )
+        : null;
 
     const payload = {
       ...formData,
       color: resolvedColor,
+      workingScheduleId:
+        formData.category === "WORKING_HOURS"
+          ? (matchedPreset?.id && matchedPreset.id !== formData.title ? matchedPreset.id : event?.workingScheduleId)
+          : undefined,
+      workingScheduleType:
+        formData.category === "WORKING_HOURS"
+          ? matchedWorkingSchedule?.type || event?.workingScheduleType
+          : undefined,
+      eventTypeId:
+        formData.category !== "WORKING_HOURS"
+          ? (matchedPreset?.id && matchedPreset.id !== formData.title ? matchedPreset.id : event?.eventTypeId)
+          : undefined,
       priorityRank: Number(formData.priorityRank) || 1,
       audience: audienceString,
       impacts: Array.isArray(formData.impacts) ? formData.impacts : (formData.impacts ? [formData.impacts] : ["ALL"]),
@@ -651,65 +680,56 @@ export default function TimeScheduleDrawerForm({
           icon={UsersIcon}
           variant="streamlined"
         >
-          {/* Schedule/Event Field: TemplateTextarea for Working Hours, CustomSelect for Academic Events */}
+          {/* Unified Schedule/Event Picker (CustomSelect reused for both Working Hours and Academic Events) */}
           <div>
-            {isWorkingHours ? (
-              <TemplateTextarea
-                label={t("workingSchedule", "Working Schedule")}
-                value={formData.title}
-                onChange={(val: string) => {
-                  setValidationErrors((prev) => ({ ...prev, title: undefined }));
+            <CustomSelect
+              label={scheduleOrEventLabel}
+              value={formData.title}
+              onChange={(val) => {
+                const matched = eventTitleOptions.find((o) => o.value === val);
+                setValidationErrors((prev) => ({ ...prev, title: undefined }));
+                if (matched) {
+                  setFormData((prev) => ({
+                    ...prev,
+                    title: matched.value,
+                    type: matched.type,
+                    category: matched.category,
+                    color: matched.color ? resolveCanonicalEventColor(matched.color, prev.color) : prev.color,
+                    repeats: matched.repeats !== undefined ? matched.repeats : prev.repeats,
+                  }));
+                } else {
                   setFormData((prev) => ({ ...prev, title: val }));
-                }}
-                placeholder={t("enterWorkingSchedule", "Enter working schedule title or select template...")}
-                rows={2}
-                category="WORKING_HOURS"
-                namespace="working_schedules"
-                initialTemplates={[
-                  "Morning Working Session",
-                  "Afternoon Working Session",
-                  "Evening Support Session",
-                  "Night Study & Dormitory Supervision",
-                  "Full-Day Administrative Shift",
-                  "Weekend Operations & Caretaking",
-                ]}
-                required={true}
-                error={validationErrors.title}
-              />
-            ) : (
-              <CustomSelect
-                label={scheduleOrEventLabel}
-                value={formData.title}
-                onChange={(val) => {
-                  const matched = eventTitleOptions.find((o) => o.value === val);
-                  setValidationErrors((prev) => ({ ...prev, title: undefined }));
-                  if (matched) {
-                    setFormData((prev) => ({
-                      ...prev,
-                      title: matched.value,
-                      type: matched.type,
-                      category: matched.category,
-                      color: matched.color ? resolveCanonicalEventColor(matched.color, prev.color) : prev.color,
-                      repeats: matched.repeats !== undefined ? matched.repeats : prev.repeats,
-                    }));
-                  } else {
-                    setFormData((prev) => ({ ...prev, title: val }));
-                  }
-                }}
-                options={eventTitleOptions}
-                placeholder={t("selectAcademicEvent", "Select Academic Event...")}
-                searchable={false}
-                showDescription={false}
-                showBadge={true}
-                onActionClick={() => {
-                  if (closeDrawer) closeDrawer();
-                  navigate("/institution-settings/event-types");
-                }}
-                actionLabel={t("manageTypes", "Manage Types")}
-                actionTitle={t("manageEventTypes", "Manage Schedule & Event Types in Institution Settings")}
-                error={validationErrors.title}
-              />
-            )}
+                }
+              }}
+              options={eventTitleOptions}
+              placeholder={
+                isWorkingHours
+                  ? t("selectWorkingSchedule", "Select Working Schedule...")
+                  : t("selectAcademicEvent", "Select Academic Event...")
+              }
+              searchable={false}
+              showDescription={false}
+              showBadge={true}
+              onActionClick={() => {
+                if (closeDrawer) closeDrawer();
+                navigate(
+                  isWorkingHours
+                    ? "/institution-settings/working-schedules"
+                    : "/institution-settings/event-types"
+                );
+              }}
+              actionLabel={
+                isWorkingHours
+                  ? t("manageSchedules", "Manage Schedules")
+                  : t("manageTypes", "Manage Types")
+              }
+              actionTitle={
+                isWorkingHours
+                  ? t("manageWorkingSchedules", "Manage Working Hours & Types in Institution Settings")
+                  : t("manageEventTypes", "Manage Calendar Events & Types in Institution Settings")
+              }
+              error={validationErrors.title}
+            />
           </div>
 
           {/* Target Audience & System Impact Multi-Select */}

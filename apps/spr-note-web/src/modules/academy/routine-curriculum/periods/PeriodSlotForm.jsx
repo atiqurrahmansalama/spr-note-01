@@ -4,7 +4,7 @@ import { useToast } from '../../../../context/ToastContext';
 import { useTenant } from '../../../../context/TenantContext';
 import CustomInput from '../../../../components/ui/CustomInput';
 import CustomSelect from '../../../../components/ui/CustomSelect';
-import CustomTimePicker, { formatDisplayTime } from '../../../../components/ui/CustomTimePicker';
+import { CustomTimePicker, formatDisplayTime } from '@repo/ui';
 import ReusableCalendar from '../../../../components/common/ReusableCalendar';
 import AcademicScopePicker from '../../../../components/common/AcademicScopePicker';
 import { createPeriodSlot, updatePeriodSlot } from '../../../../api/academy';

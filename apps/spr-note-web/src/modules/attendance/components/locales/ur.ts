@@ -1,0 +1,26 @@
+export const ur = {
+  title: 'کلاس حاضری بند ایونٹس',
+  subtitle:
+    'متعین کریں کہ کون سے ورکنگ ٹائپس، ورکنگ شیڈولز، ایونٹ ٹائپس اور کیلنڈر ایونٹس پر کلاس حاضری خودکار طور پر بند ہوگی۔',
+  searchPlaceholder: 'اقسام، ورکنگ شیڈولز یا ایونٹس تلاش کریں...',
+  workingHoursGroup: 'Working Hours & Types',
+  eventTypesGroup: 'Calendar Events & Types',
+  workingTypesListTitle: 'ورکنگ اقسام (متعلقہ تمام شیڈولز پر خودکار لاگو)',
+  workingItemsListTitle: 'ورکنگ شیڈولز',
+  eventTypesListTitle: 'ایونٹ اقسام (متعلقہ تمام ایونٹس پر خودکار لاگو)',
+  eventItemsListTitle: 'کیلنڈر ایونٹس',
+  itemSingular: 'آئٹم',
+  itemPlural: 'آئٹمز',
+  offBadge: 'حاضری بند',
+  activeBadge: 'حاضری فعال',
+  inheritedFromType: 'قسم سے منسلک',
+  inactivePreset: 'غیر فعال',
+  emptyTitle: 'کوئی اوقات کار یا ایونٹ کی اقسام ترتیب نہیں دی گئیں',
+  emptyDescription:
+    'ادارہ جاتی ترتیبات میں اوقات کار و اقسام یا کیلنڈر ایونٹس و اقسام شامل کریں تاکہ یہاں حاضری کی پابندی خودکار طور پر منظم کی جا سکے۔',
+  noSearchResults: 'تلاش کے مطابق کوئی قسم یا ایونٹ نہیں ملا۔',
+  toggledToastOn: '"{{name}}" کے لیے کلاس حاضری فعال کر دی گئی',
+  toggledToastOff: '"{{name}}" کے لیے کلاس حاضری بند کر دی گئی',
+  typeToggledToastOff: '"{{name}}" قسم کے تحت تمام آئٹمز پر حاضری بند کر دی گئی',
+  typeToggledToastOn: '"{{name}}" قسم کے تحت تمام آئٹمز پر حاضری فعال کر دی گئی',
+};

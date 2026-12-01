@@ -1,0 +1,123 @@
+export const attendanceSettingsBn = {
+  // নেভিগেশন ও শেল
+  pageTitle: 'উপস্থিতি নীতিমালা',
+  pageSubtitle: 'ডিফল্ট রেজিস্টার তারিখ পরিসর, টাইমিং থ্রেশহোল্ড, এডিট লকআউট এবং ছুটির দিনের নিয়ম কনফিগার করুন।',
+  groupAttendancePolicies: 'উপস্থিতি নীতিমালা',
+
+  // সেকশন শিরোনাম
+  sectionDefaultViewTitle: 'রেজিস্টার ভিউ ও ডিফল্টস',
+  sectionDefaultViewDesc: 'উপস্থিতি শিটের ডিফল্ট তারিখ পরিসর, রোল-কল মোড এবং অটোমেশন নিয়ম নির্ধারণ করুন।',
+  sectionTimingTitle: 'অ্যাটেনডেন্স টাইমিং পলিসি',
+  sectionTimingDesc: 'সক্রিয় সময়সীমা, বিলম্বের সময়, শিক্ষকের এডিট সীমা, অটো-অনুপস্থিত ট্রিগার ও পলিসি ইতিহাস কনফিগার করুন।',
+  sectionEventRestrictionsTitle: 'ক্লাস অ্যাটেনডেন্স অফ ইভেন্টস',
+  sectionEventRestrictionsDesc: 'কোন ক্যালেন্ডার ইভেন্ট টাইপ এবং ওয়ার্কিং শিডিউল ক্লাস উপস্থিতি বন্ধ রাখবে তা নির্ধারণ করুন।',
+
+  // শেয়ার্ড বাটন
+  editPolicy: 'নীতিমালা সম্পাদনা',
+  resetDefaults: 'ডিফল্ট রিসেট',
+  cancel: 'বাতিল',
+  saveChanges: 'পরিবর্তন সংরক্ষণ করুন',
+  saving: 'সংরক্ষণ হচ্ছে...',
+  saved: 'সংরক্ষিত',
+  viewModeBadge: 'ভিউ মোড',
+  editingActiveBadge: 'সম্পাদনা সক্রিয়',
+  effectiveSince: 'কার্যকর তারিখ',
+  versionHistory: 'ভার্সন ইতিহাস',
+  hideHistory: 'ইতিহাস লুকান',
+  archivedVersions: '{{count}}টি আর্কাইভ ভার্সন',
+  archivedVersionsPlural: '{{count}}টি আর্কাইভ ভার্সন',
+  noHistoryYet: 'এখনও কোনো আর্কাইভ করা নীতিমালা নেই। নতুন দিনে নীতিমালা পরিবর্তন করে সংরক্ষণ করলে স্বয়ংক্রিয়ভাবে পূর্বের ভার্সন সংরক্ষিত হবে।',
+  snapshotActivePeriod: '{{from}} থেকে {{to}}',
+
+  // টোস্ট ও ভ্যালিডেশন
+  timingSavedToast: 'অ্যাটেনডেন্স টাইমিং পলিসি সফলভাবে সংরক্ষণ ও সিঙ্ক হয়েছে!',
+  defaultViewSavedToast: 'ডিফল্ট রেজিস্টার ভিউ ও সাধারণ নীতিমালা সংরক্ষিত হয়েছে!',
+  saveErrorToast: 'উপস্থিতি নীতিমালা সংরক্ষণ করতে ব্যর্থ হয়েছে।',
+  resetConfirmInfo: 'ডিফল্ট মানে রিসেট হয়েছে। কার্যকর করতে "পরিবর্তন সংরক্ষণ করুন" এ ক্লিক করুন।',
+  validationClassLateRange: 'ক্লাসের লেট শেষ হওয়ার সময় লেট শুরু হওয়ার সময়ের চেয়ে বেশি হতে হবে।',
+  validationResidentialLateRange: 'রেসিডেনশিয়াল লেট শেষ হওয়ার সময় লেট শুরু হওয়ার সময়ের চেয়ে বেশি হতে হবে।',
+  validationStaffTimelineOrder: 'স্টাফ চেক-ইন সময় অবশ্যই ক্রমানুসারে হতে হবে (শুরু < লেট শুরু < লেট শেষ <= চেক-ইন শেষ)।',
+
+  // ডিফল্ট রেজিস্টার ভিউ
+  defaultDateRangeCardTitle: 'ডিফল্ট উপস্থিতি রেজিস্টার ভিউ',
+  defaultDateRangeCardSubtitle: 'ক্লাস, আবাসিক, স্টাফ এবং শিক্ষক উপস্থিতি শিট খোলার সময় ডিফল্টভাবে কোন তারিখ পরিসর লোড হবে তা নির্বাচন করুন।',
+  stepperPreviewLabel: 'ফিল্টারবক্স বাটন প্রিভিউ',
+  dateRangePresetFullMonth: 'পূর্ণ মাস',
+  dateRangePresetFullMonthDesc: 'চলতি গ্রেগরিয়ান ক্যালেন্ডার মাসের সম্পূর্ণ দিনগুলো দেখায়।',
+  dateRangePresetThisMonth: 'মাসের শুরু থেকে আজ',
+  dateRangePresetThisMonthDesc: 'চলতি মাসের ১ তারিখ থেকে আজকের তারিখ পর্যন্ত দেখায়।',
+  dateRangePresetLast7Days: 'গত ৭ দিন (সাপ্তাহিক)',
+  dateRangePresetLast7DaysDesc: 'আজসহ বিগত ৭ দিনের সাপ্তাহিক রেজিস্টার ভিউ।',
+  dateRangePresetLast14Days: 'গত ১৪ দিন (পাক্ষিক)',
+  dateRangePresetLast14DaysDesc: 'আজসহ বিগত দুই সপ্তাহের উপস্থিতি ভিউ।',
+  dateRangePresetToday: 'শুধুমাত্র আজ (দৈনিক)',
+  dateRangePresetTodayDesc: 'আজকের এক দিনের দৈনিক রোল-কল শিট।',
+  dateRangePresetHijriMonth: 'পূর্ণ হিজরি মাস',
+  dateRangePresetHijriMonthDesc: 'চলতি ইসলামিক হিজরি চান্দ্র মাসের সম্পূর্ণ দিনগুলো দেখায়।',
+  dateRangePresetLast30Days: 'গত ৩০ দিন',
+  dateRangePresetLast30DaysDesc: 'আজসহ বিগত ৩০ দিনের চলমান পরিসর দেখায়।',
+
+  defaultRollCallModeTitle: 'ডিফল্ট প্রাতিষ্ঠানিক রোল-কল মোড',
+  defaultRollCallModeSubtitle: 'প্রতিষ্ঠানের প্রাথমিক উপস্থিতি গ্রহণের ধরন নির্ধারণ করে।',
+  modeDailySingle: 'দৈনিক একক রোল-কল',
+  modeDailySingleDesc: 'প্রতিটি তারিখের জন্য একক দৈনিক উপস্থিতি।',
+  modeMultiSession: 'মাল্টি-সেশন উপস্থিতি',
+  modeMultiSessionDesc: 'সকাল, দুপুর বা ভিন্ন ভিন্ন শিফট অনুযায়ী উপস্থিতি।',
+  modePeriodWise: 'পিরিয়ড ভিত্তিক রোল-কল',
+  modePeriodWiseDesc: 'বিষয় ও ক্লাস পিরিয়ড পর্যায়ে সুনির্দিষ্ট উপস্থিতি ট্র্যাকিং।',
+
+  automationCardTitle: 'ক্যালেন্ডার ও অনুপস্থিতি অটোমেশন',
+  autoExcuseHolidaysTitle: 'সাপ্তাহিক ও সরকারি ছুটিতে অটো-এক্সকিউজ',
+  autoExcuseHolidaysDesc: 'নির্ধারিত ছুটির দিন ও সাপ্তাহিক বন্ধের দিনগুলো রেজিস্টারে স্বয়ংক্রিয়ভাবে বন্ধ হিসেবে দেখায়।',
+  autoNotifyAbsentTitle: 'অনুপস্থিতিতে অভিভাবককে স্বয়ংক্রিয় নোটিফিকেশন',
+  autoNotifyAbsentDesc: 'শিক্ষার্থীর অনুপস্থিতি চূড়ান্ত হলে অভিভাবককে স্বয়ংক্রিয় এসএমএস বা অ্যাপ নোটিফিকেশন পাঠায়।',
+
+  // টাইমলাইন সেগমেন্ট
+  timelineOnTime: 'সময়মতো (উপস্থিত)',
+  timelineLateGrace: 'বিলম্ব গ্রেস উইন্ডো',
+  timelineEndBuffer: 'সমাপ্তি বাফার',
+  timelineTeacherEdit: 'শিক্ষক এডিট সময়',
+  timelineAutoLock: 'অটো-অনুপস্থিত / লক',
+  timelineRuleTitle: 'লাইভ সেশন টাইমলাইন প্রিভিউ',
+
+  // ক্লাস টাইমিং নিয়ম
+  classTimingTitle: 'ক্লাস পিরিয়ড টাইমিং নিয়ম',
+  classTimingBadge: 'পিরিয়ড স্লট রুটিন',
+  classTimingSummary: 'পিরিয়ড শুরুর পর প্রথম {{lateStart}} মিনিট সময়মতো উপস্থিতি, {{lateEnd}} মিনিট পর্যন্ত শুধু বিলম্ব, এরপর {{buffer}} মিনিট বাফার এবং {{editHours}} ঘণ্টা শিক্ষক এডিট সুযোগ থাকে।',
+  lateStartAfterLabel: 'বিলম্ব শুরু (মিনিট পর)',
+  lateEndAfterLabel: 'বিলম্ব শেষ (মিনিট পর)',
+  bufferTimeLabel: 'বাফার সময়',
+  editWindowLabel: 'এডিট সময়সীমা',
+  unitMins: 'মিনিট',
+  unitHours: 'ঘণ্টা',
+  unitDays: 'দিন',
+  classAutoAbsentTitle: 'অচিহ্নিত সেল স্বয়ংক্রিয়ভাবে অনুপস্থিত নির্ধারণ',
+  classAutoAbsentDesc: 'শিক্ষকের এডিট সময় শেষ হয়ে গেলে অচিহ্নিত শিক্ষার্থীরা স্বয়ংক্রিয়ভাবে অনুপস্থিত হিসেবে চিহ্নিত হবে।',
+
+  // রেসিডেনশিয়াল টাইমিং নিয়ম
+  residentialTimingTitle: 'আবাসিক চেকপয়েন্ট টাইমিং নিয়ম',
+  residentialTimingBadge: 'আবাসিক রোল-কল',
+  residentialTimingSummary: 'চেকপয়েন্ট শুরুর {{lateStart}} মিনিট পর্যন্ত সময়মতো, {{lateEnd}} মিনিট পর্যন্ত বিলম্ব, {{buffer}} মিনিট সক্রিয় বাফার এবং {{editHours}} ঘণ্টা ওয়ার্ডেন এডিট সীমা।',
+  residentialAutoAbsentTitle: 'অচিহ্নিত চেকপয়েন্ট স্বয়ংক্রিয়ভাবে অনুপস্থিত নির্ধারণ',
+  residentialAutoAbsentDesc: 'চেকপয়েন্ট উইন্ডো বন্ধ হয়ে গেলে অচিহ্নিত আবাসিক শিক্ষার্থীরা স্বয়ংক্রিয়ভাবে অনুপস্থিত হবে।',
+
+  // স্টাফ টাইমিং নিয়ম
+  staffTimingTitle: 'স্টাফ দৈনিক শিফট টাইমিং নিয়ম',
+  staffTimingBadge: 'দৈনিক কর্মচারী চেক-ইন',
+  staffStartTimeLabel: 'চেক-ইন শুরুর সময়',
+  staffLateStartLabel: 'বিলম্ব শুরুর সময়',
+  staffLateEndLabel: 'বিলম্ব শেষের সময়',
+  staffEndTimeLabel: 'চেক-ইন শেষের সময়',
+  staffBufferHelper: 'শিফট চেক-ইন বন্ধ হওয়ার পর এডিটের জন্য অতিরিক্ত ঘণ্টা।',
+  staffAutoAbsentTitle: 'অচিহ্নিত স্টাফদের স্বয়ংক্রিয় অনুপস্থিত নির্ধারণ',
+  staffAutoAbsentDesc: 'চেক-ইন ও এডিট সময় শেষ হলে অচিহ্নিত স্টাফরা স্বয়ংক্রিয়ভাবে অনুপস্থিত হবেন।',
+
+  // অ্যাডমিন ওভাররাইড
+  adminOverrideTitle: 'ইউনিভার্সাল অ্যাডমিনিস্ট্রেটিভ ওভাররাইড ক্ষমতা',
+  adminOverrideBadge: 'অ্যাডমিন ও সুপারঅ্যাডমিন',
+  adminOverrideSummary: 'অ্যাডমিনরা ক্লাস, আবাসিক, স্টাফ দৈনিক ও শিক্ষক উপস্থিতি শিট সবসময় ওভাররাইড করে উপস্থিত, বিলম্ব, অনুপস্থিত বা ছুটি নির্ধারণ এবং আগমনের সময় পরিবর্তন করতে পারবেন।',
+  adminWindowLabel: 'অ্যাডমিন পূর্ববর্তী এডিট সময়সীমা',
+  adminWindowHelper: '৩০ দিন অনুমোদনের জন্য ৩০ লিখুন, অথবা সীমাহীন পূর্ববর্তী সম্পাদনার জন্য ০ লিখুন।',
+  unlimitedWindowBadge: 'সীমাহীন ইতিহাস',
+  limitedWindowBadge: '{{days}} দিনের সীমা',
+};

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import CustomInput from '../ui/CustomInput';
 import CustomSelect from '../ui/CustomSelect';
-import CustomTimePicker from '../ui/CustomTimePicker';
+import { CustomTimePicker } from '@repo/ui';
 import { DrawerContainer } from '../layout';
 import { calculateLateDelayMinutes, minutesToTimeString, timeStringToMinutes } from '../../utils/attendanceTimingEngine';
 import { ATTENDANCE_STATUSES } from '../../constants/attendanceConstants';

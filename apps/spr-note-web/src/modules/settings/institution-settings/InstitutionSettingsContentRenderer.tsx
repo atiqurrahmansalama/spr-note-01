@@ -11,6 +11,7 @@ import {
   StaffRecruitmentRulesPanel,
 } from "@/modules/staff-management/StaffTaxonomyPanels";
 import {
+  WorkingSchedulesPanel,
   EventTypesPanel,
   ImpactScopesPanel,
 } from "@/modules/academy/calendar-events/CalendarSchedulesTaxonomyPanels";
@@ -118,10 +119,32 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
         </div>
       )}
 
-      {/* Section 2.5: Weekly Holidays & Weekend Schedule */}
+      {/* Section 2: Weekly Holidays & Weekend Schedule */}
       {currentRenderSection === "weekly-holidays" && (
         <div className="w-full animate-fade-in">
           <WeeklyHolidaySettingsPanel activeTenantId={activeTenantId} />
+        </div>
+      )}
+
+      {/* Section 2.4: Working Hours & Types */}
+      {(currentRenderSection === "working-schedules" ||
+        currentRenderSection === "schedule-event-types") && (
+        <div className="w-full animate-fade-in">
+          <WorkingSchedulesPanel activeTenantId={activeTenantId} />
+        </div>
+      )}
+
+      {/* Section 2.5: Calendar Events & Types */}
+      {currentRenderSection === "event-types" && (
+        <div className="w-full animate-fade-in">
+          <EventTypesPanel activeTenantId={activeTenantId} eventKinds={eventKinds} />
+        </div>
+      )}
+
+      {/* Section 2.55: Register View & Defaults */}
+      {(currentRenderSection === "default-view" || currentRenderSection === "register-defaults") && (
+        <div className="w-full animate-fade-in">
+          <AttendanceSettingsView isEmbedded={true} activeSectionOverride="default-view" />
         </div>
       )}
 
@@ -136,13 +159,6 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
       {(currentRenderSection === "event-restrictions" || currentRenderSection === "attendance-off-events") && (
         <div className="w-full animate-fade-in">
           <AttendanceSettingsView isEmbedded={true} activeSectionOverride="event-restrictions" />
-        </div>
-      )}
-
-      {/* Section 3: Schedule & Event Types */}
-      {currentRenderSection === "event-types" && (
-        <div className="w-full animate-fade-in">
-          <EventTypesPanel activeTenantId={activeTenantId} eventKinds={eventKinds} />
         </div>
       )}
 

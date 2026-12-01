@@ -1,0 +1,27 @@
+export const ar = {
+  scheduleConfiguration: 'الفترة المجدولة',
+  unnamedSlot: 'فترة غير مسماة',
+  activeRoutine: 'نشط',
+  archivedInactive: 'مؤرشف',
+  scheduledTime: 'الوقت',
+  dailySchedule: 'الروتين اليومي',
+  assignee: 'المسؤول',
+  effectiveFrom: 'ساري من',
+  validUntil: 'صالح حتى',
+  auditHistoryTitle: 'سجل التغييرات',
+  eventSingular: 'حدث',
+  eventPlural: 'أحداث',
+  initialConfigTitle: 'لا توجد تغييرات مسجلة',
+  initialConfigDesc:
+    'سارٍ منذ {{date}} دون أي تعديلات لاحقة في الجدول.',
+  initialConfigDescNoDate:
+    'لم يتم تسجيل أي تعديلات أو تغييرات في الجدول حتى الآن.',
+  effectiveDateLabel: 'تاريخ السريان',
+  changedByLabel: 'بواسطة',
+  defaultLogDetail: 'تم تحديث تفاصيل الجدول.',
+  actionCreated: 'إنشاء',
+  actionUpdated: 'تحديث',
+  actionModified: 'تعديل',
+  actionDeleted: 'حذف',
+  actionArchived: 'أرشفة',
+};

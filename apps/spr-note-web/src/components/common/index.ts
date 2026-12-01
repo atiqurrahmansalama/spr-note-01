@@ -15,6 +15,7 @@ export { default as ReusableCalendar } from './ReusableCalendar';
 export { default as RoutineScheduleModePicker } from './RoutineScheduleModePicker';
 export { default as SaveStatusBadge } from './SaveStatusBadge';
 export { default as ScheduleTimelineDrawer } from './ScheduleTimelineDrawer';
+export type { ScheduleTimelineDrawerProps, ScheduleTimelineItem, ScheduleHistoryLogItem } from './ScheduleTimelineDrawer';
 export { default as SettingsSplitLayout } from './SettingsSplitLayout';
 export { default as SettingsMenuList } from './SettingsMenuList';
 export type { SettingsMenuItem, SettingsMenuGroup, SettingsMenuBadgeVariant, SettingsMenuListProps } from './SettingsMenuList';

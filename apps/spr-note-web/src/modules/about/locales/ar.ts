@@ -1,7 +1,7 @@
 export const ar = {
   hero: {
-    title: 'نظام إس بي آر نوت المتكامل',
-    subtitle: 'نظام تشغيل أكاديمي وإداري متكامل ومتقدم للمؤسسات التعليمية',
+    title: 'TaleemOS Ecosystem',
+    subtitle: 'TaleemOS ERP & LMS — One Platform. Complete Education',
     description: 'منصة إدارية استراتيجية مصممة للحوكمة المؤسسية، والإدارة الأكاديمية الشاملة، وإدارة الفروع المتعددة، والتشغيل الفعّال دون اتصال بالإنترنت.',
     versionBadge: 'الإصدار {{version}}',
     buildDate: 'البناء: {{date}}',
@@ -38,7 +38,7 @@ export const ar = {
     title: 'مواصفات النظام',
     subtitle: 'القياس عن بُعد وبيئة تشغيل المنصة',
     platform: 'بيئة التشغيل',
-    platformValue: 'إس بي آر نوت ويب / هيكل هجين أصلي',
+    platformValue: 'TaleemOS ويب / هيكل هجين أصلي',
     dbEngine: 'محركات قواعد البيانات',
     dbEngineValue: 'PostgreSQL (سوبابيز كلاود) + SQLite (حافة محلية)',
     localVault: 'محرك التخزين المحلي',
@@ -48,7 +48,7 @@ export const ar = {
     releaseNotes: 'عرض سجل التغييرات والإصدارات',
   },
   footer: {
-    copyright: '© {{year}} نظام إس بي آر نوت. جميع الحقوق محفوظة.',
+    copyright: '© {{year}} TaleemOS Ecosystem. جميع الحقوق محفوظة.',
     disclaimer: 'تم التطوير وفق أعلى المعايير الهندسية المؤسسية لضمان التميز الأكاديمي والإداري الشامل.',
   },
 };

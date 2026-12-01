@@ -1,0 +1,123 @@
+export const attendanceSettingsUr = {
+  // نیویگیشن اور شیل
+  pageTitle: 'حاضری کی پالیسیاں',
+  pageSubtitle: 'ڈیفالٹ رجسٹر تاریخ کی حد، اوقات کے اصول، ترمیم کی مہلت اور تعطیل کے قواعد ترتیب دیں۔',
+  groupAttendancePolicies: 'حاضری کی پالیسیاں',
+
+  // سیکشن عنوانات
+  sectionDefaultViewTitle: 'رجسٹر ویو اور ڈیفالٹس',
+  sectionDefaultViewDesc: 'حاضری رجسٹر میں خودکار طور پر کھلنے والی تاریخ کی حد، رول کال موڈ اور آٹومیشن مقرر کریں۔',
+  sectionTimingTitle: 'حاضری کے اوقات کی پالیسیاں',
+  sectionTimingDesc: 'فعال اوقات، تاخیر کی حد، استاد کے لیے ترمیم کی مہلت، خودکار غیر حاضری اور ورژن ہسٹری ترتیب دیں۔',
+  sectionEventRestrictionsTitle: 'کلاس حاضری بند ہونے کے ایونٹس',
+  sectionEventRestrictionsDesc: 'طے کریں کہ کون سے کیلنڈر ایونٹس اور ورکنگ شیڈول کلاس حاضری کو خودکار بند رکھیں گے۔',
+
+  // مشترکہ بٹن
+  editPolicy: 'پالیسی میں ترمیم',
+  resetDefaults: 'ڈیفالٹ بحال کریں',
+  cancel: 'منسوخ کریں',
+  saveChanges: 'تبدیلیاں محفوظ کریں',
+  saving: 'محفوظ ہو رہا ہے...',
+  saved: 'محفوظ ہو گیا',
+  viewModeBadge: 'ویو موڈ',
+  editingActiveBadge: 'ترمیم فعال',
+  effectiveSince: 'نافذ العمل از',
+  versionHistory: 'ورژن ہسٹری',
+  hideHistory: 'ہسٹری چھپائیں',
+  archivedVersions: '{{count}} محفوظ شدہ ورژن',
+  archivedVersionsPlural: '{{count}} محفوظ شدہ ورژن',
+  noHistoryYet: 'ابھی تک کوئی پرانا ورژن محفوظ نہیں ہے۔ نئے دن پالیسی محفوظ کرنے پر پچھلا ریکارڈ خودکار محفوظ ہو جائے گا۔',
+  snapshotActivePeriod: '{{from}} تا {{to}}',
+
+  // ٹوسٹ اور توثیق
+  timingSavedToast: 'حاضری کے اوقات کی پالیسیاں کامیابی سے محفوظ ہو گئیں!',
+  defaultViewSavedToast: 'ڈیفالٹ رجسٹر ویو اور عمومی پالیسیاں محفوظ ہو گئیں!',
+  saveErrorToast: 'حاضری کی پالیسی محفوظ کرنے میں ناکامی۔',
+  resetConfirmInfo: 'ڈیفالٹ اقدار بحال ہو گئیں۔ نافذ کرنے کے لیے "تبدیلیاں محفوظ کریں" پر کلک کریں۔',
+  validationClassLateRange: 'کلاس تاخیر کے اختتام کا وقت آغاز کے وقت سے زیادہ ہونا چاہیے۔',
+  validationResidentialLateRange: 'رہائشی تاخیر کے اختتام کا وقت آغاز کے وقت سے زیادہ ہونا چاہیے۔',
+  validationStaffTimelineOrder: 'عملے کے چیک ان اوقات درست ترتیب میں ہونے چاہئیں (آغاز < تاخیر آغاز < تاخیر اختتام <= چیک ان اختتام)۔',
+
+  // ڈیفالٹ رجسٹر ویو
+  defaultDateRangeCardTitle: 'ڈیفالٹ حاضری رجسٹر ویو',
+  defaultDateRangeCardSubtitle: 'منتخب کریں کہ کلاس، رہائشی، عملہ اور اساتذہ حاضری شیٹ کھولنے پر کون سی تاریخ کی حد خودکار لوڈ ہو۔',
+  stepperPreviewLabel: 'فلٹر بٹن کا پیش نظارہ',
+  dateRangePresetFullMonth: 'مکمل مہینہ',
+  dateRangePresetFullMonthDesc: 'فعال عیسوی کیلنڈر مہینے کے تمام ایام دکھاتا ہے۔',
+  dateRangePresetThisMonth: 'مہینے کے آغاز سے آج تک',
+  dateRangePresetThisMonthDesc: 'موجودہ مہینے کی پہلی تاریخ سے آج تک کے ایام دکھاتا ہے۔',
+  dateRangePresetLast7Days: 'گزشتہ 7 دن (ہفتہ وار)',
+  dateRangePresetLast7DaysDesc: 'آج سمیت گزشتہ 7 دنوں کا ہفتہ وار رجسٹر ویو۔',
+  dateRangePresetLast14Days: 'گزشتہ 14 دن (دو ہفتے)',
+  dateRangePresetLast14DaysDesc: 'آج سمیت گزشتہ دو ہفتوں کا حاضری رجسٹر۔',
+  dateRangePresetToday: 'صرف آج (یومیہ)',
+  dateRangePresetTodayDesc: 'صرف آج کے دن کی یومیہ حاضری شیٹ۔',
+  dateRangePresetHijriMonth: 'مکمل ہجری مہینہ',
+  dateRangePresetHijriMonthDesc: 'فعال اسلامی ہجری قمری مہینے کے مکمل ایام دکھاتا ہے۔',
+  dateRangePresetLast30Days: 'گزشتہ 30 دن',
+  dateRangePresetLast30DaysDesc: 'آج سمیت گزشتہ 30 دنوں کا متحرک دورانیہ۔',
+
+  defaultRollCallModeTitle: 'ادارہ جاتی ڈیفالٹ حاضری موڈ',
+  defaultRollCallModeSubtitle: 'ادارے کے بنیادی حاضری ریکارڈ کے انداز کا تعین کرتا ہے۔',
+  modeDailySingle: 'یومیہ واحد حاضری',
+  modeDailySingleDesc: 'ہر تاریخ کے لیے ایک مجموعی حاضری کی کیفیت۔',
+  modeMultiSession: 'کثیر سیشن حاضری',
+  modeMultiSessionDesc: 'صبح، دوپہر یا مختلف شفٹوں کے الگ الگ اندراج کی سہولت۔',
+  modePeriodWise: 'پیریڈ کے مطابق حاضری',
+  modePeriodWiseDesc: 'مضمون اور کلاس پیریڈ کی سطح پر تفصیلی حاضری ٹریکنگ۔',
+
+  automationCardTitle: 'کیلنڈر اور غیر حاضری آٹومیشن',
+  autoExcuseHolidaysTitle: 'ہفتہ وار اور سرکاری تعطیلات پر خودکار استثنا',
+  autoExcuseHolidaysDesc: 'مقررہ تعطیلات اور ہفتہ وار بند ایام کو رجسٹر میں خودکار طور پر غیر تدریسی ظاہر کرتا ہے۔',
+  autoNotifyAbsentTitle: 'غیر حاضری پر والدین کو خودکار اطلاع',
+  autoNotifyAbsentDesc: 'طالب علم کی غیر حاضری حتمی ہونے پر خودکار ایس ایم ایس یا ایپ الرٹ ارسال کرتا ہے۔',
+
+  // ٹائم لائن
+  timelineOnTime: 'بروقت (حاضر)',
+  timelineLateGrace: 'تاخیر کی رعایت',
+  timelineEndBuffer: 'اختتامی بفر',
+  timelineTeacherEdit: 'استاد کی ترمیم کا وقت',
+  timelineAutoLock: 'خودکار غیر حاضری / بند',
+  timelineRuleTitle: 'لائیو سیشن لائف سائیکل پیش نظارہ',
+
+  // کلاس ٹائمنگ اصول
+  classTimingTitle: 'کلاس پیریڈ کے اوقات کے اصول',
+  classTimingBadge: 'پیریڈ سلاٹ شیڈول',
+  classTimingSummary: 'پیریڈ شروع ہونے کے پہلے {{lateStart}} منٹ تک بروقت حاضری، {{lateEnd}} منٹ تک صرف تاخیر، پھر {{buffer}} منٹ بفر اور {{editHours}} گھنٹے استاد کی ترمیم کی مہلت۔',
+  lateStartAfterLabel: 'تاخیر کا آغاز (منٹ بعد)',
+  lateEndAfterLabel: 'تاخیر کا اختتام (منٹ بعد)',
+  bufferTimeLabel: 'بفر وقت',
+  editWindowLabel: 'ترمیم کی مہلت',
+  unitMins: 'منٹ',
+  unitHours: 'گھنٹے',
+  unitDays: 'دن',
+  classAutoAbsentTitle: 'غیر اندراج شدہ خانوں کو خودکار غیر حاضر قرار دیں',
+  classAutoAbsentDesc: 'استاد کی ترمیم کی مدت ختم ہونے پر غیر نشان زد طلباء خودکار طور پر غیر حاضر شمار ہوں گے۔',
+
+  // رہائشی ٹائمنگ اصول
+  residentialTimingTitle: 'رہائشی چیک پوائنٹ اوقات کے اصول',
+  residentialTimingBadge: 'رہائشی رول کال',
+  residentialTimingSummary: 'چیک پوائنٹ شروع ہونے کے {{lateStart}} منٹ تک بروقت، {{lateEnd}} منٹ تک تاخیر، {{buffer}} منٹ بفر اور {{editHours}} گھنٹے وارڈن کی ترمیم کی مہلت۔',
+  residentialAutoAbsentTitle: 'غیر اندراج شدہ چیک پوائنٹ کو خودکار غیر حاضر قرار دیں',
+  residentialAutoAbsentDesc: 'چیک پوائنٹ ونڈو بند ہونے پر غیر چیک شدہ رہائشی طلباء خودکار غیر حاضر شمار ہوں گے۔',
+
+  // عملہ ٹائمنگ اصول
+  staffTimingTitle: 'عملے کی یومیہ شفٹ کے اوقات کے اصول',
+  staffTimingBadge: 'یومیہ ملازمین چیک ان',
+  staffStartTimeLabel: 'چیک ان آغاز کا وقت',
+  staffLateStartLabel: 'تاخیر آغاز کا وقت',
+  staffLateEndLabel: 'تاخیر اختتام کا وقت',
+  staffEndTimeLabel: 'چیک ان اختتام کا وقت',
+  staffBufferHelper: 'شفٹ چیک ان بند ہونے کے بعد ترمیم کے لیے اجازت شدہ گھنٹے۔',
+  staffAutoAbsentTitle: 'غیر اندراج شدہ عملے کو خودکار غیر حاضر مارک کریں',
+  staffAutoAbsentDesc: 'چیک ان اور ترمیم کا وقت ختم ہونے کے بعد غیر اندراج شدہ عملہ غیر حاضر قرار پائے گا۔',
+
+  // ایڈمن اوور رائیڈ
+  adminOverrideTitle: 'عالمگیر ایڈمنسٹریٹو اوور رائیڈ اختیار',
+  adminOverrideBadge: 'ایڈمن اور سپر ایڈمن',
+  adminOverrideSummary: 'ایڈمنز کو کلاس، رہائشی، عملے اور اساتذہ حاضری رجسٹر میں حاضر، تاخیر، غیر حاضر یا رخصت درج کرنے اور آمد کا وقت تبدیل کرنے کا مکمل اختیار حاصل ہے۔',
+  adminWindowLabel: 'ایڈمن گزشتہ ترمیم کی مدت',
+  adminWindowHelper: '30 دن کی رعایت کے لیے 30 درج کریں، یا لامحدود گزشتہ ترمیم کے لیے 0 درج کریں۔',
+  unlimitedWindowBadge: 'لامحدود تاریخ',
+  limitedWindowBadge: '{{days}} دن کی رعایت',
+};

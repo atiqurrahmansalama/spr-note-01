@@ -1,13 +1,22 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import {
   calendarSettings,
   masterCalendarStore,
   attendanceEventRestrictionsStore,
   academicYearsStore,
+  attendanceTimingPolicyStore,
+  isEventImpactedForModule,
 } from '@/utils/localStore';
+export { isEventImpactedForModule };
 import { getHijriDateString } from '@/utils/hijriUtils';
+import {
+  resolveDateRangePreset,
+  detectAttendancePeriodMetadata,
+  computeJumpToCurrentPeriodRange,
+} from '@/utils/attendanceDateRanges';
 import { getEventColors } from '@/modules/academy/calendar-events';
+import { useTranslation } from '@/i18n';
 import type {
   UseAttendanceDateManagerParams,
   UseAttendanceDateManagerReturn,
@@ -22,51 +31,20 @@ export const MONTH_NAMES = [
 export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
- * Checks whether an event impacts a specific attendance module.
+ * Parses YYYY-MM-DD at local noon (12:00:00) so arithmetic never shifts across UTC boundaries.
  */
-export function isEventImpactedForModule(evt: any, moduleType = 'ALL'): boolean {
-  if (!evt) return false;
-  if (!moduleType || moduleType === 'ALL') return true;
+function parseLocalDate(dateStr: string): Date | null {
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+}
 
-  const rawImpacts = evt.impacts || evt.systemImpacts || evt.system_impacts || [];
-  if (!Array.isArray(rawImpacts) || rawImpacts.length === 0) return true;
-
-  const normImpacts = rawImpacts.map((i: any) => String(i).toUpperCase().replace(/[^A-Z0-9_]/g, '_'));
-  if (normImpacts.includes('ALL') || normImpacts.includes('ALL_INTEGRATIONS')) return true;
-
-  const target = String(moduleType).toUpperCase();
-  if (target === 'CLASS' || target === 'CLASS_ATTENDANCE') {
-    return (
-      normImpacts.includes('CLASS_ATTENDANCE') ||
-      normImpacts.includes('CLASS') ||
-      normImpacts.includes('ATTENDANCE')
-    );
-  }
-  if (target === 'RESIDENTIAL' || target === 'RESIDENTIAL_ATTENDANCE') {
-    return (
-      normImpacts.includes('RESIDENTIAL_ATTENDANCE') ||
-      normImpacts.includes('RESIDENTIAL') ||
-      normImpacts.includes('ATTENDANCE')
-    );
-  }
-  if (target === 'TEACHER' || target === 'TEACHER_CLASS' || target === 'TEACHER_ATTENDANCE') {
-    return (
-      normImpacts.includes('TEACHER_ATTENDANCE') ||
-      normImpacts.includes('TEACHER_CLASS') ||
-      normImpacts.includes('TEACHER') ||
-      normImpacts.includes('CLASS_ATTENDANCE') ||
-      normImpacts.includes('ATTENDANCE')
-    );
-  }
-  if (target === 'STAFF' || target === 'STAFF_ATTENDANCE' || target === 'STAFF_DAILY') {
-    return (
-      normImpacts.includes('STAFF_ATTENDANCE') ||
-      normImpacts.includes('STAFF') ||
-      normImpacts.includes('ATTENDANCE')
-    );
-  }
-
-  return normImpacts.includes(target);
+function formatLocalDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 /**
@@ -87,7 +65,9 @@ export function useAttendanceDateManager({
   initialMonth = undefined,
   initialStartDate = '',
   initialEndDate = '',
+  hasCustomDateOverride = false,
 }: UseAttendanceDateManagerParams = {}): UseAttendanceDateManagerReturn {
+  const { t: tCommon } = useTranslation('common');
   const todayObj = useMemo(() => new Date(), []);
   const todayStr = useMemo(
     () =>
@@ -96,6 +76,13 @@ export function useAttendanceDateManager({
   );
 
   const [academicYearsVersion, setAcademicYearsVersion] = useState(0);
+  const [configuredDefaultView, setConfiguredDefaultView] = useState<string>(() =>
+    attendanceTimingPolicyStore.getDefaultDateRangeView(activeTenantId)
+  );
+  const hasCustomOverrideRef = useRef<boolean>(Boolean(hasCustomDateOverride));
+  useEffect(() => {
+    hasCustomOverrideRef.current = Boolean(hasCustomDateOverride);
+  }, [hasCustomDateOverride]);
 
   // Retrieve Academic Year bounds
   const academicBounds = useMemo(() => {
@@ -117,9 +104,21 @@ export function useAttendanceDateManager({
     [isAdmin, minDate, maxDate]
   );
 
+  const initialPresetResolved = useMemo(() => {
+    return resolveDateRangePreset(configuredDefaultView, {
+      minDate,
+      maxDate,
+      isAdmin,
+      todayObj,
+    });
+  }, [configuredDefaultView, minDate, maxDate, isAdmin, todayObj]);
+
   // Initial clamped year & month within academic boundaries
   const resolvedInitialYear = useMemo(() => {
     if (initialYear) return initialYear;
+    if (!hasCustomDateOverride && !initialStartDate && !initialEndDate) {
+      return initialPresetResolved.year;
+    }
     if (activeAcademicYear?.startDate) {
       const ayStartYear = parseInt(activeAcademicYear.startDate.split('-')[0], 10);
       const ayEndYear = parseInt((activeAcademicYear.endDate || activeAcademicYear.startDate).split('-')[0], 10);
@@ -129,10 +128,13 @@ export function useAttendanceDateManager({
       return curY;
     }
     return todayObj.getFullYear();
-  }, [initialYear, activeAcademicYear, todayObj]);
+  }, [initialYear, hasCustomDateOverride, initialStartDate, initialEndDate, initialPresetResolved.year, activeAcademicYear, todayObj]);
 
   const resolvedInitialMonth = useMemo(() => {
     if (initialMonth) return initialMonth;
+    if (!hasCustomDateOverride && !initialStartDate && !initialEndDate) {
+      return initialPresetResolved.month;
+    }
     if (activeAcademicYear?.startDate) {
       const [ayStartY, ayStartM] = activeAcademicYear.startDate.split('-').map(Number);
       const [ayEndY, ayEndM] = (activeAcademicYear.endDate || activeAcademicYear.startDate).split('-').map(Number);
@@ -144,12 +146,62 @@ export function useAttendanceDateManager({
       return curM;
     }
     return todayObj.getMonth() + 1;
-  }, [initialMonth, activeAcademicYear, todayObj]);
+  }, [initialMonth, hasCustomDateOverride, initialStartDate, initialEndDate, initialPresetResolved.month, activeAcademicYear, todayObj]);
 
   const [selectedYear, setSelectedYear] = useState<number>(resolvedInitialYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(resolvedInitialMonth);
-  const [startDate, setStartDate] = useState<string>(initialStartDate);
-  const [endDate, setEndDate] = useState<string>(initialEndDate);
+  const [startDate, setStartDate] = useState<string>(() =>
+    hasCustomDateOverride || initialStartDate || initialEndDate
+      ? initialStartDate
+      : initialPresetResolved.startDate
+  );
+  const [endDate, setEndDate] = useState<string>(() =>
+    hasCustomDateOverride || initialStartDate || initialEndDate
+      ? initialEndDate
+      : initialPresetResolved.endDate
+  );
+
+  // Sync with institution's configured Default Register View when tenant or policy changes
+  useEffect(() => {
+    const syncPolicyDefault = (nextPreset?: string) => {
+      const targetPreset = nextPreset || attendanceTimingPolicyStore.getDefaultDateRangeView(activeTenantId);
+      setConfiguredDefaultView(targetPreset);
+      if (!hasCustomOverrideRef.current) {
+        const resolved = resolveDateRangePreset(targetPreset, {
+          minDate,
+          maxDate,
+          isAdmin,
+          todayObj,
+        });
+        setStartDate(resolved.startDate);
+        setEndDate(resolved.endDate);
+        setSelectedYear(resolved.year);
+        setSelectedMonth(resolved.month);
+      }
+    };
+
+    syncPolicyDefault();
+
+    let mounted = true;
+    attendanceTimingPolicyStore.fetchRemotePolicy(activeTenantId).then((res) => {
+      if (mounted && res?.default_date_range_view) {
+        syncPolicyDefault(res.default_date_range_view);
+      }
+    });
+
+    const handlePolicyUpdated = (e: any) => {
+      const nextPreset =
+        e?.detail?.default_date_range_view ||
+        attendanceTimingPolicyStore.getDefaultDateRangeView(activeTenantId);
+      syncPolicyDefault(nextPreset);
+    };
+
+    window.addEventListener('spr_attendance_timing_policy_updated', handlePolicyUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener('spr_attendance_timing_policy_updated', handlePolicyUpdated);
+    };
+  }, [activeTenantId, minDate, maxDate, isAdmin, todayObj]);
 
   const { isFullscreen, setIsFullscreen } = useFullscreen();
   const [isHijriEnabled, setIsHijriEnabled] = useState<boolean>(() => calendarSettings.getHijriEnabled());
@@ -187,23 +239,25 @@ export function useAttendanceDateManager({
     const days: DayPeriodItem[] = [];
 
     if (startDate && endDate) {
-      const s = new Date(startDate);
-      const e = new Date(endDate);
-      const cur = new Date(s);
+      const s = parseLocalDate(startDate);
+      const e = parseLocalDate(endDate);
+      if (s && e) {
+        const cur = new Date(s.getTime());
 
-      while (cur <= e) {
-        const dStr = cur.toISOString().split('T')[0];
-        const isBeforeAcademicYear = minDate && dStr < minDate;
-        const isAfterAcademicYear = maxDate && dStr > maxDate;
+        while (cur <= e) {
+          const dStr = formatLocalDate(cur);
+          const isBeforeAcademicYear = minDate && dStr < minDate;
+          const isAfterAcademicYear = maxDate && dStr > maxDate;
 
-        if (!isBeforeAcademicYear && !isAfterAcademicYear) {
-          days.push({
-            date: dStr,
-            day: cur.getDate(),
-            weekday: WEEKDAY_NAMES[cur.getDay()],
-          });
+          if (!isBeforeAcademicYear && !isAfterAcademicYear) {
+            days.push({
+              date: dStr,
+              day: cur.getDate(),
+              weekday: WEEKDAY_NAMES[cur.getDay()],
+            });
+          }
+          cur.setDate(cur.getDate() + 1);
         }
-        cur.setDate(cur.getDate() + 1);
       }
     } else {
       const totalDays = new Date(selectedYear, selectedMonth, 0).getDate();
@@ -279,12 +333,16 @@ export function useAttendanceDateManager({
     });
   }, [daysInPeriod, activeTenantId, calendarEventsVersion, moduleType]);
 
-  // Gregorian & Hijri Header Strings
+  // Gregorian & Hijri Header Strings + Detected Period Metadata
+  const detectedPeriod = useMemo(
+    () => detectAttendancePeriodMetadata(startDate, endDate, selectedYear, selectedMonth),
+    [startDate, endDate, selectedYear, selectedMonth]
+  );
+
   const getHeaderDateDetails = useCallback(() => {
     if (startDate && endDate) {
       const isSingleDay = startDate === endDate;
-      const hijriRange = calendarSettings.getHijriMonthRange(selectedYear, selectedMonth);
-      const isFullHijri = Boolean(hijriRange && startDate === hijriRange.start && endDate === hijriRange.end);
+      const isFullHijri = detectedPeriod.isFullHijriMonth;
 
       const gregorianTitle = isSingleDay ? startDate : `${startDate} to ${endDate}`;
       const hijriTitle = isSingleDay
@@ -297,25 +355,37 @@ export function useAttendanceDateManager({
     const firstDayStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
     const hijriTitle = getHijriDateString(firstDayStr);
     return { gregorianTitle, hijriTitle, isSingleDay: false, isFullHijriMonth: false };
-  }, [startDate, endDate, selectedYear, selectedMonth]);
+  }, [startDate, endDate, selectedYear, selectedMonth, detectedPeriod.isFullHijriMonth]);
 
   const { gregorianTitle, hijriTitle, isSingleDay, isFullHijriMonth } = getHeaderDateDetails();
 
   const handleResetDate = useCallback(() => {
-    setStartDate('');
-    setEndDate('');
-    setSelectedMonth(resolvedInitialMonth);
-    setSelectedYear(resolvedInitialYear);
-  }, [resolvedInitialMonth, resolvedInitialYear]);
+    hasCustomOverrideRef.current = false;
+    const resolved = resolveDateRangePreset(configuredDefaultView, {
+      minDate,
+      maxDate,
+      isAdmin,
+      todayObj,
+    });
+    setStartDate(resolved.startDate);
+    setEndDate(resolved.endDate);
+    setSelectedMonth(resolved.month);
+    setSelectedYear(resolved.year);
+  }, [configuredDefaultView, minDate, maxDate, isAdmin, todayObj]);
 
   const handleGoToToday = useCallback(() => {
-    const curY = todayObj.getFullYear();
-    const curM = todayObj.getMonth() + 1;
-    setSelectedYear(curY);
-    setSelectedMonth(curM);
-    setStartDate('');
-    setEndDate('');
-  }, [todayObj]);
+    const resolved = computeJumpToCurrentPeriodRange(startDate, endDate, {
+      defaultPreset: configuredDefaultView,
+      minDate,
+      maxDate,
+      isAdmin,
+      todayObj,
+    });
+    setSelectedYear(resolved.year);
+    setSelectedMonth(resolved.month);
+    setStartDate(resolved.startDate);
+    setEndDate(resolved.endDate);
+  }, [startDate, endDate, configuredDefaultView, minDate, maxDate, isAdmin, todayObj]);
 
   const isCurrentPeriodToday = useMemo(() => {
     if (startDate && endDate) {
@@ -324,19 +394,23 @@ export function useAttendanceDateManager({
     return selectedYear === todayObj.getFullYear() && selectedMonth === (todayObj.getMonth() + 1);
   }, [startDate, endDate, selectedYear, selectedMonth, todayStr, todayObj]);
 
-  // Stepper Labels & Adaptive Shifting
-  const stepLabels = useMemo(() => {
-    if (!startDate || !endDate) {
-      return { prev: 'Prev Month', next: 'Next Month' };
-    }
-    const s = new Date(startDate);
-    const e = new Date(endDate);
-    const dayCount = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-    if (dayCount === 7) return { prev: 'Prev Week', next: 'Next Week' };
-    if (dayCount === 14) return { prev: 'Prev 2 Weeks', next: 'Next 2 Weeks' };
-    if (dayCount === 1) return { prev: 'Prev Day', next: 'Next Day' };
-    return { prev: 'Prev Period', next: 'Next Period' };
-  }, [startDate, endDate]);
+  const stepLabels = useMemo(
+    () => ({
+      prev: tCommon(detectedPeriod.prevLabelKey, detectedPeriod.defaultPrevLabel),
+      next: tCommon(detectedPeriod.nextLabelKey, detectedPeriod.defaultNextLabel),
+    }),
+    [tCommon, detectedPeriod]
+  );
+
+  const currentPeriodLabel = useMemo(
+    () => tCommon(detectedPeriod.currentLabelKey, detectedPeriod.defaultCurrentLabel),
+    [tCommon, detectedPeriod]
+  );
+
+  const currentPeriodTooltip = useMemo(
+    () => tCommon(detectedPeriod.currentTooltipKey, detectedPeriod.defaultCurrentTooltip),
+    [tCommon, detectedPeriod]
+  );
 
   const isAtMinBound = useMemo(() => {
     if (isAdmin || !minDate) return false;
@@ -383,13 +457,14 @@ export function useAttendanceDateManager({
       return;
     }
 
-    const s = new Date(startDate);
-    const e = new Date(endDate);
+    const s = parseLocalDate(startDate);
+    const e = parseLocalDate(endDate);
+    if (!s || !e) return;
     const dayCount = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
     s.setDate(s.getDate() - dayCount);
     e.setDate(e.getDate() - dayCount);
-    const newStart = s.toISOString().split('T')[0];
-    const newEnd = e.toISOString().split('T')[0];
+    const newStart = formatLocalDate(s);
+    const newEnd = formatLocalDate(e);
 
     if (!isAdmin && minDate && newEnd < minDate) {
       return;
@@ -422,13 +497,14 @@ export function useAttendanceDateManager({
       return;
     }
 
-    const s = new Date(startDate);
-    const e = new Date(endDate);
+    const s = parseLocalDate(startDate);
+    const e = parseLocalDate(endDate);
+    if (!s || !e) return;
     const dayCount = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
     s.setDate(s.getDate() + dayCount);
     e.setDate(e.getDate() + dayCount);
-    const newStart = s.toISOString().split('T')[0];
-    const newEnd = e.toISOString().split('T')[0];
+    const newStart = formatLocalDate(s);
+    const newEnd = formatLocalDate(e);
 
     if (!isAdmin && maxDate && newStart > maxDate) {
       return;
@@ -465,6 +541,9 @@ export function useAttendanceDateManager({
     calendarEventsVersion,
     setCalendarEventsVersion,
     stepLabels,
+    currentPeriodLabel,
+    currentPeriodTooltip,
+    configuredDefaultView,
     isAtMinBound,
     isAtMaxBound,
     handleStepBackward,

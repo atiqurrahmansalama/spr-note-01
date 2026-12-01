@@ -1,6 +1,8 @@
 import React from 'react';
 import DateHeaderCell from '../../../../../../components/common/DateHeaderCell';
+import EmptyState from '../../../../../../components/ui/EmptyState';
 import { CalendarIcon, ClockIcon, PlusIcon } from '../../../../../../components/ui/Icons';
+import { useTranslation } from '../../../../../../i18n';
 import type { CalendarEvent, UserPersonalTask } from '../../../types';
 import type { TimelineStripDay } from '../types';
 import { WEEKDAY_NAMES_FULL, MONTH_NAMES, getEventColors } from '../utils/calendarUtils';
@@ -67,6 +69,8 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
   onToggleTaskStatus,
   onOpenTaskDrawer,
 }) => {
+  const { t } = useTranslation('calendar');
+
   return (
     <div className="flex flex-col w-full min-w-0">
       {/* Continuous Day-Number Strip - Borderless soft-tinted tiles with Event Delegation */}
@@ -149,82 +153,58 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
 
         {/* Timeline Cards Container */}
         {selectedDayEvents.length === 0 ? (
-          <div className="p-6 @sm:p-10 text-center border-0 rounded-2xl theme-bg-tile shadow-2xs my-1 flex flex-col items-center justify-center gap-2">
-            <div className="p-2.5 rounded-xl theme-bg-surface border-0 theme-text-secondary opacity-60 shadow-xs">
-              {selectedCategory === 'WORKING_HOURS' ? (
-                <ClockIcon className="w-5 h-5" />
-              ) : (
-                <CalendarIcon className="w-5 h-5" />
-              )}
-            </div>
-            <div>
-              {selectedCategory === 'WORKING_HOURS' ? (
-                <>
-                  <h4 className="text-xs @sm:text-sm font-bold theme-text-primary">No working hours for this date</h4>
-                  <p className="text-[10px] @sm:text-[11px] theme-text-secondary mt-0.5">No operational work shifts or duty hours scheduled for this day.</p>
-                </>
-              ) : selectedCategory === 'ACADEMIC_EVENT' ? (
-                <>
-                  <h4 className="text-xs @sm:text-sm font-bold theme-text-primary">No academic events for this date</h4>
-                  <p className="text-[10px] @sm:text-[11px] theme-text-secondary mt-0.5">No examinations, institutional milestones, or academy events on this date.</p>
-                </>
-              ) : (
-                <>
-                  <h4 className="text-xs @sm:text-sm font-bold theme-text-primary">No schedules or events for this date</h4>
-                  <p className="text-[10px] @sm:text-[11px] theme-text-secondary mt-0.5">Choose an action below to add a working schedule or an academic event.</p>
-                </>
-              )}
-            </div>
-
-            {!readOnly && (
-              selectedCategory === 'WORKING_HOURS' ? (
-                canAddWorkingHours ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenAddShift ? onOpenAddShift(selectedDateStr) : onOpenAddDrawer(selectedDateStr)}
-                    className="mt-1 px-3.5 py-1.5 rounded-xl text-xs font-bold border-0 theme-bg-accent theme-accent-text hover:brightness-105 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                  >
-                    <PlusIcon className="w-3.5 h-3.5" />
-                    <span>Add Working Hours</span>
-                  </button>
-                ) : null
-              ) : selectedCategory === 'ACADEMIC_EVENT' ? (
-                canAddEvents ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenAddEvent ? onOpenAddEvent(selectedDateStr) : onOpenAddDrawer(selectedDateStr)}
-                    className="mt-1 px-3.5 py-1.5 rounded-xl text-xs font-bold border-0 theme-bg-accent theme-accent-text hover:brightness-105 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                  >
-                    <PlusIcon className="w-3.5 h-3.5" />
-                    <span>Add Academic Event</span>
-                  </button>
-                ) : null
-              ) : (
-                <div className="flex items-center gap-2 flex-wrap justify-center mt-1">
-                  {canAddWorkingHours && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenAddShift ? onOpenAddShift(selectedDateStr) : onOpenAddDrawer(selectedDateStr)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold border-0 theme-bg-surface hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                    >
-                      <ClockIcon className="w-3.5 h-3.5 theme-accent" />
-                      <span>Add Working Hours</span>
-                    </button>
-                  )}
-                  {canAddEvents && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenAddEvent ? onOpenAddEvent(selectedDateStr) : onOpenAddDrawer(selectedDateStr)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold border-0 theme-bg-surface hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                    >
-                      <CalendarIcon className="w-3.5 h-3.5 theme-accent" />
-                      <span>Add Academic Event</span>
-                    </button>
-                  )}
-                </div>
-              )
-            )}
-          </div>
+          <EmptyState
+            variant={embeddedSurface ? 'flat' : 'minimal'}
+            size="compact"
+            icon={selectedCategory === 'WORKING_HOURS' ? ClockIcon : CalendarIcon}
+            iconVariant="accent"
+            title={
+              selectedCategory === 'WORKING_HOURS'
+                ? t('noWorkingHoursForDate', 'No working hours for this date')
+                : selectedCategory === 'ACADEMIC_EVENT'
+                ? t('noAcademicEventsForDate', 'No academic events for this date')
+                : t('noSchedulesForDate', 'No schedules or events for this date')
+            }
+            description={
+              selectedCategory === 'WORKING_HOURS'
+                ? t('noWorkingHoursForDateDesc', 'No operational work shifts or duty hours scheduled for this day.')
+                : selectedCategory === 'ACADEMIC_EVENT'
+                ? t('noAcademicEventsForDateDesc', 'No examinations, institutional milestones, or academy events on this date.')
+                : t('noSchedulesForDateDesc', 'Choose an action below to add a working schedule or an academic event.')
+            }
+            actions={
+              !readOnly
+                ? [
+                    ...(selectedCategory !== 'ACADEMIC_EVENT' && canAddWorkingHours
+                      ? [
+                          {
+                            label: t('addWorkingHours', 'Add Working Hours'),
+                            icon: PlusIcon,
+                            variant: selectedCategory === 'WORKING_HOURS' ? 'primary' : 'soft',
+                            onClick: () =>
+                              onOpenAddShift
+                                ? onOpenAddShift(selectedDateStr)
+                                : onOpenAddDrawer(selectedDateStr),
+                          },
+                        ]
+                      : []),
+                    ...(selectedCategory !== 'WORKING_HOURS' && canAddEvents
+                      ? [
+                          {
+                            label: t('addAcademicEvent', 'Add Academic Event'),
+                            icon: selectedCategory === 'ACADEMIC_EVENT' ? PlusIcon : CalendarIcon,
+                            variant: selectedCategory === 'ACADEMIC_EVENT' ? 'primary' : 'soft',
+                            onClick: () =>
+                              onOpenAddEvent
+                                ? onOpenAddEvent(selectedDateStr)
+                                : onOpenAddDrawer(selectedDateStr),
+                          },
+                        ]
+                      : []),
+                  ]
+                : undefined
+            }
+          />
         ) : (
           <div className="space-y-2 @sm:space-y-3 pt-0.5 min-w-0">
             {selectedDayEvents.map((evt, idx) => (

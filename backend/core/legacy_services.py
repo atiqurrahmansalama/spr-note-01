@@ -1,5 +1,5 @@
 """
-Core Business Services Module for Suffah Hifz Management System (spr-note-01).
+Core Business Services Module for TaleemOS ERP & LMS (TaleemOS Ecosystem).
 
 Encapsulates:
 - 4-Tier Section Control & Feature Flagging Engine (User > Group > Role > Global)
@@ -457,7 +457,7 @@ def verify_google_token_or_code(id_token_input=None, access_token_input=None, co
     """
     client_id = (getattr(settings, 'GOOGLE_OAUTH_CLIENT_ID', '') or os.getenv('GOOGLE_OAUTH_CLIENT_ID', '') or '').strip()
     client_secret = (getattr(settings, 'GOOGLE_OAUTH_CLIENT_SECRET', '') or os.getenv('GOOGLE_OAUTH_CLIENT_SECRET', '') or '').strip()
-    frontend_url = (getattr(settings, 'FRONTEND_URL', 'http://localhost:5173') or 'http://localhost:5173').strip().rstrip('/')
+    frontend_url = (getattr(settings, 'FRONTEND_URL', 'http://localhost:5174') or 'http://localhost:5174').strip().rstrip('/')
     target_redirect_uri = (redirect_uri_input or frontend_url).strip().rstrip('/')
 
     # Step 0: Exchange Auth Code if provided

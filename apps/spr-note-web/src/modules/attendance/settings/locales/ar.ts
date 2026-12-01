@@ -1,0 +1,123 @@
+export const attendanceSettingsAr = {
+  // التنقل
+  pageTitle: 'سياسات الحضور',
+  pageSubtitle: 'تكوين نطاقات التواريخ الافتراضية ونوافذ التوقيت وصلاحيات التعديل التلقائي.',
+  groupAttendancePolicies: 'سياسات الحضور',
+
+  // عناوين الأقسام
+  sectionDefaultViewTitle: 'العرض الافتراضي والإعدادات العامة',
+  sectionDefaultViewDesc: 'تحديد النطاق الزمني الافتراضي في سجلات الحضور ونمط التسجيل والأتمتة.',
+  sectionTimingTitle: 'سياسات توقيت الحضور',
+  sectionTimingDesc: 'تكوين نوافذ الحضور، حدود التأخير، مهلة تعديل المعلم، الغياب التلقائي، وسجل الإصدارات.',
+  sectionEventRestrictionsTitle: 'فعاليات إيقاف حضور الفصول',
+  sectionEventRestrictionsDesc: 'تحديد أنواع الفعاليات وجداول العمل التي تعطل تسجيل حضور الفصول تلقائياً.',
+
+  // الإجراءات المشتركة
+  editPolicy: 'تعديل السياسة',
+  resetDefaults: 'إعادة للافتراضي',
+  cancel: 'إلغاء',
+  saveChanges: 'حفظ التغييرات',
+  saving: 'جارٍ الحفظ...',
+  saved: 'تم الحفظ',
+  viewModeBadge: 'وضع العرض',
+  editingActiveBadge: 'التعديل نشط',
+  effectiveSince: 'ساري منذ',
+  versionHistory: 'سجل الإصدارات',
+  hideHistory: 'إخفاء السجل',
+  archivedVersions: '{{count}} إصدار مؤرشف',
+  archivedVersionsPlural: '{{count}} إصدارات مؤرشفة',
+  noHistoryYet: 'لا توجد إصدارات سابقة مؤرشفة بعد. يؤدي حفظ التعديلات في يوم جديد إلى إنشاء نسخة تاريخية تلقائياً.',
+  snapshotActivePeriod: '{{from}} إلى {{to}}',
+
+  // الإشعارات والتحقق
+  timingSavedToast: 'تم حفظ ومزامنة سياسات توقيت الحضور بنجاح!',
+  defaultViewSavedToast: 'تم حفظ العرض الافتراضي والسياسات العامة بنجاح!',
+  saveErrorToast: 'فشل حفظ إعدادات سياسة الحضور.',
+  resetConfirmInfo: 'تمت إعادة التعيين للقيم الافتراضية. اضغط على "حفظ التغييرات" للتطبيق.',
+  validationClassLateRange: 'يجب أن يكون وقت انتهاء التأخير للفصل أكبر من وقت بدئه.',
+  validationResidentialLateRange: 'يجب أن يكون وقت انتهاء التأخير السكني أكبر من وقت بدئه.',
+  validationStaffTimelineOrder: 'يجب أن تتبع أوقات حضور الموظفين ترتيباً زمنياً صحيحاً (البداية < بدء التأخير < انتهاء التأخير <= نهاية التسجيل).',
+
+  // العرض الافتراضي
+  defaultDateRangeCardTitle: 'العرض الافتراضي لسجل الحضور',
+  defaultDateRangeCardSubtitle: 'اختر النطاق الزمني الذي يُفتح تلقائياً في سجلات حضور الفصول والسكن والموظفين والمعلمين.',
+  stepperPreviewLabel: 'معاينة زر التصفية السريع',
+  dateRangePresetFullMonth: 'الشهر الكامل',
+  dateRangePresetFullMonthDesc: 'يعرض جميع أيام الشهر الميلادي النشط بالكامل.',
+  dateRangePresetThisMonth: 'بداية الشهر حتى اليوم',
+  dateRangePresetThisMonthDesc: 'يعرض الأيام من الأول من الشهر الحالي وحتى اليوم.',
+  dateRangePresetLast7Days: 'آخر 7 أيام (أسبوعي)',
+  dateRangePresetLast7DaysDesc: 'نافذة أسبوعية مركزة لمدة 7 أيام تنتهي اليوم.',
+  dateRangePresetLast14Days: 'آخر 14 يوماً (أسبوعين)',
+  dateRangePresetLast14DaysDesc: 'نافذة حضور متجددة لمدة أسبوعين تنتهي اليوم.',
+  dateRangePresetToday: 'اليوم فقط (يومي)',
+  dateRangePresetTodayDesc: 'سجل يومي مخصص لتاريخ اليوم فقط.',
+  dateRangePresetHijriMonth: 'الشهر الهجري الكامل',
+  dateRangePresetHijriMonthDesc: 'يغطي الشهر الهجري القمري النشط بالكامل.',
+  dateRangePresetLast30Days: 'آخر 30 يوماً',
+  dateRangePresetLast30DaysDesc: 'نافذة متجددة لآخر 30 يوماً تنتهي اليوم.',
+
+  defaultRollCallModeTitle: 'وضع التسجيل الافتراضي للمؤسسة',
+  defaultRollCallModeSubtitle: 'يحدد مستوى تفصيل تسجيل الحضور الأساسي للمؤسسة.',
+  modeDailySingle: 'تسجيل يومي موحد',
+  modeDailySingleDesc: 'حالة حضور واحدة لكل يوم دراسي.',
+  modeMultiSession: 'تسجيل متعدد الفترات',
+  modeMultiSessionDesc: 'يدعم جلسات الصباح والمساء والورديات المنفصلة.',
+  modePeriodWise: 'تسجيل حسب الحصة',
+  modePeriodWiseDesc: 'تتبع الحضور بدقة على مستوى كل مادة وحصة دراسية.',
+
+  automationCardTitle: 'أتمتة التقويم والغياب',
+  autoExcuseHolidaysTitle: 'إعفاء العطلات الأسبوعية والرسمية تلقائياً',
+  autoExcuseHolidaysDesc: 'تحديد أيام العطلات الرسمية والأسبوعية تلقائياً كأيام غير مفعلة للحضور.',
+  autoNotifyAbsentTitle: 'إشعار أولياء الأمور عند الغياب تلقائياً',
+  autoNotifyAbsentDesc: 'إرسال تنبيهات تلقائية عبر الرسائل أو التطبيق عند اعتماد غياب الطالب.',
+
+  // المخطط الزمني
+  timelineOnTime: 'في الموعد (حاضر)',
+  timelineLateGrace: 'فترة سماح التأخير',
+  timelineEndBuffer: 'مهلة إغلاق الفترة',
+  timelineTeacherEdit: 'نافذة تعديل المعلم',
+  timelineAutoLock: 'غياب تلقائي / إغلاق',
+  timelineRuleTitle: 'معاينة دورة الجلسة المباشرة',
+
+  // قواعد توقيت الفصول
+  classTimingTitle: 'قواعد توقيت حصص الفصول',
+  classTimingBadge: 'جدول الحصص',
+  classTimingSummary: 'يُسمح بالحضور في الموعد خلال أول {{lateStart}} دقيقة، والتأخير حتى {{lateEnd}} دقيقة، ثم {{buffer}} دقيقة مهلة إغلاق و{{editHours}} ساعات لتعديل المعلم.',
+  lateStartAfterLabel: 'بدء احتساب التأخير بعد',
+  lateEndAfterLabel: 'انتهاء فترة التأخير بعد',
+  bufferTimeLabel: 'وقت المهلة الإضافي',
+  editWindowLabel: 'مهلة التعديل',
+  unitMins: 'دقيقة',
+  unitHours: 'ساعة',
+  unitDays: 'يوم',
+  classAutoAbsentTitle: 'تحويل السجلات غير المسجلة إلى غائب تلقائياً',
+  classAutoAbsentDesc: 'يسجل الطلاب كغائبين تلقائياً عند انتهاء نافذة تعديل المعلم دون تسجيل.',
+
+  // قواعد السكن
+  residentialTimingTitle: 'قواعد توقيت نقاط التفتيش السكنية',
+  residentialTimingBadge: 'حضور السكن الداخلي',
+  residentialTimingSummary: 'يُقبل الحضور في الموعد حتى {{lateStart}} دقيقة بعد البداية، والتأخير حتى {{lateEnd}} دقيقة، ومهلة {{buffer}} دقيقة و{{editHours}} ساعات لتعديل المشرف.',
+  residentialAutoAbsentTitle: 'تحويل نقاط التفتيش غير المسجلة إلى غائب تلقائياً',
+  residentialAutoAbsentDesc: 'يتم تسجيل طلاب السكن غير المحددين كغائبين تلقائياً بعد إغلاق نافذة التفتيش.',
+
+  // قواعد الموظفين
+  staffTimingTitle: 'قواعد توقيت دوام الموظفين اليومي',
+  staffTimingBadge: 'حضور الموظفين اليومي',
+  staffStartTimeLabel: 'وقت بدء تسجيل الدخول',
+  staffLateStartLabel: 'وقت بدء التأخير',
+  staffLateEndLabel: 'وقت انتهاء التأخير',
+  staffEndTimeLabel: 'وقت انتهاء التسجيل',
+  staffBufferHelper: 'الساعات المسموح بها للتعديل بعد إغلاق تسجيل الدخول.',
+  staffAutoAbsentTitle: 'تسجيل الموظفين غير المسجلين كغائبين تلقائياً',
+  staffAutoAbsentDesc: 'بعد إغلاق نافذة تسجيل الدخول والتعديل يصبح غير المسجلين غائبين.',
+
+  // صلاحيات المسؤول
+  adminOverrideTitle: 'صلاحية التجاوز الإداري الشاملة',
+  adminOverrideBadge: 'المسؤولون والمدير العام',
+  adminOverrideSummary: 'يمتلك المسؤولون صلاحية التعديل الكاملة عبر كافة سجلات الحضور لتسجيل الحضور أو التأخير أو الغياب أو الإجازة وتعديل أوقات الوصول.',
+  adminWindowLabel: 'نافذة التعديل التاريخية للمسؤول',
+  adminWindowHelper: 'أدخل 30 لفترة سماح 30 يوماً، أو 0 للتعديل التاريخي غير المحدود.',
+  unlimitedWindowBadge: 'سجل غير محدود',
+  limitedWindowBadge: 'سماح {{days}} يوماً',
+};

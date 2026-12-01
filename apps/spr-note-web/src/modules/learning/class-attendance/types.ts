@@ -85,6 +85,7 @@ export interface UseAttendanceDateManagerParams {
   initialMonth?: number;
   initialStartDate?: string;
   initialEndDate?: string;
+  hasCustomDateOverride?: boolean;
 }
 
 export interface UseAttendanceDateManagerReturn {
@@ -114,6 +115,9 @@ export interface UseAttendanceDateManagerReturn {
   calendarEventsVersion: number;
   setCalendarEventsVersion: React.Dispatch<React.SetStateAction<number>>;
   stepLabels: { prev: string; next: string };
+  currentPeriodLabel: string;
+  currentPeriodTooltip: string;
+  configuredDefaultView: string;
   isAtMinBound: boolean;
   isAtMaxBound: boolean;
   handleStepBackward: () => void;

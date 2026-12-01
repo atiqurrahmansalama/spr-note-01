@@ -13,7 +13,7 @@ import {
   auth as authStore,
 } from '../../utils/localStore';
 import { isUserAcademyAdmin } from '../../utils/roleUtils';
-import { DayAgendaDrawer, TimeScheduleDrawerForm } from '../academy/calendar-events';
+import { useAttendanceDateScheduleDrawer } from '../academy/calendar-events';
 import {
   getAttendanceCellTimingState,
   cycleStatusWithinAllowed,
@@ -98,6 +98,8 @@ export default function StaffDailyAttendanceView() {
     setIsFullscreen,
     setCalendarEventsVersion,
     stepLabels,
+    currentPeriodLabel,
+    currentPeriodTooltip,
     isAtMinBound,
     isAtMaxBound,
     handleStepBackward,
@@ -431,52 +433,24 @@ export default function StaffDailyAttendanceView() {
     };
   }, [staffRows]);
 
-  // Open Day Agenda Drawer
-  const handleOpenDayAgenda = (dateParam) => {
-    const fullDate = typeof dateParam === 'string' ? dateParam : (dateParam?.date || `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(dateParam?.day || 1).padStart(2, '0')}`);
-    const matchedDay = enrichedDaysHeader.find((d) => d.date === fullDate);
-    const matchedEvt = matchedDay?.calendar_event;
-    const isOff = Boolean(matchedDay?.is_holiday || matchedDay?.is_disabled);
-    const offTitle = matchedDay?.holiday_title || (matchedDay?.is_disabled ? 'Staff Duty / Attendance Off' : '');
+  const { openDateScheduleDetail } = useAttendanceDateScheduleDrawer({
+    activeTenantId,
+    daysHeader: enrichedDaysHeader,
+    isAdmin,
+    defaultCategory: 'WORKING_HOURS',
+    moduleType: 'STAFF',
+    defaultImpacts: ['staff_attendance'],
+    onCalendarUpdated: () => setCalendarEventsVersion((v) => v + 1),
+  });
 
-    openRightSidebar({
-      title: `Staff Day Roster: ${fullDate}`,
-      subtitle: isHijriEnabled ? `${getHijriDateString(fullDate)} • Master Calendar & Duties` : 'Master Calendar & Duties',
-      icon: CalendarIcon,
-      width: 580,
-      content: (
-        <DayAgendaDrawer
-          dateStr={fullDate}
-          activeTenantId={activeTenantId}
-          calendarEvent={matchedEvt}
-          isHoliday={isOff}
-          holidayTitle={offTitle}
-          isClassOff={isOff}
-          classOffReason={offTitle}
-          onClose={closeRightSidebar}
-          onOpenEventForm={(eventToEdit) => {
-            openRightSidebar({
-              title: eventToEdit ? `Edit: ${eventToEdit.title}` : 'Schedule Event / Shift',
-              subtitle: `Date: ${fullDate}`,
-              icon: CalendarIcon,
-              width: 600,
-              content: (
-                <TimeScheduleDrawerForm
-                  event={eventToEdit}
-                  initialDate={fullDate}
-                  onSaveSuccess={() => {
-                    closeRightSidebar();
-                    setCalendarEventsVersion((v) => v + 1);
-                    showToast('Calendar event updated successfully.', 'success');
-                  }}
-                  onCancel={closeRightSidebar}
-                />
-              ),
-            });
-          }}
-        />
-      ),
-    });
+  // Open Calendar & Events Working Hours / Academic Event Detail Drawer
+  const handleOpenDayAgenda = (dateParam) => {
+    const fullDate =
+      typeof dateParam === 'string'
+        ? dateParam
+        : dateParam?.date ||
+          `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(dateParam?.day || 1).padStart(2, '0')}`;
+    openDateScheduleDetail(fullDate);
   };
 
   return (
@@ -532,6 +506,8 @@ export default function StaffDailyAttendanceView() {
             onStepBackward={handleStepBackward}
             onStepForward={handleStepForward}
             onToday={handleGoToToday}
+            currentLabel={currentPeriodLabel}
+            currentTooltip={currentPeriodTooltip}
             isToday={isCurrentPeriodToday}
             isAtMinBound={isAtMinBound}
             isAtMaxBound={isAtMaxBound}

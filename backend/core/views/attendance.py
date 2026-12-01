@@ -92,6 +92,10 @@ class AttendanceSlotViewSet(viewsets.ModelViewSet):
             else:
                 return base_qs.none()
 
+        slot_type = self.request.query_params.get('slot_type')
+        if slot_type and slot_type != 'ALL':
+            base_qs = base_qs.filter(slot_type=slot_type.upper())
+
         dept = self.request.query_params.get('department')
         if dept and dept != 'ALL':
             base_qs = base_qs.filter(Q(department_id=dept) | Q(department__isnull=True))
@@ -116,10 +120,12 @@ class AttendanceSlotViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         instance.is_deleted = True
-        instance.save()
+        instance.deleted_at = timezone.now()
+        instance.save(update_fields=['is_deleted', 'deleted_at', 'updated_at'])
         return Response({"status": "Attendance slot deactivated."}, status=status.HTTP_200_OK)
 
 
+@method_decorator(never_cache, name='dispatch')
 class StudentAttendanceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class = StudentAttendanceSerializer
@@ -250,9 +256,25 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     continue
 
                 slot_uuid = None
-                if slot_id_val and str(slot_id_val).upper() not in ['ALL', 'DEFAULT', 'NULL', 'NONE', '', 'MAIN']:
+                session_slot_uuid = None
+                explicit_period_slot_id = item.get('period_slot_id') or serializer.validated_data.get('period_slot_id')
+                explicit_session_slot_id = item.get('session_slot_id') or serializer.validated_data.get('session_slot_id')
+
+                if explicit_session_slot_id and str(explicit_session_slot_id).upper() not in ['ALL', 'DEFAULT', 'NULL', 'NONE', '', 'MAIN']:
                     try:
-                        slot_uuid = uuid.UUID(str(slot_id_val))
+                        candidate_uuid = uuid.UUID(str(explicit_session_slot_id))
+                        if AttendanceSessionSlot.objects.filter(id=candidate_uuid, is_deleted=False).exists():
+                            session_slot_uuid = candidate_uuid
+                    except (ValueError, TypeError):
+                        session_slot_uuid = None
+
+                if not session_slot_uuid and slot_id_val and str(slot_id_val).upper() not in ['ALL', 'DEFAULT', 'NULL', 'NONE', '', 'MAIN']:
+                    try:
+                        candidate_uuid = uuid.UUID(str(slot_id_val))
+                        if explicit_period_slot_id or DynamicPeriodSlot.objects.filter(id=candidate_uuid).exists() or ClassPeriodSlot.objects.filter(id=candidate_uuid).exists():
+                            slot_uuid = candidate_uuid
+                        elif AttendanceSessionSlot.objects.filter(id=candidate_uuid, is_deleted=False).exists():
+                            session_slot_uuid = candidate_uuid
                     except (ValueError, TypeError):
                         slot_uuid = None
 
@@ -280,10 +302,12 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
                 # If status is cleared / unmarked
                 if not target_status or str(target_status).upper() in ['', 'UNMARKED', 'CLEAR', 'NONE', 'NULL', 'DELETE']:
-                    if slot_uuid:
+                    if session_slot_uuid:
+                        StudentAttendance.objects.filter(student=student, session_slot_id=session_slot_uuid, date=date_val).delete()
+                    elif slot_uuid:
                         StudentAttendance.objects.filter(student=student, period_slot_id=slot_uuid, date=date_val).delete()
                     else:
-                        StudentAttendance.objects.filter(student=student, period_slot__isnull=True, date=date_val).delete()
+                        StudentAttendance.objects.filter(student=student, period_slot__isnull=True, session_slot__isnull=True, date=date_val).delete()
                     created_or_updated += 1
                     continue
 
@@ -297,10 +321,12 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 if request.user.is_authenticated and hasattr(request.user, 'teacher_profile'):
                     conductor_teacher = request.user.teacher_profile
 
-                if slot_uuid:
+                if session_slot_uuid:
+                    existing = StudentAttendance.objects.filter(student=student, session_slot_id=session_slot_uuid, date=date_val).first()
+                elif slot_uuid:
                     existing = StudentAttendance.objects.filter(student=student, period_slot_id=slot_uuid, date=date_val).first()
                 else:
-                    existing = StudentAttendance.objects.filter(student=student, period_slot__isnull=True, date=date_val).first()
+                    existing = StudentAttendance.objects.filter(student=student, period_slot__isnull=True, session_slot__isnull=True, date=date_val).first()
 
                 if existing:
                     existing.status = clean_status
@@ -317,6 +343,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     StudentAttendance.objects.create(
                         student=student,
                         period_slot_id=slot_uuid,
+                        session_slot_id=session_slot_uuid,
                         date=date_val,
                         status=clean_status,
                         student_class=student.student_class,
@@ -346,7 +373,11 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='monthly-matrix')
     def monthly_matrix(self, request):
+        mode = (request.query_params.get('mode') or '').strip().lower()
+        is_residential_mode = mode == 'residential'
+        department_id = request.query_params.get('department_id')
         class_id = request.query_params.get('class_id')
+        section_id = request.query_params.get('section_id')
         group_id = request.query_params.get('group_id')
         slot_id = request.query_params.get('session_slot_id') or request.query_params.get('period_slot_id')
         teacher_id = request.query_params.get('teacher_id') or request.query_params.get('teacher')
@@ -382,11 +413,17 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             if class_obj and class_obj.institution_id:
                 tenant_id = class_obj.institution_id
 
-        students_qs = Student.objects.filter(is_deleted=False).select_related('student_class', 'student_group')
+        students_qs = Student.objects.filter(is_deleted=False).select_related(
+            'student_class', 'student_class__department', 'section', 'student_group'
+        )
         if tenant_id:
             students_qs = students_qs.filter(institution_id=tenant_id)
+        if department_id and department_id != 'ALL':
+            students_qs = students_qs.filter(student_class__department_id=department_id)
         if class_id and class_id != 'ALL':
             students_qs = students_qs.filter(student_class_id=class_id)
+        if section_id and section_id != 'ALL':
+            students_qs = students_qs.filter(section_id=section_id)
         if group_id and group_id != 'ALL':
             students_qs = students_qs.filter(student_group_id=group_id)
 
@@ -487,12 +524,20 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         ).values('student_id', 'period_slot_id', 'session_slot_id', 'date', 'status')) if student_ids else []
 
         att_map = {}
+        res_att_map = {}
         for att in att_records:
+            date_str = att['date'].isoformat()
+            if att['session_slot_id']:
+                res_key = f"{att['student_id']}_{str(att['session_slot_id'])}"
+                if res_key not in res_att_map:
+                    res_att_map[res_key] = {}
+                res_att_map[res_key][date_str] = att['status']
+                res_att_map[res_key][att['date'].day] = att['status']
+
             p_id = str(att['period_slot_id']) if att['period_slot_id'] else (str(att['session_slot_id']) if att['session_slot_id'] else 'DEFAULT')
             key = f"{att['student_id']}_{p_id}"
             if key not in att_map:
                 att_map[key] = {}
-            date_str = att['date'].isoformat()
             att_map[key][date_str] = att['status']
             att_map[key][att['date'].day] = att['status']
 
@@ -531,10 +576,153 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 "year": curr_d.year,
                 "weekday": weekday_str,
                 "is_weekend": is_weekend,
-                "is_holiday": is_weekend or bool(matching_holiday),
+                "is_holiday": False if is_residential_mode else (is_weekend or bool(matching_holiday)),
+                "is_disabled": False if is_residential_mode else (is_weekend or bool(matching_holiday)),
                 "holiday_title": matching_holiday.title if matching_holiday else ("Weekend" if is_weekend else "")
             })
             curr_d += timedelta(days=1)
+
+        if is_residential_mode:
+            recorded_res_slot_ids = list(StudentAttendance.objects.filter(
+                student_id__in=student_ids,
+                date__gte=start_date,
+                date__lte=end_date,
+                session_slot_id__isnull=False
+            ).values_list('session_slot_id', flat=True).distinct()) if student_ids else []
+
+            res_slots_qs = AttendanceSessionSlot.objects.filter(
+                slot_type='RESIDENTIAL_PRAYER'
+            ).filter(
+                temporal_active_q | Q(id__in=recorded_res_slot_ids)
+            ).distinct()
+
+            if tenant_id:
+                res_slots_qs = res_slots_qs.filter(institution_id=tenant_id)
+            if department_id and department_id != 'ALL':
+                res_slots_qs = res_slots_qs.filter(Q(department_id=department_id) | Q(department__isnull=True))
+            if class_id and class_id != 'ALL':
+                res_slots_qs = res_slots_qs.filter(Q(student_class_id=class_id) | Q(student_class__isnull=True))
+
+            res_slots = list(res_slots_qs.order_by('order_rank', 'start_time', 'name'))
+            filtered_res_slots = (
+                [s for s in res_slots if str(s.id) == str(slot_id)]
+                if (slot_id and slot_id != 'ALL')
+                else res_slots
+            )
+
+            matrix_rows = []
+            if filtered_res_slots:
+                for st_idx, s in enumerate(students):
+                    adm_date_str = str(s.admission_date) if s.admission_date else (str(s.created_at.date()) if getattr(s, 'created_at', None) else None)
+                    for c_idx, chk in enumerate(filtered_res_slots):
+                        chk_id_str = str(chk.id)
+                        s_map = res_att_map.get(f"{s.id}_{chk_id_str}") or att_map.get(f"{s.id}_{chk_id_str}", {})
+                        p_count = l_count = a_count = hd_count = lv_count = hol_count = 0
+                        chk_eff_from = str(chk.effective_from) if chk.effective_from else None
+                        chk_eff_to = str(chk.effective_to) if chk.effective_to else None
+
+                        resolved_daily_statuses = {}
+                        for d_info in days_header:
+                            d_key = d_info["date"]
+                            st = s_map.get(d_key) or s_map.get(d_info["day"])
+                            is_before_admission = bool(adm_date_str and d_key < adm_date_str)
+                            is_inactive_chk = bool(
+                                (chk_eff_from and d_key < chk_eff_from and not st) or
+                                (chk_eff_to and d_key > chk_eff_to and not st)
+                            )
+                            if (is_before_admission or is_inactive_chk) and not st:
+                                resolved_daily_statuses[d_key] = 'NOT_APPLICABLE'
+                            elif st:
+                                resolved_daily_statuses[d_key] = st
+                                if st == 'PRESENT':
+                                    p_count += 1
+                                elif st == 'LATE':
+                                    l_count += 1
+                                elif st == 'ABSENT':
+                                    a_count += 1
+                                elif st == 'HALF_DAY':
+                                    hd_count += 1
+                                elif st == 'ON_LEAVE':
+                                    lv_count += 1
+                                elif st == 'HOLIDAY_EXCUSED':
+                                    hol_count += 1
+                            else:
+                                resolved_daily_statuses[d_key] = ''
+
+                        total_recorded = p_count + l_count + a_count + hd_count + lv_count
+                        effective_present = p_count + l_count + (hd_count * 0.5)
+                        attendance_rate = round((effective_present / total_recorded * 100), 1) if total_recorded > 0 else 0.0
+                        start_t = str(chk.start_time)[:5] if chk.start_time else ''
+
+                        matrix_rows.append({
+                            "row_key": f"{s.id}_{chk_id_str}",
+                            "serial_number": st_idx + 1,
+                            "student_id": s.id,
+                            "name": s.name or s.name_en or 'Student',
+                            "roll_number": s.roll_number,
+                            "admission_date": adm_date_str,
+                            "department_id": str(s.student_class.department_id) if (s.student_class and s.student_class.department_id) else None,
+                            "department_name": s.student_class.department.name if (s.student_class and s.student_class.department) else '',
+                            "class_id": str(s.student_class_id) if s.student_class_id else None,
+                            "class_name": s.student_class.name if s.student_class else '',
+                            "section_id": str(s.section_id) if s.section_id else None,
+                            "section_name": s.section.section_name if s.section else '',
+                            "group_id": str(s.student_group_id) if s.student_group_id else None,
+                            "group_name": s.student_group.name if s.student_group else '',
+                            "checkpoint_id": chk_id_str,
+                            "session_slot_id": chk_id_str,
+                            "checkpoint_name": chk.name,
+                            "period_name": chk.name,
+                            "checkpoint_time": start_t,
+                            "time": start_t,
+                            "effective_from": chk_eff_from,
+                            "effective_to": chk_eff_to,
+                            "is_active": chk.is_active,
+                            "is_deleted": chk.is_deleted,
+                            "history_log": chk.history_log or [],
+                            "has_history": bool(chk.history_log and len(chk.history_log) > 0),
+                            "checkpoint_count": len(filtered_res_slots),
+                            "checkpoint_index": c_idx,
+                            "daily_statuses": resolved_daily_statuses,
+                            "totals": {
+                                "present": p_count,
+                                "late": l_count,
+                                "absent": a_count,
+                                "half_day": hd_count,
+                                "on_leave": lv_count,
+                                "holiday_excused": hol_count,
+                                "total_recorded": total_recorded,
+                                "attendance_rate": attendance_rate
+                            }
+                        })
+
+            return Response({
+                "year": year,
+                "month": month,
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "total_days": len(days_header),
+                "days_header": days_header,
+                "students_matrix": matrix_rows,
+                "total_students": len(students),
+                "checkpoint_count": len(res_slots),
+                "checkpoints": [
+                    {
+                        "id": str(c.id),
+                        "name": c.name,
+                        "time": str(c.start_time)[:5] if c.start_time else "",
+                        "start_time": str(c.start_time)[:5] if c.start_time else "",
+                        "order_rank": c.order_rank,
+                        "effective_from": str(c.effective_from) if c.effective_from else None,
+                        "effective_to": str(c.effective_to) if c.effective_to else None,
+                        "history_log": c.history_log or [],
+                        "is_active": c.is_active,
+                        "is_deleted": c.is_deleted,
+                    }
+                    for c in res_slots
+                ],
+                "periods": [],
+            }, status=status.HTTP_200_OK)
 
         # Build periods map grouped by student_class_id for fast and accurate student-level resolution
         class_slots_map = {}
@@ -628,7 +816,13 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     "name": s.name or s.name_en or 'Student',
                     "roll_number": s.roll_number,
                     "admission_date": adm_date_str,
+                    "department_id": str(s.student_class.department_id) if (s.student_class and s.student_class.department_id) else None,
+                    "department_name": s.student_class.department.name if (s.student_class and s.student_class.department) else '',
+                    "class_id": str(s.student_class_id) if s.student_class_id else None,
                     "class_name": s.student_class.name if s.student_class else '',
+                    "section_id": str(s.section_id) if s.section_id else None,
+                    "section_name": s.section.section_name if s.section else '',
+                    "group_id": str(s.student_group_id) if s.student_group_id else None,
                     "group_name": s.student_group.name if s.student_group else '',
                     "period_slot_id": slot_id_str if slot else None,
                     "period_name": slot.period_name if slot else 'General Routine',

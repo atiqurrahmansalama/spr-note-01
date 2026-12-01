@@ -1,0 +1,123 @@
+export const attendanceSettingsEn = {
+  // Navigation & Shell
+  pageTitle: 'Attendance Policies',
+  pageSubtitle: 'Configure default register date ranges, timing thresholds, edit lockouts, and off-day rules.',
+  groupAttendancePolicies: 'Attendance Policies',
+
+  // Section Titles
+  sectionDefaultViewTitle: 'Register View & Defaults',
+  sectionDefaultViewDesc: 'Configure the default date range loaded in attendance sheets, roll-call mode, and automation.',
+  sectionTimingTitle: 'Attendance Timing Policies',
+  sectionTimingDesc: 'Configure active windows, late grace thresholds, teacher edit lockouts, auto-absent triggers, and version history.',
+  sectionEventRestrictionsTitle: 'Class Attendance Off Events',
+  sectionEventRestrictionsDesc: 'Configure which calendar event types and working schedules turn class attendance off.',
+
+  // Shared Action Labels
+  editPolicy: 'Edit Policy',
+  resetDefaults: 'Reset Defaults',
+  cancel: 'Cancel',
+  saveChanges: 'Save Changes',
+  saving: 'Saving...',
+  saved: 'Saved',
+  viewModeBadge: 'View Mode',
+  editingActiveBadge: 'Editing Active',
+  effectiveSince: 'Effective since',
+  versionHistory: 'Version History',
+  hideHistory: 'Hide History',
+  archivedVersions: '{{count}} Archived Version',
+  archivedVersionsPlural: '{{count}} Archived Versions',
+  noHistoryYet: 'No archived policy changes yet. Modifying and saving rules on a new day creates a historical snapshot automatically.',
+  snapshotActivePeriod: '{{from}} to {{to}}',
+
+  // Toasts & Validation
+  timingSavedToast: 'Attendance timing policies saved and synced!',
+  defaultViewSavedToast: 'Default register view and general policies saved!',
+  saveErrorToast: 'Failed to save attendance policy settings.',
+  resetConfirmInfo: 'Reset to institutional defaults. Click "Save Changes" to apply.',
+  validationClassLateRange: 'Class Late End time must be greater than Late Start time.',
+  validationResidentialLateRange: 'Residential Late End time must be greater than Late Start time.',
+  validationStaffTimelineOrder: 'Staff check-in times must follow chronological order (Start < Late Start < Late End <= Check-In End).',
+
+  // Default Register View Section
+  defaultDateRangeCardTitle: 'Default Attendance Register View',
+  defaultDateRangeCardSubtitle: 'Choose which date window opens automatically across Class, Residential, Staff, and Teacher attendance registers.',
+  stepperPreviewLabel: 'FilterBox Button Preview',
+  dateRangePresetFullMonth: 'Full Month',
+  dateRangePresetFullMonthDesc: 'Displays every day of the active Gregorian calendar month.',
+  dateRangePresetThisMonth: 'Month to Date',
+  dateRangePresetThisMonthDesc: 'Shows from the 1st of the active month up to today.',
+  dateRangePresetLast7Days: 'Last 7 Days (Weekly)',
+  dateRangePresetLast7DaysDesc: 'Focused 7-day rolling weekly register ending today.',
+  dateRangePresetLast14Days: 'Last 14 Days (Bi-Weekly)',
+  dateRangePresetLast14DaysDesc: 'Rolling two-week attendance window ending today.',
+  dateRangePresetToday: 'Today Only (Daily)',
+  dateRangePresetTodayDesc: 'Single-day daily roll-call sheet focused on today.',
+  dateRangePresetHijriMonth: 'Full Hijri Month',
+  dateRangePresetHijriMonthDesc: 'Spans the complete active Islamic Hijri lunar month.',
+  dateRangePresetLast30Days: 'Last 30 Days',
+  dateRangePresetLast30DaysDesc: 'Rolling 30-day window ending on today.',
+
+  defaultRollCallModeTitle: 'Default Institutional Roll-Call Mode',
+  defaultRollCallModeSubtitle: 'Defines the primary attendance capture granularity for institutional defaults.',
+  modeDailySingle: 'Single Daily Roll Call',
+  modeDailySingleDesc: 'One consolidated daily attendance status per date.',
+  modeMultiSession: 'Multi-Session Attendance',
+  modeMultiSessionDesc: 'Supports distinct morning, afternoon, or shift roll calls.',
+  modePeriodWise: 'Period-by-Period Roll Call',
+  modePeriodWiseDesc: 'Granular subject and class period level attendance tracking.',
+
+  automationCardTitle: 'Calendar & Absence Automation',
+  autoExcuseHolidaysTitle: 'Auto-Excuse Weekends & Holidays',
+  autoExcuseHolidaysDesc: 'Automatically mark scheduled institutional holidays and weekends as non-working dates on registers.',
+  autoNotifyAbsentTitle: 'Auto-Notify Guardians on Absence',
+  autoNotifyAbsentDesc: 'Trigger automated SMS or app alerts when unexcused student absences are finalized.',
+
+  // Timeline Segments
+  timelineOnTime: 'On-Time (Present)',
+  timelineLateGrace: 'Late Grace Window',
+  timelineEndBuffer: 'Period End Buffer',
+  timelineTeacherEdit: 'Teacher Edit Window',
+  timelineAutoLock: 'Auto-Absent / Lock',
+  timelineRuleTitle: 'Live Session Lifecycle Preview',
+
+  // Class Timing Rules
+  classTimingTitle: 'Class Period Timing Rules',
+  classTimingBadge: 'Period Slot Schedule',
+  classTimingSummary: 'On-time Present is allowed for the first {{lateStart}} mins from period start, followed by Late-only up to {{lateEnd}} mins, then {{buffer}} mins closing buffer and {{editHours}} hrs teacher edit grace.',
+  lateStartAfterLabel: 'Late Time Start After',
+  lateEndAfterLabel: 'Late Time End After',
+  bufferTimeLabel: 'Buffer Time',
+  editWindowLabel: 'Edit Window',
+  unitMins: 'Mins',
+  unitHours: 'Hours',
+  unitDays: 'Days',
+  classAutoAbsentTitle: 'Auto-Resolve Unrecorded Cells to Absent',
+  classAutoAbsentDesc: 'Automatically marks students as Absent when the teacher edit window expires without attendance.',
+
+  // Residential Timing Rules
+  residentialTimingTitle: 'Residential Checkpoint Timing Rules',
+  residentialTimingBadge: 'Dormitory Roll Call',
+  residentialTimingSummary: 'Checkpoints allow on-time marking until {{lateStart}} mins after start, accept Late until {{lateEnd}} mins, keep active for {{buffer}} mins, and allow warden edits for {{editHours}} hrs.',
+  residentialAutoAbsentTitle: 'Auto-Resolve Unrecorded Checkpoint to Absent',
+  residentialAutoAbsentDesc: 'Unchecked residential students are automatically resolved as Absent once the checkpoint window closes.',
+
+  // Staff Daily Timing Rules
+  staffTimingTitle: 'Staff Daily Shift Timing Rules',
+  staffTimingBadge: 'Daily Employee Check-In',
+  staffStartTimeLabel: 'Check-In Start Time',
+  staffLateStartLabel: 'Late Time Start',
+  staffLateEndLabel: 'Late Time End',
+  staffEndTimeLabel: 'Check-In End Time',
+  staffBufferHelper: 'Hours allowed after shift check-in closes for edits.',
+  staffAutoAbsentTitle: 'Auto-Mark Unrecorded Staff as Absent',
+  staffAutoAbsentDesc: 'After the shift check-in & edit window closes, unrecorded staff default to Absent.',
+
+  // Universal Admin Override
+  adminOverrideTitle: 'Universal Administrative Override Privilege',
+  adminOverrideBadge: 'Admins & SuperAdmins',
+  adminOverrideSummary: 'Administrators retain override capability across Class, Residential, Staff Daily, and Teacher Attendance registers to record Present, Late, Absent, or Leave (On Leave) and adjust arrival times.',
+  adminWindowLabel: 'Admin Historical Edit Window',
+  adminWindowHelper: 'Enter 30 for a 30-day historical grace period, or 0 for unlimited historical editing.',
+  unlimitedWindowBadge: 'Unlimited History',
+  limitedWindowBadge: '{{days}} Days Grace',
+};

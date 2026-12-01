@@ -1,7 +1,7 @@
 export const bn = {
   hero: {
-    title: 'এসপিআর নোট ইকোসিস্টেম',
-    subtitle: 'নেক্সট-জেনারেশন সমন্বিত একাডেমি অপারেটিং সিস্টেম',
+    title: 'TaleemOS Ecosystem',
+    subtitle: 'TaleemOS ERP & LMS — One Platform. Complete Education',
     description: 'প্রাতিষ্ঠানিক গভর্ন্যান্স, সমন্বিত একাডেমিক প্রশাসন, মাল্টি-ক্যাম্পাস পরিচালনা এবং আইডেমপোটেন্ট অফলাইন-ফার্স্ট পারফরম্যান্সের জন্য নির্মিত একটি আধুনিক এন্টারপ্রাইজ অপারেটিং সিস্টেম।',
     versionBadge: 'সংস্করণ {{version}}',
     buildDate: 'বিল্ড: {{date}}',
@@ -38,7 +38,7 @@ export const bn = {
     title: 'সিস্টেম স্পেসিফিকেশন',
     subtitle: 'রানটাইম টেলিমেট্রি এবং প্ল্যাটফর্ম এনভায়রনমেন্ট কনফিগারেশন',
     platform: 'প্ল্যাটফর্ম রানটাইম',
-    platformValue: 'এসপিআর নোট ওয়েব / হাইব্রিড নেটিভ শেল',
+    platformValue: 'TaleemOS ওয়েব / হাইব্রিড নেটিভ শেল',
     dbEngine: 'ডেটাবেজ ইঞ্জিন',
     dbEngineValue: 'PostgreSQL (সুপাবেজ ক্লাউড) + SQLite (লোকাল এজ)',
     localVault: 'ক্লায়েন্ট স্টোরেজ ইঞ্জিন',
@@ -48,7 +48,7 @@ export const bn = {
     releaseNotes: 'রিলিজ চেঞ্জলগ দেখুন',
   },
   footer: {
-    copyright: '© {{year}} এসপিআর নোট ইকোসিস্টেম। সর্বস্বত্ব সংরক্ষিত।',
+    copyright: '© {{year}} TaleemOS Ecosystem। সর্বস্বত্ব সংরক্ষিত।',
     disclaimer: 'মিশন-ক্রিটিক্যাল প্রাতিষ্ঠানিক ও একাডেমিক উৎকর্ষের জন্য আধুনিক এন্টারপ্রাইজ মানদণ্ডে তৈরি।',
   },
 };

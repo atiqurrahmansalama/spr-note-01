@@ -98,3 +98,10 @@
     - **Mandatory Enterprise Access Denied Banner (`AccessDeniedView`):** ফিচার গার্ড বা ভিউ লেভেলে নিষ্ক্রিয় ফিচার অ্যাক্সেস রোধের ক্ষেত্রে কখনোই খালি স্ক্রিন (`null`), অনির্ভরযোগ্য ব্ল্যাঙ্ক পৃষ্ঠা বা অনিরাপদ ফ্যালব্যাক দেখানো যাবে না। সর্বদা প্রজেক্টের স্ট্যান্ডার্ড এন্টারপ্রাইজ বর্ডারলেস নো-পারমিশন ব্যানার কম্পোনেন্ট (`<AccessDeniedView sectionKey={...} />`) প্রদর্শন করতে হবে, যাতে স্পষ্ট বার্তা, এরর স্কোপ ও পেছনের পেজে ফেরার নিরাপদ অ্যাকশন থাকে।
     - **Prerequisite Permission Enforcement (`matchMode="all"`):** যখন কোনো কম্পোজিট পারমিশন রুট গঠিত হবে (যেমন: `sectionKey={["student_roster", "student_roster_view_profile"]}`), তখন `FeatureGuard`-এ ডিফল্টভাবে `matchMode="all"` প্রযোজ্য হবে। অর্থাৎ মূল প্যারেন্ট মডিউল এবং সংশ্লিষ্ট সাব-ফিচার উভয়টিই সক্রিয় থাকলে তবেই পেজে প্রবেশাধিকার পাওয়া যাবে।
     - **Drawer, Action Menu & Direct Query Protection:** শুধু মূল পেজ রুটই নয়; রাইট সাইডবার ড্রয়ার (`useDrawerRegistration`), অ্যাকশন মেনু বাটন এবং ইউআরএল কুয়েরি প্যারামিটার (যেমন: `/admission?edit=:id`) সব পর্যায়েই সংশ্লিষ্ট সাব-ফিচারের সুইচ সক্রিয় আছে কিনা তা যাচাই করতে হবে। সুইচ অফ থাকলে অ্যাকশন মেনু থেকে বাটন লুকানো থাকবে এবং সরাসরি ড্রয়ার বা কুয়েরি ট্রিগার হলেও ড্রয়ার বা ভিউয়ের ভেতরে `<AccessDeniedView variant="drawer" ... />` প্রদর্শিত হবে।
+20. **Official Brand Identity & Naming Standard (`TaleemOS` ব্র্যান্ড নীতি):**
+    - **Authoritative Brand Matrix:** প্রজেক্টের কোনো অংশে (UI, হেডার, অথেনটিকেশন পেজ, লগইন/রেজিস্টার, ভেরিফিকেশন পোর্টাল, অ্যাবাউট পেজ, সাইডবার, ইমেইল টেমপ্লেট, বা API টাইটেলে) পুরোনো `Suffah Hifz LMS` / `Suffah LMS` নাম ব্যবহার করা যাবে না। সর্বদা নির্ধারিত অফিসিয়াল ব্র্যান্ড পরিচয় অনুসরণ করতে হবে:
+      - **Brand:** `TaleemOS`
+      - **Platform:** `TaleemOS Ecosystem`
+      - **Main Product:** `TaleemOS ERP & LMS`
+      - **Tagline:** `One Platform. Complete Education`
+    - **Domain & Placeholder Consistency:** ডিফল্ট ইমেইল, প্রিন্ট/এক্সপোর্ট ফুটার ও ইউআই প্লেসহোল্ডারে সর্বদা `TaleemOS` (`name@taleemos.com`, `noreply@taleemos.com`) ব্যবহার করতে হবে এবং ৪টি ভাষাতেই (`en`, `bn`, `ar`, `ur`) সমানভাবে হালনাগাদ রাখতে হবে।

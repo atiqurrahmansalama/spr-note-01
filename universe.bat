@@ -14,4 +14,4 @@ where wt.exe >nul 2>&1 && (
     exit /b 0
 )
 
-start "Our Little Universe" cmd /k "cd /d "%~dp0apps\our-little-universe" && %PM_CMD% run dev"
+start "Our Little Universe" /D "%~dp0apps\our-little-universe" cmd /k "%PM_CMD% run dev"

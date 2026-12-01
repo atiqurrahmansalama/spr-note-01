@@ -1,0 +1,27 @@
+export const en = {
+  scheduleConfiguration: 'Schedule Slot',
+  unnamedSlot: 'Unnamed Slot',
+  activeRoutine: 'Active',
+  archivedInactive: 'Archived',
+  scheduledTime: 'Time',
+  dailySchedule: 'Daily Routine',
+  assignee: 'Assigned',
+  effectiveFrom: 'Effective from',
+  validUntil: 'Valid until',
+  auditHistoryTitle: 'Change History',
+  eventSingular: 'event',
+  eventPlural: 'events',
+  initialConfigTitle: 'No Changes Recorded',
+  initialConfigDesc:
+    'Active since {{date}} with no subsequent schedule changes.',
+  initialConfigDescNoDate:
+    'No schedule changes or modifications have been recorded yet.',
+  effectiveDateLabel: 'Effective Date',
+  changedByLabel: 'By',
+  defaultLogDetail: 'Schedule details updated.',
+  actionCreated: 'Created',
+  actionUpdated: 'Updated',
+  actionModified: 'Modified',
+  actionDeleted: 'Deleted',
+  actionArchived: 'Archived',
+};

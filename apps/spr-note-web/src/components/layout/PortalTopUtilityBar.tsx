@@ -37,8 +37,8 @@ export default function PortalTopUtilityBar({
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
-  const resolvedBrandName = brandName || t("brandName", "Suffah Hifz LMS");
-  const resolvedBrandBadge = brandBadge || t("brandBadge", "Academic Portal");
+  const resolvedBrandName = brandName || t("brandName", "TaleemOS");
+  const resolvedBrandBadge = brandBadge || t("brandBadge", "One Platform. Complete Education");
   const isCurrentlyDark = (effectiveMode || modeId) === "dark";
 
   const activeLangObj = SUPPORTED_LANGUAGES.find((l) => l.code === language);

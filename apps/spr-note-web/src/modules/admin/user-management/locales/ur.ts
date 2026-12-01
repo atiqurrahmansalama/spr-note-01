@@ -87,7 +87,7 @@ export const ur = {
     lastName: 'آخری نام',
     lastNamePlaceholder: 'مثال: رحمن',
     email: 'ای میل ایڈریس',
-    emailPlaceholder: 'user@suffahhifz.com',
+    emailPlaceholder: 'user@taleemos.com',
     phoneNumber: 'فون نمبر',
     phonePlaceholder: '017XXXXXXXX',
     password: 'ابتدائی پاس ورڈ',

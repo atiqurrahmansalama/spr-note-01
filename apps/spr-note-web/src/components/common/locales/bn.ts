@@ -1,0 +1,27 @@
+export const bn = {
+  scheduleConfiguration: 'সময়সূচি স্লট',
+  unnamedSlot: 'নামহীন স্লট',
+  activeRoutine: 'সক্রিয়',
+  archivedInactive: 'সংরক্ষিত',
+  scheduledTime: 'সময়',
+  dailySchedule: 'দৈনিক রুটিন',
+  assignee: 'দায়িত্বপ্রাপ্ত',
+  effectiveFrom: 'কার্যকর শুরু',
+  validUntil: 'মেয়াদ শেষ',
+  auditHistoryTitle: 'পরিবর্তনের ইতিহাস',
+  eventSingular: 'ইভেন্ট',
+  eventPlural: 'ইভেন্ট',
+  initialConfigTitle: 'কোনো পরিবর্তন রেকর্ড নেই',
+  initialConfigDesc:
+    '{{date}} থেকে কার্যকর রয়েছে এবং এখনো কোনো পরিবর্তন হয়নি।',
+  initialConfigDescNoDate:
+    'এখনো কোনো সময়সূচি পরিবর্তন বা সংশোধন রেকর্ড করা হয়নি।',
+  effectiveDateLabel: 'কার্যকর তারিখ',
+  changedByLabel: 'দ্বারা',
+  defaultLogDetail: 'সময়সূচির তথ্য হালনাগাদ করা হয়েছে।',
+  actionCreated: 'তৈরি',
+  actionUpdated: 'হালনাগাদ',
+  actionModified: 'সংশোধিত',
+  actionDeleted: 'মুছে ফেলা',
+  actionArchived: 'সংরক্ষিত',
+};

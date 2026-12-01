@@ -1,0 +1,26 @@
+export const bn = {
+  title: 'ক্লাস হাজিরা বন্ধ ইভেন্টসমূহ',
+  subtitle:
+    'Working Hours & Types এবং Calendar Events & Types-এর কোন কোন টাইপ বা একক ইভেন্টের সময় ক্লাস হাজিরা বন্ধ থাকবে তা নির্ধারণ করুন।',
+  searchPlaceholder: 'টাইপ, ওয়ার্কিং শিডিউল বা ইভেন্ট খুঁজুন...',
+  workingHoursGroup: 'Working Hours & Types',
+  eventTypesGroup: 'Calendar Events & Types',
+  workingTypesListTitle: 'ওয়ার্কিং টাইপ তালিকা (নির্বাচিত টাইপের সকল শিডিউলে কার্যকর)',
+  workingItemsListTitle: 'ওয়ার্কিং শিডিউল তালিকা',
+  eventTypesListTitle: 'ইভেন্ট টাইপ তালিকা (নির্বাচিত টাইপের সকল ইভেন্টে কার্যকর)',
+  eventItemsListTitle: 'ক্যালেন্ডার ইভেন্ট তালিকা',
+  itemSingular: 'টি',
+  itemPlural: 'টি',
+  offBadge: 'হাজিরা বন্ধ',
+  activeBadge: 'হাজিরা চালু',
+  inheritedFromType: 'টাইপ থেকে প্রাপ্ত',
+  inactivePreset: 'নিষ্ক্রিয়',
+  emptyTitle: 'কোনো ওয়ার্কিং আওয়ার্স বা ইভেন্ট টাইপ যুক্ত নেই',
+  emptyDescription:
+    'Institution Settings-এর Working Hours & Types এবং Calendar Events & Types থেকে টাইপ ও ইভেন্ট যোগ করলে সেগুলো এখানে স্বয়ংক্রিয়ভাবে প্রদর্শিত হবে।',
+  noSearchResults: 'খোঁজার সাথে মিলে এমন কোনো টাইপ বা ইভেন্ট পাওয়া যায়নি।',
+  toggledToastOn: '"{{name}}"-এর জন্য ক্লাস হাজিরা চালু করা হয়েছে',
+  toggledToastOff: '"{{name}}"-এর জন্য ক্লাস হাজিরা বন্ধ করা হয়েছে',
+  typeToggledToastOff: '"{{name}}" টাইপের অধীনে থাকা সব আইটেমে ক্লাস হাজিরা বন্ধ করা হয়েছে',
+  typeToggledToastOn: '"{{name}}" টাইপের অধীনে থাকা সব আইটেমে ক্লাস হাজিরা চালু করা হয়েছে',
+};

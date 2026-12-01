@@ -141,10 +141,10 @@ export default function AppHeader({
           type="button"
           onClick={() => navigate("/dashboard")}
           className="flex items-center gap-2 cursor-pointer text-left group"
-          title="SPR Note"
+          title="TaleemOS"
         >
           <span className="font-bold theme-text-primary text-lg tracking-wide group-hover:theme-accent transition-colors">
-            SPR Note
+            TaleemOS
           </span>
         </button>
       </div>

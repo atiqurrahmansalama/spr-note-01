@@ -1,0 +1,141 @@
+import React from 'react';
+import { useSearchParams } from 'react-router-dom';
+import SettingsSplitLayout from '@/components/common/SettingsSplitLayout';
+import { CalendarIcon, ClockIcon, SettingsIcon } from '@/components/ui/Icons';
+import { useTenant } from '@/context/TenantContext';
+import ClassAttendanceOffEventsPanel from './components/ClassAttendanceOffEventsPanel';
+import {
+  AttendanceDefaultViewPanel,
+  AttendanceTimingPoliciesPanel,
+  useAttendanceSettingsTranslation,
+  type AttendanceSettingsSectionItem,
+  type AttendanceSettingsViewProps,
+} from './settings';
+
+export const attendanceDefaultViewSectionConfig: AttendanceSettingsSectionItem = {
+  id: 'default-view',
+  group: 'Attendance Policies',
+  title: 'Register View & Defaults',
+  description:
+    'Configure default register date range view, institutional roll-call mode, and holiday/notification automation',
+  icon: CalendarIcon,
+};
+
+export const attendanceTimingSectionConfig: AttendanceSettingsSectionItem = {
+  id: 'timing-rules',
+  group: 'Attendance Policies',
+  title: 'Attendance Timing Policies',
+  description:
+    'Configure active timing windows, late thresholds, edit lockouts, auto-absent triggers, and version history',
+  icon: ClockIcon,
+};
+
+export const attendanceEventRestrictionsSectionConfig: AttendanceSettingsSectionItem = {
+  id: 'event-restrictions',
+  group: 'Attendance Policies',
+  title: 'Class Attendance Off Events',
+  description:
+    'Configure which calendar event types and working schedules disable class attendance and mark recess',
+  icon: CalendarIcon,
+};
+
+const SECTIONS: AttendanceSettingsSectionItem[] = [
+  attendanceDefaultViewSectionConfig,
+  attendanceTimingSectionConfig,
+  attendanceEventRestrictionsSectionConfig,
+];
+
+/**
+ * Attendance Policies Settings Shell
+ * Orchestrates Register View & Defaults, Attendance Timing Policies, and Class Attendance Off Events.
+ */
+export default function AttendanceSettingsView({
+  isEmbedded = false,
+  activeSectionOverride = null,
+  defaultTab = 'default-view',
+}: AttendanceSettingsViewProps): React.JSX.Element {
+  const { activeTenantId } = useTenant() as any;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { t } = useAttendanceSettingsTranslation();
+
+  const rawSection =
+    activeSectionOverride || searchParams.get('tab') || defaultTab || 'timing-rules';
+  const activeSection =
+    rawSection === 'attendance-timing'
+      ? 'timing-rules'
+      : rawSection === 'attendance-off-events'
+      ? 'event-restrictions'
+      : rawSection === 'register-defaults'
+      ? 'default-view'
+      : rawSection;
+
+  const handleSectionChange = (sectionId: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', sectionId);
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
+  const localizedSections = SECTIONS.map((sec) => {
+    if (sec.id === 'default-view') {
+      return {
+        ...sec,
+        group: t('groupAttendancePolicies', sec.group),
+        title: t('sectionDefaultViewTitle', sec.title),
+        description: t('sectionDefaultViewDesc', sec.description),
+      };
+    }
+    if (sec.id === 'timing-rules') {
+      return {
+        ...sec,
+        group: t('groupAttendancePolicies', sec.group),
+        title: t('sectionTimingTitle', sec.title),
+        description: t('sectionTimingDesc', sec.description),
+      };
+    }
+    return {
+      ...sec,
+      group: t('groupAttendancePolicies', sec.group),
+      title: t('sectionEventRestrictionsTitle', sec.title),
+      description: t('sectionEventRestrictionsDesc', sec.description),
+    };
+  });
+
+  const contentPane = (
+    <div className="w-full">
+      {activeSection === 'default-view' && (
+        <AttendanceDefaultViewPanel activeTenantId={activeTenantId} />
+      )}
+      {activeSection === 'timing-rules' && (
+        <AttendanceTimingPoliciesPanel activeTenantId={activeTenantId} />
+      )}
+      {activeSection === 'event-restrictions' && (
+        <ClassAttendanceOffEventsPanel activeTenantId={activeTenantId} />
+      )}
+    </div>
+  );
+
+  if (isEmbedded) {
+    return contentPane;
+  }
+
+  return (
+    <SettingsSplitLayout
+      title={t('pageTitle', 'Attendance Policies')}
+      subtitle={t(
+        'pageSubtitle',
+        'Configure default register date ranges, timing thresholds, edit lockouts, and off-day rules.'
+      )}
+      headerIcon={SettingsIcon}
+      sections={localizedSections}
+      activeSection={activeSection}
+      onSectionChange={handleSectionChange}
+    >
+      {contentPane}
+    </SettingsSplitLayout>
+  );
+}

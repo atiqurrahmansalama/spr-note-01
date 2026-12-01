@@ -7,7 +7,7 @@ export const settings = {
   directionRtl: 'Right-to-Left (RTL)',
   switchLanguage: 'Switch Language',
   preview: 'Typography & Layout Preview',
-  previewText: 'SPR Note empowers modern institutional management with intelligent automation.',
+  previewText: 'TaleemOS ERP & LMS empowers modern institutional management with intelligent automation.',
   fontFamily: 'Active Font Family',
   scriptType: 'Script Type',
 };

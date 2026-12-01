@@ -16,7 +16,7 @@
  * 6. Precise Delay Minutes Calculation.
  */
 
-import { DEFAULT_ATTENDANCE_TIMING_POLICY } from './localStore.js';
+import { DEFAULT_ATTENDANCE_TIMING_POLICY } from './localStore';
 
 /**
  * Parses "HH:MM" or "HH:MM:SS" string and returns minutes from midnight.

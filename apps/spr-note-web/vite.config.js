@@ -63,6 +63,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
+    port: 5174,
     hmr: {
       timeout: 120000,
     },

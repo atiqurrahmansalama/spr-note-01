@@ -82,7 +82,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordM
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@suffahhifz.com"
+                  placeholder="name@taleemos.com"
                   className="w-full bg-transparent border-none outline-none theme-text-primary placeholder:theme-text-muted text-sm"
                   autoComplete="email"
                 />

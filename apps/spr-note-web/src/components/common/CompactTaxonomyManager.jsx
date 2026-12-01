@@ -14,7 +14,11 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { useRightSidebar, useDrawerRegistration } from "../../context/RightSidebarContext";
 import { useTenant } from "../../context/TenantContext";
-import { calendarEventKindsStore, staffCategoriesStore } from "../../utils/localStore";
+import {
+  calendarEventKindsStore,
+  calendarWorkingScheduleKindsStore,
+  staffCategoriesStore,
+} from "../../utils/localStore";
 import { DrawerContainer } from "../layout";
 import CustomInput from "../ui/CustomInput";
 import CustomSelect from "../ui/CustomSelect";
@@ -187,7 +191,7 @@ export function TaxonomyDrawerForm({
   const { activeTenantId } = useTenant();
   const { showToast } = useToast();
 
-  const hasTypes = Boolean(Array.isArray(typeOptions) && typeOptions.length > 0);
+  const hasTypes = Array.isArray(typeOptions);
   const [kindsList, setKindsList] = useState(() => (hasTypes ? typeOptions : []));
   const [isManageOpen, setIsManageOpen] = useState(false);
 
@@ -201,14 +205,13 @@ export function TaxonomyDrawerForm({
   const refreshKinds = () => {
     if (itemTypeName === "Staff Rank") {
       const stored = staffCategoriesStore.getCategories(activeTenantId);
-      if (stored && stored.length > 0) {
-        setKindsList(stored);
-      }
+      setKindsList(Array.isArray(stored) ? stored : []);
+    } else if (itemTypeName === "Working Schedule" && onManageTypes) {
+      const stored = calendarWorkingScheduleKindsStore.getKinds(activeTenantId);
+      setKindsList(Array.isArray(stored) ? stored : []);
     } else if (itemTypeName === "Event Type" && onManageTypes) {
       const stored = calendarEventKindsStore.getKinds(activeTenantId);
-      if (stored && stored.length > 0) {
-        setKindsList(stored);
-      }
+      setKindsList(Array.isArray(stored) ? stored : []);
     }
   };
 
@@ -266,6 +269,8 @@ export function TaxonomyDrawerForm({
       if (itemTypeName === "Staff Rank") {
         const val = newKindName.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
         staffCategoriesStore.addCategory(activeTenantId, { value: val, label: newKindName.trim(), badge: val.slice(0, 5) });
+      } else if (itemTypeName === "Working Schedule") {
+        calendarWorkingScheduleKindsStore.addKind(activeTenantId, { label: newKindName.trim() });
       } else {
         calendarEventKindsStore.addKind(activeTenantId, { label: newKindName.trim() });
       }
@@ -282,6 +287,8 @@ export function TaxonomyDrawerForm({
     try {
       if (itemTypeName === "Staff Rank") {
         staffCategoriesStore.updateCategory(activeTenantId, oldVal, editKindLabel.trim());
+      } else if (itemTypeName === "Working Schedule") {
+        calendarWorkingScheduleKindsStore.updateKind(activeTenantId, oldVal, { label: editKindLabel.trim() });
       } else {
         calendarEventKindsStore.updateKind(activeTenantId, oldVal, { label: editKindLabel.trim() });
       }
@@ -295,29 +302,27 @@ export function TaxonomyDrawerForm({
 
   const handlePromptDeleteKind = (k) => {
     const remaining = kindsList.filter((item) => item.value !== k.value);
-    if (remaining.length === 0) {
-      showToast("Cannot delete the last remaining type", "warning");
-      return;
-    }
     setEditingKindVal(null);
     setDeletingKindObj(k);
-    setKindReplacementVal(remaining[0].value);
+    setKindReplacementVal(remaining[0]?.value || "");
   };
 
   const handleConfirmDeleteKind = () => {
-    if (!deletingKindObj || !kindReplacementVal) return;
+    if (!deletingKindObj) return;
     try {
       if (itemTypeName === "Staff Rank") {
         staffCategoriesStore.deleteCategory(activeTenantId, deletingKindObj.value, kindReplacementVal);
+      } else if (itemTypeName === "Working Schedule") {
+        calendarWorkingScheduleKindsStore.deleteKind(activeTenantId, deletingKindObj.value, kindReplacementVal);
       } else {
         calendarEventKindsStore.deleteKind(activeTenantId, deletingKindObj.value, kindReplacementVal);
       }
       if (formData.type === deletingKindObj.value) {
-        setFormData((prev) => ({ ...prev, type: kindReplacementVal }));
+        setFormData((prev) => ({ ...prev, type: kindReplacementVal || "" }));
       }
       setDeletingKindObj(null);
       refreshKinds();
-      showToast(`Deleted "${deletingKindObj.label}". Migrated to replacement type.`, "info");
+      showToast(`Deleted "${deletingKindObj.label}".`, "info");
     } catch (err) {
       showToast("Failed to delete type", "error");
     }
@@ -379,11 +384,11 @@ export function TaxonomyDrawerForm({
           />
 
           {/* Optional Type Dropdown with Inline Manage Panel (Only when typeOptions is explicitly passed) */}
-          {hasTypes && kindsList && kindsList.length > 0 && (
+          {hasTypes && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider select-none">
-                  {typeLabel} <span className="theme-danger">*</span>
+                  {typeLabel}
                 </label>
                 {Boolean(onManageTypes) && (
                   <button
@@ -401,8 +406,12 @@ export function TaxonomyDrawerForm({
                 value={formData.type}
                 onChange={(val) => setFormData({ ...formData, type: val })}
                 options={kindsList}
-                placeholder={`Select ${typeLabel}...`}
-                searchable={true}
+                placeholder={
+                  kindsList.length === 0
+                    ? `No ${typeLabel.toLowerCase()}s added yet — click Manage ${typeLabel}s`
+                    : `Select ${typeLabel}...`
+                }
+                searchable={kindsList.length > 4}
               />
 
               {/* Inline Expandable Manager Panel Underneath Dropdown - Increased Height & Spacious Design */}
@@ -899,7 +908,7 @@ export default function CompactTaxonomyManager({
         </div>
       ),
     },
-    ...(typeOptions && typeOptions.length > 0
+    ...(Array.isArray(typeOptions)
       ? [
           {
             header: typeLabel,
@@ -907,7 +916,7 @@ export default function CompactTaxonomyManager({
             render: (item) => {
               const matched = typeOptions.find((t) => t.value === item.type);
               return (
-                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold theme-bg-sub border theme-border theme-text-primary">
+                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold theme-bg-sub border-0 theme-text-primary">
                   {matched ? matched.label : item.type || "—"}
                 </span>
               );

@@ -82,7 +82,7 @@ class GoogleOAuthExchangeView(APIView):
             id_token_input = serializer.validated_data.get('id_token') or serializer.validated_data.get('credential')
             access_token_input = serializer.validated_data.get('access_token')
             code_input = serializer.validated_data.get('code')
-            redirect_uri_input = serializer.validated_data.get('redirect_uri') or request.META.get('HTTP_ORIGIN') or getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')
+            redirect_uri_input = serializer.validated_data.get('redirect_uri') or request.META.get('HTTP_ORIGIN') or getattr(settings, 'FRONTEND_URL', 'http://localhost:5174')
 
             from core.services import verify_google_token_or_code, get_or_create_google_user
 
@@ -685,7 +685,7 @@ class ChangePasswordView(APIView):
         if user.email:
             try:
                 change_time = timezone.now().strftime("%B %d, %Y at %I:%M %p UTC")
-                frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')
+                frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:5174')
                 security_url = f"{frontend_url}/forgot-password"
                 user_display_name = user.name or f"{getattr(user, 'first_name', '')} {getattr(user, 'last_name', '')}".strip() or user.email
 

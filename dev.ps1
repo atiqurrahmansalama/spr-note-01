@@ -5,15 +5,16 @@ Write-Host "============================================================" -Foreg
 Write-Host ""
 
 $venvPython = Join-Path $PSScriptRoot "venv\Scripts\python.exe"
-$pythonCmd = if (Test-Path $venvPython) { "`"$venvPython`"" } else { "python" }
+$pythonCmd = if (Test-Path $venvPython) { "..\venv\Scripts\python.exe" } else { "python" }
+$pmCmd = if (Get-Command pnpm -ErrorAction SilentlyContinue) { "pnpm" } else { "npm" }
 
 Write-Host "[*] Starting Backend (Django on http://127.0.0.1:8000)..." -ForegroundColor Yellow
-Start-Process cmd -ArgumentList "/k cd /d `"$PSScriptRoot\backend`" && $pythonCmd manage.py runserver"
+Start-Process cmd -WorkingDirectory (Join-Path $PSScriptRoot "backend") -ArgumentList "/k $pythonCmd manage.py runserver"
 
 Write-Host "[*] Starting Frontend (Vite on http://localhost:5173)..." -ForegroundColor Yellow
-Start-Process cmd -ArgumentList "/k cd /d `"$PSScriptRoot\frontend`" && npm run dev"
+Start-Process cmd -WorkingDirectory (Join-Path $PSScriptRoot "apps\spr-note-web") -ArgumentList "/k $pmCmd run dev"
 
 Write-Host ""
 Write-Host "[OK] Both servers launched in separate windows!" -ForegroundColor Green
 Write-Host "[*] Backend:  http://127.0.0.1:8000" -ForegroundColor Cyan
-Write-Host "[*] Frontend: http://localhost:5173" -ForegroundColor Cyan
+Write-Host "[*] Frontend: http://localhost:5174" -ForegroundColor Cyan

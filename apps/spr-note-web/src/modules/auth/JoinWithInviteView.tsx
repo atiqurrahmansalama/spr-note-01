@@ -108,7 +108,7 @@ export default function JoinWithInviteView(): React.JSX.Element {
       <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl p-8 space-y-6 text-center">
         <div className="flex justify-center">
           <div className="w-16 h-16 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sm font-bold tracking-tight text-sky-400">
-            Suffah LMS
+            TaleemOS
           </div>
         </div>
 

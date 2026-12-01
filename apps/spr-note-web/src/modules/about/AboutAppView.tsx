@@ -100,10 +100,10 @@ export const AboutAppView: React.FC = () => {
 
         <div className="space-y-2 max-w-2xl mx-auto">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight theme-text-primary">
-            {t('hero.title', 'SPR Note Ecosystem')}
+            {t('hero.title', 'TaleemOS Ecosystem')}
           </h1>
           <p className="text-xs sm:text-sm font-semibold theme-accent">
-            {t('hero.subtitle', 'Next-Generation Comprehensive Academy Operating System')}
+            {t('hero.subtitle', 'TaleemOS ERP & LMS — One Platform. Complete Education')}
           </p>
           <p className="text-xs sm:text-[13px] theme-text-secondary leading-relaxed pt-1">
             {t(
@@ -244,7 +244,7 @@ export const AboutAppView: React.FC = () => {
               {t('environment.platform', 'Platform Runtime')}
             </span>
             <div className="text-xs font-bold theme-text-primary">
-              {t('environment.platformValue', 'SPR Note Web / Hybrid Native Shell')}
+              {t('environment.platformValue', 'TaleemOS Web / Hybrid Native Shell')}
             </div>
           </div>
 
@@ -271,7 +271,7 @@ export const AboutAppView: React.FC = () => {
       {/* 6. Footer Disclaimer & Copyright */}
       <div className="text-center space-y-1.5 pt-2 pb-6 text-xs theme-text-secondary">
         <p className="font-semibold theme-text-primary">
-          {t('footer.copyright', `© ${new Date().getFullYear()} SPR Note Ecosystem. All rights reserved.`, {
+          {t('footer.copyright', `© ${new Date().getFullYear()} TaleemOS Ecosystem. All rights reserved.`, {
             year: new Date().getFullYear(),
           })}
         </p>

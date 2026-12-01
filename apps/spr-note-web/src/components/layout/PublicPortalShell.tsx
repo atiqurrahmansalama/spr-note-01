@@ -36,7 +36,7 @@ export default function PublicPortalShell({
 }: PublicPortalShellProps): React.JSX.Element {
   const { t, isRTL } = useTranslation("auth");
   const containerWidthClass = MAX_WIDTH_CLASS_MAP[maxWidth] || "max-w-md";
-  const resolvedFooterBrand = footerBrandName || brandName || t("brandName", "Suffah Hifz LMS");
+  const resolvedFooterBrand = footerBrandName || brandName || t("brandName", "TaleemOS");
 
   return (
     <div

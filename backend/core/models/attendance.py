@@ -331,6 +331,16 @@ class AttendancePolicySetting(models.Model):
         ('PERIOD_WISE', 'Period-by-Period Roll Call'),
     )
 
+    DEFAULT_DATE_RANGE_CHOICES = (
+        ('full_month', 'Full Month'),
+        ('this_month', 'This Month'),
+        ('past_week', 'Last 7 Days'),
+        ('past_2weeks', 'Last 14 Days'),
+        ('today', 'Today'),
+        ('full_hijri_month', 'Full Hijri Month'),
+        ('past_month', 'Last 30 Days'),
+    )
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     institution = models.OneToOneField('core.AcademicInstitution',
         on_delete=models.CASCADE,
@@ -345,6 +355,12 @@ class AttendancePolicySetting(models.Model):
         max_length=20,
         choices=DEFAULT_MODE_CHOICES,
         default='DAILY_SINGLE'
+    )
+    default_date_range_view = models.CharField(
+        max_length=24,
+        choices=DEFAULT_DATE_RANGE_CHOICES,
+        default='full_month',
+        help_text="Default date range preset loaded across attendance registers"
     )
     default_late_cutoff_time = models.TimeField(null=True, blank=True)
     auto_excuse_holidays = models.BooleanField(

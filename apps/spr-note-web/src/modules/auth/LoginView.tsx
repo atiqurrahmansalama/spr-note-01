@@ -248,7 +248,7 @@ export default function LoginView(): React.JSX.Element {
               if (authErrorBanner) setAuthErrorBanner(null);
             }}
             onBlur={() => setTouched((prev) => ({ ...prev, usernameOrEmail: true }))}
-            placeholder={t("emailOrPhonePlaceholder", "name@suffahhifz.com or 01700000000")}
+            placeholder={t("emailOrPhonePlaceholder", "name@taleemos.com or 01700000000")}
             autoComplete="username"
             required
             disabled={loading}

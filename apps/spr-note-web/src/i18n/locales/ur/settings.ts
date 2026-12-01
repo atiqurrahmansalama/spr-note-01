@@ -7,7 +7,7 @@ export const settings = {
   directionRtl: 'دائیں سے بائیں (RTL)',
   switchLanguage: 'زبان تبدیل کریں',
   preview: 'فونٹ اور لے آؤٹ کا پیش نظارہ',
-  previewText: 'ایس پی آر نوٹ جدید تعلیمی نظم و نسق کو جدید آٹومیشن کے ذریعے آسان بناتا ہے۔',
+  previewText: 'TaleemOS ERP & LMS جدید تعلیمی نظم و نسق کو جدید آٹومیشن کے ذریعے آسان بناتا ہے۔',
   fontFamily: 'فعال فونٹ فیملی',
   scriptType: 'رسم الخط کی قسم',
 };

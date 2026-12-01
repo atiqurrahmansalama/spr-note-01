@@ -1,0 +1,27 @@
+export const ur = {
+  scheduleConfiguration: 'شیڈول سلاٹ',
+  unnamedSlot: 'بے نام سلاٹ',
+  activeRoutine: 'فعال',
+  archivedInactive: 'محفوظ شدہ',
+  scheduledTime: 'وقت',
+  dailySchedule: 'روزانہ کا معمول',
+  assignee: 'نگران',
+  effectiveFrom: 'مؤثر از',
+  validUntil: 'میعاد تا',
+  auditHistoryTitle: 'تبدیلیوں کی تاریخ',
+  eventSingular: 'اندراج',
+  eventPlural: 'اندراجات',
+  initialConfigTitle: 'کوئی تبدیلی ریکارڈ نہیں',
+  initialConfigDesc:
+    '{{date}} سے فعال ہے اور اس کے بعد کوئی تبدیلی نہیں ہوئی۔',
+  initialConfigDescNoDate:
+    'ابھی تک شیڈول میں کوئی ترمیم یا تبدیلی ریکارڈ نہیں کی گئی۔',
+  effectiveDateLabel: 'مؤثر تاریخ',
+  changedByLabel: 'از',
+  defaultLogDetail: 'شیڈول کی تفصیلات اپ ڈیٹ کی گئیں۔',
+  actionCreated: 'تخلیق',
+  actionUpdated: 'اپ ڈیٹ',
+  actionModified: 'ترمیم',
+  actionDeleted: 'حذف',
+  actionArchived: 'محفوظ',
+};

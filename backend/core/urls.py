@@ -280,7 +280,7 @@ from django.http import JsonResponse
 def root_health_check(request):
     return JsonResponse({
         "status": "healthy",
-        "service": "Suffah Hifz Management System API",
+        "service": "TaleemOS ERP & LMS API",
         "version": "1.0.0"
     })
 

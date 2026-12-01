@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo, memo, useCallback } from 'react';
+import React, { useRef, useEffect, useMemo, memo, useCallback, useState } from 'react';
 import {
   RefreshIcon,
   FilledCheckCircleIcon,
@@ -40,6 +40,7 @@ export interface AttendanceRowTotals {
   absent?: number;
   half_day?: number;
   on_leave?: number;
+  leave?: number;
   leave_count?: number;
   present_count?: number;
   late_count?: number;
@@ -98,6 +99,8 @@ export interface AttendanceTableProps {
   descriptorLabel?: string;
   descriptorIcon?: React.ComponentType<{ className?: string }>;
   showDescriptor?: boolean;
+  showDescriptorIcon?: boolean;
+  useSequentialRoll?: boolean;
   isEditing?: boolean;
   onToggleCell?: ((studentId: string | number, date: string, currentStatus?: string, slotId?: string | number) => void) | null;
   onAdminEditCell?: ((row: AttendanceRowItem, date: string, status?: string, slotId?: string | number) => void) | null;
@@ -146,13 +149,18 @@ const AttendanceCell = memo(function AttendanceCell({
 }: AttendanceCellProps) {
   const isHoliday = Boolean(dayHeader.is_holiday || dayHeader.is_disabled);
   const dailyMap = row.daily_statuses || row.records || {};
-  const statusObj = dailyMap[dayHeader.date as string] || dailyMap[dayHeader.day as number] || dailyMap[dateStr];
+  const targetDateKey = (dayHeader.date as string) || dateStr;
+  const statusObj = Object.prototype.hasOwnProperty.call(dailyMap, targetDateKey)
+    ? dailyMap[targetDateKey]
+    : Object.prototype.hasOwnProperty.call(dailyMap, dateStr)
+    ? dailyMap[dateStr]
+    : dailyMap[dayHeader.day as number];
   const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
 
   const hasEvent = Boolean(dayHeader.event_colors);
   const eventTitle = dayHeader.event_title || dayHeader.calendar_event?.title || dayHeader.holiday_title;
   const canEditCell = isEditing && !isHoliday;
-  const slotId = row.period_slot_id || row.checkpoint_id || 'main';
+  const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
 
   const handleClick = useCallback(() => {
     if (canEditCell && onToggleCell) {
@@ -181,7 +189,7 @@ const AttendanceCell = memo(function AttendanceCell({
     <td
       onClick={handleClick}
       onContextMenu={handleContextMenu}
-      className={`py-2 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-mono text-[10px] border-r border-b theme-border transition-colors ${
+      className={`py-2 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-mono text-[10px] border-r border-b theme-border ${
         hasEvent
           ? `${dayHeader.event_colors.bg} ${dayHeader.event_colors.text}`
           : isHoliday
@@ -189,11 +197,11 @@ const AttendanceCell = memo(function AttendanceCell({
           : ''
       } ${
         canEditCell
-          ? 'cursor-pointer select-none hover:brightness-95'
+          ? 'cursor-pointer select-none hover:bg-[var(--bg-sub)]/60'
           : isEditing && isHoliday
           ? 'cursor-not-allowed select-none'
           : onAdminEditCell
-          ? 'cursor-pointer select-none hover:brightness-95'
+          ? 'cursor-pointer select-none hover:bg-[var(--bg-sub)]/50'
           : 'cursor-default select-none'
       }`}
       title={titleText}
@@ -201,11 +209,11 @@ const AttendanceCell = memo(function AttendanceCell({
       {isHoliday ? (
         <span className={`text-[9px] opacity-30 font-bold select-none ${isEditing ? 'cursor-not-allowed' : 'cursor-default'}`}>--</span>
       ) : status === 'PRESENT' ? (
-        <FilledCheckCircleIcon className={`w-4 h-4 ${ATTENDANCE_STATUSES.PRESENT.circleClass} hover:scale-125 active:scale-95 transition-transform inline-block drop-shadow-xs`} />
+        <FilledCheckCircleIcon className={`w-4 h-4 ${ATTENDANCE_STATUSES.PRESENT.circleClass} inline-block`} />
       ) : status === 'ABSENT' ? (
-        <FilledXCircleIcon className={`w-4 h-4 ${ATTENDANCE_STATUSES.ABSENT.circleClass} hover:scale-125 active:scale-95 transition-transform inline-block drop-shadow-xs`} />
+        <FilledXCircleIcon className={`w-4 h-4 ${ATTENDANCE_STATUSES.ABSENT.circleClass} inline-block`} />
       ) : status === 'LATE' ? (
-        <span className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} text-[10px] hover:scale-125 active:scale-95 transition-transform font-bold`}>
+        <span className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} text-[10px] font-bold`}>
           L
         </span>
       ) : status === 'ON_LEAVE' || status === 'LEAVE' ? (
@@ -213,7 +221,7 @@ const AttendanceCell = memo(function AttendanceCell({
           LV
         </span>
       ) : canEditCell ? (
-        <span className="inline-block w-3.5 h-3.5 rounded-md border border-dashed theme-border hover:border-[var(--accent-main)] hover:theme-bg-accent-soft transition-all opacity-70 hover:opacity-100" title="Click to mark Attendance" />
+        <span className="inline-block w-3.5 h-3.5 rounded-md border border-dashed theme-border opacity-70" title="Click to mark Attendance" />
       ) : (
         <span className="opacity-35 font-mono text-xs select-none theme-text-secondary">—</span>
       )}
@@ -227,6 +235,8 @@ const AttendanceCell = memo(function AttendanceCell({
 interface AttendanceRowProps {
   row: AttendanceRowItem;
   idx: number;
+  entitySeq?: number;
+  useSequentialRoll?: boolean;
   daysHeader: DayHeaderItem[];
   selectedYear: number | null;
   selectedMonth: number | null;
@@ -241,6 +251,8 @@ interface AttendanceRowProps {
 const AttendanceRow = memo(function AttendanceRow({
   row,
   idx,
+  entitySeq,
+  useSequentialRoll = false,
   daysHeader,
   selectedYear,
   selectedMonth,
@@ -252,13 +264,15 @@ const AttendanceRow = memo(function AttendanceRow({
   handleRowClick,
 }: AttendanceRowProps) {
   const rowId = row.id || row.student_id || idx;
-  const rollVal = row.roll_number || row.employee_id || row.code || '—';
+  const rollVal = useSequentialRoll
+    ? (row.serial_number ?? entitySeq ?? idx + 1)
+    : (row.roll_number || row.employee_id || row.code || '—');
   const nameVal = row.name || row.student_name || row.user_name || 'Member';
   const subVal = row.group_name || row.class_name || row.designation || row.sub_title;
   const descMain = row.start_time
     ? `${row.start_time} - ${row.end_time || '--:--'}`
-    : row.schedule_time || row.department_name || row.assigned_class_name || row.checkpoint_name || '';
-  const descSub = row.checkpoint_time || row.period_name || row.name_display || row.role_title || '';
+    : row.schedule_time || row.checkpoint_name || row.department_name || row.assigned_class_name || '';
+  const descSub = row.checkpoint_time || row.time || row.period_name || row.name_display || row.role_title || '';
   const descExtra = row.teacher_name || (row.warden_name ? `Warden: ${row.warden_name}` : '');
 
   const totals = row.totals || {};
@@ -294,7 +308,7 @@ const AttendanceRow = memo(function AttendanceRow({
   return (
     <tr
       key={row.row_key || `${rowId}_${row.period_slot_id || row.checkpoint_id || idx}`}
-      className={`hover:theme-bg-elevated/40 transition-colors h-11 sm:h-12 ${
+      className={`h-[46px] hover:bg-[var(--bg-elevated)]/30 ${
         idx % 2 === 1 ? 'theme-bg-sub/20' : ''
       }`}
     >
@@ -421,6 +435,10 @@ const AttendanceRow = memo(function AttendanceRow({
  * - Teacher Class Attendance (with assigned classes & subjects)
  * - Staff Daily Attendance (with departments & roles)
  */
+const VIRTUAL_ROW_HEIGHT = 46;
+const VIRTUAL_THRESHOLD = 36;
+const VIRTUAL_OVERSCAN_PX = 360;
+
 function AttendanceTable({
   matrixData = null,
   daysHeader: propDaysHeader = [],
@@ -430,6 +448,8 @@ function AttendanceTable({
   descriptorLabel = 'Time & Period',
   descriptorIcon: DescriptorIcon = TimerIcon,
   showDescriptor = true,
+  showDescriptorIcon = true,
+  useSequentialRoll = false,
   isEditing = false,
   onToggleCell = null,
   onAdminEditCell = null,
@@ -452,11 +472,40 @@ function AttendanceTable({
   onToggleFullscreen = null,
 }: AttendanceTableProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState<number>(0);
+  const [viewportHeight, setViewportHeight] = useState<number>(640);
 
-  // Enable Shift + Mouse Wheel Left-Right horizontal scroll
+  // Normalize Days Header & Rows
+  const daysHeader = useMemo(() => {
+    return propDaysHeader && propDaysHeader.length > 0 ? propDaysHeader : matrixData?.days_header || [];
+  }, [propDaysHeader, matrixData?.days_header]);
+
+  const rows = useMemo(() => {
+    return propRows && propRows.length > 0 ? propRows : matrixData?.students_matrix || [];
+  }, [propRows, matrixData?.students_matrix]);
+
+  const hasRows = rows.length > 0;
+
+  // Enable Shift + Mouse Wheel Left-Right scroll & rAF-throttled vertical virtualization state
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+
+    setViewportHeight(el.clientHeight || 640);
+    setScrollTop(el.scrollTop || 0);
+
+    let rafId = 0;
+    const handleScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        setScrollTop(el.scrollTop);
+      });
+    };
+
+    const handleResize = () => {
+      setViewportHeight(el.clientHeight || 640);
+    };
 
     const handleWheel = (e: WheelEvent) => {
       if (e.shiftKey && e.deltaY !== 0) {
@@ -465,21 +514,78 @@ function AttendanceTable({
       }
     };
 
+    el.addEventListener('scroll', handleScroll, { passive: true });
     el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
-  }, []);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', handleScroll);
+      el.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isFullscreen, isLoading, hasRows]);
 
-  // Normalize Days Header
-  const daysHeader = useMemo(() => {
-    return propDaysHeader && propDaysHeader.length > 0 ? propDaysHeader : matrixData?.days_header || [];
-  }, [propDaysHeader, matrixData?.days_header]);
+  // Group contiguous rows into entity blocks so rowSpan virtualization never splits a student across boundaries
+  const entityBlocks = useMemo(() => {
+    const blocks: Array<{ startIdx: number; endIdx: number; entitySeq: number; topPx: number; bottomPx: number }> = [];
+    let idx = 0;
+    let seq = 1;
+    let offsetPx = 0;
 
-  // Normalize Rows
-  const rows = useMemo(() => {
-    return propRows && propRows.length > 0 ? propRows : matrixData?.students_matrix || [];
-  }, [propRows, matrixData?.students_matrix]);
+    while (idx < rows.length) {
+      const r = rows[idx];
+      const slotCount = Math.max(1, Number(r.period_count || r.checkpoint_count || 1));
+      const endIdx = Math.min(rows.length, idx + slotCount);
+      const heightPx = (endIdx - idx) * VIRTUAL_ROW_HEIGHT;
+      blocks.push({
+        startIdx: idx,
+        endIdx,
+        entitySeq: seq++,
+        topPx: offsetPx,
+        bottomPx: offsetPx + heightPx,
+      });
+      offsetPx += heightPx;
+      idx = endIdx;
+    }
+    return { blocks, totalHeightPx: offsetPx };
+  }, [rows]);
 
-  // Calculate Overall Aggregate Attendance Metrics across all visible rows
+  // Compute virtualized visible window when rows exceed threshold
+  const virtualSlice = useMemo(() => {
+    const isVirtualized = rows.length > VIRTUAL_THRESHOLD;
+    if (!isVirtualized || entityBlocks.blocks.length === 0) {
+      return {
+        isVirtualized: false,
+        topSpacerPx: 0,
+        bottomSpacerPx: 0,
+        visibleBlocks: entityBlocks.blocks,
+      };
+    }
+
+    const minY = Math.max(0, scrollTop - VIRTUAL_OVERSCAN_PX);
+    const maxY = scrollTop + viewportHeight + VIRTUAL_OVERSCAN_PX;
+
+    const visibleBlocks = entityBlocks.blocks.filter(
+      (blk) => blk.bottomPx >= minY && blk.topPx <= maxY
+    );
+
+    if (visibleBlocks.length === 0) {
+      const fallback = entityBlocks.blocks.slice(0, 12);
+      const lastBottom = fallback[fallback.length - 1]?.bottomPx || 0;
+      return {
+        isVirtualized: true,
+        topSpacerPx: 0,
+        bottomSpacerPx: Math.max(0, entityBlocks.totalHeightPx - lastBottom),
+        visibleBlocks: fallback,
+      };
+    }
+
+    const topSpacerPx = visibleBlocks[0].topPx;
+    const bottomSpacerPx = Math.max(0, entityBlocks.totalHeightPx - visibleBlocks[visibleBlocks.length - 1].bottomPx);
+    return { isVirtualized: true, topSpacerPx, bottomSpacerPx, visibleBlocks };
+  }, [rows.length, entityBlocks, scrollTop, viewportHeight]);
+
+  // Fast O(R) overall summary metrics (reuses pre-computed row.totals when available)
   const summaryMetrics = useMemo(() => {
     let totalPresent = 0;
     let totalLate = 0;
@@ -487,6 +593,13 @@ function AttendanceTable({
     let totalLeave = 0;
 
     rows.forEach((row: AttendanceRowItem) => {
+      if (row.totals && row.totals.present !== undefined) {
+        totalPresent += Number(row.totals.present || 0);
+        totalLate += Number(row.totals.late || 0);
+        totalAbsent += Number(row.totals.absent || 0);
+        totalLeave += Number(row.totals.leave ?? row.totals.on_leave ?? 0);
+        return;
+      }
       const daily = row.daily_statuses || row.records || {};
       Object.values(daily).forEach((status) => {
         const st = typeof status === 'object' ? status?.status : status;
@@ -509,6 +622,8 @@ function AttendanceTable({
       rate: overallRate,
     };
   }, [rows]);
+
+  const totalColSpan = 2 + (showDescriptor ? 1 : 0) + daysHeader.length + 5;
 
   const handleRowClick = onRowClick || onStudentClick;
   const countDisplay = totalCount !== undefined && totalCount > 0 ? totalCount : rows.length;
@@ -550,10 +665,10 @@ function AttendanceTable({
 
               {/* Dedicated Descriptor Header (Period, Checkpoint, Department) */}
               {showDescriptor && (
-                <th className="py-2.5 px-1.5 sm:px-2 w-[100px] min-w-[100px] max-w-[100px] sm:w-[130px] sm:min-w-[130px] sm:max-w-[130px] border-r border-b theme-border text-left text-xs">
-                  <div className="flex items-center gap-1">
-                    <DescriptorIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-                    <span className="truncate">{descriptorLabel}</span>
+                <th className="py-2 px-1.5 sm:px-2 w-[104px] min-w-[104px] max-w-[104px] sm:w-[132px] sm:min-w-[132px] sm:max-w-[132px] border-r border-b theme-border text-left text-xs">
+                  <div className="flex items-center gap-1.5">
+                    {showDescriptorIcon && <DescriptorIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
+                    <span className="leading-tight whitespace-normal break-words">{descriptorLabel}</span>
                   </div>
                 </th>
               )}
@@ -595,24 +710,41 @@ function AttendanceTable({
             </tr>
           </thead>
 
-          {/* Rows with Uniform Subtle Borders */}
+          {/* Virtualized Entity-Block Rows */}
           <tbody className="divide-y theme-border">
-            {rows.map((row, idx) => (
-              <AttendanceRow
-                key={row.row_key || `${row.id || row.student_id || idx}_${row.period_slot_id || row.checkpoint_id || idx}`}
-                row={row}
-                idx={idx}
-                daysHeader={daysHeader}
-                selectedYear={selectedYear}
-                selectedMonth={selectedMonth}
-                showDescriptor={showDescriptor}
-                isEditing={isEditing}
-                onToggleCell={onToggleCell}
-                onAdminEditCell={onAdminEditCell}
-                onInspectHistory={onInspectHistory}
-                handleRowClick={handleRowClick}
-              />
-            ))}
+            {virtualSlice.topSpacerPx > 0 && (
+              <tr aria-hidden="true">
+                <td colSpan={totalColSpan} style={{ height: `${virtualSlice.topSpacerPx}px`, padding: 0, border: 0 }} />
+              </tr>
+            )}
+            {virtualSlice.visibleBlocks.map((blk) =>
+              rows.slice(blk.startIdx, blk.endIdx).map((row, innerIdx) => {
+                const idx = blk.startIdx + innerIdx;
+                return (
+                  <AttendanceRow
+                    key={row.row_key || `${row.id || row.student_id || idx}_${row.period_slot_id || row.checkpoint_id || idx}`}
+                    row={row}
+                    idx={idx}
+                    entitySeq={blk.entitySeq}
+                    useSequentialRoll={useSequentialRoll}
+                    daysHeader={daysHeader}
+                    selectedYear={selectedYear}
+                    selectedMonth={selectedMonth}
+                    showDescriptor={showDescriptor}
+                    isEditing={isEditing}
+                    onToggleCell={onToggleCell}
+                    onAdminEditCell={onAdminEditCell}
+                    onInspectHistory={onInspectHistory}
+                    handleRowClick={handleRowClick}
+                  />
+                );
+              })
+            )}
+            {virtualSlice.bottomSpacerPx > 0 && (
+              <tr aria-hidden="true">
+                <td colSpan={totalColSpan} style={{ height: `${virtualSlice.bottomSpacerPx}px`, padding: 0, border: 0 }} />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -715,6 +847,8 @@ export interface AttendanceDateStepperProps {
   onStepBackward?: () => void;
   onStepForward?: () => void;
   onToday?: () => void;
+  currentLabel?: string;
+  currentTooltip?: string;
   isToday?: boolean;
   isAtMinBound?: boolean;
   isAtMaxBound?: boolean;
@@ -729,6 +863,8 @@ export function AttendanceDateStepper({
   onStepBackward,
   onStepForward,
   onToday,
+  currentLabel = 'Today',
+  currentTooltip = "Jump to Today's date",
   isToday = false,
   isAtMinBound = false,
   isAtMaxBound = false,
@@ -739,62 +875,66 @@ export function AttendanceDateStepper({
 }: AttendanceDateStepperProps) {
   const prevTitle = isAtMinBound ? minBoundTooltip : (stepLabels?.prev || 'Previous');
   const nextTitle = isAtMaxBound ? maxBoundTooltip : (stepLabels?.next || 'Next');
+  const resolvedCurrentLabel = currentLabel || 'Today';
+  const resolvedCurrentTooltip = currentTooltip || resolvedCurrentLabel;
 
   const paddingClass = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs';
   const iconClass = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
   return (
     <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 ${className}`}>
-      {/* Previous Step Button */}
+      {/* Previous Step Icon Button */}
       <button
         type="button"
         onClick={onStepBackward}
         disabled={isAtMinBound}
-        className={`flex items-center gap-1.5 rounded-xl border font-medium transition-all shadow-xs select-none ${paddingClass} ${
+        className={`inline-flex items-center justify-center rounded-xl border-0 font-medium transition-all shadow-xs select-none ${
+          size === 'sm' ? 'p-1.5' : 'p-2'
+        } ${
           isAtMinBound
-            ? 'opacity-40 cursor-not-allowed theme-bg-sub theme-border theme-text-secondary'
-            : 'theme-bg-sub hover:theme-bg-elevated border theme-border theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
+            ? 'opacity-40 cursor-not-allowed theme-bg-sub theme-text-secondary'
+            : 'theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
         }`}
         title={prevTitle}
         aria-label={prevTitle}
       >
-        <ChevronLeftIcon className={`${iconClass} shrink-0`} />
-        <span>{stepLabels?.prev || 'Prev'}</span>
+        <ChevronLeftIcon className={`${iconClass} shrink-0 rtl:rotate-180`} />
       </button>
 
-      {/* Reusable Today Quick Button */}
+      {/* Reusable Dynamic Period Jump Button */}
       {onToday && (
         <button
           type="button"
           onClick={onToday}
-          className={`flex items-center gap-1.5 rounded-xl border font-semibold transition-all shadow-xs select-none ${paddingClass} ${
+          className={`flex items-center gap-1.5 rounded-xl border-0 font-semibold transition-all shadow-xs select-none ${paddingClass} ${
             isToday
-              ? 'theme-bg-accent-soft theme-accent border-[var(--accent-main)]/40 cursor-default'
-              : 'theme-bg-sub hover:theme-bg-elevated border theme-border theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
+              ? 'theme-bg-accent-soft theme-accent cursor-default'
+              : 'theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
           }`}
-          title="Jump to Today's date"
-          aria-label="Go to Today"
+          title={resolvedCurrentTooltip}
+          aria-label={resolvedCurrentTooltip}
         >
           <CalendarIcon className={`${iconClass} shrink-0`} />
-          <span>Today</span>
+          <span>{resolvedCurrentLabel}</span>
         </button>
       )}
 
-      {/* Next Step Button */}
+      {/* Next Step Icon Button */}
       <button
         type="button"
         onClick={onStepForward}
         disabled={isAtMaxBound}
-        className={`flex items-center gap-1.5 rounded-xl border font-medium transition-all shadow-xs select-none ${paddingClass} ${
+        className={`inline-flex items-center justify-center rounded-xl border-0 font-medium transition-all shadow-xs select-none ${
+          size === 'sm' ? 'p-1.5' : 'p-2'
+        } ${
           isAtMaxBound
-            ? 'opacity-40 cursor-not-allowed theme-bg-sub theme-border theme-text-secondary'
-            : 'theme-bg-sub hover:theme-bg-elevated border theme-border theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
+            ? 'opacity-40 cursor-not-allowed theme-bg-sub theme-text-secondary'
+            : 'theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
         }`}
         title={nextTitle}
         aria-label={nextTitle}
       >
-        <span>{stepLabels?.next || 'Next'}</span>
-        <ChevronRightIcon className={`${iconClass} shrink-0`} />
+        <ChevronRightIcon className={`${iconClass} shrink-0 rtl:rotate-180`} />
       </button>
     </div>
   );

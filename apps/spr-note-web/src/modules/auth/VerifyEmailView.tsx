@@ -65,7 +65,7 @@ export default function VerifyEmailView(): React.JSX.Element {
         <div className="space-y-2">
           <div className="inline-flex items-center justify-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl px-3.5 py-1.5 shadow-sm">
             <span className="font-mono text-xs font-bold tracking-tight text-white">
-              Suffah Hifz LMS
+              TaleemOS
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
@@ -115,7 +115,7 @@ export default function VerifyEmailView(): React.JSX.Element {
                 required
                 value={resendEmail}
                 onChange={(e) => setResendEmail(e.target.value)}
-                placeholder="name@suffahhifz.com"
+                placeholder="name@taleemos.com"
                 className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-sky-500 transition-colors placeholder:text-zinc-600"
               />
               <button
