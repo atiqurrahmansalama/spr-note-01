@@ -2,7 +2,7 @@
  * Notification Ecosystem — Enterprise TypeScript Definitions
  * ==========================================================
  * Explicit type interfaces for Gateways, Templates, Trigger Rules,
- * In-App Notifications, Delivery Logs, Analytics, and Manual Broadcasts.
+ * In-App Notifications, Delivery Logs, Scheduled Jobs, Quick Dispatch, and Manual Broadcasts.
  */
 
 export type GatewayType = 'SMS' | 'WHATSAPP' | 'SMTP_EMAIL' | 'TELEGRAM' | 'PUSH_FCM';
@@ -53,16 +53,26 @@ export interface GatewayFormData {
 export type EventType =
   | 'STUDENT_ABSENT'
   | 'STUDENT_LATE'
+  | 'RESIDENTIAL_CHECKPOINT_ALERT'
   | 'GATE_BUNK_ALERT'
   | 'NEW_ADMISSION'
   | 'DAILY_REPORT_SAVED'
+  | 'FEE_INVOICE_DUE'
+  | 'FEE_PAYMENT_RECEIVED'
+  | 'EXAM_RESULT_PUBLISHED'
   | 'STAFF_LEAVE_ACTION'
   | 'GENERAL_BROADCAST'
+  | 'INSTITUTIONAL_ANNOUNCEMENT'
   | 'CUSTOM';
+
+export type NotificationType = 'INFO' | 'WARNING' | 'SUCCESS' | 'ALERT';
+export type TriggerChannel = 'IN_APP' | 'SMS' | 'WHATSAPP' | 'EMAIL' | 'TELEGRAM' | 'PUSH_FCM';
+export type TargetRecipientRole = 'GUARDIAN' | 'STUDENT' | 'TEACHER' | 'STAFF' | 'ADMIN';
 
 export interface AvailableTag {
   tag: string;
   label: string;
+  category?: string;
   description?: string;
 }
 
@@ -71,9 +81,15 @@ export interface NotificationTemplate {
   institution?: string;
   name: string;
   event_type: EventType;
+  event_type_display?: string;
+  scope_id?: string;
   subject?: string;
   body: string;
   available_tags?: string[];
+  default_channels?: TriggerChannel[];
+  channel_overrides?: Record<string, string>;
+  notification_type?: NotificationType;
+  is_quick_action?: boolean;
   is_system_default?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -82,17 +98,22 @@ export interface NotificationTemplate {
 export interface TemplateFormData {
   name: string;
   event_type: EventType;
+  scope_id: string;
   subject: string;
   body: string;
   available_tags: string[];
+  default_channels: TriggerChannel[];
+  channel_overrides: Record<string, string>;
+  notification_type: NotificationType;
+  is_quick_action: boolean;
 }
-
-export type TriggerChannel = 'IN_APP' | 'SMS' | 'WHATSAPP' | 'EMAIL' | 'TELEGRAM' | 'PUSH_FCM';
 
 export interface NotificationTriggerRule {
   id: string;
   institution?: string;
   event_type: EventType;
+  event_type_display?: string;
+  target_recipient_role?: TargetRecipientRole;
   channels: TriggerChannel[];
   is_enabled: boolean;
   template?: string | null;
@@ -100,8 +121,6 @@ export interface NotificationTriggerRule {
   created_at?: string;
   updated_at?: string;
 }
-
-export type NotificationType = 'INFO' | 'WARNING' | 'SUCCESS' | 'ALERT';
 
 export interface InAppNotification {
   id: string;
@@ -118,7 +137,6 @@ export interface InAppNotification {
 }
 
 export type DispatchChannel = 'IN_APP' | 'SMS' | 'WHATSAPP' | 'EMAIL' | 'TELEGRAM' | 'PUSH_FCM';
-
 export type DispatchStatus = 'QUEUED' | 'SENT' | 'DELIVERED' | 'FAILED' | 'SIMULATED';
 
 export interface NotificationDispatchLog {
@@ -161,14 +179,101 @@ export interface DeliveryLogAnalytics {
   };
 }
 
-export type BroadcastAudience = 'ALL' | 'STUDENTS' | 'CLASS' | 'TEACHERS' | 'STAFF';
+export type BroadcastAudience =
+  | 'ALL'
+  | 'STUDENTS'
+  | 'CLASS'
+  | 'SECTION'
+  | 'TEACHERS'
+  | 'STAFF'
+  | 'CUSTOM';
 
 export interface ManualBroadcastPayload {
   target_audience: BroadcastAudience;
+  department_id?: string;
   class_id?: string;
+  section_id?: string;
+  student_ids?: number[];
+  staff_ids?: number[];
+  template_id?: string | null;
+  scope_id?: string;
   channels: TriggerChannel[];
   title: string;
   message: string;
+  channel_overrides?: Record<string, string>;
+  extra_context?: Record<string, any>;
   notification_type?: NotificationType;
   action_url?: string;
+  scheduled_for?: string | null;
+}
+
+export interface TemplatePreviewPayload {
+  subject?: string;
+  body: string;
+  channel_overrides?: Record<string, string>;
+  scope_id?: string;
+  student_id?: number | null;
+  staff_id?: number | null;
+  sample_context?: Record<string, any>;
+}
+
+export interface TemplatePreviewResponse {
+  rendered_subject: string;
+  rendered_body: string;
+  channel_previews: Record<
+    string,
+    {
+      subject: string;
+      body: string;
+      html?: string;
+    }
+  >;
+  context_used: Record<string, any>;
+}
+
+export interface QuickNotificationSendPayload {
+  scope_id?: string;
+  event_type?: string;
+  template_id?: string | null;
+  channels: TriggerChannel[];
+  student_ids?: number[];
+  staff_ids?: number[];
+  custom_recipients?: Record<string, any>[];
+  subject?: string;
+  body?: string;
+  channel_overrides?: Record<string, string>;
+  extra_context?: Record<string, any>;
+  notification_type?: NotificationType;
+  action_url?: string;
+  scheduled_for?: string | null;
+  dry_run?: boolean;
+}
+
+export interface QuickNotificationPreviewItem {
+  index: number;
+  recipient_name: string;
+  recipient_identifier: string;
+  rendered_subject: string;
+  rendered_body: string;
+}
+
+export interface ScheduledNotificationJob {
+  id: string;
+  institution?: string;
+  template?: string | null;
+  template_name?: string;
+  scope_id?: string;
+  event_type: string;
+  target_audience: string;
+  channels: TriggerChannel[];
+  title: string;
+  message: string;
+  scheduled_for: string;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  status_display?: string;
+  total_recipients: number;
+  dispatched_count: number;
+  error_reason?: string;
+  executed_at?: string | null;
+  created_at?: string;
 }

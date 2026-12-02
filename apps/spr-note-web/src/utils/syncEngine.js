@@ -343,97 +343,98 @@ export const parseErrorReason = (errorData) => {
   return errorData.error_type || errorData.message || JSON.stringify(errorData);
 };
 
+// Per-report in-flight commit lock preventing duplicate concurrent POST/PATCH bursts
+const inFlightReportCommits = new Map();
+
 // 3. Commit a Specific Report to Cloud Immediately
 export const commitReportToCloud = async (reportId) => {
-  if (!navigator.onLine) {
-    return { success: false, isOffline: true, error: "Network offline" };
-  }
-  if (!authStore.getAccessToken() && !authStore.getRefreshToken()) {
-    return { success: false, isOffline: false, error: "Unauthenticated" };
+  const lockKey = String(reportId || "").trim().toLowerCase();
+  if (lockKey && inFlightReportCommits.has(lockKey)) {
+    return await inFlightReportCommits.get(lockKey);
   }
 
-  const reports = getLocalReports();
-  const targetIdStr = String(reportId).trim().toLowerCase();
-  const reportIndex = reports.findIndex((r) => {
-    return (
-      (r.id && String(r.id).toLowerCase() === targetIdStr) ||
-      (r.server_id && String(r.server_id).toLowerCase() === targetIdStr) ||
-      (r.report_unique_id && String(r.report_unique_id).toLowerCase() === targetIdStr)
-    );
-  });
-  if (reportIndex === -1) {
-    return { success: false, error: "Report not found" };
-  }
-
-  const item = reports[reportIndex];
-  if (item.sync_status === "SYNCED" && item.server_id && !item.is_local_edited) {
-    return { success: true, data: item };
-  }
-
-  try {
-    const targetServerId = item.server_id || (typeof item.id === "number" ? item.id : null);
-    let apiResult;
-    if (targetServerId) {
-      apiResult = await updateReport(targetServerId, item);
-    } else {
-      apiResult = await createReport(item);
+  const commitPromise = (async () => {
+    if (!navigator.onLine) {
+      return { success: false, isOffline: true, error: "Network offline" };
+    }
+    if (!authStore.getAccessToken() && !authStore.getRefreshToken()) {
+      return { success: false, isOffline: false, error: "Unauthenticated" };
     }
 
-    if (apiResult.success && apiResult.data) {
-      const serverReport = apiResult.data;
-      reports[reportIndex] = {
-        ...reports[reportIndex],
-        ...serverReport,
-        id: serverReport.id || reports[reportIndex].id,
-        server_id: serverReport.id,
-        report_unique_id: serverReport.report_unique_id || reports[reportIndex].report_unique_id,
-        sync_status: "SYNCED",
-        sync_error: null,
-        last_sync_error_at: null,
-        is_local_edited: false,
-        grace_expires_at: null,
-      };
-
-      const pendingQueue = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "[]");
-      const updatedQueue = pendingQueue.filter(
-        (id) => String(id).toLowerCase() !== targetIdStr && String(id).toLowerCase() !== String(serverReport.id).toLowerCase()
+    const reports = getLocalReports();
+    const targetIdStr = String(reportId).trim().toLowerCase();
+    const reportIndex = reports.findIndex((r) => {
+      return (
+        (r.id && String(r.id).toLowerCase() === targetIdStr) ||
+        (r.server_id && String(r.server_id).toLowerCase() === targetIdStr) ||
+        (r.report_unique_id && String(r.report_unique_id).toLowerCase() === targetIdStr)
       );
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reports));
-      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(updatedQueue));
-
-      try {
-        const tenantId = localStorage.getItem("spr_active_tenant_id") || "default";
-        localStorage.setItem(`spr_reports_local_${tenantId}_v1`, JSON.stringify(reports));
-      } catch {}
-
-      import("../offline").then(({ dailyProgressRepository }) => {
-        dailyProgressRepository.bulkHydrate([reports[reportIndex]]).catch(() => {});
-      }).catch(() => {});
-
-      window.dispatchEvent(new CustomEvent("spr_report_saved", { detail: { source: "database", data: serverReport } }));
-      return { success: true, data: serverReport };
+    });
+    if (reportIndex === -1) {
+      return { success: false, error: "Report not found" };
     }
 
-    const reason = parseErrorReason(apiResult.errors || apiResult.error || apiResult.data);
-    reports[reportIndex] = {
-      ...reports[reportIndex],
-      sync_status: "FAILED",
-      sync_error: reason,
-      last_sync_error_at: Date.now(),
-    };
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reports));
+    const item = reports[reportIndex];
+    if (item.sync_status === "SYNCED" && item.server_id && !item.is_local_edited) {
+      return { success: true, data: item };
+    }
+
+    const uniqLockKey = item.report_unique_id
+      ? String(item.report_unique_id).trim().toLowerCase()
+      : "";
+    if (uniqLockKey && uniqLockKey !== lockKey && inFlightReportCommits.has(uniqLockKey)) {
+      return await inFlightReportCommits.get(uniqLockKey);
+    }
+
     try {
-      const tenantId = localStorage.getItem("spr_active_tenant_id") || "default";
-      localStorage.setItem(`spr_reports_local_${tenantId}_v1`, JSON.stringify(reports));
-    } catch {}
-    return { success: false, status: apiResult.status, error: reason, errors: apiResult.errors };
-  } catch (err) {
-    console.warn("[SyncEngine] commitReportToCloud failed:", err);
-    if (reports[reportIndex]) {
+      const targetServerId = item.server_id || (typeof item.id === "number" ? item.id : null);
+      let apiResult;
+      if (targetServerId) {
+        apiResult = await updateReport(targetServerId, item);
+      } else {
+        apiResult = await createReport(item);
+      }
+
+      if (apiResult.success && apiResult.data) {
+        const serverReport = apiResult.data;
+        reports[reportIndex] = {
+          ...reports[reportIndex],
+          ...serverReport,
+          id: serverReport.id || reports[reportIndex].id,
+          server_id: serverReport.id,
+          report_unique_id: serverReport.report_unique_id || reports[reportIndex].report_unique_id,
+          sync_status: "SYNCED",
+          sync_error: null,
+          last_sync_error_at: null,
+          is_local_edited: false,
+          grace_expires_at: null,
+        };
+
+        const pendingQueue = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "[]");
+        const updatedQueue = pendingQueue.filter(
+          (id) => String(id).toLowerCase() !== targetIdStr && String(id).toLowerCase() !== String(serverReport.id).toLowerCase()
+        );
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reports));
+        localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(updatedQueue));
+
+        try {
+          const tenantId = localStorage.getItem("spr_active_tenant_id") || "default";
+          localStorage.setItem(`spr_reports_local_${tenantId}_v1`, JSON.stringify(reports));
+        } catch {}
+
+        import("../offline").then(({ dailyProgressRepository }) => {
+          dailyProgressRepository.bulkHydrate([reports[reportIndex]]).catch(() => {});
+        }).catch(() => {});
+
+        window.dispatchEvent(new CustomEvent("spr_report_saved", { detail: { source: "database", data: serverReport } }));
+        return { success: true, data: serverReport };
+      }
+
+      const reason = parseErrorReason(apiResult.errors || apiResult.error || apiResult.data);
       reports[reportIndex] = {
         ...reports[reportIndex],
         sync_status: "FAILED",
-        sync_error: err.message,
+        sync_error: reason,
         last_sync_error_at: Date.now(),
       };
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reports));
@@ -441,32 +442,62 @@ export const commitReportToCloud = async (reportId) => {
         const tenantId = localStorage.getItem("spr_active_tenant_id") || "default";
         localStorage.setItem(`spr_reports_local_${tenantId}_v1`, JSON.stringify(reports));
       } catch {}
+      return { success: false, status: apiResult.status, error: reason, errors: apiResult.errors };
+    } catch (err) {
+      console.warn("[SyncEngine] commitReportToCloud failed:", err);
+      if (reports[reportIndex]) {
+        reports[reportIndex] = {
+          ...reports[reportIndex],
+          sync_status: "FAILED",
+          sync_error: err.message,
+          last_sync_error_at: Date.now(),
+        };
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reports));
+        try {
+          const tenantId = localStorage.getItem("spr_active_tenant_id") || "default";
+          localStorage.setItem(`spr_reports_local_${tenantId}_v1`, JSON.stringify(reports));
+        } catch {}
+      }
+      return { success: false, error: err.message };
     }
-    return { success: false, error: err.message };
+  })();
+
+  const registeredKeys = [];
+  if (lockKey) {
+    inFlightReportCommits.set(lockKey, commitPromise);
+    registeredKeys.push(lockKey);
+  }
+  try {
+    return await commitPromise;
+  } finally {
+    registeredKeys.forEach((k) => inFlightReportCommits.delete(k));
   }
 };
 
 let isSyncInProgress = false;
+let inFlightSyncPromise = null;
 
 // 4. Trigger Delta Cloud Sync with DRF Backend API
 export const triggerCloudSync = async (options = {}) => {
   const force = Boolean(options?.force);
 
-  if (isSyncInProgress && !force) {
-    console.log("[SyncEngine] Sync already in progress. Skipping redundant concurrent run.");
-    return { success: false, inProgress: true, errors: [] };
+  // Coalesce concurrent sync passes (even when forced) so duplicate POSTs are never launched in parallel
+  if (isSyncInProgress && inFlightSyncPromise) {
+    console.log("[SyncEngine] Sync already in progress. Joining active sync pass.");
+    return await inFlightSyncPromise;
   }
   isSyncInProgress = true;
 
-  try {
-    if (!navigator.onLine) {
-      console.warn("[SyncEngine] Network offline. Sync postponed.");
-      return {
-        success: false,
-        isOffline: true,
-        errors: [{ id: "err-offline", student_name: "Network Connection", reason: "You are currently offline. Check your internet connection." }],
-      };
-    }
+  inFlightSyncPromise = (async () => {
+    try {
+      if (!navigator.onLine) {
+        console.warn("[SyncEngine] Network offline. Sync postponed.");
+        return {
+          success: false,
+          isOffline: true,
+          errors: [{ id: "err-offline", student_name: "Network Connection", reason: "You are currently offline. Check your internet connection." }],
+        };
+      }
     if (!authStore.getAccessToken() && !authStore.getRefreshToken()) {
       return {
         success: false,
@@ -577,6 +608,15 @@ export const triggerCloudSync = async (options = {}) => {
           reports.splice(pruneIdx, 1);
         }
         updatedIds = updatedIds.filter((id) => id !== item.id && id !== item.report_unique_id);
+        continue;
+      }
+
+      const itemLockId = item.id ? String(item.id).trim().toLowerCase() : "";
+      const itemLockUniq = item.report_unique_id ? String(item.report_unique_id).trim().toLowerCase() : "";
+      if (
+        (itemLockId && inFlightReportCommits.has(itemLockId)) ||
+        (itemLockUniq && inFlightReportCommits.has(itemLockUniq))
+      ) {
         continue;
       }
 
@@ -732,13 +772,18 @@ export const triggerCloudSync = async (options = {}) => {
       remainingCount: updatedIds.length,
       errors: syncErrors,
     };
-  } finally {
-    isSyncInProgress = false;
-  }
+    } finally {
+      isSyncInProgress = false;
+      inFlightSyncPromise = null;
+    }
+  })();
+
+  return await inFlightSyncPromise;
 };
 
 // 5. Periodic check for grace period expiry and background sync
 export const checkGracePeriodReports = async () => {
+  if (isSyncInProgress) return;
   if (!navigator.onLine) return;
   if (!authStore.getAccessToken() && !authStore.getRefreshToken()) return;
   const reports = getLocalReports();

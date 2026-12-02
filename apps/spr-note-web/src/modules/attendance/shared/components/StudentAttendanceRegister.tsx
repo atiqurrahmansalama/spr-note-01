@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
 import {
   RefreshIcon,
   PrintIcon,
@@ -8,7 +8,14 @@ import {
   ClockIcon,
   TimelineIcon,
   CloudIcon,
+  BellIcon,
 } from '@/components/ui/Icons';
+
+const QuickNotificationModal = lazy(() =>
+  import('@/modules/app-management/notifications').then((m) => ({
+    default: m.QuickNotificationModal,
+  }))
+);
 import PageHeader from '@/components/ui/PageHeader';
 import { PageContainer } from '@/components/layout';
 import ActionMenu from '@/components/ui/ActionMenu';
@@ -255,6 +262,7 @@ export default function StudentAttendanceRegister({
     () => savedFilters.teacherId || 'ALL'
   );
   const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [showQuickNotifyModal, setShowQuickNotifyModal] = useState<boolean>(false);
 
   const [internalSlots, setInternalSlots] = useState<AttendanceSlotItem[]>([]);
   const activeSlots = externalSlots !== undefined ? externalSlots : internalSlots;
@@ -722,6 +730,11 @@ export default function StudentAttendanceRegister({
         onClick: () => window.print(),
       },
       {
+        label: t('quickNotifyGuardians', 'Quick Notify Guardians'),
+        icon: BellIcon,
+        onClick: () => setShowQuickNotifyModal(true),
+      },
+      {
         label: t('refreshData', 'Refresh Data'),
         icon: RefreshIcon,
         onClick: () => {
@@ -964,6 +977,25 @@ export default function StudentAttendanceRegister({
           />
         )}
       </div>
+
+      {showQuickNotifyModal && (
+        <Suspense fallback={null}>
+          <QuickNotificationModal
+            isOpen={showQuickNotifyModal}
+            onClose={() => setShowQuickNotifyModal(false)}
+            scopeId={mode === 'residential' ? 'residential_checkpoint' : 'student_absent'}
+            eventType={mode === 'residential' ? 'RESIDENTIAL_CHECKPOINT_ALERT' : 'STUDENT_ABSENT'}
+            studentIds={Array.from(
+              new Set(
+                (Array.isArray(rows) ? rows : [])
+                  .map((r: any) => Number(r.student_id || r.id))
+                  .filter(Boolean)
+              )
+            )}
+            actionUrl="/studies/attendance"
+          />
+        </Suspense>
+      )}
     </PageContainer>
   );
 }

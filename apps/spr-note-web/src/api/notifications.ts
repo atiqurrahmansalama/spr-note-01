@@ -7,6 +7,11 @@ import type {
   DeliveryLogAnalytics,
   ManualBroadcastPayload,
   InAppNotification,
+  TemplatePreviewPayload,
+  TemplatePreviewResponse,
+  QuickNotificationSendPayload,
+  QuickNotificationPreviewItem,
+  ScheduledNotificationJob,
 } from '@/types/notifications';
 
 /**
@@ -362,7 +367,13 @@ export const retryDeliveryLog = async (id: string): Promise<{ status: string; me
 
 export const sendManualBroadcast = async (
   payload: ManualBroadcastPayload
-): Promise<{ status: string; message: string; dispatched_count: number; channels: string[] }> => {
+): Promise<{
+  status: string;
+  message: string;
+  dispatched_count: number;
+  channels: string[];
+  scheduled_job?: ScheduledNotificationJob;
+}> => {
   const response = await fetchWithAuth('/api/v1/notifications/broadcast/send/', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -370,6 +381,91 @@ export const sendManualBroadcast = async (
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
     throw new Error(extractErrorMessage(errData, `Failed to send broadcast (Status: ${response.status})`));
+  }
+  return await response.json();
+};
+
+// ==========================================
+// 7. DOCLAB-PARITY PREVIEW, QUICK DISPATCH & SCHEDULER
+// ==========================================
+
+export const getNotificationKeyCatalog = async (): Promise<
+  Array<{ key: string; label: string; category: string }>
+> => {
+  try {
+    const response = await fetchWithAuth('/api/v1/notifications/templates/keys/');
+    if (response.ok) {
+      const data = await response.json();
+      return Array.isArray(data.keys) ? data.keys : [];
+    }
+  } catch (err) {
+    console.warn('[notifications.ts] Key catalog fetch warning:', err);
+  }
+  return [];
+};
+
+export const previewNotificationTemplate = async (
+  payload: TemplatePreviewPayload
+): Promise<TemplatePreviewResponse> => {
+  const response = await fetchWithAuth('/api/v1/notifications/templates/preview/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(extractErrorMessage(errData, `Failed to render preview (Status: ${response.status})`));
+  }
+  return await response.json();
+};
+
+export const sendQuickNotification = async (
+  payload: QuickNotificationSendPayload
+): Promise<{
+  status: string;
+  message?: string;
+  dispatched_count?: number;
+  total_recipients?: number;
+  previews?: QuickNotificationPreviewItem[];
+  job?: ScheduledNotificationJob;
+}> => {
+  const response = await fetchWithAuth('/api/v1/notifications/quick-send/send/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(extractErrorMessage(errData, `Quick notification failed (Status: ${response.status})`));
+  }
+  return await response.json();
+};
+
+export const getScheduledNotificationJobs = async (): Promise<ScheduledNotificationJob[]> => {
+  const response = await fetchWithAuth('/api/v1/notifications/scheduled/');
+  if (!response.ok) {
+    throw new Error(`Failed to fetch scheduled jobs (Status: ${response.status})`);
+  }
+  const data = await response.json();
+  return Array.isArray(data) ? data : data.results || [];
+};
+
+export const cancelScheduledNotificationJob = async (id: string): Promise<ScheduledNotificationJob> => {
+  const response = await fetchWithAuth(`/api/v1/notifications/scheduled/${id}/cancel/`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(extractErrorMessage(errData, `Failed to cancel job (Status: ${response.status})`));
+  }
+  return await response.json();
+};
+
+export const executeScheduledNotificationJobNow = async (id: string): Promise<ScheduledNotificationJob> => {
+  const response = await fetchWithAuth(`/api/v1/notifications/scheduled/${id}/execute-now/`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(extractErrorMessage(errData, `Failed to execute job (Status: ${response.status})`));
   }
   return await response.json();
 };

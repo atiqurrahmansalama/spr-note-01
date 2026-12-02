@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '@/components/ui/PageHeader';
 import TabSwitcher from '@/components/ui/TabSwitcher';
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { useNotificationsAdminTranslation } from './locales';
 import {
   GatewaysTab,
   GatewayConfigDrawer,
@@ -35,6 +36,7 @@ import {
   DeliveryLogsTab,
   LogDetailDrawer,
 } from './logs';
+import { QuickNotificationModal } from './quick-send';
 import {
   getGateways,
   deleteGateway,
@@ -52,14 +54,6 @@ import type {
   DeliveryLogFilterParams,
 } from '@/types/notifications';
 
-const TABS = [
-  { id: 'gateways', label: 'Gateways & API Credentials', icon: SignalIcon },
-  { id: 'triggers', label: 'Automated Trigger Rules', icon: SparklesIcon },
-  { id: 'templates', label: 'Message Template Studio', icon: TemplateIcon },
-  { id: 'broadcast', label: 'Manual Broadcast Desk', icon: SendIcon },
-  { id: 'logs', label: 'Delivery Logs & Analytics', icon: MessageSquareIcon },
-];
-
 interface DeletingItem {
   id: string;
   name: string;
@@ -69,13 +63,25 @@ interface DeletingItem {
 /**
  * NotificationManagementView — Master Console Orchestrator
  * ========================================================
- * High-performance enterprise hub for multi-channel messaging,
- * automated trigger rules, template studio, broadcast desk, and delivery audit logs.
+ * High-performance enterprise hub for multi-channel messaging, DocLab smart templates,
+ * automated trigger rules, broadcast desk, quick notifications, and delivery audit logs.
  */
 export default function NotificationManagementView() {
   const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
+  const { t } = useNotificationsAdminTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabs = useMemo(
+    () => [
+      { id: 'gateways', label: t('hub.tabs.gateways', 'Gateways'), icon: SignalIcon },
+      { id: 'triggers', label: t('hub.tabs.triggers', 'Trigger Rules'), icon: SparklesIcon },
+      { id: 'templates', label: t('hub.tabs.templates', 'Template Studio'), icon: TemplateIcon },
+      { id: 'broadcast', label: t('hub.tabs.broadcast', 'Manual Broadcast'), icon: SendIcon },
+      { id: 'logs', label: t('hub.tabs.logs', 'Delivery Logs'), icon: MessageSquareIcon },
+    ],
+    [t]
+  );
 
   const activeTab = searchParams.get('tab') || 'gateways';
 
@@ -108,6 +114,7 @@ export default function NotificationManagementView() {
   // Modals
   const [pingingGateway, setPingingGateway] = useState<NotificationGateway | null>(null);
   const [deletingItem, setDeletingItem] = useState<DeletingItem | null>(null);
+  const [quickTestTemplate, setQuickTestTemplate] = useState<NotificationTemplate | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   const loadData = useCallback(async () => {
@@ -128,11 +135,11 @@ export default function NotificationManagementView() {
         setLogAnalytics(analytics);
       }
     } catch {
-      showToast('Failed to load notification records', 'error');
+      showToast(t('hub.toasts.loadFailed', 'Failed to load notification records'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [activeTab, logFilters, showToast]);
+  }, [activeTab, logFilters, showToast, t]);
 
   useEffect(() => {
     loadData();
@@ -166,8 +173,13 @@ export default function NotificationManagementView() {
     const found = gwId ? gateways.find((g) => String(g.id) === String(gwId)) : null;
 
     return {
-      title: mode === 'add' ? 'Configure Gateway Provider' : `Edit: ${found?.provider_name.replace(/_/g, ' ') || 'Gateway'}`,
-      category: 'Notification Ecosystem',
+      title:
+        mode === 'add'
+          ? t('hub.drawers.addGateway', 'Configure Gateway Provider')
+          : `${t('hub.drawers.editGateway', 'Edit Gateway')}: ${
+              found?.provider_name.replace(/_/g, ' ') || ''
+            }`,
+      category: t('hub.drawers.category', 'Notification Ecosystem'),
       size: 'md',
       content: (
         <GatewayConfigDrawer
@@ -186,12 +198,15 @@ export default function NotificationManagementView() {
   useDrawerRegistration('template_editor', (params: URLSearchParams) => {
     const mode = params.get('mode') || 'add';
     const tplId = params.get('id');
-    const found = tplId ? templates.find((t) => String(t.id) === String(tplId)) : null;
+    const found = tplId ? templates.find((tItem) => String(tItem.id) === String(tplId)) : null;
 
     return {
-      title: mode === 'add' ? 'Create Message Template' : `Edit: ${found?.name || 'Template'}`,
-      category: 'Notification Ecosystem',
-      size: 'md',
+      title:
+        mode === 'add'
+          ? t('hub.drawers.createTemplate', 'Create Smart Message Template')
+          : `${t('hub.drawers.editTemplate', 'Edit Template')}: ${found?.name || ''}`,
+      category: t('hub.drawers.category', 'Notification Ecosystem'),
+      size: 'lg',
       content: (
         <TemplateEditorDrawer
           key={`tpl_editor_${mode}_${tplId || 'new'}`}
@@ -211,8 +226,8 @@ export default function NotificationManagementView() {
     const found = logId ? logs.find((l) => String(l.id) === String(logId)) : null;
 
     return {
-      title: `Dispatch Audit: ${found?.channel || ''} Log`,
-      category: 'Notification Ecosystem',
+      title: `${t('hub.drawers.logDetail', 'Dispatch Audit Log')}: ${found?.channel || ''}`,
+      category: t('hub.drawers.category', 'Notification Ecosystem'),
       size: 'md',
       content: (
         <LogDetailDrawer
@@ -221,11 +236,11 @@ export default function NotificationManagementView() {
           onRetry={async (logItem) => {
             try {
               const res = await retryDeliveryLog(logItem.id);
-              showToast(res.message || 'Retry dispatched', 'success');
+              showToast(res.message || t('hub.toasts.retrySuccess', 'Retry dispatched'), 'success');
               closeDrawer();
               loadData();
             } catch (err: any) {
-              showToast(err.message || 'Retry failed', 'error');
+              showToast(err.message || t('hub.toasts.retryFailed', 'Retry failed'), 'error');
             }
           }}
           onClose={closeDrawer}
@@ -241,15 +256,21 @@ export default function NotificationManagementView() {
     try {
       if (deletingItem.type === 'GATEWAY') {
         await deleteGateway(deletingItem.id);
-        showToast(`Gateway ${deletingItem.name} removed`, 'success');
+        showToast(
+          t('hub.toasts.gatewayRemoved', 'Gateway {{name}} removed', { name: deletingItem.name }),
+          'success'
+        );
       } else if (deletingItem.type === 'TEMPLATE') {
         await deleteTemplate(deletingItem.id);
-        showToast(`Template ${deletingItem.name} removed`, 'success');
+        showToast(
+          t('hub.toasts.templateRemoved', 'Template {{name}} removed', { name: deletingItem.name }),
+          'success'
+        );
       }
       setDeletingItem(null);
       loadData();
     } catch {
-      showToast('Failed to delete record', 'error');
+      showToast(t('hub.toasts.deleteFailed', 'Failed to delete record'), 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -261,15 +282,18 @@ export default function NotificationManagementView() {
       <div className="print:hidden">
         <PageHeader
           icon={RadioTowerIcon}
-          title="Notification Ecosystem & Control Hub"
-          subtitle="Enterprise master console for multi-channel messaging gateways (SMS, WhatsApp, SMTP), automated trigger rules, template studio, and delivery audit logs."
+          title={t('hub.title', 'Notification Ecosystem & Control Hub')}
+          subtitle={t(
+            'hub.subtitle',
+            'Enterprise console for multi-channel gateways, DocLab-powered smart templates, automated trigger rules, broadcasts, and delivery audit logs.'
+          )}
         />
       </div>
 
       {/* ─── 2. Top Tab Switcher with Quick Action ──────────────────────────── */}
       <div className="print:hidden">
         <TabSwitcher
-          tabs={TABS}
+          tabs={tabs}
           activeTab={activeTab}
           onChange={setActiveTab}
           rightContent={
@@ -281,7 +305,7 @@ export default function NotificationManagementView() {
                 icon={PlusIcon}
                 onClick={() => handleOpenGatewayDrawer(null)}
               >
-                <span className="hidden sm:inline">Add Gateway</span>
+                <span className="hidden sm:inline">{t('hub.actions.addGateway', 'Add Gateway')}</span>
               </CustomButton>
             ) : activeTab === 'templates' ? (
               <CustomButton
@@ -291,7 +315,9 @@ export default function NotificationManagementView() {
                 icon={PlusIcon}
                 onClick={() => handleOpenTemplateDrawer(null)}
               >
-                <span className="hidden sm:inline">Create Template</span>
+                <span className="hidden sm:inline">
+                  {t('hub.actions.createTemplate', 'Create Template')}
+                </span>
               </CustomButton>
             ) : null
           }
@@ -316,15 +342,14 @@ export default function NotificationManagementView() {
         />
       )}
 
-      {activeTab === 'triggers' && (
-        <TriggerRulesTab />
-      )}
+      {activeTab === 'triggers' && <TriggerRulesTab />}
 
       {activeTab === 'templates' && (
         <TemplateStudioTab
           templates={templates}
           loading={loading}
           onOpenTemplateDrawer={handleOpenTemplateDrawer}
+          onQuickTestTemplate={(tpl) => setQuickTestTemplate(tpl)}
           onDeleteTemplate={(tpl) =>
             setDeletingItem({
               id: tpl.id,
@@ -336,9 +361,7 @@ export default function NotificationManagementView() {
         />
       )}
 
-      {activeTab === 'broadcast' && (
-        <ManualBroadcastTab />
-      )}
+      {activeTab === 'broadcast' && <ManualBroadcastTab />}
 
       {activeTab === 'logs' && (
         <DeliveryLogsTab
@@ -352,14 +375,24 @@ export default function NotificationManagementView() {
           onRetryLog={async (logItem) => {
             try {
               const res = await retryDeliveryLog(logItem.id);
-              showToast(res.message || 'Retry dispatched', 'success');
+              showToast(res.message || t('hub.toasts.retrySuccess', 'Retry dispatched'), 'success');
               loadData();
             } catch (err: any) {
-              showToast(err.message || 'Retry failed', 'error');
+              showToast(err.message || t('hub.toasts.retryFailed', 'Retry failed'), 'error');
             }
           }}
         />
       )}
+
+      {/* ─── Quick Test Modal from Template Studio ─────────────────────────── */}
+      <QuickNotificationModal
+        isOpen={Boolean(quickTestTemplate)}
+        onClose={() => setQuickTestTemplate(null)}
+        scopeId={quickTestTemplate?.scope_id || 'general_broadcast'}
+        eventType={quickTestTemplate?.event_type}
+        defaultTemplateId={quickTestTemplate?.id || null}
+        defaultChannels={quickTestTemplate?.default_channels}
+      />
 
       {/* ─── Gateway Ping Test Modal ───────────────────────────────────────── */}
       {pingingGateway && (
@@ -377,8 +410,14 @@ export default function NotificationManagementView() {
         onClose={() => !isDeleting && setDeletingItem(null)}
         onConfirm={handleConfirmDelete}
         onDirectDelete={handleConfirmDelete}
-        title={`Remove ${deletingItem?.type === 'GATEWAY' ? 'Gateway Provider' : 'Message Template'}`}
-        subtitle={`You are about to remove "${deletingItem?.name}".`}
+        title={
+          deletingItem?.type === 'GATEWAY'
+            ? t('hub.deleteModal.gatewayTitle', 'Remove Gateway Provider')
+            : t('hub.deleteModal.templateTitle', 'Remove Message Template')
+        }
+        subtitle={t('hub.deleteModal.subtitle', 'You are about to remove "{{name}}".', {
+          name: deletingItem?.name || '',
+        })}
         entityName={deletingItem?.name || ''}
         itemName={deletingItem?.name || ''}
         entityType={deletingItem?.type === 'GATEWAY' ? 'Notification Gateway' : 'Message Template'}
@@ -389,8 +428,11 @@ export default function NotificationManagementView() {
         requireAck={false}
         requireNameMatch={false}
         isDeleting={isDeleting}
-        confirmButtonText="Confirm Removal"
-        warningMessage="Removing this record may affect automated event notifications dispatched through this configuration."
+        confirmButtonText={t('hub.deleteModal.confirm', 'Confirm Removal')}
+        warningMessage={t(
+          'hub.deleteModal.warning',
+          'Removing this record may affect automated or quick notifications dispatched through this configuration.'
+        )}
       />
     </PageContainer>
   );

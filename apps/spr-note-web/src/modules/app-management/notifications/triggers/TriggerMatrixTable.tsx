@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import CustomSelect from '@/components/ui/CustomSelect';
+import CustomCheckbox from '@/components/ui/CustomCheckbox';
+import { useNotificationsAdminTranslation } from '../locales';
 import type {
   NotificationTriggerRule,
   NotificationTemplate,
+  TargetRecipientRole,
   TriggerChannel,
-  EventType,
 } from '@/types/notifications';
 
 export interface TriggerMatrixTableProps {
@@ -22,13 +24,19 @@ const CHANNELS: { id: TriggerChannel; label: string }[] = [
 ];
 
 const EVENT_DESCRIPTIONS: Record<string, string> = {
-  STUDENT_ABSENT: 'Fired when a student is recorded absent in daily attendance.',
-  STUDENT_LATE: 'Fired when a student arrives late past grace period.',
-  GATE_BUNK_ALERT: 'Fired upon discrepancy at campus gate entrance/exit.',
-  NEW_ADMISSION: 'Fired when a new student admission voucher is confirmed.',
-  DAILY_REPORT_SAVED: 'Fired when daily recitation / hifz progress report is logged.',
-  STAFF_LEAVE_ACTION: 'Fired when staff leave desk approves or rejects an application.',
-  INSTITUTIONAL_ANNOUNCEMENT: 'Fired on general campus broadcast.',
+  STUDENT_ABSENT: 'Fired when a student is marked absent during class or residential attendance.',
+  STUDENT_LATE: 'Fired when a student arrives past the configured grace threshold.',
+  RESIDENTIAL_CHECKPOINT_ALERT:
+    'Fired on prayer, dormitory, or residential checkpoint absence or discrepancy.',
+  GATE_BUNK_ALERT: 'Fired upon campus gate biometric discrepancy or unapproved exit.',
+  NEW_ADMISSION: 'Fired when a new student admission record is confirmed.',
+  DAILY_REPORT_SAVED: 'Fired when daily Quran / Hifz recitation progress is logged.',
+  FEE_INVOICE_DUE: 'Fired when a tuition or hostel fee invoice approaches or passes due date.',
+  FEE_PAYMENT_RECEIVED: 'Fired when a student fee payment voucher is settled.',
+  EXAM_RESULT_PUBLISHED: 'Fired when examination tabulation results are published to portal.',
+  STAFF_LEAVE_ACTION: 'Fired when staff leave management approves or rejects a leave request.',
+  GENERAL_BROADCAST: 'Fired on targeted manual campus announcements.',
+  INSTITUTIONAL_ANNOUNCEMENT: 'Fired on institutional-wide official notices.',
 };
 
 export default function TriggerMatrixTable({
@@ -36,72 +44,129 @@ export default function TriggerMatrixTable({
   templates,
   onChangeMatrix,
 }: TriggerMatrixTableProps) {
+  const { t } = useNotificationsAdminTranslation();
+
+  const roleOptions = useMemo(
+    () => [
+      { value: 'GUARDIAN', label: t('triggers.roles.GUARDIAN', 'Guardian / Parent') },
+      { value: 'STUDENT', label: t('triggers.roles.STUDENT', 'Student') },
+      { value: 'TEACHER', label: t('triggers.roles.TEACHER', 'Class Teacher') },
+      { value: 'STAFF', label: t('triggers.roles.STAFF', 'Assigned Staff') },
+      { value: 'ADMIN', label: t('triggers.roles.ADMIN', 'Campus Admin') },
+    ],
+    [t]
+  );
+
   const handleToggleChannel = (ruleIndex: number, channel: TriggerChannel) => {
     const updated = [...matrix];
-    const rule = updated[ruleIndex];
-    const currentChannels = Array.isArray(rule.channels) ? rule.channels : [];
+    const currentChannels = Array.isArray(updated[ruleIndex].channels)
+      ? updated[ruleIndex].channels
+      : [];
     const exists = currentChannels.includes(channel);
 
-    rule.channels = exists
-      ? currentChannels.filter((c) => c !== channel)
-      : [...currentChannels, channel];
-
+    updated[ruleIndex] = {
+      ...updated[ruleIndex],
+      channels: exists
+        ? currentChannels.filter((c) => c !== channel)
+        : [...currentChannels, channel],
+    };
     onChangeMatrix(updated);
   };
 
   const handleToggleEnabled = (ruleIndex: number) => {
     const updated = [...matrix];
-    updated[ruleIndex].is_enabled = !updated[ruleIndex].is_enabled;
+    updated[ruleIndex] = {
+      ...updated[ruleIndex],
+      is_enabled: !updated[ruleIndex].is_enabled,
+    };
+    onChangeMatrix(updated);
+  };
+
+  const handleRoleChange = (ruleIndex: number, role: string) => {
+    const updated = [...matrix];
+    updated[ruleIndex] = {
+      ...updated[ruleIndex],
+      target_recipient_role: role as TargetRecipientRole,
+    };
     onChangeMatrix(updated);
   };
 
   const handleTemplateChange = (ruleIndex: number, templateId: string) => {
     const updated = [...matrix];
-    updated[ruleIndex].template = templateId || null;
+    updated[ruleIndex] = {
+      ...updated[ruleIndex],
+      template: templateId || null,
+    };
     onChangeMatrix(updated);
   };
 
   return (
-    <div className="rounded-2xl border theme-border theme-bg-surface overflow-hidden shadow-xs">
+    <div className="rounded-3xl border-0 theme-bg-surface overflow-hidden shadow-xs">
       <div className="overflow-x-auto custom-scrollbar">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full text-start border-collapse">
           <thead>
-            <tr className="border-b theme-border theme-bg-sub/70 text-xs font-bold theme-text-primary">
-              <th className="py-3.5 px-4">Event Type & Description</th>
-              <th className="py-3.5 px-4 text-center">Status</th>
+            <tr className="theme-bg-app text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
+              <th className="py-3.5 px-4">{t('triggers.colEvent', 'Event Trigger & Target Scope')}</th>
+              <th className="py-3.5 px-4 min-w-[165px]">
+                {t('triggers.colRecipient', 'Target Recipient')}
+              </th>
+              <th className="py-3.5 px-4 text-center">{t('triggers.colStatus', 'Status')}</th>
               {CHANNELS.map((ch) => (
-                <th key={ch.id} className="py-3.5 px-4 text-center whitespace-nowrap">
+                <th key={ch.id} className="py-3.5 px-3 text-center whitespace-nowrap">
                   {ch.label}
                 </th>
               ))}
-              <th className="py-3.5 px-4 min-w-[200px]">Assigned Template</th>
+              <th className="py-3.5 px-4 min-w-[220px]">
+                {t('triggers.colTemplate', 'Assigned Message Template')}
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y theme-border text-xs">
+          <tbody className="text-xs">
             {matrix.map((rule, idx) => {
               const ruleTemplates = templates.filter(
-                (t) => t.event_type === rule.event_type || t.event_type === 'CUSTOM'
+                (tpl) =>
+                  tpl.event_type === rule.event_type ||
+                  tpl.event_type === 'CUSTOM' ||
+                  tpl.event_type === 'GENERAL_BROADCAST'
               );
               const templateOptions = [
-                { value: '', label: 'System Default Template' },
-                ...ruleTemplates.map((t) => ({ value: t.id, label: t.name })),
+                {
+                  value: '',
+                  label: t('triggers.systemDefaultOption', 'System Built-in Default'),
+                },
+                ...ruleTemplates.map((tpl) => ({ value: tpl.id, label: tpl.name })),
               ];
 
               return (
                 <tr
                   key={rule.event_type}
-                  className={`hover:theme-bg-sub/30 transition-colors ${
-                    !rule.is_enabled ? 'opacity-50' : ''
-                  }`}
+                  className={`transition-colors ${
+                    idx % 2 === 1 ? 'theme-bg-app/45' : 'theme-bg-surface'
+                  } hover:theme-bg-app/80 ${!rule.is_enabled ? 'opacity-55' : ''}`}
                 >
                   {/* Event Info */}
                   <td className="py-3.5 px-4">
                     <div className="font-bold theme-text-primary">
-                      {rule.event_type.replace(/_/g, ' ')}
+                      {t(
+                        `triggers.events.${rule.event_type}`,
+                        rule.event_type_display || rule.event_type.replace(/_/g, ' ')
+                      )}
                     </div>
-                    <p className="text-[11px] theme-text-secondary leading-tight mt-0.5">
-                      {EVENT_DESCRIPTIONS[rule.event_type] || 'Automated trigger workflow event.'}
+                    <p className="text-[11px] theme-text-secondary leading-snug mt-0.5 max-w-xs">
+                      {EVENT_DESCRIPTIONS[rule.event_type] ||
+                        'Automated institutional workflow event.'}
                     </p>
+                  </td>
+
+                  {/* Target Recipient Role */}
+                  <td className="py-3.5 px-4">
+                    <CustomSelect
+                      options={roleOptions}
+                      value={rule.target_recipient_role || 'GUARDIAN'}
+                      onChange={(val: string) => handleRoleChange(idx, val)}
+                      disabled={!rule.is_enabled}
+                      size="sm"
+                    />
                   </td>
 
                   {/* Active Switch */}
@@ -113,22 +178,24 @@ export default function TriggerMatrixTable({
                         onChange={() => handleToggleEnabled(idx)}
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:theme-bg-accent" />
+                      <div className="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:theme-bg-accent" />
                     </label>
                   </td>
 
                   {/* Channel Checkboxes */}
                   {CHANNELS.map((ch) => {
-                    const isChecked = Array.isArray(rule.channels) && rule.channels.includes(ch.id);
+                    const isChecked =
+                      Array.isArray(rule.channels) && rule.channels.includes(ch.id);
                     return (
-                      <td key={ch.id} className="py-3.5 px-4 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          disabled={!rule.is_enabled}
-                          onChange={() => handleToggleChannel(idx, ch.id)}
-                          className="w-4 h-4 rounded border theme-border theme-text-primary cursor-pointer disabled:cursor-not-allowed"
-                        />
+                      <td key={ch.id} className="py-3.5 px-3 text-center">
+                        <div className="inline-flex justify-center">
+                          <CustomCheckbox
+                            checked={isChecked}
+                            disabled={!rule.is_enabled}
+                            onChange={() => handleToggleChannel(idx, ch.id)}
+                            size="sm"
+                          />
+                        </div>
                       </td>
                     );
                   })}

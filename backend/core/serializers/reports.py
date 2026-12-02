@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, date, timedelta
 from decimal import Decimal
 from django.utils import timezone
-from django.db import transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Max, Q, Count, Avg, Sum
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
@@ -700,9 +700,16 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
         error_details_data = validated_data.pop('error_details', [])
 
         initial = self.initial_data or {}
-        client_uid = initial.get('report_unique_id') or validated_data.get('report_unique_id')
+        raw_client_uid = initial.get('report_unique_id') or validated_data.get('report_unique_id')
+        client_uid = str(raw_client_uid).strip() if raw_client_uid else ""
         if client_uid:
-            existing = StudentDailyReport.objects.filter(report_unique_id=client_uid).first()
+            # Serialize concurrent sync retries/double-submits per report_unique_id on PostgreSQL
+            # so a second request waits cleanly for the first transaction's commit instead of hitting 23505.
+            if connection.vendor == 'postgresql':
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [client_uid.upper()])
+
+            existing = StudentDailyReport.objects.filter(report_unique_id__iexact=client_uid).first()
             if existing:
                 validated_data['portions'] = portions_data
                 validated_data['error_details'] = error_details_data
@@ -711,7 +718,7 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
                     status_obj = getattr(existing, 'status_info', None)
                     initial['is_edited'] = status_obj.is_edited if status_obj else False
                 return self.update(existing, validated_data)
-            validated_data['report_unique_id'] = str(client_uid).strip()
+            validated_data['report_unique_id'] = client_uid
 
         mistakes_input = initial.get('mistake_details') or initial.get('mistakes') or []
         stucks_input   = initial.get('stuck_details')   or initial.get('stucks')   or []
@@ -747,7 +754,17 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
         if student_obj and not validated_data.get('student_name'):
             validated_data['student_name'] = student_obj.name_en or student_obj.name or 'Student'
 
-        report = StudentDailyReport.objects.create(**validated_data)
+        try:
+            with transaction.atomic():
+                report = StudentDailyReport.objects.create(**validated_data)
+        except IntegrityError:
+            if client_uid:
+                existing = StudentDailyReport.objects.filter(report_unique_id__iexact=client_uid).first()
+                if existing:
+                    validated_data['portions'] = portions_data
+                    validated_data['error_details'] = error_details_data
+                    return self.update(existing, validated_data)
+            raise
         ReportStatus.objects.get_or_create(report=report)
 
         if portions_data:

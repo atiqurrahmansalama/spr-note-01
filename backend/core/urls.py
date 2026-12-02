@@ -155,6 +155,8 @@ from .views import (
     NotificationTriggerRuleViewSet,
     NotificationDispatchLogViewSet,
     ManualBroadcastViewSet,
+    QuickNotificationViewSet,
+    ScheduledNotificationJobViewSet,
     VectorPDFExportAPIView,
     AuditLogViewSet,
     FinanceDashboardKpiView,
@@ -247,6 +249,8 @@ router.register(r'notifications/templates', NotificationTemplateViewSet, basenam
 router.register(r'notifications/triggers', NotificationTriggerRuleViewSet, basename='notifications-triggers')
 router.register(r'notifications/logs', NotificationDispatchLogViewSet, basename='notifications-logs')
 router.register(r'notifications/broadcast', ManualBroadcastViewSet, basename='notifications-broadcast')
+router.register(r'notifications/quick-send', QuickNotificationViewSet, basename='notifications-quick-send')
+router.register(r'notifications/scheduled', ScheduledNotificationJobViewSet, basename='notifications-scheduled')
 
 # Enterprise Academic Learning, Daily Lessons & Multi-Period Reporting Routers
 router.register(r'academic/goals', AcademicGoalViewSet, basename='academic-goals')

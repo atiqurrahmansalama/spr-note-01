@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFeatureControl } from "../../../context/FeatureControlContext";
 import { useRightSidebar, useDrawerRegistration } from "../../../context/RightSidebarContext";
@@ -14,7 +14,14 @@ import {
   SearchIcon,
   RefreshIcon,
   ShieldIcon,
+  BellIcon,
 } from "../../../components/ui/Icons";
+
+const QuickNotificationModal = lazy(() =>
+  import("../../app-management/notifications").then((m) => ({
+    default: m.QuickNotificationModal,
+  }))
+);
 import DataTable from "../../../components/ui/DataTable";
 import DataCardGrid from "../../../components/ui/DataCardGrid";
 import CustomSelect from "../../../components/ui/CustomSelect";
@@ -52,6 +59,7 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
 
   // Selection & UI state
   const [selectedIds, setSelectedIds] = useState<(string | number)[]>([]);
+  const [showQuickNotifyModal, setShowQuickNotifyModal] = useState<boolean>(false);
   const [displayMode, setDisplayMode] = useState<"table" | "grid">(() => {
     try {
       return (localStorage.getItem("spr_students_display_mode") as "table" | "grid") || "table";
@@ -726,6 +734,14 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
                   },
                 ]
               : []),
+            {
+              id: "quick-notify",
+              label: `Quick Notify (${selectedIds.length})`,
+              shortLabel: "Notify",
+              icon: BellIcon,
+              variant: "accent" as const,
+              onClick: () => setShowQuickNotifyModal(true),
+            },
           ]}
         />
       )}
@@ -808,6 +824,19 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
         onStatusInputChange={setBulkStatusInput}
         onSubmit={onExecuteBulkAction}
       />
+
+      {showQuickNotifyModal && (
+        <Suspense fallback={null}>
+          <QuickNotificationModal
+            isOpen={showQuickNotifyModal}
+            onClose={() => setShowQuickNotifyModal(false)}
+            scopeId="general_broadcast"
+            eventType="GENERAL_BROADCAST"
+            studentIds={selectedIds.map((id) => Number(id)).filter(Boolean)}
+            actionUrl="/students"
+          />
+        </Suspense>
+      )}
     </PageContainer>
   );
 }

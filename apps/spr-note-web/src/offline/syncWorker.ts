@@ -94,6 +94,16 @@ export async function processUniversalOutbox(
     const now = Date.now();
 
     for (const mutation of pendingMutations) {
+      // Auto-prune legacy daily_progress outbox mutations already owned by syncEngine.js
+      if (
+        mutation.module === "daily_progress" &&
+        mutation.endpoint &&
+        (mutation.endpoint === "/reports/" || mutation.endpoint.startsWith("/reports/"))
+      ) {
+        await markMutationSynced(mutation.id);
+        continue;
+      }
+
       // Exponential Backoff Check:
       // If mutation has failed repeatedly and this run is not forced, delay retry
       if (!force && mutation.status === "FAILED" && mutation.lastAttemptAt) {

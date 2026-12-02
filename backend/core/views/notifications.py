@@ -65,6 +65,13 @@ from core.notifications import (
     seed_default_templates,
     get_student_guardian_info,
 )
+from core.notifications_engine import (
+    render_template_text,
+    build_branded_email_html,
+    build_erp_notification_context,
+    build_sample_context_for_scope,
+    NOTIFICATION_KEY_CATALOG,
+)
 from core.middleware import detect_device_type, detect_device_info, get_client_ip
 from core.authentication import FlexibleJWTAuthentication
 from core.cache_utils import get_or_set_cached_data, invalidate_tenant_cache
@@ -195,6 +202,56 @@ class NotificationTemplateViewSet(viewsets.ModelViewSet):
             "templates": NotificationTemplateSerializer(self.get_queryset(), many=True).data
         }, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=['get'], url_path='keys')
+    def keys(self, request):
+        return Response({"keys": NOTIFICATION_KEY_CATALOG}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'], url_path='preview')
+    def preview(self, request):
+        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        inst = AcademicInstitution.objects.filter(id=tenant_id).first() if tenant_id else None
+
+        serializer = TemplatePreviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        context = build_sample_context_for_scope(
+            inst,
+            scope_id=data.get('scope_id', ''),
+            student_id=data.get('student_id'),
+            staff_id=data.get('staff_id'),
+        )
+        if isinstance(data.get('sample_context'), dict):
+            context.update(data['sample_context'])
+
+        raw_subject = data.get('subject', '')
+        raw_body = data.get('body', '')
+        overrides = data.get('channel_overrides') or {}
+
+        rendered_subject = render_template_text(raw_subject, context)
+        rendered_body = render_template_text(raw_body, context)
+
+        channel_previews = {}
+        for ch in ['IN_APP', 'SMS', 'WHATSAPP', 'EMAIL', 'TELEGRAM']:
+            ov = overrides.get(ch) or overrides.get(ch.lower())
+            ch_text = render_template_text(str(ov), context) if (ov and str(ov).strip()) else rendered_body
+            preview_obj = {"subject": rendered_subject, "body": ch_text}
+            if ch == 'EMAIL':
+                preview_obj["html"] = build_branded_email_html(
+                    institution=inst,
+                    subject=rendered_subject,
+                    body_text=ch_text,
+                    action_url=context.get("action_url", ""),
+                )
+            channel_previews[ch] = preview_obj
+
+        return Response({
+            "rendered_subject": rendered_subject,
+            "rendered_body": rendered_body,
+            "channel_previews": channel_previews,
+            "context_used": context,
+        }, status=status.HTTP_200_OK)
+
 
 class NotificationTriggerRuleViewSet(viewsets.ModelViewSet):
     serializer_class = NotificationTriggerRuleSerializer
@@ -256,6 +313,7 @@ class NotificationTriggerRuleViewSet(viewsets.ModelViewSet):
                 channels = item.get('channels', ['IN_APP'])
                 is_enabled = item.get('is_enabled', True)
                 template_id = item.get('template')
+                target_role = item.get('target_recipient_role')
 
                 rule, _ = NotificationTriggerRule.objects.get_or_create(
                     institution=inst,
@@ -263,8 +321,12 @@ class NotificationTriggerRuleViewSet(viewsets.ModelViewSet):
                 )
                 rule.channels = channels
                 rule.is_enabled = is_enabled
+                if target_role:
+                    rule.target_recipient_role = target_role
                 if template_id:
                     rule.template_id = template_id
+                elif 'template' in item and not template_id:
+                    rule.template = None
                 rule.save()
                 updated_rules.append(rule)
 
@@ -364,6 +426,264 @@ class NotificationDispatchLogViewSet(viewsets.ReadOnlyModelViewSet):
         }, status=status.HTTP_200_OK)
 
 
+def _resolve_broadcast_recipients(inst, audience, department_id=None, class_id=None, section_id=None, student_ids=None, staff_ids=None, extra_context=None, fallback_user=None):
+    recipients = []
+    extra = extra_context or {}
+
+    if student_ids:
+        stu_qs = Student.objects.filter(institution=inst, id__in=student_ids, is_deleted=False).select_related(
+            'student_class', 'student_class__department', 'section', 'detail', 'guardian_detail'
+        )
+        for stu in stu_qs:
+            _, g_phone, g_user = get_student_guardian_info(stu)
+            ctx = build_erp_notification_context(institution=inst, student=stu, extra_context=extra)
+            recipients.append({"user": g_user, "phone": g_phone, "context": ctx})
+    elif audience in ['ALL', 'STUDENTS', 'CLASS', 'SECTION']:
+        student_qs = Student.objects.filter(institution=inst, is_deleted=False).select_related(
+            'student_class', 'student_class__department', 'section', 'detail', 'guardian_detail'
+        )
+        if department_id and str(department_id) not in ('', 'ALL'):
+            student_qs = student_qs.filter(student_class__department_id=department_id)
+        if class_id and str(class_id) not in ('', 'ALL'):
+            student_qs = student_qs.filter(student_class_id=class_id)
+        if section_id and str(section_id) not in ('', 'ALL'):
+            student_qs = student_qs.filter(section_id=section_id)
+
+        for stu in student_qs[:500]:
+            _, g_phone, g_user = get_student_guardian_info(stu)
+            ctx = build_erp_notification_context(institution=inst, student=stu, extra_context=extra)
+            recipients.append({"user": g_user, "phone": g_phone, "context": ctx})
+
+    if staff_ids:
+        staff_qs = StaffProfile.objects.filter(institution=inst, id__in=staff_ids, is_active=True).select_related('user')
+        for stf in staff_qs:
+            u = stf.user
+            ctx = build_erp_notification_context(institution=inst, staff=stf, extra_context=extra)
+            recipients.append({
+                "user": u,
+                "phone": u.phone_number if u else stf.emergency_contact,
+                "context": ctx,
+            })
+    elif audience in ['ALL', 'TEACHERS', 'STAFF']:
+        staff_qs = StaffProfile.objects.filter(institution=inst, is_active=True).select_related('user')
+        if audience == 'TEACHERS':
+            staff_qs = staff_qs.filter(staff_type='TEACHING')
+        elif audience == 'STAFF':
+            staff_qs = staff_qs.filter(staff_type='SUPPORT')
+
+        for stf in staff_qs[:500]:
+            u = stf.user
+            ctx = build_erp_notification_context(institution=inst, staff=stf, extra_context=extra)
+            recipients.append({
+                "user": u,
+                "phone": u.phone_number if u else stf.emergency_contact,
+                "context": ctx,
+            })
+
+    if (audience == 'ALL' or not recipients) and fallback_user and getattr(fallback_user, 'is_authenticated', False):
+        if not any(r.get('user') and r['user'].id == fallback_user.id for r in recipients):
+            recipients.append({
+                "user": fallback_user,
+                "phone": getattr(fallback_user, 'phone_number', None),
+                "context": build_erp_notification_context(
+                    institution=inst,
+                    extra_context={"staff_name": fallback_user.get_full_name() or fallback_user.email or "Admin", **extra},
+                ),
+            })
+    return recipients
+
+
+class QuickNotificationViewSet(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+
+    @action(detail=False, methods=['post'], url_path='send')
+    def send(self, request):
+        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        if not tenant_id:
+            return Response({"error": "Institutional context is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        inst = AcademicInstitution.objects.filter(id=tenant_id).first()
+        if not inst:
+            return Response({"error": "Institution not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = QuickNotificationSendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        tpl = None
+        if data.get('template_id'):
+            tpl = NotificationTemplate.objects.filter(institution=inst, id=data['template_id']).first()
+        elif data.get('scope_id'):
+            tpl = NotificationTemplate.objects.filter(institution=inst, scope_id=data['scope_id']).first()
+
+        raw_subject = data.get('subject') or (tpl.subject if tpl else f"Notice from {inst.name}")
+        raw_body = data.get('body') or (tpl.body if tpl else "")
+        if not raw_body.strip():
+            return Response({"error": "Message body or valid template is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        overrides = data.get('channel_overrides') or (tpl.channel_overrides if tpl else {})
+        extra_ctx = {
+            "sender_name": request.user.get_full_name() or getattr(request.user, 'name', '') or request.user.email or "Admin",
+            **(data.get('extra_context') or {}),
+        }
+
+        recipients = _resolve_broadcast_recipients(
+            inst,
+            audience='CUSTOM',
+            student_ids=data.get('student_ids') or [],
+            staff_ids=data.get('staff_ids') or [],
+            extra_context=extra_ctx,
+            fallback_user=None,
+        )
+        for cr in data.get('custom_recipients') or []:
+            ctx = build_erp_notification_context(institution=inst, extra_context={**extra_ctx, **cr})
+            recipients.append({
+                "user": None,
+                "phone": cr.get("phone") or cr.get("guardian_phone") or cr.get("recipient_identifier"),
+                "context": ctx,
+            })
+
+        # Handle Dry-Run Live Previews for QuickNotificationModal
+        if data.get('dry_run'):
+            previews = []
+            for idx, r in enumerate(recipients[:25]):
+                ctx = r["context"]
+                previews.append({
+                    "index": idx,
+                    "recipient_name": ctx.get("student_name") or ctx.get("staff_name") or ctx.get("guardian_name") or "Recipient",
+                    "recipient_identifier": r.get("phone") or ctx.get("guardian_email") or "--",
+                    "rendered_subject": render_template_text(raw_subject, ctx),
+                    "rendered_body": render_template_text(raw_body, ctx),
+                })
+            return Response({
+                "status": "preview",
+                "total_recipients": len(recipients),
+                "previews": previews,
+            }, status=status.HTTP_200_OK)
+
+        # Scheduled future dispatch support
+        sched_for = data.get('scheduled_for')
+        if sched_for and sched_for > timezone.now():
+            job = ScheduledNotificationJob.objects.create(
+                institution=inst,
+                created_by=request.user,
+                template=tpl,
+                scope_id=data.get('scope_id', ''),
+                event_type=data.get('event_type') or (tpl.event_type if tpl else 'GENERAL_BROADCAST'),
+                target_audience='CUSTOM',
+                audience_filters={
+                    "student_ids": data.get('student_ids') or [],
+                    "staff_ids": data.get('staff_ids') or [],
+                    "extra_context": extra_ctx,
+                    "channel_overrides": overrides,
+                },
+                channels=data['channels'],
+                title=raw_subject,
+                message=raw_body,
+                action_url=data.get('action_url', ''),
+                notification_type=data.get('notification_type', 'INFO'),
+                scheduled_for=sched_for,
+                status='PENDING',
+                total_recipients=len(recipients),
+            )
+            return Response({
+                "status": "scheduled",
+                "message": f"Scheduled dispatch for {len(recipients)} recipients at {sched_for.isoformat()}.",
+                "job": ScheduledNotificationJobSerializer(job).data,
+            }, status=status.HTTP_201_CREATED)
+
+        dispatched_count = 0
+        for r in recipients:
+            dispatch_notification(
+                institution=inst,
+                event_type=data.get('event_type') or (tpl.event_type if tpl else 'GENERAL_BROADCAST'),
+                recipient_user=r.get('user'),
+                recipient_identifier=r.get('phone'),
+                dynamic_context=r['context'],
+                forced_channels=data['channels'],
+                custom_message=raw_body,
+                custom_title=raw_subject,
+                action_url=data.get('action_url', ''),
+                notification_type=data.get('notification_type', 'INFO'),
+                template_obj=tpl,
+                channel_overrides=overrides,
+            )
+            dispatched_count += 1
+
+        return Response({
+            "status": "success",
+            "message": f"Quick notification dispatched to {dispatched_count} recipient{'s' if dispatched_count != 1 else ''}.",
+            "dispatched_count": dispatched_count,
+            "channels": data['channels'],
+        }, status=status.HTTP_200_OK)
+
+
+class ScheduledNotificationJobViewSet(viewsets.ModelViewSet):
+    serializer_class = ScheduledNotificationJobSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        if not tenant_id:
+            return ScheduledNotificationJob.objects.none()
+        return ScheduledNotificationJob.objects.filter(institution_id=tenant_id).order_by('-scheduled_for')
+
+    @action(detail=True, methods=['post'], url_path='cancel')
+    def cancel(self, request, pk=None):
+        job = self.get_object()
+        if job.status != 'PENDING':
+            return Response({"error": "Only pending jobs can be cancelled."}, status=status.HTTP_400_BAD_REQUEST)
+        job.status = 'CANCELLED'
+        job.save(update_fields=['status', 'updated_at'])
+        return Response(ScheduledNotificationJobSerializer(job).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='execute-now')
+    def execute_now(self, request, pk=None):
+        job = self.get_object()
+        if job.status != 'PENDING':
+            return Response({"error": "Job is not pending execution."}, status=status.HTTP_400_BAD_REQUEST)
+
+        job.status = 'PROCESSING'
+        job.save(update_fields=['status'])
+
+        filters = job.audience_filters or {}
+        recipients = _resolve_broadcast_recipients(
+            job.institution,
+            audience=job.target_audience,
+            department_id=filters.get('department_id'),
+            class_id=filters.get('class_id'),
+            section_id=filters.get('section_id'),
+            student_ids=filters.get('student_ids'),
+            staff_ids=filters.get('staff_ids'),
+            extra_context=filters.get('extra_context') or {},
+            fallback_user=job.created_by,
+        )
+        sent = 0
+        for r in recipients:
+            dispatch_notification(
+                institution=job.institution,
+                event_type=job.event_type or 'GENERAL_BROADCAST',
+                recipient_user=r.get('user'),
+                recipient_identifier=r.get('phone'),
+                dynamic_context=r['context'],
+                forced_channels=job.channels or ['IN_APP'],
+                custom_message=job.message,
+                custom_title=job.title,
+                action_url=job.action_url,
+                notification_type=job.notification_type or 'INFO',
+                template_obj=job.template,
+                channel_overrides=filters.get('channel_overrides'),
+            )
+            sent += 1
+
+        job.status = 'COMPLETED'
+        job.dispatched_count = sent
+        job.total_recipients = len(recipients)
+        job.executed_at = timezone.now()
+        job.save(update_fields=['status', 'dispatched_count', 'total_recipients', 'executed_at', 'updated_at'])
+        return Response(ScheduledNotificationJobSerializer(job).data, status=status.HTTP_200_OK)
+
+
 class ManualBroadcastViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
@@ -381,86 +701,85 @@ class ManualBroadcastViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        target_audience = data['target_audience']
-        class_id = data.get('class_id')
-        channels = data['channels']
-        title = data['title']
+        tpl = None
+        if data.get('template_id'):
+            tpl = NotificationTemplate.objects.filter(institution=inst, id=data['template_id']).first()
+
+        extra_ctx = {
+            "message": data['message'],
+            "sender_name": getattr(request.user, 'name', None) or request.user.get_full_name() or request.user.email or "Admin",
+            **(data.get('extra_context') or {}),
+        }
+
+        recipients = _resolve_broadcast_recipients(
+            inst,
+            audience=data['target_audience'],
+            department_id=data.get('department_id'),
+            class_id=data.get('class_id'),
+            section_id=data.get('section_id'),
+            student_ids=data.get('student_ids'),
+            staff_ids=data.get('staff_ids'),
+            extra_context=extra_ctx,
+            fallback_user=request.user,
+        )
+
+        title = data.get('title') or (tpl.subject if tpl else 'Institutional Announcement')
         message = data['message']
+        channels = data['channels']
         notification_type = data.get('notification_type', 'INFO')
         action_url = data.get('action_url', '')
+        overrides = data.get('channel_overrides') or (tpl.channel_overrides if tpl else {})
 
-        recipients = []
-
-        if target_audience in ['ALL', 'STUDENTS', 'CLASS']:
-            student_qs = Student.objects.filter(institution=inst, is_deleted=False).select_related('student_class')
-            if target_audience == 'CLASS' and class_id:
-                student_qs = student_qs.filter(student_class_id=class_id)
-
-            for stu in student_qs[:500]:
-                g_name, g_phone, g_user = get_student_guardian_info(stu)
-                stu_name = getattr(stu, 'name_en', None) or getattr(stu, 'name_bn', None) or "Student"
-                recipients.append({
-                    "user": g_user,
-                    "phone": g_phone,
-                    "context": {
-                        "student_name": stu_name,
-                        "guardian_name": g_name,
-                        "class_name": stu.student_class.name if stu.student_class else "",
-                        "roll_number": str(stu.roll_number or ""),
-                    }
-                })
-
-        if target_audience in ['ALL', 'TEACHERS', 'STAFF']:
-            staff_qs = StaffProfile.objects.filter(institution=inst, is_active=True).select_related('user')
-            if target_audience == 'TEACHERS':
-                staff_qs = staff_qs.filter(staff_type='TEACHING')
-            elif target_audience == 'STAFF':
-                staff_qs = staff_qs.filter(staff_type='SUPPORT')
-
-            for stf in staff_qs[:500]:
-                u = stf.user
-                recipients.append({
-                    "user": u,
-                    "phone": u.phone_number if u else stf.emergency_contact,
-                    "context": {
-                        "staff_name": (
-                            getattr(stf, 'name_en', None) or
-                            getattr(stf, 'name_bn', None) or
-                            (u.get_full_name() if u else (u.username if u else "Staff"))
-                        ),
-                    }
-                })
-
-        # When target_audience is ALL or if recipients is empty, ensure the sender/admin gets the in-app notice
-        if (target_audience == 'ALL' or not recipients) and request.user.is_authenticated:
-            if not any(r.get('user') and r['user'].id == request.user.id for r in recipients):
-                recipients.append({
-                    "user": request.user,
-                    "phone": getattr(request.user, 'phone_number', None),
-                    "context": {
-                        "staff_name": request.user.get_full_name() or request.user.username,
-                    }
-                })
+        sched_for = data.get('scheduled_for')
+        if sched_for and sched_for > timezone.now():
+            job = ScheduledNotificationJob.objects.create(
+                institution=inst,
+                created_by=request.user,
+                template=tpl,
+                scope_id=data.get('scope_id', 'general_broadcast'),
+                event_type="GENERAL_BROADCAST",
+                target_audience=data['target_audience'],
+                audience_filters={
+                    "department_id": data.get('department_id'),
+                    "class_id": data.get('class_id'),
+                    "section_id": data.get('section_id'),
+                    "student_ids": data.get('student_ids') or [],
+                    "staff_ids": data.get('staff_ids') or [],
+                    "extra_context": extra_ctx,
+                    "channel_overrides": overrides,
+                },
+                channels=channels,
+                title=title,
+                message=message,
+                action_url=action_url,
+                notification_type=notification_type,
+                scheduled_for=sched_for,
+                status='PENDING',
+                total_recipients=len(recipients),
+            )
+            return Response({
+                "status": "scheduled",
+                "message": f"Broadcast scheduled for {len(recipients)} recipients.",
+                "dispatched_count": 0,
+                "scheduled_job": ScheduledNotificationJobSerializer(job).data,
+                "channels": channels,
+            }, status=status.HTTP_201_CREATED)
 
         dispatched_count = 0
         for r in recipients:
-            ctx = {
-                "institution_name": inst.name,
-                "message": message,
-                "sender_name": request.user.username,
-                **r.get('context', {})
-            }
             dispatch_notification(
                 institution=inst,
                 event_type="GENERAL_BROADCAST",
                 recipient_user=r.get('user'),
                 recipient_identifier=r.get('phone'),
-                dynamic_context=ctx,
+                dynamic_context=r.get('context', {}),
                 forced_channels=channels,
                 custom_message=message,
                 custom_title=title,
                 action_url=action_url,
-                notification_type=notification_type
+                notification_type=notification_type,
+                template_obj=tpl,
+                channel_overrides=overrides,
             )
             dispatched_count += 1
 

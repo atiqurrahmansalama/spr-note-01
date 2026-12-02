@@ -105,3 +105,13 @@
       - **Main Product:** `TaleemOS ERP & LMS`
       - **Tagline:** `One Platform. Complete Education`
     - **Domain & Placeholder Consistency:** ডিফল্ট ইমেইল, প্রিন্ট/এক্সপোর্ট ফুটার ও ইউআই প্লেসহোল্ডারে সর্বদা `TaleemOS` (`name@taleemos.com`, `noreply@taleemos.com`) ব্যবহার করতে হবে এবং ৪টি ভাষাতেই (`en`, `bn`, `ar`, `ur`) সমানভাবে হালনাগাদ রাখতে হবে।
+21. **Mandatory Reuse of Project UI Component Library (প্রজেক্টের রিইউজেবল UI কম্পোনেন্ট বাধ্যতামূলক ব্যবহারের নীতি):**
+    - **Zero Reinventing Standard Controls:** কোনো পেজ, মডাল, ড্রয়ার বা সাব-মডিউলে কখনোই কাঁচা `<input>`, `<select>`, `<textarea>`, কাস্টম টগল/চেকবক্স, কাস্টম পিল বাটন সারি বা কাস্টম ড্রপডাউন তৈরি করা যাবে না, যদি `apps/spr-note-web/src/components/ui/` (বা `components/common/`, `components/selectors/`) লাইব্রেরিতে সংশ্লিষ্ট কম্পোনেন্ট বিদ্যমান থাকে।
+    - **Authoritative Reusable Component Mapping:** প্রতিটি ইন্টারঅ্যাক্টিভ এলিমেন্টে বাধ্যতামূলকভাবে প্রজেক্টের অফিসিয়াল UI কম্পোনেন্ট ব্যবহার করতে হবে:
+      - সিঙ্গেল ও মাল্টি-সিলেক্ট ড্রপডাউন (যেমন চ্যানেল পিকার, ক্যাটাগরি/স্কোপ পিকার, ফিল্টার) → `CustomSelect` (`multiple`, `searchable`, `showBadge`, `icon`, `badge`)
+      - টেক্সট, সার্চ ও তারিখ ইনপুট → `CustomInput`
+      - মেসেজ বডি, কমেন্ট ও টেমপ্লেটেবল টেক্সট-এরিয়া → `TemplateTextarea` (অথবা `CustomInput type="textarea"`)
+      - চেকবক্স ও অপশন সুইচ → `CustomCheckbox`, `SegmentedSwitch`, `TabSwitcher`
+      - প্রাইমারি, সেকেন্ডারি ও আইকন বাটন → `CustomButton`, `IconButton`, `ActionMenu`, `SelectionActionBar`
+      - কার্ড, ড্রয়ার ও মডাল লেআউট → `Modal`, `DrawerContainer`, `DrawerFooter`, `CollapsibleCard`, `StatusBadge`, `Icons.tsx` (জিরো ইনলাইন SVG)
+    - **Uniform Enterprise Polish:** প্রজেক্টের UI কম্পোনেন্ট রিইউজ করার মাধ্যমে থিম টোকেন, `@container` রেসপন্সিভনেস, RTL লেআউট, পোর্টাল পজিশনিং এবং ইউনিভার্সাল Undo/Redo স্বয়ংক্রিয়ভাবে অক্ষুণ্ণ থাকবে।

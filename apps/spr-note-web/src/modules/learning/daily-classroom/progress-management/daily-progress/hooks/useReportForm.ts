@@ -1883,7 +1883,7 @@ export function useReportForm() {
         // 1. Instant Millisecond Local Persistence & Cache Update (< 5ms)
         const localUpdatedReport = saveReportLocally(updatedRecord, { skipGrace: true, syncStatus: "PENDING" });
         savedResultReport = localUpdatedReport;
-        dailyProgressRepository.saveOptimistic(localUpdatedReport, "UPDATE", `/reports/${resolvedServerId || updatedRecord.id}/`).catch(() => {});
+        dailyProgressRepository.saveOptimistic(localUpdatedReport, "UPDATE", `/reports/${resolvedServerId || updatedRecord.id}/`, { skipOutbox: true }).catch(() => {});
         showToast(`Report #${repUniqueId} for "${realStudentName}" updated!`, "success");
         saveStatusStore.set("local", "Saved (Local)");
         window.dispatchEvent(new CustomEvent("spr_report_saved", { detail: { source: "local", data: localUpdatedReport } }));
@@ -1931,7 +1931,7 @@ export function useReportForm() {
                   mergedReport,
                   { skipGrace: true, syncStatus: "SYNCED" }
                 );
-                dailyProgressRepository.saveOptimistic(mergedReport, "UPDATE", `/reports/${mergedReport.server_id || mergedReport.id}/`).catch(() => {});
+                dailyProgressRepository.saveOptimistic(mergedReport, "UPDATE", `/reports/${mergedReport.server_id || mergedReport.id}/`, { skipOutbox: true }).catch(() => {});
                 saveStatusStore.set("database", "Database Synced");
                 window.dispatchEvent(
                   new CustomEvent("spr_report_saved", { detail: { source: "database", data: mergedReport } })
@@ -2046,7 +2046,7 @@ export function useReportForm() {
           bookStuckData: progressMode === "BOOK" ? cleanActiveStucks : [],
         }, { skipGrace: true, syncStatus: "PENDING" });
 
-        dailyProgressRepository.saveOptimistic(localSavedReport, "CREATE", "/reports/").catch(() => {});
+        dailyProgressRepository.saveOptimistic(localSavedReport, "CREATE", "/reports/", { skipOutbox: true }).catch(() => {});
         savedResultReport = localSavedReport;
         showToast(`Report #${localSavedReport.report_unique_id} for "${realStudentName}" saved to Record!`, "success");
         saveStatusStore.set("local", "Saved (Local)");

@@ -57,6 +57,11 @@ EXCLUDED_MODELS = {
     'useractivitylog',
     'featureusagesummary',
     'datamutationoutbox',
+    'usersession',
+    'userloginlog',
+    'auditlog',
+    'featureflagauditlog',
+    'notificationdispatchlog',
     'session',
     'contenttype',
     'logentry',
@@ -133,6 +138,13 @@ class OutboxService:
         Guarantees zero interruption to the user request.
         """
         if cls.is_paused():
+            return
+
+        # Dual-Engine CDC only captures local SQLite writes for upward cloud streaming.
+        # Skipping CDC capture when already running directly on PostgreSQL prevents duplicate
+        # outbox bloat (17MB+ DataMutationOutbox) and excessive Supabase Log Ingestion.
+        from django.db import connection
+        if connection.vendor != 'sqlite':
             return
 
         model_name = instance._meta.model_name.lower()

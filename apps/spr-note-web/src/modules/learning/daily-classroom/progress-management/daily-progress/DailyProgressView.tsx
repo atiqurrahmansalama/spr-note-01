@@ -8,6 +8,11 @@ import {
 // Preloadable DocLab Quick Report Modal for 0ms perceived latency on Make Report
 const loadDocLabModal = () => import("@/components/print/DocLabQuickReportModal");
 const DocLabQuickReportModal = lazy(loadDocLabModal);
+const QuickNotificationModal = lazy(() =>
+  import("@/modules/app-management/notifications").then((m) => ({
+    default: m.QuickNotificationModal,
+  }))
+);
 import { PageContainer } from "@/components/layout";
 import { useToast } from "@/context/ToastContext";
 import { useTenant } from "@/context/TenantContext";
@@ -382,6 +387,7 @@ export default function DailyProgressView({
   const location = useLocation();
   const isEditMode = Boolean(editingReport);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isQuickNotifyOpen, setIsQuickNotifyOpen] = useState(false);
 
   useEffect(() => {
     return registerScopeHandler(
@@ -817,6 +823,7 @@ export default function DailyProgressView({
           savedComments={savedComments}
           onAddToRecord={handleSaveRecordWithContext}
           onMakeReport={handleMakeReportClick}
+          onQuickNotify={selectedStudentId ? () => setIsQuickNotifyOpen(true) : undefined}
           showActions={sectionConfig.actionButtons?.enabled !== false}
           isEditMode={isEditMode}
           isSaving={isSaving}
@@ -837,6 +844,21 @@ export default function DailyProgressView({
             returnUrl="/studies/daily-progress"
             dataRecord={dailyProgressReportData}
             autoCopy={true}
+          />
+        </Suspense>
+      )}
+
+      {/* One-Click Quick Notify Guardian Modal */}
+      {isQuickNotifyOpen && (
+        <Suspense fallback={null}>
+          <QuickNotificationModal
+            isOpen={isQuickNotifyOpen}
+            onClose={() => setIsQuickNotifyOpen(false)}
+            scopeId="hifz_daily_report"
+            eventType="DAILY_REPORT_SAVED"
+            studentIds={selectedStudentId ? [Number(selectedStudentId)] : []}
+            extraContext={dailyProgressReportData}
+            actionUrl="/studies/daily-progress"
           />
         </Suspense>
       )}

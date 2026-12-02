@@ -4,72 +4,22 @@ import re
 from decimal import Decimal
 from django.conf import settings
 from django.utils import timezone
-from django.core.mail import send_mail, get_connection
+from django.core.mail import EmailMultiAlternatives, send_mail, get_connection
 from django.core.mail.backends.smtp import EmailBackend
+from .notifications_engine import (
+    DEFAULT_SYSTEM_TEMPLATES,
+    render_template_text,
+    build_branded_email_html,
+    get_student_guardian_info,
+    build_erp_notification_context,
+)
 
 logger = logging.getLogger('core')
 
 
-# ==============================================================================
-# DEFAULT SYSTEM TEMPLATES SPECIFICATION
-# ==============================================================================
-
-DEFAULT_SYSTEM_TEMPLATES = [
-    {
-        "event_type": "STUDENT_ABSENT",
-        "name": "Student Absence Notice to Guardian",
-        "subject": "Absence Alert: {student_name} - {institution_name}",
-        "body": "Dear Guardian, your ward {student_name} (Roll: {roll_number}, Class: {class_name}) was recorded ABSENT on {date} at {institution_name}. Please contact the administration if unexcused.",
-        "available_tags": ["student_name", "roll_number", "class_name", "institution_name", "date", "guardian_name", "action_url"],
-    },
-    {
-        "event_type": "STUDENT_LATE",
-        "name": "Student Late Arrival Notice",
-        "subject": "Late Arrival: {student_name} - {institution_name}",
-        "body": "Dear Guardian, {student_name} arrived LATE at {institution_name} at {time} on {date}.",
-        "available_tags": ["student_name", "roll_number", "class_name", "institution_name", "date", "time", "guardian_name"],
-    },
-    {
-        "event_type": "GATE_BUNK_ALERT",
-        "name": "Gate Entry/Exit Discrepancy & Bunk Alert",
-        "subject": "Gate Discrepancy Alert: {student_name}",
-        "body": "Urgent: {student_name} (Class: {class_name}) was scanned at {device_name} ({direction}) at {time} with no authorized gate pass.",
-        "available_tags": ["student_name", "class_name", "institution_name", "time", "date", "direction", "device_name"],
-    },
-    {
-        "event_type": "NEW_ADMISSION",
-        "name": "Student Admission Confirmation Voucher",
-        "subject": "Welcome to {institution_name}! Admission Confirmed",
-        "body": "Assalamu Alaikum! Admission for {student_name} to class {class_name} has been successfully completed at {institution_name}. Student ID: {student_id}.",
-        "available_tags": ["student_name", "class_name", "institution_name", "student_id", "date", "guardian_name"],
-    },
-    {
-        "event_type": "DAILY_REPORT_SAVED",
-        "name": "Daily Recitation Progress Report",
-        "subject": "Hifz Daily Report: {student_name} ({date})",
-        "body": "SPR Note: Daily recitation for {student_name} on {date} status: {status}. Sabaq Score: {score}. View report: {action_url}",
-        "available_tags": ["student_name", "date", "status", "score", "institution_name", "action_url"],
-    },
-    {
-        "event_type": "STAFF_LEAVE_ACTION",
-        "name": "Staff Leave Desk Notice",
-        "subject": "Staff Leave Update: {staff_name}",
-        "body": "Leave application for {staff_name} ({leave_type}) from {start_date} to {end_date} has been {leave_status}.",
-        "available_tags": ["staff_name", "leave_type", "start_date", "end_date", "leave_status", "institution_name"],
-    },
-    {
-        "event_type": "GENERAL_BROADCAST",
-        "name": "General Institutional Announcement",
-        "subject": "Announcement from {institution_name}",
-        "body": "{message}",
-        "available_tags": ["institution_name", "date", "message", "sender_name"],
-    },
-]
-
-
 def seed_default_templates(institution):
     """
-    Seeds default system templates for an institution if not already present.
+    Seeds default system templates for an institution and ensures new default event types are added.
     """
     from core.models import NotificationTemplate
     created_count = 0
@@ -79,37 +29,35 @@ def seed_default_templates(institution):
             event_type=tpl_data["event_type"],
             defaults={
                 "name": tpl_data["name"],
+                "scope_id": tpl_data.get("scope_id", ""),
                 "subject": tpl_data["subject"],
                 "body": tpl_data["body"],
                 "available_tags": tpl_data["available_tags"],
+                "default_channels": tpl_data.get("default_channels", ["IN_APP", "SMS"]),
+                "notification_type": tpl_data.get("notification_type", "INFO"),
+                "is_quick_action": True,
                 "is_system_default": True,
             }
         )
         if created:
             created_count += 1
+        elif not obj.scope_id and tpl_data.get("scope_id"):
+            obj.scope_id = tpl_data["scope_id"]
+            obj.default_channels = obj.default_channels or tpl_data.get("default_channels", ["IN_APP", "SMS"])
+            obj.save(update_fields=["scope_id", "default_channels"])
     return created_count
 
 
 # ==============================================================================
-# DYNAMIC VARIABLE REPLACEMENT ENGINE
+# DYNAMIC VARIABLE REPLACEMENT ENGINE (Delegated to notifications_engine)
 # ==============================================================================
 
 def interpolate_template_variables(text, context):
     """
-    Replaces {variable_name} placeholder tags with corresponding context values.
-    Leaves unrecognized tags intact or empty string.
+    Backward-compatible entrypoint delegating to DocLab-parity render_template_text.
+    Supports {key}, {{key}}, filters (|upper, |default, |bengali_digits), and {{#if}}.
     """
-    if not text:
-        return ""
-    
-    def replacer(match):
-        key = match.group(1).strip()
-        val = context.get(key)
-        if val is not None:
-            return str(val)
-        return match.group(0)
-
-    return re.sub(r'\{([a-zA-Z0-9_]+)\}', replacer, text)
+    return render_template_text(text, context)
 
 
 # ==============================================================================
@@ -345,9 +293,10 @@ def send_whatsapp_via_provider(gateway_config, phone_number, message_text, templ
         return {"status": "FAILED", "error": str(e), "response": {}}
 
 
-def send_email_via_provider(gateway_config, recipient_email, subject, message_text):
+def send_email_via_provider(gateway_config, recipient_email, subject, message_text, html_message=None):
     """
-    Dispatches SMTP Email through configured gateway or default Django SMTP backend.
+    Dispatches SMTP Email through configured gateway or default Django SMTP backend
+    with optional responsive HTML body.
     """
     if not recipient_email:
         return {"status": "FAILED", "error": "No recipient email provided", "response": {}}
@@ -357,7 +306,7 @@ def send_email_via_provider(gateway_config, recipient_email, subject, message_te
         return {
             "status": "SIMULATED",
             "provider": "SMTP_CUSTOM",
-            "response": {"note": "Simulated Email dispatch in development", "recipient": recipient_email},
+            "response": {"note": "Simulated Email dispatch in development", "recipient": recipient_email, "has_html": bool(html_message)},
         }
 
     try:
@@ -377,14 +326,16 @@ def send_email_via_provider(gateway_config, recipient_email, subject, message_te
             from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@sprnote.com')
             connection = None
 
-        send_mail(
+        msg = EmailMultiAlternatives(
             subject=subject or "SPR Note Notification",
-            message=message_text,
+            body=message_text or "",
             from_email=from_email,
-            recipient_list=[recipient_email],
+            to=[recipient_email],
             connection=connection,
-            fail_silently=False,
         )
+        if html_message:
+            msg.attach_alternative(html_message, "text/html")
+        msg.send(fail_silently=False)
         return {
             "status": "DELIVERED",
             "response": {"from": from_email, "to": recipient_email},
@@ -616,15 +567,14 @@ def dispatch_notification(
     custom_message=None,
     custom_title=None,
     action_url="",
-    notification_type="INFO"
+    notification_type="INFO",
+    template_obj=None,
+    channel_overrides=None,
 ):
     """
     Central Multi-Channel Notification Dispatcher.
-    
-    1. Loads active Trigger Rules & Gateway Configs for the institution.
-    2. Interpolates message templates with dynamic_context.
-    3. Dispatches across enabled channels (IN_APP, SMS, WHATSAPP, EMAIL).
-    4. Writes immutable audit logs into NotificationDispatchLog.
+    Supports template_obj, per-channel overrides, DocLab-parity merge tags,
+    branded HTML email rendering, and immutable NotificationDispatchLog auditing.
     """
     from core.models import (
         NotificationTriggerRule,
@@ -638,7 +588,7 @@ def dispatch_notification(
         logger.warning("[dispatch_notification] Missing institution, skipping.")
         return {"status": "skipped", "reason": "No institution specified"}
 
-    context = dynamic_context or {}
+    context = dict(dynamic_context or {})
     context.setdefault("institution_name", getattr(institution, 'name', 'SPR Note'))
     context.setdefault("date", timezone.now().strftime("%Y-%m-%d"))
     context.setdefault("time", timezone.now().strftime("%I:%M %p"))
@@ -663,29 +613,41 @@ def dispatch_notification(
     if not channels:
         return {"status": "skipped", "reason": "No active channels for event trigger"}
 
-    # 2. Resolve Subject & Message Body
-    template = None
-    if trigger_rule and trigger_rule.template:
-        template = trigger_rule.template
-    else:
-        template = NotificationTemplate.objects.filter(
-            institution=institution,
-            event_type=event_type
-        ).first()
+    # 2. Resolve Subject, Message Body & Channel Overrides
+    template = template_obj
+    if not template:
+        if trigger_rule and trigger_rule.template:
+            template = trigger_rule.template
+        else:
+            template = NotificationTemplate.objects.filter(
+                institution=institution,
+                event_type=event_type
+            ).first()
 
     raw_subject = custom_title or (template.subject if template else f"Notice from {context.get('institution_name')}")
     raw_body = custom_message or (template.body if template else "You have a new update.")
+    effective_overrides = {}
+    if template and isinstance(getattr(template, 'channel_overrides', None), dict):
+        effective_overrides.update(template.channel_overrides)
+    if isinstance(channel_overrides, dict):
+        effective_overrides.update(channel_overrides)
 
-    resolved_title = interpolate_template_variables(raw_subject, context)
-    resolved_body = interpolate_template_variables(raw_body, context)
+    resolved_title = render_template_text(raw_subject, context)
+    resolved_body = render_template_text(raw_body, context)
+
+    def resolve_channel_text(ch_key: str, default_text: str) -> str:
+        override_val = effective_overrides.get(ch_key) or effective_overrides.get(ch_key.lower())
+        if override_val and str(override_val).strip():
+            return render_template_text(str(override_val), context)
+        return default_text
 
     # Determine recipient phone and email
-    target_phone = recipient_identifier
-    target_email = None
+    target_phone = recipient_identifier or context.get("guardian_phone") or context.get("staff_phone")
+    target_email = context.get("guardian_email") or context.get("recipient_email")
 
     if recipient_user:
         target_phone = target_phone or getattr(recipient_user, 'phone_number', None)
-        target_email = getattr(recipient_user, 'email', None)
+        target_email = target_email or getattr(recipient_user, 'email', None)
 
     # 3. Load Gateways for Institution
     gateways = {
@@ -714,12 +676,13 @@ def dispatch_notification(
 
     # --- CHANNEL A: IN-APP NOTIFICATION ---
     if 'IN_APP' in channels:
+        in_app_body = resolve_channel_text('IN_APP', resolved_body)
         if recipient_user:
             in_app_obj = InAppNotification.objects.create(
                 institution=institution,
                 recipient=recipient_user,
                 title=resolved_title,
-                message=resolved_body,
+                message=in_app_body,
                 notification_type=notification_type,
                 action_url=action_url or context.get('action_url', '')
             )
@@ -730,7 +693,7 @@ def dispatch_notification(
                 recipient_identifier=resolve_safe_identifier(recipient_user, recipient_identifier),
                 recipient_user=recipient_user,
                 message_title=resolved_title,
-                message_body=resolved_body,
+                message_body=in_app_body,
                 status='DELIVERED',
                 provider_response={"in_app_id": str(in_app_obj.id)}
             )
@@ -740,8 +703,9 @@ def dispatch_notification(
 
     # --- CHANNEL B: SMS GATEWAY ---
     if 'SMS' in channels and target_phone:
+        sms_body = resolve_channel_text('SMS', resolved_body)
         sms_gw = gateways.get('SMS')
-        sms_res = send_sms_via_provider(sms_gw, target_phone, resolved_body)
+        sms_res = send_sms_via_provider(sms_gw, target_phone, sms_body)
         NotificationDispatchLog.objects.create(
             institution=institution,
             channel='SMS',
@@ -749,7 +713,7 @@ def dispatch_notification(
             recipient_identifier=resolve_safe_identifier(recipient_user, target_phone or recipient_identifier),
             recipient_user=recipient_user,
             message_title=resolved_title,
-            message_body=resolved_body,
+            message_body=sms_body,
             status=sms_res.get('status', 'SENT'),
             provider_response=sms_res.get('response', {}),
             error_reason=sms_res.get('error', '')
@@ -758,15 +722,16 @@ def dispatch_notification(
 
     # --- CHANNEL C: WHATSAPP CLOUD API ---
     if 'WHATSAPP' in channels and target_phone:
+        wa_body = resolve_channel_text('WHATSAPP', resolved_body)
         wa_gw = gateways.get('WHATSAPP')
         wa_tpl = wa_gw.extra_headers_or_params.get('template_name') if wa_gw and isinstance(wa_gw.extra_headers_or_params, dict) else None
         wa_lang = wa_gw.extra_headers_or_params.get('template_lang', 'en_US') if wa_gw and isinstance(wa_gw.extra_headers_or_params, dict) else 'en_US'
-        wa_params = [recipient_user.name if recipient_user and recipient_user.name else "Member", resolved_body] if wa_tpl and wa_tpl != "hello_world" else None
+        wa_params = [recipient_user.name if recipient_user and recipient_user.name else "Member", wa_body] if wa_tpl and wa_tpl != "hello_world" else None
 
         wa_res = send_whatsapp_via_provider(
             wa_gw, 
             target_phone, 
-            resolved_body,
+            wa_body,
             template_name=wa_tpl,
             template_lang=wa_lang,
             template_params=wa_params
@@ -778,7 +743,7 @@ def dispatch_notification(
             recipient_identifier=resolve_safe_identifier(recipient_user, target_phone or recipient_identifier),
             recipient_user=recipient_user,
             message_title=resolved_title,
-            message_body=resolved_body,
+            message_body=wa_body,
             status=wa_res.get('status', 'SENT'),
             provider_response=wa_res.get('response', {}),
             error_reason=wa_res.get('error', '')
@@ -787,8 +752,16 @@ def dispatch_notification(
 
     # --- CHANNEL D: SMTP EMAIL ---
     if 'EMAIL' in channels and target_email:
+        email_body = resolve_channel_text('EMAIL', resolved_body)
+        email_html = build_branded_email_html(
+            institution=institution,
+            subject=resolved_title,
+            body_text=email_body,
+            action_url=action_url or context.get('action_url', ''),
+            notification_type=notification_type,
+        )
         email_gw = gateways.get('SMTP_EMAIL')
-        email_res = send_email_via_provider(email_gw, target_email, resolved_title, resolved_body)
+        email_res = send_email_via_provider(email_gw, target_email, resolved_title, email_body, html_message=email_html)
         NotificationDispatchLog.objects.create(
             institution=institution,
             channel='EMAIL',
@@ -796,7 +769,7 @@ def dispatch_notification(
             recipient_identifier=resolve_safe_identifier(recipient_user, target_email or recipient_identifier),
             recipient_user=recipient_user,
             message_title=resolved_title,
-            message_body=resolved_body,
+            message_body=email_body,
             status=email_res.get('status', 'SENT'),
             provider_response=email_res.get('response', {}),
             error_reason=email_res.get('error', '')
@@ -805,13 +778,13 @@ def dispatch_notification(
 
     # --- CHANNEL E: TELEGRAM BOT & CHANNELS ---
     if 'TELEGRAM' in channels:
+        tg_body = resolve_channel_text('TELEGRAM', resolved_body)
         tg_gw = gateways.get('TELEGRAM')
-        # Check recipient target: direct chat_id/channel or fallback to gateway's default channel
         tg_target = (
             recipient_identifier if (recipient_identifier and (str(recipient_identifier).startswith('@') or str(recipient_identifier).startswith('-') or str(recipient_identifier).isdigit()))
             else (getattr(recipient_user, 'telegram_chat_id', None) if recipient_user else None)
         )
-        tg_res = send_telegram_via_provider(tg_gw, tg_target, resolved_body, title=resolved_title)
+        tg_res = send_telegram_via_provider(tg_gw, tg_target, tg_body, title=resolved_title)
         NotificationDispatchLog.objects.create(
             institution=institution,
             channel='TELEGRAM',
@@ -819,7 +792,7 @@ def dispatch_notification(
             recipient_identifier=resolve_safe_identifier(recipient_user, tg_target or (tg_gw.sender_id_or_phone if tg_gw else '') or recipient_identifier),
             recipient_user=recipient_user,
             message_title=resolved_title,
-            message_body=resolved_body,
+            message_body=tg_body,
             status=tg_res.get('status', 'SENT'),
             provider_response=tg_res.get('response', {}),
             error_reason=tg_res.get('error', '')
@@ -870,31 +843,6 @@ def send_fcm_notification(device_tokens, title, body, data=None):
 def send_sms_notification(phone_number, message_text):
     """Legacy SMS trigger."""
     return send_sms_via_provider(None, phone_number, message_text)
-
-
-def get_student_guardian_info(student):
-    """
-    Extracts primary guardian name, phone number, and linked User model for a given Student.
-    """
-    if not student:
-        return ("Guardian", None, None)
-
-    guardian_name = getattr(student, 'guardian_name', None)
-    guardian_phone = getattr(student, 'guardian_phone', None)
-    guardian_user = None
-
-    if hasattr(student, 'guardian_detail') and student.guardian_detail:
-        guardian_phone = student.guardian_detail.primary_guardian_phone or guardian_phone
-        guardian_name = student.guardian_detail.primary_guardian_name or guardian_name
-
-    if hasattr(student, 'guardians') and student.guardians.exists():
-        g_profile = student.guardians.first()
-        if g_profile and g_profile.user:
-            guardian_user = g_profile.user
-            guardian_phone = guardian_phone or g_profile.user.phone_number
-            guardian_name = guardian_name or g_profile.name_en or g_profile.user.get_full_name()
-
-    return (guardian_name or "Guardian", guardian_phone, guardian_user)
 
 
 def notify_student_attendance(student, status_val, date_val, time_val=None):

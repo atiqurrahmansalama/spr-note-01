@@ -29,7 +29,7 @@ from core.models import (
     AdHocHeadcountSession, BiometricDevice, RawAttendancePunchLog,
     AttendancePolicySetting, DocumentTemplateConfig, NotificationGatewayConfig,
     NotificationTemplate, NotificationTriggerRule, InAppNotification,
-    NotificationDispatchLog, UserSession, UserDevice, UserLoginLog, UserActivityLog,
+    NotificationDispatchLog, ScheduledNotificationJob, UserSession, UserDevice, UserLoginLog, UserActivityLog,
     ActivityLog, TeacherProfile, GuardianProfile
 )
 from core.services import get_scoped_tenant_id
@@ -95,9 +95,14 @@ class NotificationTemplateSerializer(serializers.ModelSerializer):
             'name',
             'event_type',
             'event_type_display',
+            'scope_id',
             'subject',
             'body',
             'available_tags',
+            'default_channels',
+            'channel_overrides',
+            'notification_type',
+            'is_quick_action',
             'is_system_default',
             'created_at',
             'updated_at',
@@ -126,6 +131,7 @@ class NotificationTriggerRuleSerializer(serializers.ModelSerializer):
             'institution',
             'event_type',
             'event_type_display',
+            'target_recipient_role',
             'channels',
             'is_enabled',
             'template',
@@ -196,23 +202,104 @@ class NotificationDispatchLogSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'institution', 'dispatched_at']
 
 
-class ManualBroadcastSerializer(serializers.Serializer):
-    target_audience = serializers.ChoiceField(
-        choices=['ALL', 'STUDENTS', 'CLASS', 'TEACHERS', 'STAFF'],
-        default='ALL'
-    )
-    class_id = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+class ScheduledNotificationJobSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    template_name = serializers.CharField(source='template.name', read_only=True, default='')
+
+    class Meta:
+        model = ScheduledNotificationJob
+        fields = [
+            'id',
+            'institution',
+            'created_by',
+            'template',
+            'template_name',
+            'scope_id',
+            'event_type',
+            'target_audience',
+            'audience_filters',
+            'channels',
+            'title',
+            'message',
+            'action_url',
+            'notification_type',
+            'scheduled_for',
+            'status',
+            'status_display',
+            'total_recipients',
+            'dispatched_count',
+            'error_reason',
+            'executed_at',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'institution', 'created_by', 'status_display', 'template_name',
+            'total_recipients', 'dispatched_count', 'error_reason', 'executed_at',
+            'created_at', 'updated_at',
+        ]
+
+
+class TemplatePreviewSerializer(serializers.Serializer):
+    subject = serializers.CharField(required=False, allow_blank=True, default='')
+    body = serializers.CharField(required=True, allow_blank=False)
+    channel_overrides = serializers.DictField(required=False, default=dict)
+    scope_id = serializers.CharField(required=False, allow_blank=True, default='')
+    student_id = serializers.IntegerField(required=False, allow_null=True)
+    staff_id = serializers.IntegerField(required=False, allow_null=True)
+    sample_context = serializers.DictField(required=False, default=dict)
+
+
+class QuickNotificationSendSerializer(serializers.Serializer):
+    scope_id = serializers.CharField(required=False, allow_blank=True, default='general_broadcast')
+    event_type = serializers.CharField(required=False, allow_blank=True, default='GENERAL_BROADCAST')
+    template_id = serializers.UUIDField(required=False, allow_null=True)
     channels = serializers.ListField(
         child=serializers.ChoiceField(choices=['IN_APP', 'SMS', 'WHATSAPP', 'EMAIL', 'TELEGRAM', 'PUSH_FCM']),
         default=['IN_APP']
     )
-    title = serializers.CharField(max_length=200, default='Institutional Announcement')
-    message = serializers.CharField(required=True)
+    student_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+    staff_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+    custom_recipients = serializers.ListField(child=serializers.DictField(), required=False, default=list)
+    subject = serializers.CharField(required=False, allow_blank=True, default='')
+    body = serializers.CharField(required=False, allow_blank=True, default='')
+    channel_overrides = serializers.DictField(required=False, default=dict)
+    extra_context = serializers.DictField(required=False, default=dict)
     notification_type = serializers.ChoiceField(
         choices=['INFO', 'WARNING', 'SUCCESS', 'ALERT'],
         default='INFO'
     )
     action_url = serializers.CharField(required=False, allow_blank=True, default='')
+    scheduled_for = serializers.DateTimeField(required=False, allow_null=True)
+    dry_run = serializers.BooleanField(required=False, default=False)
+
+
+class ManualBroadcastSerializer(serializers.Serializer):
+    target_audience = serializers.ChoiceField(
+        choices=['ALL', 'STUDENTS', 'CLASS', 'SECTION', 'TEACHERS', 'STAFF', 'CUSTOM'],
+        default='ALL'
+    )
+    department_id = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    class_id = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    section_id = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    student_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+    staff_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+    template_id = serializers.UUIDField(required=False, allow_null=True)
+    scope_id = serializers.CharField(required=False, allow_blank=True, default='general_broadcast')
+    channels = serializers.ListField(
+        child=serializers.ChoiceField(choices=['IN_APP', 'SMS', 'WHATSAPP', 'EMAIL', 'TELEGRAM', 'PUSH_FCM']),
+        default=['IN_APP']
+    )
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True, default='Institutional Announcement')
+    message = serializers.CharField(required=True)
+    channel_overrides = serializers.DictField(required=False, default=dict)
+    extra_context = serializers.DictField(required=False, default=dict)
+    notification_type = serializers.ChoiceField(
+        choices=['INFO', 'WARNING', 'SUCCESS', 'ALERT'],
+        default='INFO'
+    )
+    action_url = serializers.CharField(required=False, allow_blank=True, default='')
+    scheduled_for = serializers.DateTimeField(required=False, allow_null=True)
 
     def validate_message(self, value):
         if not value or not str(value).strip():

@@ -1,13 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
 import { SparklesIcon, CheckCircle2Icon } from '@/components/ui/Icons';
 import TriggerMatrixTable from './TriggerMatrixTable';
-import { getTriggerRulesMatrix, batchUpdateTriggerRules, getTemplates, seedDefaultTemplates } from '@/api/notifications';
+import {
+  batchUpdateTriggerRules,
+  getTemplates,
+  getTriggerRulesMatrix,
+  seedDefaultTemplates,
+} from '@/api/notifications';
 import { useToast } from '@/context/ToastContext';
-import type { NotificationTriggerRule, NotificationTemplate } from '@/types/notifications';
+import { useNotificationsAdminTranslation } from '../locales';
+import type { NotificationTemplate, NotificationTriggerRule } from '@/types/notifications';
 
 export default function TriggerRulesTab() {
   const { showToast } = useToast();
+  const { t } = useNotificationsAdminTranslation();
   const [matrix, setMatrix] = useState<NotificationTriggerRule[]>([]);
   const [templates, setTemplates] = useState<NotificationTemplate[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -24,7 +31,7 @@ export default function TriggerRulesTab() {
       setMatrix(matrixData);
       setTemplates(tplData);
     } catch {
-      showToast('Failed to load trigger rules matrix', 'error');
+      showToast(t('triggers.loadFailed', 'Failed to load trigger rules matrix'), 'error');
     } finally {
       setLoading(false);
     }
@@ -38,9 +45,9 @@ export default function TriggerRulesTab() {
     setSaving(true);
     try {
       await batchUpdateTriggerRules(matrix);
-      showToast('Trigger rules matrix updated successfully!', 'success');
+      showToast(t('triggers.savedSuccess', 'Trigger rules matrix updated successfully'), 'success');
     } catch (err: any) {
-      showToast(err.message || 'Failed to save trigger rules', 'error');
+      showToast(err.message || t('triggers.saveFailed', 'Failed to save trigger rules'), 'error');
     } finally {
       setSaving(false);
     }
@@ -50,7 +57,7 @@ export default function TriggerRulesTab() {
     setIsSeeding(true);
     try {
       const res = await seedDefaultTemplates();
-      showToast(res.message, 'success');
+      showToast(res.message || 'Default templates synced', 'success');
       loadData();
     } catch (err: any) {
       showToast(err.message || 'Failed to seed templates', 'error');
@@ -60,22 +67,25 @@ export default function TriggerRulesTab() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in text-left">
+    <div className="@container space-y-6 animate-fade-in text-start">
       {/* Top Banner Guide */}
-      <div className="p-4 sm:p-5 rounded-2xl border theme-border theme-bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="p-5 rounded-3xl border-0 theme-bg-surface flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-4 shadow-xs">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <SparklesIcon className="w-5 h-5 theme-accent" />
-            <h3 className="text-sm sm:text-base font-bold theme-text-primary">
-              Automated Event Trigger Rules
+            <SparklesIcon className="w-5 h-5 theme-accent shrink-0" />
+            <h3 className="text-sm @[580px]:text-base font-bold theme-text-primary">
+              {t('triggers.bannerTitle', 'Automated Event Trigger Rules')}
             </h3>
           </div>
           <p className="text-xs theme-text-secondary leading-relaxed max-w-2xl">
-            Configure exactly which communication channels fire automatically when campus events occur (e.g. Student Absence, Gate Bunk Alert, New Admission).
+            {t(
+              'triggers.bannerDesc',
+              'Configure target recipients, active channels, and DocLab templates for every automated institutional event.'
+            )}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <CustomButton
             type="button"
             variant="sub"
@@ -83,7 +93,7 @@ export default function TriggerRulesTab() {
             onClick={handleSeedDefaults}
             loading={isSeeding}
           >
-            Reset Default Templates
+            {t('triggers.resetDefaults', 'Reset Default Templates')}
           </CustomButton>
           <CustomButton
             type="button"
@@ -93,7 +103,7 @@ export default function TriggerRulesTab() {
             onClick={handleSave}
             loading={saving}
           >
-            Save Trigger Matrix
+            {t('triggers.saveMatrix', 'Save Trigger Matrix')}
           </CustomButton>
         </div>
       </div>
@@ -101,7 +111,7 @@ export default function TriggerRulesTab() {
       {/* Trigger Matrix Table */}
       {loading ? (
         <div className="py-16 text-center text-xs theme-text-secondary">
-          Loading trigger matrix...
+          {t('triggers.loading', 'Loading event trigger matrix...')}
         </div>
       ) : (
         <TriggerMatrixTable

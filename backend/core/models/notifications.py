@@ -63,12 +63,23 @@ class NotificationTemplate(models.Model):
     EVENT_TYPE_CHOICES = (
         ('STUDENT_ABSENT', 'Student Absent / Unexcused Alert'),
         ('STUDENT_LATE', 'Student Late Arrival Alert'),
+        ('RESIDENTIAL_CHECKPOINT_ALERT', 'Residential Checkpoint Roll-Call Alert'),
         ('GATE_BUNK_ALERT', 'Gate Discrepancy & Bunk Alert'),
         ('NEW_ADMISSION', 'Student Admission Confirmation Voucher'),
         ('DAILY_REPORT_SAVED', 'Daily Recitation Progress Report'),
+        ('FEE_INVOICE_DUE', 'Fee Invoice & Due Reminder'),
+        ('FEE_PAYMENT_RECEIVED', 'Fee Payment Receipt Notice'),
+        ('EXAM_RESULT_PUBLISHED', 'Examination Result & Merit Alert'),
         ('STAFF_LEAVE_ACTION', 'Staff Leave Desk Notice'),
         ('GENERAL_BROADCAST', 'General Institutional Announcement'),
         ('CUSTOM', 'Custom Template'),
+    )
+
+    NOTIFICATION_TYPE_CHOICES = (
+        ('INFO', 'Information'),
+        ('WARNING', 'Warning / Notice'),
+        ('SUCCESS', 'Success / Verified'),
+        ('ALERT', 'Critical Alert'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -78,9 +89,14 @@ class NotificationTemplate(models.Model):
     )
     name = models.CharField(max_length=150)
     event_type = models.CharField(max_length=40, choices=EVENT_TYPE_CHOICES, default='CUSTOM', db_index=True)
+    scope_id = models.CharField(max_length=60, blank=True, default='', db_index=True)
     subject = models.CharField(max_length=255, blank=True, default='')
     body = models.TextField()
     available_tags = models.JSONField(default=list, blank=True)
+    default_channels = models.JSONField(default=list, blank=True)
+    channel_overrides = models.JSONField(default=dict, blank=True)
+    notification_type = models.CharField(max_length=20, choices=NOTIFICATION_TYPE_CHOICES, default='INFO')
+    is_quick_action = models.BooleanField(default=True)
     is_system_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -98,11 +114,23 @@ class NotificationTriggerRule(models.Model):
     EVENT_TYPE_CHOICES = (
         ('STUDENT_ABSENT', 'Student Absent / Unexcused Alert'),
         ('STUDENT_LATE', 'Student Late Arrival Alert'),
+        ('RESIDENTIAL_CHECKPOINT_ALERT', 'Residential Checkpoint Roll-Call Alert'),
         ('GATE_BUNK_ALERT', 'Gate Entry/Exit Discrepancy & Bunk Alert'),
         ('NEW_ADMISSION', 'Student Admission Confirmation'),
         ('DAILY_REPORT_SAVED', 'Daily Recitation Report Generated'),
+        ('FEE_INVOICE_DUE', 'Fee Invoice & Due Reminder'),
+        ('FEE_PAYMENT_RECEIVED', 'Fee Payment Receipt Notice'),
+        ('EXAM_RESULT_PUBLISHED', 'Examination Result & Merit Alert'),
         ('STAFF_LEAVE_ACTION', 'Staff Leave Applied / Approved'),
         ('INSTITUTIONAL_ANNOUNCEMENT', 'General Institutional Announcement'),
+    )
+
+    RECIPIENT_ROLE_CHOICES = (
+        ('GUARDIAN', 'Student Guardian / Parent'),
+        ('STUDENT', 'Student Account'),
+        ('TEACHER', 'Assigned Teacher / Ustaz'),
+        ('STAFF', 'Institutional Staff'),
+        ('ADMIN', 'Institution Administrators'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -111,6 +139,7 @@ class NotificationTriggerRule(models.Model):
         related_name='notification_triggers'
     )
     event_type = models.CharField(max_length=40, choices=EVENT_TYPE_CHOICES, db_index=True)
+    target_recipient_role = models.CharField(max_length=24, choices=RECIPIENT_ROLE_CHOICES, default='GUARDIAN')
     channels = models.JSONField(
         default=list,
         blank=True,
@@ -229,3 +258,60 @@ class NotificationDispatchLog(models.Model):
 
     def __str__(self):
         return f"[{self.channel}] to {self.recipient_identifier} - {self.status} at {self.dispatched_at}"
+
+
+class ScheduledNotificationJob(models.Model):
+    STATUS_CHOICES = (
+        ('PENDING', 'Scheduled / Pending'),
+        ('PROCESSING', 'Processing'),
+        ('COMPLETED', 'Completed'),
+        ('FAILED', 'Failed'),
+        ('CANCELLED', 'Cancelled'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    institution = models.ForeignKey('core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        related_name='scheduled_notification_jobs'
+    )
+    created_by = models.ForeignKey('core.User',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='scheduled_notifications'
+    )
+    template = models.ForeignKey(
+        NotificationTemplate,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='scheduled_jobs'
+    )
+    scope_id = models.CharField(max_length=60, blank=True, default='')
+    event_type = models.CharField(max_length=40, default='GENERAL_BROADCAST')
+    target_audience = models.CharField(max_length=30, default='ALL')
+    audience_filters = models.JSONField(default=dict, blank=True)
+    channels = models.JSONField(default=list, blank=True)
+    title = models.CharField(max_length=255, blank=True, default='')
+    message = models.TextField()
+    action_url = models.CharField(max_length=255, blank=True, default='')
+    notification_type = models.CharField(max_length=20, default='INFO')
+    scheduled_for = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING', db_index=True)
+    total_recipients = models.IntegerField(default=0)
+    dispatched_count = models.IntegerField(default=0)
+    error_reason = models.TextField(blank=True, default='')
+    executed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-scheduled_for']
+        indexes = [
+            models.Index(fields=['status', 'scheduled_for'], name='idx_sched_notif_st_dt'),
+        ]
+        verbose_name = "Scheduled Notification Job"
+        verbose_name_plural = "Scheduled Notification Jobs"
+
+    def __str__(self):
+        return f"[{self.status}] {self.title or self.event_type} @ {self.scheduled_for}"
