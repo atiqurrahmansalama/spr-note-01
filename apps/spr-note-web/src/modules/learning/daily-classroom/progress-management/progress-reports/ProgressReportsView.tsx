@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/context/ToastContext";
 import { formatDate } from "@/utils/reportGenerator";
@@ -33,6 +33,9 @@ import { ProgressAnalyticsDashboard } from "../../components/progress-analytics"
 import { isReportUnsynced } from "@/utils/syncEngine";
 import { normalizeToISODate, getClassId } from "../../utils/dailyClassroomUtils";
 import { useAcademicData } from "@/hooks/useAcademicData";
+import { DAILY_PROGRESS_SCOPE_ID } from "../daily-progress/dailyProgressDocLabKeys";
+import { useAcademicLookupMaps } from "./utils/studentMetaResolver";
+import { mapReportItemToDailyProgressData } from "./utils/reportDocLabAdapter";
 import { useTenant } from "@/context/TenantContext";
 import { useFeatureControl } from "@/context/FeatureControlContext";
 import { useAuth } from "@/context/AuthContext";
@@ -57,6 +60,10 @@ import {
   ContextMenuState,
 } from "./types";
 
+// Preloadable DocLab Quick Report Modal for 0ms perceived latency on Copy Report
+const loadDocLabModal = () => import("@/components/print/DocLabQuickReportModal");
+const DocLabQuickReportModal = lazy(loadDocLabModal);
+
 export default function ProgressReportsView({
   hideHeader = false,
   isEmbedded = false,
@@ -68,8 +75,25 @@ export default function ProgressReportsView({
   const { showToast } = useToast();
   const { activeTenantId } = useTenant();
   const academicData: any = useAcademicData() || {};
+  const academicLookupMaps = useAcademicLookupMaps();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const [copyReportModalRecords, setCopyReportModalRecords] = useState<Record<string, string>[] | null>(null);
+  const [copyReportModalTitle, setCopyReportModalTitle] = useState<string>("");
+
+  // Preload DocLabQuickReportModal & templates on idle so Copy Report opens with 0ms perceived latency
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadDocLabModal().catch(() => {});
+      import("@/components/print/docxTemplateEngine")
+        .then((mod) => {
+          mod.fetchCloudDocxTemplates().catch(() => {});
+        })
+        .catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 1. Data management hook (IndexedDB caching, sync queue, multi-endpoint API, permanent delete)
   const {
@@ -374,19 +398,25 @@ export default function ProgressReportsView({
     });
   };
 
-  // Action: Copy Text Report Summary
-  const handleCopyTextReport = (target: any) => {
-    const reportsToCopy = getActiveTargetReports(target);
-    if (reportsToCopy.length === 0) return;
+  // Action: Open Daily Progress DocLab Modal (single report or multi-selected reports joined by `--`)
+  const handleCopyTextReport = useCallback(
+    (target: any) => {
+      const reportsToCopy = getActiveTargetReports(target);
+      if (reportsToCopy.length === 0) return;
 
-    const formattedTexts = reportsToCopy.map(
-      (rep) =>
-        `Student: ${rep.student_name} (${rep.student_group})\nDate: ${rep.formattedDate} ${rep.formattedTime}\nSession: ${rep.session_name}\nPages: ${rep.totalPages}p | Mistakes: ${rep.mistakesCount} | Stucks: ${rep.stucksCount}\nComment: ${rep.comment || "N/A"}`
-    );
+      const mappedRecords = reportsToCopy.map((rep) =>
+        mapReportItemToDailyProgressData(rep, academicLookupMaps)
+      );
+      const modalTitle =
+        reportsToCopy.length === 1
+          ? `${mappedRecords[0]["student-name"] || "Daily Progress"} — Report`
+          : `${reportsToCopy.length} Progress Reports`;
 
-    navigator.clipboard.writeText(formattedTexts.join("\n\n---\n\n"));
-    showToast(`Copied summary for ${reportsToCopy.length} report(s)!`, "info");
-  };
+      setCopyReportModalTitle(modalTitle);
+      setCopyReportModalRecords(mappedRecords);
+    },
+    [getActiveTargetReports, academicLookupMaps]
+  );
 
   // Edit single report
   const handleEditReport = (rep: ReportItem) => {
@@ -486,8 +516,8 @@ export default function ProgressReportsView({
           : []),
         {
           id: "copy",
-          label: `Copy Summary (${selectedIds.size})`,
-          shortLabel: "Copy Summary",
+          label: t("copyReportCount", `Copy Report (${selectedIds.size})`, { count: selectedIds.size }),
+          shortLabel: t("copyReport", "Copy Report"),
           icon: CopyIcon,
           variant: "sub" as const,
           onClick: () => handleCopyTextReport(activeTargets),
@@ -1041,6 +1071,24 @@ export default function ProgressReportsView({
                 ]
           }
         />
+      )}
+
+      {/* DocLab Quick Report Modal (Identical logic & system as Daily Progress Make Report) */}
+      {copyReportModalRecords && copyReportModalRecords.length > 0 && (
+        <Suspense fallback={null}>
+          <DocLabQuickReportModal
+            isOpen={Boolean(copyReportModalRecords)}
+            onClose={() => setCopyReportModalRecords(null)}
+            scopeId={DAILY_PROGRESS_SCOPE_ID}
+            scopeName="Daily Progress"
+            title={copyReportModalTitle || "Daily Progress Report"}
+            returnUrl="/studies/progress-reports/records"
+            dataRecord={copyReportModalRecords[0]}
+            dataRecords={copyReportModalRecords}
+            separator={"\n\n--\n\n"}
+            autoCopy={true}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFeatureControl } from "../../../context/FeatureControlContext";
+import { useTenant } from "../../../context/TenantContext";
+import { useAuth } from "../../../context/AuthContext";
+import { isUserSuperAdmin } from "../../../utils/roleUtils";
 import { useRightSidebar, useDrawerRegistration } from "../../../context/RightSidebarContext";
 import {
   StudentIcon,
@@ -50,6 +53,9 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
   const highlightParam = searchParams.get("highlight");
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(highlightParam);
   const { isSectionEnabled } = useFeatureControl();
+  const { isMultiTenantAdmin } = useTenant();
+  const { user } = useAuth();
+  const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
   const { openDrawer, closeDrawer } = useRightSidebar();
 
   // Granular feature permissions
@@ -96,6 +102,7 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
     metrics,
     refreshData,
     handleUpdateStudentStatus,
+    handleDeleteSingle,
     handleBulkAction,
   } = useStudentDirectoryData();
 
@@ -255,17 +262,19 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
           <StudentStatusTransitionDrawer
             key={`status-${student.id}`}
             student={student}
+            isSuperAdmin={isSuperAdmin}
             onClose={closeDrawer}
             onSuccess={() => {
               closeDrawer();
               refreshData();
             }}
             onUpdateStatus={handleUpdateStudentStatus}
+            onDeleteStudent={isSuperAdmin ? handleDeleteSingle : undefined}
           />
         ),
       };
     },
-    [students, canEditStudent, closeDrawer, refreshData, handleUpdateStudentStatus]
+    [students, canEditStudent, isSuperAdmin, closeDrawer, refreshData, handleUpdateStudentStatus, handleDeleteSingle]
   );
 
   // Drawer registration for student academic placement and transfer

@@ -1,13 +1,16 @@
 import React from "react";
 import ActionMenu, { ActionMenuItem } from "@/components/ui/ActionMenu";
 import { CopyIcon, TrashIcon, EditIcon, PrinterIcon, CloudIcon } from "@/components/ui/Icons";
+import { useTranslation } from "@/i18n";
 import { isReportUnsynced } from "@/utils/syncEngine";
 import { ReportContextMenuProps, ReportItem } from "../types";
+import "../locales";
 
 export interface GetReportMenuItemsOptions {
   report: ReportItem;
   targetList?: ReportItem[];
   extraItems?: ActionMenuItem[];
+  t?: (key: string, fallback: string) => string;
   onSync?: (report: ReportItem) => void;
   onCopyText?: (payload: any) => void;
   onExportCSV?: (payload: any) => void;
@@ -25,6 +28,7 @@ export function getReportMenuItems({
   report,
   targetList,
   extraItems,
+  t,
   onSync,
   onCopyText,
   onExportCSV,
@@ -56,7 +60,7 @@ export function getReportMenuItems({
 
   if (onCopyText) {
     menuItems.push({
-      label: "Copy Summary Text",
+      label: t ? t("copyReport", "Copy Report") : "Copy Report",
       icon: CopyIcon,
       onClick: () => onCopyText(targetPayload),
     });
@@ -132,11 +136,13 @@ export default function ReportContextMenu({
   onEdit,
   onDelete,
 }: ReportContextMenuProps) {
+  const { t } = useTranslation("progressReports");
   if (!report) return null;
 
   const menuItems = getReportMenuItems({
     report,
     targetList,
+    t,
     onSync,
     onCopyText,
     onExportCSV,

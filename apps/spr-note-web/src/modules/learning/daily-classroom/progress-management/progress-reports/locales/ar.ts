@@ -48,4 +48,7 @@ export default {
   records: "سجلات",
   pendingSync: "مزامنة سحابية معلقة",
   pending: "معلق",
+  copyReport: "نسخ التقرير",
+  copyReportCount: "نسخ التقرير ({{count}})",
+  copyAllReportsCount: "نسخ جميع التقارير ({{count}})",
 };

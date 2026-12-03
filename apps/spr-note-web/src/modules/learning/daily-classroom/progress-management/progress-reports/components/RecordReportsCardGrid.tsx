@@ -193,6 +193,7 @@ export default function RecordReportsCardGrid({
 
           const actionMenuItems = getReportMenuItems({
             report,
+            t,
             onSync,
             onCopyText,
             onExportCSV,

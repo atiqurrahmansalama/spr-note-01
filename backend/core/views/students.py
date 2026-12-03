@@ -139,6 +139,29 @@ class StudentViewSet(viewsets.ModelViewSet):
 
         return base_qs.order_by('roll_number', 'name_en')
 
+    def get_permissions(self):
+        if self.action == 'destroy':
+            return [IsAuthenticated(), IsSuperAdmin()]
+        return super().get_permissions()
+
+    def destroy(self, request, *args, **kwargs):
+        student = self.get_object()
+        student_id = student.id
+        inst_id = getattr(student, 'institution_id', None)
+        uniq_id = getattr(student, 'uniq_id', '')
+        student_name = student.name_en or student.name or ''
+        with transaction.atomic():
+            student.delete()
+        if inst_id:
+            invalidate_tenant_cache(str(inst_id))
+        return Response(
+            {
+                "status": "success",
+                "message": f"Student {student_name} ({uniq_id or student_id}) permanently deleted.",
+            },
+            status=status.HTTP_200_OK,
+        )
+
     def perform_create(self, serializer):
         tenant_id = get_scoped_tenant_id(self.request)
         if tenant_id:
@@ -290,10 +313,11 @@ class StudentViewSet(viewsets.ModelViewSet):
                     transition_reason = request.data.get('transition_reason', 'Bulk Academic Transfer')
                     from core.services import transfer_student_academic
                     success_count = 0
+                    history_map = {}
                     errors = []
                     for s_id in student_ids:
                         try:
-                            transfer_student_academic(
+                            transfer_res = transfer_student_academic(
                                 student_id=s_id,
                                 target_department_id=target_department_id,
                                 target_class_id=target_class_id,
@@ -304,6 +328,8 @@ class StudentViewSet(viewsets.ModelViewSet):
                                 transition_reason=transition_reason,
                                 performed_by=request.user
                             )
+                            if isinstance(transfer_res, dict) and transfer_res.get('history_id'):
+                                history_map[str(s_id)] = transfer_res['history_id']
                             success_count += 1
                         except Exception as ex:
                             logger.warning(f"Error transferring student {s_id}: {ex}")
@@ -311,6 +337,14 @@ class StudentViewSet(viewsets.ModelViewSet):
 
                     if success_count == 0 and errors:
                         return Response({"error": f"Failed to transfer students: {errors[0]}"}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response(
+                        {
+                            "status": "success",
+                            "message": f"Successfully transferred {success_count} student(s).",
+                            "history_map": history_map,
+                        },
+                        status=status.HTTP_200_OK,
+                    )
                 elif action_type == 'assign_class':
                     target_class_id = request.data.get('target_class_id') or request.data.get('class_id')
                     if not target_class_id:
@@ -467,6 +501,29 @@ class AdmissionInviteTokenViewSet(viewsets.ModelViewSet):
             else:
                 qs = qs.filter(created_by=user)
         return qs
+
+    def get_permissions(self):
+        if self.action == 'destroy':
+            return [IsAuthenticated(), IsSuperAdmin()]
+        return super().get_permissions()
+
+    def destroy(self, request, *args, **kwargs):
+        student = self.get_object()
+        student_id = student.id
+        inst_id = getattr(student, 'institution_id', None)
+        uniq_id = getattr(student, 'uniq_id', '')
+        student_name = student.name_en or student.name or ''
+        with transaction.atomic():
+            student.delete()
+        if inst_id:
+            invalidate_tenant_cache(str(inst_id))
+        return Response(
+            {
+                "status": "success",
+                "message": f"Student {student_name} ({uniq_id or student_id}) permanently deleted.",
+            },
+            status=status.HTTP_200_OK,
+        )
 
     def perform_create(self, serializer):
         user = self.request.user

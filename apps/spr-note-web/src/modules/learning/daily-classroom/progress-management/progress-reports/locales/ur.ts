@@ -48,4 +48,7 @@ export default {
   records: "ریکارڈز",
   pendingSync: "کلاؤڈ سنک زیر التواء",
   pending: "زیر التواء",
+  copyReport: "رپورٹ کاپی کریں",
+  copyReportCount: "رپورٹ کاپی کریں ({{count}})",
+  copyAllReportsCount: "تمام رپورٹس کاپی کریں ({{count}})",
 };

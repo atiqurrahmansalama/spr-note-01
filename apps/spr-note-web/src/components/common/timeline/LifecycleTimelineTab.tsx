@@ -55,23 +55,24 @@ export const LifecycleTimelineTab: React.FC<LifecycleTimelineTabProps> = ({
 }) => {
   const { showToast } = useToast();
   const { openRightSidebar, closeRightSidebar } = useRightSidebar();
-  const { currentTenant } = useTenant();
+  const { currentTenant, currentInstitution, activeTenantId } = useTenant() as any;
+  const resolvedTenantId = currentTenant?.id || currentInstitution?.id || activeTenantId;
 
   const [records, setRecords] = useState<LifecycleTimelineRecord[]>(() =>
-    lifecycleTimelineStore.getTimeline(currentTenant?.id, entityType, entityId, initialRecord)
+    lifecycleTimelineStore.getTimeline(resolvedTenantId, entityType, entityId, initialRecord)
   );
   const [deletingRecord, setDeletingRecord] = useState<LifecycleTimelineRecord | null>(null);
 
   const refreshTimeline = useCallback(() => {
     if (!entityId) return;
     const items = lifecycleTimelineStore.getTimeline(
-      currentTenant?.id,
+      resolvedTenantId,
       entityType,
       entityId,
       initialRecord
     );
     setRecords(items);
-  }, [currentTenant?.id, entityType, entityId, initialRecord]);
+  }, [resolvedTenantId, entityType, entityId, initialRecord]);
 
   useEffect(() => {
     refreshTimeline();
@@ -104,7 +105,7 @@ export const LifecycleTimelineTab: React.FC<LifecycleTimelineTabProps> = ({
           key={`add_timeline_${entityType}_${entityId}_${Date.now()}`}
           entityType={entityType}
           onSave={(data) => {
-            lifecycleTimelineStore.addEvent(currentTenant?.id, entityType, entityId, data);
+            lifecycleTimelineStore.addEvent(resolvedTenantId, entityType, entityId, data);
             showToast('Milestone logged successfully!', 'success');
             refreshTimeline();
             closeRightSidebar();
@@ -129,7 +130,7 @@ export const LifecycleTimelineTab: React.FC<LifecycleTimelineTabProps> = ({
           entityType={entityType}
           initialData={item}
           onSave={(data) => {
-            lifecycleTimelineStore.updateEvent(currentTenant?.id, entityType, entityId, item.id, data);
+            lifecycleTimelineStore.updateEvent(resolvedTenantId, entityType, entityId, item.id, data);
             showToast('Milestone updated successfully!', 'success');
             refreshTimeline();
             closeRightSidebar();
@@ -313,7 +314,7 @@ export const LifecycleTimelineTab: React.FC<LifecycleTimelineTabProps> = ({
         onClose={() => setDeletingRecord(null)}
         onConfirm={() => {
           if (deletingRecord) {
-            lifecycleTimelineStore.deleteEvent(currentTenant?.id, entityType, entityId, deletingRecord.id);
+            lifecycleTimelineStore.deleteEvent(resolvedTenantId, entityType, entityId, deletingRecord.id);
             showToast('Milestone removed', 'success');
             refreshTimeline();
             setDeletingRecord(null);

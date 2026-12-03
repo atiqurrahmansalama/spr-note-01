@@ -155,6 +155,7 @@ export interface DataTableProps<T = any> {
   renderExpandedFooter?: ((item: T, idx: number, toggleExpand: () => void, level?: number) => React.ReactNode) | null;
   expandedFooterColSpan?: number;
   expandedFooterClassName?: string;
+  expandedFooterRowClassName?: string;
   expandedFooterSpacerClassName?: string;
   expandedColumns?: ExpandedColumn<T>[];
   expandedDividerClassName?: string;
@@ -344,6 +345,7 @@ function DataTable<T = any>({
   renderExpandedFooter = null,
   expandedFooterColSpan = undefined,
   expandedFooterClassName = '',
+  expandedFooterRowClassName = '',
   expandedFooterSpacerClassName = '',
   expandedColumns = undefined,
   expandedDividerClassName = '',
@@ -998,7 +1000,7 @@ function DataTable<T = any>({
                 />
                 <tr
                   key={`expanded-footer-${rowKey}`}
-                  className="theme-bg-sub/30 border-0 animate-fade-in"
+                  className={`theme-bg-sub/30 border-0 animate-fade-in ${expandedFooterRowClassName}`}
                 >
                   {selectable && (
                     <td

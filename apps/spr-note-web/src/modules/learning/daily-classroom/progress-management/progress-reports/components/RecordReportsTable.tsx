@@ -204,8 +204,9 @@ export default function RecordReportsTable({
           />
         )}
         expandedFooterColSpan={columns.length - 1}
-        expandedFooterClassName="!pl-0 !pr-0 pt-2 pb-3 border-b theme-border"
-        expandedFooterSpacerClassName="!w-[68px] !min-w-[68px] !max-w-[68px] p-0 border-b theme-border pointer-events-none select-none"
+        expandedFooterClassName="!pl-0 !pr-0 pt-2 pb-3 border-b !border-[var(--accent-main)]"
+        expandedFooterRowClassName="[&>td]:!border-b [&>td]:!border-[var(--accent-main)]"
+        expandedFooterSpacerClassName="!w-[68px] !min-w-[68px] !max-w-[68px] p-0 border-b !border-[var(--accent-main)] pointer-events-none select-none"
         expandedDividerClassName="hidden"
         selectionHeaderClassName="!w-12 !min-w-[48px] !max-w-[48px] !p-0 text-center"
         selectionCellClassName="!w-12 !min-w-[48px] !max-w-[48px] !p-0 text-center"
@@ -214,7 +215,9 @@ export default function RecordReportsTable({
         tableClassName="w-full min-w-full sm:min-w-[940px] text-left"
         rowClassName={(rep) => {
           const repKey = String(rep.id ?? rep.report_unique_id ?? "");
-          return expandedIds.has(repKey) ? "[&>td]:!border-b-0" : "";
+          return expandedIds.has(repKey)
+            ? "[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]"
+            : "";
         }}
         transparent={false}
       />

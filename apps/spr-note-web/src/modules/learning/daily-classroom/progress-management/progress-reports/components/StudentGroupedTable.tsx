@@ -244,7 +244,9 @@ export default function StudentGroupedTable({
         cellPaddingClass="py-2.5 px-3 sm:px-4 text-xs"
         tableClassName="w-full min-w-full sm:min-w-[1028px] table-fixed text-left"
         rowClassName={(stu: EnrichedStudentRow) =>
-          expandedStudents.has(stu.student_key) ? "[&>td]:!border-b-0" : ""
+          expandedStudents.has(stu.student_key)
+            ? "[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]"
+            : ""
         }
         expandedDividerClassName="hidden"
         onRowContextMenu={(e, stu) => {

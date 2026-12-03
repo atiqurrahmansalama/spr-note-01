@@ -48,4 +48,7 @@ export default {
   records: "রেকর্ড",
   pendingSync: "ক্লাউড সিঙ্ক অপেক্ষমান",
   pending: "অপেক্ষমান",
+  copyReport: "কপি রিপোর্ট",
+  copyReportCount: "কপি রিপোর্ট ({{count}})",
+  copyAllReportsCount: "সব রিপোর্ট কপি ({{count}})",
 };

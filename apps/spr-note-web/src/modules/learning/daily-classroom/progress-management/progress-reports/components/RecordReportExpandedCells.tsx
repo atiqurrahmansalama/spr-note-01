@@ -41,6 +41,7 @@ export function RecordReportExpandedCells({
 }: RecordReportExpandedCellsProps) {
   const actionItems = getReportMenuItems({
     report,
+    t,
     onCopyText,
     onExportCSV,
     onExportJSON,
@@ -106,8 +107,8 @@ export function RecordReportExpandedCells({
         </div>
       </ExpandedCell>
 
-      {/* 6. Empty Spacer under parent 72px Actions column */}
-      <td className="!w-[72px] !min-w-[72px] !max-w-[72px] p-0 border-t theme-border pointer-events-none select-none" />
+      {/* 6. Empty Spacer under parent 68px Actions column (borderless to avoid stray horizontal line) */}
+      <td className="!w-[68px] !min-w-[68px] !max-w-[68px] p-0 !border-0 !border-t-0 !border-b-0 pointer-events-none select-none" />
     </>
   );
 }

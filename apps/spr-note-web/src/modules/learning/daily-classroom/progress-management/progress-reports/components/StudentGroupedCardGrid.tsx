@@ -224,7 +224,9 @@ export default function StudentGroupedCardGrid({
             ...(onCopyText
               ? [
                   {
-                    label: `Copy All Reports (${stu.totalReports})`,
+                    label: t("copyAllReportsCount", `Copy All Reports (${stu.totalReports})`, {
+                      count: stu.totalReports,
+                    }),
                     icon: CopyIcon,
                     onClick: () => onCopyText(stu.reports),
                   },
@@ -402,6 +404,7 @@ export default function StudentGroupedCardGrid({
 
                         const reportActions = getReportMenuItems({
                           report: rep,
+                          t,
                           onSync,
                           onCopyText,
                           onExportCSV,

@@ -27,7 +27,11 @@ export interface DocLabQuickReportModalProps {
   onClose: () => void;
   scopeId: string;
   scopeName?: string;
-  dataRecord: Record<string, string>;
+  dataRecord?: Record<string, string>;
+  /** Optional list of records for multi-report generation joined by `separator` */
+  dataRecords?: Record<string, string>[];
+  /** Separator inserted between rendered multi-record reports (defaults to `\n\n--\n\n`) */
+  separator?: string;
   title?: string;
   returnUrl?: string;
   autoCopy?: boolean;
@@ -47,6 +51,8 @@ export default function DocLabQuickReportModal({
   scopeId,
   scopeName = 'Report',
   dataRecord = {},
+  dataRecords,
+  separator = '\n\n--\n\n',
   title,
   returnUrl,
   autoCopy = false,
@@ -179,6 +185,16 @@ export default function DocLabQuickReportModal({
     });
   }, [savedTemplates, selectedTemplateId, handleSelectTemplate, globalLabel]);
 
+  const recordsToRender = useMemo(() => {
+    if (Array.isArray(dataRecords) && dataRecords.length > 0) {
+      return dataRecords;
+    }
+    if (dataRecord && Object.keys(dataRecord).length > 0) {
+      return [dataRecord];
+    }
+    return [];
+  }, [dataRecord, dataRecords]);
+
   // 3. Populate template with data strictly when modal is open and data has genuinely changed
   useEffect(() => {
     if (!isOpen) return;
@@ -197,22 +213,25 @@ export default function DocLabQuickReportModal({
     }
 
     // Stable hash calculation to completely stop infinite DOMParser / regex execution
-    const currentHash = `${activeTemplate.id}_${activeTemplate.updatedAt || ''}_${JSON.stringify(dataRecord)}`;
+    const currentHash = `${activeTemplate.id}_${activeTemplate.updatedAt || ''}_${separator}_${JSON.stringify(recordsToRender)}`;
     if (prevDataHashRef.current === currentHash) {
       return;
     }
     prevDataHashRef.current = currentHash;
 
-    // Merge template with live data
-    const mergedHtml = mergeTemplateWithData(templateRaw, dataRecord);
-    const plainText = convertDocumentToPlainText(mergedHtml);
+    // Merge template with one or multiple records using exact DocLab rendering
+    const mergedOutputs = (recordsToRender.length > 0 ? recordsToRender : [{}])
+      .map((record) => convertDocumentToPlainText(mergeTemplateWithData(templateRaw, record)).trim())
+      .filter(Boolean);
+
+    const plainText = mergedOutputs.join(separator);
     setCurrentText(plainText);
 
     // Auto-copy to clipboard on open if requested
     if (autoCopy && plainText) {
       performCopy(plainText);
     }
-  }, [isOpen, activeTemplate, dataRecord, autoCopy, performCopy]);
+  }, [isOpen, activeTemplate, recordsToRender, separator, autoCopy, performCopy]);
 
   // Copy handler with visual confirmation
   const handleCopy = () => {
@@ -241,9 +260,9 @@ export default function DocLabQuickReportModal({
   // Navigate to DocLab Studio workspace
   const handleGoToDocLab = () => {
     onClose();
-    if (dataRecord && Object.keys(dataRecord).length > 0) {
+    if (recordsToRender.length > 0) {
       try {
-        sessionStorage.setItem(`spr_doclab_scope_data_${scopeId}`, JSON.stringify([dataRecord]));
+        sessionStorage.setItem(`spr_doclab_scope_data_${scopeId}`, JSON.stringify(recordsToRender));
       } catch (e) {
         console.warn('Failed to store doclab scope data in sessionStorage', e);
       }

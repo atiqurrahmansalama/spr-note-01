@@ -48,4 +48,7 @@ export default {
   records: "records",
   pendingSync: "Pending Cloud Sync",
   pending: "Pending",
+  copyReport: "Copy Report",
+  copyReportCount: "Copy Report ({{count}})",
+  copyAllReportsCount: "Copy All Reports ({{count}})",
 };

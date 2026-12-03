@@ -165,6 +165,7 @@ export function useRecordReportsColumns({
 
         const actionItems = getReportMenuItems({
           report: rep,
+          t,
           onSync,
           onCopyText,
           onExportCSV,

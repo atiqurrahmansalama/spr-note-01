@@ -44,6 +44,7 @@ import {
   DocumentTextIcon,
 } from '../../../../components/ui/Icons';
 import { transferReasonsStore, students as studentStore } from '../../../../utils/localStore';
+import { lifecycleTimelineStore } from '../../../../components/common/timeline/lifecycleTimelineStore';
 
 const getTodayDate = (): string => {
   const d = new Date();
@@ -71,8 +72,9 @@ export function StudentTransferDrawer({
   onSuccess,
 }: StudentTransferDrawerProps) {
   const { showToast } = useToast() as any;
-  const tenantContext = useTenant ? useTenant() : null;
-  const activeTenantId = tenantContext?.activeTenantId || 'default';
+  const tenantContext = useTenant ? (useTenant() as any) : null;
+  const activeTenantId =
+    tenantContext?.currentInstitution?.id || tenantContext?.activeTenantId || 'default';
 
   // Academic hierarchy context
   const {
@@ -396,6 +398,89 @@ export function StudentTransferDrawer({
     Boolean(sanitizeId(targetGroupId)) ||
     Boolean(sanitizeId(targetRoomId));
 
+  /**
+   * Automatically records dynamic, editable Academic Transfer milestones inside each
+   * transferred student's Lifecycle Timeline (compatible with Add/Edit Milestone drawer).
+   */
+  const recordTransferMilestones = (
+    targetStudentIds: (string | number)[],
+    finalReason: string,
+    historyMap?: Record<string, string>,
+    singleHistoryId?: string
+  ) => {
+    const cleanDept = sanitizeId(targetDepartmentId);
+    const cleanClass = sanitizeId(targetClassId);
+    const cleanSec = sanitizeId(targetSectionId);
+    const cleanGrp = sanitizeId(targetGroupId);
+    const cleanRoom = sanitizeId(targetRoomId);
+
+    const deptObj = cleanDept
+      ? departments.find((d: any) => String(d.id) === String(cleanDept))
+      : null;
+    const clsObj = cleanClass
+      ? classes.find((c: any) => String(c.id) === String(cleanClass))
+      : null;
+    const secObj = cleanSec
+      ? [...(availableSections || []), ...(sections || [])].find(
+          (s: any) => String(s.id) === String(cleanSec)
+        )
+      : null;
+    const grpObj = cleanGrp
+      ? [...(extraGroups || []), ...(availableGroups || []), ...(groups || [])].find(
+          (g: any) => String(g.id) === String(cleanGrp)
+        )
+      : null;
+
+    const destParts = [
+      clsObj?.name,
+      secObj?.section_name || secObj?.name,
+      grpObj?.name,
+    ].filter(Boolean);
+    const destSummary =
+      destParts.join(' • ') ||
+      deptObj?.name ||
+      (cleanRoom ? 'Dormitory Reassignment' : 'Updated Academic Placement');
+
+    const sourceList = [
+      ...(student ? [student] : []),
+      ...(loadedStudents || []),
+      ...(selectedStudents || []),
+    ];
+
+    targetStudentIds.forEach((sid) => {
+      const matchedStu = sourceList.find((item: any) => String(item?.id) === String(sid));
+      const prevParts = matchedStu
+        ? [
+            matchedStu.student_class_name ||
+              matchedStu.class_name ||
+              matchedStu.student_class?.name,
+            matchedStu.section_name ||
+              matchedStu.student_section_name ||
+              matchedStu.section?.section_name ||
+              matchedStu.section?.name,
+            matchedStu.student_group_name ||
+              matchedStu.group_name ||
+              matchedStu.student_group?.name,
+          ].filter(Boolean)
+        : [];
+      const prevSummary = prevParts.join(' • ');
+
+      const mappedHistoryId = historyMap?.[String(sid)] || singleHistoryId;
+      lifecycleTimelineStore.addEvent(activeTenantId, 'student', sid, {
+        id: mappedHistoryId ? `acad_hist_${mappedHistoryId}` : undefined,
+        date: transitionDate || getTodayDate(),
+        badge: 'Academic Transfer',
+        title: `Transferred to ${destSummary}`,
+        subtitle: prevSummary
+          ? `From ${prevSummary} → ${destSummary}`
+          : deptObj?.name || 'Academic Reassignment',
+        description: finalReason,
+        iconKey: 'transfer',
+        color: 'cobalt',
+      });
+    });
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e && e.preventDefault) e.preventDefault();
 
@@ -449,6 +534,8 @@ export function StudentTransferDrawer({
         });
 
         if (res.ok) {
+          const resData = await res.json().catch(() => ({}));
+          recordTransferMilestones(studentIds, finalReason, resData?.history_map);
           showToast(
             `Successfully transferred ${studentIds.length} students with academic placement recorded!`,
             'success'
@@ -487,6 +574,7 @@ export function StudentTransferDrawer({
 
         if (res.ok) {
           const data = await res.json();
+          recordTransferMilestones([targetStudentId], finalReason, undefined, data?.history_id);
           showToast(
             data.message || `Student academic placement transferred successfully!`,
             'success'
