@@ -6,17 +6,29 @@
  * defaults to empty string so requests are cleanly routed through the relative path.
  */
 
-export const getApiBaseUrl = (): string => {
-  const envUrl =
-    typeof import.meta !== 'undefined' && (import.meta as any).env
-      ? (import.meta as any).env.VITE_API_BASE_URL
-      : typeof process !== 'undefined' && (process as any).env
-      ? (process as any).env.VITE_API_BASE_URL
-      : '';
+const isLoopbackUrl = (url: string): boolean =>
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
 
-  // In browser local development with Vite dev server (e.g. localhost / 127.0.0.1),
-  // routing requests through Vite's built-in proxy ('') prevents CORS preflight drops,
-  // origin mismatches (e.g. localhost:5174 vs 127.0.0.1:8000), and dynamic port binding issues.
+export const getApiBaseUrl = (): string => {
+  const viteEnv =
+    typeof import.meta !== 'undefined' && (import.meta as any).env
+      ? (import.meta as any).env
+      : null;
+
+  const envUrl = viteEnv
+    ? viteEnv.VITE_API_BASE_URL
+    : typeof process !== 'undefined' && (process as any).env
+    ? (process as any).env.VITE_API_BASE_URL
+    : '';
+
+  // In Vite dev mode, route relative requests through Vite's built-in proxy ('')
+  // whenever VITE_API_BASE_URL is unset or points to loopback (127.0.0.1/localhost).
+  // This lets both PC (localhost:5174) and Phone (LAN / Tailscale IP:5174) reach the backend without CORS issues.
+  if (viteEnv?.DEV && (!envUrl || (typeof envUrl === 'string' && isLoopbackUrl(envUrl)))) {
+    return '';
+  }
+
+  // Fallback check for local loopback access outside Vite DEV flag
   if (typeof window !== 'undefined' && window.location) {
     const host = window.location.hostname;
     if (host === 'localhost' || host === '127.0.0.1') {

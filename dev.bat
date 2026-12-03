@@ -29,22 +29,26 @@ if /i "%1"=="spr" goto run_spr
 if /i "%1"=="1" goto run_spr
 if /i "%1"=="all" goto run_all
 if /i "%1"=="3" goto run_all
+if /i "%1"=="mobile" goto run_mobile
+if /i "%1"=="4" goto run_mobile
 
 :: Interactive Selection Menu
 echo Select development mode to launch:
 echo.
-echo   [1] SPR Note Full Stack (Backend + Frontend in Tabs)
+echo   [1] SPR Note Full Stack (Local PC)
 echo   [2] Our Little Universe (Port 5175)
 echo   [3] Launch All (SPR Note + Our Little Universe in 3 Tabs)
-echo   [4] Exit
+echo   [4] SPR Note Mobile / Tailscale Mode (PC + Phone Access)
+echo   [5] Exit
 echo.
-set /p "CHOICE=Enter choice [1-4] (Default is 1): "
+set /p "CHOICE=Enter choice [1-5] (Default is 1): "
 
 if "%CHOICE%"=="" set "CHOICE=1"
 if "%CHOICE%"=="1" goto run_spr
 if "%CHOICE%"=="2" goto run_universe
 if "%CHOICE%"=="3" goto run_all
-if "%CHOICE%"=="4" exit /b 0
+if "%CHOICE%"=="4" goto run_mobile
+if "%CHOICE%"=="5" exit /b 0
 
 echo [!] Invalid selection. Defaulting to SPR Note Full Stack...
 timeout /t 1 >nul
@@ -52,7 +56,7 @@ goto run_spr
 
 :run_spr
 echo.
-echo [*] Starting SPR Note (Backend: 8000, Frontend: 5173)...
+echo [*] Starting SPR Note (Backend: 8000, Frontend: 5174)...
 if "%USE_WT%"=="1" (
     echo [*] Launching tabs in Windows Terminal...
     start "" wt -d "%~dp0backend" --title "SPR Note - Backend" cmd /k "%PYTHON_CMD% manage.py runserver" ; nt -d "%~dp0apps\spr-note-web" --title "SPR Note - Frontend" cmd /k "%PM_CMD% run dev"
@@ -65,6 +69,27 @@ if "%USE_WT%"=="1" (
 )
 echo [*] Backend:  http://127.0.0.1:8000
 echo [*] Frontend: http://localhost:5174
+echo.
+pause
+exit /b 0
+
+:run_mobile
+echo.
+echo [*] Starting SPR Note in Mobile / Tailscale Preview Mode (Backend: 8000, Frontend: 5174)...
+if "%USE_WT%"=="1" (
+    echo [*] Launching tabs in Windows Terminal...
+    start "" wt -d "%~dp0backend" --title "SPR Note - Backend" cmd /k "%PYTHON_CMD% manage.py runserver" ; nt -d "%~dp0apps\spr-note-web" --title "SPR Note - Frontend (Mobile/LAN)" cmd /k "%PM_CMD% run dev:mobile"
+    echo [OK] Both services launched in Windows Terminal tabs!
+) else (
+    echo [!] Windows Terminal not detected. Falling back to separate windows...
+    start "SPR Note - Backend" /D "%~dp0backend" cmd /k "%PYTHON_CMD% manage.py runserver"
+    start "SPR Note - Frontend (Mobile/LAN)" /D "%~dp0apps\spr-note-web" cmd /k "%PM_CMD% run dev:mobile"
+    echo [OK] Both services launched in separate windows!
+)
+echo [*] Backend:  http://127.0.0.1:8000
+echo [*] PC URL:   http://localhost:5174
+echo [*] Phone URLs (use Tailscale IP if outside Wi-Fi, or LAN IP on same Wi-Fi):
+powershell -NoProfile -Command "[System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' } | ForEach-Object { $n = $_.Name; $_.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $ip = $_.Address.IPAddressToString; if ($ip -notlike '127.*' -and $ip -notlike '169.254.*') { Write-Host ('    http://' + $ip + ':5174  [' + $n + ']') } } }"
 echo.
 pause
 exit /b 0
