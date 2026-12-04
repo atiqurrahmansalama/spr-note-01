@@ -115,7 +115,7 @@ export const ClassAdmissionRequirementsPanel: React.FC<AdmissionTaxonomyProps> =
           renderBadge: (val: any) => {
             if (!val || val === "ALL" || (Array.isArray(val) && (val.length === 0 || val[0] === "ALL"))) {
               return (
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold theme-bg-sub border theme-border theme-text-secondary">
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold theme-bg-app border-0 theme-text-secondary">
                   All Classes (General)
                 </span>
               );
@@ -124,7 +124,7 @@ export const ClassAdmissionRequirementsPanel: React.FC<AdmissionTaxonomyProps> =
             const matchedClass = classesList.find((c: any) => String(c.id) === String(singleId));
             const label = matchedClass ? (matchedClass.code ? `${matchedClass.name} (${matchedClass.code})` : matchedClass.name) : singleId;
             return (
-              <span className="px-2.5 py-1 rounded-md text-xs font-bold theme-bg-elevated theme-text-primary border theme-border shadow-2xs">
+              <span className="px-2.5 py-1 rounded-lg text-xs font-bold theme-bg-app theme-text-primary border-0 shadow-2xs">
                 {label}
               </span>
             );
@@ -146,7 +146,7 @@ export const ClassAdmissionRequirementsPanel: React.FC<AdmissionTaxonomyProps> =
                 {docs.map((doc: string, i: number) => (
                   <span
                     key={i}
-                    className="px-2 py-0.5 rounded-md text-[10px] font-bold theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20"
+                    className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[var(--accent-main)]/15 theme-accent border-0"
                   >
                     {doc}
                   </span>

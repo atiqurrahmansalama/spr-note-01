@@ -14,6 +14,7 @@ from django.db.models import Max, Q, Count, Avg, Sum, F
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from core.i18n_utils import normalize_serializer_i18n_pair
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema_field
@@ -46,6 +47,7 @@ class StudentAcademicHistorySerializer(serializers.ModelSerializer):
     student_name = serializers.CharField(source='student.name_en', read_only=True, default='')
     student_uniq_id = serializers.CharField(source='student.uniq_id', read_only=True, default='')
     student_class_name = serializers.CharField(source='student_class.name', read_only=True, default='')
+    section_name = serializers.CharField(source='section.section_name', read_only=True, default='')
     student_group_name = serializers.CharField(source='student_group.name', read_only=True, default='')
     department_name = serializers.CharField(source='student_class.department.name', read_only=True, default='')
     department_type = serializers.CharField(source='student_class.department_type', read_only=True, default='')
@@ -72,6 +74,7 @@ class StudentAcademicHistorySerializer(serializers.ModelSerializer):
         fields = [
             'id', 'student', 'student_name', 'student_uniq_id',
             'student_class', 'student_class_name',
+            'section', 'section_name',
             'student_group', 'student_group_name',
             'department_name', 'department_type',
             'start_date', 'end_date', 'is_current',
@@ -334,14 +337,40 @@ class StudentSerializer(serializers.ModelSerializer):
 
 
 class StudentGuardianSerializer(serializers.ModelSerializer):
+    father_name_i18n = serializers.JSONField(required=False, default=dict)
+    father_occupation_i18n = serializers.JSONField(required=False, default=dict)
+    mother_name_i18n = serializers.JSONField(required=False, default=dict)
+    mother_occupation_i18n = serializers.JSONField(required=False, default=dict)
+    primary_guardian_name_i18n = serializers.JSONField(required=False, default=dict)
+    guardian_relation_i18n = serializers.JSONField(required=False, default=dict)
+
     class Meta:
         model = StudentGuardian
         fields = [
-            'id', 'father_name', 'father_phone', 'father_occupation',
-            'mother_name', 'mother_phone', 'mother_occupation', 'primary_guardian_name',
-            'primary_guardian_phone', 'guardian_relation', 'guardian_nid',
-            'emergency_contact_phone'
+            'id', 'father_name', 'father_name_i18n', 'father_phone',
+            'father_occupation', 'father_occupation_i18n',
+            'mother_name', 'mother_name_i18n', 'mother_phone',
+            'mother_occupation', 'mother_occupation_i18n',
+            'primary_guardian_name', 'primary_guardian_name_i18n',
+            'primary_guardian_phone', 'guardian_relation', 'guardian_relation_i18n',
+            'guardian_nid', 'emergency_contact_phone'
         ]
+
+    def to_internal_value(self, data):
+        mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        normalize_serializer_i18n_pair(mutable_data, 'father_name', 'father_name_i18n', max_length=255)
+        normalize_serializer_i18n_pair(mutable_data, 'father_occupation', 'father_occupation_i18n', max_length=128)
+        normalize_serializer_i18n_pair(mutable_data, 'mother_name', 'mother_name_i18n', max_length=255)
+        normalize_serializer_i18n_pair(mutable_data, 'mother_occupation', 'mother_occupation_i18n', max_length=128)
+        normalize_serializer_i18n_pair(mutable_data, 'primary_guardian_name', 'primary_guardian_name_i18n', max_length=255)
+        normalize_serializer_i18n_pair(
+            mutable_data,
+            'guardian_relation',
+            'guardian_relation_i18n',
+            max_length=64,
+            empty_scalar='Father'
+        )
+        return super().to_internal_value(mutable_data)
 
 
 class StudentAcademicDetailSerializer(serializers.ModelSerializer):
@@ -353,6 +382,18 @@ class StudentAcademicDetailSerializer(serializers.ModelSerializer):
     )
     class_or_group_name = serializers.CharField(source='class_or_group.name', read_only=True)
     admission_date = serializers.DateField(required=False, allow_null=True)
+    previous_school_name_i18n = serializers.JSONField(required=False, default=dict)
+    previous_school_address_i18n = serializers.JSONField(required=False, default=dict)
+    previous_class_i18n = serializers.JSONField(required=False, default=dict)
+    previous_study_details_i18n = serializers.JSONField(required=False, default=dict)
+
+    def to_internal_value(self, data):
+        mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        normalize_serializer_i18n_pair(mutable_data, 'previous_school_name', 'previous_school_name_i18n', max_length=255)
+        normalize_serializer_i18n_pair(mutable_data, 'previous_school_address', 'previous_school_address_i18n', max_length=255)
+        normalize_serializer_i18n_pair(mutable_data, 'previous_class', 'previous_class_i18n', max_length=150)
+        normalize_serializer_i18n_pair(mutable_data, 'previous_study_details', 'previous_study_details_i18n', empty_scalar='')
+        return super().to_internal_value(mutable_data)
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
@@ -367,10 +408,14 @@ class StudentAcademicDetailSerializer(serializers.ModelSerializer):
         model = StudentAcademicDetail
         fields = [
             'id', 'session_year', 'class_or_group_id', 'class_or_group_name',
-            'roll_number', 'admission_date', 'previous_school_name', 'previous_school_address',
-            'previous_class', 'previous_roll_number', 'previous_grade', 'previous_average',
+            'roll_number', 'admission_date',
+            'previous_school_name', 'previous_school_name_i18n',
+            'previous_school_address', 'previous_school_address_i18n',
+            'previous_class', 'previous_class_i18n',
+            'previous_roll_number', 'previous_grade', 'previous_average',
             'previous_result', 'previous_passing_year',
-            'previous_study_details', 'tc_number'
+            'previous_study_details', 'previous_study_details_i18n',
+            'tc_number'
         ]
 
 
@@ -392,7 +437,7 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Student
         fields = [
-            'id', 'name', 'bangla_name', 'student_id_card_number', 'gender', 'dob',
+            'id', 'name', 'name_en', 'bangla_name', 'name_i18n', 'student_id_card_number', 'gender', 'dob',
             'blood_group', 'birth_certificate_no', 'nid_no', 'photo', 'present_address_data',
             'permanent_address_data', 'academic_data', 'guardian_data',
             'latitude', 'longitude', 'map_place_id',
@@ -402,6 +447,17 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+
+        normalize_serializer_i18n_pair(mutable_data, 'name_en', 'name_i18n', secondary_key='bangla_name', max_length=150)
+        if not mutable_data.get('name') and mutable_data.get('name_en'):
+            mutable_data['name'] = mutable_data['name_en']
+        elif isinstance(mutable_data.get('name'), dict):
+            normalize_serializer_i18n_pair(mutable_data, 'name', 'name_i18n', secondary_key='bangla_name', max_length=150)
+            if not mutable_data.get('name_en') and mutable_data.get('name'):
+                mutable_data['name_en'] = mutable_data['name']
+        elif mutable_data.get('name') and not mutable_data.get('name_en'):
+            mutable_data['name_en'] = str(mutable_data['name']).strip()
+            normalize_serializer_i18n_pair(mutable_data, 'name_en', 'name_i18n', secondary_key='bangla_name', max_length=150)
 
         # Map student_section -> section
         if ('section' not in mutable_data or not mutable_data.get('section')) and mutable_data.get('student_section'):
@@ -581,6 +637,7 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
     details = StudentDetailSerializer(read_only=True)
 
     student_class_name = serializers.CharField(source='student_class.name', read_only=True, default='')
+    section_name = serializers.CharField(source='section.section_name', read_only=True, default='')
     student_group_name = serializers.CharField(source='student_group.name', read_only=True, default='')
     branch_name = serializers.CharField(source='branch.name', read_only=True, default='')
     section_name = serializers.CharField(source='section.section_name', read_only=True, default='')
@@ -603,7 +660,7 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Student
         fields = [
-            'id', 'uniq_id', 'roll_number', 'name', 'name_en', 'bangla_name', 
+            'id', 'uniq_id', 'roll_number', 'name', 'name_en', 'bangla_name', 'name_i18n',
             'student_id_card_number', 'gender', 'dob', 'blood_group', 'admission_date',
             'birth_certificate_no', 'nid_no', 'photo', 'present_address', 'permanent_address', 
             'latitude', 'longitude', 'map_place_id', 'branch', 'branch_name',
@@ -618,20 +675,14 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
     def to_internal_value(self, data):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
 
-        # Handle multi-language name_i18n sync
-        if 'name_i18n' in mutable_data and isinstance(mutable_data['name_i18n'], dict):
-            if not mutable_data.get('name_en') and mutable_data['name_i18n'].get('en'):
-                mutable_data['name_en'] = mutable_data['name_i18n']['en']
-            if not mutable_data.get('bangla_name') and mutable_data['name_i18n'].get('bn'):
-                mutable_data['bangla_name'] = mutable_data['name_i18n']['bn']
+        normalize_serializer_i18n_pair(mutable_data, 'name_en', 'name_i18n', secondary_key='bangla_name', max_length=150)
 
         # If name is passed as dictionary
         if 'name' in mutable_data and isinstance(mutable_data['name'], dict):
-            name_dict = mutable_data['name']
-            if not mutable_data.get('name_en'):
-                mutable_data['name_en'] = name_dict.get('en') or name_dict.get('bn') or next(iter(name_dict.values()), '')
-            if not mutable_data.get('bangla_name') and name_dict.get('bn'):
-                mutable_data['bangla_name'] = name_dict.get('bn')
+            normalize_serializer_i18n_pair(mutable_data, 'name', 'name_i18n', secondary_key='bangla_name', max_length=150)
+            if not mutable_data.get('name_en') and mutable_data.get('name'):
+                mutable_data['name_en'] = mutable_data['name']
+        elif not mutable_data.get('name') and mutable_data.get('name_en'):
             mutable_data['name'] = mutable_data['name_en']
 
         # Map student_section -> section
@@ -686,13 +737,20 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
             'dob': instance.dob or details_obj.get('date_of_birth'),
             'blood_group': instance.blood_group or details_obj.get('blood_group'),
             'father_name': g_detail.get('father_name') or details_obj.get('father_name'),
+            'father_name_i18n': g_detail.get('father_name_i18n') or details_obj.get('father_name_i18n') or {},
             'mother_name': g_detail.get('mother_name') or details_obj.get('mother_name'),
+            'mother_name_i18n': g_detail.get('mother_name_i18n') or details_obj.get('mother_name_i18n') or {},
             'guardian_name': g_detail.get('primary_guardian_name') or g_detail.get('father_name') or details_obj.get('guardian_name'),
+            'guardian_name_i18n': g_detail.get('primary_guardian_name_i18n') or g_detail.get('father_name_i18n') or details_obj.get('guardian_name_i18n') or {},
             'guardian_phone': g_detail.get('primary_guardian_phone') or g_detail.get('father_phone') or details_obj.get('guardian_phone'),
             'emergency_phone': g_detail.get('emergency_contact_phone') or details_obj.get('emergency_phone'),
             'emergency_contact_phone': g_detail.get('emergency_contact_phone') or details_obj.get('emergency_phone'),
             'guardian_relation': g_detail.get('guardian_relation') or details_obj.get('guardian_relation'),
+            'guardian_relation_i18n': g_detail.get('guardian_relation_i18n') or details_obj.get('guardian_relation_i18n') or {},
             'father_occupation': g_detail.get('father_occupation'),
+            'father_occupation_i18n': g_detail.get('father_occupation_i18n') or {},
+            'mother_occupation': g_detail.get('mother_occupation'),
+            'mother_occupation_i18n': g_detail.get('mother_occupation_i18n') or {},
             'guardian_profession': g_detail.get('father_occupation'),
             'initial_completed_juz': details_obj.get('initial_completed_juz', 0),
         }

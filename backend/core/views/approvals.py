@@ -1,12 +1,15 @@
 from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.models import AcademicInstitution, ApprovalRequest
+from core.models import AcademicInstitution, ApprovalAttachment, ApprovalRequest
 from core.permissions import HasSectionAccess, IsAdminUserRole
 from core.serializers.approvals import (
+    ApprovalAttachmentSerializer,
     ApprovalDecisionSerializer,
     ApprovalRequestDetailSerializer,
     ApprovalRequestListSerializer,
@@ -23,6 +26,11 @@ class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
 
     permission_classes = [IsAuthenticated, IsAdminUserRole, HasSectionAccess]
     required_section_key = "staff_management"
+
+    def get_permissions(self):
+        if self.action == "upload_attachment":
+            return [IsAuthenticated()]
+        return super().get_permissions()
 
     def get_serializer_class(self):
         if self.action == "retrieve":
@@ -116,4 +124,62 @@ class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
             admin_remarks=serializer.validated_data.get("admin_remarks", ""),
         )
         return Response(result, status=status.HTTP_200_OK)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="upload-attachment",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def upload_attachment(self, request, pk=None):
+        """
+        Allows the submitting applicant or an authorized institution reviewer to attach
+        a student photo or supporting document directly to a pending ApprovalRequest.
+        """
+        req = ApprovalRequest.objects.filter(pk=pk).select_related("institution", "submitted_by").first()
+        if not req:
+            return Response({"error": "Approval request not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        user = request.user
+        is_owner = bool(req.submitted_by_id and req.submitted_by_id == user.id)
+        is_admin = bool(user.is_superuser or getattr(user, "user_type", "").upper() == "SUPER_ADMIN")
+        tenant_id = get_scoped_tenant_id(request)
+        same_tenant_staff = bool(
+            getattr(user, "is_staff", False)
+            and (str(tenant_id) == str(req.institution_id) or str(getattr(user, "institution_id", "")) == str(req.institution_id))
+        )
+
+        if not (is_owner or is_admin or same_tenant_staff):
+            raise PermissionDenied("You do not have permission to attach files to this application.")
+
+        uploaded_file = request.FILES.get("file") or request.FILES.get("photo")
+        if not uploaded_file:
+            return Response({"error": "No file was uploaded."}, status=status.HTTP_400_BAD_REQUEST)
+
+        attachment_kind = str(request.data.get("attachment_kind") or ("PHOTO" if "photo" in request.FILES else "DOCUMENT")).upper()
+        if attachment_kind not in ("PHOTO", "DOCUMENT"):
+            attachment_kind = "DOCUMENT"
+
+        doc_type = str(request.data.get("doc_type") or "OTHER")[:64]
+        title = str(request.data.get("title") or uploaded_file.name or "")[:255]
+
+        attachment = ApprovalAttachment.objects.create(
+            approval_request=req,
+            attachment_kind=attachment_kind,
+            doc_type=doc_type,
+            title=title,
+            file=uploaded_file,
+            uploaded_by=user,
+        )
+
+        serialized = ApprovalAttachmentSerializer(attachment, context={"request": request}).data
+        meta = dict(req.summary_meta or {})
+        if attachment_kind == "PHOTO":
+            meta["photo_url"] = serialized.get("file_url") or ""
+        meta["attachments_count"] = req.attachments.count()
+        req.summary_meta = meta
+        req.save(update_fields=["summary_meta", "updated_at"])
+
+        return Response(serialized, status=status.HTTP_201_CREATED)
+
 

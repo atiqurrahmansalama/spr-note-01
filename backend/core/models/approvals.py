@@ -183,3 +183,41 @@ class ApprovalActionLog(models.Model):
     def __str__(self):
         return f"{self.action} on {self.request.tracking_code} at {self.created_at}"
 
+
+class ApprovalAttachment(models.Model):
+    """
+    Pre-approval media & credential attachments uploaded before target record provisioning.
+    """
+    KIND_CHOICES = (
+        ('PHOTO', 'Profile Photo'),
+        ('DOCUMENT', 'Supporting Document'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    approval_request = models.ForeignKey(
+        ApprovalRequest,
+        on_delete=models.CASCADE,
+        related_name='attachments'
+    )
+    attachment_kind = models.CharField(max_length=24, choices=KIND_CHOICES, default='DOCUMENT')
+    doc_type = models.CharField(max_length=64, blank=True, default='OTHER')
+    title = models.CharField(max_length=255, blank=True, default='')
+    file = models.FileField(upload_to='approvals/attachments/')
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='uploaded_approval_attachments'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        verbose_name = "Approval Attachment"
+        verbose_name_plural = "Approval Attachments"
+
+    def __str__(self):
+        return f"{self.attachment_kind}: {self.title or self.doc_type} ({self.approval_request.tracking_code})"
+
+

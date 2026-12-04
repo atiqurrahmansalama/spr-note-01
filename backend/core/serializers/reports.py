@@ -123,12 +123,21 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
     is_deleted = serializers.SerializerMethodField()
     delete_time = serializers.SerializerMethodField()
 
-    # â”€â”€ Related info â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Related info ──────────────────────────────────────────
     student_details = StudentSerializer(source='student', read_only=True)
     student_name = serializers.CharField(required=False, allow_blank=True)
     student_group = serializers.CharField(source='student.group_name', read_only=True)
-    student_section = serializers.CharField(source='student.section.section_name', read_only=True, default='')
-    student_section_name = serializers.CharField(source='student.section.section_name', read_only=True, default='')
+    section_id = serializers.SerializerMethodField()
+    section_name = serializers.SerializerMethodField()
+    student_section = serializers.SerializerMethodField()
+    student_section_name = serializers.SerializerMethodField()
+    class_id = serializers.SerializerMethodField()
+    student_class_id = serializers.SerializerMethodField()
+    class_name = serializers.SerializerMethodField()
+    student_class_name = serializers.SerializerMethodField()
+    department_id = serializers.SerializerMethodField()
+    department_name = serializers.SerializerMethodField()
+    department_code = serializers.SerializerMethodField()
     date = serializers.DateTimeField(format="%Y-%m-%d %H:%M:%S", required=False)
     student = serializers.PrimaryKeyRelatedField(
         queryset=Student.objects.all(), required=False, allow_null=True
@@ -160,7 +169,11 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'report_unique_id', 'date', 'date_time', 'report_date', 'generate_date',
             'formattedDate', 'formattedTime',
-            'student', 'student_name', 'student_group', 'student_section', 'student_section_name', 'student_details',
+            'student', 'student_name', 'student_group',
+            'section_id', 'section_name', 'student_section', 'student_section_name',
+            'class_id', 'student_class_id', 'class_name', 'student_class_name',
+            'department_id', 'department_name', 'department_code',
+            'student_details',
             'session_name',
             'total_page',
             'total_mistake', 'total_stuck',
@@ -378,6 +391,89 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
     @extend_schema_field(OpenApiTypes.STR)
     def get_teacher(self, obj):
         return self.get_teacher_name(obj)
+
+    def _resolve_snapshot_dept(self, obj):
+        if getattr(obj, 'department_id', None) and getattr(obj, 'department', None):
+            return obj.department
+        if getattr(obj, 'student_class_id', None) and getattr(obj, 'student_class', None) and getattr(obj.student_class, 'department', None):
+            return obj.student_class.department
+        stu = getattr(obj, 'student', None)
+        if stu and getattr(stu, 'student_class', None) and getattr(stu.student_class, 'department', None):
+            return stu.student_class.department
+        return None
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_section_id(self, obj):
+        if getattr(obj, 'section_id', None):
+            return str(obj.section_id)
+        stu = getattr(obj, 'student', None)
+        return str(stu.section_id) if (stu and getattr(stu, 'section_id', None)) else ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_section_name(self, obj):
+        if getattr(obj, 'section_id', None) and getattr(obj, 'section', None):
+            return obj.section.section_name or ''
+        if getattr(obj, 'section_name', ''):
+            return obj.section_name
+        stu = getattr(obj, 'student', None)
+        if stu and getattr(stu, 'section', None):
+            return stu.section.section_name or ''
+        return ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_student_section(self, obj):
+        return self.get_section_name(obj)
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_student_section_name(self, obj):
+        return self.get_section_name(obj)
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_class_id(self, obj):
+        if getattr(obj, 'student_class_id', None):
+            return str(obj.student_class_id)
+        stu = getattr(obj, 'student', None)
+        return str(stu.student_class_id) if (stu and getattr(stu, 'student_class_id', None)) else ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_student_class_id(self, obj):
+        return self.get_class_id(obj)
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_class_name(self, obj):
+        if getattr(obj, 'student_class_id', None) and getattr(obj, 'student_class', None):
+            return obj.student_class.name or ''
+        if getattr(obj, 'class_name', ''):
+            return obj.class_name
+        stu = getattr(obj, 'student', None)
+        if stu and getattr(stu, 'student_class', None):
+            return stu.student_class.name or ''
+        return ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_student_class_name(self, obj):
+        return self.get_class_name(obj)
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_department_id(self, obj):
+        if getattr(obj, 'department_id', None):
+            return str(obj.department_id)
+        dept = self._resolve_snapshot_dept(obj)
+        return str(dept.id) if dept else ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_department_name(self, obj):
+        if getattr(obj, 'department_id', None) and getattr(obj, 'department', None):
+            return obj.department.name or ''
+        if getattr(obj, 'department_name', ''):
+            return obj.department_name
+        dept = self._resolve_snapshot_dept(obj)
+        return dept.name if dept else ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_department_code(self, obj):
+        dept = self._resolve_snapshot_dept(obj)
+        return getattr(dept, 'code', '') or '' if dept else ''
 
     # â”€â”€ Input pre-processing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -753,6 +849,26 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
 
         if student_obj and not validated_data.get('student_name'):
             validated_data['student_name'] = student_obj.name_en or student_obj.name or 'Student'
+
+        # Preserve historical placement if supplied by an offline-created report; otherwise save() snapshots from student
+        raw_sec_id = initial.get('section_id') or initial.get('student_section_id') or initial.get('sectionId')
+        if raw_sec_id and not validated_data.get('section'):
+            sec_obj = ClassSection.objects.filter(id=str(raw_sec_id).strip()).first()
+            if sec_obj:
+                validated_data['section'] = sec_obj
+                validated_data['section_name'] = sec_obj.section_name or ''
+        raw_cls_id = initial.get('class_id') or initial.get('student_class_id') or initial.get('classId')
+        if raw_cls_id and not validated_data.get('student_class'):
+            cls_obj = StudentClass.objects.filter(id=str(raw_cls_id).strip()).first()
+            if cls_obj:
+                validated_data['student_class'] = cls_obj
+                validated_data['class_name'] = cls_obj.name or ''
+        raw_dept_id = initial.get('department_id') or initial.get('departmentId')
+        if raw_dept_id and not validated_data.get('department'):
+            dept_obj = AcademicDepartment.objects.filter(id=str(raw_dept_id).strip()).first()
+            if dept_obj:
+                validated_data['department'] = dept_obj
+                validated_data['department_name'] = dept_obj.name or ''
 
         try:
             with transaction.atomic():

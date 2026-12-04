@@ -45,6 +45,32 @@ class StudentDailyReport(models.Model):
     )
     teacher_id = models.IntegerField(null=True, blank=True)
 
+    # Academic Placement Snapshot at Report Time (Preserves historical section/class across student transfers)
+    department = models.ForeignKey(
+        'core.AcademicDepartment',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='daily_reports',
+    )
+    student_class = models.ForeignKey(
+        'core.StudentClass',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='daily_reports',
+    )
+    section = models.ForeignKey(
+        'core.ClassSection',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='daily_reports',
+    )
+    department_name = models.CharField(max_length=150, blank=True, default='')
+    class_name = models.CharField(max_length=150, blank=True, default='')
+    section_name = models.CharField(max_length=150, blank=True, default='')
+
     # Tracking & Metadata
     created_by = models.ForeignKey('core.User',
         on_delete=models.CASCADE,
@@ -64,12 +90,47 @@ class StudentDailyReport(models.Model):
         if not self.report_unique_id:
             self.report_unique_id = f"REP-{uuid.uuid4().hex[:8].upper()}"
         if getattr(self, 'student_id', None):
-            raw_name = str(self.student_name or "").strip()
-            if not raw_name or raw_name.isdigit() or raw_name == str(self.student_id):
-                try:
-                    self.student_name = self.student.name_en or getattr(self.student, 'name', '') or 'Student'
-                except Exception:
-                    pass
+            try:
+                stu = self.student
+            except Exception:
+                stu = None
+            if stu:
+                raw_name = str(self.student_name or "").strip()
+                if not raw_name or raw_name.isdigit() or raw_name == str(self.student_id):
+                    self.student_name = stu.name_en or getattr(stu, 'name', '') or 'Student'
+
+                # Snapshot student's academic placement on initial creation so future transfers never rewrite history
+                if self._state.adding:
+                    if not self.section_id and getattr(stu, 'section_id', None):
+                        self.section_id = stu.section_id
+                    if not self.student_class_id and getattr(stu, 'student_class_id', None):
+                        self.student_class_id = stu.student_class_id
+                    if not self.department_id and getattr(stu, 'student_class', None) and getattr(stu.student_class, 'department_id', None):
+                        self.department_id = stu.student_class.department_id
+
+        # Keep denormalized placement labels populated for resilient display
+        if self.section_id and not self.section_name:
+            try:
+                self.section_name = self.section.section_name or ''
+            except Exception:
+                pass
+        if self.student_class_id and not self.class_name:
+            try:
+                self.class_name = self.student_class.name or ''
+            except Exception:
+                pass
+        if self.student_class_id and not self.department_id:
+            try:
+                if self.student_class and self.student_class.department_id:
+                    self.department_id = self.student_class.department_id
+            except Exception:
+                pass
+        if self.department_id and not self.department_name:
+            try:
+                self.department_name = self.department.name or ''
+            except Exception:
+                pass
+
         super().save(*args, **kwargs)
 
     @property

@@ -147,10 +147,21 @@ export function useProgressReportsFilters({
 
       let passesStudent = true;
       if (selectedStudentId) {
-        const repStudentId = String(rep.studentId || rep.student_id || rep.student?.id || "");
-        passesStudent =
-          repStudentId === String(selectedStudentId) ||
-          studentName === searchQuery.toLowerCase().trim();
+        const targetStuId = String(selectedStudentId).trim();
+        const repStudentId = String(
+          rep.studentId ||
+            rep.student_id ||
+            (typeof rep.student === "object" ? rep.student?.id : rep.student) ||
+            rep.student_details?.id ||
+            ""
+        ).trim();
+        const repUniqId = String(rep.uniqId || rep.student_details?.uniq_id || "").trim();
+        const bothNumericIds = /^\d+$/.test(targetStuId) && /^\d+$/.test(repStudentId);
+        passesStudent = bothNumericIds
+          ? repStudentId === targetStuId
+          : repStudentId === targetStuId ||
+            (Boolean(repUniqId) && repUniqId === targetStuId) ||
+            studentName === searchQuery.toLowerCase().trim();
       }
 
       let passesDateRange = true;

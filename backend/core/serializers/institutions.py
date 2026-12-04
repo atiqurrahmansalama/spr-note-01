@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import Max, Q, Count, Avg, Sum
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
+from core.i18n_utils import normalize_serializer_i18n_pair
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -469,14 +470,25 @@ class AcademicDepartmentSerializer(serializers.ModelSerializer):
 class AddressSerializer(serializers.ModelSerializer):
     address_type = serializers.CharField(required=False, default='PRESENT', allow_blank=True)
     postal_code = serializers.CharField(source='post_code', required=False, allow_blank=True, allow_null=True)
+    street_address_i18n = serializers.JSONField(required=False, default=dict)
 
     class Meta:
         model = Address
         fields = [
-            'id', 'address_type', 'street_address', 'post_office', 
+            'id', 'address_type', 'street_address', 'street_address_i18n', 'post_office', 
             'post_code', 'postal_code', 'thana_or_upazila', 'district', 'division', 'country',
             'latitude', 'longitude', 'map_place_id'
         ]
+
+    def to_internal_value(self, data):
+        mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        normalize_serializer_i18n_pair(
+            mutable_data,
+            'street_address',
+            'street_address_i18n',
+            max_length=255
+        )
+        return super().to_internal_value(mutable_data)
 
 
 class TenantTaxonomySettingSerializer(serializers.ModelSerializer):

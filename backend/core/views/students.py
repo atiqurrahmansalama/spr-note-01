@@ -171,7 +171,90 @@ class StudentViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='admission')
     def admission(self, request):
+        from core.models import AdmissionInviteToken
         from core.serializers import StudentAdmissionSerializer, StudentFullProfileSerializer
+        from core.services.approval_engine import ApprovalService
+        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
+
+        token_str = str(request.data.get('admission_token') or request.data.get('token') or '').strip()
+        if token_str:
+            token_obj = (
+                AdmissionInviteToken.objects.filter(token__iexact=token_str)
+                .select_related('institution', 'target_class', 'target_group')
+                .first()
+            )
+            if not token_obj:
+                return Response({'error': 'Invalid admission token.'}, status=status.HTTP_404_NOT_FOUND)
+            if not token_obj.is_valid():
+                return Response({'error': 'This admission link has expired or reached capacity.'}, status=status.HTTP_400_BAD_REQUEST)
+            if not getattr(token_obj, 'auto_enroll', True):
+                data = request.data
+                name_i18n = clean_i18n_dict(data.get('name_i18n'))
+                resolved_name = (
+                    str(data.get('name') or data.get('name_en') or '').strip()
+                    or extract_primary_i18n_text(name_i18n)
+                )
+                guardian_data = data.get('guardian_data') or data.get('guardian') or {}
+                admission_payload = {
+                    'name': resolved_name,
+                    'name_en': resolved_name,
+                    'bangla_name': str(data.get('bangla_name') or '').strip() or name_i18n.get('bn', ''),
+                    'name_i18n': name_i18n,
+                    'gender': data.get('gender', 'MALE'),
+                    'dob': data.get('dob') or None,
+                    'blood_group': data.get('blood_group') or '',
+                    'birth_certificate_no': data.get('birth_certificate_no', ''),
+                    'nid_no': data.get('nid_no', ''),
+                    'branch_id': data.get('branch') or data.get('branch_id'),
+                    'target_status': data.get('target_status', 'NON_RESIDENTIAL'),
+                    'student_class_id': token_obj.target_class_id or data.get('student_class'),
+                    'class_name': data.get('education_status') or (token_obj.target_class.name if token_obj.target_class else 'General'),
+                    'target_class_name': data.get('education_status') or (token_obj.target_class.name if token_obj.target_class else 'General'),
+                    'education_status': data.get('education_status') or (token_obj.target_class.name if token_obj.target_class else ''),
+                    'student_group_id': token_obj.target_group_id or data.get('student_group'),
+                    'section_id': data.get('section') or data.get('student_section'),
+                    'session_year': (data.get('academic_data') or {}).get('session_year') or token_obj.session_year,
+                    'present_address': data.get('present_address_data') or data.get('present_address') or {},
+                    'permanent_address': data.get('permanent_address_data') or data.get('permanent_address') or {},
+                    'academic_data': data.get('academic_data') or {},
+                    'guardian': guardian_data,
+                    'primary_guardian_name': guardian_data.get('primary_guardian_name') or guardian_data.get('father_name', ''),
+                    'primary_guardian_phone': guardian_data.get('primary_guardian_phone') or guardian_data.get('guardian_phone') or guardian_data.get('father_phone', ''),
+                    'admission_mode': 'ONLINE_PORTAL',
+                }
+                appr_res = ApprovalService.submit_request(
+                    institution=token_obj.institution,
+                    domain='STUDENT_ADMISSION',
+                    source_mode='PUBLIC_PORTAL',
+                    form_mode='FULL',
+                    payload=admission_payload,
+                    token_obj=token_obj,
+                    submitted_by=request.user,
+                    auto_approve=False,
+                )
+                token_obj.applied_count = F('applied_count') + 1
+                token_obj.save(update_fields=['applied_count'])
+                return Response({
+                    'success': True,
+                    'message': 'Student admission application submitted successfully for review and approval.',
+                    'approval_status': 'PENDING',
+                    'approval_request_id': appr_res['approval_request_id'],
+                    'tracking_code': appr_res['tracking_code'],
+                    'receipt': {
+                        'tracking_code': appr_res['tracking_code'],
+                        'approval_status': 'PENDING',
+                        'name': admission_payload['name'],
+                        'bangla_name': admission_payload['bangla_name'],
+                        'name_i18n': admission_payload['name_i18n'],
+                        'class_name': admission_payload['target_class_name'],
+                        'education_status': admission_payload['target_class_name'],
+                        'institution_name': token_obj.institution.name,
+                        'submission_date': timezone.now().strftime('%Y-%m-%d'),
+                        'session_year': admission_payload['session_year'],
+                        'status': 'Pending Approval',
+                    },
+                }, status=status.HTTP_201_CREATED)
+
         serializer = StudentAdmissionSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             student = serializer.save()
@@ -431,20 +514,27 @@ class StudentViewSet(viewsets.ModelViewSet):
             siblings_data.append({
                 "id": s.id,
                 "name": s.name_en or s.name or "Unnamed",
+                "name_i18n": s.name_i18n or {},
                 "roll": s.roll_number or "",
                 "group_name": s.group_name or ""
             })
             
         guardian_data = {
             "father_name": first_guardian.father_name or "",
+            "father_name_i18n": first_guardian.father_name_i18n or {},
             "father_phone": first_guardian.father_phone or "",
             "father_occupation": first_guardian.father_occupation or "",
+            "father_occupation_i18n": first_guardian.father_occupation_i18n or {},
             "mother_name": first_guardian.mother_name or "",
+            "mother_name_i18n": first_guardian.mother_name_i18n or {},
             "mother_phone": first_guardian.mother_phone or "",
             "mother_occupation": first_guardian.mother_occupation or "",
+            "mother_occupation_i18n": first_guardian.mother_occupation_i18n or {},
             "primary_guardian_name": first_guardian.primary_guardian_name or "",
+            "primary_guardian_name_i18n": first_guardian.primary_guardian_name_i18n or {},
             "primary_guardian_phone": first_guardian.primary_guardian_phone or "",
             "guardian_relation": first_guardian.guardian_relation or "",
+            "guardian_relation_i18n": first_guardian.guardian_relation_i18n or {},
             "guardian_nid": first_guardian.guardian_nid or "",
             "emergency_contact_phone": first_guardian.emergency_contact_phone or ""
         }
@@ -598,67 +688,87 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
         if not token_obj.is_valid():
             return Response({'error': 'This admission link has expired or reached capacity.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Prepare Student Data
-        inst = token_obj.institution
-        student_data = request.data.get('student', {})
-        guardian_data = request.data.get('guardian', {})
-        present_address_data = request.data.get('present_address', {})
-        permanent_address_data = request.data.get('permanent_address', {})
+        # Prepare Student Data (supports both nested online portal keys and flat wizard keys)
+        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
 
-        # Resolve target class: Token's class or user's requested class
+        inst = token_obj.institution
+        student_data = request.data.get('student') if isinstance(request.data.get('student'), dict) else request.data
+        guardian_data = (
+            request.data.get('guardian')
+            if isinstance(request.data.get('guardian'), dict)
+            else (request.data.get('guardian_data') if isinstance(request.data.get('guardian_data'), dict) else {})
+        )
+        academic_data = (
+            request.data.get('academic_data')
+            if isinstance(request.data.get('academic_data'), dict)
+            else (request.data.get('academic') if isinstance(request.data.get('academic'), dict) else {})
+        )
+        present_address_data = (
+            request.data.get('present_address')
+            if isinstance(request.data.get('present_address'), dict)
+            else (request.data.get('present_address_data') if isinstance(request.data.get('present_address_data'), dict) else {})
+        )
+        permanent_address_data = (
+            request.data.get('permanent_address')
+            if isinstance(request.data.get('permanent_address'), dict)
+            else (request.data.get('permanent_address_data') if isinstance(request.data.get('permanent_address_data'), dict) else {})
+        )
+
+        student_name_i18n = clean_i18n_dict(student_data.get('name_i18n'))
+        raw_student_name = student_data.get('name', '').strip() if isinstance(student_data.get('name'), str) else ''
+        raw_student_name_en = student_data.get('name_en', '').strip() if isinstance(student_data.get('name_en'), str) else ''
+        resolved_student_name = raw_student_name or raw_student_name_en or extract_primary_i18n_text(student_name_i18n)
+        resolved_bangla_name = (student_data.get('bangla_name') or '').strip() or student_name_i18n.get('bn', '')
+
+        present_street_i18n = clean_i18n_dict(present_address_data.get('street_address_i18n'))
+        perm_street_i18n = clean_i18n_dict(permanent_address_data.get('street_address_i18n'))
+
+        # Resolve target placement
         student_class_id = token_obj.target_class_id or student_data.get('student_class') or request.data.get('student_class')
         student_group_id = token_obj.target_group_id or student_data.get('student_group') or request.data.get('student_group')
-
-        # Create Addresses
-        present_addr = None
-        if present_address_data and any(present_address_data.values()):
-            present_addr = Address.objects.create(
-                address_type='PRESENT',
-                street_address=present_address_data.get('street_address', ''),
-                post_office=present_address_data.get('post_office', ''),
-                post_code=present_address_data.get('post_code', ''),
-                thana_or_upazila=present_address_data.get('thana_or_upazila', ''),
-                district=present_address_data.get('district', ''),
-                division=present_address_data.get('division', ''),
-                created_by=user
-            )
-
-        perm_addr = None
-        if permanent_address_data and any(permanent_address_data.values()):
-            perm_addr = Address.objects.create(
-                address_type='PERMANENT',
-                street_address=permanent_address_data.get('perm_street') or permanent_address_data.get('street_address', ''),
-                post_office=permanent_address_data.get('perm_post_office') or permanent_address_data.get('post_office', ''),
-                post_code=permanent_address_data.get('perm_post_code') or permanent_address_data.get('post_code', ''),
-                thana_or_upazila=permanent_address_data.get('perm_thana') or permanent_address_data.get('thana_or_upazila', ''),
-                district=permanent_address_data.get('perm_district') or permanent_address_data.get('district', ''),
-                division=permanent_address_data.get('perm_division') or permanent_address_data.get('division', ''),
-                created_by=user
-            )
+        section_id = student_data.get('section') or student_data.get('student_section') or request.data.get('section')
+        branch_id = student_data.get('branch') or student_data.get('branch_id') or request.data.get('branch')
+        target_class_label = (
+            student_data.get('education_status')
+            or request.data.get('education_status')
+            or (token_obj.target_class.name if token_obj.target_class else 'General')
+        )
 
         # If token does NOT have auto_enroll enabled, route through Unified Approval Workflow Engine
         if not getattr(token_obj, 'auto_enroll', True):
             from core.services.approval_engine import ApprovalService
 
             admission_payload = {
-                'name': student_data.get('name', '').strip() or student_data.get('name_en', '').strip(),
-                'name_en': student_data.get('name', '').strip() or student_data.get('name_en', '').strip(),
-                'bangla_name': student_data.get('bangla_name', '').strip(),
+                'name': resolved_student_name,
+                'name_en': resolved_student_name,
+                'bangla_name': resolved_bangla_name,
+                'name_i18n': student_name_i18n,
                 'gender': student_data.get('gender', 'MALE'),
                 'dob': student_data.get('dob') or None,
-                'blood_group': student_data.get('blood_group', ''),
+                'blood_group': student_data.get('blood_group') or '',
                 'birth_certificate_no': student_data.get('birth_certificate_no', ''),
                 'nid_no': student_data.get('nid_no', ''),
+                'branch_id': branch_id,
+                'target_status': student_data.get('target_status') or request.data.get('target_status', 'NON_RESIDENTIAL'),
                 'student_class_id': student_class_id,
-                'target_class_name': token_obj.target_class.name if token_obj.target_class else "General",
+                'class_name': target_class_label,
+                'target_class_name': target_class_label,
+                'education_status': target_class_label,
                 'student_group_id': student_group_id,
-                'target_group_name': token_obj.target_group.name if token_obj.target_group else "",
-                'session_year': token_obj.session_year,
+                'section_id': section_id,
+                'target_group_name': token_obj.target_group.name if token_obj.target_group else '',
+                'session_year': academic_data.get('session_year') or token_obj.session_year,
                 'present_address': present_address_data,
                 'permanent_address': permanent_address_data,
+                'academic_data': academic_data,
                 'guardian': guardian_data,
-                'primary_guardian_name': guardian_data.get('primary_guardian_name') or guardian_data.get('father_name', ''),
-                'primary_guardian_phone': guardian_data.get('guardian_phone') or guardian_data.get('father_phone') or user.phone_number or '',
+                'primary_guardian_name': (
+                    guardian_data.get('primary_guardian_name')
+                    or extract_primary_i18n_text(guardian_data.get('primary_guardian_name_i18n'))
+                    or guardian_data.get('father_name', '')
+                    or extract_primary_i18n_text(guardian_data.get('father_name_i18n'))
+                ),
+                'primary_guardian_phone': guardian_data.get('primary_guardian_phone') or guardian_data.get('guardian_phone') or guardian_data.get('father_phone') or user.phone_number or '',
                 'user_id': user.id,
                 'admission_mode': 'ONLINE_PORTAL',
             }
@@ -674,7 +784,6 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 auto_approve=False
             )
 
-            # Increment token applied count
             token_obj.applied_count = F('applied_count') + 1
             token_obj.save(update_fields=['applied_count'])
             token_obj.refresh_from_db()
@@ -683,33 +792,82 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 'success': True,
                 'message': 'Student admission application submitted successfully for review and approval.',
                 'approval_status': 'PENDING',
+                'approval_request_id': appr_res['approval_request_id'],
                 'tracking_code': appr_res['tracking_code'],
                 'receipt': {
+                    'approval_status': 'PENDING',
+                    'approval_request_id': appr_res['approval_request_id'],
                     'tracking_code': appr_res['tracking_code'],
                     'name': admission_payload['name'],
                     'bangla_name': admission_payload['bangla_name'],
-                    'class_name': admission_payload['target_class_name'],
+                    'name_i18n': admission_payload['name_i18n'],
+                    'class_name': target_class_label,
+                    'education_status': target_class_label,
                     'institution_name': inst.name,
                     'submission_date': timezone.now().strftime('%Y-%m-%d'),
-                    'session_year': token_obj.session_year,
+                    'session_year': admission_payload['session_year'],
                     'applicant_email': user.email or user.phone_number,
                     'status': 'Pending Approval'
                 }
             }, status=status.HTTP_201_CREATED)
 
+        # Create Addresses (Auto-Enroll Flow)
+        present_addr = None
+        if present_address_data and any(present_address_data.values()):
+            present_addr = Address.objects.create(
+                address_type='PRESENT',
+                street_address=present_address_data.get('street_address', '') or extract_primary_i18n_text(present_street_i18n),
+                street_address_i18n=present_street_i18n,
+                post_office=present_address_data.get('post_office', ''),
+                post_code=present_address_data.get('post_code') or present_address_data.get('postal_code', ''),
+                thana_or_upazila=present_address_data.get('thana_or_upazila', ''),
+                district=present_address_data.get('district', ''),
+                division=present_address_data.get('division', ''),
+                latitude=present_address_data.get('latitude'),
+                longitude=present_address_data.get('longitude'),
+                map_place_id=present_address_data.get('map_place_id', ''),
+                created_by=user
+            )
+
+        perm_addr = None
+        if permanent_address_data and any(permanent_address_data.values()):
+            perm_addr = Address.objects.create(
+                address_type='PERMANENT',
+                street_address=(
+                    permanent_address_data.get('perm_street')
+                    or permanent_address_data.get('street_address', '')
+                    or extract_primary_i18n_text(perm_street_i18n)
+                ),
+                street_address_i18n=perm_street_i18n,
+                post_office=permanent_address_data.get('perm_post_office') or permanent_address_data.get('post_office', ''),
+                post_code=permanent_address_data.get('perm_post_code') or permanent_address_data.get('post_code') or permanent_address_data.get('postal_code', ''),
+                thana_or_upazila=permanent_address_data.get('perm_thana') or permanent_address_data.get('thana_or_upazila', ''),
+                district=permanent_address_data.get('perm_district') or permanent_address_data.get('district', ''),
+                division=permanent_address_data.get('perm_division') or permanent_address_data.get('division', ''),
+                latitude=permanent_address_data.get('latitude'),
+                longitude=permanent_address_data.get('longitude'),
+                map_place_id=permanent_address_data.get('map_place_id', ''),
+                created_by=user
+            )
+
         # Create Student
         student = Student.objects.create(
             institution=inst,
-            name=student_data.get('name', '').strip() or student_data.get('name_en', '').strip(),
-            name_en=student_data.get('name', '').strip() or student_data.get('name_en', '').strip(),
-            bangla_name=student_data.get('bangla_name', '').strip(),
+            name=resolved_student_name,
+            name_en=resolved_student_name,
+            bangla_name=resolved_bangla_name,
+            name_i18n=student_name_i18n,
             gender=student_data.get('gender', 'MALE'),
             dob=student_data.get('dob') or None,
-            blood_group=student_data.get('blood_group', ''),
+            blood_group=student_data.get('blood_group') or None,
             birth_certificate_no=student_data.get('birth_certificate_no', ''),
             nid_no=student_data.get('nid_no', ''),
-            student_class_id=student_class_id,
-            student_group_id=student_group_id,
+            branch_id=branch_id or None,
+            target_status=student_data.get('target_status') or request.data.get('target_status', 'NON_RESIDENTIAL'),
+            student_class_id=student_class_id or None,
+            student_group_id=student_group_id or None,
+            section_id=section_id or None,
+            education_status=target_class_label,
             present_address=present_addr,
             permanent_address=perm_addr,
             admission_date=timezone.now().date(),
@@ -718,18 +876,45 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
             created_by=user
         )
 
+        # Create StudentAcademicDetail
+        if academic_data:
+            StudentAcademicDetail.objects.create(
+                student=student,
+                session_year=academic_data.get('session_year') or token_obj.session_year or '',
+                previous_school_name=academic_data.get('previous_school_name', ''),
+                previous_school_name_i18n=clean_i18n_dict(academic_data.get('previous_school_name_i18n')),
+                previous_school_address=academic_data.get('previous_school_address', ''),
+                previous_school_address_i18n=clean_i18n_dict(academic_data.get('previous_school_address_i18n')),
+                previous_class=academic_data.get('previous_class', ''),
+                previous_class_i18n=clean_i18n_dict(academic_data.get('previous_class_i18n')),
+                previous_roll_number=academic_data.get('previous_roll_number', ''),
+                previous_passing_year=academic_data.get('previous_passing_year', ''),
+                previous_grade=academic_data.get('previous_grade', ''),
+                previous_average=academic_data.get('previous_average', ''),
+                previous_study_details=academic_data.get('previous_study_details', ''),
+                previous_study_details_i18n=clean_i18n_dict(academic_data.get('previous_study_details_i18n')),
+                tc_number=academic_data.get('tc_number', ''),
+                created_by=user
+            )
+
         # Create StudentGuardian
         StudentGuardian.objects.create(
             student=student,
             father_name=guardian_data.get('father_name', ''),
+            father_name_i18n=clean_i18n_dict(guardian_data.get('father_name_i18n')),
             father_phone=guardian_data.get('father_phone', ''),
             father_occupation=guardian_data.get('father_occupation', ''),
+            father_occupation_i18n=clean_i18n_dict(guardian_data.get('father_occupation_i18n')),
             mother_name=guardian_data.get('mother_name', ''),
+            mother_name_i18n=clean_i18n_dict(guardian_data.get('mother_name_i18n')),
             mother_phone=guardian_data.get('mother_phone', ''),
             mother_occupation=guardian_data.get('mother_occupation', ''),
+            mother_occupation_i18n=clean_i18n_dict(guardian_data.get('mother_occupation_i18n')),
             primary_guardian_name=guardian_data.get('primary_guardian_name', '') or guardian_data.get('father_name', ''),
-            primary_guardian_phone=guardian_data.get('guardian_phone', '') or guardian_data.get('father_phone', '') or (user.phone_number or ''),
-            guardian_relation=guardian_data.get('guardian_relation', 'Father'),
+            primary_guardian_name_i18n=clean_i18n_dict(guardian_data.get('primary_guardian_name_i18n')) or clean_i18n_dict(guardian_data.get('father_name_i18n')),
+            primary_guardian_phone=guardian_data.get('primary_guardian_phone', '') or guardian_data.get('guardian_phone', '') or guardian_data.get('father_phone', '') or (user.phone_number or ''),
+            guardian_relation=guardian_data.get('guardian_relation', 'Father') or 'Father',
+            guardian_relation_i18n=clean_i18n_dict(guardian_data.get('guardian_relation_i18n')),
             guardian_nid=guardian_data.get('guardian_nid', ''),
             emergency_contact_phone=guardian_data.get('emergency_contact_phone', '') or guardian_data.get('guardian_phone', ''),
             created_by=user
@@ -749,14 +934,19 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
 
         return Response({
             'success': True,
+            'id': student.id,
+            'student_id': student.id,
+            'uniq_id': student.uniq_id,
             'message': 'Student online admission completed successfully.',
             'receipt': {
                 'student_id': student.id,
                 'uniq_id': student.uniq_id,
                 'name': student.name_en or student.name,
                 'bangla_name': student.bangla_name,
+                'name_i18n': student.name_i18n,
                 'roll_number': student.roll_number,
                 'class_name': student.student_class.name if student.student_class else "General",
+                'education_status': student.education_status or (student.student_class.name if student.student_class else "General"),
                 'institution_name': inst.name,
                 'admission_date': student.admission_date.strftime('%Y-%m-%d'),
                 'session_year': token_obj.session_year,
@@ -764,5 +954,58 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 'status': student.status
             }
         }, status=status.HTTP_201_CREATED)
+
+
+class AuthenticatedOnlineAdmissionMediaView(APIView):
+    """
+    Allows an authenticated online applicant / guardian to upload profile photo or
+    supporting documents immediately after online submission (for auto_enroll tokens).
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from core.models import Student, StudentDocument
+        student_id = request.data.get('student_id')
+        if not student_id:
+            return Response({'error': 'student_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        student = Student.objects.filter(id=student_id, is_deleted=False).first()
+        if not student:
+            return Response({'error': 'Student record not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        user = request.user
+        is_creator = bool(student.created_by_id and student.created_by_id == user.id)
+        is_linked_guardian = bool(
+            hasattr(user, 'guardian_profile')
+            and user.guardian_profile.students.filter(id=student.id).exists()
+        )
+        is_admin = bool(user.is_superuser or getattr(user, 'is_staff', False))
+
+        if not (is_creator or is_linked_guardian or is_admin):
+            return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if 'photo' in request.FILES:
+            student.photo = request.FILES['photo']
+            student.save(update_fields=['photo'])
+            photo_url = student.photo.url if student.photo else ''
+            if photo_url and not str(photo_url).startswith('http'):
+                photo_url = request.build_absolute_uri(photo_url)
+            return Response({'success': True, 'photo_url': photo_url}, status=status.HTTP_200_OK)
+
+        uploaded_doc = request.FILES.get('file')
+        if not uploaded_doc:
+            return Response({'error': 'No photo or file provided.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        doc_type = str(request.data.get('doc_type') or 'OTHER')[:30]
+        title = str(request.data.get('title') or uploaded_doc.name or 'Document')[:255]
+        doc = StudentDocument.objects.create(
+            student=student,
+            doc_type=doc_type,
+            title=title,
+            file=uploaded_doc,
+            created_by=user,
+        )
+        return Response({'success': True, 'document_id': doc.id}, status=status.HTTP_201_CREATED)
+
 
 

@@ -1022,6 +1022,7 @@ def transfer_student_academic(student_id, target_class_id=None, target_section_i
         new_history = StudentAcademicHistory.objects.create(
             student=student,
             student_class=student.student_class,
+            section=student.section,
             student_group=student.student_group,
             start_date=effective_date,
             is_current=True,

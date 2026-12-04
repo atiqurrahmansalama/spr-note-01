@@ -301,6 +301,49 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
               )}
             </div>
 
+            {Array.isArray(request.attachments) && request.attachments.length > 0 && (
+              <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-2.5">
+                <span className="text-[10px] uppercase font-bold theme-text-secondary block">
+                  Submitted Photo &amp; Credentials ({request.attachments.length})
+                </span>
+                <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-2.5">
+                  {request.attachments.map((att) => {
+                    const url = att.file_url || att.file || '';
+                    const isPhoto = att.attachment_kind === 'PHOTO';
+                    return (
+                      <a
+                        key={att.id}
+                        href={url || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2.5 p-2 rounded-xl theme-bg-surface hover:theme-bg-elevated transition border-0 shadow-xs"
+                      >
+                        {isPhoto && url ? (
+                          <img
+                            src={url}
+                            alt={att.title || 'Applicant Photo'}
+                            className="w-10 h-10 rounded-lg object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0 text-[10px] font-bold">
+                            DOC
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold theme-text-primary truncate">
+                            {att.title || att.doc_type || 'Attachment'}
+                          </div>
+                          <div className="text-[10px] theme-text-secondary truncate">
+                            {isPhoto ? 'Student Photo' : att.doc_type || 'Supporting Document'}
+                          </div>
+                        </div>
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 items-start pt-1">
               <CustomInput
                 label="Target Class / Grade"

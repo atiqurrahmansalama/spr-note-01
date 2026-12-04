@@ -28,6 +28,8 @@ export interface CustomSelectProps {
   error?: string | null;
   required?: boolean;
   searchable?: boolean;
+  allowCustom?: boolean;
+  customOptionLabel?: string;
   disabled?: boolean;
   direction?: 'auto' | 'up' | 'down';
   icon?: React.ComponentType<{ className?: string }> | null;
@@ -69,6 +71,8 @@ export default function CustomSelect({
   error = null,
   required = false,
   searchable = false,
+  allowCustom = false,
+  customOptionLabel = 'Use custom:',
   disabled = false,
   direction = 'auto',
   icon: Icon = null,
@@ -149,7 +153,27 @@ export default function CustomSelect({
     ? typeof selectedOption === 'string' || typeof selectedOption === 'number'
       ? String(selectedOption)
       : selectedOption?.label || selectedOption?.name || ''
+    : allowCustom && value !== null && value !== undefined && String(value).trim() !== ''
+    ? String(value)
     : '';
+
+  const trimmedSearch = search.trim();
+  const hasExactCustomMatch = Boolean(
+    trimmedSearch &&
+      safeOptions.some((opt) => {
+        const optVal = typeof opt === 'string' || typeof opt === 'number' ? String(opt) : String(opt?.value ?? opt?.id ?? '');
+        const optLbl = typeof opt === 'string' || typeof opt === 'number' ? String(opt) : String(opt?.label || opt?.name || '');
+        return optVal.toLowerCase() === trimmedSearch.toLowerCase() || optLbl.toLowerCase() === trimmedSearch.toLowerCase();
+      })
+  );
+  const canUseCustomOption = Boolean(allowCustom && !isMultiple && trimmedSearch && !hasExactCustomMatch);
+
+  const handleSelectCustom = () => {
+    if (!canUseCustomOption) return;
+    onChange(trimmedSearch);
+    setIsOpen(false);
+    setSearch('');
+  };
 
   const handleSelect = (opt: string | number | SelectOption) => {
     const val = typeof opt === 'string' || typeof opt === 'number' ? opt : opt.value ?? opt.id;
@@ -357,22 +381,34 @@ export default function CustomSelect({
         className={compactMode || size === 'xs' ? 'rounded-xl p-1' : size === 'sm' ? 'rounded-xl p-1' : 'rounded-2xl p-1.5'}
         listClassName={compactMode ? 'p-0.5 space-y-1' : 'space-y-0.5'}
         header={
-          !compactMode && searchable ? (
+          !compactMode && (searchable || allowCustom) ? (
             <div className="p-2 border-b theme-border theme-bg-sub/60">
               <CustomInput
                 type="search"
                 size="sm"
                 autoFocus
-                placeholder="Search options..."
+                placeholder={allowCustom ? 'Search or type custom value...' : 'Search options...'}
                 value={search}
                 onChange={(val: string) => setSearch(val)}
+                onEnter={canUseCustomOption ? handleSelectCustom : undefined}
                 clearable={true}
               />
             </div>
           ) : null
         }
       >
-        {filteredOptions.length === 0 ? (
+        {canUseCustomOption && (
+          <button
+            type="button"
+            onClick={handleSelectCustom}
+            className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold theme-bg-accent-soft theme-accent hover:opacity-90 transition-all flex items-center justify-between gap-2 cursor-pointer mb-1"
+          >
+            <span className="truncate">
+              + {customOptionLabel} "{trimmedSearch}"
+            </span>
+          </button>
+        )}
+        {filteredOptions.length === 0 && !canUseCustomOption ? (
           <div className="px-2 py-2 text-center text-xs theme-text-secondary">
             No matching options
           </div>

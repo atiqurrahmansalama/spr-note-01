@@ -19,6 +19,16 @@ export type ApprovalStatus =
   | 'SCHEDULED'
   | 'REVOKED';
 
+export interface ApprovalAttachmentItem {
+  id: string;
+  attachment_kind: 'PHOTO' | 'DOCUMENT';
+  doc_type: string;
+  title: string;
+  file?: string;
+  file_url?: string;
+  created_at: string;
+}
+
 export interface ApprovalActionLogItem {
   id: string;
   action: string;
@@ -55,6 +65,7 @@ export interface ApprovalRequestItem {
   reviewed_at?: string | null;
   rejection_reason?: string;
   admin_remarks?: string;
+  attachments?: ApprovalAttachmentItem[];
   action_logs?: ApprovalActionLogItem[];
   created_at: string;
   updated_at: string;

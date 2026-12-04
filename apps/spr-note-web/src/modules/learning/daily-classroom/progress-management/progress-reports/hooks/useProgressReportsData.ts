@@ -257,23 +257,25 @@ export function useProgressReportsData({
           ""
       ).trim();
 
+      // Report's own historical placement snapshot takes strict priority over current student profile
       let studentClassId = String(
-        studentDetails?.student_class?.id ||
+        rep.class_id ||
+          rep.classId ||
+          rep.student_class_id ||
+          studentDetails?.student_class?.id ||
           studentDetails?.student_class ||
           studentDetails?.class_id ||
-          rep.student_class_id ||
-          rep.class_id ||
-          rep.classId ||
           matchedStudent?.student_class?.id ||
           matchedStudent?.student_class ||
           matchedStudent?.class_id ||
           ""
       );
       let studentClassName = String(
-        studentDetails?.student_class_name ||
-          studentDetails?.class_name ||
+        rep.class_name ||
           rep.student_class_name ||
           rep.className ||
+          studentDetails?.student_class_name ||
+          studentDetails?.class_name ||
           matchedStudent?.student_class_name ||
           matchedStudent?.class_name ||
           ""
@@ -290,23 +292,24 @@ export function useProgressReportsData({
       }
 
       let studentSectionId = String(
-        studentDetails?.section?.id ||
+        rep.section_id ||
+          rep.sectionId ||
+          rep.student_section_id ||
+          studentDetails?.section?.id ||
           studentDetails?.section ||
           studentDetails?.student_section_id ||
           studentDetails?.section_id ||
-          rep.student_section_id ||
-          rep.section_id ||
-          rep.sectionId ||
           matchedStudent?.section?.id ||
           matchedStudent?.section ||
           matchedStudent?.student_section ||
           ""
       );
       let studentSectionName = String(
-        studentDetails?.student_section_name ||
-          studentDetails?.section_name ||
+        rep.section_name ||
           rep.student_section_name ||
           rep.sectionName ||
+          studentDetails?.student_section_name ||
+          studentDetails?.section_name ||
           matchedStudent?.student_section_name ||
           matchedStudent?.section_name ||
           ""
@@ -326,11 +329,11 @@ export function useProgressReportsData({
       }
 
       let studentDepartmentId = String(
-        studentDetails?.department?.id ||
+        rep.department_id ||
+          rep.departmentId ||
+          studentDetails?.department?.id ||
           studentDetails?.department ||
           studentDetails?.department_id ||
-          rep.department_id ||
-          rep.departmentId ||
           matchedStudent?.department?.id ||
           matchedStudent?.department ||
           foundClass?.department?.id ||
@@ -342,12 +345,12 @@ export function useProgressReportsData({
       );
 
       let studentDepartmentCode = String(
-        studentDetails?.department?.code ||
-          studentDetails?.department_code ||
-          studentDetails?.dept_code ||
-          rep.department_code ||
+        rep.department_code ||
           rep.departmentCode ||
           rep.dept_code ||
+          studentDetails?.department?.code ||
+          studentDetails?.department_code ||
+          studentDetails?.dept_code ||
           matchedStudent?.department?.code ||
           matchedStudent?.department_code ||
           foundClass?.department?.code ||
@@ -356,10 +359,10 @@ export function useProgressReportsData({
       );
 
       let studentDepartmentName = String(
-        studentDetails?.department_name ||
-          studentDetails?.department?.name ||
-          rep.department_name ||
+        rep.department_name ||
           rep.departmentName ||
+          studentDetails?.department_name ||
+          studentDetails?.department?.name ||
           matchedStudent?.department_name ||
           matchedStudent?.department?.name ||
           foundClass?.department?.name ||
@@ -719,7 +722,44 @@ export function useProgressReportsData({
 
         if (res && res.ok) {
           const raw = await res.json();
-          const rawData = Array.isArray(raw) ? raw : raw.results || raw.data || [];
+          const extractItems = (payload: any): any[] =>
+            Array.isArray(payload) ? payload : payload?.results || payload?.data || [];
+
+          const extractRelativeNextPath = (nextUrl: unknown): string | null => {
+            if (!nextUrl || typeof nextUrl !== "string") return null;
+            const trimmed = nextUrl.trim();
+            if (!trimmed) return null;
+            if (trimmed.startsWith("/")) return trimmed;
+            try {
+              const parsed = new URL(trimmed);
+              return `${parsed.pathname}${parsed.search}`;
+            } catch {
+              return null;
+            }
+          };
+
+          const rawData: any[] = [...extractItems(raw)];
+          const seenPagePaths = new Set<string>();
+          let nextPath = extractRelativeNextPath(raw?.next);
+          let pageCount = 1;
+          const MAX_REPORT_PAGES = 50;
+
+          while (nextPath && !seenPagePaths.has(nextPath) && pageCount < MAX_REPORT_PAGES) {
+            seenPagePaths.add(nextPath);
+            pageCount += 1;
+            try {
+              const nextRes = await fetchWithAuth(nextPath);
+              if (!nextRes || !nextRes.ok) break;
+              const nextPayload = await nextRes.json();
+              const pageItems = extractItems(nextPayload);
+              if (pageItems.length === 0) break;
+              rawData.push(...pageItems);
+              nextPath = extractRelativeNextPath(nextPayload?.next);
+            } catch {
+              break;
+            }
+          }
+
           const apiReports = rawData
             .filter((r: any) => {
               const k1 = String(r.id || "").toLowerCase();
@@ -771,6 +811,14 @@ export function useProgressReportsData({
                   id: apiRep.id || localMatch.id,
                   server_id: apiRep.id || localMatch.server_id,
                   report_unique_id: apiRep.report_unique_id || localMatch.report_unique_id,
+                  // Server placement snapshot is authoritative for synced records
+                  classId: apiRep.classId || localMatch.classId,
+                  className: apiRep.className || localMatch.className,
+                  sectionId: apiRep.sectionId || localMatch.sectionId,
+                  sectionName: apiRep.sectionName || localMatch.sectionName,
+                  departmentId: apiRep.departmentId || localMatch.departmentId,
+                  departmentName: apiRep.departmentName || localMatch.departmentName,
+                  departmentCode: apiRep.departmentCode || localMatch.departmentCode,
                   totalPages: localMatch.totalPages !== undefined ? localMatch.totalPages : apiRep.totalPages,
                   total_page: localMatch.total_page !== undefined ? localMatch.total_page : apiRep.total_page,
                   juz_and_pages: localMatch.juz_and_pages || apiRep.juz_and_pages,

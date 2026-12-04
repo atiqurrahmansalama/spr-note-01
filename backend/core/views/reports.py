@@ -93,6 +93,10 @@ class StudentDailyReportViewSet(viewsets.ModelViewSet):
         is_trash = params.get('trash') == 'true' or params.get('is_deleted') == 'true'
 
         select_relations = (
+            'department',
+            'student_class',
+            'student_class__department',
+            'section',
             'student',
             'student__details',
             'student__institution',
@@ -178,20 +182,30 @@ class StudentDailyReportViewSet(viewsets.ModelViewSet):
         if student_id:
             qs = qs.filter(student_id=student_id)
 
-        # Filter by class_id
+        # Filter by class_id (snapshot-first, fallback to student's current class for legacy null rows)
         class_id = params.get('class_id') or params.get('class')
         if class_id:
-            qs = qs.filter(student__student_class=class_id)
+            qs = qs.filter(
+                Q(student_class_id=class_id)
+                | Q(student_class__isnull=True, student__student_class=class_id)
+            )
 
-        # Filter by section_id
+        # Filter by section_id (snapshot-first, fallback to student's current section for legacy null rows)
         section_id = params.get('section_id') or params.get('section')
         if section_id:
-            qs = qs.filter(student__section=section_id)
+            qs = qs.filter(
+                Q(section_id=section_id)
+                | Q(section__isnull=True, student__section=section_id)
+            )
 
-        # Filter by department_id
+        # Filter by department_id (snapshot-first, fallback to class/student department)
         department_id = params.get('department_id') or params.get('department')
         if department_id:
-            qs = qs.filter(student__department=department_id)
+            qs = qs.filter(
+                Q(department_id=department_id)
+                | Q(department__isnull=True, student_class__department_id=department_id)
+                | Q(department__isnull=True, student_class__isnull=True, student__student_class__department_id=department_id)
+            )
 
         return qs
 

@@ -1,5 +1,33 @@
 from rest_framework import serializers
-from core.models import ApprovalRequest, ApprovalActionLog
+from core.models import ApprovalRequest, ApprovalActionLog, ApprovalAttachment
+
+
+class ApprovalAttachmentSerializer(serializers.ModelSerializer):
+    file_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ApprovalAttachment
+        fields = [
+            "id",
+            "attachment_kind",
+            "doc_type",
+            "title",
+            "file",
+            "file_url",
+            "created_at",
+        ]
+
+    def get_file_url(self, obj):
+        if not obj.file:
+            return ""
+        try:
+            url = obj.file.url
+        except Exception:
+            return ""
+        request = self.context.get("request")
+        if request and url and not str(url).startswith("http"):
+            return request.build_absolute_uri(url)
+        return url
 
 
 class ApprovalActionLogSerializer(serializers.ModelSerializer):
@@ -28,6 +56,7 @@ class ApprovalActionLogSerializer(serializers.ModelSerializer):
 class ApprovalRequestListSerializer(serializers.ModelSerializer):
     submitted_by_name = serializers.SerializerMethodField()
     reviewed_by_name = serializers.SerializerMethodField()
+    attachments = ApprovalAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = ApprovalRequest
@@ -53,6 +82,7 @@ class ApprovalRequestListSerializer(serializers.ModelSerializer):
             "reviewed_at",
             "rejection_reason",
             "admin_remarks",
+            "attachments",
             "created_at",
             "updated_at",
         ]

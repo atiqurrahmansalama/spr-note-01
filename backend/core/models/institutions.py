@@ -86,6 +86,7 @@ class Address(models.Model):
     )
     address_type = models.CharField(max_length=20, choices=ADDRESS_TYPE_CHOICES)
     street_address = models.CharField(max_length=255, blank=True, null=True)
+    street_address_i18n = models.JSONField(default=dict, blank=True, null=True)
     post_office = models.CharField(max_length=100, blank=True, null=True)
     post_code = models.CharField(max_length=20, blank=True, null=True)
     thana_or_upazila = models.CharField(max_length=100, blank=True, null=True)
@@ -101,6 +102,11 @@ class Address(models.Model):
         related_name='created_addresses'
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        from core.i18n_utils import sync_model_i18n_pair
+        sync_model_i18n_pair(self, 'street_address', 'street_address_i18n')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         parts = [self.street_address, self.thana_or_upazila, self.district]

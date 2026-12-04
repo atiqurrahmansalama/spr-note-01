@@ -10,6 +10,7 @@ reviewing, overriding, and provisioning requests across domains:
 """
 
 import json
+import os
 import secrets
 import uuid
 from abc import ABC, abstractmethod
@@ -19,6 +20,7 @@ from typing import Any, Dict, Optional, Type
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.base import ContentFile
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import Count, F, Q
@@ -437,14 +439,25 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
         payload: Dict[str, Any],
         token_obj: Optional[Any] = None,
     ) -> None:
-        name = str(payload.get("name") or payload.get("name_en") or "").strip()
+        from core.i18n_utils import extract_primary_i18n_text
+
+        name = str(
+            payload.get("name")
+            or payload.get("name_en")
+            or extract_primary_i18n_text(payload.get("name_i18n"))
+            or ""
+        ).strip()
         if not name:
             raise ValidationError({"name": "Student name is required for admission."})
 
     def build_summary_meta(self, payload: Dict[str, Any], token_obj: Optional[Any] = None) -> Dict[str, Any]:
+        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
+
+        name_i18n = clean_i18n_dict(payload.get("name_i18n"))
         return {
-            "applicant_name": payload.get("name") or payload.get("name_en") or "Unnamed Student",
-            "bangla_name": payload.get("bangla_name", ""),
+            "applicant_name": payload.get("name") or payload.get("name_en") or extract_primary_i18n_text(name_i18n) or "Unnamed Student",
+            "name_i18n": name_i18n,
+            "bangla_name": payload.get("bangla_name", "") or name_i18n.get("bn", ""),
             "gender": payload.get("gender", "MALE"),
             "blood_group": payload.get("blood_group", ""),
             "target_class": payload.get("class_name") or payload.get("target_class_name") or "General",
@@ -461,84 +474,192 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
         reviewer: Any,
         overrides: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        from core.models import Student, Address, StudentGuardian, GuardianProfile
+        from core.models import (
+            Student,
+            Address,
+            StudentGuardian,
+            StudentAcademicDetail,
+            StudentDocument,
+            GuardianProfile,
+        )
+        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
 
         data = {**approval_request.payload, **(overrides or {})}
         inst = approval_request.institution
 
-        # Address handling
-        present_address_data = data.get("present_address") or {}
-        permanent_address_data = data.get("permanent_address") or {}
+        # Address handling (supports both flat *_data and nested portal keys)
+        present_address_data = data.get("present_address_data") or data.get("present_address") or {}
+        permanent_address_data = data.get("permanent_address_data") or data.get("permanent_address") or {}
+        present_street_i18n = clean_i18n_dict(present_address_data.get("street_address_i18n"))
+        perm_street_i18n = clean_i18n_dict(permanent_address_data.get("street_address_i18n"))
 
         present_addr = None
         if present_address_data and any(present_address_data.values()):
             present_addr = Address.objects.create(
                 address_type="PRESENT",
-                street_address=present_address_data.get("street_address", ""),
+                street_address=present_address_data.get("street_address", "") or extract_primary_i18n_text(present_street_i18n),
+                street_address_i18n=present_street_i18n,
                 post_office=present_address_data.get("post_office", ""),
-                post_code=present_address_data.get("post_code", ""),
+                post_code=present_address_data.get("post_code") or present_address_data.get("postal_code", ""),
                 thana_or_upazila=present_address_data.get("thana_or_upazila", ""),
                 district=present_address_data.get("district", ""),
                 division=present_address_data.get("division", ""),
-                created_by=reviewer,
+                latitude=present_address_data.get("latitude"),
+                longitude=present_address_data.get("longitude"),
+                map_place_id=present_address_data.get("map_place_id", ""),
+                created_by=reviewer or approval_request.submitted_by,
             )
 
         perm_addr = None
         if permanent_address_data and any(permanent_address_data.values()):
             perm_addr = Address.objects.create(
                 address_type="PERMANENT",
-                street_address=permanent_address_data.get("perm_street") or permanent_address_data.get("street_address", ""),
+                street_address=(
+                    permanent_address_data.get("perm_street")
+                    or permanent_address_data.get("street_address", "")
+                    or extract_primary_i18n_text(perm_street_i18n)
+                ),
+                street_address_i18n=perm_street_i18n,
                 post_office=permanent_address_data.get("perm_post_office") or permanent_address_data.get("post_office", ""),
-                post_code=permanent_address_data.get("perm_post_code") or permanent_address_data.get("post_code", ""),
+                post_code=permanent_address_data.get("perm_post_code") or permanent_address_data.get("post_code") or permanent_address_data.get("postal_code", ""),
                 thana_or_upazila=permanent_address_data.get("perm_thana") or permanent_address_data.get("thana_or_upazila", ""),
                 district=permanent_address_data.get("perm_district") or permanent_address_data.get("district", ""),
                 division=permanent_address_data.get("perm_division") or permanent_address_data.get("division", ""),
-                created_by=reviewer,
+                latitude=permanent_address_data.get("latitude"),
+                longitude=permanent_address_data.get("longitude"),
+                map_place_id=permanent_address_data.get("map_place_id", ""),
+                created_by=reviewer or approval_request.submitted_by,
             )
 
-        student_name = (data.get("name") or data.get("name_en") or "").strip()
-        student_class_id = data.get("student_class_id") or data.get("target_class_id")
-        student_group_id = data.get("student_group_id") or data.get("target_group_id")
-        section_id = data.get("section_id") or data.get("student_section_id")
+        student_name_i18n = clean_i18n_dict(data.get("name_i18n"))
+        student_name = (
+            data.get("name")
+            or data.get("name_en")
+            or extract_primary_i18n_text(student_name_i18n)
+            or ""
+        ).strip()
+        bangla_name = (data.get("bangla_name", "") or student_name_i18n.get("bn", "")).strip()
+        student_class_id = data.get("student_class_id") or data.get("target_class_id") or data.get("student_class")
+        student_group_id = data.get("student_group_id") or data.get("target_group_id") or data.get("student_group")
+        section_id = data.get("section_id") or data.get("student_section_id") or data.get("section") or data.get("student_section")
+        branch_id = data.get("branch_id") or data.get("branch")
 
-        student = Student.objects.create(
-            institution=inst,
-            name=student_name,
-            name_en=student_name,
-            bangla_name=data.get("bangla_name", "").strip(),
-            gender=data.get("gender", "MALE"),
-            dob=data.get("dob") or None,
-            blood_group=data.get("blood_group", ""),
-            birth_certificate_no=data.get("birth_certificate_no", ""),
-            nid_no=data.get("nid_no", ""),
-            student_class_id=student_class_id,
-            student_group_id=student_group_id,
-            section_id=section_id,
-            present_address=present_addr,
-            permanent_address=perm_addr,
-            admission_date=approval_request.effective_date or timezone.now().date(),
-            admission_mode=data.get("admission_mode", "FULL"),
-            status="Active",
-            created_by=reviewer or approval_request.submitted_by,
-        )
+        student_kwargs: Dict[str, Any] = {
+            "institution": inst,
+            "name": student_name,
+            "name_en": student_name,
+            "bangla_name": bangla_name,
+            "name_i18n": student_name_i18n,
+            "gender": data.get("gender", "MALE"),
+            "dob": data.get("dob") or None,
+            "blood_group": data.get("blood_group") or None,
+            "birth_certificate_no": data.get("birth_certificate_no", ""),
+            "nid_no": data.get("nid_no", ""),
+            "student_class_id": student_class_id or None,
+            "student_group_id": student_group_id or None,
+            "section_id": section_id or None,
+            "branch_id": branch_id or None,
+            "target_status": data.get("target_status", "NON_RESIDENTIAL"),
+            "education_status": data.get("education_status") or data.get("class_name") or data.get("target_class_name") or "",
+            "group_name": data.get("group_name") or data.get("target_group_name") or "",
+            "present_address": present_addr,
+            "permanent_address": perm_addr,
+            "admission_date": approval_request.effective_date or timezone.now().date(),
+            "admission_mode": data.get("admission_mode", "FULL"),
+            "status": "Active",
+            "created_by": reviewer or approval_request.submitted_by,
+        }
+        if data.get("roll_number"):
+            try:
+                student_kwargs["roll_number"] = int(data["roll_number"])
+            except (TypeError, ValueError):
+                pass
+
+        student = Student.objects.create(**student_kwargs)
+
+        # Create Academic Detail if provided
+        academic_data = data.get("academic_data") or data.get("academic") or {}
+        if academic_data or data.get("session_year"):
+            StudentAcademicDetail.objects.create(
+                student=student,
+                session_year=academic_data.get("session_year") or data.get("session_year") or "",
+                previous_school_name=academic_data.get("previous_school_name", ""),
+                previous_school_name_i18n=clean_i18n_dict(academic_data.get("previous_school_name_i18n")),
+                previous_school_address=academic_data.get("previous_school_address", ""),
+                previous_school_address_i18n=clean_i18n_dict(academic_data.get("previous_school_address_i18n")),
+                previous_class=academic_data.get("previous_class", ""),
+                previous_class_i18n=clean_i18n_dict(academic_data.get("previous_class_i18n")),
+                previous_roll_number=academic_data.get("previous_roll_number", ""),
+                previous_passing_year=academic_data.get("previous_passing_year", ""),
+                previous_grade=academic_data.get("previous_grade", ""),
+                previous_average=academic_data.get("previous_average", ""),
+                previous_study_details=academic_data.get("previous_study_details", ""),
+                previous_study_details_i18n=clean_i18n_dict(academic_data.get("previous_study_details_i18n")),
+                tc_number=academic_data.get("tc_number", ""),
+                created_by=reviewer or approval_request.submitted_by,
+            )
 
         # Create Guardian
-        guardian_data = data.get("guardian") or data
+        guardian_data = data.get("guardian_data") or data.get("guardian") or data
         StudentGuardian.objects.create(
             student=student,
             father_name=guardian_data.get("father_name", ""),
+            father_name_i18n=clean_i18n_dict(guardian_data.get("father_name_i18n")),
             father_phone=guardian_data.get("father_phone", ""),
             father_occupation=guardian_data.get("father_occupation", ""),
+            father_occupation_i18n=clean_i18n_dict(guardian_data.get("father_occupation_i18n")),
             mother_name=guardian_data.get("mother_name", ""),
+            mother_name_i18n=clean_i18n_dict(guardian_data.get("mother_name_i18n")),
             mother_phone=guardian_data.get("mother_phone", ""),
             mother_occupation=guardian_data.get("mother_occupation", ""),
+            mother_occupation_i18n=clean_i18n_dict(guardian_data.get("mother_occupation_i18n")),
             primary_guardian_name=guardian_data.get("primary_guardian_name", "") or guardian_data.get("father_name", ""),
+            primary_guardian_name_i18n=clean_i18n_dict(guardian_data.get("primary_guardian_name_i18n")) or clean_i18n_dict(guardian_data.get("father_name_i18n")),
             primary_guardian_phone=guardian_data.get("primary_guardian_phone") or guardian_data.get("guardian_phone", "") or guardian_data.get("father_phone", ""),
-            guardian_relation=guardian_data.get("guardian_relation", "Father"),
+            guardian_relation=guardian_data.get("guardian_relation", "Father") or "Father",
+            guardian_relation_i18n=clean_i18n_dict(guardian_data.get("guardian_relation_i18n")),
             guardian_nid=guardian_data.get("guardian_nid", ""),
             emergency_contact_phone=guardian_data.get("emergency_contact_phone", "") or guardian_data.get("guardian_phone", ""),
             created_by=reviewer or approval_request.submitted_by,
         )
+
+        # Provision pre-approval attachments (student photo & credentials)
+        doc_creator = reviewer or approval_request.submitted_by
+        for att in approval_request.attachments.all():
+            if not att.file:
+                continue
+            try:
+                att.file.open("rb")
+                file_bytes = att.file.read()
+                att.file.close()
+                filename = os.path.basename(att.file.name) or f"attachment-{att.id}"
+                if att.attachment_kind == "PHOTO":
+                    student.photo.save(filename, ContentFile(file_bytes), save=True)
+                else:
+                    doc_obj = StudentDocument(
+                        student=student,
+                        doc_type=(att.doc_type or "OTHER")[:30],
+                        title=att.title or att.doc_type or filename,
+                        created_by=doc_creator,
+                    )
+                    doc_obj.file.save(filename, ContentFile(file_bytes), save=True)
+            except Exception:
+                pass
+
+        # Link submitting guardian user if non-staff
+        submitter = approval_request.submitted_by
+        if submitter and not getattr(submitter, "is_staff", False):
+            try:
+                if hasattr(submitter, "guardian_profile"):
+                    submitter.guardian_profile.students.add(student)
+                else:
+                    gp, _ = GuardianProfile.objects.get_or_create(
+                        user=submitter,
+                        defaults={"name_en": guardian_data.get("primary_guardian_name") or submitter.name or submitter.phone_number or "Guardian"},
+                    )
+                    gp.students.add(student)
+            except Exception:
+                pass
 
         return {
             "target_model": "Student",
@@ -624,9 +745,9 @@ class ApprovalService:
             source_mode=source_mode,
             form_mode=form_mode,
             status="PENDING",
-            applicant_name=str(clean_payload.get("name") or "").strip()[:255],
+            applicant_name=str(clean_payload.get("name") or clean_payload.get("name_en") or "").strip()[:255],
             email=str(clean_payload.get("email") or "").strip()[:255],
-            phone_number=str(clean_payload.get("phone_number") or "").strip()[:64],
+            phone_number=str(clean_payload.get("phone_number") or clean_payload.get("primary_guardian_phone") or "").strip()[:64],
             summary_meta=summary_meta,
             payload=clean_payload,
             source_token_type=source_token_type,

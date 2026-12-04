@@ -1,21 +1,23 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import AdmissionSlipDocument from "./AdmissionSlipDocument";
-import CustomButton from "../../../components/ui/CustomButton";
-import { useAcademicData } from "../../../hooks/useAcademicData";
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import CustomButton from '@/components/ui/CustomButton';
+import { useAcademicData } from '@/hooks/useAcademicData';
+import { getLocalizedValue, type LocalizedValue } from '@/i18n/localizedEntity';
 import {
-  CheckCircle2Icon,
-  PrintIcon,
-  PlusIcon,
-  RefreshIcon,
-  ArrowRightIcon,
   AcademicCapIcon,
-  CalendarIcon,
-  PhoneIcon,
-  CopyIcon,
-  CheckIcon,
+  ArrowRightIcon,
   BuildingOfficeIcon,
-} from "../../../components/ui/Icons";
+  CalendarIcon,
+  CheckCircle2Icon,
+  CheckIcon,
+  CopyIcon,
+  PhoneIcon,
+  PlusIcon,
+  PrintIcon,
+  RefreshIcon,
+} from '@/components/ui/Icons';
+import AdmissionSlipDocument from './AdmissionSlipDocument';
+import { useStudentAdmissionTranslation } from './locales';
 
 export interface AdmissionSuccessStudent {
   id?: string | number;
@@ -26,6 +28,7 @@ export interface AdmissionSuccessStudent {
   name_en?: string;
   bangla_name?: string;
   name_bn?: string;
+  name_i18n?: LocalizedValue;
   full_name?: string;
   photo?: string;
   avatar?: string;
@@ -50,6 +53,7 @@ export interface AdmissionSuccessStudent {
   department_id?: string | number;
   is_editing?: boolean;
   student_type?: string;
+  present_address?: Record<string, any>;
   academic_detail?: {
     class_name?: string;
     student_class?: string | number;
@@ -64,6 +68,7 @@ export interface AdmissionSuccessStudent {
   };
   guardian_detail?: {
     primary_guardian_name?: string;
+    primary_guardian_name_i18n?: LocalizedValue;
     primary_guardian_phone?: string;
   };
   personal_detail?: {
@@ -90,22 +95,25 @@ export default function AdmissionSuccessModal({
 }: AdmissionSuccessModalProps) {
   const navigate = useNavigate();
   const { departments = [], classes = [], sections = [] } = useAcademicData() || {};
+  const { t, language, isRTL, formatNumber } = useStudentAdmissionTranslation();
   const [showPrintSlip, setShowPrintSlip] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
 
   if (!student) return null;
 
   const isEditing = Boolean(
-    propIsEditing ||
-    student?.is_editing ||
-    student?.student_type === "EXISTING"
+    propIsEditing || student?.is_editing || student?.student_type === 'EXISTING'
   );
 
-  // Safely extract consolidated student data across Quick and Full Admission schemas
-  const studentName = student.name_en || student.name || student.full_name || "Student Record";
-  const nativeName = student.bangla_name || student.name_bn || "";
+  const studentName =
+    getLocalizedValue(student.name_i18n, language) ||
+    student.name_en ||
+    student.name ||
+    student.full_name ||
+    'Student Record';
+  const secondaryNative =
+    student.bangla_name && student.bangla_name !== studentName ? student.bangla_name : '';
 
-  // 1. Resolve Class / Program Name cleanly across schemas and numeric ID lookups
   const rawClass =
     student.student_class_name ||
     student.class_name ||
@@ -119,41 +127,38 @@ export default function AdmissionSuccessModal({
     (rawClass && !isNaN(Number(rawClass)) ? rawClass : null);
 
   const matchedClass = classIdCandidate
-    ? (classes || []).find((c: any) => String(c.id) === String(classIdCandidate) || String(c.value) === String(classIdCandidate))
+    ? (classes || []).find(
+        (c: any) =>
+          String(c.id) === String(classIdCandidate) || String(c.value) === String(classIdCandidate)
+      )
     : null;
 
   const className =
-    (rawClass && isNaN(Number(rawClass)) && rawClass !== "Standard Class")
+    rawClass && isNaN(Number(rawClass)) && rawClass !== 'Standard Class'
       ? rawClass
-      : (matchedClass?.name || matchedClass?.class_name || matchedClass?.label || "General Academic");
+      : matchedClass?.name || matchedClass?.class_name || matchedClass?.label || 'General Academic';
 
-  // 2. Resolve Section Name cleanly
   const rawSection =
-    student.section_name ||
-    student.academic_detail?.section_name ||
-    student.student_section;
-
+    student.section_name || student.academic_detail?.section_name || student.student_section;
   const sectionIdCandidate =
     student.student_section ||
     student.section ||
     student.section_id ||
     (rawSection && !isNaN(Number(rawSection)) ? rawSection : null);
-
   const matchedSection = sectionIdCandidate
-    ? (sections || []).find((s: any) => String(s.id) === String(sectionIdCandidate) || String(s.value) === String(sectionIdCandidate))
+    ? (sections || []).find(
+        (s: any) =>
+          String(s.id) === String(sectionIdCandidate) ||
+          String(s.value) === String(sectionIdCandidate)
+      )
     : null;
-
   const sectionName =
-    (rawSection && isNaN(Number(rawSection)))
+    rawSection && isNaN(Number(rawSection))
       ? rawSection
-      : (matchedSection?.section_name || matchedSection?.name || matchedSection?.label || "");
+      : matchedSection?.section_name || matchedSection?.name || matchedSection?.label || '';
 
-  // 3. Resolve Department Name cleanly
   const rawDept =
-    student.department_name ||
-    student.academic_detail?.department_name ||
-    student.department;
-
+    student.department_name || student.academic_detail?.department_name || student.department;
   const deptIdCandidate =
     student.department ||
     student.department_id ||
@@ -162,71 +167,51 @@ export default function AdmissionSuccessModal({
     matchedClass?.department ||
     matchedClass?.department_id ||
     (rawDept && !isNaN(Number(rawDept)) ? rawDept : null);
-
   const matchedDept = deptIdCandidate
-    ? (departments || []).find((d: any) => String(d.id) === String(deptIdCandidate) || String(d.value) === String(deptIdCandidate))
+    ? (departments || []).find(
+        (d: any) =>
+          String(d.id) === String(deptIdCandidate) || String(d.value) === String(deptIdCandidate)
+      )
     : null;
-
   const departmentName =
-    (rawDept && isNaN(Number(rawDept)))
+    rawDept && isNaN(Number(rawDept))
       ? rawDept
-      : (matchedDept?.name || matchedDept?.department_name || matchedDept?.label || "Academic Department");
+      : matchedDept?.name || matchedDept?.department_name || matchedDept?.label || 'Academic Department';
 
-  // 4. Resolve Student ID cleanly with enterprise fallback
-  const rawStudentId =
-    student.student_id_card_number ||
-    student.uniq_id ||
-    student.id_number;
-
+  const rawStudentId = student.student_id_card_number || student.uniq_id || student.id_number;
   const sessionYear =
     student.session_year ||
     student.academic_detail?.session_year ||
     `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
-
   const currentYearPrefix = sessionYear?.slice(0, 4) || String(new Date().getFullYear());
 
-  const studentId = (rawStudentId && String(rawStudentId).trim() !== "" && rawStudentId !== "ACTIVE")
-    ? String(rawStudentId).trim()
-    : student.id
-    ? (String(student.id).startsWith("stu_")
+  const studentId =
+    rawStudentId && String(rawStudentId).trim() !== '' && rawStudentId !== 'ACTIVE'
+      ? String(rawStudentId).trim()
+      : student.id
+      ? String(student.id).startsWith('stu_')
         ? `STD-${currentYearPrefix}-${String(student.id).slice(-4).toUpperCase()}`
-        : `STD-${currentYearPrefix}-${String(student.id).padStart(4, "0")}`)
-    : `STD-${currentYearPrefix}-0001`;
+        : `STD-${currentYearPrefix}-${String(student.id).padStart(4, '0')}`
+      : `STD-${currentYearPrefix}-0001`;
 
-  const groupName =
-    student.group_name ||
-    student.academic_detail?.group_name ||
-    "";
-
-  const rollNumber =
-    student.roll_number ??
-    student.academic_detail?.roll_number ??
-    "";
-
+  const groupName = student.group_name || student.academic_detail?.group_name || '';
+  const rollNumber = student.roll_number ?? student.academic_detail?.roll_number ?? '';
   const guardianPhone =
     student.guardian_phone ||
     student.guardian_detail?.primary_guardian_phone ||
     student.details?.guardian_phone ||
-    "--";
-
-  const photoUrl =
-    student.photo ||
-    student.personal_detail?.photo ||
-    student.avatar ||
-    "";
-
+    '--';
+  const photoUrl = student.photo || student.personal_detail?.photo || student.avatar || '';
   const admissionMode =
-    student.admission_mode ||
-    (isEditing ? "RECORD UPDATE" : "DIRECT ADMISSION");
+    student.admission_mode || (isEditing ? 'RECORD UPDATE' : 'DIRECT ADMISSION');
 
-  // Format Class & Section Display without redundant group duplicate
   const classDisplay = [
     className,
-    sectionName ? `(${sectionName})` : "",
-    groupName && groupName !== sectionName && groupName !== className ? `• ${groupName}` : ""
+    sectionName ? `(${sectionName})` : '',
+    groupName && groupName !== sectionName && groupName !== className ? `• ${groupName}` : '',
   ]
     .filter(Boolean)
-    .join(" ");
+    .join(' ');
 
   const enrichedStudent: AdmissionSuccessStudent = {
     ...student,
@@ -240,7 +225,7 @@ export default function AdmissionSuccessModal({
   };
 
   const handleCopyId = () => {
-    if (!studentId || studentId === "ACTIVE") return;
+    if (!studentId || studentId === 'ACTIVE') return;
     navigator.clipboard.writeText(String(studentId));
     setCopiedId(true);
     setTimeout(() => setCopiedId(false), 2200);
@@ -248,132 +233,117 @@ export default function AdmissionSuccessModal({
 
   const handleViewDirectory = () => {
     const params = new URLSearchParams(window.location.search);
-    const returnTo = params.get("returnTo");
+    const returnTo = params.get('returnTo');
     if (returnTo) {
-      if (onClose) {
-        onClose(student);
-      }
+      onClose?.(student);
       return;
     }
     if (student?.id) {
       navigate(`/groups-students?highlight=${student.id}`);
     } else {
-      if (onClose) onClose();
+      onClose?.();
     }
   };
 
+  const hasReturnTo = Boolean(new URLSearchParams(window.location.search).get('returnTo'));
+
   return (
-    <div className="text-center py-2 space-y-5 animate-fade-in font-sans">
-      {/* 1. Ambient Celebration Hero */}
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="@container text-center py-2 space-y-5 animate-fade-in">
       <div className="flex flex-col items-center justify-center space-y-3 pt-1">
-        {/* Concentric glowing check badge */}
         <div className="relative flex items-center justify-center">
-          <div className="absolute w-20 h-20 rounded-full theme-bg-accent-soft opacity-35 animate-pulse" />
-          <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-3xl theme-bg-accent-soft theme-accent flex items-center justify-center border theme-border shadow-xs">
-            <CheckCircle2Icon className="w-9 h-9 sm:w-10 sm:h-10 theme-accent" />
+          <div className="absolute w-20 h-20 rounded-full bg-[var(--accent-main)]/20 animate-pulse" />
+          <div className="relative w-16 h-16 rounded-3xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center border-0">
+            <CheckCircle2Icon className="w-9 h-9 theme-accent" />
           </div>
         </div>
 
         <div className="space-y-1.5 max-w-md mx-auto text-center px-2">
-          {/* Heading */}
           <h3 className="text-xl sm:text-2xl font-black theme-text-primary tracking-tight">
-            {isEditing ? "Profile Updated Successfully!" : "Admission Confirmed!"}
-          </h3>
-
-          {/* Subtitle */}
-          <p className="text-xs sm:text-sm theme-text-secondary leading-relaxed font-normal">
             {isEditing
-              ? "The student's personal details have been safely updated."
-              : "The student has been officially registered and added to the institutional student roster."}
+              ? t('successModal.profileUpdatedTitle', 'Profile Updated Successfully')
+              : t('successModal.confirmedTitle', 'Admission Confirmed')}
+          </h3>
+          <p className="text-xs sm:text-sm theme-text-secondary leading-relaxed">
+            {isEditing
+              ? t(
+                  'successModal.profileUpdatedSubtitle',
+                  'The student record and multi-language details have been safely updated.'
+                )
+              : t(
+                  'successModal.confirmedSubtitle',
+                  'The student has been officially registered and added to the institutional student roster.'
+                )}
           </p>
         </div>
       </div>
 
-      {/* 2. Streamlined Minimal Student Identity Card */}
-      <div className="w-full max-w-md mx-auto rounded-3xl theme-bg-sub border theme-border p-4 sm:p-5 text-left shadow-xs space-y-3.5 transition-all">
-        {/* Card Header: Avatar, Name & Minimal Live Status */}
-        <div className="flex items-center justify-between gap-3 pb-3 border-b theme-border">
+      {/* Borderless Soft Student Identity Card */}
+      <div className="w-full max-w-md mx-auto rounded-3xl theme-bg-app border-0 p-4 sm:p-5 text-start shadow-xs space-y-3.5">
+        <div className="flex items-center justify-between gap-3 pb-2">
           <div className="flex items-center gap-3 min-w-0">
-            {/* Student Avatar / Photo */}
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent theme-accent-text flex items-center justify-center text-base font-bold shrink-0 uppercase overflow-hidden">
+            <div className="w-12 h-12 rounded-2xl theme-bg-accent theme-accent-text flex items-center justify-center text-base font-bold shrink-0 uppercase overflow-hidden">
               {photoUrl ? (
-                <img src={photoUrl} alt="" className="w-full h-full object-cover" />
+                <img src={photoUrl} alt={studentName} className="w-full h-full object-cover" />
               ) : (
                 studentName.charAt(0)
               )}
             </div>
 
-            {/* Name Details */}
             <div className="min-w-0">
               <h4 className="text-sm sm:text-base font-bold theme-text-primary truncate">
                 {studentName}
               </h4>
-              {nativeName ? (
-                <p className="text-xs theme-text-secondary truncate mt-0.5">
-                  {nativeName}
-                </p>
-              ) : (
-                <p className="text-xs theme-text-secondary truncate mt-0.5">
-                  {isEditing ? "Edited Registered Student" : "Newly Enrolled Student"}
-                </p>
-              )}
+              <p className="text-xs theme-text-secondary truncate mt-0.5">
+                {secondaryNative ||
+                  (isEditing
+                    ? t('successModal.editedBadge', 'Updated Student Record')
+                    : t('successModal.newlyEnrolledBadge', 'Newly Enrolled Student'))}
+              </p>
             </div>
           </div>
 
-          {/* Minimal Live Status indicator without heavy box */}
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold theme-accent shrink-0">
             <span className="flex h-1.5 w-1.5 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full theme-bg-accent opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 theme-bg-accent"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full theme-bg-accent opacity-75" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 theme-bg-accent" />
             </span>
-            <span>Active</span>
+            <span>{t('successModal.activeStatus', 'Active')}</span>
           </div>
         </div>
 
-        {/* Clean Student ID Line (No nested box/border overload) */}
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b theme-border">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl theme-bg-surface border-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider theme-text-secondary shrink-0">
-              Student ID:
+              {t('successModal.studentIdLabel', 'Student ID:')}
             </span>
             <span className="text-xs sm:text-sm font-mono font-bold theme-text-primary truncate">
               {studentId}
             </span>
-            {rollNumber && (
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md theme-bg-sub theme-text-secondary border theme-border font-semibold shrink-0">
-                Roll #{rollNumber}
+            {rollNumber !== '' && rollNumber !== null && (
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md theme-bg-app theme-text-secondary border-0 font-semibold shrink-0">
+                {t('successModal.rollPrefix', 'Roll #')}
+                {formatNumber(rollNumber)}
               </span>
             )}
           </div>
 
-          <button
+          <CustomButton
             type="button"
+            variant="ghost"
+            size="xs"
+            icon={copiedId ? CheckIcon : CopyIcon}
             onClick={handleCopyId}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold theme-text-secondary hover:theme-accent hover:theme-bg-surface rounded-lg transition cursor-pointer"
-            title="Copy Student ID"
           >
-            {copiedId ? (
-              <>
-                <CheckIcon className="w-3.5 h-3.5 theme-accent" />
-                <span className="theme-accent">Copied</span>
-              </>
-            ) : (
-              <>
-                <CopyIcon className="w-3.5 h-3.5" />
-                <span>Copy</span>
-              </>
-            )}
-          </button>
+            {copiedId ? t('successModal.copied', 'Copied') : t('successModal.copy', 'Copy')}
+          </CustomButton>
         </div>
 
-        {/* Key Metadata Grid: Minimal & Clean without nested box cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-0.5">
-          {/* Class & Section */}
+        <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-3 text-xs pt-1">
           <div className="flex items-start gap-2.5">
-            <AcademicCapIcon className="w-4 h-4 theme-text-secondary mt-0.5 shrink-0" />
+            <AcademicCapIcon className="w-4 h-4 theme-accent mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider theme-text-secondary block">
-                Class / Program
+                {t('successModal.classProgram', 'Class / Program')}
               </span>
               <p className="font-semibold theme-text-primary truncate" title={classDisplay}>
                 {classDisplay}
@@ -381,12 +351,11 @@ export default function AdmissionSuccessModal({
             </div>
           </div>
 
-          {/* Department */}
           <div className="flex items-start gap-2.5">
-            <BuildingOfficeIcon className="w-4 h-4 theme-text-secondary mt-0.5 shrink-0" />
+            <BuildingOfficeIcon className="w-4 h-4 theme-accent mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider theme-text-secondary block">
-                Department
+                {t('successModal.department', 'Department')}
               </span>
               <p className="font-semibold theme-text-primary truncate" title={departmentName}>
                 {departmentName}
@@ -394,44 +363,34 @@ export default function AdmissionSuccessModal({
             </div>
           </div>
 
-          {/* Session Year */}
           <div className="flex items-start gap-2.5">
-            <CalendarIcon className="w-4 h-4 theme-text-secondary mt-0.5 shrink-0" />
+            <CalendarIcon className="w-4 h-4 theme-accent mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider theme-text-secondary block">
-                Session Year
+                {t('successModal.sessionYear', 'Session Year')}
               </span>
-              <p className="font-semibold theme-text-primary truncate">
-                {sessionYear}
-              </p>
+              <p className="font-semibold theme-text-primary truncate">{sessionYear}</p>
             </div>
           </div>
 
-          {/* Guardian Phone */}
           <div className="flex items-start gap-2.5">
-            <PhoneIcon className="w-4 h-4 theme-text-secondary mt-0.5 shrink-0" />
+            <PhoneIcon className="w-4 h-4 theme-accent mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider theme-text-secondary block">
-                Guardian Phone
+                {t('successModal.guardianPhone', 'Guardian Phone')}
               </span>
-              <p className="font-semibold font-mono theme-text-primary truncate">
-                {guardianPhone}
-              </p>
+              <p className="font-semibold font-mono theme-text-primary truncate">{guardianPhone}</p>
             </div>
           </div>
         </div>
 
-        {/* Card Footer Strip: Minimal Tag */}
-        <div className="flex items-center justify-between text-[11px] pt-2 border-t theme-border theme-text-secondary">
-          <span>Registration Track</span>
-          <span className="font-bold uppercase tracking-wider theme-accent">
-            {admissionMode}
-          </span>
+        <div className="flex items-center justify-between text-[11px] pt-2 theme-text-secondary">
+          <span>{t('successModal.trackLabel', 'Registration Track')}</span>
+          <span className="font-bold uppercase tracking-wider theme-accent">{admissionMode}</span>
         </div>
       </div>
 
-      {/* 3. Reusable Enterprise Action Suite */}
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md mx-auto pt-1">
+      <div className="flex flex-col @[460px]:flex-row items-center justify-center gap-2.5 max-w-md mx-auto pt-1">
         <CustomButton
           type="button"
           variant="primary"
@@ -439,7 +398,7 @@ export default function AdmissionSuccessModal({
           icon={PrintIcon}
           onClick={() => setShowPrintSlip(true)}
         >
-          Print Slip
+          {t('successModal.printSlip', 'Print Slip')}
         </CustomButton>
 
         <CustomButton
@@ -449,26 +408,26 @@ export default function AdmissionSuccessModal({
           icon={isEditing ? RefreshIcon : PlusIcon}
           onClick={onReset}
         >
-          {isEditing ? "Edit Another" : "Admit Another"}
+          {isEditing
+            ? t('successModal.editAnother', 'Edit Another')
+            : t('successModal.admitAnother', 'Admit Another')}
         </CustomButton>
 
         <CustomButton
           type="button"
-          variant="outline"
+          variant="secondary"
           fullWidth
           icon={ArrowRightIcon}
           onClick={handleViewDirectory}
         >
-          {Boolean(new URLSearchParams(window.location.search).get("returnTo")) ? "Return & Select" : "View Directory"}
+          {hasReturnTo
+            ? t('successModal.returnAndSelect', 'Return & Select')
+            : t('successModal.viewDirectory', 'View Directory')}
         </CustomButton>
       </div>
 
-      {/* Print Slip Overlay */}
       {showPrintSlip && (
-        <AdmissionSlipDocument
-          student={enrichedStudent}
-          onClose={() => setShowPrintSlip(false)}
-        />
+        <AdmissionSlipDocument student={enrichedStudent} onClose={() => setShowPrintSlip(false)} />
       )}
     </div>
   );

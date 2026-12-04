@@ -4,6 +4,7 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.utils import timezone
 import uuid
 import json
+from core.i18n_utils import sync_model_i18n_pair
 
 class Student(models.Model):
     institution = models.ForeignKey('core.AcademicInstitution',
@@ -84,17 +85,15 @@ class Student(models.Model):
         elif self.name_en and not self.name:
             self.name = self.name_en
 
-        if isinstance(self.name_i18n, dict) and self.name_i18n:
-            if not self.name_en and self.name_i18n.get('en'):
-                self.name_en = self.name_i18n['en']
-                self.name = self.name_en
-            if not self.bangla_name and self.name_i18n.get('bn'):
-                self.bangla_name = self.name_i18n['bn']
-        elif self.name_en:
-            if not self.name_i18n:
-                self.name_i18n = {'en': self.name_en}
-                if self.bangla_name:
-                    self.name_i18n['bn'] = self.bangla_name
+        sync_model_i18n_pair(
+            self,
+            'name_en',
+            'name_i18n',
+            secondary_text_field='bangla_name',
+            max_length=150,
+        )
+        if self.name_en and not self.name:
+            self.name = self.name_en
 
         if not self.uniq_id or not str(self.uniq_id).strip():
             self.uniq_id = f"STU-{uuid.uuid4().hex[:8].upper()}"
@@ -272,6 +271,12 @@ class StudentAcademicHistory(models.Model):
         blank=True,
         related_name='historical_movements'
     )
+    section = models.ForeignKey('core.ClassSection',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='historical_movements'
+    )
     student_group = models.ForeignKey('core.StudentGroup',
         on_delete=models.SET_NULL,
         null=True,
@@ -309,14 +314,18 @@ class StudentAcademicDetail(models.Model):
     roll_number = models.CharField(max_length=32, blank=True, null=True)
     admission_date = models.DateField(default=timezone.localdate)
     previous_school_name = models.CharField(max_length=255, blank=True, null=True)
+    previous_school_name_i18n = models.JSONField(default=dict, blank=True, null=True)
     previous_school_address = models.CharField(max_length=255, blank=True, null=True)
+    previous_school_address_i18n = models.JSONField(default=dict, blank=True, null=True)
     previous_class = models.CharField(max_length=150, blank=True, null=True)
+    previous_class_i18n = models.JSONField(default=dict, blank=True, null=True)
     previous_roll_number = models.CharField(max_length=64, blank=True, null=True)
     previous_grade = models.CharField(max_length=64, blank=True, null=True)
     previous_average = models.CharField(max_length=64, blank=True, null=True)
     previous_result = models.CharField(max_length=128, blank=True, null=True)
     previous_passing_year = models.CharField(max_length=32, blank=True, null=True)
     previous_study_details = models.TextField(blank=True, default='')
+    previous_study_details_i18n = models.JSONField(default=dict, blank=True, null=True)
     tc_number = models.CharField(max_length=64, blank=True, null=True)
     created_by = models.ForeignKey(
         'User',
@@ -325,6 +334,10 @@ class StudentAcademicDetail(models.Model):
     )
 
     def save(self, *args, **kwargs):
+        sync_model_i18n_pair(self, 'previous_school_name', 'previous_school_name_i18n', max_length=255)
+        sync_model_i18n_pair(self, 'previous_school_address', 'previous_school_address_i18n', max_length=255)
+        sync_model_i18n_pair(self, 'previous_class', 'previous_class_i18n', max_length=150)
+        sync_model_i18n_pair(self, 'previous_study_details', 'previous_study_details_i18n', empty_scalar='')
         if not self.previous_result:
             if self.previous_grade and self.previous_average:
                 self.previous_result = f"{self.previous_grade} ({self.previous_average})"
@@ -341,14 +354,20 @@ class StudentAcademicDetail(models.Model):
 class StudentGuardian(models.Model):
     student = models.OneToOneField('core.Student', related_name='guardian_detail', on_delete=models.CASCADE)
     father_name = models.CharField(max_length=255, blank=True, null=True)
+    father_name_i18n = models.JSONField(default=dict, blank=True, null=True)
     father_phone = models.CharField(max_length=32, blank=True, null=True)
     father_occupation = models.CharField(max_length=128, blank=True, null=True)
+    father_occupation_i18n = models.JSONField(default=dict, blank=True, null=True)
     mother_name = models.CharField(max_length=255, blank=True, null=True)
+    mother_name_i18n = models.JSONField(default=dict, blank=True, null=True)
     mother_phone = models.CharField(max_length=32, blank=True, null=True)
     mother_occupation = models.CharField(max_length=128, blank=True, null=True)
+    mother_occupation_i18n = models.JSONField(default=dict, blank=True, null=True)
     primary_guardian_name = models.CharField(max_length=255, blank=True, null=True)
+    primary_guardian_name_i18n = models.JSONField(default=dict, blank=True, null=True)
     primary_guardian_phone = models.CharField(max_length=32, blank=True, null=True)
     guardian_relation = models.CharField(max_length=64, default='Father')
+    guardian_relation_i18n = models.JSONField(default=dict, blank=True, null=True)
     guardian_nid = models.CharField(max_length=64, blank=True, null=True)
     emergency_contact_phone = models.CharField(max_length=32, blank=True, null=True)
     created_by = models.ForeignKey(
@@ -356,6 +375,15 @@ class StudentGuardian(models.Model):
         on_delete=models.CASCADE,
         related_name='created_guardians'
     )
+
+    def save(self, *args, **kwargs):
+        sync_model_i18n_pair(self, 'father_name', 'father_name_i18n', max_length=255)
+        sync_model_i18n_pair(self, 'father_occupation', 'father_occupation_i18n', max_length=128)
+        sync_model_i18n_pair(self, 'mother_name', 'mother_name_i18n', max_length=255)
+        sync_model_i18n_pair(self, 'mother_occupation', 'mother_occupation_i18n', max_length=128)
+        sync_model_i18n_pair(self, 'primary_guardian_name', 'primary_guardian_name_i18n', max_length=255)
+        sync_model_i18n_pair(self, 'guardian_relation', 'guardian_relation_i18n', max_length=64, empty_scalar='Father')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Guardian Detail for {self.student.name_en or self.student.uniq_id}"

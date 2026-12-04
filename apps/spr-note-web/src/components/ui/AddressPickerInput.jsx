@@ -6,6 +6,7 @@ import {
 import CustomSelect from './CustomSelect';
 import CustomInput from './CustomInput';
 import AddressMapModal from '../common/AddressMapModal';
+import { getLocalizedValue, normalizeLocalizedValue } from '../../i18n/localizedEntity';
 import {
   BANGLADESH_DIVISIONS,
   BD_GEO_DATA,
@@ -30,6 +31,9 @@ export default function AddressPickerInput({
   showUpazila = true,
   showPostCode = true,
   showStreetAddress = true,
+  multiLanguageStreet = false,
+  streetAddressLabel = 'Street / Village Address',
+  streetAddressPlaceholder = 'e.g. House 14, Road 5, Sector 4, Uttara, Dhaka-1230',
   required = false,
   disabled = false,
   className = '',
@@ -41,7 +45,23 @@ export default function AddressPickerInput({
   const district = value.district || '';
   const upazila = value.upazila || value.upazila_thana || value.thana_or_upazila || value.thana || '';
   const postCode = value.post_code || value.postal_code || '';
-  const streetAddress = value.street_address || value.address || value.street || '';
+  const rawStreet = value.street_address || value.address || value.street || '';
+  const streetAddressI18n = useMemo(() => {
+    if (value.street_address_i18n && typeof value.street_address_i18n === 'object') {
+      const normalized = normalizeLocalizedValue(value.street_address_i18n);
+      if (!normalized.en && typeof rawStreet === 'string' && rawStreet.trim()) {
+        normalized.en = rawStreet.trim();
+      }
+      return normalized;
+    }
+    if (rawStreet && typeof rawStreet === 'object') {
+      return normalizeLocalizedValue(rawStreet);
+    }
+    return normalizeLocalizedValue(typeof rawStreet === 'string' ? rawStreet : '');
+  }, [value.street_address_i18n, rawStreet]);
+  const streetAddress = typeof rawStreet === 'string' && rawStreet.trim()
+    ? rawStreet
+    : getLocalizedValue(streetAddressI18n, 'en');
   const latitude = value.latitude != null ? Number(value.latitude) : null;
   const longitude = value.longitude != null ? Number(value.longitude) : null;
 
@@ -127,9 +147,27 @@ export default function AddressPickerInput({
     } else if (key === 'post_code' || key === 'postal_code') {
       updated.post_code = val;
       updated.postal_code = val;
-    } else if (key === 'street_address' || key === 'address') {
-      updated.street_address = val;
-      updated.address = val;
+    } else if (key === 'street_address' || key === 'address' || key === 'street_address_i18n') {
+      if (val && typeof val === 'object') {
+        const normalized = normalizeLocalizedValue(val);
+        const primaryStreet =
+          normalized.en ||
+          normalized.bn ||
+          normalized.ar ||
+          normalized.ur ||
+          '';
+        updated.street_address_i18n = normalized;
+        updated.street_address = primaryStreet;
+        updated.address = primaryStreet;
+      } else {
+        const textVal = typeof val === 'string' ? val : '';
+        updated.street_address = textVal;
+        updated.address = textVal;
+        updated.street_address_i18n = {
+          ...(value.street_address_i18n && typeof value.street_address_i18n === 'object' ? value.street_address_i18n : {}),
+          en: textVal,
+        };
+      }
     }
 
     onChange?.(updated);
@@ -147,6 +185,10 @@ export default function AddressPickerInput({
 
     const postCodeVal = mapData.postal_code || mapData.post_code || postCode;
     const streetVal = mapData.street_address || mapData.address || streetAddress;
+    const mergedStreetI18n = {
+      ...streetAddressI18n,
+      ...(streetVal ? { en: streetVal } : {}),
+    };
 
     const updated = {
       ...value,
@@ -159,6 +201,7 @@ export default function AddressPickerInput({
       post_code: postCodeVal,
       postal_code: postCodeVal,
       street_address: streetVal,
+      street_address_i18n: mergedStreetI18n,
       address: streetVal,
       street: streetVal,
       latitude: mapData.latitude != null ? Number(mapData.latitude) : latitude,
@@ -170,10 +213,10 @@ export default function AddressPickerInput({
   };
 
   return (
-    <div className={`space-y-4 font-sans ${className}`}>
+    <div className={`@container space-y-4 font-sans ${className}`}>
       {/* Header bar with Interactive Google Map button */}
       {title !== false && (
-        <div className="flex items-center justify-between pb-2 border-b theme-border flex-wrap gap-2">
+        <div className="flex items-center justify-between pb-2 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <LocationIcon className="w-4 h-4 theme-accent" />
             <div>
@@ -190,7 +233,7 @@ export default function AddressPickerInput({
             type="button"
             onClick={() => setIsMapModalOpen(true)}
             disabled={disabled}
-            className="px-3.5 py-1.5 rounded-xl theme-bg-sub hover:theme-bg-elevated border theme-border text-xs font-bold theme-accent transition-all cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            className="px-3.5 py-1.5 rounded-xl theme-bg-app hover:theme-bg-elevated border-0 text-xs font-bold theme-accent transition-all cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
             title="Open Google Maps to pick exact location & pin"
           >
             <CompassIcon className="w-3.5 h-3.5" />
@@ -201,7 +244,7 @@ export default function AddressPickerInput({
       )}
 
       {/* Structured Address Form Inputs */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
         {/* Division */}
         <div>
           <CustomSelect
@@ -267,14 +310,15 @@ export default function AddressPickerInput({
 
         {/* Street / Physical / Village Address */}
         {showStreetAddress && (
-          <div className="md:col-span-2">
+          <div className="@[480px]:col-span-2">
             <CustomInput
               type="textarea"
-              label="Street / Village Address"
+              label={streetAddressLabel}
               required={required}
+              multiLanguage={multiLanguageStreet}
               rows={2}
-              placeholder="e.g. House 14, Road 5, Sector 4, Uttara, Dhaka-1230"
-              value={streetAddress}
+              placeholder={streetAddressPlaceholder}
+              value={multiLanguageStreet ? streetAddressI18n : streetAddress}
               onChange={(val) => updateField('street_address', val)}
               disabled={disabled}
             />

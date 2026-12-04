@@ -959,34 +959,51 @@ const CustomInput = forwardRef(function CustomInput(
             return (
               <div
                 key={lang.code}
-                className={`relative flex items-center w-full transition-all duration-150 ${sizeContainerClasses} ${variantClasses} ${stateClasses}`}
+                className={`relative flex ${normalizedType === "textarea" ? "items-start" : "items-center"} w-full transition-all duration-150 ${sizeContainerClasses} ${variantClasses} ${stateClasses}`}
               >
                 {/* LTR Indicator (EN, BN) on Left */}
                 {!isRTL && (
-                  <div className="mr-3 shrink-0 text-xs font-bold theme-text-secondary uppercase tracking-wider font-mono select-none pointer-events-none">
+                  <div className={`mr-3 shrink-0 text-xs font-bold theme-text-secondary uppercase tracking-wider font-mono select-none pointer-events-none ${normalizedType === "textarea" ? "pt-1" : ""}`}>
                     {badge}
                   </div>
                 )}
 
-                {/* Core Input Field for this language */}
-                <input
-                  id={`${inputId}-${lang.code}`}
-                  type="text"
-                  disabled={disabled}
-                  readOnly={readOnly}
-                  dir={lang.dir}
-                  value={langVal}
-                  onChange={(e) => handleMultiLangFieldChange(lang.code, e.target.value)}
-                  placeholder={getLocalizedPlaceholder(placeholder, lang.code, label)}
-                  className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text ${
-                    isRTL ? "text-right" : "text-left"
-                  }`}
-                  style={{ fontFamily: lang.fontFamily }}
-                />
+                {/* Core Input / Textarea Field for this language */}
+                {normalizedType === "textarea" ? (
+                  <textarea
+                    id={`${inputId}-${lang.code}`}
+                    rows={rows || 2}
+                    disabled={disabled}
+                    readOnly={readOnly}
+                    dir={lang.dir}
+                    value={langVal}
+                    onChange={(e) => handleMultiLangFieldChange(lang.code, e.target.value)}
+                    placeholder={getLocalizedPlaceholder(placeholder, lang.code, label)}
+                    className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text resize-y ${
+                      isRTL ? "text-right" : "text-left"
+                    }`}
+                    style={{ fontFamily: lang.fontFamily }}
+                  />
+                ) : (
+                  <input
+                    id={`${inputId}-${lang.code}`}
+                    type="text"
+                    disabled={disabled}
+                    readOnly={readOnly}
+                    dir={lang.dir}
+                    value={langVal}
+                    onChange={(e) => handleMultiLangFieldChange(lang.code, e.target.value)}
+                    placeholder={getLocalizedPlaceholder(placeholder, lang.code, label)}
+                    className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text ${
+                      isRTL ? "text-right" : "text-left"
+                    }`}
+                    style={{ fontFamily: lang.fontFamily }}
+                  />
+                )}
 
                 {/* RTL Indicator (AR, UR) on Right */}
                 {isRTL && (
-                  <div className="ml-3 shrink-0 text-xs font-bold theme-text-secondary uppercase tracking-wider font-mono select-none pointer-events-none">
+                  <div className={`ml-3 shrink-0 text-xs font-bold theme-text-secondary uppercase tracking-wider font-mono select-none pointer-events-none ${normalizedType === "textarea" ? "pt-1" : ""}`}>
                     {badge}
                   </div>
                 )}
