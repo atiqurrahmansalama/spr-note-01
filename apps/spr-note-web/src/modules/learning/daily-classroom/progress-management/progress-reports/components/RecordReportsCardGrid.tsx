@@ -24,7 +24,7 @@ import {
   getLessonTitle,
   isReportEdited,
 } from "../utils/studentMetaResolver";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 import { getReportMenuItems } from "./ReportContextMenu";
 import { TableBatchToolbar } from "./TableBatchToolbar";
 import { EmptyReportsState } from "./EmptyReportsState";

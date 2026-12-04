@@ -30,7 +30,7 @@ import SegmentedSwitch, { SegmentedSwitchOption } from "@/components/ui/Segmente
 import DailyClassroomFilterControls from "../../components/DailyClassroomFilterControls";
 import { StudentSelector } from "../../components";
 import { ProgressAnalyticsDashboard } from "../../components/progress-analytics";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 import { normalizeToISODate, getClassId } from "../../utils/dailyClassroomUtils";
 import { useAcademicData } from "@/hooks/useAcademicData";
 import { DAILY_PROGRESS_SCOPE_ID } from "../daily-progress/dailyProgressDocLabKeys";

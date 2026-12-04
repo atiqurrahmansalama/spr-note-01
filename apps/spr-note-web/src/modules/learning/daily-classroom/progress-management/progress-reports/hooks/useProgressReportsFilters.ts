@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { ReportItem, StudentGroupedItem } from "../types";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 import { calendarSettings } from "@/utils/localStore";
 import { getTodayInTimezone, getClassroomEffectiveTimezone } from "@/constants/calendarConstants";
 

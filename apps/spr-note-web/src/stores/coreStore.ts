@@ -41,7 +41,7 @@ export const KEYS = {
   COPY_DATE_FORMAT:"spr_copy_date_format",
 
   // Sync engine & drafts
-  REPORTS:        "spr_reports_local_v1",
+  REPORTS_PREFIX: "spr_reports_local",
   PENDING_QUEUE:  "spr_reports_pending_queue",
   LAST_SYNCED_AT: "spr_last_synced_at",
   DRAFT_REPORT:   "spr_report_draft",

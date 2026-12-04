@@ -20,7 +20,7 @@ import {
   scheduleGracePeriodSync,
   clearGracePeriodTimer,
   commitReportToCloud,
-} from "@/utils/syncEngine";
+} from "@/utils/sync";
 import { dailyProgressRepository } from "@/offline";
 import { updateReport } from "@/api/reports";
 import { fetchWithAuth } from "@/utils/authService";
@@ -2126,6 +2126,16 @@ export function useReportForm() {
       return {
         success: true,
         savedReport: savedResultReport,
+      };
+    } catch (err: any) {
+      console.error("[useReportForm] Failed to save record:", err);
+      showToast(
+        err?.message ? `Failed to save report: ${err.message}` : "Failed to save report locally.",
+        "error"
+      );
+      return {
+        success: false,
+        error: err?.message || "Failed to save report",
       };
     } finally {
       setIsSaving(false);

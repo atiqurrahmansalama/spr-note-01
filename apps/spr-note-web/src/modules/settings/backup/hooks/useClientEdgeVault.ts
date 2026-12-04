@@ -6,17 +6,27 @@ import {
   savedComments as commentStore,
   appearanceSettings as appStore,
 } from "../../../../utils/localStore";
+import { getLocalReports } from "../../../../utils/sync";
+import { dailyProgressRepository } from "../../../../offline";
 
 export function useClientEdgeVault() {
   const { showToast } = useToast();
 
-  const handleExportLocalJson = () => {
+  const handleExportLocalJson = async () => {
     try {
+      let cachedReports: any[] = [];
+      try {
+        cachedReports = await dailyProgressRepository.list();
+      } catch {}
+      if (!cachedReports || cachedReports.length === 0) {
+        cachedReports = getLocalReports();
+      }
+
       const bundle = {
         students: studentStore.getAll(),
         sessions: sessionStore.getAll(),
         savedComments: commentStore.getAll(),
-        reports: JSON.parse(localStorage.getItem(KEYS.REPORTS) || "[]"),
+        reports: cachedReports,
         pendingQueue: JSON.parse(localStorage.getItem(KEYS.PENDING_QUEUE) || "[]"),
         customDocxTemplates: JSON.parse(localStorage.getItem("spr_custom_docx_templates") || "[]"),
         appearance: {

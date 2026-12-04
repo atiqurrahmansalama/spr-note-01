@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { StudentGroupedItem, ReportItem } from "../types";
 import { ResolvedStudentMeta, getMistakesCount, getStucksCount, getTotalPages } from "../utils/studentMetaResolver";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 
 export interface EnrichedStudentRow {
   student_key: string;

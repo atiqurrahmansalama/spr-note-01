@@ -12,7 +12,7 @@ import {
   MistakesStucksBadge,
 } from "../components/sharedReportCells";
 import { getReportMenuItems } from "../components/ReportContextMenu";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 
 export interface UseRecordReportsColumnsOptions {
   t: (key: string, defaultText: string, params?: Record<string, any>) => string;

@@ -6,6 +6,8 @@
  * are automatically sorted to the top of autocomplete dropdowns and selection lists.
  */
 
+import { getLocalReports } from "./sync";
+
 const USAGE_STORE_KEY = "spr_student_usage_freq_v1";
 
 /**
@@ -32,32 +34,29 @@ export function getStudentUsageMap(): Record<string, number> {
     console.warn("[studentUsageTracker] Error reading usage frequency store:", err);
   }
 
-  // 2. Aggregate counts from all historical reports stored in spr_reports_local_v1
+  // 2. Aggregate counts from unsynced local reports stored via syncEngine
   try {
-    const rawReports = localStorage.getItem("spr_reports_local_v1");
-    if (rawReports) {
-      const reports = JSON.parse(rawReports);
-      if (Array.isArray(reports)) {
-        reports.forEach((r: any) => {
-          const sName = (
-            r.student_name ||
-            r.studentName ||
-            (typeof r.student === "string" ? r.student : "") ||
-            ""
-          )
-            .toLowerCase()
-            .trim();
-          const sId = r.studentId || (typeof r.student === "object" ? r.student?.id : null);
+    const reports = getLocalReports();
+    if (Array.isArray(reports)) {
+      reports.forEach((r: any) => {
+        const sName = (
+          r.student_name ||
+          r.studentName ||
+          (typeof r.student === "string" ? r.student : "") ||
+          ""
+        )
+          .toLowerCase()
+          .trim();
+        const sId = r.studentId || (typeof r.student === "object" ? r.student?.id : null);
 
-          if (sName) {
-            usageMap[sName] = (usageMap[sName] || 0) + 1;
-          }
-          if (sId) {
-            const idKey = String(sId).toLowerCase().trim();
-            usageMap[idKey] = (usageMap[idKey] || 0) + 1;
-          }
-        });
-      }
+        if (sName) {
+          usageMap[sName] = (usageMap[sName] || 0) + 1;
+        }
+        if (sId) {
+          const idKey = String(sId).toLowerCase().trim();
+          usageMap[idKey] = (usageMap[idKey] || 0) + 1;
+        }
+      });
     }
   } catch (err) {
     console.warn("[studentUsageTracker] Error reading local reports for usage count:", err);

@@ -1,7 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { fetchWithAuth } from "@/utils/authService";
 import { isOnline } from "@/utils/localStore";
-import { triggerCloudSync, isReportUnsynced, getLocalReports, deleteReportFromSync } from "@/utils/syncEngine";
+import {
+  triggerCloudSync,
+  isReportUnsynced,
+  getLocalReports,
+  deleteReportFromSync,
+  persistUnsyncedLocalReports,
+} from "@/utils/sync";
 import { formatDate } from "@/utils/reportGenerator";
 import { getClassroomEffectiveTimezone } from "@/constants/calendarConstants";
 import { dailyProgressRepository, offlineDB } from "@/offline";
@@ -588,7 +594,6 @@ export function useProgressReportsData({
   const loadReports = useCallback(
     async (isSilent = false) => {
       let localReps: any[] = [];
-      const tenantScopedStorageKey = `spr_reports_local_${activeTenantId || "default"}_v1`;
       const canonicalLocalReports = new Map<string, any>();
       const localLookupIndex = new Map<string, any>();
 
@@ -657,15 +662,9 @@ export function useProgressReportsData({
         });
       };
 
-      // 1. Immediate synchronous local cache ingestion (0ms perceived latency)
+      // 1. Immediate synchronous local cache ingestion (0ms perceived latency for unsynced records)
       try {
-        ingestLocal(getLocalReports());
-      } catch {}
-      try {
-        ingestLocal(JSON.parse(localStorage.getItem(tenantScopedStorageKey) || "[]"));
-      } catch {}
-      try {
-        ingestLocal(JSON.parse(localStorage.getItem("spr_reports_local_v1") || "[]"));
+        ingestLocal(getLocalReports(activeTenantId));
       } catch {}
 
       localReps = deduplicateReports(Array.from(canonicalLocalReports.values()));
@@ -899,8 +898,9 @@ export function useProgressReportsData({
             return 0;
           });
           setReportsList(finalMerged);
-          localStorage.setItem(tenantScopedStorageKey, JSON.stringify(finalMerged));
-          localStorage.setItem("spr_reports_local_v1", JSON.stringify(finalMerged));
+          // Only keep unsynced/pending records in localStorage to prevent ~5MB QuotaExceededError;
+          // full report history is stored in multi-GB IndexedDB (`dailyProgressRepository`).
+          persistUnsyncedLocalReports(finalMerged, activeTenantId);
 
           dailyProgressRepository.bulkHydrate(finalMerged, { tenantId: activeTenantId }).catch(() => {});
         }

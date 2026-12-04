@@ -10,7 +10,7 @@ import {
   ReportCommentsCell,
 } from "./sharedReportCells";
 import { useTranslation } from "@/i18n";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 import { isBookReport, isReportEdited } from "../utils/studentMetaResolver";
 import "../locales";
 

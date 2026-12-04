@@ -2,7 +2,7 @@ import React from "react";
 import ActionMenu, { ActionMenuItem } from "@/components/ui/ActionMenu";
 import { CopyIcon, TrashIcon, EditIcon, PrinterIcon, CloudIcon } from "@/components/ui/Icons";
 import { useTranslation } from "@/i18n";
-import { isReportUnsynced } from "@/utils/syncEngine";
+import { isReportUnsynced } from "@/utils/sync";
 import { ReportContextMenuProps, ReportItem } from "../types";
 import "../locales";
 

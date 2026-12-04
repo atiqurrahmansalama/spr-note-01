@@ -8,7 +8,7 @@ import type { DashboardRole, DashboardLayoutItem, DashboardMetric, DashboardQuic
 import { useTenant } from '../../../context/TenantContext';
 import { useAcademicData } from '@/hooks/useAcademicData';
 import { dailyProgressRepository } from '@/offline';
-import { getLocalReports } from '@/utils/syncEngine';
+import { getLocalReports } from '@/utils/sync';
 import {
   getTotalPages,
   getMistakesCount,

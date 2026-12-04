@@ -8,7 +8,7 @@ import {
   isOnline, 
   mergeSessions 
 } from "@/utils/localStore";
-import { syncSessionsAndComments } from "@/utils/syncEngine";
+import { syncSessionsAndComments } from "@/utils/sync";
 
 export interface StudySessionItem {
   id: string | number;

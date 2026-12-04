@@ -105,10 +105,12 @@ export async function purgeAllUserData(options: PurgeOptions = {}): Promise<void
             key &&
             (key.startsWith("spr_draft_") ||
               key.startsWith("daily_lesson_form_") ||
-              key === "spr_reports_local_v1" ||
+              key.startsWith("spr_reports_local") ||
+              key === "spr_reports_pending_queue" ||
               key === "spr_editing_report" ||
               key === "active_report_draft" ||
-              key === "active_tenant_id")
+              key === "active_tenant_id" ||
+              key === "spr_active_tenant_id")
           ) {
             keysToRemove.push(key);
           }

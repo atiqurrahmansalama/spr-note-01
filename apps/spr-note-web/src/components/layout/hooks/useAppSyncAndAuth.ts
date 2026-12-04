@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { auth as authStore } from "../../../utils/localStore";
 import { initActivityTracker } from "../../../utils/activityTracker";
-import { triggerCloudSync, syncTenantTaxonomies } from "../../../utils/syncEngine";
+import { triggerCloudSync, syncTenantTaxonomies } from "../../../utils/sync";
 import { fetchWithAuth } from "../../../utils/authService";
 
 export interface UseAppSyncAndAuthProps {
