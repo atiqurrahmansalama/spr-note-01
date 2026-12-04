@@ -913,7 +913,7 @@ export default function ProgressReportsView({
 
       {/* VIEW MODES */}
       {loading ? (
-        <ReportsTableSkeleton />
+        <ReportsTableSkeleton layoutMode={layoutMode} />
       ) : (
         <>
           {viewMode === "RECORD_REPORTS" && (

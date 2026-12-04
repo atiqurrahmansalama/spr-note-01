@@ -1,6 +1,7 @@
 import React from "react";
 import { EditIcon, ClockIcon, CloseIcon } from "@/components/ui/Icons";
 import IconButton from "@/components/ui/IconButton";
+import { draftReport } from "@/utils/localStore";
 import type { DailyProgressDraft } from "../types";
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -94,16 +95,18 @@ export function DraftRecoveryBanner({
 
   const handleOpenInNewTab = (draft: DailyProgressDraft) => {
     let targetId = draft.id;
-    // If the draft uses the generic 'active_report_draft' key, duplicate with unique timestamp ID
-    // so the new tab can consume it safely without colliding with the current tab
+    // Duplicate legacy "active_report_draft" under a unique ID so the new tab cannot collide
     if (targetId === "active_report_draft") {
-      targetId = `draft_${Date.now()}`;
+      targetId = `draft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       try {
-        const all = JSON.parse(localStorage.getItem("spr_draft_reports_list") || "[]");
-        const existing = all.find((d: any) => d.id === "active_report_draft");
-        if (existing) {
-          all.push({ ...existing, id: targetId });
-          localStorage.setItem("spr_draft_reports_list", JSON.stringify(all));
+        draftReport.save(targetId, { ...draft, id: targetId });
+        draftReport.remove("active_report_draft");
+      } catch {}
+    } else {
+      // Ensure draft exists in tenant-scoped storage even if loaded from IndexedDB
+      try {
+        if (!draftReport.getById(targetId)) {
+          draftReport.save(targetId, draft);
         }
       } catch {}
     }
@@ -114,8 +117,6 @@ export function DraftRecoveryBanner({
 
     if (onDismiss) {
       onDismiss(draft);
-    } else {
-      onDiscard(draft);
     }
   };
 

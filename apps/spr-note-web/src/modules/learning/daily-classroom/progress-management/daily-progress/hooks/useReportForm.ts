@@ -52,6 +52,60 @@ export interface AcademicValidationContext {
   sections?: any[];
 }
 
+const TAB_DRAFT_SESSION_KEY = "spr_daily_progress_tab_draft_id";
+
+/**
+ * Single Source of Truth predicate checking whether a draft contains substantive user input
+ * (excludes retained session defaults or section labels left behind by navigation/resetForm).
+ */
+const hasSubstantiveDraftContent = (d: any): boolean => {
+  if (!d || typeof d !== "object") return false;
+  return Boolean(
+    (d.studentName && String(d.studentName).trim()) ||
+    (d.bookTitle && String(d.bookTitle).trim()) ||
+    (d.lessonTitle && String(d.lessonTitle).trim()) ||
+    (d.comment && String(d.comment).trim()) ||
+    (Array.isArray(d.juzPageData) &&
+      d.juzPageData.some((j: any) => j.juz || (j.ranges || []).some((r: any) => r.start || r.end))) ||
+    (Array.isArray(d.mistakeData) &&
+      d.mistakeData.some((m: any) => m.page || m.juz || (m.ayahs || []).some((a: any) => a.value))) ||
+    (Array.isArray(d.stuckData) &&
+      d.stuckData.some((s: any) => s.page || s.juz || (s.ayahs || []).some((a: any) => a.value))) ||
+    (Array.isArray(d.bookPageData) &&
+      d.bookPageData.some((b: any) => (b.ranges || []).some((r: any) => r.start || r.end))) ||
+    (Array.isArray(d.bookMistakeData) &&
+      d.bookMistakeData.some((m: any) => m.page || (m.ayahs || []).some((a: any) => a.value))) ||
+    (Array.isArray(d.bookStuckData) &&
+      d.bookStuckData.some((s: any) => s.page || (s.ayahs || []).some((a: any) => a.value)))
+  );
+};
+
+/**
+ * Resolves a tab-scoped draft ID via sessionStorage so normal page refreshes in the
+ * same browser tab seamlessly restore the in-progress form without triggering a recovery banner,
+ * while closed/other tabs' unsaved drafts surface cleanly in DraftRecoveryBanner.
+ */
+const getOrCreateTabDraftId = (): string => {
+  const fallbackId = `draft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  if (typeof window === "undefined") return fallbackId;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const recoverId = params.get("recover_draft_id");
+    if (recoverId) {
+      sessionStorage.setItem(TAB_DRAFT_SESSION_KEY, recoverId);
+      return recoverId;
+    }
+    const existing = sessionStorage.getItem(TAB_DRAFT_SESSION_KEY);
+    if (existing && existing.trim()) {
+      return existing.trim();
+    }
+    sessionStorage.setItem(TAB_DRAFT_SESSION_KEY, fallbackId);
+    return fallbackId;
+  } catch {
+    return fallbackId;
+  }
+};
+
 export function useReportForm() {
   const { showToast } = useToast();
   const academicData = (useAcademicData() as any) || {};
@@ -62,38 +116,18 @@ export function useReportForm() {
     students: defaultAcademicStudents = [],
   } = academicData;
 
-  // Resolve currently active in-progress draft for seamless 0-click auto-hydration on mount/route transition
+  const [currentDraftId] = useState<string>(() => getOrCreateTabDraftId());
+
+  // Auto-hydrate the current tab's own in-progress draft across normal refreshes (same sessionStorage tab),
+  // or an explicit ?recover_draft_id=... opened from DraftRecoveryBanner.
   const initialActiveDraft = useMemo(() => {
     if (typeof window === "undefined") return null;
     try {
-      const params = new URLSearchParams(window.location.search);
-      const recoverId = params.get("recover_draft_id");
-      if (recoverId) {
-        const d = draftReport.getById(recoverId);
-        if (d) return d;
-      }
-      const active = draftReport.getById("active_report_draft");
-      if (
-        active &&
-        typeof active === "object" &&
-        (active.hasData ||
-          (active.studentName && String(active.studentName).trim()) ||
-          active.selectedSession ||
-          (active.comment && String(active.comment).trim()) ||
-          (active.bookTitle && String(active.bookTitle).trim()) ||
-          (active.lessonTitle && String(active.lessonTitle).trim()) ||
-          (Array.isArray(active.juzPageData) &&
-            active.juzPageData.some((j: any) => j.juz || (j.ranges || []).some((r: any) => r.start || r.end))) ||
-          (Array.isArray(active.mistakeData) &&
-            active.mistakeData.some((m: any) => m.page || (m.ayahs || []).some((a: any) => a.value))) ||
-          (Array.isArray(active.stuckData) &&
-            active.stuckData.some((s: any) => s.page || (s.ayahs || []).some((a: any) => a.value))))
-      ) {
-        return active;
-      }
+      const d = draftReport.getById(currentDraftId);
+      if (d && hasSubstantiveDraftContent(d)) return d;
     } catch {}
     return null;
-  }, []);
+  }, [currentDraftId]);
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -572,30 +606,13 @@ export function useReportForm() {
   const [draftInfo, setDraftInfo] = useState<DailyProgressDraft[] | null>(() => {
     try {
       const allDrafts = draftReport.getAll();
-      const unsavedDrafts = allDrafts.filter((d: any) => {
-        // Exclude active_report_draft because it auto-hydrates directly into the input fields seamlessly
-        if (d.id === "active_report_draft") return false;
-        return Boolean(
-          (d.studentName && String(d.studentName).trim()) ||
-          (d.comment && String(d.comment).trim()) ||
-          d.selectedSession ||
-          (d.bookTitle && String(d.bookTitle).trim()) ||
-          (d.lessonTitle && String(d.lessonTitle).trim()) ||
-          (Array.isArray(d.juzPageData) && d.juzPageData.some((j: any) => j.juz || (j.ranges || []).some((r: any) => r.start || r.end))) ||
-          (Array.isArray(d.mistakeData) && d.mistakeData.some((m: any) => m.page || (m.ayahs || []).some((a: any) => a.value))) ||
-          (Array.isArray(d.bookPageData) && d.bookPageData.some((b: any) => (b.ranges || []).some((r: any) => r.start || r.end))) ||
-          d.hasData
-        );
-      });
+      const unsavedDrafts = allDrafts.filter(
+        (d: any) => d && d.id && d.id !== currentDraftId && hasSubstantiveDraftContent(d)
+      );
       return unsavedDrafts.length > 0 ? unsavedDrafts : null;
     } catch {
       return null;
     }
-  });
-
-  const [currentDraftId] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("recover_draft_id") || "active_report_draft";
   });
 
   const applyReportToForm = useCallback((rep: any) => {
@@ -801,57 +818,78 @@ export function useReportForm() {
     setComment(rep.comment || "");
     setBookTitle(rep.curriculum_book_name || rep.book_name || rep.bookName || rep.bookTitle || rep.book || "");
     setLessonTitle(rep.lesson_title || rep.lesson_covered || rep.lessonTitle || rep.lesson || "");
-    setDraftInfo(null);
-    draftReport.remove(currentDraftId);
     setEditingReport(rep);
-  }, [currentDraftId]);
+  }, []);
 
   useEffect(() => {
+    let isMounted = true;
     const params = new URLSearchParams(window.location.search);
     const recoverId = params.get("recover_draft_id");
+
     if (recoverId) {
       const recovered = draftReport.getById(recoverId);
-      if (recovered) {
-        if (recovered.studentName !== undefined) setStudentName(recovered.studentName);
-        if (recovered.selectedStudentId !== undefined) setSelectedStudentId(recovered.selectedStudentId);
-        if (recovered.groupName !== undefined) setGroupName(recovered.groupName);
-        if (recovered.selectedSession !== undefined) setSelectedSession(recovered.selectedSession);
-        if (recovered.selectedDate !== undefined) setSelectedDate(recovered.selectedDate);
-        if (recovered.juzPageData?.length) setJuzPageData(recovered.juzPageData);
-        if (recovered.mistakeData?.length) setMistakeData(recovered.mistakeData);
-        if (recovered.stuckData?.length) setStuckData(recovered.stuckData);
-        if (recovered.progressMode) setProgressMode(recovered.progressMode);
-        if (recovered.bookTitle !== undefined) setBookTitle(recovered.bookTitle);
-        if (recovered.lessonTitle !== undefined) setLessonTitle(recovered.lessonTitle);
-        if (recovered.bookPageData?.length) setBookPageData(recovered.bookPageData);
-        if (recovered.bookMistakeData?.length) setBookMistakeData(recovered.bookMistakeData);
-        if (recovered.bookStuckData?.length) setBookStuckData(recovered.bookStuckData);
-        if (recovered.comment !== undefined) setComment(recovered.comment);
-
-        const newUrl = window.location.pathname;
-        window.history.replaceState({}, document.title, newUrl);
+      if (recovered && hasSubstantiveDraftContent(recovered)) {
+        const cleanParams = new URLSearchParams(window.location.search);
+        cleanParams.delete("recover_draft_id");
+        const nextSearch = cleanParams.toString();
+        window.history.replaceState(
+          {},
+          document.title,
+          `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
+        );
         showToast("Report draft recovered successfully!", "success");
+      } else {
+        // Fallback to IndexedDB draft repository if not present in localStorage
+        dailyProgressRepository
+          .getDraft(recoverId)
+          .then((idbDraft) => {
+            if (isMounted && idbDraft && hasSubstantiveDraftContent(idbDraft)) {
+              recoverDraft({ ...idbDraft, id: recoverId });
+              const cleanParams = new URLSearchParams(window.location.search);
+              cleanParams.delete("recover_draft_id");
+              const nextSearch = cleanParams.toString();
+              window.history.replaceState(
+                {},
+                document.title,
+                `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
+              );
+            }
+          })
+          .catch(() => {});
       }
     } else {
-      // Check for other unsaved drafts across storage (excluding active in-progress draft which is already loaded)
-      const allDrafts = draftReport.getAll();
-      const unsavedDrafts = allDrafts.filter((d: any) => {
-        if (d.id === "active_report_draft" || d.id === currentDraftId) return false;
-        const hasContent = Boolean(
-          (d.studentName && String(d.studentName).trim()) ||
-          (d.comment && String(d.comment).trim()) ||
-          d.selectedSession ||
-          (d.bookTitle && String(d.bookTitle).trim()) ||
-          (d.lessonTitle && String(d.lessonTitle).trim()) ||
-          (Array.isArray(d.juzPageData) && d.juzPageData.some((j: any) => j.juz || (j.ranges || []).some((r: any) => r.start || r.end))) ||
-          (Array.isArray(d.mistakeData) && d.mistakeData.some((m: any) => m.page || (m.ayahs || []).some((a: any) => a.value))) ||
-          (Array.isArray(d.bookPageData) && d.bookPageData.some((b: any) => (b.ranges || []).some((r: any) => r.start || r.end))) ||
-          d.hasData
-        );
-        return hasContent;
-      });
+      // Load drafts synchronously from localStorage and merge asynchronously with IndexedDB drafts
+      const mergeUnsavedDrafts = (extraDrafts: any[] = []) => {
+        const byId = new Map<string, any>();
+        [...draftReport.getAll(), ...extraDrafts].forEach((d: any) => {
+          if (!d || !d.id || d.id === currentDraftId) return;
+          if (!hasSubstantiveDraftContent(d)) return;
+          const prev = byId.get(d.id);
+          const prevTs = prev?.timestamp ? new Date(prev.timestamp).getTime() : 0;
+          const nextTs = d?.timestamp ? new Date(d.timestamp).getTime() : 0;
+          if (!prev || nextTs >= prevTs) {
+            byId.set(d.id, d);
+          }
+        });
+        const merged = Array.from(byId.values()).sort((a, b) => {
+          const tA = a?.timestamp ? new Date(a.timestamp).getTime() : 0;
+          const tB = b?.timestamp ? new Date(b.timestamp).getTime() : 0;
+          return tB - tA;
+        });
+        if (isMounted) {
+          setDraftInfo(merged.length > 0 ? merged : null);
+        }
+      };
 
-      setDraftInfo(unsavedDrafts.length > 0 ? unsavedDrafts : null);
+      mergeUnsavedDrafts();
+      dailyProgressRepository
+        .listDrafts()
+        .then((idbDrafts) => {
+          if (Array.isArray(idbDrafts) && idbDrafts.length > 0) {
+            mergeUnsavedDrafts(idbDrafts);
+          }
+        })
+        .catch(() => {});
     }
 
     // Auto-sync academic hierarchy filters on mount if initial active draft has department/class/section
@@ -896,6 +934,10 @@ export function useReportForm() {
         console.error("Failed to parse pending edit report:", err);
       }
     }
+
+    return () => {
+      isMounted = false;
+    };
   }, [currentDraftId, applyReportToForm, showToast]);
 
   useEffect(() => {
@@ -914,26 +956,33 @@ export function useReportForm() {
   }, [savedComments]);
 
   useEffect(() => {
-    const hasAnyContent = Boolean(
-      studentName.trim() ||
-      groupName.trim() ||
-      selectedSession ||
-      bookTitle.trim() ||
-      lessonTitle.trim() ||
-      comment.trim() ||
-      juzPageData.some((d) => d.juz || (d.ranges || []).some((r) => r.start || r.end)) ||
-      mistakeData.some((m) => m.page || m.juz || (m.ayahs || []).some((a) => a.value)) ||
-      stuckData.some((s) => s.page || s.juz || (s.ayahs || []).some((a) => a.value)) ||
-      bookPageData.some((d) => (d.ranges || []).some((r) => r.start || r.end)) ||
-      bookMistakeData.some((m) => m.page || (m.ayahs || []).some((a) => a.value)) ||
-      bookStuckData.some((s) => s.page || (s.ayahs || []).some((a) => a.value))
-    );
+    // Do not overwrite/create new-report drafts while editing an existing saved record
+    if (editingReport) return;
+
+    const hasAnyContent = hasSubstantiveDraftContent({
+      studentName,
+      bookTitle,
+      lessonTitle,
+      comment,
+      juzPageData,
+      mistakeData,
+      stuckData,
+      bookPageData,
+      bookMistakeData,
+      bookStuckData,
+    });
 
     const activeStudentObj = (studentDatabase || []).find(
       (s: any) =>
         (selectedStudentId && String(s.id) === String(selectedStudentId)) ||
         (studentName && (s.name === studentName || s.name_en === studentName))
     );
+
+    let fallbackFilters: { departmentId?: string; classId?: string; sectionId?: string } = {};
+    try {
+      const savedFilters = localStorage.getItem("spr_daily_progress_filters_v1");
+      if (savedFilters) fallbackFilters = JSON.parse(savedFilters) || {};
+    } catch {}
 
     const draftPayload = {
       id: currentDraftId,
@@ -954,9 +1003,19 @@ export function useReportForm() {
       bookMistakeData: mistakeData,
       bookStuckData: stuckData,
       comment,
-      departmentId: activeStudentObj?.department_id || activeStudentObj?.department,
-      classId: activeStudentObj?.academic_class_id || activeStudentObj?.class_id || activeStudentObj?.student_class,
-      sectionId: activeStudentObj?.section_id || activeStudentObj?.student_section,
+      departmentId:
+        activeStudentObj?.department_id ||
+        activeStudentObj?.department ||
+        fallbackFilters.departmentId,
+      classId:
+        activeStudentObj?.academic_class_id ||
+        activeStudentObj?.class_id ||
+        activeStudentObj?.student_class ||
+        fallbackFilters.classId,
+      sectionId:
+        activeStudentObj?.section_id ||
+        activeStudentObj?.student_section ||
+        fallbackFilters.sectionId,
       hasData: hasAnyContent,
     };
 
@@ -979,6 +1038,7 @@ export function useReportForm() {
       dailyProgressRepository.clearDraft(currentDraftId).catch(() => {});
     }
   }, [
+    editingReport,
     studentName,
     selectedStudentId,
     groupName,

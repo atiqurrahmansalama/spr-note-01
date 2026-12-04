@@ -104,6 +104,7 @@ export async function purgeAllUserData(options: PurgeOptions = {}): Promise<void
           if (
             key &&
             (key.startsWith("spr_draft_") ||
+              key.startsWith("spr_draft_reports_list") ||
               key.startsWith("daily_lesson_form_") ||
               key.startsWith("spr_reports_local") ||
               key === "spr_reports_pending_queue" ||

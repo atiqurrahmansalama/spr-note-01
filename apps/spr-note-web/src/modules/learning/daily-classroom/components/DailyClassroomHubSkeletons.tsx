@@ -1,4 +1,6 @@
 import React from 'react';
+import { DailyProgressSkeleton } from '../progress-management/daily-progress/components/DailyProgressSkeleton';
+import ReportsTableSkeleton from '../progress-management/progress-reports/components/ReportsTableSkeleton';
 
 export interface HubTabSkeletonLoaderProps {
   isProgress?: boolean;
@@ -11,51 +13,42 @@ export interface DrawerFallbackSkeletonProps {
 }
 
 /**
- * High-fidelity structural skeleton for Progress Reports Table tab
+ * High-fidelity borderless structural skeleton for Progress Reports tab.
+ * Reuses ReportsTableSkeleton for zero duplication and exact layout parity.
  */
 export function ReportsTabSkeleton({ className = '' }: { className?: string }) {
   return (
-    <div className={`w-full space-y-4 animate-pulse pt-1 ${className}`}>
-      {/* 1. Filter bar skeleton */}
-      <div className="w-full rounded-2xl theme-bg-surface border theme-border p-4 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-        </div>
-      </div>
-
-      {/* 2. Switcher toolbar skeleton */}
-      <div className="flex items-center justify-between gap-3 px-2">
-        <div className="h-5 w-32 rounded bg-slate-400/15" />
-        <div className="h-9 w-48 rounded-xl bg-slate-400/15 border theme-border" />
-        <div className="h-8 w-20 rounded-xl bg-slate-400/15" />
-      </div>
-
-      {/* 3. Table Rows Skeleton */}
-      <div className="w-full rounded-2xl theme-bg-surface border theme-border overflow-hidden shadow-xs divide-y theme-border">
-        <div className="h-11 bg-slate-400/5 px-4 flex items-center gap-3">
-          <div className="w-4 h-4 rounded bg-slate-400/20" />
-          <div className="w-28 h-3 rounded bg-slate-400/20" />
-          <div className="w-24 h-3 rounded bg-slate-400/20 hidden sm:block" />
-          <div className="w-20 h-3 rounded bg-slate-400/20 hidden md:block" />
-        </div>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="px-4 py-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="w-4 h-4 rounded bg-slate-400/15 shrink-0" />
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <div className="h-3.5 rounded bg-slate-400/20 w-32" />
-                <div className="h-2.5 rounded bg-slate-400/15 w-20" />
-              </div>
+    <div className={`@container w-full space-y-4 animate-pulse pt-1 select-none ${className}`}>
+      {/* 1. Collapsible Filter Card + Integrated Action Toolbar Skeleton */}
+      <div className="w-full rounded-2xl theme-bg-surface border-0 p-4 shadow-xs space-y-3">
+        <div className="grid grid-cols-1 @[640px]:grid-cols-3 gap-3">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="space-y-1.5">
+              <div className="h-3 w-16 rounded-md theme-bg-sub/60" />
+              <div className="h-10 w-full rounded-xl theme-bg-sub/45" />
             </div>
-            <div className="h-3 rounded bg-slate-400/15 w-24 hidden sm:block" />
-            <div className="h-3 rounded bg-slate-400/15 w-20 hidden md:block" />
-            <div className="h-5 w-16 rounded bg-slate-400/15 shrink-0" />
+          ))}
+        </div>
+
+        <div className="h-px w-full theme-bg-sub/45" />
+
+        {/* Toolbar Skeleton: Left Analytics/Layout/Refresh | Right More/SegmentedSwitch/Menu */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-24 rounded-xl theme-bg-sub/50" />
+            <div className="h-8 w-20 rounded-xl theme-bg-sub/45" />
+            <div className="h-8 w-20 rounded-xl theme-bg-sub/40 hidden @[480px]:block" />
           </div>
-        ))}
+          <div className="flex items-center gap-2 ml-auto">
+            <div className="h-8 w-16 rounded-xl theme-bg-sub/45" />
+            <div className="h-8 w-44 rounded-xl theme-bg-sub/55" />
+            <div className="h-8 w-8 rounded-xl theme-bg-sub/45" />
+          </div>
+        </div>
       </div>
+
+      {/* 2. Unified Reports Table Skeleton */}
+      <ReportsTableSkeleton />
     </div>
   );
 }
@@ -63,7 +56,11 @@ export function ReportsTabSkeleton({ className = '' }: { className?: string }) {
 /**
  * Lightweight High-Fidelity Skeleton Fallback for Classroom Hub Async Sub-views
  */
-export function HubTabSkeletonLoader({ isProgress = false, isReports = false, className = '' }: HubTabSkeletonLoaderProps) {
+export function HubTabSkeletonLoader({
+  isProgress = false,
+  isReports = false,
+  className = '',
+}: HubTabSkeletonLoaderProps) {
   if (isReports) {
     return <ReportsTabSkeleton className={className} />;
   }
@@ -74,95 +71,40 @@ export function HubTabSkeletonLoader({ isProgress = false, isReports = false, cl
 }
 
 /**
- * High-fidelity structural skeleton for Daily Progress Management tab
+ * High-fidelity structural skeleton for Daily Progress Management tab.
+ * Directly delegates to DailyProgressSkeleton for Single Source of Truth parity.
  */
 export function ProgressTabSkeleton({ className = '' }: { className?: string }) {
-  return (
-    <div className={`w-full space-y-6 pb-12 animate-pulse pt-1 ${className}`}>
-      {/* 1. Classroom Filter Controls Skeleton */}
-      <div className="w-full rounded-2xl theme-bg-surface border theme-border p-4 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-10 rounded-xl bg-slate-400/10 border theme-border" />
-        </div>
-      </div>
-
-      {/* 2. Student & Session Input Card Skeleton */}
-      <div className="w-full rounded-2xl theme-bg-surface border theme-border p-5 shadow-sm space-y-4">
-        <div className="h-4 w-40 rounded bg-slate-400/20" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="h-11 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-11 rounded-xl bg-slate-400/10 border theme-border" />
-        </div>
-      </div>
-
-      {/* 3. Juz & Page Target Section Skeleton */}
-      <div className="w-full rounded-2xl theme-bg-surface border theme-border p-5 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="h-4 w-48 rounded bg-slate-400/20" />
-          <div className="h-8 w-24 rounded-lg bg-slate-400/10" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="h-11 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-11 rounded-xl bg-slate-400/10 border theme-border" />
-          <div className="h-11 rounded-xl bg-slate-400/10 border theme-border" />
-        </div>
-      </div>
-
-      {/* 4. Mistakes & Stuck Trackers (2 columns) Skeleton */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="w-full rounded-2xl theme-bg-surface border theme-border p-5 shadow-sm space-y-3">
-          <div className="h-4 w-36 rounded bg-slate-400/20" />
-          <div className="h-28 rounded-xl bg-slate-400/10 border theme-border" />
-        </div>
-        <div className="w-full rounded-2xl theme-bg-surface border theme-border p-5 shadow-sm space-y-3">
-          <div className="h-4 w-36 rounded bg-slate-400/20" />
-          <div className="h-28 rounded-xl bg-slate-400/10 border theme-border" />
-        </div>
-      </div>
-
-      {/* 5. Comment & Action Footer Skeleton */}
-      <div className="w-full rounded-2xl theme-bg-surface border theme-border p-5 shadow-sm space-y-4">
-        <div className="h-20 rounded-xl bg-slate-400/10 border theme-border" />
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <div className="h-10 w-28 rounded-xl bg-slate-400/15" />
-          <div className="h-10 w-36 rounded-xl bg-slate-400/20" />
-        </div>
-      </div>
-    </div>
-  );
+  return <DailyProgressSkeleton isEmbedded={true} className={`pt-1 ${className}`} />;
 }
 
 /**
- * Structural skeleton for Lesson Management tabs
+ * Borderless container-responsive structural skeleton for Lesson Management tabs
  */
 export function LessonTabSkeleton({ className = '' }: { className?: string }) {
   return (
-    <div className={`w-full space-y-4 animate-pulse pt-1 ${className}`}>
-      <div className="h-14 rounded-xl theme-card theme-border border" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="h-20 rounded-xl theme-card theme-border border" />
-        <div className="h-20 rounded-xl theme-card theme-border border" />
-        <div className="h-20 rounded-xl theme-card theme-border border" />
-        <div className="h-20 rounded-xl theme-card theme-border border" />
+    <div className={`@container w-full space-y-4 animate-pulse pt-1 select-none ${className}`}>
+      <div className="h-14 rounded-2xl theme-bg-surface shadow-xs border-0" />
+      <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-4 gap-3.5">
+        <div className="h-20 rounded-2xl theme-bg-surface shadow-xs border-0" />
+        <div className="h-20 rounded-2xl theme-bg-surface shadow-xs border-0" />
+        <div className="h-20 rounded-2xl theme-bg-surface shadow-xs border-0" />
+        <div className="h-20 rounded-2xl theme-bg-surface shadow-xs border-0" />
       </div>
-      <div className="h-96 rounded-xl theme-card theme-border border" />
+      <div className="h-80 rounded-2xl theme-bg-surface shadow-xs border-0" />
     </div>
   );
 }
 
-
 /**
- * Lightweight Drawer Fallback Skeleton
+ * Lightweight Borderless Drawer Fallback Skeleton
  */
 export function DrawerFallbackSkeleton({ className = '' }: DrawerFallbackSkeletonProps) {
   return (
-    <div className={`p-4 space-y-4 animate-pulse ${className}`}>
-      <div className="h-8 rounded theme-card" />
-      <div className="h-24 rounded theme-card" />
-      <div className="h-32 rounded theme-card" />
+    <div className={`p-4 space-y-4 animate-pulse select-none ${className}`}>
+      <div className="h-8 rounded-xl theme-bg-sub/55" />
+      <div className="h-24 rounded-2xl theme-bg-sub/40" />
+      <div className="h-32 rounded-2xl theme-bg-sub/40" />
     </div>
   );
 }

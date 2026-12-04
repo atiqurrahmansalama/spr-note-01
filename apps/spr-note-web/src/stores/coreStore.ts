@@ -174,18 +174,67 @@ export const saveStatusStore = {
   },
 };
 
+const LEGACY_DRAFT_LIST_KEY = "spr_draft_reports_list";
+
+const resolveDraftTenantId = (explicitTenantId?: string): string => {
+  if (
+    explicitTenantId &&
+    explicitTenantId !== "null" &&
+    explicitTenantId !== "undefined" &&
+    explicitTenantId !== "ALL" &&
+    String(explicitTenantId).trim() !== ""
+  ) {
+    return String(explicitTenantId).trim();
+  }
+  if (typeof localStorage === "undefined") return "default";
+  try {
+    const raw =
+      localStorage.getItem("active_tenant_id") ||
+      localStorage.getItem("spr_active_tenant_id");
+    if (raw && raw !== "null" && raw !== "undefined" && raw !== "ALL" && raw.trim() !== "") {
+      return raw.trim();
+    }
+  } catch {}
+  return "default";
+};
+
+const getDraftListKey = (tenantId?: string): string =>
+  `${LEGACY_DRAFT_LIST_KEY}_${resolveDraftTenantId(tenantId)}`;
+
 export const draftReport = {
-  getAll: (): any[] => readJSON("spr_draft_reports_list", []),
-  getById: (id: string): any | null => {
-    const list = readJSON<any[]>("spr_draft_reports_list", []);
+  getAll: (tenantId?: string): any[] => {
+    const key = getDraftListKey(tenantId);
+    const scoped = readJSON<any[]>(key, []);
+    const legacy = readJSON<any[]>(LEGACY_DRAFT_LIST_KEY, []);
+    if (!Array.isArray(legacy) || legacy.length === 0) {
+      return Array.isArray(scoped) ? scoped : [];
+    }
+    const mergedMap = new Map<string, any>();
+    (Array.isArray(legacy) ? legacy : []).forEach((d) => {
+      if (d?.id) mergedMap.set(String(d.id), d);
+    });
+    (Array.isArray(scoped) ? scoped : []).forEach((d) => {
+      if (d?.id) mergedMap.set(String(d.id), d);
+    });
+    const merged = Array.from(mergedMap.values());
+    writeJSON(key, merged);
+    try {
+      localStorage.removeItem(LEGACY_DRAFT_LIST_KEY);
+    } catch {}
+    return merged;
+  },
+  getById: (id: string, tenantId?: string): any | null => {
+    if (!id) return null;
+    const list = draftReport.getAll(tenantId);
     return list.find((d) => d.id === id) || null;
   },
-  save: (id: string, formData: any): any | null => {
+  save: (id: string, formData: any, tenantId?: string): any | null => {
     if (!id) return null;
-    const list = readJSON<any[]>("spr_draft_reports_list", []);
+    const key = getDraftListKey(tenantId);
+    const list = draftReport.getAll(tenantId);
     const payload = {
-      id,
       ...formData,
+      id,
       timestamp: new Date().toISOString(),
       savedAtTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       savedAtDate: new Date().toLocaleDateString(),
@@ -199,19 +248,33 @@ export const draftReport = {
     if (list.length > 10) {
       list.shift();
     }
-    writeJSON("spr_draft_reports_list", list);
+    writeJSON(key, list);
     return payload;
   },
-  remove: (id: string): void => {
-    const list = readJSON<any[]>("spr_draft_reports_list", []);
+  remove: (id: string, tenantId?: string): void => {
+    const key = getDraftListKey(tenantId);
+    const list = draftReport.getAll(tenantId);
     const updated = list.filter((d) => d.id !== id);
-    writeJSON("spr_draft_reports_list", updated);
+    writeJSON(key, updated);
+    try {
+      if (localStorage.getItem(LEGACY_DRAFT_LIST_KEY) !== null) {
+        const legacy = readJSON<any[]>(LEGACY_DRAFT_LIST_KEY, []).filter((d) => d.id !== id);
+        if (legacy.length === 0) {
+          localStorage.removeItem(LEGACY_DRAFT_LIST_KEY);
+        } else {
+          writeJSON(LEGACY_DRAFT_LIST_KEY, legacy);
+        }
+      }
+    } catch {}
   },
-  clear: (): void => {
-    localStorage.removeItem("spr_draft_reports_list");
+  clear: (tenantId?: string): void => {
+    try {
+      localStorage.removeItem(getDraftListKey(tenantId));
+      localStorage.removeItem(LEGACY_DRAFT_LIST_KEY);
+    } catch {}
   },
-  get: (): any | null => {
-    const list = readJSON<any[]>("spr_draft_reports_list", []);
+  get: (tenantId?: string): any | null => {
+    const list = draftReport.getAll(tenantId);
     return list[list.length - 1] || null;
   },
 };

@@ -169,6 +169,29 @@ export class BaseRepository<T extends { id?: string | number }> {
   }
 
   /**
+   * List all saved drafts for this module within the active tenant
+   */
+  async listDrafts<TDraft = any>(
+    options?: { tenantId?: string }
+  ): Promise<Array<TDraft & { id?: string }>> {
+    const tenantId = options?.tenantId || getActiveTenantId();
+    const records = await offlineDB.drafts
+      .where("[tenantId+module]")
+      .equals([tenantId, this.moduleName])
+      .toArray();
+
+    records.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const prefix = `${tenantId}__${this.moduleName}__`;
+    return records.map((rec) => {
+      const derivedId = rec.id.startsWith(prefix) ? rec.id.slice(prefix.length) : rec.id;
+      return {
+        ...(rec.draftData as any),
+        id: (rec.draftData as any)?.id || derivedId,
+      };
+    });
+  }
+
+  /**
    * Clear draft after successful submission
    */
   async clearDraft(draftKey: string, options?: { tenantId?: string }): Promise<void> {
