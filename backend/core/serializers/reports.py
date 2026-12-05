@@ -208,7 +208,7 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
     @extend_schema_field(OpenApiTypes.STR)
     def get_edit_time(self, obj):
         st = getattr(obj, 'status_info', None)
-        return st.edit_time.strftime("%Y-%m-%d %H:%M:%S") if (st and st.edit_time) else None
+        return st.edit_time.isoformat() if (st and st.edit_time) else None
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_edited_at(self, obj):
@@ -222,7 +222,7 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
     @extend_schema_field(OpenApiTypes.STR)
     def get_lock_time(self, obj):
         st = getattr(obj, 'status_info', None)
-        return st.lock_time.strftime("%Y-%m-%d %H:%M:%S") if (st and st.lock_time) else None
+        return st.lock_time.isoformat() if (st and st.lock_time) else None
 
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_is_deleted(self, obj):
@@ -232,7 +232,7 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
     @extend_schema_field(OpenApiTypes.STR)
     def get_delete_time(self, obj):
         st = getattr(obj, 'status_info', None)
-        return st.delete_time.strftime("%Y-%m-%d %H:%M:%S") if (st and st.delete_time) else None
+        return st.delete_time.isoformat() if (st and st.delete_time) else None
 
     # â”€â”€ Computed compat fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -485,7 +485,8 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
             if isinstance(date_val, datetime):
                 mutable_data['date'] = date_val
             elif isinstance(date_val, date):
-                mutable_data['date'] = datetime.combine(date_val, timezone.now().time())
+                local_now_time = timezone.localtime(timezone.now()).time()
+                mutable_data['date'] = timezone.make_aware(datetime.combine(date_val, local_now_time))
             elif isinstance(date_val, str) and date_val.strip():
                 clean_str = date_val.strip()
                 parsed_dt = None
@@ -501,8 +502,8 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
                             pass
                 if parsed_dt:
                     if parsed_dt.time() == datetime.min.time():
-                        now_time = timezone.now().time()
-                        parsed_dt = datetime.combine(parsed_dt.date(), now_time)
+                        local_now_time = timezone.localtime(timezone.now()).time()
+                        parsed_dt = datetime.combine(parsed_dt.date(), local_now_time)
                     mutable_data['date'] = timezone.make_aware(parsed_dt) if timezone.is_naive(parsed_dt) else parsed_dt
                 elif not self.instance:
                     mutable_data['date'] = timezone.now()
@@ -645,6 +646,33 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
             return int(val)
         except (TypeError, ValueError):
             return default
+
+    def _parse_safe_client_timestamp(self, raw_value):
+        """
+        Parse and validate an incoming timezone-aware client timestamp (e.g. offline
+        creation or edit time). Rejects naive strings and timestamps more than 5 minutes
+        in the future so cross-timezone synchronization remains accurate and safe.
+        """
+        if not raw_value:
+            return None
+        parsed_dt = None
+        if isinstance(raw_value, datetime):
+            parsed_dt = raw_value
+        elif isinstance(raw_value, str) and raw_value.strip():
+            clean_str = raw_value.strip()
+            from django.utils.dateparse import parse_datetime
+            parsed_dt = parse_datetime(clean_str)
+            if parsed_dt is None:
+                try:
+                    from dateutil import parser
+                    parsed_dt = parser.parse(clean_str)
+                except Exception:
+                    parsed_dt = None
+        if parsed_dt is None or timezone.is_naive(parsed_dt):
+            return None
+        if parsed_dt > timezone.now() + timedelta(minutes=5):
+            return None
+        return parsed_dt
 
     def _parse_legacy_errors(self, report, mistakes_input, stucks_input):
         """Parse old frontend format (mistake_details/stuck_details arrays) into ReportErrorDetail."""
@@ -850,6 +878,13 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
         if student_obj and not validated_data.get('student_name'):
             validated_data['student_name'] = student_obj.name_en or student_obj.name or 'Student'
 
+        # Preserve authentic offline client creation timestamp when syncing delayed records
+        if 'created_at' not in validated_data:
+            raw_client_created = initial.get('client_created_at') or initial.get('created_at')
+            parsed_created_at = self._parse_safe_client_timestamp(raw_client_created)
+            if parsed_created_at is not None:
+                validated_data['created_at'] = parsed_created_at
+
         # Preserve historical placement if supplied by an offline-created report; otherwise save() snapshots from student
         raw_sec_id = initial.get('section_id') or initial.get('student_section_id') or initial.get('sectionId')
         if raw_sec_id and not validated_data.get('section'):
@@ -949,10 +984,15 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
 
         # Update ReportStatus
         status_obj, _ = ReportStatus.objects.get_or_create(report=instance)
+        parsed_edit_at = self._parse_safe_client_timestamp(
+            initial.get('edited_at') or initial.get('edit_time')
+        )
         if client_is_edited is not None:
             status_obj.is_edited = client_is_edited
             if client_is_edited:
-                if not status_obj.edit_time:
+                if parsed_edit_at is not None:
+                    status_obj.edit_time = parsed_edit_at
+                elif not status_obj.edit_time:
                     status_obj.edit_time = timezone.now()
             else:
                 status_obj.edit_time = None
@@ -963,7 +1003,9 @@ class StudentDailyReportSerializer(serializers.ModelSerializer):
             time_diff = (timezone.now() - instance.created_at).total_seconds() if instance.created_at else 0
             if time_diff > 30 and (portions_data is not None or error_details_data is not None or len(validated_data) > 0):
                 status_obj.is_edited = True
-                if not status_obj.edit_time:
+                if parsed_edit_at is not None:
+                    status_obj.edit_time = parsed_edit_at
+                elif not status_obj.edit_time:
                     status_obj.edit_time = timezone.now()
 
         if status_obj.is_deleted:

@@ -44,6 +44,8 @@ export default {
   confirmRemoveAccountTitle: "محفوظ شدہ اکاؤنٹ ہٹائیں؟",
   confirmRemoveAccountDesc: "کیا آپ واقعی اس ڈیوائس سے اس اکاؤنٹ کو محفوظ کردہ اکاؤنٹس سے ہٹانا چاہتے ہیں؟",
   removeSavedAccountConfirm: "اکاؤنٹ ہٹائیں",
+  accountSignedOutBadge: "سائن آؤٹ",
+  accountSessionEndedPrompt: "پچھلا سیشن لاگ آؤٹ ہو چکا ہے۔ جاری رکھنے کے لیے دوبارہ سائن ان کریں۔",
 
   qrSyncTitle: "کسی دوسرے ڈیوائس پر لاگ ان کے لیے QR اسکین کریں",
   qrSyncSubtitle: "پاس ورڈ ٹائپ کیے بغیر فوری لاگ ان کریں",

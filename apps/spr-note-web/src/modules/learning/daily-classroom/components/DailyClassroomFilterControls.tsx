@@ -239,7 +239,7 @@ export default function DailyClassroomFilterControls({
 }: DailyClassroomFilterControlsProps) {
   const academicData: any = useAcademicData() || {};
 
-  // Unified Classroom Timezone resolution (configured via /admin-tools?tab=classroom-config)
+  // Unified Classroom Timezone resolution (configured via /admin-tools/classroom-date-timezone)
   const { isTimezoneEnabled, effectiveTimezone, timezoneLink } = useClassroomTimezone();
 
   // Active labels calculation for collapsed scope badge

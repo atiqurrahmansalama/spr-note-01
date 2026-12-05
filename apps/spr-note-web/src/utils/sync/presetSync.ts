@@ -95,14 +95,29 @@ export const syncSessionsAndComments = async (): Promise<void> => {
       try {
         const res = await fetchWithAuth("/api/v1/sessions/", {
           method: "POST",
-          body: JSON.stringify({ name: session.name }),
+          body: JSON.stringify({
+            name: session.name,
+            category: session.category || session.type || "QURAN",
+            description: session.description || "",
+            order_rank: typeof session.order_rank === "number" ? session.order_rank : 0,
+            is_active: session.is_active !== false,
+          }),
         });
         if (res.ok) {
           const apiSession = await res.json();
           const currentSessions = sessionStore.getAll(tenantId);
           const updated = currentSessions.map((s: any) =>
             s.name.toLowerCase() === session.name.toLowerCase()
-              ? { id: apiSession.id, name: apiSession.name }
+              ? {
+                  id: apiSession.id,
+                  name: apiSession.name,
+                  category: apiSession.category || s.category || "QURAN",
+                  type: apiSession.category || s.type || "QURAN",
+                  description: apiSession.description || s.description || "",
+                  order_rank: apiSession.order_rank ?? s.order_rank ?? 0,
+                  is_active: apiSession.is_active !== false,
+                  institution: apiSession.institution,
+                }
               : s
           );
           sessionStore.saveAll(updated, tenantId);

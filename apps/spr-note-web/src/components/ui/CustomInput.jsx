@@ -134,6 +134,7 @@ const CustomInput = forwardRef(function CustomInput(
     labelClassName = "",
     wrapperClassName = "",
     rows = 3,
+    maxRows = 4,
     autoResize = false,
     inputMode,
     enableTemplates = false,
@@ -177,10 +178,16 @@ const CustomInput = forwardRef(function CustomInput(
   const autoId = useId();
   const inputId = id || autoId;
   const innerRef = useRef(null);
+  const multiLangTextareaRefs = useRef({});
 
   // Multi-Language state & resolution
   const isMultiLang = Boolean(multiLanguage || type === "multilang");
-  const { language: currentLang } = useTranslation();
+  const { language: currentLang, supportedLanguages } = useTranslation();
+  const activeMultiLanguages = useMemo(() => {
+    return Array.isArray(supportedLanguages) && supportedLanguages.length > 0
+      ? supportedLanguages
+      : SUPPORTED_LANGUAGES;
+  }, [supportedLanguages]);
   const expandStorageKey = `spr_multilang_open_${name || id || (label ? String(label).toLowerCase().replace(/[^a-z0-9]/g, '_') : 'global')}`;
 
   const [isMultiLangExpanded, setIsMultiLangExpanded] = useState(() => {
@@ -221,8 +228,12 @@ const CustomInput = forwardRef(function CustomInput(
 
   const primaryLang = useMemo(() => {
     if (!isMultiLang) return null;
-    return SUPPORTED_LANGUAGES.find((l) => l.code === currentLang) || SUPPORTED_LANGUAGES[0];
-  }, [isMultiLang, currentLang]);
+    return (
+      activeMultiLanguages.find((l) => l.code === currentLang) ||
+      activeMultiLanguages[0] ||
+      SUPPORTED_LANGUAGES[0]
+    );
+  }, [isMultiLang, currentLang, activeMultiLanguages]);
 
   const handleMultiLangFieldChange = (langCode, textVal) => {
     const cleanText = sanitizeScriptForLanguage(textVal, langCode);
@@ -680,14 +691,30 @@ const CustomInput = forwardRef(function CustomInput(
   }, [normalizedType, scrollable, disabled, readOnly, step]);
 
   // ----------------------------------------------------------------------------
-  // AUTO RESIZE TEXTAREA
+  // AUTO RESIZE TEXTAREA (Smooth line-by-line grow up to maxRows cap, zero manual drag)
   // ----------------------------------------------------------------------------
+  const shouldAutoGrowTextarea = Boolean(normalizedType === "textarea" && (autoResize || isMultiLang));
+  const resolvedTextareaRows = shouldAutoGrowTextarea ? 1 : rows;
+
+  const fitTextareaHeight = (el) => {
+    if (!el || !shouldAutoGrowTextarea) return;
+    el.style.height = "auto";
+    const computedLineHeight =
+      parseFloat(window.getComputedStyle(el).lineHeight || "") || 20;
+    const capLines = Math.max(1, Number(maxRows) || 4);
+    const maxHeight = Math.round(computedLineHeight * capLines) + 4;
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+  };
+
   useEffect(() => {
-    if (normalizedType === "textarea" && autoResize && innerRef.current) {
-      innerRef.current.style.height = "auto";
-      innerRef.current.style.height = `${innerRef.current.scrollHeight}px`;
-    }
-  }, [stringValue, normalizedType, autoResize]);
+    if (!shouldAutoGrowTextarea) return;
+    fitTextareaHeight(innerRef.current);
+    Object.values(multiLangTextareaRefs.current).forEach((el) => {
+      if (el) fitTextareaHeight(el);
+    });
+  }, [stringValue, localizedMap, isMultiLangExpanded, shouldAutoGrowTextarea, maxRows]);
 
   // ----------------------------------------------------------------------------
   // UI SIZES & STYLING TOKENS
@@ -850,7 +877,7 @@ const CustomInput = forwardRef(function CustomInput(
 
   const multiLangFilledCount = localizedMap ? getFilledLanguagesCount(localizedMap) : 0;
 
-  const multiLangToggleButton = isMultiLang ? (
+  const multiLangToggleButton = isMultiLang && activeMultiLanguages.length > 1 ? (
     <button
       type="button"
       onClick={toggleMultiLangExpanded}
@@ -950,9 +977,9 @@ const CustomInput = forwardRef(function CustomInput(
       )}
 
       {/* Input Core: Expanded Multi-Language Stack vs Standard Single Input Shell */}
-      {isMultiLang && isMultiLangExpanded ? (
+      {isMultiLang && isMultiLangExpanded && activeMultiLanguages.length > 1 ? (
         <div className="w-full space-y-2 animate-fade-in">
-          {SUPPORTED_LANGUAGES.map((lang) => {
+          {activeMultiLanguages.map((lang) => {
             const langVal = localizedMap ? (localizedMap[lang.code] || "") : "";
             const badge = lang.code.toUpperCase();
             const isRTL = lang.dir === "rtl";
@@ -971,15 +998,25 @@ const CustomInput = forwardRef(function CustomInput(
                 {/* Core Input / Textarea Field for this language */}
                 {normalizedType === "textarea" ? (
                   <textarea
+                    ref={(el) => {
+                      if (el) {
+                        multiLangTextareaRefs.current[lang.code] = el;
+                      } else {
+                        delete multiLangTextareaRefs.current[lang.code];
+                      }
+                    }}
                     id={`${inputId}-${lang.code}`}
-                    rows={rows || 2}
+                    rows={1}
                     disabled={disabled}
                     readOnly={readOnly}
                     dir={lang.dir}
                     value={langVal}
-                    onChange={(e) => handleMultiLangFieldChange(lang.code, e.target.value)}
+                    onChange={(e) => {
+                      handleMultiLangFieldChange(lang.code, e.target.value);
+                      fitTextareaHeight(e.target);
+                    }}
                     placeholder={getLocalizedPlaceholder(placeholder, lang.code, label)}
-                    className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text resize-y ${
+                    className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text resize-none leading-5 ${
                       isRTL ? "text-right" : "text-left"
                     }`}
                     style={{ fontFamily: lang.fontFamily }}
@@ -1244,7 +1281,7 @@ const CustomInput = forwardRef(function CustomInput(
               autoFocus={autoFocus}
               autoComplete={autoComplete}
               placeholder={effectivePlaceholder}
-              rows={rows}
+              rows={resolvedTextareaRows}
               maxLength={effectiveMaxLength}
               dir={isMultiLang && primaryLang ? primaryLang.dir : undefined}
               style={
@@ -1252,7 +1289,7 @@ const CustomInput = forwardRef(function CustomInput(
                   ? { fontFamily: primaryLang.fontFamily, ...restProps.style }
                   : restProps.style
               }
-              className={`w-full bg-transparent border-none outline-none resize-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text ${inputClassName}`}
+              className={`w-full bg-transparent border-none outline-none resize-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text leading-5 ${inputClassName}`}
               {...restProps}
             />
           ) : (

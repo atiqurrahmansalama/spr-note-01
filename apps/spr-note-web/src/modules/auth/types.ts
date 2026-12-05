@@ -11,7 +11,11 @@ export interface ForgotPasswordModalProps {
 export interface InviteDetails {
   inviter_name: string;
   target_role_name: string;
+  target_role_code?: string;
   title?: string;
+  is_demo_guest?: boolean;
+  institution_name?: string;
+  expires_at?: string | null;
   id?: string | number;
   email?: string;
   [key: string]: unknown;

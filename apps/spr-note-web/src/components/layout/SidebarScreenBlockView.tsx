@@ -61,7 +61,7 @@ export default function SidebarScreenBlockView({
   };
 
   return (
-    <div className={`w-full h-full theme-bg-app flex flex-col overflow-hidden animate-fade-in relative z-20 @container min-w-0 ${
+    <div className={`w-full h-full theme-bg-app flex flex-col overflow-hidden relative z-20 @container min-w-0 ${
       dockPosition === "right" ? "border-l theme-border shadow-2xl" : ""
     }`}>
       {/* Header Bar with Back Button & Breadcrumbs */}

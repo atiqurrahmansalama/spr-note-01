@@ -57,8 +57,8 @@ class AcademicInstitutionSerializer(serializers.ModelSerializer):
     class Meta:
         model = AcademicInstitution
         fields = [
-            'id', 'name', 'bangla_name', 'slug', 'institution_type',
-            'eiin_or_reg_no', 'logo_url', 'logo_data', 'phone', 'email', 'address',
+            'id', 'name', 'name_i18n', 'bangla_name', 'slug', 'institution_type',
+            'eiin_or_reg_no', 'logo_url', 'logo_data', 'phone', 'email', 'address', 'address_i18n',
             'division', 'district', 'upazila_thana', 'post_code', 'postal_code', 'street_address',
             'latitude', 'longitude', 'map_place_id',
             'max_institutions', 'max_branches', 'max_departments',
@@ -137,7 +137,8 @@ class InstitutionCategorySerializer(serializers.ModelSerializer):
 
 class InstitutionOnboardingSerializer(serializers.Serializer):
     # Step 1: Basic Details & Quota Limits
-    name = serializers.CharField(max_length=200, required=True)
+    name = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    name_i18n = serializers.JSONField(required=False, default=dict)
     bangla_name = serializers.CharField(max_length=250, required=False, allow_blank=True, default='')
     institution_type = serializers.ChoiceField(
         choices=AcademicInstitution.INSTITUTION_TYPE_CHOICES,
@@ -164,12 +165,15 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
     post_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     postal_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     street_address = serializers.CharField(required=False, allow_blank=True, default='')
+    street_address_i18n = serializers.JSONField(required=False, default=dict)
+    address_i18n = serializers.JSONField(required=False, default=dict)
     latitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
     longitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
     map_place_id = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
 
     # Step 3: Admin & Presets
-    admin_name = serializers.CharField(max_length=150, required=True)
+    admin_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    admin_name_i18n = serializers.JSONField(required=False, default=dict)
     admin_phone = serializers.CharField(max_length=20, required=True)
     admin_email = serializers.EmailField(required=False, allow_blank=True, default='')
     admin_password = serializers.CharField(write_only=True, required=True, min_length=6)
@@ -198,10 +202,41 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
             return email_clean
         return ''
 
+    def validate(self, attrs):
+        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
+
+        cleaned_name_i18n = clean_i18n_dict(attrs.get('name_i18n'))
+        raw_name = str(attrs.get('name') or '').strip()
+        resolved_name = raw_name or extract_primary_i18n_text(cleaned_name_i18n)
+        if not resolved_name:
+            raise serializers.ValidationError({'name': 'Academy name is required.'})
+        if resolved_name and not cleaned_name_i18n.get('en'):
+            cleaned_name_i18n.setdefault('en', resolved_name)
+        attrs['name'] = resolved_name[:200]
+        attrs['name_i18n'] = cleaned_name_i18n
+        if not attrs.get('bangla_name') and cleaned_name_i18n.get('bn'):
+            attrs['bangla_name'] = cleaned_name_i18n['bn'][:250]
+
+        cleaned_admin_i18n = clean_i18n_dict(attrs.get('admin_name_i18n'))
+        raw_admin_name = str(attrs.get('admin_name') or '').strip()
+        resolved_admin_name = raw_admin_name or extract_primary_i18n_text(cleaned_admin_i18n)
+        if not resolved_admin_name:
+            raise serializers.ValidationError({'admin_name': 'Administrator full name is required.'})
+        attrs['admin_name'] = resolved_admin_name[:150]
+        attrs['admin_name_i18n'] = cleaned_admin_i18n
+
+        cleaned_addr_i18n = clean_i18n_dict(attrs.get('address_i18n') or attrs.get('street_address_i18n'))
+        raw_street = str(attrs.get('street_address') or '').strip()
+        resolved_street = raw_street or extract_primary_i18n_text(cleaned_addr_i18n)
+        attrs['street_address'] = resolved_street
+        attrs['address_i18n'] = cleaned_addr_i18n
+        return attrs
+
     def create(self, validated_data):
         from core.models import AcademicDepartment
 
         name = validated_data['name']
+        name_i18n = validated_data.get('name_i18n') or {}
         bangla_name = validated_data.get('bangla_name', '')
         slug = validated_data['slug']
         institution_type = validated_data.get('institution_type', 'MADRASA')
@@ -216,6 +251,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
         post_code = validated_data.get('post_code') or validated_data.get('postal_code', '')
         postal_code = validated_data.get('postal_code') or post_code
         street_address = validated_data.get('street_address', '')
+        address_i18n = validated_data.get('address_i18n') or {}
         address = validated_data.get('address', '')
         latitude = validated_data.get('latitude')
         longitude = validated_data.get('longitude')
@@ -225,6 +261,8 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
             address = ", ".join(parts)
 
         admin_name = validated_data['admin_name']
+        admin_name_i18n = validated_data.get('admin_name_i18n') or {}
+        admin_name_bn = admin_name_i18n.get('bn', '')
         admin_phone = validated_data['admin_phone']
         admin_email = validated_data.get('admin_email', '')
         admin_password = validated_data['admin_password']
@@ -248,6 +286,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
             # 1. Create Institution
             institution = AcademicInstitution.objects.create(
                 name=name,
+                name_i18n=name_i18n,
                 bangla_name=bangla_name,
                 slug=slug,
                 institution_type=institution_type,
@@ -255,6 +294,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
                 phone=phone,
                 email=email,
                 address=address,
+                address_i18n=address_i18n,
                 division=division,
                 district=district,
                 upazila_thana=upazila_thana,
@@ -281,6 +321,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
                 phone_number=admin_phone,
                 email=admin_email or None,
                 name=admin_name,
+                name_bn=admin_name_bn or None,
                 password=admin_password,
                 user_type='ADMIN',
                 institution=institution,

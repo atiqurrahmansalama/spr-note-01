@@ -1,7 +1,9 @@
 /**
- * Central Google Maps Script Loader & Geocoding Service
- * Supports Google Maps JS API (Places & Geometry) with graceful fallback to
- * OpenStreetMap Nominatim and manual typing when API key is missing or offline.
+ * Central Maps Script Loader & Geocoding Service
+ * Supports:
+ * 1. Google Maps JS API (Places & Geometry) when VITE_GOOGLE_MAPS_API_KEY is configured
+ * 2. Geoapify Address Autocomplete & Reverse Geocoding (with Leaflet/OSM map) when VITE_GEOAPIFY_API_KEY is configured
+ * 3. OpenStreetMap Nominatim & manual typing fallback when offline or no API keys are present
  */
 
 let loadPromise = null;
@@ -10,6 +12,14 @@ export function getGoogleMapsApiKey() {
   return (
     import.meta.env.VITE_GOOGLE_MAPS_API_KEY ||
     (typeof window !== 'undefined' && window.__GOOGLE_MAPS_API_KEY__) ||
+    ''
+  );
+}
+
+export function getGeoapifyApiKey() {
+  return (
+    import.meta.env.VITE_GEOAPIFY_API_KEY ||
+    (typeof window !== 'undefined' && window.__GEOAPIFY_API_KEY__) ||
     ''
   );
 }
@@ -170,6 +180,173 @@ export function parseGooglePlaceComponents(place) {
     longitude: lng != null ? Number(lng.toFixed(6)) : null,
     map_place_id: place.place_id || '',
   };
+}
+
+/**
+ * Parse a single Geoapify JSON result (from Autocomplete or Reverse Geocode)
+ * into our canonical Bangladesh-normalized address structure.
+ */
+export function parseGeoapifyResult(item) {
+  if (!item) return null;
+
+  const rawDivision = item.state || item.region || '';
+  const rawDistrict = item.state_district || item.county || item.city || '';
+
+  const division = normalizeDivision(rawDivision);
+  const district = normalizeDistrict(rawDistrict, division);
+
+  const upazilaCandidates = [
+    item.subdistrict,
+    item.district,
+    item.county,
+    item.city_district,
+    item.municipality,
+    item.town,
+    item.suburb,
+    item.neighbourhood,
+    item.village,
+  ].filter(Boolean);
+
+  const upazila =
+    findUpazila(district, upazilaCandidates, item.formatted || '') ||
+    item.subdistrict ||
+    item.suburb ||
+    item.city ||
+    '';
+
+  const postalCode = item.postcode || '';
+  const streetAddress =
+    [
+      item.name && item.name !== item.city && item.name !== item.state ? item.name : '',
+      item.house_number,
+      item.street,
+      item.suburb || item.neighbourhood || item.village,
+    ]
+      .filter(Boolean)
+      .join(', ') ||
+    item.address_line1 ||
+    item.formatted ||
+    '';
+
+  const lat = item.lat != null && !isNaN(Number(item.lat)) ? Number(Number(item.lat).toFixed(6)) : null;
+  const lng = item.lon != null && !isNaN(Number(item.lon)) ? Number(Number(item.lon).toFixed(6)) : null;
+
+  return {
+    address: item.formatted || streetAddress || '',
+    street_address: streetAddress || '',
+    district: district || '',
+    division: division || '',
+    upazila_thana: upazila || '',
+    postal_code: postalCode || '',
+    post_code: postalCode || '',
+    country: item.country || 'Bangladesh',
+    latitude: lat,
+    longitude: lng,
+    map_place_id: item.place_id ? `geoapify_${item.place_id}` : '',
+  };
+}
+
+/**
+ * Search / Autocomplete addresses via Geoapify API (fast, 5 RPS free tier).
+ */
+export async function searchAddressesGeoapify(query, { countryCode = 'bd', limit = 6, signal } = {}) {
+  const apiKey = getGeoapifyApiKey();
+  const trimmed = String(query || '').trim();
+  if (!apiKey || !trimmed) return [];
+
+  const buildUrl = (withCountry) => {
+    const filterParam = withCountry && countryCode ? `&filter=countrycode:${encodeURIComponent(countryCode)}` : '';
+    return `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
+      trimmed
+    )}${filterParam}&format=json&limit=${limit}&lang=en&apiKey=${encodeURIComponent(apiKey)}`;
+  };
+
+  let res = await fetch(buildUrl(true), { signal });
+  if (!res.ok) throw new Error(`Geoapify Autocomplete HTTP ${res.status}`);
+  let data = await res.json();
+  let results = Array.isArray(data?.results) ? data.results : [];
+
+  // Retry globally if country-filtered lookup yields zero matches (e.g. overseas branch)
+  if (results.length === 0 && countryCode) {
+    res = await fetch(buildUrl(false), { signal });
+    if (res.ok) {
+      data = await res.json();
+      results = Array.isArray(data?.results) ? data.results : [];
+    }
+  }
+
+  return results
+    .filter((r) => r && r.lat != null && r.lon != null)
+    .map((r) => ({
+      place_id: r.place_id || `${r.lat}_${r.lon}`,
+      display_name: r.formatted || r.address_line1 || trimmed,
+      subtitle: r.address_line2 || [r.county || r.city, r.state, r.country].filter(Boolean).join(', '),
+      lat: Number(r.lat),
+      lon: Number(r.lon),
+      source: 'geoapify',
+      parsed: parseGeoapifyResult(r),
+    }));
+}
+
+/**
+ * Search addresses via OpenStreetMap Nominatim (zero-key fallback on manual search).
+ */
+export async function searchAddressesOSM(query, { countryCode = 'bd', limit = 5, signal } = {}) {
+  const trimmed = String(query || '').trim();
+  if (!trimmed) return [];
+
+  const countryParam = countryCode ? `&countrycodes=${encodeURIComponent(countryCode)}` : '';
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+      trimmed
+    )}${countryParam}&limit=${limit}&addressdetails=1`,
+    { headers: { 'Accept-Language': 'en' }, signal }
+  );
+  if (!res.ok) throw new Error(`OSM Search HTTP ${res.status}`);
+  const data = await res.json();
+  return (Array.isArray(data) ? data : []).map((item) => ({
+    place_id: item.place_id || `${item.lat}_${item.lon}`,
+    display_name: item.display_name,
+    subtitle: '',
+    lat: parseFloat(item.lat),
+    lon: parseFloat(item.lon),
+    source: 'osm',
+    parsed: null,
+  }));
+}
+
+/**
+ * Reverse Geocode coordinates using Geoapify API (when VITE_GEOAPIFY_API_KEY is set).
+ */
+export async function reverseGeocodeGeoapify(latitude, longitude) {
+  const apiKey = getGeoapifyApiKey();
+  if (!apiKey) return null;
+
+  try {
+    const res = await fetch(
+      `https://api.geoapify.com/v1/geocode/reverse?lat=${encodeURIComponent(
+        latitude
+      )}&lon=${encodeURIComponent(longitude)}&format=json&lang=en&apiKey=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) throw new Error(`Geoapify Reverse HTTP ${res.status}`);
+    const data = await res.json();
+    const first = Array.isArray(data?.results) ? data.results[0] : null;
+    return first ? parseGeoapifyResult(first) : null;
+  } catch (err) {
+    console.warn('[googleMapsLoader] Geoapify reverse geocoding error:', err);
+    return null;
+  }
+}
+
+/**
+ * Unified non-Google reverse geocode: tries Geoapify first, falls back to OSM Nominatim.
+ */
+export async function reverseGeocodeWithFallback(latitude, longitude) {
+  if (getGeoapifyApiKey()) {
+    const geoapifyParsed = await reverseGeocodeGeoapify(latitude, longitude);
+    if (geoapifyParsed) return geoapifyParsed;
+  }
+  return reverseGeocodeOSM(latitude, longitude);
 }
 
 /**

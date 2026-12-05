@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ChevronRightIcon } from '../ui/Icons';
 
 export type SettingsMenuBadgeVariant = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
@@ -27,6 +27,8 @@ export interface SettingsMenuListProps {
   activeItemId?: string | null;
   onSelectItem?: (item: SettingsMenuItem) => void;
   showSubtitles?: boolean;
+  centerActiveItem?: boolean;
+  focusActiveItem?: boolean;
   emptyText?: string;
   className?: string;
 }
@@ -49,10 +51,99 @@ export const SettingsMenuList: React.FC<SettingsMenuListProps> = ({
   activeItemId = null,
   onSelectItem,
   showSubtitles = false,
+  centerActiveItem = true,
+  focusActiveItem = true,
   emptyText = 'No matching settings found',
   className = '',
 }) => {
   const visibleGroups = groups.filter((g) => g.items && g.items.length > 0);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasCenteredInitiallyRef = useRef<boolean>(false);
+
+  // Resolve the active item ID (from prop or item.isActive flag)
+  const resolvedActiveId = React.useMemo(() => {
+    if (activeItemId !== null && activeItemId !== undefined) return activeItemId;
+    for (const group of visibleGroups) {
+      const flagged = group.items.find((item) => item.isActive);
+      if (flagged) return flagged.id;
+    }
+    return null;
+  }, [activeItemId, visibleGroups]);
+
+  // Center and focus the active menu item inside its scrollable menu container
+  useEffect(() => {
+    if (!centerActiveItem || !resolvedActiveId) return;
+    const activeEl = itemRefs.current[resolvedActiveId];
+    if (!activeEl) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      // Find nearest scrollable container enclosing the menu list
+      let scrollParent: HTMLElement | null = activeEl.parentElement;
+      while (scrollParent && scrollParent !== document.body && scrollParent !== document.documentElement) {
+        const style = window.getComputedStyle(scrollParent);
+        const overflowY = style.overflowY;
+        if (
+          (overflowY === 'auto' || overflowY === 'scroll') &&
+          scrollParent.scrollHeight > scrollParent.clientHeight + 2
+        ) {
+          break;
+        }
+        scrollParent = scrollParent.parentElement;
+      }
+
+      const behavior: ScrollBehavior = hasCenteredInitiallyRef.current ? 'smooth' : 'auto';
+      hasCenteredInitiallyRef.current = true;
+
+      if (
+        scrollParent &&
+        scrollParent !== document.body &&
+        scrollParent !== document.documentElement
+      ) {
+        const containerRect = scrollParent.getBoundingClientRect();
+        const itemRect = activeEl.getBoundingClientRect();
+        const itemOffsetInsideScroll = itemRect.top - containerRect.top + scrollParent.scrollTop;
+        const targetScrollTop =
+          itemOffsetInsideScroll - containerRect.height / 2 + itemRect.height / 2;
+        const maxScroll = Math.max(0, scrollParent.scrollHeight - containerRect.height);
+        const clampedScrollTop = Math.max(0, Math.min(maxScroll, targetScrollTop));
+
+        scrollParent.scrollTo({
+          top: clampedScrollTop,
+          behavior,
+        });
+      } else {
+        const rect = activeEl.getBoundingClientRect();
+        if (rect.top < 80 || rect.bottom > window.innerHeight - 80) {
+          activeEl.scrollIntoView({
+            behavior,
+            block: 'center',
+            inline: 'nearest',
+          });
+        }
+      }
+
+      // Programmatic focus without scrolling or stealing focus from active form inputs
+      if (focusActiveItem) {
+        const currentFocused = document.activeElement as HTMLElement | null;
+        const tag = currentFocused?.tagName?.toLowerCase();
+        const isTypingInField =
+          tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          Boolean(currentFocused?.isContentEditable);
+
+        if (!isTypingInField && currentFocused !== activeEl) {
+          try {
+            activeEl.focus({ preventScroll: true });
+          } catch {
+            // ignore focus errors on hidden/unmounted elements
+          }
+        }
+      }
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [resolvedActiveId, centerActiveItem, focusActiveItem, visibleGroups.length]);
 
   if (visibleGroups.length === 0) {
     return (
@@ -103,18 +194,24 @@ export const SettingsMenuList: React.FC<SettingsMenuListProps> = ({
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    itemRefs.current[item.id] = el;
+                  }}
                   type="button"
+                  data-settings-menu-item={item.id}
+                  data-active={isActive ? 'true' : 'false'}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     item.onClick?.();
                     onSelectItem?.(item);
                   }}
                   className={`w-full flex items-center justify-between px-3.5 ${
                     hasSubtitle ? 'py-3' : 'py-3'
-                  } rounded-2xl text-left rtl:text-right transition-all cursor-pointer group select-none border-0 ${
+                  } rounded-2xl text-left rtl:text-right transition-all cursor-pointer group select-none border-0 ring-0 focus:outline-none focus-visible:outline-none ${
                     isDanger
                       ? 'hover:bg-rose-500/10 theme-danger'
                       : isActive
-                        ? 'theme-bg-accent-soft theme-accent font-bold shadow-2xs'
+                        ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold shadow-xs'
                         : 'hover:theme-bg-elevated/60 theme-text-secondary hover:theme-text-primary'
                   }`}
                 >

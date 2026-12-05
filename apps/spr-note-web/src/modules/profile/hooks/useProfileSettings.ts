@@ -68,8 +68,16 @@ export function useProfileSettings() {
     const handleAuthUpdate = () => {
       loadUserProfile();
     };
+    const handleSavedAccountsUpdate = () => {
+      const saved = multiAccount.getAccounts() || [];
+      setSavedAccountsCount(Math.max(1, saved.length));
+    };
     window.addEventListener('spr_auth_updated', handleAuthUpdate);
-    return () => window.removeEventListener('spr_auth_updated', handleAuthUpdate);
+    window.addEventListener('spr_saved_accounts_updated', handleSavedAccountsUpdate);
+    return () => {
+      window.removeEventListener('spr_auth_updated', handleAuthUpdate);
+      window.removeEventListener('spr_saved_accounts_updated', handleSavedAccountsUpdate);
+    };
   }, [loadUserProfile]);
 
   // Compute Enterprise Security Health Metric

@@ -175,8 +175,6 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   section_control_tab_audit: true,
   app_user_management: true,
   app_onboarding: true,
-  onboarding_tab_add_user: true,
-  onboarding_tab_onboard_academy: true,
   app_role_management: true,
   app_activity_analytics: true,
   notification_management: true,
@@ -200,6 +198,10 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   nav_about: true,
   nav_official_website: true,
   system_multilingual_translation: true,
+  multilingual_lang_en: true,
+  multilingual_lang_bn: true,
+  multilingual_lang_ar: true,
+  multilingual_lang_ur: true,
   system_notifications: true,
   system_theme_switcher: true,
 };
@@ -268,29 +270,19 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
   const [config, setConfig] = useState<Record<string, boolean>>(() => getCachedConfig(userId));
   const [origins, setOrigins] = useState<Record<string, string>>({});
   const [quotas, setQuotas] = useState<StructureQuotas>(DEFAULT_STRUCTURE_QUOTAS);
-  const [loading, setLoading] = useState<boolean>(() => {
-    try {
-      return !Boolean(localStorage.getItem(getCacheKey(userId)));
-    } catch {
-      return false;
-    }
-  });
+  const [loading, setLoading] = useState<boolean>(false);
 
   const currentVersionRef = useRef<number>(0);
   const lastUserIdRef = useRef<string | number | null>(userId);
+  const inFlightUserRef = useRef<string | null>(null);
 
-  // ── Fetch evaluated config from server ────────────────────────────────────
+  // ── Fetch evaluated config from server (never blanks UI when defaults/cache exist) ──
   const fetchEvaluatedConfig = useCallback(async (forUserId: string | number | null) => {
-    const hasCached = (() => {
-      try {
-        return Boolean(localStorage.getItem(getCacheKey(forUserId ?? userId)));
-      } catch {
-        return false;
-      }
-    })();
-    if (!hasCached) {
-      setLoading(true);
+    const targetKey = String(forUserId ?? userId ?? 'anon');
+    if (inFlightUserRef.current === targetKey) {
+      return;
     }
+    inFlightUserRef.current = targetKey;
     try {
       const candidatePaths = [
         `/api/v1/section-control/evaluate/?_t=${Date.now()}`,
@@ -330,6 +322,7 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
     } catch (err) {
       console.warn("[FeatureControlContext] Server fetch failed, using cache:", err);
     } finally {
+      inFlightUserRef.current = null;
       setLoading(false);
     }
   }, [userId]);
@@ -406,6 +399,28 @@ export function FeatureControlProvider({ children }: { children: React.ReactNode
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [fetchEvaluatedConfig, checkVersionAndSync, userId]);
+
+  // Broadcast active language switches to I18nProvider (which mounts above FeatureControlProvider)
+  useEffect(() => {
+    try {
+      const existing = localStorage.getItem("spr_enabled_languages_config");
+      // Preserve last evaluated policy on logout so login screen respects disabled languages
+      if (userId === null && existing) return;
+
+      const masterEnabled = config.system_multilingual_translation !== false;
+      const langSnapshot = {
+        master: masterEnabled,
+        en: masterEnabled ? config.multilingual_lang_en !== false : true,
+        bn: masterEnabled && config.multilingual_lang_bn !== false,
+        ar: masterEnabled && config.multilingual_lang_ar !== false,
+        ur: masterEnabled && config.multilingual_lang_ur !== false,
+      };
+      localStorage.setItem("spr_enabled_languages_config", JSON.stringify(langSnapshot));
+      window.dispatchEvent(
+        new CustomEvent("spr_feature_control_updated", { detail: langSnapshot })
+      );
+    } catch {}
+  }, [config, userId]);
 
   // ── isFeatureEnabled: checks config, falls back to HARD_DEFAULTS or true ──
   const isFeatureEnabled = useCallback(

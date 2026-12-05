@@ -8,8 +8,11 @@ import {
   UsersIcon,
   CheckCircleIcon,
   CopyIcon,
-  ExternalLinkIcon,
   RefreshIcon,
+  GlobeIcon,
+  LocationIcon,
+  PrintIcon,
+  LockClosedIcon,
 } from '../../../../components/ui/Icons';
 import CustomInput from '../../../../components/ui/CustomInput';
 import CustomSelect from '../../../../components/ui/CustomSelect';
@@ -21,12 +24,17 @@ import { registerInstitution, getInstitutionCategories } from '../../../../api/i
 import {
   getTenantLoginUrl,
   getPublicPortalUrl,
-  getPublicAdmissionUrl,
-  getPublicStaffApplyUrl,
 } from '../../../../utils/tenantUrlUtils';
 import { useToast } from '../../../../context/ToastContext';
 import { useTenant } from '../../../../context/TenantContext';
 import { DrawerContainer } from '../../../../components/layout';
+import { useTranslation } from '../../../../i18n';
+import {
+  normalizeLocalizedValue,
+  getLocalizedValue,
+  hasAnyLanguageContent,
+} from '../../../../i18n/localizedEntity';
+import '../../../admin/onboarding/locales';
 
 export const CAMPUS_STRUCTURE_QUOTA_FIELDS = [
   {
@@ -64,7 +72,7 @@ export const CAMPUS_STRUCTURE_QUOTA_FIELDS = [
 /**
  * CampusStructureQuotaGroup
  * Enterprise responsive module component for configuring single vs. multi-capacity limits
- * for Academies, Branches, and Departments in Super Admin Onboarding and Institution Edit drawers.
+ * for Academies, Branches, and Departments in Onboarding and Institution Edit drawers.
  */
 export function CampusStructureQuotaGroup({
   values = {},
@@ -89,21 +97,21 @@ export function CampusStructureQuotaGroup({
   };
 
   return (
-    <div className="space-y-3 pt-1 w-full">
-      {/* Group Header */}
-      <div className="flex items-center gap-2.5 pb-2 border-b theme-border">
-        <div className="w-8 h-8 rounded-xl theme-bg-accent-soft theme-accent border theme-border flex items-center justify-center shrink-0">
+    <div className="space-y-3 pt-1 w-full @container">
+      {/* Streamlined Section Header (Borderless) */}
+      <div className="flex items-center gap-2.5 pb-1">
+        <div className="w-8 h-8 rounded-xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0 border-0">
           <BuildingOfficeIcon className="w-4 h-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="text-xs sm:text-sm font-bold theme-text-primary truncate">{title}</h4>
+          <h4 className="text-xs @[480px]:text-sm font-bold theme-text-primary truncate">{title}</h4>
           {subtitle && (
             <p className="text-[11px] theme-text-secondary line-clamp-1">{subtitle}</p>
           )}
         </div>
       </div>
 
-      {/* Structure Rows: Subtle soft card items using theme tokens */}
+      {/* Borderless Soft-Surface Quota Rows */}
       <div className="space-y-2.5 w-full">
         {CAMPUS_STRUCTURE_QUOTA_FIELDS.map((field) => {
           const val = Number(values[field.key]) || 1;
@@ -113,21 +121,20 @@ export function CampusStructureQuotaGroup({
           return (
             <div
               key={field.key}
-              className={`p-3 sm:p-3.5 rounded-2xl border transition-all duration-200 ${
+              className={`p-3.5 rounded-2xl transition-all duration-200 border-0 ${
                 !isSingle
-                  ? 'theme-bg-sub border-[var(--border-hover)] shadow-2xs'
-                  : 'theme-bg-sub/60 theme-border hover:border-[var(--border-hover)]'
+                  ? 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/15'
+                  : 'theme-bg-app hover:theme-bg-elevated/40'
               }`}
             >
-              {/* Main Row: Icon, Title/Description on Left + Segmented Toggle on Right */}
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-7 h-7 rounded-lg theme-bg-accent-soft theme-accent border theme-border flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0 border-0">
                     <Icon className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h5
-                      className="text-xs sm:text-sm font-bold theme-text-primary truncate"
+                      className="text-xs @[480px]:text-sm font-bold theme-text-primary truncate"
                       title={field.label}
                     >
                       {field.label}
@@ -138,15 +145,15 @@ export function CampusStructureQuotaGroup({
                   </div>
                 </div>
 
-                {/* Segmented Switcher (Single vs Multi) */}
-                <div className="flex p-0.5 rounded-xl theme-bg-app border theme-border shrink-0">
+                {/* Borderless Segmented Switcher (Single vs Multi) */}
+                <div className="flex p-1 rounded-xl theme-bg-surface shrink-0 border-0 shadow-2xs gap-0.5">
                   <button
                     type="button"
                     onClick={() => handleSingleSelect(field.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs transition cursor-pointer select-none text-center ${
+                    className={`px-3 py-1.5 rounded-lg text-xs transition cursor-pointer select-none text-center border-0 ${
                       isSingle
                         ? 'theme-bg-accent theme-accent-text shadow-xs font-bold'
-                        : 'theme-text-secondary hover:theme-text-primary hover:theme-bg-sub/60 font-medium'
+                        : 'theme-text-secondary hover:theme-text-primary font-medium'
                     }`}
                   >
                     Single
@@ -154,10 +161,10 @@ export function CampusStructureQuotaGroup({
                   <button
                     type="button"
                     onClick={() => handleMultiSelect(field.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs transition cursor-pointer select-none text-center ${
+                    className={`px-3 py-1.5 rounded-lg text-xs transition cursor-pointer select-none text-center border-0 ${
                       !isSingle
                         ? 'theme-bg-accent theme-accent-text shadow-xs font-bold'
-                        : 'theme-text-secondary hover:theme-text-primary hover:theme-bg-sub/60 font-medium'
+                        : 'theme-text-secondary hover:theme-text-primary font-medium'
                     }`}
                   >
                     Multi
@@ -165,9 +172,8 @@ export function CampusStructureQuotaGroup({
                 </div>
               </div>
 
-              {/* Collapsible Stepper Controller (Revealed when Multi is selected) */}
               {!isSingle && (
-                <div className="mt-3 pt-2.5 border-t theme-border flex items-center justify-between gap-3 animate-fade-in">
+                <div className="mt-3 pt-2.5 flex items-center justify-between gap-3 animate-fade-in">
                   <span className="text-xs font-medium theme-text-secondary truncate">
                     {field.inputLabel}
                   </span>
@@ -176,7 +182,7 @@ export function CampusStructureQuotaGroup({
                       type="button"
                       onClick={() => handleNumberChange(field.key, val - 1)}
                       disabled={val <= 2}
-                      className="w-8 h-8 rounded-xl theme-bg-sub border theme-border flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition shrink-0"
+                      className="w-8 h-8 rounded-xl theme-bg-surface flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition shrink-0 border-0 shadow-2xs"
                       title="Decrease limit"
                     >
                       <MinusIcon className="w-3.5 h-3.5" />
@@ -198,7 +204,7 @@ export function CampusStructureQuotaGroup({
                       type="button"
                       onClick={() => handleNumberChange(field.key, val + 1)}
                       disabled={val >= 99}
-                      className="w-8 h-8 rounded-xl theme-bg-sub border theme-border flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition shrink-0"
+                      className="w-8 h-8 rounded-xl theme-bg-surface flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition shrink-0 border-0 shadow-2xs"
                       title="Increase limit"
                     >
                       <PlusIcon className="w-3.5 h-3.5" />
@@ -223,25 +229,34 @@ const FALLBACK_INSTITUTION_TYPES = [
 ];
 
 const createInitialOnboardingForm = () => ({
-  // Step 1: Basic details
+  // Step 1: Basic details with MultiLang name
   name: '',
+  name_i18n: { en: '', bn: '', ar: '', ur: '' },
   bangla_name: '',
   institution_type: 'MADRASA',
   eiin_or_reg_no: '',
   phone: '',
   email: '',
 
-  // Step 2: Branding & Structured Address
+  // Step 2: Branding & MultiLang Structured Address + Coordinates
   slug: '',
   logo_data: '',
+  logo_name: '',
+  logo_size: '',
   division: 'Dhaka',
   district: 'Dhaka',
   upazila_thana: 'Uttara',
   post_code: '',
   street_address: '',
+  street_address_i18n: { en: '', bn: '', ar: '', ur: '' },
+  address_i18n: { en: '', bn: '', ar: '', ur: '' },
+  latitude: null,
+  longitude: null,
+  map_place_id: '',
 
-  // Step 3: Admin & Presets
+  // Step 3: Admin (with MultiLang full name) & Presets
   admin_name: '',
+  admin_name_i18n: { en: '', bn: '', ar: '', ur: '' },
   admin_phone: '',
   admin_email: '',
   admin_password: '',
@@ -249,6 +264,7 @@ const createInitialOnboardingForm = () => ({
 });
 
 export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbedded = false }) {
+  const { t, language } = useTranslation('onboarding');
   const { showToast } = useToast();
   const { switchInstitution } = useTenant();
   const [step, setStep] = useState(1);
@@ -274,7 +290,7 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
   const [formData, setFormData] = useState(createInitialOnboardingForm);
 
   const generateSlug = (name) => {
-    const clean = name
+    const clean = String(name || '')
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9\s-]/g, '')
@@ -283,33 +299,73 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
     return clean || `inst-${Date.now().toString().slice(-6)}`;
   };
 
-  const handleNameChange = (e) => {
-    const val = e.target.value;
+  const handleLocalizedAcademyNameChange = (val) => {
+    const localized = normalizeLocalizedValue(val, language);
+    const primaryName =
+      localized.en || getLocalizedValue(localized, language) || '';
+    const bnName = localized.bn || '';
+
+    setFormData((prev) => {
+      const slugSource = localized.en || primaryName;
+      const shouldUpdateSlug =
+        prev.slug === '' || prev.slug === generateSlug(prev.name);
+      return {
+        ...prev,
+        name: primaryName,
+        name_i18n: localized,
+        bangla_name: bnName,
+        slug:
+          shouldUpdateSlug && /^[a-z0-9\s-]+$/i.test(slugSource)
+            ? generateSlug(slugSource)
+            : prev.slug,
+      };
+    });
+    if (errors.name) setErrors((prev) => ({ ...prev, name: null }));
+  };
+
+  const handleLocalizedAdminNameChange = (val) => {
+    const localized = normalizeLocalizedValue(val, language);
+    const primaryAdmin =
+      localized.en || getLocalizedValue(localized, language) || '';
     setFormData((prev) => ({
       ...prev,
-      name: val,
-      slug: prev.slug === '' || prev.slug === generateSlug(prev.name) ? generateSlug(val) : prev.slug,
+      admin_name: primaryAdmin,
+      admin_name_i18n: localized,
     }));
-    if (errors.name) setErrors((prev) => ({ ...prev, name: null }));
+    if (errors.admin_name) setErrors((prev) => ({ ...prev, admin_name: null }));
   };
 
   const validateStep = (currentStep) => {
     const errs = {};
     if (currentStep === 1) {
-      if (!formData.name.trim()) errs.name = 'Academy name in English is required.';
-      if (!formData.phone.trim()) errs.phone = 'Official contact phone is required.';
-    } else if (currentStep === 2) {
-      if (!formData.slug.trim()) errs.slug = 'URL slug identifier is required.';
-      if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-        errs.email = 'Please provide a valid email address.';
+      if (!hasAnyLanguageContent(formData.name_i18n) && !formData.name.trim()) {
+        errs.name = t('validation.nameRequired', 'Academy name is required in at least one language.');
       }
-      if (!formData.division) errs.division = 'Division selection is required.';
-      if (!formData.district) errs.district = 'District selection is required.';
+      if (!formData.phone.trim()) {
+        errs.phone = t('validation.phoneRequired', 'Official contact phone is required.');
+      }
+      if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+        errs.email = t('validation.emailInvalid', 'Please provide a valid email address.');
+      }
+    } else if (currentStep === 2) {
+      if (!formData.slug.trim()) {
+        errs.slug = t('validation.slugRequired', 'Portal URL slug identifier is required.');
+      }
+      if (!formData.division) {
+        errs.division = t('validation.divisionRequired', 'Division selection is required.');
+      }
+      if (!formData.district) {
+        errs.district = t('validation.districtRequired', 'District selection is required.');
+      }
     } else if (currentStep === 3) {
-      if (!formData.admin_name.trim()) errs.admin_name = 'Administrator full name is required.';
-      if (!formData.admin_phone.trim()) errs.admin_phone = 'Admin phone number is required.';
+      if (!hasAnyLanguageContent(formData.admin_name_i18n) && !formData.admin_name.trim()) {
+        errs.admin_name = t('validation.adminNameRequired', 'Administrator full name is required.');
+      }
+      if (!formData.admin_phone.trim()) {
+        errs.admin_phone = t('validation.adminPhoneRequired', 'Administrator phone number is required.');
+      }
       if (!formData.admin_password || formData.admin_password.length < 6) {
-        errs.admin_password = 'Password must be at least 6 characters.';
+        errs.admin_password = t('validation.adminPasswordMin', 'Password must be at least 6 characters.');
       }
     }
     setErrors(errs);
@@ -334,7 +390,6 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
       setIsSubmitting(true);
       setErrors({});
 
-      // Format combined address for full compatibility
       const fullAddressParts = [
         formData.street_address,
         formData.upazila_thana,
@@ -346,10 +401,11 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
       const payload = {
         ...formData,
         address: combinedAddress,
+        address_i18n: formData.street_address_i18n || formData.address_i18n || {},
       };
 
       const response = await registerInstitution(payload);
-      showToast('Academy onboarded successfully!', 'success');
+      showToast(t('completed.toastSuccess', 'Academy onboarded successfully!'), 'success');
       if (response?.institution?.id && switchInstitution) {
         switchInstitution(String(response.institution.id));
       }
@@ -375,8 +431,7 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
         });
         setErrors(mappedErrors);
 
-        // Auto-navigate to the step that has validation errors
-        if (mappedErrors.name || mappedErrors.phone || mappedErrors.institution_type || mappedErrors.eiin_or_reg_no) {
+        if (mappedErrors.name || mappedErrors.phone || mappedErrors.institution_type || mappedErrors.eiin_or_reg_no || mappedErrors.email) {
           setStep(1);
         } else if (mappedErrors.slug || mappedErrors.division || mappedErrors.district || mappedErrors.upazila_thana || mappedErrors.street_address || mappedErrors.logo_data || mappedErrors.logo_url) {
           setStep(2);
@@ -385,7 +440,11 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
         }
 
         const firstKey = Object.keys(mappedErrors)[0];
-        const readableMsg = mappedErrors.non_field_errors || mappedErrors.error || mappedErrors.detail || `${firstKey ? firstKey.replace(/_/g, ' ') + ': ' : ''}${mappedErrors[firstKey]}`;
+        const readableMsg =
+          mappedErrors.non_field_errors ||
+          mappedErrors.error ||
+          mappedErrors.detail ||
+          `${firstKey ? firstKey.replace(/_/g, ' ') + ': ' : ''}${mappedErrors[firstKey]}`;
         showToast(readableMsg, 'error');
       } else {
         showToast(err.message || 'Server error during onboarding. Please try again.', 'error');
@@ -405,149 +464,304 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
   if (completedResult) {
     const inst = completedResult.institution || {};
     const admin = completedResult.admin_user || {};
+    const academyId = inst.id ? String(inst.id) : '';
+    const academySlug = inst.slug || formData.slug;
     const loginUrl = getTenantLoginUrl(inst);
     const portalUrl = getPublicPortalUrl(inst);
-    const admissionUrl = getPublicAdmissionUrl(inst);
-    const staffApplyUrl = getPublicStaffApplyUrl(inst);
 
     const handoverLinks = [
       {
         id: 'login',
-        title: 'Admin Login Link (Send to Academy Admin)',
-        badge: 'Primary Admin Access',
+        title: 'Admin Login Link',
+        description: 'Share securely with the root academy administrator',
+        icon: LockClosedIcon,
         url: loginUrl,
         copiedMsg: 'Admin login link copied!',
       },
       {
         id: 'portal',
         title: 'Public Academy Portal Link',
-        badge: 'Portal',
+        description: 'Official public web portal for guardians and visitors',
+        icon: GlobeIcon,
         url: portalUrl,
-        copiedMsg: 'Portal link copied!',
-      },
-      {
-        id: 'admission',
-        title: 'Online Admission Link',
-        badge: 'Students',
-        url: admissionUrl,
-        copiedMsg: 'Admission link copied!',
-      },
-      {
-        id: 'staff',
-        title: 'Staff Application Link',
-        badge: 'Staff',
-        url: staffApplyUrl,
-        copiedMsg: 'Staff application link copied!',
+        copiedMsg: 'Public portal link copied!',
       },
     ];
 
     const copyHandoverKit = () => {
       const kit = [
+        `=== OFFICIAL ACADEMY HANDOVER SLIP ===`,
         `Academy: ${inst.name || formData.name}`,
-        `Admin Login Link: ${loginUrl}`,
+        ...(academyId ? [`Academy ID: ${academyId}`] : []),
+        `Portal Slug: ${academySlug}`,
+        `Official Phone: ${formData.phone || '—'}`,
         `Admin Name: ${admin.name || formData.admin_name}`,
         `Admin Phone: ${admin.phone_number || formData.admin_phone}`,
-        `Admin Email: ${admin.email || formData.admin_email}`,
-        `Public Portal: ${portalUrl}`,
-        `Online Admission: ${admissionUrl}`,
-        `Staff Onboarding: ${staffApplyUrl}`,
+        ...(admin.email || formData.admin_email
+          ? [`Admin Email: ${admin.email || formData.admin_email}`]
+          : []),
+        `Admin Login Link: ${loginUrl}`,
+        `Public Portal Link: ${portalUrl}`,
       ].join('\n');
       navigator.clipboard.writeText(kit);
-      showToast('Complete admin handover details copied!', 'success');
+      showToast(t('completed.kitCopied', 'Complete admin handover slip copied!'), 'success');
+    };
+
+    const printHandoverSlip = () => {
+      const w = window.open('', '_blank', 'width=720,height=680');
+      if (!w) {
+        copyHandoverKit();
+        return;
+      }
+      const logoMarkup = formData.logo_data
+        ? `<img src="${formData.logo_data}" alt="Logo" style="width:52px;height:52px;object-fit:contain;border-radius:12px;" />`
+        : '';
+      w.document.write(`
+        <!doctype html>
+        <html>
+          <head>
+            <title>Academy Handover Slip - ${inst.name || formData.name}</title>
+            <style>
+              body { font-family: system-ui, -apple-system, sans-serif; padding: 32px; color: #111827; }
+              .slip { max-width: 620px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 18px; padding: 28px; }
+              .header { display: flex; align-items: center; gap: 14px; border-bottom: 1px dashed #d1d5db; padding-bottom: 18px; margin-bottom: 18px; }
+              .badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #059669; }
+              h1 { font-size: 20px; margin: 4px 0 0; }
+              .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+              .cell { background: #f9fafb; padding: 12px 14px; border-radius: 12px; }
+              .label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; font-weight: 700; }
+              .val { font-size: 13px; font-weight: 700; margin-top: 4px; word-break: break-word; }
+              .mono { font-family: monospace; font-size: 12px; }
+              .link-box { background: #f3f4f6; padding: 12px 14px; border-radius: 12px; margin-bottom: 10px; }
+              .url { font-family: monospace; font-size: 11px; color: #2563eb; margin-top: 4px; word-break: break-all; }
+              .foot { font-size: 11px; color: #6b7280; margin-top: 18px; text-align: center; }
+            </style>
+          </head>
+          <body>
+            <div class="slip">
+              <div class="header">
+                ${logoMarkup}
+                <div>
+                  <div class="badge">Official Onboarding Handover Slip</div>
+                  <h1>${inst.name || formData.name}</h1>
+                </div>
+              </div>
+              <div class="grid">
+                ${academyId ? `<div class="cell" style="grid-column:span 2"><div class="label">Academy ID</div><div class="val mono">${academyId}</div></div>` : ''}
+                <div class="cell"><div class="label">Portal Slug</div><div class="val mono">${academySlug}</div></div>
+                <div class="cell"><div class="label">Official Phone</div><div class="val">${formData.phone || '—'}</div></div>
+                <div class="cell"><div class="label">Root Administrator</div><div class="val">${admin.name || formData.admin_name}</div></div>
+                <div class="cell"><div class="label">Admin Login Phone</div><div class="val mono">${admin.phone_number || formData.admin_phone}</div></div>
+                ${admin.email || formData.admin_email ? `<div class="cell" style="grid-column:span 2"><div class="label">Admin Email</div><div class="val">${admin.email || formData.admin_email}</div></div>` : ''}
+              </div>
+              <div class="link-box">
+                <div class="label">Admin Login Link</div>
+                <div class="url">${loginUrl}</div>
+              </div>
+              <div class="link-box">
+                <div class="label">Public Academy Portal Link</div>
+                <div class="url">${portalUrl}</div>
+              </div>
+              <div class="foot">Generated on ${new Date().toLocaleDateString()} • Keep credentials confidential</div>
+            </div>
+            <script>window.onload = function(){ window.print(); };</script>
+          </body>
+        </html>
+      `);
+      w.document.close();
     };
 
     return (
       <DrawerContainer padding={isEmbedded ? 'none' : 'normal'} spacing="normal">
-        <div className="@container max-w-2xl mx-auto w-full space-y-5 py-2">
-          <div className="p-5 rounded-3xl theme-bg-app border-0 flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <CheckCircleIcon className="w-6 h-6" />
+        <div className="@container max-w-2xl mx-auto w-full space-y-5 py-2 text-left rtl:text-right">
+          {/* Official Handover Slip Card */}
+          <div className="p-5 @[540px]:p-6 rounded-3xl theme-bg-app border-0 space-y-5 shadow-xs">
+            {/* Slip Header Bar */}
+            <div className="flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                {formData.logo_data ? (
+                  <div className="w-13 h-13 rounded-2xl theme-bg-surface flex items-center justify-center shrink-0 overflow-hidden p-1.5 shadow-2xs">
+                    <img
+                      src={formData.logo_data}
+                      alt={inst.name || formData.name}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <CheckCircleIcon className="w-6 h-6" />
+                  </div>
+                )}
+                <div className="min-w-0 space-y-1">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    <CheckCircleIcon className="w-3 h-3" />
+                    {t('completed.badge', 'Official Handover Slip')}
+                  </span>
+                  <h3 className="text-lg font-black theme-text-primary truncate">
+                    {inst.name || formData.name}
+                  </h3>
+                </div>
               </div>
-              <div className="min-w-0 space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                  Academy Ready
-                </span>
-                <h3 className="text-lg font-black theme-text-primary truncate">
-                  {inst.name || formData.name}
-                </h3>
-                <p className="text-xs theme-text-secondary break-words">
-                  Admin: <strong className="theme-text-primary">{admin.name || formData.admin_name}</strong> ({admin.phone_number || formData.admin_phone})
-                </p>
+
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <CustomButton
+                  variant="surface"
+                  size="sm"
+                  icon={PrintIcon}
+                  onClick={printHandoverSlip}
+                >
+                  Print Slip
+                </CustomButton>
+                <CustomButton
+                  variant="primary"
+                  size="sm"
+                  icon={CopyIcon}
+                  onClick={copyHandoverKit}
+                >
+                  {t('actions.copyKit', 'Copy Slip')}
+                </CustomButton>
               </div>
             </div>
 
-            <div className="shrink-0">
-              <CustomButton
-                variant="primary"
-                size="sm"
-                icon={CopyIcon}
-                onClick={copyHandoverKit}
-              >
-                Copy Handover Kit
-              </CustomButton>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-3.5">
-            {handoverLinks.map((lnk) => (
-              <div
-                key={lnk.id}
-                className={`p-4 rounded-2xl border-0 flex flex-col justify-between gap-3 ${
-                  lnk.id === 'login'
-                    ? 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/18 @[600px]:col-span-2'
-                    : 'theme-bg-app'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold theme-text-primary">{lnk.title}</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-bg-surface theme-text-secondary">
-                      {lnk.badge}
+            {/* Academy ID Highlight Banner + Metadata Grid */}
+            <div className="space-y-3">
+              {academyId && (
+                <div className="p-3.5 rounded-2xl theme-bg-surface border-0 flex items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider theme-text-muted block">
+                      Academy ID
+                    </span>
+                    <span className="text-xs @[480px]:text-sm font-mono font-extrabold theme-text-primary block truncate select-all">
+                      {academyId}
                     </span>
                   </div>
-                  <p className="text-xs font-mono theme-accent break-all select-all">{lnk.url}</p>
-                </div>
-
-                <div className="flex items-center gap-2">
                   <CustomButton
-                    variant="surface"
+                    variant="sub"
                     size="xs"
                     icon={CopyIcon}
-                    fullWidth
                     onClick={() => {
-                      navigator.clipboard.writeText(lnk.url);
-                      showToast(lnk.copiedMsg, 'success');
+                      navigator.clipboard.writeText(academyId);
+                      showToast('Academy ID copied!', 'success');
                     }}
                   >
-                    Copy Link
+                    Copy ID
                   </CustomButton>
-                  <a
-                    href={lnk.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="p-2 rounded-xl theme-bg-surface hover:theme-bg-elevated/50 theme-text-secondary hover:theme-text-primary flex items-center justify-center transition shadow-xs border-0 shrink-0"
-                    title="Open link"
-                  >
-                    <ExternalLinkIcon className="w-3.5 h-3.5" />
-                  </a>
                 </div>
+              )}
+
+              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl theme-bg-surface border-0 space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider theme-text-muted block">
+                    Portal Slug
+                  </span>
+                  <span className="text-xs font-extrabold font-mono theme-accent block truncate">
+                    {academySlug}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-2xl theme-bg-surface border-0 space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider theme-text-muted block">
+                    {t('fields.officialPhone', 'Official Phone')}
+                  </span>
+                  <span className="text-xs font-extrabold font-mono theme-text-primary block">
+                    {formData.phone || '—'}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-2xl theme-bg-surface border-0 space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider theme-text-muted block">
+                    {t('fields.adminName', 'Root Administrator')}
+                  </span>
+                  <span className="text-xs font-extrabold theme-text-primary block truncate">
+                    {admin.name || formData.admin_name}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-2xl theme-bg-surface border-0 space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider theme-text-muted block">
+                    {t('fields.adminPhone', 'Admin Login Phone')}
+                  </span>
+                  <span className="text-xs font-extrabold font-mono theme-text-primary block">
+                    {admin.phone_number || formData.admin_phone}
+                  </span>
+                </div>
+
+                {(admin.email || formData.admin_email) && (
+                  <div className="p-3.5 rounded-2xl theme-bg-surface border-0 space-y-0.5 @[480px]:col-span-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider theme-text-muted block">
+                      {t('fields.adminEmail', 'Admin Email')}
+                    </span>
+                    <span className="text-xs font-bold theme-text-primary block truncate">
+                      {admin.email || formData.admin_email}
+                    </span>
+                  </div>
+                )}
               </div>
-            ))}
+            </div>
+
+            {/* Clean Copy Link Action Cards (Zero raw URL text walls) */}
+            <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
+              {handoverLinks.map((lnk) => {
+                const LinkIcon = lnk.icon;
+                return (
+                  <div
+                    key={lnk.id}
+                    className={`p-4 rounded-2xl border-0 flex items-center justify-between gap-3 ${
+                      lnk.id === 'login'
+                        ? 'bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20'
+                        : 'theme-bg-surface'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          lnk.id === 'login'
+                            ? 'theme-bg-accent theme-accent-text'
+                            : 'theme-bg-app theme-accent'
+                        }`}
+                      >
+                        <LinkIcon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold theme-text-primary truncate">
+                          {lnk.title}
+                        </div>
+                        <div className="text-[11px] theme-text-secondary truncate mt-0.5">
+                          {lnk.description}
+                        </div>
+                      </div>
+                    </div>
+
+                    <CustomButton
+                      variant={lnk.id === 'login' ? 'primary' : 'sub'}
+                      size="xs"
+                      icon={CopyIcon}
+                      className="shrink-0"
+                      onClick={() => {
+                        navigator.clipboard.writeText(lnk.url);
+                        showToast(lnk.copiedMsg, 'success');
+                      }}
+                    >
+                      {t('actions.copyLink', 'Copy Link')}
+                    </CustomButton>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <CustomButton
               variant="sub"
               size="sm"
               icon={RefreshIcon}
               onClick={handleStartAnother}
             >
-              Onboard Another Academy
+              {t('actions.onboardAnother', 'Onboard Another Academy')}
             </CustomButton>
             {onCancel && !isEmbedded && (
               <CustomButton variant="primary" size="sm" onClick={onCancel}>
-                Done
+                {t('actions.done', 'Done')}
               </CustomButton>
             )}
           </div>
@@ -558,302 +772,339 @@ export default function InstitutionOnboardingForm({ onSuccess, onCancel, isEmbed
 
   return (
     <DrawerContainer padding={isEmbedded ? 'none' : 'normal'} spacing="normal">
-      {/* Stepper Progress Bar */}
-      <div className="p-3 sm:p-4 border-b theme-border shrink-0 max-w-2xl mx-auto w-full">
-        <Stepper
-          steps={[
-            { id: 1, label: 'Identity & Info', description: 'Basic Details' },
-            { id: 2, label: 'Location & Brand', description: 'Address & Logo' },
-            { id: 3, label: 'Admin & Presets', description: 'Access & Setup' },
-          ]}
-          currentStep={step}
-          onStepClick={(stepNum) => {
-            if (stepNum < step) setStep(stepNum);
-          }}
-          clickable={true}
-        />
-      </div>
+      <div className="@container w-full space-y-6 text-left rtl:text-right">
+        {/* Stepper Progress Surface (Borderless) */}
+        <div className="p-4 rounded-2xl theme-bg-app border-0 shrink-0 max-w-2xl mx-auto w-full">
+          <Stepper
+            steps={[
+              {
+                id: 1,
+                label: t('steps.identityTitle', 'Identity & Contact'),
+                description: t('steps.identityDesc', 'Academy Details'),
+              },
+              {
+                id: 2,
+                label: t('steps.locationTitle', 'Brand & Location'),
+                description: t('steps.locationDesc', 'Portal Slug & Map'),
+              },
+              {
+                id: 3,
+                label: t('steps.adminTitle', 'Admin & Access'),
+                description: t('steps.adminDesc', 'Credentials & Setup'),
+              },
+            ]}
+            currentStep={step}
+            onStepClick={(stepNum) => {
+              if (stepNum < step) setStep(stepNum);
+            }}
+            clickable={true}
+          />
+        </div>
 
-      {/* Form Body with standard spacing */}
-      <div className="flex-1 space-y-4 sm:space-y-5 w-full">
-        {/* STEP 1: Basic Identity */}
-        {step === 1 && (
-          <div className="space-y-4 animate-fade-in max-w-2xl mx-auto">
-            {/* Academy English Name */}
-            <div>
-              <CustomInput
-                label="Academy Name (English)"
-                required
-                value={formData.name}
-                onChange={(val) => handleNameChange({ target: { value: val } })}
-                placeholder="e.g. Darul Ulum Islamic Academy"
-                error={errors.name}
-              />
+        {/* Form Body */}
+        <div className="flex-1 w-full max-w-2xl mx-auto">
+          {/* STEP 1: Institutional Identity & Official Contact */}
+          {step === 1 && (
+            <div className="space-y-6 animate-fade-in">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-1">
+                  <div className="w-6 h-6 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0">
+                    <BuildingOfficeIcon className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                    {t('sections.identity', 'Institutional Identity')}
+                  </span>
+                </div>
+
+                {/* Multi-Language Academy Name (EN, BN, AR, UR) */}
+                <CustomInput
+                  multiLanguage={true}
+                  label={t('fields.academyName', 'Academy Name')}
+                  required
+                  value={formData.name_i18n}
+                  onChange={handleLocalizedAcademyNameChange}
+                  placeholder={t('fields.academyNamePlaceholder', 'e.g. Darul Ulum Islamic Academy')}
+                  error={errors.name}
+                />
+
+                {/* Academy Type & Registration Number */}
+                <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+                  <CustomSelect
+                    label={t('fields.academyType', 'Academy Type')}
+                    value={formData.institution_type}
+                    onChange={(val) => setFormData({ ...formData, institution_type: val })}
+                    options={categories.length > 0 ? categories : FALLBACK_INSTITUTION_TYPES}
+                    icon={BuildingOfficeIcon}
+                    required
+                  />
+
+                  <CustomInput
+                    label={t('fields.regNo', 'Govt. Reg. / EIIN No.')}
+                    value={formData.eiin_or_reg_no}
+                    onChange={(val) => setFormData({ ...formData, eiin_or_reg_no: val })}
+                    placeholder={t('fields.regNoPlaceholder', 'e.g. 132456')}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-1">
+                  <div className="w-6 h-6 rounded-lg theme-bg-app theme-text-secondary flex items-center justify-center shrink-0">
+                    <GlobeIcon className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                    {t('sections.contact', 'Official Contact Channels')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+                  <CustomInput
+                    type="phone"
+                    label={t('fields.officialPhone', 'Official Phone')}
+                    required
+                    value={formData.phone}
+                    onChange={(val) => {
+                      setFormData({ ...formData, phone: val });
+                      if (errors.phone) setErrors((prev) => ({ ...prev, phone: null }));
+                    }}
+                    placeholder={t('fields.officialPhonePlaceholder', 'e.g. 01712345678')}
+                    error={errors.phone}
+                  />
+
+                  <CustomInput
+                    type="email"
+                    label={t('fields.officialEmail', 'Official Email')}
+                    value={formData.email}
+                    onChange={(val) => {
+                      setFormData({ ...formData, email: val });
+                      if (errors.email) setErrors((prev) => ({ ...prev, email: null }));
+                    }}
+                    placeholder={t('fields.officialEmailPlaceholder', 'e.g. info@academy.edu')}
+                    error={errors.email}
+                  />
+                </div>
+              </div>
             </div>
+          )}
 
-            {/* Native / Regional Title */}
-            <div>
-              <CustomInput
-                label="Regional Name"
-                value={formData.bangla_name}
-                onChange={(val) => setFormData({ ...formData, bangla_name: val })}
-                placeholder="e.g. Darul Uloom Academy"
-              />
-            </div>
+          {/* STEP 2: Portal Identity & MultiLang Campus Location */}
+          {step === 2 && (
+            <div className="space-y-6 animate-fade-in">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-1">
+                  <div className="w-6 h-6 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0">
+                    <GlobeIcon className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                    {t('sections.portal', 'Portal & Visual Identity')}
+                  </span>
+                </div>
 
-            {/* Academy Type & EIIN */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div>
-                <CustomSelect
-                  label="Academy Type"
-                  value={formData.institution_type}
-                  onChange={(val) => setFormData({ ...formData, institution_type: val })}
-                  options={categories.length > 0 ? categories : FALLBACK_INSTITUTION_TYPES}
-                  icon={BuildingOfficeIcon}
+                <CustomInput
+                  label={t('fields.tenantSlug', 'Unique Portal Slug')}
+                  required
+                  prefix="app/"
+                  value={formData.slug}
+                  onChange={(val) => {
+                    setFormData({
+                      ...formData,
+                      slug: String(val || '').toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                    });
+                    if (errors.slug) setErrors((prev) => ({ ...prev, slug: null }));
+                  }}
+                  placeholder={t('fields.tenantSlugPlaceholder', 'e.g. darul-ulum')}
+                  error={errors.slug}
+                />
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider">
+                    {t('fields.logoLabel', 'Academy Logo')}
+                  </label>
+                  <DocumentFilePicker
+                    label={t('fields.logoUpload', 'Click to Upload Academy Logo')}
+                    subLabel={t('fields.logoSubLabel', 'SVG, PNG, JPG, WebP (Max 5MB)')}
+                    accept="image/*,.svg"
+                    enableCrop={true}
+                    cropOnSelect={true}
+                    defaultAspect="square"
+                    viewerTitle={t('fields.logoLabel', 'Academy Logo')}
+                    fileUrl={formData.logo_data}
+                    fileName={formData.logo_name || (formData.logo_data ? 'Academy Logo' : '')}
+                    fileSize={formData.logo_size}
+                    onChange={(fileData) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        logo_data: fileData.url,
+                        logo_name: fileData.name,
+                        logo_size: fileData.size,
+                      }))
+                    }
+                    onRemove={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        logo_data: '',
+                        logo_name: '',
+                        logo_size: '',
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Campus Address with Multi-Language Street & Map Pinpoint */}
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center gap-2 pb-1">
+                  <div className="w-6 h-6 rounded-lg theme-bg-app theme-text-secondary flex items-center justify-center shrink-0">
+                    <LocationIcon className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                    {t('sections.location', 'Campus Address & Coordinates')}
+                  </span>
+                </div>
+
+                <AddressPickerInput
+                  multiLanguageStreet={true}
+                  value={{
+                    division: formData.division,
+                    district: formData.district,
+                    upazila: formData.upazila_thana,
+                    post_code: formData.post_code,
+                    street_address: formData.street_address,
+                    street_address_i18n: formData.street_address_i18n,
+                    latitude: formData.latitude,
+                    longitude: formData.longitude,
+                    map_place_id: formData.map_place_id,
+                  }}
+                  onChange={(addr) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      division: addr.division || '',
+                      district: addr.district || '',
+                      upazila_thana: addr.upazila || addr.upazila_thana || '',
+                      post_code: addr.post_code || '',
+                      street_address: addr.street_address || '',
+                      street_address_i18n: addr.street_address_i18n || prev.street_address_i18n,
+                      address_i18n: addr.street_address_i18n || prev.address_i18n,
+                      latitude: addr.latitude ?? prev.latitude,
+                      longitude: addr.longitude ?? prev.longitude,
+                      map_place_id: addr.map_place_id ?? prev.map_place_id,
+                    }));
+                  }}
                   required
                 />
               </div>
-
-              <div>
-                <CustomInput
-                  label="Govt. Reg. No."
-                  value={formData.eiin_or_reg_no}
-                  onChange={(val) => setFormData({ ...formData, eiin_or_reg_no: val })}
-                  placeholder="e.g. 132456"
-                />
-              </div>
             </div>
+          )}
 
-            {/* Contact Phone & Email */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div>
+          {/* STEP 3: Root Admin (MultiLang Full Name) & Initial Curriculum Preset */}
+          {step === 3 && (
+            <div className="space-y-6 animate-fade-in">
+              <div className="p-4 rounded-2xl theme-bg-app border-0 text-xs theme-text-primary flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[var(--accent-main)]/15 flex items-center justify-center theme-accent shrink-0 border-0">
+                  <UsersIcon className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <p className="font-bold text-xs theme-text-primary">
+                    {t('sections.adminBannerTitle', 'Root Institutional Admin Credentials')}
+                  </p>
+                  <p className="text-[11px] theme-text-secondary mt-0.5 leading-relaxed">
+                    {t(
+                      'sections.adminBannerDesc',
+                      'This administrator receives full institutional authority to configure departments, academic years, staff rosters, and permissions.'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {/* MultiLang Admin Name */}
+              <CustomInput
+                multiLanguage={true}
+                label={t('fields.adminName', 'Admin Full Name')}
+                required
+                value={formData.admin_name_i18n}
+                onChange={handleLocalizedAdminNameChange}
+                placeholder={t('fields.adminNamePlaceholder', 'e.g. Maulana Shamsul Haque')}
+                error={errors.admin_name}
+              />
+
+              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
                 <CustomInput
                   type="phone"
-                  label="Official Phone"
-                  required
-                  value={formData.phone}
-                  onChange={(val) => {
-                    setFormData({ ...formData, phone: val });
-                    if (errors.phone) setErrors((prev) => ({ ...prev, phone: null }));
-                  }}
-                  placeholder="e.g. 01712345678"
-                  error={errors.phone}
-                />
-              </div>
-
-              <div>
-                <CustomInput
-                  type="email"
-                  required
-                  label="Official Email"
-                  value={formData.email}
-                  onChange={(val) => setFormData({ ...formData, email: val })}
-                  placeholder="e.g. info@gmail.com"
-                  error={errors.email}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: Branding & Structured Address */}
-        {step === 2 && (
-          <div className="space-y-4 animate-fade-in max-w-2xl mx-auto">
-            {/* Slug Identifier */}
-            <div>
-              <CustomInput
-                label="Unique Tenant Slug"
-                required
-                prefix="app/"
-                value={formData.slug}
-                onChange={(val) => {
-                  setFormData({ ...formData, slug: val.toLowerCase().replace(/[^a-z0-9-]/g, '') });
-                  if (errors.slug) setErrors((prev) => ({ ...prev, slug: null }));
-                }}
-                placeholder="e.g. darul-ulum"
-                error={errors.slug}
-              />
-            </div>
-
-            {/* Academy Logo Document Picker */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider">
-                Academy Logo
-              </label>
-              <DocumentFilePicker
-                label="Click to Upload Academy Logo"
-                subLabel="SVG, PNG, JPG, WebP (Max 5MB)"
-                accept="image/*,.svg"
-                fileUrl={formData.logo_data}
-                fileName={formData.logo_name || (formData.logo_data ? "Academy Logo" : "")}
-                fileSize={formData.logo_size}
-                onChange={(fileData) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    logo_data: fileData.url,
-                    logo_name: fileData.name,
-                    logo_size: fileData.size,
-                  }))
-                }
-                onRemove={() =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    logo_data: '',
-                    logo_name: '',
-                    logo_size: '',
-                  }))
-                }
-              />
-            </div>
-
-            {/* Campus Address & Google Maps Location Picker */}
-            <div className="pt-3 border-t theme-border">
-              <AddressPickerInput
-                value={{
-                  division: formData.division,
-                  district: formData.district,
-                  upazila: formData.upazila_thana,
-                  post_code: formData.post_code,
-                  street_address: formData.street_address,
-                  coordinates: formData.latitude && formData.longitude ? `${formData.latitude}, ${formData.longitude}` : '',
-                }}
-                onChange={(addr) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    division: addr.division,
-                    district: addr.district,
-                    upazila_thana: addr.upazila || addr.upazila_thana || '',
-                    post_code: addr.post_code || '',
-                    street_address: addr.street_address || '',
-                  }));
-                }}
-                title="Campus Location"
-                required
-              />
-            </div>
-          </div>
-        )}
-
-        {/* STEP 3: Admin & Presets */}
-        {step === 3 && (
-          <div className="space-y-4 animate-fade-in max-w-2xl mx-auto">
-            <div className="p-3.5 rounded-2xl theme-bg-sub border theme-border text-xs theme-text-primary flex items-start gap-3 shadow-2xs">
-              <div className="w-9 h-9 rounded-xl theme-bg-accent-soft border theme-border flex items-center justify-center theme-accent shrink-0 mt-0.5">
-                <UsersIcon className="w-4.5 h-4.5" />
-              </div>
-              <div>
-                <p className="font-bold text-xs theme-text-primary">Root Institutional Admin Credentials</p>
-                <p className="text-[11px] theme-text-secondary mt-0.5 leading-relaxed">
-                  This user account will have root permissions to manage academic departments, staff rosters and permissions for this tenant.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div>
-                <CustomInput
-                  label="Admin Full Name"
-                  required
-                  value={formData.admin_name}
-                  onChange={(val) => {
-                    setFormData({ ...formData, admin_name: val });
-                    if (errors.admin_name) setErrors((prev) => ({ ...prev, admin_name: null }));
-                  }}
-                  placeholder="e.g. Maulana Shamsul Haque"
-                  error={errors.admin_name}
-                />
-              </div>
-
-              <div>
-                <CustomInput
-                  type="phone"
-                  label="Admin Phone"
+                  label={t('fields.adminPhone', 'Admin Phone')}
                   required
                   value={formData.admin_phone}
                   onChange={(val) => {
                     setFormData({ ...formData, admin_phone: val });
                     if (errors.admin_phone) setErrors((prev) => ({ ...prev, admin_phone: null }));
                   }}
-                  placeholder="e.g. 01812345678"
+                  placeholder={t('fields.adminPhonePlaceholder', 'e.g. 01812345678')}
                   error={errors.admin_phone}
                 />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div>
                 <CustomInput
                   type="email"
-                  label="Admin Email"
-                  required
+                  label={t('fields.adminEmail', 'Admin Email')}
                   value={formData.admin_email}
                   onChange={(val) => {
                     setFormData({ ...formData, admin_email: val });
                     if (errors.admin_email) setErrors((prev) => ({ ...prev, admin_email: null }));
                   }}
-                  placeholder="admin@academy.edu"
+                  placeholder={t('fields.adminEmailPlaceholder', 'admin@academy.edu')}
                   error={errors.admin_email}
                 />
               </div>
 
-              <div>
-                <CustomInput
-                  type="password"
-                  label="Admin Login Password"
-                  required
-                  value={formData.admin_password}
-                  onChange={(val) => {
-                    setFormData({ ...formData, admin_password: val });
-                    if (errors.admin_password) setErrors((prev) => ({ ...prev, admin_password: null }));
-                  }}
-                  placeholder="••••••••"
-                  error={errors.admin_password}
-                />
-              </div>
+              <CustomInput
+                type="password"
+                label={t('fields.adminPassword', 'Admin Login Password')}
+                required
+                value={formData.admin_password}
+                onChange={(val) => {
+                  setFormData({ ...formData, admin_password: val });
+                  if (errors.admin_password) setErrors((prev) => ({ ...prev, admin_password: null }));
+                }}
+                placeholder="••••••••"
+                error={errors.admin_password}
+              />
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
-      {/* Footer Navigation Bar */}
-      <div className="flex items-center justify-between gap-2.5 pt-4 border-t theme-border select-none">
-        <button
-          type="button"
-          onClick={step === 1 ? onCancel : handleBack}
-          disabled={isSubmitting}
-          className="px-4 py-2.5 rounded-xl border theme-border hover:theme-bg-sub text-xs font-semibold theme-text-secondary hover:theme-text-primary transition-all cursor-pointer disabled:opacity-50"
-        >
-          {step === 1 ? 'Cancel' : 'Back'}
-        </button>
-
-        {step < 3 ? (
-          <button
+        {/* Borderless Footer Navigation Bar */}
+        <div className="flex items-center justify-between gap-3 pt-3 max-w-2xl mx-auto w-full select-none border-0">
+          <CustomButton
             type="button"
-            onClick={handleNext}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl theme-bg-accent theme-accent-text hover:opacity-90 text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
-          >
-            <span>Continue</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleSubmit}
+            variant="sub"
+            size="sm"
+            onClick={step === 1 ? onCancel : handleBack}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl theme-bg-accent theme-accent-text hover:opacity-90 text-xs font-bold transition-all cursor-pointer shadow-sm disabled:opacity-50 active:scale-95"
           >
-            {isSubmitting ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                <span>Creating Academy...</span>
-              </>
-            ) : (
-              <>
-                <CheckCircleIcon className="w-4 h-4" />
-                <span>Complete Academy Onboarding</span>
-              </>
-            )}
-          </button>
-        )}
+            {step === 1 ? t('actions.cancel', 'Cancel') : t('actions.back', 'Back')}
+          </CustomButton>
+
+          {step < 3 ? (
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleNext}
+            >
+              {t('actions.continue', 'Continue')}
+            </CustomButton>
+          ) : (
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={CheckCircleIcon}
+              loading={isSubmitting}
+              loadingText={t('actions.submitting', 'Creating Academy...')}
+              onClick={handleSubmit}
+            >
+              {t('actions.complete', 'Complete Academy Onboarding')}
+            </CustomButton>
+          )}
+        </div>
       </div>
     </DrawerContainer>
   );

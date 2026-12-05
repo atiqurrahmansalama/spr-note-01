@@ -8,12 +8,6 @@ class UserViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAdminOrSelf, HasSectionAccess]
     required_section_key = 'app_user_management'
 
-    def get_permissions(self):
-        if getattr(self, 'action', None) == 'create':
-            self.required_section_key = ('app_user_management', 'app_onboarding', 'onboarding_tab_add_user')
-        else:
-            self.required_section_key = 'app_user_management'
-        return super().get_permissions()
     serializer_class = UserAdminSerializer
     queryset = User.objects.all().select_related('role').order_by('-date_joined')
 

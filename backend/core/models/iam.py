@@ -111,6 +111,7 @@ class User(AbstractUser):
     )
     is_active = models.BooleanField(default=True)
     is_deactivated = models.BooleanField(default=False)
+    is_demo_readonly = models.BooleanField(default=False, db_index=True)
     deactivated_at = models.DateTimeField(null=True, blank=True)
 
     # Legacy fields & hierarchy
@@ -511,6 +512,14 @@ class RoleInviteToken(models.Model):
     used_count = models.PositiveIntegerField(default=0)
     expires_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    is_demo_guest = models.BooleanField(default=False)
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='invite_tokens',
+    )
     created_by = models.ForeignKey('core.User', on_delete=models.CASCADE, related_name='created_invites')
     created_at = models.DateTimeField(auto_now_add=True)
 

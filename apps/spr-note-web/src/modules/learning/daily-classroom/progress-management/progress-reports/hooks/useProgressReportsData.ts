@@ -9,7 +9,7 @@ import {
   persistUnsyncedLocalReports,
 } from "@/utils/sync";
 import { formatDate } from "@/utils/reportGenerator";
-import { getClassroomEffectiveTimezone } from "@/constants/calendarConstants";
+import { getClassroomEffectiveTimezone, getSystemTimezone } from "@/constants/calendarConstants";
 import { dailyProgressRepository, offlineDB } from "@/offline";
 import { auth as authStore } from "@/utils/localStore";
 import { ReportItem, SyncErrorItem } from "../types";
@@ -82,7 +82,7 @@ export function useProgressReportsData({
   // Normalize a single raw report object into strict typed contract
   const normalizeReport = useCallback(
     (rep: any): ReportItem => {
-      const classroomTz = getClassroomEffectiveTimezone();
+      const classroomTz = getClassroomEffectiveTimezone() || getSystemTimezone() || "UTC";
 
       // 1. Report Date (Recitation Date)
       const rawReportDate = rep.report_date || rep.date || rep.selectedDate || "";
@@ -90,23 +90,31 @@ export function useProgressReportsData({
       let isoDateOnly = "";
 
       if (rawReportDate) {
+        const trimmedRaw = typeof rawReportDate === "string" ? rawReportDate.trim() : "";
+        const isPureDateStr = Boolean(trimmedRaw && /^\d{4}-\d{2}-\d{2}$/.test(trimmedRaw));
+
         if (typeof rawReportDate === "string") {
           const cleanStr = rawReportDate.replace(" ", "T");
           isoDateOnly = cleanStr.split("T")[0];
         }
         try {
-          const dateToParse =
-            typeof rawReportDate === "string" && rawReportDate.includes(" ")
-              ? rawReportDate.replace(" ", "T")
-              : rawReportDate;
-          const d = new Date(dateToParse);
-          if (!isNaN(d.getTime())) {
-            formattedReportDate = formatDate(d, undefined, classroomTz);
-            if (!isoDateOnly) {
-              isoDateOnly = d.toISOString().split("T")[0];
-            }
+          if (isPureDateStr) {
+            // Preserve pure calendar dates without UTC-midnight backward shifts
+            formattedReportDate = formatDate(trimmedRaw, undefined, classroomTz);
           } else {
-            formattedReportDate = formatDate(rawReportDate, undefined, classroomTz);
+            const dateToParse =
+              typeof rawReportDate === "string" && rawReportDate.includes(" ")
+                ? rawReportDate.replace(" ", "T")
+                : rawReportDate;
+            const d = new Date(dateToParse);
+            if (!isNaN(d.getTime())) {
+              formattedReportDate = formatDate(d, undefined, classroomTz);
+              if (!isoDateOnly) {
+                isoDateOnly = d.toISOString().split("T")[0];
+              }
+            } else {
+              formattedReportDate = formatDate(rawReportDate, undefined, classroomTz);
+            }
           }
         } catch {
           formattedReportDate = String(rawReportDate);
@@ -117,8 +125,9 @@ export function useProgressReportsData({
       const rawGenerateDate =
         rep.created_at ||
         rep.client_created_at ||
-        rep.generate_date ||
+        rep.updated_at ||
         rep.client_updated_at ||
+        rep.generate_date ||
         rep.date_time ||
         rawReportDate;
       let formattedGenerateDate = "—";
@@ -141,12 +150,21 @@ export function useProgressReportsData({
               !/^\d{4}-\d{2}-\d{2}$/.test(rawGenerateDate.trim());
 
             if (hasTimeComponent) {
-              formattedGenerateTime = gd.toLocaleTimeString("en-US", {
-                timeZone: classroomTz,
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: true,
-              });
+              try {
+                formattedGenerateTime = gd.toLocaleTimeString("en-US", {
+                  timeZone: classroomTz,
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                });
+              } catch {
+                formattedGenerateTime = gd.toLocaleTimeString("en-US", {
+                  timeZone: getSystemTimezone() || "UTC",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                });
+              }
             }
           } else {
             formattedGenerateDate = String(rawGenerateDate).split(" ")[0];
@@ -888,7 +906,9 @@ export function useProgressReportsData({
               })
             );
 
-          const finalMerged = deduplicateReports([...merged, ...localOnly]).sort((a: any, b: any) => {
+          const finalMerged = deduplicateReports([...merged, ...localOnly])
+            .map(normalizeReport)
+            .sort((a: any, b: any) => {
             const tA = new Date(a.date || a.client_updated_at || a.created_at || 0).getTime();
             const tB = new Date(b.date || b.client_updated_at || b.created_at || 0).getTime();
             if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tB - tA;
@@ -995,17 +1015,30 @@ export function useProgressReportsData({
     const handleOfflinePurged = () => {
       setReportsList([]);
     };
+    const handleTimezoneOrFormatChanged = () => {
+      setReportsList((prev) => prev.map(normalizeReport));
+    };
     window.addEventListener("spr_report_saved", handleReportSaved);
     window.addEventListener("spr_report_deleted", handleReportDeleted);
     window.addEventListener("spr_tenant_changed", handleTenantChanged);
     window.addEventListener("spr_offline_purged", handleOfflinePurged);
+    window.addEventListener("spr_classroom_settings_updated", handleTimezoneOrFormatChanged);
+    window.addEventListener("spr_calendar_settings_updated", handleTimezoneOrFormatChanged);
+    window.addEventListener("spr_date_time_updated", handleTimezoneOrFormatChanged);
+    window.addEventListener("spr_copy_settings_updated", handleTimezoneOrFormatChanged);
+    window.addEventListener("spr_classroom_date_format_changed", handleTimezoneOrFormatChanged);
     return () => {
       window.removeEventListener("spr_report_saved", handleReportSaved);
       window.removeEventListener("spr_report_deleted", handleReportDeleted);
       window.removeEventListener("spr_tenant_changed", handleTenantChanged);
       window.removeEventListener("spr_offline_purged", handleOfflinePurged);
+      window.removeEventListener("spr_classroom_settings_updated", handleTimezoneOrFormatChanged);
+      window.removeEventListener("spr_calendar_settings_updated", handleTimezoneOrFormatChanged);
+      window.removeEventListener("spr_date_time_updated", handleTimezoneOrFormatChanged);
+      window.removeEventListener("spr_copy_settings_updated", handleTimezoneOrFormatChanged);
+      window.removeEventListener("spr_classroom_date_format_changed", handleTimezoneOrFormatChanged);
     };
-  }, [loadReports]);
+  }, [loadReports, normalizeReport]);
 
   useEffect(() => {
     loadReports(false);

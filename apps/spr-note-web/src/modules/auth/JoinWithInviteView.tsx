@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useToast } from "../../context/ToastContext";
+import { useAuth } from "../../context/AuthContext";
 import { fetchWithAuth } from "../../utils/authService";
 import { auth as authStore } from "../../utils/localStore";
 import { API_BASE_URL } from "../../config/api";
@@ -9,6 +10,7 @@ import { InviteDetails } from "./types";
 
 export default function JoinWithInviteView(): React.JSX.Element {
   const { showToast } = useToast();
+  const { saveTokens } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [token, setToken] = useState<string>("");
@@ -99,6 +101,31 @@ export default function JoinWithInviteView(): React.JSX.Element {
     }
   };
 
+  const handleClaimGuestDemo = async (): Promise<void> => {
+    setClaiming(true);
+    try {
+      const targetUrl = API_BASE_URL ? `${API_BASE_URL}/api/v1/invites/demo-claim/` : "/api/v1/invites/demo-claim/";
+      const res = await fetch(targetUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.access) {
+        saveTokens(data);
+        sessionStorage.removeItem("pending_invite_token");
+        showToast(data.message || "Entered Read-Only Demo Sandbox", "info");
+        navigate("/dashboard", { replace: true });
+      } else {
+        showToast(data.error || "Failed to enter demo sandbox.", "error");
+      }
+    } catch {
+      showToast("Network error.", "error");
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   const handleGoToLogin = (): void => {
     navigate("/login");
   };
@@ -142,14 +169,35 @@ export default function JoinWithInviteView(): React.JSX.Element {
             </div>
 
             <div className="p-6 bg-zinc-950 border border-zinc-800 rounded-2xl space-y-3">
-              <div className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Target Assignment</div>
+              <div className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                {inviteDetails?.is_demo_guest ? "Read-Only Demo Preview" : "Target Assignment"}
+              </div>
               <div className="text-lg font-bold text-sky-400 uppercase tracking-wide">
                 {inviteDetails?.target_role_name}
               </div>
+              {inviteDetails?.institution_name && (
+                <div className="text-xs font-medium text-zinc-300">{inviteDetails.institution_name}</div>
+              )}
               <div className="text-xs text-zinc-500">{inviteDetails?.title}</div>
             </div>
 
-            {isLoggedIn ? (
+            {inviteDetails?.is_demo_guest ? (
+              <div className="space-y-3">
+                <p className="text-xs text-zinc-400">
+                  No account sign-up required. Preview the platform inside an isolated read-only demo academy.
+                </p>
+                <button
+                  onClick={handleClaimGuestDemo}
+                  disabled={claiming}
+                  className="w-full py-3 rounded-xl font-bold text-sm bg-sky-600 hover:bg-sky-500 text-white transition-all cursor-pointer shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {claiming && <SpinnerIcon className="w-4 h-4 text-white" />}
+                  <span>
+                    {claiming ? "Launching Demo Sandbox..." : `Enter Demo as ${inviteDetails?.target_role_name}`}
+                  </span>
+                </button>
+              </div>
+            ) : isLoggedIn ? (
               <div className="space-y-3">
                 <button
                   onClick={handleClaimDirectly}

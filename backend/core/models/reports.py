@@ -80,9 +80,9 @@ class StudentDailyReport(models.Model):
     )
 
     created_at = models.DateTimeField(
-        auto_now_add=True,
+        default=timezone.now,
         verbose_name="Generate Date",
-        help_text="Server timestamp when report was first generated"
+        help_text="Timestamp when report was first generated (server or offline client)"
     )
     updated_at = models.DateTimeField(auto_now=True)
 

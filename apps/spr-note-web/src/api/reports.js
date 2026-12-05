@@ -42,7 +42,7 @@ export const transformFormToApiPayload = (reportData) => {
     studentName = reportData.student_details.name_en || reportData.student_details.name || reportData.student_details.label || studentName;
   }
   const groupName = reportData?.groupName || reportData?.subject_course || "";
-  const selectedSession = reportData?.selectedSession || reportData?.session_name || reportData?.session || "Subah";
+  const selectedSession = reportData?.selectedSession || reportData?.session_name || reportData?.session || "";
   const selectedDate = reportData?.selectedDate || reportData?.report_date || reportData?.date;
   const juzPageData = reportData?.juzPageData || reportData?.bookPageData || reportData?.juz_and_pages || [];
   const mistakeData = reportData?.mistakeData || reportData?.bookMistakeData || reportData?.mistakes || [];
@@ -213,7 +213,7 @@ export const transformFormToApiPayload = (reportData) => {
 
   const payload = {
     student_name: studentName || "N/A",
-    session_name: selectedSession || "Subah",
+    session_name: selectedSession || "",
     total_page,
     score: typeof score === "number" ? score : 100,
     status: status || "Completed",
@@ -252,6 +252,12 @@ export const transformFormToApiPayload = (reportData) => {
 
   if (reportData.report_unique_id) {
     payload.report_unique_id = reportData.report_unique_id;
+  }
+
+  // Preserve original offline/client creation UTC timestamp across delayed cloud sync
+  const resolvedClientCreatedAt = reportData?.client_created_at || reportData?.created_at;
+  if (resolvedClientCreatedAt) {
+    payload.client_created_at = resolvedClientCreatedAt;
   }
 
   // Explicitly forward edit flags if this is an authentic edit submission

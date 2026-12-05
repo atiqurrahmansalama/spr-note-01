@@ -310,50 +310,98 @@ export const auth = {
   },
 };
 
+export const resolveAccountKey = (u: any): string => {
+  if (!u || typeof u !== "object") return "";
+  const raw = u.id ?? u.phone_number ?? u.email ?? u.username ?? "";
+  return String(raw).trim();
+};
+
 export const multiAccount = {
   getAccounts: (): any[] => readJSON(KEYS.SAVED_ACCOUNTS, []),
 
   saveAccount: (accountData: any): any[] => {
     const list = multiAccount.getAccounts();
-    const id = accountData.user?.phone_number || accountData.user?.username || accountData.user?.id;
-    if (!id) return list;
+    const u = accountData?.user;
+    const key = resolveAccountKey(u);
+    if (!key) return list;
+    // Do not persist temporary read-only demo sandbox visitors
+    if (u?.is_demo_readonly) return list;
 
-    const filtered = list.filter((a) => {
-      const existingId = a.user?.phone_number || a.user?.username || a.user?.id;
-      return existingId !== id;
-    });
+    const existing = list.find((a) => resolveAccountKey(a.user) === key);
+    const mergedEntry = {
+      ...(existing || {}),
+      ...accountData,
+      user: { ...(existing?.user || {}), ...(u || {}) },
+      lastLoginAt: accountData.lastLoginAt || new Date().toISOString(),
+      isSignedOut:
+        accountData.isSignedOut !== undefined ? Boolean(accountData.isSignedOut) : false,
+    };
 
-    const updated = [accountData, ...filtered];
+    const filtered = list.filter((a) => resolveAccountKey(a.user) !== key);
+    const updated = [mergedEntry, ...filtered];
     writeJSON(KEYS.SAVED_ACCOUNTS, updated);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("spr_saved_accounts_updated"));
+    }
+    return updated;
+  },
+
+  markSignedOut: (userOrIdentifier: any): any[] => {
+    const key =
+      typeof userOrIdentifier === "object"
+        ? resolveAccountKey(userOrIdentifier)
+        : String(userOrIdentifier || "").trim();
+    const list = multiAccount.getAccounts();
+    if (!key) return list;
+    const updated = list.map((a) => {
+      if (resolveAccountKey(a.user) === key) {
+        return { ...a, access: "", refresh: "", isSignedOut: true };
+      }
+      return a;
+    });
+    writeJSON(KEYS.SAVED_ACCOUNTS, updated);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("spr_saved_accounts_updated"));
+    }
     return updated;
   },
 
   removeAccount: (identifier: string): any[] => {
+    const target = String(identifier || "").trim();
     const list = multiAccount.getAccounts();
     const updated = list.filter((a) => {
-      const id = a.user?.phone_number || a.user?.username || a.user?.id;
-      return id !== identifier;
+      const k = resolveAccountKey(a.user);
+      const p = String(a.user?.phone_number || "").trim();
+      const e = String(a.user?.email || "").trim();
+      return k !== target && p !== target && e !== target;
     });
     writeJSON(KEYS.SAVED_ACCOUNTS, updated);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("spr_saved_accounts_updated"));
+    }
     return updated;
   },
 
   switchAccount: (identifier: string): boolean => {
     const list = multiAccount.getAccounts();
+    const targetKey = String(identifier || "").trim();
     const target = list.find((a) => {
-      const id = a.user?.phone_number || a.user?.username || a.user?.id;
-      return id === identifier;
+      const k = resolveAccountKey(a.user);
+      const p = String(a.user?.phone_number || "").trim();
+      const e = String(a.user?.email || "").trim();
+      return k === targetKey || p === targetKey || e === targetKey;
     });
 
-    if (target && target.access && target.user) {
+    if (target && target.access && target.user && !target.isSignedOut) {
       const currentUser = auth.getUser();
       const currentToken = auth.getAccessToken();
       const currentRefresh = auth.getRefreshToken();
-      if (currentUser && currentToken) {
+      if (currentUser && currentToken && !currentUser.is_demo_readonly) {
         multiAccount.saveAccount({
           user: currentUser,
           access: currentToken,
           refresh: currentRefresh,
+          isSignedOut: false,
         });
       }
 

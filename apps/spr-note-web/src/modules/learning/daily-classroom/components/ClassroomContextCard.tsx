@@ -55,9 +55,11 @@ export interface ClassroomContextCardProps {
 function formatReadableDate(dateString?: string): string {
   if (!dateString) return '';
   try {
-    const d = new Date(dateString.includes('T') ? dateString : `${dateString}T00:00:00`);
+    const isDateOnly = !dateString.includes('T');
+    const d = new Date(isDateOnly ? `${dateString}T12:00:00Z` : dateString);
     if (isNaN(d.getTime())) return dateString;
     return d.toLocaleDateString('en-US', {
+      timeZone: isDateOnly ? 'UTC' : undefined,
       weekday: 'short',
       year: 'numeric',
       month: 'short',

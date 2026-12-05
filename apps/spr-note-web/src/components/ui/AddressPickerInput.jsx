@@ -316,7 +316,9 @@ export default function AddressPickerInput({
               label={streetAddressLabel}
               required={required}
               multiLanguage={multiLanguageStreet}
-              rows={2}
+              autoResize={true}
+              rows={1}
+              maxRows={4}
               placeholder={streetAddressPlaceholder}
               value={multiLanguageStreet ? streetAddressI18n : streetAddress}
               onChange={(val) => updateField('street_address', val)}

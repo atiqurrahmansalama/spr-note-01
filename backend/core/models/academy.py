@@ -312,12 +312,26 @@ class StudentGroup(models.Model):
 
 
 class Session(models.Model):
+    """
+    Tenant-isolated study/report session taxonomy (e.g., Quran or Book study slot).
+    Scoped strictly per AcademicInstitution so tenants never collide or leak presets.
+    """
     CATEGORY_CHOICES = (
         ('QURAN', 'Quran'),
         ('BOOK', 'Book'),
     )
-    name = models.CharField(max_length=100, unique=True)
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='study_sessions',
+    )
+    name = models.CharField(max_length=100)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='QURAN', blank=True)
+    description = models.TextField(blank=True, default='')
+    order_rank = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(
         'User',
         on_delete=models.CASCADE,
@@ -326,6 +340,16 @@ class Session(models.Model):
         related_name='created_sessions'
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order_rank', 'name', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['institution', 'name'],
+                condition=Q(institution__isnull=False),
+                name='unique_institution_session_name',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.category})"

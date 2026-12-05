@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../context/ToastContext';
-import { multiAccount, auth as authStore } from '../../../utils/localStore';
+import { multiAccount, auth as authStore, resolveAccountKey } from '../../../utils/localStore';
 import { extractRoleName } from '../../../utils/roleUtils';
 import { fetchWithAuth } from '../../../utils/authService';
 import {
@@ -36,12 +36,9 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
 
     let saved = multiAccount.getAccounts() || [];
 
-    if (current) {
-      const activeId = current.phone_number || current.email || current.id;
-      const exists = saved.some((a: any) => {
-        const id = a.user?.phone_number || a.user?.email || a.user?.id;
-        return id === activeId;
-      });
+    if (current && !current.is_demo_readonly) {
+      const activeId = resolveAccountKey(current);
+      const exists = saved.some((a: any) => resolveAccountKey(a.user) === activeId);
 
       if (!exists) {
         const currentToken = authStore.getAccessToken();
@@ -50,6 +47,7 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
           user: current,
           access: currentToken,
           refresh: currentRefresh,
+          isSignedOut: false,
         });
       }
     }
@@ -59,14 +57,34 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
 
   useEffect(() => {
     loadAccounts();
+    window.addEventListener('spr_saved_accounts_updated', loadAccounts);
+    window.addEventListener('spr_auth_updated', loadAccounts);
+    return () => {
+      window.removeEventListener('spr_saved_accounts_updated', loadAccounts);
+      window.removeEventListener('spr_auth_updated', loadAccounts);
+    };
   }, [loadAccounts]);
 
   const handleSwitch = (account: any) => {
-    const targetId = account.user?.phone_number || account.user?.email || account.user?.id;
-    const activeId = activeUser?.phone_number || activeUser?.email || activeUser?.id;
+    const targetId = resolveAccountKey(account.user);
+    const activeId = resolveAccountKey(activeUser);
 
-    if (targetId === activeId) {
+    if (targetId && targetId === activeId) {
       onClose();
+      return;
+    }
+
+    if (account.isSignedOut || !account.access) {
+      const loginHint = account.user?.phone_number || account.user?.email || '';
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+      showToast(
+        t('accountSessionEndedPrompt', 'Previous session signed out. Sign in to resume this account.'),
+        'info'
+      );
+      onClose();
+      navigate(
+        `/login?action=add_account&username=${encodeURIComponent(loginHint)}&returnTo=${encodeURIComponent(currentPath)}`
+      );
       return;
     }
 
@@ -90,7 +108,7 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
 
   const handleConfirmRemove = () => {
     if (!accountToRemove) return;
-    const targetId = accountToRemove.user?.phone_number || accountToRemove.user?.email || accountToRemove.user?.id;
+    const targetId = resolveAccountKey(accountToRemove.user);
     const updated = multiAccount.removeAccount(targetId);
     setAccounts(updated);
     setAccountToRemove(null);
@@ -199,18 +217,20 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
           icon={UserCheckIcon}
           className="pt-0 first:pt-0"
         >
-          {/* Saved Accounts List */}
-          <div className="border theme-border rounded-xl overflow-hidden theme-bg-surface">
+          {/* Borderless Device Accounts List */}
+          <div className="space-y-2.5">
             {accounts.map((acc, idx) => {
               const accUser = acc.user || {};
-              const activeId = activeUser?.phone_number || activeUser?.email || activeUser?.id;
-              const targetId = accUser.phone_number || accUser.email || accUser.id;
-              const isCurrent = activeId === targetId;
+              const activeId = resolveAccountKey(activeUser);
+              const targetId = resolveAccountKey(accUser);
+              const isCurrent = Boolean(activeId && targetId && activeId === targetId);
+              const isSignedOut = Boolean(acc.isSignedOut || !acc.access);
 
               const name =
                 accUser.name ||
                 (accUser.first_name ? `${accUser.first_name} ${accUser.last_name || ''}`.trim() : null) ||
                 accUser.phone_number ||
+                accUser.email ||
                 accUser.username ||
                 'User Account';
 
@@ -218,14 +238,16 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
 
               return (
                 <div
-                  key={idx}
+                  key={targetId || idx}
                   onClick={() => handleSwitch(acc)}
-                  className={`p-3.5 sm:p-4 flex items-start justify-between gap-3 cursor-pointer transition-colors border-b theme-border last:border-b-0 ${
-                    isCurrent ? 'theme-bg-sub/60 font-semibold' : 'hover:theme-bg-sub/40'
+                  className={`p-3.5 rounded-2xl flex items-center justify-between gap-3 cursor-pointer transition-all border-0 ${
+                    isCurrent
+                      ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25'
+                      : 'theme-bg-app hover:theme-bg-elevated/40'
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <div className="w-10 h-10 rounded-full border theme-border theme-bg-sub flex items-center justify-center shrink-0 overflow-hidden mt-0.5">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-full theme-bg-surface flex items-center justify-center shrink-0 overflow-hidden border-0 shadow-2xs">
                       {accUser.avatar_url ? (
                         <img src={accUser.avatar_url} alt={name} className="w-full h-full object-cover" />
                       ) : (
@@ -236,23 +258,32 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <span className="text-sm font-semibold theme-text-primary block leading-snug break-words">{name}</span>
-                      <p className="text-xs theme-text-secondary mt-0.5 leading-relaxed break-words">
-                        {accUser.email || accUser.phone_number || rawRole}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold theme-text-primary leading-snug truncate">
+                          {name}
+                        </span>
+                        {isSignedOut && !isCurrent && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full theme-bg-surface theme-text-muted shrink-0">
+                            {t('accountSignedOutBadge', 'Signed out')}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs theme-text-secondary mt-0.5 truncate">
+                        {[accUser.phone_number || accUser.email, rawRole].filter(Boolean).join(' • ')}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start pt-1 shrink-0">
+                  <div className="flex items-center shrink-0">
                     {isCurrent ? (
-                      <div className="w-4.5 h-4.5 rounded-full theme-bg-accent flex items-center justify-center theme-accent-text shrink-0">
-                        <CheckIcon className="w-2.5 h-2.5" />
+                      <div className="w-5 h-5 rounded-full theme-bg-accent flex items-center justify-center theme-accent-text shrink-0 shadow-xs">
+                        <CheckIcon className="w-3 h-3" />
                       </div>
                     ) : (
                       <button
                         type="button"
                         onClick={(e) => handleRequestRemove(e, acc)}
-                        className="p-1.5 rounded-lg theme-text-secondary hover:theme-danger hover:theme-bg-danger-soft transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg theme-text-secondary hover:theme-danger hover:theme-bg-danger-soft transition-colors cursor-pointer border-0"
                         title={t('removeSavedAccount', 'Remove Account')}
                       >
                         <TrashIcon className="w-4 h-4" />
@@ -268,9 +299,9 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
           <button
             type="button"
             onClick={handleAddAccount}
-            className="w-full p-3.5 rounded-xl border border-dashed theme-border hover:border-primary/50 theme-bg-sub/30 hover:theme-bg-sub/60 transition-all flex items-center justify-center gap-2.5 text-xs font-semibold theme-text-primary hover:theme-accent cursor-pointer group active:scale-[0.99] select-none"
+            className="w-full p-3.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 transition-all flex items-center justify-center gap-2.5 text-xs font-semibold theme-text-primary hover:theme-accent cursor-pointer group active:scale-[0.99] select-none border-0 mt-2.5"
           >
-            <div className="w-7 h-7 rounded-lg theme-bg-accent-soft theme-accent flex items-center justify-center transition-transform group-hover:scale-110">
+            <div className="w-7 h-7 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center transition-transform group-hover:scale-110">
               <PlusIcon className="w-4 h-4" />
             </div>
             <span>{t('addAnotherAccount', 'Add Another Account')}</span>

@@ -652,7 +652,7 @@ export default function CalendarSettings({
             </p>
             <div className="pt-1">
               <Link
-                to="/admin-tools?tab=classroom-config"
+                to="/admin-tools/classroom-date-timezone"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold theme-accent hover:underline cursor-pointer"
               >
                 <span>Configure Daily Classroom Timezone</span>

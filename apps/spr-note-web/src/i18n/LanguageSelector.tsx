@@ -54,6 +54,10 @@ export default function LanguageSelector({
     ];
   }, [supportedLanguages, language, switchLanguage, navigate, t]);
 
+  if (supportedLanguages.length <= 1) {
+    return null;
+  }
+
   return (
     <div className={`inline-block ${className}`}>
       <ActionMenu

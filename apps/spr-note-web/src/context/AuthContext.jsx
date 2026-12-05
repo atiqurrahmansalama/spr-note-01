@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import apiClient from '../api/axios';
-import { auth as authStore } from '../utils/localStore';
+import { auth as authStore, multiAccount } from '../utils/localStore';
 
 const AuthContext = createContext(null);
 
@@ -135,11 +135,26 @@ export function AuthProvider({ children }) {
       const token = authStore.getAccessToken();
       if (token) {
         setAccessToken(token);
+        const cachedUser = authStore.getUserProfile();
+        if (cachedUser) {
+          multiAccount.saveAccount({
+            user: cachedUser,
+            access: token,
+            refresh: authStore.getRefreshToken(),
+            isSignedOut: false,
+          });
+        }
         try {
           const res = await apiClient.get('/api/v1/user/profile/');
           if (res.data) {
             setUser(res.data);
             authStore.saveUserProfile(res.data);
+            multiAccount.saveAccount({
+              user: res.data,
+              access: token,
+              refresh: authStore.getRefreshToken(),
+              isSignedOut: false,
+            });
           }
         } catch {
           console.warn('[AuthProvider] Initial token verification failed.');
@@ -178,8 +193,20 @@ export function AuthProvider({ children }) {
       authStore.saveUser(userData);
       localStorage.setItem('user', JSON.stringify(userData));
       setUser(userData);
-      if (userData.institution_id && !localStorage.getItem('active_tenant_id')) {
+      if (userData.institution_id && (userData.is_demo_readonly || !localStorage.getItem('active_tenant_id'))) {
         localStorage.setItem('active_tenant_id', String(userData.institution_id));
+        localStorage.setItem('spr_active_tenant_id', String(userData.institution_id));
+      }
+      // Auto-record every real account logged in on this device for Switch Account
+      const activeAccess = access || authStore.getAccessToken();
+      const activeRefresh = refresh || authStore.getRefreshToken();
+      if (activeAccess) {
+        multiAccount.saveAccount({
+          user: userData,
+          access: activeAccess,
+          refresh: activeRefresh,
+          isSignedOut: false,
+        });
       }
     } else if (access) {
       setUser(user || true);
@@ -208,24 +235,19 @@ export function AuthProvider({ children }) {
 
       if (res.data && res.data.access) {
         const { access, refresh, user: userData } = res.data;
-        authStore.saveAccessToken(access);
-        authStore.saveRefreshToken(refresh);
-        setAccessToken(access);
-
         let finalUser = userData || {};
         try {
-          const profRes = await apiClient.get('/api/v1/user/profile/');
+          const profRes = await apiClient.get('/api/v1/user/profile/', {
+            headers: { Authorization: `Bearer ${access}` },
+          });
           if (profRes.data) {
             finalUser = { ...finalUser, ...profRes.data };
           }
         } catch {
-          // fallback
+          // fallback to login payload user
         }
 
-        setUser(finalUser);
-        authStore.saveUserProfile(finalUser);
-        // Signal FeatureControlContext to re-evaluate flags for this newly logged-in user
-        window.dispatchEvent(new CustomEvent('spr_auth_updated', { detail: { userId: finalUser?.id } }));
+        saveTokens({ access, refresh, user: finalUser });
         return { success: true, user: finalUser };
       }
       return { success: false, error: 'Login failed' };
@@ -361,6 +383,7 @@ export function AuthProvider({ children }) {
 
   // Logout
   const logout = async () => {
+    const currentUser = user || authStore.getUser();
     const refreshToken = authStore.getRefreshToken();
     if (refreshToken) {
       try {
@@ -368,6 +391,9 @@ export function AuthProvider({ children }) {
       } catch {
         // ignore logout errors
       }
+    }
+    if (currentUser) {
+      multiAccount.markSignedOut(currentUser);
     }
     authStore.clearTokens();
     try {

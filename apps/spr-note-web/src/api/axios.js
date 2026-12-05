@@ -76,7 +76,25 @@ apiClient.interceptors.response.use(
         if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
           window.location.href = '/login';
         }
-        return Promise.reject(error);
+        const errPayload = error.response?.data;
+    const isDemoReadonlyError =
+      error.response?.status === 403 &&
+      (errPayload?.code === 'DEMO_READ_ONLY' || errPayload?.details?.code === 'DEMO_READ_ONLY');
+
+    if (isDemoReadonlyError && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('spr_demo_readonly_blocked', {
+          detail: {
+            message:
+              errPayload?.detail ||
+              errPayload?.details?.detail ||
+              'Demo sandbox mode is read-only. Modifications are disabled.',
+          },
+        })
+      );
+    }
+
+    return Promise.reject(error);
       }
 
       try {
@@ -129,6 +147,24 @@ apiClient.interceptors.response.use(
         }
         return Promise.reject(refreshErr);
       }
+    }
+
+    const errPayload = error.response?.data;
+    const isDemoReadonlyError =
+      error.response?.status === 403 &&
+      (errPayload?.code === 'DEMO_READ_ONLY' || errPayload?.details?.code === 'DEMO_READ_ONLY');
+
+    if (isDemoReadonlyError && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('spr_demo_readonly_blocked', {
+          detail: {
+            message:
+              errPayload?.detail ||
+              errPayload?.details?.detail ||
+              'Demo sandbox mode is read-only. Modifications are disabled.',
+          },
+        })
+      );
     }
 
     return Promise.reject(error);

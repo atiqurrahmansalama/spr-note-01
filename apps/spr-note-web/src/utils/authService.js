@@ -1,4 +1,4 @@
-import { auth as authStore } from "./localStore";
+import { auth as authStore, multiAccount } from "./localStore";
 import { API_BASE_URL } from "../config/api";
 import { sendLoginLog, sendActivityLog } from "./activityTracker";
 
@@ -135,11 +135,15 @@ export const loginUser = async (usernameOrEmail, password) => {
 
 
 export const logoutUser = async () => {
+  const currentUser = authStore.getUser();
   try {
     sendActivityLog("INACTIVE");
     sendLoginLog("LOGOUT");
   } catch {
     // fallback
+  }
+  if (currentUser) {
+    multiAccount.markSignedOut(currentUser);
   }
   authStore.clear();
 
@@ -220,6 +224,30 @@ export const fetchWithAuth = async (url, options = {}) => {
           response = await makeRequest(null);
         }
       }
+    }
+  }
+
+  if (response.status === 403 && typeof window !== 'undefined') {
+    try {
+      const cloned = response.clone();
+      const errBody = await cloned.json().catch(() => null);
+      const isDemoBlocked =
+        errBody &&
+        (errBody.code === 'DEMO_READ_ONLY' || errBody.details?.code === 'DEMO_READ_ONLY');
+      if (isDemoBlocked) {
+        window.dispatchEvent(
+          new CustomEvent('spr_demo_readonly_blocked', {
+            detail: {
+              message:
+                errBody.detail ||
+                errBody.details?.detail ||
+                'Demo sandbox mode is read-only. Modifications are disabled.',
+            },
+          })
+        );
+      }
+    } catch {
+      // Ignore parse failures
     }
   }
 

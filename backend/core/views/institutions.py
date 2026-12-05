@@ -85,9 +85,13 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         qs = AcademicInstitution.objects.filter(is_deleted=True) if show_trash else AcademicInstitution.objects.filter(is_deleted=False)
 
         is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
+        is_demo = getattr(user, 'is_demo_readonly', False)
         tenant_id = get_scoped_tenant_id(self.request)
 
-        if not is_super:
+        if is_demo:
+            qs = qs.filter(id=user.institution_id) if user.institution_id else qs.none()
+        elif not is_super:
+            qs = qs.filter(is_demo_sandbox=False)
             is_strictly_scoped = self.request.query_params.get('scoped') == 'true'
             if is_strictly_scoped and tenant_id:
                 qs = qs.filter(id=tenant_id)

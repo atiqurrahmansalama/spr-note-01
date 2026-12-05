@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { getInstitutions } from '../api/institutions';
 import { useAuth } from './AuthContext';
+import { auth as authStore } from '../utils/localStore';
 import { isUserSuperAdmin, isUserAcademyAdmin } from '../utils/roleUtils';
 
 export function extractTenantSlugFromUrl() {
@@ -29,9 +30,15 @@ export function TenantProvider({ children }) {
     return [];
   });
   const [activeTenantId, setActiveTenantId] = useState(() => {
-    return localStorage.getItem('active_tenant_id') || '';
+    const saved =
+      localStorage.getItem('active_tenant_id') ||
+      localStorage.getItem('spr_active_tenant_id') ||
+      '';
+    if (saved && saved !== 'null' && saved !== 'undefined') return saved;
+    const fallbackInst = user?.institution_id || user?.staff_profile?.institution_id || user?.institution_details?.id;
+    return fallbackInst ? String(fallbackInst) : '';
   });
-  const [currentInstitution, setCurrentInstitution] = useState(null);
+  const [currentInstitution, setCurrentInstitution] = useState(() => user?.institution_details || null);
   const [isLoadingInstitutions, setIsLoadingInstitutions] = useState(false);
 
   const isMultiTenantAdmin = isUserSuperAdmin(user);
@@ -52,8 +59,13 @@ export function TenantProvider({ children }) {
     return availableInstitutions.length > 1 || Boolean(user?.is_multi_institution);
   }, [availableInstitutions, user?.is_multi_institution]);
 
-  // Fetch institutions list for multi-tenant admins, academy admins, and institutional personnel
+  // Fetch institutions list only when authenticated (avoids unauthenticated 401 calls on /login)
   const fetchInstitutionsList = useCallback(async () => {
+    const token = authStore.getAccessToken();
+    if (!user || !token) {
+      return;
+    }
+
     // Immediate optimistic hydration from user profile or staff profile
     if (user?.institution_details && !currentInstitution) {
       setCurrentInstitution(user.institution_details);

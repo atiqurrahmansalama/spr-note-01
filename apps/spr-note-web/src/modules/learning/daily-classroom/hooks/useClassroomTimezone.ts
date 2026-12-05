@@ -12,7 +12,7 @@ export interface ClassroomTimezoneContext {
 
 /**
  * Universal Unified Timezone Hook for the Daily Classroom Module.
- * Synchronized with the centralized settings at /admin-tools?tab=classroom-config.
+ * Synchronized with the centralized settings at /admin-tools/classroom-date-timezone.
  */
 export function useClassroomTimezone(): ClassroomTimezoneContext {
   const [isTimezoneEnabled, setIsTimezoneEnabled] = useState<boolean>(() => {
@@ -71,14 +71,15 @@ export function useClassroomTimezone(): ClassroomTimezoneContext {
     };
   }, []);
 
-  const effectiveTimezone = classroomTz && classroomTz !== 'APP_DEFAULT' ? classroomTz : appTz || 'UTC';
+  const effectiveTimezone =
+    isTimezoneEnabled && classroomTz && classroomTz !== 'APP_DEFAULT' ? classroomTz : appTz || 'UTC';
 
   return {
     isTimezoneEnabled,
     effectiveTimezone,
     classroomTz,
     appTz,
-    timezoneLink: '/admin-tools?tab=classroom-config',
+    timezoneLink: '/admin-tools/classroom-date-timezone',
   };
 }
 

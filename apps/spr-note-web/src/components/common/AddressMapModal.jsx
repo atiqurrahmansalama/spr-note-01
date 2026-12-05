@@ -12,8 +12,11 @@ import {
 import Modal from '../ui/Modal';
 import {
   loadGoogleMaps,
+  getGeoapifyApiKey,
   parseGooglePlaceComponents,
-  reverseGeocodeOSM,
+  reverseGeocodeWithFallback,
+  searchAddressesGeoapify,
+  searchAddressesOSM,
   formatCoordinates,
   cleanDivisionName,
 } from '../../services/googleMapsLoader';
@@ -83,6 +86,8 @@ export default function AddressMapModal({
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
+  const hasGeoapifyKey = Boolean(getGeoapifyApiKey());
+  const skipNextAutocompleteRef = useRef(false);
 
   // Active Pin Coordinates
   const [currentCoords, setCurrentCoords] = useState({
@@ -170,7 +175,7 @@ export default function AddressMapModal({
               return;
             }
           }
-          fallbackOSM(lat, lng);
+          fallbackReverseGeocode(lat, lng);
         });
         return;
       } catch (err) {
@@ -178,14 +183,14 @@ export default function AddressMapModal({
       }
     }
 
-    fallbackOSM(lat, lng);
+    fallbackReverseGeocode(lat, lng);
   }, []);
 
-  const fallbackOSM = async (lat, lng) => {
-    const osmParsed = await reverseGeocodeOSM(lat, lng);
+  const fallbackReverseGeocode = async (lat, lng) => {
+    const resolved = await reverseGeocodeWithFallback(lat, lng);
     setParsedData((prev) => ({
       ...prev,
-      ...osmParsed,
+      ...resolved,
       latitude: Number(lat.toFixed(6)),
       longitude: Number(lng.toFixed(6)),
     }));
@@ -374,35 +379,75 @@ export default function AddressMapModal({
     };
   }, [isOpen, handleCoordsChange]);
 
-  // OSM Nominatim Search
-  const handleOSMSearch = async (e) => {
+  // Debounced live address autocomplete via Geoapify when Leaflet engine is active
+  useEffect(() => {
+    if (!isOpen || mapEngine === 'google' || !hasGeoapifyKey) return;
+    if (skipNextAutocompleteRef.current) {
+      skipNextAutocompleteRef.current = false;
+      return;
+    }
+
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 3) {
+      setSearchResults([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        setIsSearching(true);
+        const results = await searchAddressesGeoapify(trimmed, { signal: controller.signal });
+        setSearchResults(results);
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          console.warn('[AddressMapModal] Geoapify autocomplete warning:', err);
+        }
+      } finally {
+        setIsSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, mapEngine, hasGeoapifyKey, searchQuery]);
+
+  // Unified Address Search (Geoapify primary when configured, OSM Nominatim fallback)
+  const handleAddressSearch = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!searchQuery.trim()) return;
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
 
     try {
       setIsSearching(true);
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-          searchQuery
-        )}&countrycodes=bd&limit=5&addressdetails=1`,
-        { headers: { 'Accept-Language': 'en' } }
-      );
-      if (!res.ok) throw new Error('OSM Search Error');
-      const data = await res.json();
-      setSearchResults(data || []);
+      let results = [];
+      if (hasGeoapifyKey) {
+        try {
+          results = await searchAddressesGeoapify(trimmed);
+        } catch (geoErr) {
+          console.warn('[AddressMapModal] Geoapify search fallback to OSM:', geoErr);
+        }
+      }
+      if (results.length === 0) {
+        results = await searchAddressesOSM(trimmed);
+      }
+      setSearchResults(results);
     } catch (err) {
-      console.warn('[AddressMapModal] OSM search error:', err);
+      console.warn('[AddressMapModal] Address search error:', err);
     } finally {
       setIsSearching(false);
     }
   };
 
-  const handleSelectOSMResult = (item) => {
-    const lat = parseFloat(item.lat);
-    const lng = parseFloat(item.lon);
+  const handleSelectSearchResult = (item) => {
+    const lat = Number(item.lat);
+    const lng = Number(item.lon);
+    skipNextAutocompleteRef.current = true;
     setCurrentCoords({ lat, lng });
     setSearchResults([]);
-    setSearchQuery(item.display_name);
+    setSearchQuery(item.display_name || '');
 
     if (leafletMapRef.current && leafletMarkerRef.current) {
       leafletMapRef.current.setView([lat, lng], 16);
@@ -412,7 +457,16 @@ export default function AddressMapModal({
       googleMarkerRef.current.setPosition({ lat, lng });
     }
 
-    handleCoordsChange(lat, lng);
+    if (item.parsed) {
+      setParsedData((prev) => ({
+        ...prev,
+        ...item.parsed,
+        latitude: Number(lat.toFixed(6)),
+        longitude: Number(lng.toFixed(6)),
+      }));
+    } else {
+      handleCoordsChange(lat, lng);
+    }
   };
 
   // Browser Geolocation / GPS Detection
@@ -577,7 +631,7 @@ export default function AddressMapModal({
       <div className="flex flex-col w-full h-full">
         {/* Search Ribbon */}
         <div className="px-4 sm:px-6 py-3 border-b theme-border theme-bg-sub relative">
-          <form onSubmit={handleOSMSearch} className="flex gap-2">
+          <form onSubmit={handleAddressSearch} className="flex gap-2">
             <div className="relative flex-1">
               <SearchIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 theme-text-secondary" />
               <input
@@ -626,11 +680,16 @@ export default function AddressMapModal({
                 <button
                   key={item.place_id}
                   type="button"
-                  onClick={() => handleSelectOSMResult(item)}
+                  onClick={() => handleSelectSearchResult(item)}
                   className="w-full text-left px-3.5 py-2.5 text-xs theme-text-primary hover:theme-bg-sub transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <LocationIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                  <span className="truncate">{item.display_name}</span>
+                  <div className="min-w-0 flex-1">
+                    <span className="truncate block font-medium">{item.display_name}</span>
+                    {item.subtitle && item.subtitle !== item.display_name && (
+                      <span className="truncate block text-[10px] theme-text-secondary">{item.subtitle}</span>
+                    )}
+                  </div>
                 </button>
               ))}
             </div>
@@ -646,6 +705,34 @@ export default function AddressMapModal({
             <span className="w-2 h-2 rounded-full theme-bg-accent animate-pulse" />
             <span>Click or drag pin to fine-tune location</span>
           </div>
+
+          {/* Attribution (Required by Geoapify / OpenStreetMap free commercial terms) */}
+          {mapEngine !== 'google' && (
+            <div className="absolute bottom-2 right-2.5 z-20 px-2 py-0.5 rounded-md theme-bg-surface/85 text-[10px] theme-text-secondary pointer-events-auto">
+              {hasGeoapifyKey ? (
+                <>
+                  <span>Powered by </span>
+                  <a
+                    href="https://www.geoapify.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline font-medium"
+                  >
+                    Geoapify
+                  </a>
+                  <span> | </span>
+                </>
+              ) : null}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
+                © OpenStreetMap
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Auto-Parsed Structured Address Strip */}

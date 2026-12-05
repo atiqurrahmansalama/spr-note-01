@@ -44,6 +44,8 @@ export default {
   confirmRemoveAccountTitle: "Remove Saved Account?",
   confirmRemoveAccountDesc: "Are you sure you want to remove this account from your saved accounts on this device?",
   removeSavedAccountConfirm: "Remove Account",
+  accountSignedOutBadge: "Signed out",
+  accountSessionEndedPrompt: "Previous session signed out. Sign in to resume this account.",
 
   qrSyncTitle: "Scan QR to Login Elsewhere",
   qrSyncSubtitle: "Instantly authorize login on another workstation or mobile device",

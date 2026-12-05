@@ -527,43 +527,68 @@ class StudentGroupViewSet(viewsets.ModelViewSet):
 
 
 class SessionViewSet(viewsets.ModelViewSet):
-    queryset = Session.objects.all().order_by('id')
+    """
+    Tenant-isolated CRUD for study/report sessions.
+    Enforces strict AcademicInstitution scoping across list, create, update, and destroy.
+    """
+    queryset = Session.objects.select_related('institution', 'created_by').all().order_by('order_rank', 'name', 'id')
     serializer_class = SessionSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrSuperAdmin]
+
+    def _resolve_target_institution_id(self):
+        user = self.request.user
+        tenant_id = get_scoped_tenant_id(self.request)
+        if tenant_id and str(tenant_id).upper() != 'ALL':
+            return str(tenant_id).strip()
+        if not (getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN' or user.is_superuser):
+            inst_id = getattr(user, 'institution_id', None)
+            if inst_id:
+                return str(inst_id)
+            profile = user.staff_profiles.select_related('institution').first() if hasattr(user, 'staff_profiles') else None
+            if profile and profile.institution_id:
+                return str(profile.institution_id)
+        return None
 
     def get_queryset(self):
         user = self.request.user
         if not user or not user.is_authenticated:
             return self.queryset.none()
 
-        if getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN' or user.is_superuser:
+        is_super = getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN' or user.is_superuser
+        tenant_id = self._resolve_target_institution_id()
+        if tenant_id:
+            return self.queryset.filter(institution_id=tenant_id)
+
+        if is_super:
             return self.queryset.all()
 
-        tenant_id = get_scoped_tenant_id(self.request)
-        if tenant_id:
-            return self.queryset.filter(
-                Q(created_by__institution_id=tenant_id) |
-                Q(created_by__staff_profiles__institution_id=tenant_id) |
-                Q(created_by__isnull=True) |
-                Q(created_by__institution__isnull=True)
-            ).distinct()
-
-        return self.queryset.filter(
-            Q(created_by=user) |
-            Q(created_by__isnull=True) |
-            Q(created_by__institution__isnull=True)
-        ).distinct()
+        return self.queryset.filter(created_by=user, institution__isnull=True)
 
     def create(self, request, *args, **kwargs):
         raw_name = str(request.data.get('name', '')).strip()
-        if raw_name:
+        if not raw_name:
+            raise ValidationError({'name': ['Session name is required.']})
+
+        tenant_id = self._resolve_target_institution_id()
+        if tenant_id:
+            existing = Session.objects.filter(institution_id=tenant_id, name__iexact=raw_name).first()
+            if existing:
+                return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+        else:
             existing = self.get_queryset().filter(name__iexact=raw_name).first()
             if existing:
                 return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        tenant_id = self._resolve_target_institution_id()
+        inst = AcademicInstitution.objects.filter(id=tenant_id).first() if tenant_id else None
+        serializer.save(
+            institution=inst,
+            created_by=self.request.user,
+            name=str(serializer.validated_data.get('name', '')).strip(),
+        )
 
 
 class CalendarEventViewSet(viewsets.ModelViewSet):

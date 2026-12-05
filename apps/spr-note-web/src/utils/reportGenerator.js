@@ -5,7 +5,9 @@ import { getClassroomEffectiveTimezone } from "../constants/calendarConstants";
  * Helper to format date based on date format settings and classroom timezone
  */
 export function formatDate(selectedDate, customFormat, customTimezone) {
-  const format = customFormat || copyReportSettings.getDateFormat() || calendarSettings.getDateFormat();
+  const copyDateFmt = copyReportSettings.getDateFormat();
+  const resolvedCopyFmt = copyDateFmt && copyDateFmt !== "APP_DEFAULT" ? copyDateFmt : "";
+  const format = customFormat || resolvedCopyFmt || calendarSettings.getDateFormat();
   const d = selectedDate ? new Date(selectedDate) : new Date();
   if (isNaN(d.getTime())) {
     return String(selectedDate);

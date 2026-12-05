@@ -11,7 +11,7 @@ import {
 
 /**
  * Standard date formatter for Daily Progress reports matching the configured
- * Report Date Format from /admin-tools?tab=classroom-config
+ * Report Date Format from /admin-tools/classroom-report-format
  */
 export function formatReportDate(selectedDate?: string, customFormat?: string): string {
   if (!selectedDate) return '';

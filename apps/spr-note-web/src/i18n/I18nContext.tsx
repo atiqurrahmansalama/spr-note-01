@@ -138,6 +138,39 @@ export const fallbackI18nContext: I18nContextType = createDefaultI18nContext();
 
 const I18nContext = createContext<I18nContextType>(fallbackI18nContext);
 
+type EnabledLangMap = Record<LanguageCode, boolean>;
+
+const DEFAULT_ENABLED_LANGUAGES: EnabledLangMap = {
+  en: true,
+  bn: true,
+  ar: true,
+  ur: true,
+};
+
+function readEnabledLanguageMap(): EnabledLangMap {
+  if (typeof window === 'undefined') return DEFAULT_ENABLED_LANGUAGES;
+  try {
+    const raw = localStorage.getItem('spr_enabled_languages_config');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const next: EnabledLangMap = {
+        en: parsed.en !== false,
+        bn: parsed.bn !== false,
+        ar: parsed.ar !== false,
+        ur: parsed.ur !== false,
+      };
+      // Ensure at least one language stays enabled so UI never breaks
+      if (!next.en && !next.bn && !next.ar && !next.ur) {
+        next[DEFAULT_LANGUAGE] = true;
+      }
+      return next;
+    }
+  } catch {
+    // fallback
+  }
+  return DEFAULT_ENABLED_LANGUAGES;
+}
+
 function resolveInitialLanguage(): LanguageCode {
   if (typeof window === 'undefined') return DEFAULT_LANGUAGE;
 
@@ -189,7 +222,14 @@ export interface I18nProviderProps {
 }
 
 export function I18nProvider({ children }: I18nProviderProps) {
-  const [language, setLanguageState] = useState<LanguageCode>(resolveInitialLanguage);
+  const [enabledLangMap, setEnabledLangMap] = useState<EnabledLangMap>(readEnabledLanguageMap);
+  const [language, setLanguageState] = useState<LanguageCode>(() => {
+    const candidate = resolveInitialLanguage();
+    const map = readEnabledLanguageMap();
+    if (map[candidate] !== false) return candidate;
+    const firstAllowed = SUPPORTED_LANGUAGES.find((l) => map[l.code] !== false);
+    return firstAllowed?.code || DEFAULT_LANGUAGE;
+  });
   const [numeralSystem, setNumeralSystemState] = useState<NumeralSystem>(() => {
     try {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('spr_numeral_system') : null;
@@ -234,6 +274,52 @@ export function I18nProvider({ children }: I18nProviderProps) {
     };
   }, []);
 
+  // Listen to Feature & Module Control language enablement changes
+  useEffect(() => {
+    const syncEnabledLanguages = (detail?: any) => {
+      if (detail && typeof detail === 'object') {
+        const next: EnabledLangMap = {
+          en: detail.en !== false,
+          bn: detail.bn !== false,
+          ar: detail.ar !== false,
+          ur: detail.ur !== false,
+        };
+        if (!next.en && !next.bn && !next.ar && !next.ur) {
+          next[DEFAULT_LANGUAGE] = true;
+        }
+        setEnabledLangMap(next);
+        return;
+      }
+      setEnabledLangMap(readEnabledLanguageMap());
+    };
+
+    const handleFeatureUpdate = (e: any) => syncEnabledLanguages(e?.detail);
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'spr_enabled_languages_config') {
+        syncEnabledLanguages();
+      }
+    };
+
+    window.addEventListener('spr_feature_control_updated', handleFeatureUpdate);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('spr_feature_control_updated', handleFeatureUpdate);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const availableLanguages = useMemo(() => {
+    const filtered = SUPPORTED_LANGUAGES.filter((l) => enabledLangMap[l.code] !== false);
+    return filtered.length > 0 ? filtered : [LANGUAGE_MAP[DEFAULT_LANGUAGE]];
+  }, [enabledLangMap]);
+
+  // Auto-switch away if current active language gets disabled by Feature Control
+  useEffect(() => {
+    if (!availableLanguages.some((l) => l.code === language)) {
+      setLanguageState(availableLanguages[0]?.code || DEFAULT_LANGUAGE);
+    }
+  }, [availableLanguages, language]);
+
   const config = useMemo(() => LANGUAGE_MAP[language] || LANGUAGE_MAP[DEFAULT_LANGUAGE], [language]);
   const direction: TextDirection = config.dir;
   const isRTL = config.isRTL;
@@ -268,11 +354,14 @@ export function I18nProvider({ children }: I18nProviderProps) {
     );
   }, [language, direction, isRTL]);
 
-  const setLanguage = useCallback((newLang: LanguageCode) => {
-    if (LANGUAGE_MAP[newLang]) {
-      setLanguageState(newLang);
-    }
-  }, []);
+  const setLanguage = useCallback(
+    (newLang: LanguageCode) => {
+      if (LANGUAGE_MAP[newLang] && availableLanguages.some((l) => l.code === newLang)) {
+        setLanguageState(newLang);
+      }
+    },
+    [availableLanguages]
+  );
 
   /**
    * Universal translation lookup with nested key support and variable interpolation.
@@ -380,7 +469,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
       direction,
       isRTL,
       config,
-      supportedLanguages: SUPPORTED_LANGUAGES,
+      supportedLanguages: availableLanguages,
       setLanguage,
       numeralSystem,
       setNumeralSystem,
@@ -394,6 +483,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
       direction,
       isRTL,
       config,
+      availableLanguages,
       setLanguage,
       numeralSystem,
       setNumeralSystem,

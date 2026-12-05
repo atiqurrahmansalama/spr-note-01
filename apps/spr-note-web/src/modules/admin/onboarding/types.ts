@@ -1,1 +1,1 @@
-export type OnboardingTabKey = 'add_user' | 'onboard_academy';
+export type OnboardingMode = 'onboard_academy';

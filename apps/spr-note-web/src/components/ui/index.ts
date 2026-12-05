@@ -73,5 +73,7 @@ export { default as ViewModeToggle, ViewModeToggle as NamedViewModeToggle } from
 export type { ViewModeToggleProps } from './ViewModeToggle';
 export { default as DataViewToolbar } from './DataViewToolbar';
 export type { DataViewToolbarProps } from './DataViewToolbar';
+export { default as MediaViewerModal } from './MediaViewerModal';
+export type { MediaViewerModalProps, MediaCropAspect, MediaCropSaveResult } from './MediaViewerModal';
 export * from './Icons';
 

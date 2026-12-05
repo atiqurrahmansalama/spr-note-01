@@ -44,6 +44,8 @@ export default {
   confirmRemoveAccountTitle: "সংরক্ষিত অ্যাকাউন্ট মুছে ফেলবেন?",
   confirmRemoveAccountDesc: "আপনি কি নিশ্চিত যে আপনি এই ডিভাইস থেকে সংরক্ষিত এই অ্যাকাউন্টটি মুছে ফেলতে চান?",
   removeSavedAccountConfirm: "অ্যাকাউন্ট মুছে ফেলুন",
+  accountSignedOutBadge: "সাইন-আউট অবস্থায়",
+  accountSessionEndedPrompt: "পূর্বের সেশন লগ-আউট হয়েছে। পুনরায় প্রবেশ করতে সাইন-ইন করুন।",
 
   qrSyncTitle: "কিউআর স্ক্যান করে অন্য ডিভাইসে লগইন",
   qrSyncSubtitle: "পাসওয়ার্ড টাইপ না করেই যেকোনো কম্পিউটার বা ফোনে তাৎক্ষণিক লগইন করুন",

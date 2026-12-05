@@ -75,4 +75,11 @@ export default {
   ruleUppercase: "حرف كبير واحد",
   ruleNumber: "رقم واحد (0-9)",
   ruleSpecial: "رمز خاص واحد",
+  exploreDemoTitle: "استكشف العرض المباشر",
+  exploreDemoSubtitle: "تصفح النظام في بيئة عرض معزولة للقراءة فقط",
+  demoAdminLabel: "المدير",
+  demoTeacherLabel: "المعلم",
+  demoGuardianLabel: "ولي الأمر",
+  demoSuccess: "تم الدخول إلى وضع العرض التجريبي للقراءة فقط",
+  demoFailed: "تعذر تشغيل وضع العرض التجريبي حالياً.",
 };

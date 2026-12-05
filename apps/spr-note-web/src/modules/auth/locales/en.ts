@@ -75,4 +75,11 @@ export default {
   ruleUppercase: "1 uppercase letter",
   ruleNumber: "1 number (0-9)",
   ruleSpecial: "1 special symbol",
+  exploreDemoTitle: "Explore Live Demo",
+  exploreDemoSubtitle: "Preview the ERP inside an isolated read-only showcase academy",
+  demoAdminLabel: "Admin",
+  demoTeacherLabel: "Teacher",
+  demoGuardianLabel: "Guardian",
+  demoSuccess: "Entered Read-Only Demo Sandbox",
+  demoFailed: "Unable to launch demo sandbox right now.",
 };

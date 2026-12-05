@@ -33,6 +33,7 @@ export const RoleInviteDrawerForm: React.FC<RoleInviteDrawerFormProps> = ({
     target_role: roles.length > 0 ? (roles[0].id || '') : '',
     max_uses: 1,
     expiryPreset: '24h',
+    is_demo_guest: false,
   });
 
   const roleOptions = roles.map((r) => ({
@@ -120,6 +121,45 @@ export const RoleInviteDrawerForm: React.FC<RoleInviteDrawerFormProps> = ({
                 options={expiryOptions}
                 onChange={(val) => setFormData({ ...formData, expiryPreset: val })}
               />
+
+              {/* Guest Demo Sandbox Mode Toggle */}
+              <button
+                type="button"
+                onClick={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    is_demo_guest: !prev.is_demo_guest,
+                  }))
+                }
+                className={`w-full p-3.5 rounded-2xl text-left transition-all flex items-center justify-between gap-3 cursor-pointer border-0 ${
+                  formData.is_demo_guest
+                    ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25'
+                    : 'theme-bg-app hover:theme-bg-elevated/40'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold theme-text-primary">
+                    {t('invites.demoGuestTitle', 'Guest Demo Link (Read-Only Sandbox)')}
+                  </div>
+                  <p className="text-[11px] theme-text-secondary mt-0.5 leading-snug">
+                    {t(
+                      'invites.demoGuestDesc',
+                      'Allows prospective clients to preview the Demo Academy in 1 click without signing up; all edits stay blocked.'
+                    )}
+                  </p>
+                </div>
+                <span
+                  className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${
+                    formData.is_demo_guest ? 'theme-bg-accent' : 'theme-bg-elevated'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full theme-bg-surface shadow-xs absolute top-0.5 transition-all ${
+                      formData.is_demo_guest ? 'left-5' : 'left-0.5'
+                    }`}
+                  />
+                </span>
+              </button>
 
               <div className="p-3.5 rounded-2xl theme-bg-sub border theme-border flex items-start gap-3">
                 <div className="p-2 rounded-xl theme-bg-surface theme-accent border theme-border shrink-0 mt-0.5">

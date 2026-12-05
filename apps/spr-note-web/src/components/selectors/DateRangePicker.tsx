@@ -56,7 +56,7 @@ export default function DateRangePicker({
   onReset,
   isHijriEnabled,
   showTimezone = false,
-  timezoneLink = "/admin-tools?tab=classroom-config",
+  timezoneLink = "/admin-tools/classroom-date-timezone",
   timeZone = "",
   label = "Select Date Range",
   placeholder = "Select Date Range...",
@@ -535,7 +535,7 @@ export default function DateRangePicker({
             ) : null}
             {showTimezone && resolvedTzOffset && (
               <Link
-                to={timezoneLink || "/admin-tools?tab=classroom-config"}
+                to={timezoneLink || "/admin-tools/classroom-date-timezone"}
                 className="text-[11px] font-semibold theme-accent hover:underline cursor-pointer transition-all"
                 title="Configure Classroom Timezone"
                 onClick={(e) => e.stopPropagation()}

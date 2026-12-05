@@ -92,6 +92,8 @@ export interface RoleInviteRecord {
   used_count: number;
   expires_at: string | null;
   is_active: boolean;
+  is_demo_guest?: boolean;
+  institution_name?: string;
   created_by?: number | string;
   created_by_name?: string;
   created_at: string;
@@ -105,6 +107,7 @@ export interface RoleInviteFormData {
   expires_at?: string | null;
   expiryPreset?: string;
   is_active?: boolean;
+  is_demo_guest?: boolean;
 }
 
 export type RoleInviteStatusFilter = 'ALL' | 'ACTIVE' | 'REVOKED' | 'EXPIRED';

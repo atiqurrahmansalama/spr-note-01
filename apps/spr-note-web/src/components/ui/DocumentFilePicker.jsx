@@ -1,5 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { TrashIcon, EyeIcon } from './Icons';
+import {
+  TrashIcon,
+  EyeIcon,
+  CropIcon,
+  SessionsIcon,
+  UploadIcon,
+} from './Icons';
+import MediaViewerModal from './MediaViewerModal';
 import { compressImageFile } from '../../utils/imageCompressor';
 
 /**
@@ -14,49 +21,61 @@ export function formatFileSize(bytes) {
   return `${(kb / k).toFixed(2)} MB`;
 }
 
+function isImageDataOrUrl(fileUrl = '', fileName = '') {
+  if (!fileUrl && !fileName) return false;
+  if (fileUrl.startsWith('data:image/')) return true;
+  return /\.(png|jpe?g|webp|gif|svg|bmp|avif)$/i.test(fileName || fileUrl);
+}
+
 /**
- * Enterprise Reusable Single Document File Picker & Dropzone
- * 
- * Uses 100% theme tokens and theme accent color icons (zero emoji / zero hardcoded colors).
+ * Enterprise Reusable Single Document & Media Picker with Built-In Media Viewer & Crop Editor
+ * Uses 100% theme tokens and project Icon components (zero inline SVG / zero hardcoded colors).
  */
 export default function DocumentFilePicker({
-  label = "Click to Upload Document",
-  subLabel = "PDF, DOC, DOCX, PNG, JPG (Max 5MB)",
-  accept = ".pdf,.doc,.docx,image/*",
+  label = 'Click to Upload Document',
+  subLabel = 'PDF, DOC, DOCX, PNG, JPG (Max 5MB)',
+  accept = '.pdf,.doc,.docx,image/*',
   maxSizeMB = 5,
-  fileUrl = "",
-  fileName = "",
-  fileSize = "",
+  fileUrl = '',
+  fileName = '',
+  fileSize = '',
   onChange,
   onRemove,
   disabled = false,
   compact = false,
-  className = "",
+  enableCrop = true,
+  cropOnSelect = false,
+  defaultAspect = 'square',
+  viewerTitle = 'Media Viewer & Cropper',
+  className = '',
 }) {
   const fileInputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
+  const [viewerOpen, setViewerOpen] = useState(false);
+
+  const isImage = isImageDataOrUrl(fileUrl, fileName);
 
   const handleFile = (file) => {
     if (!file) return;
-    setError("");
+    setError('');
 
     if (file.size > maxSizeMB * 1024 * 1024) {
       setError(`File size exceeds maximum limit of ${maxSizeMB}MB`);
       return;
     }
 
-    if (accept && accept !== "*") {
-      const allowedPatterns = accept.split(",").map((s) => s.trim().toLowerCase());
-      const fileNameLower = (file.name || "").toLowerCase();
-      const fileTypeLower = (file.type || "").toLowerCase();
+    if (accept && accept !== '*') {
+      const allowedPatterns = accept.split(',').map((s) => s.trim().toLowerCase());
+      const fileNameLower = (file.name || '').toLowerCase();
+      const fileTypeLower = (file.type || '').toLowerCase();
 
       const isAllowed = allowedPatterns.some((pattern) => {
-        if (pattern.startsWith(".")) {
+        if (pattern.startsWith('.')) {
           return fileNameLower.endsWith(pattern);
         }
-        if (pattern.includes("/*")) {
-          const baseType = pattern.split("/")[0];
+        if (pattern.includes('/*')) {
+          const baseType = pattern.split('/')[0];
           return fileTypeLower.startsWith(`${baseType}/`);
         }
         return fileTypeLower === pattern;
@@ -70,9 +89,14 @@ export default function DocumentFilePicker({
 
     const processFile = async (rawFile) => {
       let finalFile = rawFile;
-      if (rawFile.type && rawFile.type.startsWith("image/")) {
+      const isImg = rawFile.type && rawFile.type.startsWith('image/');
+      if (isImg) {
         try {
-          finalFile = await compressImageFile(rawFile, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 });
+          finalFile = await compressImageFile(rawFile, {
+            maxWidth: 1600,
+            maxHeight: 1600,
+            quality: 0.85,
+          });
         } catch {
           finalFile = rawFile;
         }
@@ -86,9 +110,12 @@ export default function DocumentFilePicker({
           name: finalFile.name,
           size: formatFileSize(finalFile.size),
         });
+        if (isImg && enableCrop && cropOnSelect && !disabled) {
+          setViewerOpen(true);
+        }
       };
       reader.onerror = () => {
-        setError("Failed to read file. Please try again.");
+        setError('Failed to read file. Please try again.');
       };
       reader.readAsDataURL(finalFile);
     };
@@ -132,116 +159,185 @@ export default function DocumentFilePicker({
 
   const handleRemove = (e) => {
     e?.stopPropagation();
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    setError("");
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setError('');
+    setViewerOpen(false);
     onRemove?.();
   };
 
   const handleOpenPreview = (e) => {
     e?.stopPropagation();
     if (!fileUrl) return;
-    if (fileUrl.startsWith("data:") || fileUrl.startsWith("http") || fileUrl.startsWith("blob:")) {
-      window.open(fileUrl, "_blank");
-    }
+    setViewerOpen(true);
   };
 
-  // ── ATTACHED FILE STATE ──
+  const handleSaveCropped = (result) => {
+    onChange?.({
+      file: result.file,
+      url: result.url,
+      name: result.name,
+      size: result.size,
+    });
+  };
+
+  const viewerModal = fileUrl ? (
+    <MediaViewerModal
+      isOpen={viewerOpen}
+      onClose={() => setViewerOpen(false)}
+      src={fileUrl}
+      fileName={fileName || 'attachment'}
+      fileSize={fileSize}
+      title={viewerTitle}
+      enableCrop={enableCrop && !disabled && isImage}
+      defaultAspect={defaultAspect}
+      onSave={handleSaveCropped}
+    />
+  ) : null;
+
+  // Attached file state
   if (fileUrl || fileName) {
     if (compact) {
       return (
-        <div className={`p-2.5 sm:p-3 rounded-xl theme-bg-surface border theme-border flex items-center justify-between gap-3 shadow-xs ${className}`}>
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg theme-bg-accent-soft theme-accent border theme-border flex items-center justify-center shrink-0 shadow-inner">
-              <svg className="w-4 h-4 theme-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold theme-text-primary truncate">
-                {fileName || "Document Attached"}
-              </div>
-              {fileSize && (
-                <div className="text-[10px] theme-text-secondary">
-                  {fileSize}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {fileUrl && (
+        <>
+          <div
+            className={`p-3 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-3 ${className}`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={handleOpenPreview}
-                className="p-1.5 rounded-lg theme-bg-sub hover:theme-bg-elevated border theme-border text-xs font-semibold theme-text-secondary hover:theme-text-primary transition cursor-pointer"
-                title="Preview File"
+                disabled={!fileUrl}
+                className="w-9 h-9 rounded-xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0 overflow-hidden border-0 cursor-pointer"
+                title="Open Media Viewer"
               >
-                <EyeIcon className="w-3.5 h-3.5" />
+                {isImage && fileUrl ? (
+                  <img
+                    src={fileUrl}
+                    alt={fileName || 'Preview'}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <SessionsIcon className="w-4 h-4 theme-accent" />
+                )}
               </button>
-            )}
-            {!disabled && (
-              <button
-                type="button"
-                onClick={handleRemove}
-                className="p-1.5 rounded-lg theme-bg-danger-soft theme-danger border theme-border text-xs font-bold hover:opacity-80 transition cursor-pointer"
-                title="Remove File"
-              >
-                <TrashIcon className="w-3.5 h-3.5" />
-              </button>
-            )}
+              <div className="min-w-0">
+                <div className="text-xs font-bold theme-text-primary truncate">
+                  {fileName || 'Document Attached'}
+                </div>
+                {fileSize && (
+                  <div className="text-[10px] theme-text-secondary">{fileSize}</div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {fileUrl && (
+                <button
+                  type="button"
+                  onClick={handleOpenPreview}
+                  className="p-1.5 rounded-lg theme-bg-surface hover:theme-bg-elevated border-0 text-xs font-semibold theme-text-secondary hover:theme-text-primary transition cursor-pointer"
+                  title={isImage && enableCrop ? 'View & Crop' : 'Preview File'}
+                >
+                  {isImage && enableCrop ? (
+                    <CropIcon className="w-3.5 h-3.5" />
+                  ) : (
+                    <EyeIcon className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+              {!disabled && (
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  className="p-1.5 rounded-lg theme-bg-danger-soft theme-danger border-0 text-xs font-bold hover:opacity-80 transition cursor-pointer"
+                  title="Remove File"
+                >
+                  <TrashIcon className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+          {viewerModal}
+        </>
       );
     }
 
     return (
-      <div className={`p-4 rounded-2xl theme-bg-sub border theme-border flex items-center justify-between gap-3 shadow-xs ${className}`}>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl theme-bg-accent-soft theme-accent border theme-border flex items-center justify-center shrink-0 shadow-inner">
-            <svg className="w-5 h-5 theme-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-bold theme-text-primary truncate">
-              {fileName || "Document Attached"}
-            </div>
-            <div className="text-[10px] sm:text-xs theme-text-secondary flex items-center gap-2 mt-0.5">
-              <span>{fileSize || "Attached File"}</span>
-              <span className="text-emerald-500 font-bold">• Ready</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {fileUrl && (
+      <>
+        <div
+          className={`p-4 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-3 ${className}`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={handleOpenPreview}
-              className="px-3 py-1.5 rounded-xl theme-bg-surface hover:theme-bg-elevated border theme-border text-xs font-bold theme-text-primary transition cursor-pointer flex items-center gap-1.5 shadow-xs"
-              title="Preview / View Document"
+              disabled={!fileUrl}
+              className="w-12 h-12 rounded-2xl theme-bg-surface flex items-center justify-center shrink-0 overflow-hidden border-0 shadow-2xs cursor-pointer hover:scale-105 transition-transform"
+              title="Open Media Viewer"
             >
-              <EyeIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Preview</span>
+              {isImage && fileUrl ? (
+                <img
+                  src={fileUrl}
+                  alt={fileName || 'Preview'}
+                  className="w-full h-full object-contain p-1"
+                />
+              ) : (
+                <SessionsIcon className="w-5 h-5 theme-accent" />
+              )}
             </button>
-          )}
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold theme-text-primary truncate">
+                {fileName || 'Document Attached'}
+              </div>
+              <div className="text-[10px] sm:text-xs theme-text-secondary flex items-center gap-2 mt-0.5">
+                <span>{fileSize || 'Attached File'}</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                  Ready
+                </span>
+              </div>
+            </div>
+          </div>
 
-          {!disabled && (
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="p-2 rounded-xl theme-bg-danger-soft theme-danger border theme-border text-xs font-bold hover:opacity-80 transition cursor-pointer"
-              title="Remove File"
-            >
-              <TrashIcon className="w-4 h-4" />
-            </button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {fileUrl && (
+              <button
+                type="button"
+                onClick={handleOpenPreview}
+                className="px-3 py-1.5 rounded-xl theme-bg-surface hover:theme-bg-elevated border-0 text-xs font-bold theme-text-primary transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                title={isImage && enableCrop ? 'Open Media Viewer & Crop' : 'Preview Document'}
+              >
+                {isImage && enableCrop ? (
+                  <>
+                    <CropIcon className="w-3.5 h-3.5 theme-accent" />
+                    <span className="hidden sm:inline">View &amp; Crop</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeIcon className="w-3.5 h-3.5 theme-accent" />
+                    <span className="hidden sm:inline">Preview</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {!disabled && (
+              <button
+                type="button"
+                onClick={handleRemove}
+                className="p-2 rounded-xl theme-bg-danger-soft theme-danger border-0 text-xs font-bold hover:opacity-80 transition cursor-pointer"
+                title="Remove File"
+              >
+                <TrashIcon className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+        {viewerModal}
+      </>
     );
   }
 
-  // ── EMPTY DROPZONE STATE (Matching Theme Colors) ──
+  // Empty Dropzone State
   return (
     <div className={`space-y-1.5 ${className}`}>
       <div
@@ -252,16 +348,14 @@ export default function DocumentFilePicker({
         onDrop={handleDrop}
         className={`p-5 sm:p-6 rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center gap-2 text-center group select-none ${
           disabled
-            ? "opacity-50 cursor-not-allowed theme-border theme-bg-sub/30"
+            ? 'opacity-50 cursor-not-allowed theme-border theme-bg-app/50'
             : isDragging
-            ? "border-[var(--accent-main)] theme-bg-accent-soft scale-[0.99] cursor-copy shadow-sm"
-            : "theme-border hover:border-[var(--accent-main)] theme-bg-sub/50 hover:theme-bg-sub cursor-pointer shadow-xs"
-        } ${compact ? "p-3.5 sm:p-4" : ""}`}
+            ? 'border-[var(--accent-main)] bg-[var(--accent-main)]/10 scale-[0.99] cursor-copy'
+            : 'border-transparent hover:border-[var(--accent-main)]/50 theme-bg-app hover:theme-bg-elevated/40 cursor-pointer'
+        } ${compact ? 'p-3.5 sm:p-4' : ''}`}
       >
-        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft theme-accent border theme-border flex items-center justify-center group-hover:scale-105 transition-transform shadow-inner">
-          <svg className="w-6 h-6 theme-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
+        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center group-hover:scale-105 transition-transform border-0">
+          <UploadIcon className="w-5 h-5 theme-accent" />
         </div>
 
         <div className="text-xs sm:text-sm font-bold theme-text-primary">

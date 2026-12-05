@@ -76,8 +76,9 @@ export const getTodayInTimezone = (timeZone) => {
 export const getClassroomEffectiveTimezone = () => {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
+      const isClassroomTzEnabled = localStorage.getItem("spr_classroom_timezone_enabled") !== "false";
       const classroomTz = localStorage.getItem("spr_classroom_timezone");
-      if (classroomTz && classroomTz !== "APP_DEFAULT") {
+      if (isClassroomTzEnabled && classroomTz && classroomTz !== "APP_DEFAULT") {
         return classroomTz;
       }
       const appTz = localStorage.getItem("spr_timezone") || localStorage.getItem("spr_calendar_timezone");

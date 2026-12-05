@@ -1238,11 +1238,20 @@ export function useReportForm() {
 
       if (sessionsSettled.status === "fulfilled" && sessionsSettled.value.ok) {
         const rawSessions = unpackList(await sessionsSettled.value.json());
-        const apiSessions = rawSessions.map((s: any) => ({
-          id: typeof s === "object" ? (s.id || s.name) : String(s),
-          name: typeof s === "object" ? (s.name || s.session_name || s.label || String(s)) : String(s),
-        }));
-        const merged = mergeSessions(apiSessions, sessionStore.getAll(tenantId));
+        const apiSessions = rawSessions.map((s: any) => {
+          const cat = String(typeof s === "object" ? (s.category || s.type || "QURAN") : "QURAN").toUpperCase() === "BOOK" ? "BOOK" : "QURAN";
+          return {
+            id: typeof s === "object" ? (s.id || s.name) : String(s),
+            name: typeof s === "object" ? (s.name || s.session_name || s.label || String(s)) : String(s),
+            category: cat as "QURAN" | "BOOK",
+            type: cat,
+            description: typeof s === "object" ? (s.description || "") : "",
+            order_rank: typeof s === "object" ? Number(s.order_rank || 0) : 0,
+            is_active: typeof s === "object" ? s.is_active !== false : true,
+            institution: typeof s === "object" ? s.institution : undefined,
+          };
+        });
+        const merged = mergeSessions(apiSessions, sessionStore.getAll(tenantId), tenantId);
         sessionStore.saveAll(merged, tenantId);
         setSessionList(merged);
       }

@@ -11,6 +11,7 @@ import {
 } from "../../components/auth";
 import ForgotPasswordModal from "./ForgotPasswordModal";
 import { getLastActiveRoute } from "../../utils/navigationHistory";
+import { preloadRouteChunk } from "../../utils/routePreloader";
 import {
   AcademicCapIcon,
   CheckIcon,
@@ -41,6 +42,10 @@ export default function LoginView(): React.JSX.Element {
     if (r && r.startsWith("/") && !r.startsWith("/login")) {
       returnToRef.current = r;
     }
+    const target = r && r.startsWith("/") && !r.startsWith("/login")
+      ? r
+      : getLastActiveRoute("/dashboard");
+    preloadRouteChunk(target);
   }, []);
 
   const resolvePostLoginTarget = useCallback(() => {
@@ -55,10 +60,14 @@ export default function LoginView(): React.JSX.Element {
     return getLastActiveRoute("/dashboard");
   }, []);
 
-  const [usernameOrEmail, setUsernameOrEmail] = useState<string>("");
+  const [usernameOrEmail, setUsernameOrEmail] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("username") || "";
+  });
   const [password, setPassword] = useState<string>("");
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
+  const [demoLoadingRole, setDemoLoadingRole] = useState<string | null>(null);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState<boolean>(false);
   const [authErrorBanner, setAuthErrorBanner] = useState<string | null>(null);
   const [touched, setTouched] = useState<{ usernameOrEmail: boolean; password: boolean }>({
@@ -322,7 +331,7 @@ export default function LoginView(): React.JSX.Element {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || Boolean(demoLoadingRole)}
             className="w-full py-3 rounded-2xl theme-bg-accent hover:opacity-95 active:scale-[0.99] theme-accent-text font-semibold text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2 border-0"
           >
             {loading && <SpinnerIcon className="w-4 h-4 theme-accent-text shrink-0" />}
@@ -331,6 +340,62 @@ export default function LoginView(): React.JSX.Element {
             </span>
           </button>
         </form>
+
+        {/* One-Click Read-Only Live Demo Sandbox */}
+        <div className="@container rounded-2xl theme-bg-app p-3.5 space-y-2.5 border-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold theme-text-primary flex items-center gap-1.5">
+                <AcademicCapIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+                <span>{t("exploreDemoTitle", "Explore Live Demo")}</span>
+              </div>
+              <p className="text-[11px] theme-text-secondary mt-0.5 leading-snug">
+                {t("exploreDemoSubtitle", "Preview the ERP inside an isolated read-only showcase academy")}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 @[360px]:grid-cols-3 gap-2">
+            {(
+              [
+                { code: "ADMIN", label: t("demoAdminLabel", "Admin") },
+                { code: "TEACHER", label: t("demoTeacherLabel", "Teacher") },
+                { code: "GUARDIAN", label: t("demoGuardianLabel", "Guardian") },
+              ] as const
+            ).map((preset) => {
+              const isBusy = demoLoadingRole === preset.code;
+              return (
+                <button
+                  key={preset.code}
+                  type="button"
+                  disabled={loading || Boolean(demoLoadingRole)}
+                  onClick={async () => {
+                    setDemoLoadingRole(preset.code);
+                    setAuthErrorBanner(null);
+                    try {
+                      const res = await apiClient.post("/api/v1/auth/demo-login/", {
+                        role: preset.code,
+                      });
+                      saveTokens(res.data);
+                      showToast(t("demoSuccess", "Entered Read-Only Demo Sandbox"), "info");
+                      navigate("/dashboard", { replace: true });
+                    } catch {
+                      const errMsg = t("demoFailed", "Unable to launch demo sandbox right now.");
+                      setAuthErrorBanner(errMsg);
+                      showToast(errMsg, "error");
+                    } finally {
+                      setDemoLoadingRole(null);
+                    }
+                  }}
+                  className="py-2 px-2.5 rounded-xl theme-bg-surface hover:theme-bg-accent-soft theme-text-primary hover:theme-accent text-xs font-semibold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 border-0"
+                >
+                  {isBusy && <SpinnerIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Switcher Footer */}
         <div className="pt-1 text-center text-xs theme-text-secondary">

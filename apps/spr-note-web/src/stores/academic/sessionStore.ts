@@ -9,26 +9,26 @@ import { KEYS, readJSON, writeJSON } from '../coreStore';
 import type { AcademicSessionItem } from './types';
 
 const getScopedSessionKey = (tenantId?: string | null): string => {
-  const tid =
-    tenantId ||
-    (typeof localStorage !== 'undefined'
-      ? localStorage.getItem('spr_active_tenant_id')
-      : '') ||
-    'default';
-  return `spr_sessions_${tid}`;
+  const resolved =
+    tenantId && String(tenantId).trim() && String(tenantId).toUpperCase() !== 'ALL'
+      ? String(tenantId).trim()
+      : typeof localStorage !== 'undefined'
+      ? localStorage.getItem('active_tenant_id') ||
+        localStorage.getItem('spr_active_tenant_id') ||
+        ''
+      : '';
+  return `spr_sessions_${resolved || 'default'}`;
 };
 
 export const sessions = {
+  /**
+   * Read strictly tenant-isolated sessions from local cache.
+   * Never leaks legacy unscoped `KEYS.SESSIONS` across institutions.
+   */
   getAll: (tenantId?: string | null): AcademicSessionItem[] => {
     const key = getScopedSessionKey(tenantId);
     const scoped = readJSON(key, null);
     if (scoped && Array.isArray(scoped)) return scoped;
-    // Fallback migration: check legacy unscoped if exists
-    const legacy = readJSON(KEYS.SESSIONS, null);
-    if (legacy && Array.isArray(legacy) && legacy.length > 0) {
-      writeJSON(key, legacy);
-      return legacy;
-    }
     return [];
   },
 
@@ -63,6 +63,16 @@ export const sessions = {
         name,
         category,
         type: category,
+        description:
+          typeof sessionData === 'object' ? String(sessionData.description || '').trim() : '',
+        order_rank:
+          typeof sessionData === 'object' && sessionData.order_rank !== undefined
+            ? Number(sessionData.order_rank) || 0
+            : list.length + 1,
+        is_active:
+          typeof sessionData === 'object' && sessionData.is_active !== undefined
+            ? Boolean(sessionData.is_active)
+            : true,
         _local: true,
       };
       const updated = [...list, newSession];
@@ -85,7 +95,8 @@ export const sessions = {
 
 export function mergeSessions(
   apiSessions: AcademicSessionItem[],
-  localSessions: AcademicSessionItem[]
+  localSessions: AcademicSessionItem[],
+  tenantId?: string | null
 ): AcademicSessionItem[] {
   const apiNames = new Set(apiSessions.map((s) => s.name?.toLowerCase()));
 
@@ -95,6 +106,9 @@ export function mergeSessions(
       ...s,
       category: s.category || (s.type === 'BOOK' ? 'BOOK' : 'QURAN'),
       type: s.type || s.category || 'QURAN',
+      description: s.description || '',
+      order_rank: typeof s.order_rank === 'number' ? s.order_rank : 0,
+      is_active: s.is_active !== false,
       _local: true,
     }));
 
@@ -105,11 +119,15 @@ export function mergeSessions(
       const cat = (copy.category || copy.type || 'QURAN').toUpperCase();
       copy.category = cat === 'BOOK' ? 'BOOK' : 'QURAN';
       copy.type = copy.category;
+      copy.description = copy.description || '';
+      copy.order_rank = typeof copy.order_rank === 'number' ? copy.order_rank : 0;
+      copy.is_active = copy.is_active !== false;
       return copy;
     }),
     ...localOnly,
   ];
 
-  writeJSON(KEYS.SESSIONS, merged);
+  const scopedKey = getScopedSessionKey(tenantId);
+  writeJSON(scopedKey, merged);
   return merged;
 }

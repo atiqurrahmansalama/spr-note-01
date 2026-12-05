@@ -198,6 +198,7 @@ export const useRoleInvites = (onRefresh?: () => void) => {
           max_uses: parseInt(String(formData.max_uses), 10) || 0,
           expires_at,
           is_active: true,
+          is_demo_guest: Boolean(formData.is_demo_guest),
         };
 
         const res = await fetchWithAuth('/api/v1/admin/invites/', {

@@ -44,6 +44,8 @@ export default {
   confirmRemoveAccountTitle: "إزالة الحساب المحفوظ؟",
   confirmRemoveAccountDesc: "هل أنت متأكد من رغبتك في إزالة هذا الحساب من الحسابات المحفوظة على هذا الجهاز؟",
   removeSavedAccountConfirm: "إزالة الحساب",
+  accountSignedOutBadge: "تم تسجيل الخروج",
+  accountSessionEndedPrompt: "تم تسجيل الخروج من الجلسة السابقة. سجّل الدخول للمتابعة.",
 
   qrSyncTitle: "مسح رمز QR لتسجيل الدخول في جهاز آخر",
   qrSyncSubtitle: "تسجيل الدخول الفوري دون الحاجة لكتابة كلمة المرور",

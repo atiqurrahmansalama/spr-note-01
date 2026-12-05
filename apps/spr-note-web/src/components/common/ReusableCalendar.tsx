@@ -192,7 +192,7 @@ export default function ReusableCalendar({
   timeZone = '',
   showHijri = false,
   showTimezone = false,
-  timezoneLink = '/admin-tools?tab=classroom-config',
+  timezoneLink = '/admin-tools/classroom-date-timezone',
   error = null,
   helperText = null,
   disabled = false,
@@ -378,7 +378,7 @@ export default function ReusableCalendar({
     const tzObj = tzList.find((t: any) => t?.id === effectiveTz);
     const tzOffset = tzObj?.offset || (typeof getTimezoneOffsetString === 'function' ? getTimezoneOffsetString(effectiveTz) : effectiveTz);
 
-    const targetLink = timezoneLink !== undefined ? timezoneLink : '/admin-tools?tab=classroom-config';
+    const targetLink = timezoneLink !== undefined ? timezoneLink : '/admin-tools/classroom-date-timezone';
 
     if (targetLink) {
       return (

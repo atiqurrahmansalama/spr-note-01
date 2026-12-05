@@ -35,6 +35,7 @@ class AcademicInstitution(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
+    name_i18n = models.JSONField(default=dict, blank=True, null=True)
     bangla_name = models.CharField(max_length=250, blank=True, default='')
     slug = models.SlugField(unique=True, max_length=100, db_index=True)
     institution_type = models.CharField(
@@ -54,6 +55,7 @@ class AcademicInstitution(models.Model):
     post_code = models.CharField(max_length=20, blank=True, default='')
     postal_code = models.CharField(max_length=20, blank=True, default='')
     street_address = models.TextField(blank=True, default='')
+    address_i18n = models.JSONField(default=dict, blank=True, null=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     map_place_id = models.CharField(max_length=255, blank=True, default='')
@@ -64,6 +66,7 @@ class AcademicInstitution(models.Model):
     max_sections = models.PositiveIntegerField(default=100, help_text="Total allowed class sections under this institution")
     max_groups = models.PositiveIntegerField(default=100, help_text="Total allowed student groups under this institution")
     is_verified = models.BooleanField(default=True)
+    is_demo_sandbox = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -73,6 +76,12 @@ class AcademicInstitution(models.Model):
         ordering = ['name']
         verbose_name = "Academic Institution"
         verbose_name_plural = "Academic Institutions"
+
+    def save(self, *args, **kwargs):
+        from core.i18n_utils import sync_model_i18n_pair
+        sync_model_i18n_pair(self, 'name', 'name_i18n', secondary_text_field='bangla_name', max_length=200)
+        sync_model_i18n_pair(self, 'street_address', 'address_i18n')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} ({self.slug})"

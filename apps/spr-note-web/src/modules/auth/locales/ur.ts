@@ -75,4 +75,11 @@ export default {
   ruleUppercase: "1 بڑا حرف",
   ruleNumber: "1 عدد (0-9)",
   ruleSpecial: "1 خاص علامت",
+  exploreDemoTitle: "لائیو ڈیمو دیکھیں",
+  exploreDemoSubtitle: "علیحدہ ریڈ اونلی سینڈباکس اکیڈمی میں مکمل سسٹم کا جائزہ لیں",
+  demoAdminLabel: "ایڈمن",
+  demoTeacherLabel: "استاد",
+  demoGuardianLabel: "سرپرست",
+  demoSuccess: "ریڈ اونلی ڈیمو سینڈباکس شروع ہو گیا",
+  demoFailed: "اس وقت ڈیمو سیشن شروع نہیں ہو سکا۔",
 };

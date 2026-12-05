@@ -144,6 +144,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                 'address': getattr(inst, 'address', '') or '',
                 'district': getattr(inst, 'district', '') or '',
                 'is_verified': getattr(inst, 'is_verified', True),
+                'is_demo_sandbox': getattr(inst, 'is_demo_sandbox', False),
             }
 
         staff_data = None
@@ -177,6 +178,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'staff_id': str(staff_prof.id) if staff_prof else None,
             'is_academy_admin': is_academy_admin,
             'is_superuser': self.user.is_superuser,
+            'is_demo_readonly': getattr(self.user, 'is_demo_readonly', False),
             'role': role_data,
             'role_info': role_data,
             'role_id': role_data.get('id'),
@@ -450,12 +452,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'phone_number', 'email', 'first_name', 'last_name',
             'name_bn', 'avatar_url', 'user_type', 'assigned_group',
+            'is_demo_readonly',
             'institution', 'institution_name', 'institution_bangla_name', 'institution_slug',
             'institution_details', 'available_institutions', 'is_multi_institution',
             'has_password', 'has_usable_password', 'auth_provider',
         ]
         read_only_fields = [
-            'id', 'phone_number', 'user_type', 'institution',
+            'id', 'phone_number', 'user_type', 'is_demo_readonly', 'institution',
             'institution_name', 'institution_bangla_name', 'institution_slug',
             'institution_details', 'available_institutions', 'is_multi_institution',
             'has_password', 'has_usable_password', 'auth_provider'
@@ -474,8 +477,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_available_institutions(self, obj):
+        is_demo = getattr(obj, 'is_demo_readonly', False)
         is_super = obj.is_superuser or getattr(obj, 'user_type', '').upper() == 'SUPER_ADMIN'
-        if is_super:
+        if is_demo:
+            insts = AcademicInstitution.objects.filter(id=obj.institution_id, is_deleted=False) if obj.institution_id else AcademicInstitution.objects.none()
+        elif is_super:
             insts = AcademicInstitution.objects.filter(is_deleted=False).order_by('name')
         else:
             inst_ids = set()
@@ -489,9 +495,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             staff_inst_ids = StaffProfile.objects.filter(staff_filter).values_list('institution_id', flat=True)
             inst_ids.update(staff_inst_ids)
             if not inst_ids and getattr(obj, 'user_type', '').upper() in ['ADMIN', 'HEADMASTER', 'DIRECTOR']:
-                insts = AcademicInstitution.objects.filter(is_deleted=False).order_by('name')
+                insts = AcademicInstitution.objects.filter(is_deleted=False, is_demo_sandbox=False).order_by('name')
             else:
-                insts = AcademicInstitution.objects.filter(id__in=inst_ids, is_deleted=False).order_by('name')
+                insts = AcademicInstitution.objects.filter(id__in=inst_ids, is_deleted=False, is_demo_sandbox=False).order_by('name')
 
         return [
             {
@@ -504,6 +510,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
                 'logo_url': inst.logo_url,
                 'district': inst.district,
                 'is_verified': inst.is_verified,
+                'is_demo_sandbox': getattr(inst, 'is_demo_sandbox', False),
             }
             for inst in insts
         ]
@@ -528,6 +535,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
                 'address': obj.institution.address,
                 'district': obj.institution.district,
                 'is_verified': obj.institution.is_verified,
+                'is_demo_sandbox': getattr(obj.institution, 'is_demo_sandbox', False),
             }
         return None
 
@@ -702,15 +710,17 @@ class RoleInviteTokenSerializer(serializers.ModelSerializer):
     target_role_name = serializers.CharField(source='target_role.name', read_only=True)
     target_role_code = serializers.CharField(source='target_role.code', read_only=True)
     created_by_name = serializers.CharField(source='created_by.name', read_only=True)
+    institution_name = serializers.CharField(source='institution.name', read_only=True, default='')
     is_active = serializers.BooleanField(default=True)
     is_valid = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = RoleInviteToken
         fields = [
-            'id', 'token', 'title', 'target_role', 'target_role_name', 
-            'target_role_code', 'max_uses', 'used_count', 'expires_at', 
-            'is_active', 'created_by', 'created_by_name', 'created_at', 'is_valid'
+            'id', 'token', 'title', 'target_role', 'target_role_name',
+            'target_role_code', 'max_uses', 'used_count', 'expires_at',
+            'is_active', 'is_demo_guest', 'institution', 'institution_name',
+            'created_by', 'created_by_name', 'created_at', 'is_valid'
         ]
         read_only_fields = ['id', 'token', 'used_count', 'created_by', 'created_at', 'is_valid']
 

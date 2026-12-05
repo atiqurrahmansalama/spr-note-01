@@ -733,3 +733,26 @@ class LogoutView(APIView):
         return Response({'message': 'Successfully logged out.'}, status=status.HTTP_200_OK)
 
 
+class DemoLoginView(APIView):
+    """
+    One-Click Read-Only Demo Sandbox Sign-In Endpoint.
+    Provisions/uses the isolated Demo Showcase Academy with strict read-only guardrails.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        from core.services.demo_service import login_demo_persona
+        role_code = (request.data.get('role') or 'ADMIN').strip().upper()
+        try:
+            payload = login_demo_persona(role_code=role_code, request=request)
+            return Response(payload, status=status.HTTP_200_OK)
+        except Exception as err:
+            import logging
+            logging.getLogger('core').error(f"Demo login failed: {err}")
+            return Response(
+                {'error': 'Unable to initialize demo sandbox session.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+

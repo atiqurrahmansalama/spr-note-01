@@ -75,4 +75,11 @@ export default {
   ruleUppercase: "১টি বড় হাতের অক্ষর",
   ruleNumber: "১টি সংখ্যা (0-9)",
   ruleSpecial: "১টি বিশেষ চিহ্ন",
+  exploreDemoTitle: "লাইভ ডেমো দেখুন",
+  exploreDemoSubtitle: "আলাদা রিড-অনলি স্যান্ডবক্স একাডেমিতে পুরো সিস্টেম প্রিভিউ করুন",
+  demoAdminLabel: "অ্যাডমিন",
+  demoTeacherLabel: "শিক্ষক",
+  demoGuardianLabel: "অভিভাবক",
+  demoSuccess: "রিড-অনলি ডেমো স্যান্ডবক্স চালু হয়েছে",
+  demoFailed: "এই মুহূর্তে ডেমো স্যান্ডবক্স চালু করা যাচ্ছে না।",
 };

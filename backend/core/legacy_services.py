@@ -35,6 +35,8 @@ def get_scoped_tenant_id(request):
 
     if not request or not getattr(request, 'user', None) or not request.user.is_authenticated:
         return None
+    if getattr(request.user, 'is_demo_readonly', False):
+        return str(request.user.institution_id) if request.user.institution_id else None
     is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
     if is_super:
         header_tenant = None

@@ -196,6 +196,8 @@ export const en = {
     maxUsesLabel: 'Max Uses Limit',
     maxUsesDesc: '0 = Unlimited uses, 1 = Single-use token',
     expiryPresetLabel: 'Expiry Duration Preset',
+    demoGuestTitle: 'Guest Demo Link (Read-Only Sandbox)',
+    demoGuestDesc: 'Allows prospective clients to preview the Demo Academy in 1 click without signing up; all edits stay blocked.',
     createButton: 'Generate Invite Token',
     cancelButton: 'Cancel',
     qrModalTitle: 'Role Invitation QR Code',

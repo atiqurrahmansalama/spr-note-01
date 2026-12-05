@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
+import RouteLoadingFallback from "../ui/RouteLoadingFallback";
 import { calendarSettings, sidebarSettings } from "../../utils/localStore";
 import Sidebar from "./SidebarContainer";
 import SidebarScreenBlockView from "./SidebarScreenBlockView";
@@ -11,6 +12,8 @@ import NotificationCenterDrawer from "./NotificationCenterDrawer";
 import { useAcademicSession } from "../../context/AcademicSessionContext";
 import { useToast } from "../../context/ToastContext";
 import { useTheme } from "../../context/useTheme";
+import { useAuth } from "../../context/AuthContext";
+import { ShieldCheckIcon } from "../ui/Icons";
 import { QuickAccessDock } from "../common";
 import { setLastActiveRoute, getRouteHistoryStack } from "../../utils/navigationHistory";
 import { quickDeskStore } from "../../modules/dashboard/components/widgets/executive-kpi/quickDeskStore";
@@ -41,6 +44,7 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const themeContext = useTheme();
+  const { logout } = useAuth();
   const { showToast } = useToast();
   const { currentInstitution, activeTenantId } = useTenant();
   const { activeBranch, activeYear } = useAcademicSession();
@@ -275,12 +279,23 @@ export default function AppLayout() {
     };
   }, []);
 
-  // Programmatic navigation event listener (e.g. from custom buttons)
+  // Programmatic navigation & Demo Read-Only feedback listeners
   useEffect(() => {
     const handleNavDashboard = () => navigate("/dashboard");
+    const handleDemoReadonlyBlocked = (e: Event) => {
+      const customEv = e as CustomEvent<{ message?: string }>;
+      showToast(
+        customEv?.detail?.message || "Demo sandbox mode is read-only. Changes cannot be saved.",
+        "info"
+      );
+    };
     window.addEventListener("spr_navigate_dashboard", handleNavDashboard);
-    return () => window.removeEventListener("spr_navigate_dashboard", handleNavDashboard);
-  }, [navigate]);
+    window.addEventListener("spr_demo_readonly_blocked", handleDemoReadonlyBlocked);
+    return () => {
+      window.removeEventListener("spr_navigate_dashboard", handleNavDashboard);
+      window.removeEventListener("spr_demo_readonly_blocked", handleDemoReadonlyBlocked);
+    };
+  }, [navigate, showToast]);
 
   // Memoized Outlet Context to prevent cascading re-renders across child routes
   const outletContext = useMemo(
@@ -460,6 +475,31 @@ export default function AppLayout() {
         }}
       />
 
+      {/* Global Demo Sandbox Read-Only Banner */}
+      {Boolean((user as any)?.is_demo_readonly) && (
+        <div className="@container shrink-0 px-3 @[640px]:px-6 py-2 theme-bg-accent-soft flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheckIcon className="w-4 h-4 theme-accent shrink-0" />
+            <span className="font-semibold theme-accent truncate">
+              Demo Sandbox Mode (Read-Only)
+            </span>
+            <span className="hidden @[580px]:inline theme-text-secondary truncate">
+              Showcase data only — edits and deletions are disabled.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout?.();
+              navigate("/login", { replace: true });
+            }}
+            className="px-3 py-1 rounded-xl theme-bg-surface theme-text-primary hover:theme-bg-elevated text-[11px] font-semibold border-0 shadow-2xs transition cursor-pointer shrink-0"
+          >
+            Exit Demo
+          </button>
+        </div>
+      )}
+
       {/* Main Content Body */}
       <div className="flex flex-1 h-full overflow-hidden relative min-w-0">
         {/* Left Sidebar Navigation */}
@@ -476,7 +516,9 @@ export default function AppLayout() {
         {/* Center / Dashboard Main Content Area */}
         {isDashboardRoute && (
           <main className="flex-1 h-full overflow-y-auto min-w-0">
-            <Outlet context={outletContext} />
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <Outlet context={outletContext} />
+            </Suspense>
           </main>
         )}
 
@@ -496,7 +538,9 @@ export default function AppLayout() {
                 }}
                 dockPosition="left"
               >
-                <Outlet context={outletContext} />
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <Outlet context={outletContext} />
+                </Suspense>
               </SidebarScreenBlockView>
             </div>
           </div>

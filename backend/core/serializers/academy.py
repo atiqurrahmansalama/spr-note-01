@@ -386,9 +386,23 @@ class StudentGroupSerializer(serializers.ModelSerializer):
 
 
 class SessionSerializer(serializers.ModelSerializer):
+    institution_name = serializers.CharField(source='institution.name', read_only=True, default='')
+
     class Meta:
         model = Session
-        fields = '__all__'
+        fields = [
+            'id',
+            'institution',
+            'institution_name',
+            'name',
+            'category',
+            'description',
+            'order_rank',
+            'is_active',
+            'created_by',
+            'created_at',
+        ]
+        read_only_fields = ('institution', 'created_by', 'created_at')
 
 
 class AcademicCalendarEventSerializer(serializers.ModelSerializer):

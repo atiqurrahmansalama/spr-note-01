@@ -125,13 +125,17 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
     }));
   }, [groupedSections]);
 
+  // Highlight the open section's menu item automatically on desktop split view
+  // (keeping null on compact mobile view so the menu list stays primary until selected)
+  const effectiveActiveItemId = activeSection || (!isCompact ? (sections[0]?.id ?? null) : null);
+
   /**
    * Renders grouped navigation cards using shared SettingsMenuList component
    */
   const renderNavigationGroups = () => (
     <SettingsMenuList
       groups={menuGroups}
-      activeItemId={activeSection}
+      activeItemId={effectiveActiveItemId}
       onSelectItem={(item) => handleSelectSection(item.id)}
       emptyText="No matching settings found"
     />
