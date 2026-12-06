@@ -9,6 +9,7 @@ import PanelResizer from "../ui/PanelResizer";
 import { useRightSidebar, useDrawerRegistration } from "../../context/RightSidebarContext";
 import { useTenant } from "../../context/TenantContext";
 import NotificationCenterDrawer from "./NotificationCenterDrawer";
+import NotificationDetailDrawer from "./NotificationDetailDrawer";
 import { useAcademicSession } from "../../context/AcademicSessionContext";
 import { useToast } from "../../context/ToastContext";
 import { useTheme } from "../../context/useTheme";
@@ -89,21 +90,36 @@ export default function AppLayout() {
   // Global Drawer Registration: Notification Center (Master List)
   useDrawerRegistration('notifications', (params) => {
     const notifId = params.get('id');
+    if (notifId) {
+      return {
+        title: 'Notification Detail',
+        category: 'Notifications',
+        size: 'md',
+        content: (
+          <NotificationDetailDrawer
+            key={`notification_detail_${notifId}`}
+            notificationId={notifId}
+            initialNotification={(params as any).initialNotification || null}
+            onBackToList={() => openDrawer('notifications')}
+            onClose={closeDrawer || closeRightSidebar}
+          />
+        ),
+      };
+    }
     return {
       title: 'Notifications',
       category: 'System Alerts',
       size: 'md',
       content: (
         <NotificationCenterDrawer
-          key={`notifications_center_${notifId || 'list'}`}
-          initialNotificationId={notifId}
+          key="notifications_center_list"
           onClose={closeDrawer || closeRightSidebar}
         />
       ),
     };
   });
 
-  // Global Drawer Registration: Notification Detail
+  // Global Drawer Registration: Notification Detail (Dedicated File & Drawer)
   useDrawerRegistration('notification_detail', (params) => {
     const notifId = params.get('id');
     return {
@@ -111,9 +127,11 @@ export default function AppLayout() {
       category: 'Notifications',
       size: 'md',
       content: (
-        <NotificationCenterDrawer
+        <NotificationDetailDrawer
           key={`notification_detail_${notifId || 'active'}`}
-          initialNotificationId={notifId}
+          notificationId={notifId}
+          initialNotification={(params as any).initialNotification || null}
+          onBackToList={(params as any).fromCenter ? () => openDrawer('notifications') : undefined}
           onClose={closeDrawer || closeRightSidebar}
         />
       ),

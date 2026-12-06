@@ -5,6 +5,7 @@ export const FONT_OPTIONS = [
     subLabel: "Native OS typography",
     css: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     category: "System",
+    scripts: ["en", "bn", "ar", "ur"],
   },
   {
     id: "Inter",
@@ -12,6 +13,7 @@ export const FONT_OPTIONS = [
     subLabel: "Clean interface font",
     css: "'Inter', system-ui, sans-serif",
     category: "Sans-Serif",
+    scripts: ["en"],
   },
   {
     id: "Outfit",
@@ -19,6 +21,7 @@ export const FONT_OPTIONS = [
     subLabel: "Sleek geometric display",
     css: "'Outfit', system-ui, sans-serif",
     category: "Modern UI",
+    scripts: ["en"],
   },
   {
     id: "Plus Jakarta Sans",
@@ -26,6 +29,7 @@ export const FONT_OPTIONS = [
     subLabel: "Premium enterprise font",
     css: "'Plus Jakarta Sans', system-ui, sans-serif",
     category: "Modern UI",
+    scripts: ["en"],
   },
   {
     id: "Poppins",
@@ -33,6 +37,7 @@ export const FONT_OPTIONS = [
     subLabel: "Geometric sans-serif",
     css: "'Poppins', system-ui, sans-serif",
     category: "Geometric",
+    scripts: ["en"],
   },
   {
     id: "Roboto",
@@ -40,6 +45,7 @@ export const FONT_OPTIONS = [
     subLabel: "Google standard font",
     css: "'Roboto', system-ui, sans-serif",
     category: "Classic",
+    scripts: ["en"],
   },
   {
     id: "Fira Code",
@@ -47,13 +53,47 @@ export const FONT_OPTIONS = [
     subLabel: "Monospace tabular font",
     css: "'Fira Code', monospace",
     category: "Monospace",
+    scripts: ["en"],
+  },
+  {
+    id: "Hind Siliguri",
+    name: "Hind Siliguri",
+    subLabel: "Crisp modern Bengali UI",
+    css: "'Hind Siliguri', 'Noto Sans Bengali', 'Inter', sans-serif",
+    category: "Bengali",
+    scripts: ["bn", "en"],
   },
   {
     id: "Noto Sans Bengali",
     name: "Noto Sans Bengali",
-    subLabel: "Optimized Bengali font",
+    subLabel: "Balanced Bengali body font",
     css: "'Noto Sans Bengali', 'SolaimanLipi', 'Kalpurush', sans-serif",
     category: "Bengali",
+    scripts: ["bn", "en"],
+  },
+  {
+    id: "Tajawal",
+    name: "Tajawal",
+    subLabel: "Modern geometric Arabic",
+    css: "'Tajawal', 'Noto Sans Arabic', sans-serif",
+    category: "Arabic",
+    scripts: ["ar", "en"],
+  },
+  {
+    id: "Noto Naskh Arabic",
+    name: "Noto Naskh Arabic",
+    subLabel: "Clear editorial Naskh",
+    css: "'Noto Naskh Arabic', 'Amiri', serif",
+    category: "Arabic",
+    scripts: ["ar", "ur"],
+  },
+  {
+    id: "Noto Sans Arabic",
+    name: "Noto Sans Arabic",
+    subLabel: "Clean UI Arabic sans",
+    css: "'Noto Sans Arabic', 'Tajawal', sans-serif",
+    category: "Arabic",
+    scripts: ["ar", "ur"],
   },
   {
     id: "Amiri",
@@ -61,8 +101,24 @@ export const FONT_OPTIONS = [
     subLabel: "Traditional Naskh Arabic",
     css: "'Amiri', 'Traditional Arabic', serif",
     category: "Arabic & Quranic",
+    scripts: ["ar", "ur"],
+  },
+  {
+    id: "Noto Nastaliq Urdu",
+    name: "Noto Nastaliq Urdu",
+    subLabel: "Authentic Nastaliq script",
+    css: "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif",
+    category: "Urdu",
+    scripts: ["ur"],
   },
 ];
+
+export const DEFAULT_LANGUAGE_FONT_IDS = {
+  en: "Outfit",
+  bn: "Hind Siliguri",
+  ar: "Tajawal",
+  ur: "Noto Nastaliq Urdu",
+};
 
 export const FONT_SIZES = [
   { id: "compact", name: "Compact", px: "13px", label: "Compact (13px)" },

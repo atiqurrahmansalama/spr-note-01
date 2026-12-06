@@ -412,7 +412,8 @@ function SidebarContainerComponent({
   }, []);
 
   const { isSectionEnabled } = useFeatureControl();
-  const isOfficialWebsiteEnabled = isSectionEnabled('nav_official_website');
+  const isOfficialWebsiteEnabled =
+    isSectionEnabled('sidebar_features') && isSectionEnabled('nav_official_website');
 
   const { user: authUser } = useAuth();
   const currentUser = (authUser && typeof authUser === 'object' ? authUser : null) || authStore.getUser() || {};
@@ -450,6 +451,10 @@ function SidebarContainerComponent({
         if (item.superAdminOnly && !isSuper) return false;
         if (item.adminOnly && !isAcademyAdministrator && !isSuper) return false;
         
+        const isSidebarUtility =
+          item.key === 'nav_shortcuts' || item.key === 'nav_app_guide' || item.key === 'nav_about';
+        if (isSidebarUtility && !isSectionEnabled('sidebar_features')) return false;
+
         const isVisible = isSectionEnabled(item.key);
         if (!isVisible && !(isAcademyAdministrator && (item.id === "Dashboard" || item.id === "Academy" || item.id === "Action & Helpdesk"))) return false;
         

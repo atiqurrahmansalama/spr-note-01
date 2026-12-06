@@ -16,7 +16,7 @@ import {
   ArrowLeftIcon,
   SpinnerIcon,
 } from '../../../components/ui/Icons';
-import { DrawerContainer, DrawerFooter, DrawerSection } from '../../../components/layout';
+import { DrawerContainer, DrawerSection } from '../../../components/layout';
 import EmptyState from '../../../components/ui/EmptyState';
 import CustomButton from '../../../components/ui/CustomButton';
 import { ConfirmModal } from '../../../components/ui/Modal';
@@ -342,9 +342,7 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
               </CustomButton>
             )}
           </div>
-        ) : (
-          <DrawerFooter onCancel={onClose} cancelLabel={t('close', 'Close')} />
-        )
+        ) : undefined
       }
     >
       <div className="@container space-y-6 pt-2 pb-6 px-1 text-left rtl:text-right">
@@ -479,7 +477,7 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
         {/* Section 2: Minimal 1-Line Connected Social List or Clean Empty State */}
         {!isManaging && (
           <DrawerSection
-            title={t('socialAccountsSection', 'Connected Social')}
+            title={t('socialAccountsSection', 'Connected Social Accounts')}
             icon={ShieldCheckIcon}
           >
             {connectedSocials.length === 0 ? (

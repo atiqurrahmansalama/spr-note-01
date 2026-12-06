@@ -139,6 +139,7 @@ def sync_feature_registry_to_db():
         "ADMIN": "App Management",
         "SETTINGS": "Settings",
         "SYSTEM": "System & Standalone",
+        "SIDEBAR": "Sidebar Features",
     }
 
     # Ensure all baseline categories exist with proper ordering

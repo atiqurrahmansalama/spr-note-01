@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import SectionToggleCard from './SectionToggleCard';
 import SectionInlineQuotaRow from './SectionInlineQuotaRow';
 import { useSectionTranslation } from '../hooks/useSectionTranslation';
@@ -154,6 +154,17 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
   // Expanded if search matches descendant or user clicked to expand
   const isExpanded = childMatchesSearch || Boolean(expandedMap[section.section_key]);
   const { t, formatNumber } = useSectionTranslation();
+  const nodeRef = useRef<HTMLDivElement>(null);
+
+  const handleExpandAndScroll = () => {
+    const willExpand = !isExpanded;
+    onToggleExpand(section.section_key);
+    if (willExpand) {
+      window.setTimeout(() => {
+        nodeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
   const hasGroupedWidgets = Boolean(
     hasChildren &&
       (section.section_key === 'nav_dashboard' ||
@@ -186,7 +197,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
   }
 
   return (
-    <div className={marginClass}>
+    <div ref={nodeRef} className={marginClass}>
       <SectionToggleCard
         section={section}
         isEnabled={isEnabled}
@@ -199,7 +210,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
         hasChildren={hasChildren}
         childrenCount={childrenCount}
         isExpanded={isExpanded}
-        onToggleExpand={() => onToggleExpand(section.section_key)}
+        onToggleExpand={handleExpandAndScroll}
         onToggle={onToggle}
       />
 
@@ -339,7 +350,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
   return (
     <div className="space-y-2 sm:space-y-2.5">
       {/* Category Header Row */}
-      <div className="border-b theme-border pb-1 px-1">
+      <div className="pb-1 px-1">
         <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-2">
           <span>{category.title}</span>
         </h3>

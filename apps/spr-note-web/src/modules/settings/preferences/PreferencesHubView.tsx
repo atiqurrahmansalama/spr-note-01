@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import SettingsSplitLayout, { SettingsSectionItem } from "@/components/common/SettingsSplitLayout";
+import { useFeatureControl } from "@/context/FeatureControlContext";
 import { AppearanceSettings } from "./appearance";
 import { CalendarSettings } from "./date-time";
 import { LanguageSettingsView } from "./language";
@@ -11,21 +12,28 @@ import {
 } from "@/components/ui/Icons";
 import type { PreferencesSectionId } from "./types";
 
-const SECTIONS: SettingsSectionItem[] = [
+interface FeatureGatedSection extends SettingsSectionItem {
+  featureKey: string;
+}
+
+const ALL_SECTIONS: FeatureGatedSection[] = [
   {
     id: "appearance",
+    featureKey: "personalize_tab_appearance",
     title: "Appearance",
     description: "Themes, dark/light modes, color palettes, font family & typography scale",
     icon: AppearanceIcon,
   },
   {
     id: "datetime",
+    featureKey: "personalize_tab_datetime",
     title: "Date & Time",
     description: "Timezone offsets, date formats, first day of week & Hijri calendar",
     icon: CalendarIcon,
   },
   {
     id: "language",
+    featureKey: "personalize_tab_language",
     title: "Language",
     description: "System interface language, RTL/LTR direction & numeral formatting",
     icon: GlobeIcon,
@@ -37,23 +45,30 @@ export default function PreferencesHubView() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { isSectionEnabled } = useFeatureControl();
+
+  const visibleSections = useMemo(
+    () => ALL_SECTIONS.filter((sec) => isSectionEnabled(sec.featureKey)),
+    [isSectionEnabled]
+  );
 
   const basePath = location.pathname.startsWith("/personalize") ? "/personalize" : "/preferences";
 
   // Determine active section from route path or query parameter
   const resolveSection = (): PreferencesSectionId => {
-    if (pathSectionId && SECTIONS.some((s) => s.id === pathSectionId)) {
+    const activePool = visibleSections.length > 0 ? visibleSections : ALL_SECTIONS;
+    if (pathSectionId && activePool.some((s) => s.id === pathSectionId)) {
       return pathSectionId as PreferencesSectionId;
     }
-    if (location.pathname === "/appearance") return "appearance";
-    if (location.pathname === "/date-time") return "datetime";
-    if (location.pathname === "/language") return "language";
+    if (location.pathname === "/appearance" && activePool.some((s) => s.id === "appearance")) return "appearance";
+    if (location.pathname === "/date-time" && activePool.some((s) => s.id === "datetime")) return "datetime";
+    if (location.pathname === "/language" && activePool.some((s) => s.id === "language")) return "language";
 
     const querySec = searchParams.get("section") || searchParams.get("tab");
-    if (querySec && SECTIONS.some((s) => s.id === querySec)) {
+    if (querySec && activePool.some((s) => s.id === querySec)) {
       return querySec as PreferencesSectionId;
     }
-    return "appearance";
+    return (activePool[0]?.id || "appearance") as PreferencesSectionId;
   };
 
   const [activeSection, setActiveSection] = useState<string>(resolveSection);
@@ -63,7 +78,7 @@ export default function PreferencesHubView() {
     if (nextSection !== activeSection) {
       setActiveSection(nextSection);
     }
-  }, [location.pathname, pathSectionId, searchParams]);
+  }, [location.pathname, pathSectionId, searchParams, visibleSections]);
 
   const handleSectionChange = (sectionId: string | null) => {
     setActiveSection(sectionId);
@@ -79,13 +94,13 @@ export default function PreferencesHubView() {
     navigate(basePath, { replace: true });
   };
 
-  const currentRenderSection = activeSection || "appearance";
+  const currentRenderSection = activeSection || visibleSections[0]?.id || "appearance";
 
   return (
     <SettingsSplitLayout
       title=""
       subtitle=""
-      sections={SECTIONS}
+      sections={visibleSections}
       activeSection={activeSection}
       onSectionChange={handleSectionChange}
       onBackToMenu={handleBackToMenu}

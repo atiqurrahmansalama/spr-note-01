@@ -14,15 +14,72 @@ interface ConfirmDialogState {
   onConfirm: () => void | Promise<void>;
 }
 
+interface CachedProfileMeta {
+  user: UserProfile | null;
+  is2FAEnabled: boolean;
+  passkeysCount: number;
+}
+
+const PROFILE_CACHE_PREFIX = 'spr_profile_settings_cache_';
+
+function resolveProfileCacheKey(userObj?: UserProfile | null): string {
+  const id = userObj?.id || userObj?.username || 'current';
+  return `${PROFILE_CACHE_PREFIX}${id}`;
+}
+
+function readCachedProfile(userObj?: UserProfile | null): CachedProfileMeta | null {
+  try {
+    const raw = localStorage.getItem(resolveProfileCacheKey(userObj));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        user: parsed.user || null,
+        is2FAEnabled: Boolean(parsed.is2FAEnabled),
+        passkeysCount: Number(parsed.passkeysCount || 0),
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedProfile(userObj: UserProfile | null, is2FAEnabled: boolean, passkeysCount: number): void {
+  if (!userObj) return;
+  try {
+    localStorage.setItem(
+      resolveProfileCacheKey(userObj),
+      JSON.stringify({ user: userObj, is2FAEnabled, passkeysCount })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function useProfileSettings() {
   const { showToast } = useToast();
   const { t } = useTranslation('profile');
 
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [is2FAEnabled, setIs2FAEnabled] = useState<boolean>(false);
-  const [passkeysCount, setPasskeysCount] = useState<number>(0);
-  const [savedAccountsCount, setSavedAccountsCount] = useState<number>(1);
+  const initialBootstrap = useMemo(() => {
+    const localUser = authStore.getUser() as UserProfile | null;
+    const cached = readCachedProfile(localUser);
+    const hydratedUser =
+      cached?.user || (localUser && Object.keys(localUser).length > 0 ? localUser : null);
+    const saved = multiAccount.getAccounts() || [];
+    return {
+      user: hydratedUser,
+      is2FAEnabled: cached?.is2FAEnabled ?? Boolean(hydratedUser?.is_2fa_enabled),
+      passkeysCount: cached?.passkeysCount ?? Number(hydratedUser?.passkeys_count || 0),
+      savedAccountsCount: Math.max(1, saved.length),
+    };
+  }, []);
+
+  const [user, setUser] = useState<UserProfile | null>(initialBootstrap.user);
+  const [loading, setLoading] = useState<boolean>(!initialBootstrap.user);
+  const [is2FAEnabled, setIs2FAEnabled] = useState<boolean>(initialBootstrap.is2FAEnabled);
+  const [passkeysCount, setPasskeysCount] = useState<number>(initialBootstrap.passkeysCount);
+  const [savedAccountsCount, setSavedAccountsCount] = useState<number>(initialBootstrap.savedAccountsCount);
 
   // Reusable confirmation dialog state for critical actions
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>({
@@ -34,8 +91,18 @@ export function useProfileSettings() {
     onConfirm: () => {},
   });
 
+  // Persist updates to tenant/user-scoped profile cache for instant subsequent visits
+  useEffect(() => {
+    if (user) {
+      writeCachedProfile(user, is2FAEnabled, passkeysCount);
+    }
+  }, [user, is2FAEnabled, passkeysCount]);
+
   const loadUserProfile = useCallback(async () => {
-    setLoading(true);
+    const hasWarmData = Boolean(authStore.getUser() || readCachedProfile(authStore.getUser() as UserProfile | null));
+    if (!hasWarmData) {
+      setLoading(true);
+    }
     try {
       let res = await fetchWithAuth('/api/v1/auth/profile/');
       if (!res.ok) {
@@ -44,12 +111,15 @@ export function useProfileSettings() {
 
       if (res.ok) {
         const data = await res.json();
+        const next2FA = !!data.is_2fa_enabled;
+        const nextPasskeys = data.passkeys_count || 0;
         setUser(data);
-        setIs2FAEnabled(!!data.is_2fa_enabled);
-        setPasskeysCount(data.passkeys_count || 0);
+        setIs2FAEnabled(next2FA);
+        setPasskeysCount(nextPasskeys);
+        writeCachedProfile(data, next2FA, nextPasskeys);
       } else {
         const localUser = authStore.getUser() || {};
-        setUser(localUser);
+        setUser((prev) => prev || localUser);
       }
 
       const saved = multiAccount.getAccounts() || [];
@@ -69,7 +139,7 @@ export function useProfileSettings() {
       }
     } catch {
       const localUser = authStore.getUser() || {};
-      setUser(localUser);
+      setUser((prev) => prev || localUser);
     } finally {
       setLoading(false);
     }

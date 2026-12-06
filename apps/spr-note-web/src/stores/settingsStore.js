@@ -4,7 +4,7 @@
  * Appearance, Copy Report, and Sidebar preferences.
  */
 
-import { KEYS, readString, writeString } from "./coreStore";
+import { KEYS, readString, writeString, readJSON, writeJSON } from "./coreStore";
 
 // ─── Appearance Settings ─────────────────────────────────────────────────────
 
@@ -20,6 +20,9 @@ export const appearanceSettings = {
 
   getFontSize:  () => readString(KEYS.FONT_SIZE, "normal"),
   saveFontSize: (v) => writeString(KEYS.FONT_SIZE, v),
+
+  getLanguageFonts:  () => readJSON(KEYS.LANGUAGE_FONTS, {}),
+  saveLanguageFonts: (v) => writeJSON(KEYS.LANGUAGE_FONTS, v || {}),
 
   getNumeralSystem:  () => readString(KEYS.NUMERAL_SYSTEM, "LATIN"),
   saveNumeralSystem: (v) => writeString(KEYS.NUMERAL_SYSTEM, v),

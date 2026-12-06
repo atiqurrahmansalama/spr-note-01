@@ -27,7 +27,6 @@ import {
 } from './components';
 
 import {
-  EditProfileDrawer,
   ChangePasswordDrawer,
   ActiveSessionsDrawer,
   SecurityLogsDrawer,
@@ -66,24 +65,6 @@ export const ProfileSettingsView: React.FC = () => {
   } = useProfileSettings();
 
   // ── Register Right Sidebar Drawers ── //
-
-  useDrawerRegistration(
-    'profile-edit',
-    () => ({
-      title: t('drawerEditProfileTitle', 'Edit Profile Information'),
-      category: t('title', 'Profile & Account Settings'),
-      size: 'md',
-      content: (
-        <EditProfileDrawer
-          key={`drawer-profile-edit-${user?.id || 'me'}`}
-          user={user}
-          onProfileUpdated={(updated) => setUser(updated)}
-          onClose={closeDrawer}
-        />
-      ),
-    }),
-    [user, setUser, closeDrawer, t]
-  );
 
   const isPasswordUsable = user?.has_password !== false && user?.has_usable_password !== false;
 
@@ -411,8 +392,6 @@ export const ProfileSettingsView: React.FC = () => {
           <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[960px]:grid-cols-1 gap-4 @[960px]:gap-6">
             <ProfileHeroCard
               user={user}
-              onEditProfile={() => openDrawer('profile-edit')}
-              onChangeAvatar={() => openDrawer('profile-edit')}
               onVerifyEmail={() => openDrawer('profile-change-email')}
             />
 

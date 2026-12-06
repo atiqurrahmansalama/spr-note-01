@@ -156,8 +156,6 @@ export default {
   confirmDisable2faAction: "2FA غیر فعال کریں",
 
   // Drawers
-  drawerEditProfileTitle: "پروفائل کی معلومات میں ترمیم کریں",
-  drawerEditProfileSubtitle: "ڈسپلے کا نام، تصویر اور اسناد اپ ڈیٹ کریں۔",
   drawerPasswordTitle: "اکاؤنٹ کا پاس ورڈ تبدیل کریں",
   drawerPasswordSubtitle: "اپنے اکاؤنٹ کی حفاظت کے لیے ایک مضبوط پاس ورڈ منتخب کریں۔",
   drawerSetPasswordTitle: "اکاؤنٹ کا پاس ورڈ سیٹ کریں",
@@ -278,7 +276,7 @@ export default {
   newCodesNotice: "نئے ہنگامی بیک اپ کوڈز بن گئے ہیں۔ پرانے کوڈز اب ناقابل استعمال ہیں۔",
 
   // Connected Social & SSO Accounts
-  socialAccountsSection: "منسلک سوشل اور سنگل سائن آن (SSO)",
+  socialAccountsSection: "منسلک سوشل اکاؤنٹس",
   socialAccountsDesc: "اس اکاؤنٹ کے ساتھ منسلک فریق ثالث کی شناخت اور سائن آن فراہم کنندگان کا نظم کریں۔",
   googleAccountTitle: "Google Workspace / Gmail",
   googleConnectedDesc: "آپ کے Google اکاؤنٹ کے ساتھ ون کلک سائن ان منسلک ہے۔",

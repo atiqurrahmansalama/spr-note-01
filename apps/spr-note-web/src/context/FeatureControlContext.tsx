@@ -186,6 +186,9 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   admin_tools: true,
   settings_personalize: true,
   personalize_tab_appearance: true,
+  appearance_mode_switcher: true,
+  appearance_theme_selector: true,
+  appearance_font_selector: true,
   personalize_tab_datetime: true,
   personalize_tab_language: true,
   version_control: true,
@@ -193,17 +196,19 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   // 12. System & Standalone
   system_standalone_modules: true,
   nav_print_studio: true,
-  nav_shortcuts: true,
-  nav_app_guide: true,
-  nav_about: true,
-  nav_official_website: true,
   system_multilingual_translation: true,
   multilingual_lang_en: true,
   multilingual_lang_bn: true,
   multilingual_lang_ar: true,
   multilingual_lang_ur: true,
   system_notifications: true,
-  system_theme_switcher: true,
+
+  // 13. Sidebar Features
+  sidebar_features: true,
+  nav_shortcuts: true,
+  nav_app_guide: true,
+  nav_about: true,
+  nav_official_website: true,
 };
 
 const getCachedConfig = (userId: string | number | null): Record<string, boolean> => {

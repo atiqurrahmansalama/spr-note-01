@@ -17,23 +17,22 @@ export const ProfileSecurityScoreCard: React.FC<ProfileSecurityScoreCardProps> =
   const getLevelBadgeClass = () => {
     switch (metric.level) {
       case 'optimal':
-        return 'theme-bg-accent-soft theme-accent border theme-border';
       case 'strong':
-        return 'theme-bg-accent-soft theme-accent border theme-border';
+        return 'bg-[var(--accent-main)]/15 theme-accent border-0';
       case 'moderate':
-        return 'theme-bg-warning-soft text-amber-500 border border-amber-500/20';
+        return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-0';
       case 'critical':
       default:
-        return 'theme-bg-danger-soft theme-danger border border-rose-500/20';
+        return 'bg-rose-500/15 theme-danger border-0';
     }
   };
 
   return (
-    <div className="theme-bg-surface border theme-border rounded-2xl p-5 shadow-xs space-y-4 select-none">
+    <div className="theme-bg-surface border-0 ring-0 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 select-none">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-lg theme-bg-sub border theme-border flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl theme-bg-app border-0 flex items-center justify-center shrink-0">
             <ShieldCheckIcon className="w-4 h-4 theme-accent" />
           </div>
           <div className="min-w-0 flex-1">
@@ -47,14 +46,14 @@ export const ProfileSecurityScoreCard: React.FC<ProfileSecurityScoreCardProps> =
         </div>
 
         <span
-          className={`text-xs px-2.5 py-1 rounded-full font-bold border inline-flex items-center gap-1 shrink-0 ${getLevelBadgeClass()}`}
+          className={`text-xs px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 shrink-0 ${getLevelBadgeClass()}`}
         >
           {formatNumber(metric.score)}%
         </span>
       </div>
 
       {/* Progress Bar */}
-      <div className="w-full theme-bg-sub rounded-full h-2 overflow-hidden border theme-border">
+      <div className="w-full theme-bg-app rounded-full h-2 overflow-hidden border-0">
         <div
           className="h-full theme-bg-accent transition-all duration-500 rounded-full"
           style={{ width: `${Math.min(100, Math.max(10, metric.score))}%` }}
@@ -66,7 +65,7 @@ export const ProfileSecurityScoreCard: React.FC<ProfileSecurityScoreCardProps> =
       </p>
 
       {/* Checklist Grid */}
-      <div className="pt-2 border-t theme-border space-y-1.5">
+      <div className="pt-1 space-y-1">
         {metric.checks.map((chk) => {
           const isClickable = !!chk.drawerKey;
           return (
@@ -77,8 +76,8 @@ export const ProfileSecurityScoreCard: React.FC<ProfileSecurityScoreCardProps> =
               }}
               role={isClickable ? 'button' : undefined}
               tabIndex={isClickable ? 0 : undefined}
-              className={`flex items-center justify-between text-xs py-1 px-1.5 rounded-lg transition-colors ${
-                isClickable ? 'hover:theme-bg-sub cursor-pointer group' : ''
+              className={`flex items-center justify-between text-xs py-1.5 px-2 rounded-xl transition-colors ${
+                isClickable ? 'hover:theme-bg-app cursor-pointer group' : ''
               }`}
             >
               <span className="theme-text-secondary truncate pr-2 group-hover:theme-text-primary transition-colors">

@@ -342,6 +342,14 @@ class ControlPanelSectionTreeView(APIView):
         needs_student_roster_parent_upgrade = AppSection.objects.filter(section_key='student_roster', is_parent=False).exists()
         needs_standalone_parent_upgrade = not AppSection.objects.filter(section_key='system_standalone_modules').exists()
         needs_campus_group_upgrade = not AppSection.objects.filter(section_key='campus_group_academies').exists()
+        needs_sidebar_features_upgrade = not AppSection.objects.filter(section_key='sidebar_features').exists()
+        needs_appearance_children_upgrade = (
+            not AppSection.objects.filter(section_key='appearance_mode_switcher').exists()
+            or AppSection.objects.filter(section_key='system_theme_switcher').exists()
+        )
+        needs_appearance_parent_upgrade = AppSection.objects.filter(
+            section_key='personalize_tab_appearance', is_parent=False
+        ).exists()
         if (
             not registry_keys.issubset(db_keys)
             or not AppSectionCategory.objects.exists()
@@ -349,6 +357,9 @@ class ControlPanelSectionTreeView(APIView):
             or needs_student_roster_parent_upgrade
             or needs_standalone_parent_upgrade
             or needs_campus_group_upgrade
+            or needs_sidebar_features_upgrade
+            or needs_appearance_children_upgrade
+            or needs_appearance_parent_upgrade
         ):
             sync_feature_registry_to_db()
 

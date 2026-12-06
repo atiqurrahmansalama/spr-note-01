@@ -129,7 +129,6 @@ export interface SecurityScoreMetric {
 }
 
 export type ProfileDrawerKey =
-  | 'profile-edit'
   | 'profile-password'
   | 'profile-sessions'
   | 'profile-logs'

@@ -236,7 +236,7 @@ export default function AppHeader({
         <SaveStatusBadge />
 
         {/* 3-State Theme Toggle Button: Light -> Dark -> System */}
-        {isFeatureEnabled("system_theme_switcher") && (
+        {isFeatureEnabled("personalize_tab_appearance") && isFeatureEnabled("appearance_mode_switcher") && (
           <IconButton
             icon={
               themeContext.modeId === "light"

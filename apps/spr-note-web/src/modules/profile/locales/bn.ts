@@ -156,8 +156,6 @@ export default {
   confirmDisable2faAction: "2FA নিষ্ক্রিয় করুন",
 
   // Drawers
-  drawerEditProfileTitle: "প্রোফাইল তথ্য সম্পাদনা",
-  drawerEditProfileSubtitle: "ডিসপ্লে নাম, ছবি এবং অন্যান্য তথ্য আপডেট করুন।",
   drawerPasswordTitle: "অ্যাকাউন্ট পাসওয়ার্ড পরিবর্তন",
   drawerPasswordSubtitle: "অ্যাকাউন্টের সুরক্ষার জন্য একটি শক্তিশালী পাসওয়ার্ড নির্বাচন করুন।",
   drawerSetPasswordTitle: "অ্যাকাউন্ট পাসওয়ার্ড সেট করুন",
@@ -278,7 +276,7 @@ export default {
   newCodesNotice: "নতুন জরুরি ব্যাকআপ রিকভারি কোড তৈরি হয়েছে। পূর্বের কোডগুলো এখন অকার্যকর।",
 
   // Connected Social & SSO Accounts
-  socialAccountsSection: "সংযুক্ত সোশাল ও সিঙ্গেল সাইন-অন (SSO)",
+  socialAccountsSection: "সংযুক্ত সোশ্যাল অ্যাকাউন্টস",
   socialAccountsDesc: "এই অ্যাকাউন্টের সাথে সংযুক্ত থার্ড-পার্টি সোশ্যাল অ্যাকাউন্ট ও এসএসও প্রোভাইডার পরিচালনা করুন।",
   googleAccountTitle: "Google Workspace / Gmail",
   googleConnectedDesc: "আপনার Google অ্যাকাউন্টের সাথে ওয়ান-ক্লিক সাইন-ইন সংযুক্ত রয়েছে।",

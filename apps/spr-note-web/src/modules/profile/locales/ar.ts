@@ -156,8 +156,6 @@ export default {
   confirmDisable2faAction: "تعطيل 2FA",
 
   // Drawers
-  drawerEditProfileTitle: "تعديل الملف الشخصي",
-  drawerEditProfileSubtitle: "تحديث الاسم المعروض والصورة وبيانات الاعتماد.",
   drawerPasswordTitle: "تحديث كلمة مرور الحساب",
   drawerPasswordSubtitle: "اختر كلمة مرور قوية لحماية حسابك.",
   drawerSetPasswordTitle: "تعيين كلمة مرور الحساب",
@@ -278,7 +276,7 @@ export default {
   newCodesNotice: "تم إنشاء رموز استرداد احتياطية جديدة. الرموز السابقة أصبحت غير صالحة.",
 
   // Connected Social & SSO Accounts
-  socialAccountsSection: "الحسابات الاجتماعية وتسجيل الدخول الموحد (SSO)",
+  socialAccountsSection: "حسابات التواصل المرتبطة",
   socialAccountsDesc: "إدارة الحسابات الخارجية وموفري تسجيل الدخول الموحد المرتبطين بهذا الحساب.",
   googleAccountTitle: "Google Workspace / Gmail",
   googleConnectedDesc: "مرتبط لتسجيل الدخول السريع بنقرة واحدة بحساب Google.",

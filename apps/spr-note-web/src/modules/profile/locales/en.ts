@@ -174,8 +174,6 @@ export default {
   confirmDisable2faAction: "Disable 2FA",
 
   // Drawers
-  drawerEditProfileTitle: "Edit Profile Information",
-  drawerEditProfileSubtitle: "Update display name, avatar photo, and contact credentials.",
   drawerPasswordTitle: "Update Account Password",
   drawerPasswordSubtitle: "Choose a strong password to safeguard account access.",
   drawerSetPasswordTitle: "Set Account Password",
@@ -280,7 +278,7 @@ export default {
   newCodesNotice: "New emergency backup recovery codes have been generated. Previous codes are now invalid.",
 
   // Connected Social & SSO Accounts
-  socialAccountsSection: "Connected Social & Single Sign-On (SSO)",
+  socialAccountsSection: "Connected Social Accounts",
   socialAccountsDesc: "Manage third-party identities and single sign-on providers linked to this account.",
   googleAccountTitle: "Google Workspace / Gmail",
   googleConnectedDesc: "Linked for one-click SSO sign-in with your Google account.",

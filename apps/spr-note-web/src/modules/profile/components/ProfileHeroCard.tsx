@@ -1,11 +1,8 @@
 import React from 'react';
 import {
-  CameraIcon,
-  EditIcon as EditPencilIcon,
   CheckIcon,
   AlertCircleIcon,
 } from '../../../components/ui/Icons';
-import IconButton from '../../../components/ui/IconButton';
 import { useTranslation } from '../../../i18n';
 import { useTenant } from '../../../context/TenantContext';
 import { extractRoleName } from '../../../utils/roleUtils';
@@ -13,15 +10,11 @@ import type { UserProfile } from '../types';
 
 interface ProfileHeroCardProps {
   user: UserProfile | null;
-  onEditProfile: () => void;
-  onChangeAvatar?: () => void;
   onVerifyEmail?: () => void;
 }
 
 export const ProfileHeroCard: React.FC<ProfileHeroCardProps> = ({
   user,
-  onEditProfile,
-  onChangeAvatar,
   onVerifyEmail,
 }) => {
   const { t } = useTranslation('profile');
@@ -58,31 +51,18 @@ export const ProfileHeroCard: React.FC<ProfileHeroCardProps> = ({
       );
 
   return (
-    <div className="theme-bg-surface border theme-border rounded-2xl p-7 sm:p-8 text-center shadow-xs relative overflow-hidden select-none">
+    <div className="theme-bg-surface border-0 ring-0 rounded-3xl p-6 sm:p-7 text-center shadow-xs relative overflow-hidden select-none">
       {/* Background Accent Soft Glow */}
-      <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-32 theme-bg-accent-soft rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-32 theme-bg-accent-soft opacity-60 rounded-full blur-3xl pointer-events-none" />
 
       {/* Avatar Centering Container */}
       <div className="w-full flex justify-center items-center">
-        <div className="relative w-20 h-20 sm:w-22 sm:h-22 group">
-          <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 theme-border shadow-xs overflow-hidden theme-bg-sub flex items-center justify-center theme-text-primary">
-            {user.avatar_url ? (
-              <img src={user.avatar_url} alt={fullName} className="w-full h-full object-cover" />
-            ) : (
-              <span className="text-2xl sm:text-3xl font-bold theme-text-primary">{avatarInitial}</span>
-            )}
-          </div>
-
-          {/* Hover Camera Overlay */}
-          <button
-            type="button"
-            onClick={onChangeAvatar || onEditProfile}
-            className="bg-black/50 hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-full flex items-center justify-center absolute inset-0 text-white"
-            title={t('changeAvatar', 'Change Avatar Photo')}
-            aria-label={t('changeAvatar', 'Change Avatar Photo')}
-          >
-            <CameraIcon className="w-5 h-5 theme-accent" />
-          </button>
+        <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-full border-0 ring-0 shadow-xs overflow-hidden theme-bg-app flex items-center justify-center theme-text-primary">
+          {user.avatar_url ? (
+            <img src={user.avatar_url} alt={fullName} className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-2xl sm:text-3xl font-bold theme-text-primary">{avatarInitial}</span>
+          )}
         </div>
       </div>
 
@@ -105,7 +85,7 @@ export const ProfileHeroCard: React.FC<ProfileHeroCardProps> = ({
               <button
                 type="button"
                 onClick={onVerifyEmail}
-                className="text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition cursor-pointer inline-flex items-center gap-1 shadow-2xs active:scale-95"
+                className="text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border-0 hover:bg-amber-500/25 transition cursor-pointer inline-flex items-center gap-1 active:scale-95"
                 title={t('verifyNow', 'Verify Now')}
               >
                 <AlertCircleIcon className="w-2.5 h-2.5" />
@@ -138,17 +118,6 @@ export const ProfileHeroCard: React.FC<ProfileHeroCardProps> = ({
         </div>
       </div>
 
-      {/* Bottom Right Corner Edit Profile Icon Button */}
-      <div className="absolute bottom-3.5 right-3.5 rtl:right-auto rtl:left-3.5 z-10">
-        <IconButton
-          icon={EditPencilIcon}
-          variant="sub"
-          size="sm"
-          onClick={onEditProfile}
-          title={t('editProfile', 'Edit Profile')}
-          ariaLabel={t('editProfile', 'Edit Profile')}
-        />
-      </div>
     </div>
   );
 };

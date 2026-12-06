@@ -108,9 +108,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
         isBlockedBySource
           ? t('badges.blockedBySourceTooltip', `Source module "${sourceLabel}" is disabled. Enable it to activate this widget.`)
           : isExpandableParent
-          ? isExpanded
-            ? t('actions.collapse', 'Collapse sub-modules')
-            : t('actions.expand', 'Expand sub-modules')
+          ? section.title
           : !hasSwitch
           ? section.title
           : isChild && !parentActive
@@ -135,8 +133,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
                 onToggleExpand?.();
               }}
               className="p-1 -ml-1 rounded-lg theme-text-secondary group-hover:theme-text-primary hover:theme-bg-sub transition-colors cursor-pointer flex items-center justify-center shrink-0"
-              title={isExpanded ? t('actions.collapse', 'Collapse sub-modules') : t('actions.expand', 'Expand sub-modules')}
-              aria-label={isExpanded ? t('actions.collapse', 'Collapse sub-modules') : t('actions.expand', 'Expand sub-modules')}
+              aria-label={section.title}
               aria-expanded={isExpanded}
             >
               <ChevronIcon isOpen={isExpanded} className="w-3.5 h-3.5" />
@@ -246,12 +243,10 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
               e.stopPropagation();
               onToggleExpand?.();
             }}
-            className="p-1.5 rounded-xl theme-bg-sub/60 hover:theme-bg-sub theme-text-secondary hover:theme-text-primary transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
-            title={isExpanded ? t('actions.collapse', 'Collapse') : t('actions.expand', 'Expand')}
+            className="p-2 rounded-xl theme-bg-sub/60 hover:theme-bg-sub theme-text-secondary hover:theme-text-primary transition-colors cursor-pointer flex items-center justify-center"
+            aria-label={section.title}
+            aria-expanded={isExpanded}
           >
-            <span className="text-[11px] font-medium hidden sm:inline">
-              {isExpanded ? t('actions.collapse', 'Collapse') : t('actions.expand', 'Expand')}
-            </span>
             <ChevronIcon isOpen={isExpanded} className="w-3.5 h-3.5" />
           </button>
         </div>

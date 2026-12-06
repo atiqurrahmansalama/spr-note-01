@@ -1,4 +1,3 @@
-export { default as EditProfileDrawer } from './EditProfileDrawer';
 export { default as ChangePasswordDrawer } from './ChangePasswordDrawer';
 export { default as ActiveSessionsDrawer } from './ActiveSessionsDrawer';
 export { default as SecurityLogsDrawer } from './SecurityLogsDrawer';
