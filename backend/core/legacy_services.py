@@ -130,10 +130,11 @@ def sync_feature_registry_to_db():
     category_titles = {
         "NAVIGATION": "Dashboard",
         "ACTION_HELPDESK": "Action & Helpdesk",
-        "INSTITUTIONS": "Academic Organization",
-        "ACADEMIC": "Daily Classroom",
+        "INSTITUTIONS": "Institution & Campus",
+        "ACADEMIC": "Academic & Classroom",
         "EXAMINATIONS": "Examination & Results",
         "STUDENTS": "Student",
+        "RESIDENTIAL": "Hostel & Residential",
         "STAFF": "Staff Management",
         "FINANCE": "Finance & Accounts",
         "ADMIN": "App Management",

@@ -1,0 +1,1 @@
+export { useClassesHubMetrics } from './useClassesHubMetrics';

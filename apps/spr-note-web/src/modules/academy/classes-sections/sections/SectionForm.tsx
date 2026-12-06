@@ -192,7 +192,7 @@ export default function SectionForm({
     <DrawerContainer padding="none" spacing="normal">
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
         {eligibleClassList.length === 0 && (
-          <div className="p-3 rounded-xl theme-bg-sub border theme-border text-xs theme-text-secondary">
+          <div className="p-3.5 rounded-2xl theme-bg-app border-0 text-xs theme-text-secondary">
             <p className="font-bold theme-text-primary">No Classes with Section Support</p>
             <p className="mt-0.5">
               Sections must belong to a class that has "Enable Section Divisions" turned on.
@@ -202,7 +202,7 @@ export default function SectionForm({
 
         {/* ─── 1. Section Information ─── */}
         <DrawerSection title="Section Information" icon={SectionIcon}>
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
             <div>
               <ClassSelect
                 label="Target Class"
@@ -227,7 +227,7 @@ export default function SectionForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
             <div>
               <CustomInput
                 label="Room Number"
@@ -280,9 +280,9 @@ export default function SectionForm({
               onChange={handleGroupToggle}
               label={
                 <span className="flex items-center gap-2">
-                  <span className="font-bold text-xs sm:text-sm theme-text-primary">Enable Group Divisions</span>
+                  <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">Enable Group Divisions</span>
                   {activeGroupCount > 0 && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border-0 bg-[var(--accent-main)]/15 theme-accent">
                       {activeGroupCount} Group{activeGroupCount > 1 ? 's' : ''} Active
                     </span>
                   )}

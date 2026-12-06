@@ -90,6 +90,13 @@ export interface TeacherUser {
   phone_number?: string;
 }
 
+export interface DepartmentMetrics {
+  total_departments: number;
+  total_classes: number;
+  total_enrolled_students: number;
+  quran_tracker_count: number;
+}
+
 export interface ClassMetrics {
   total_classes: number;
   total_enrolled_students: number;

@@ -118,28 +118,27 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
     },
     {
       id: "Academy",
-      name: "Academic Work",
+      name: "Institution & Campus",
       i18nKey: "academy",
       Icon: BuildingOfficeIcon,
       hasSub: true,
       key: "nav_institution",
       subItems: [
         { id: "Academy Profile", name: "Academy Profile", i18nKey: "institutionProfile", path: "/academy-profile", matchPaths: ["/academy-profile", "/academy/profile", "/settings/institution", "/institution-profile"], Icon: BuildingOfficeIcon, key: "settings_institution" },
-        { id: "Campus Structure", name: "Campus Structure", i18nKey: "campusProfile", path: "/academy/campus-profile", matchPaths: ["/academy/campus-profile", "/campus-profile", "/academy/branches", "/academy/departments", "/student-management/departments"], Icon: BuildingOfficeIcon, key: "campus_profile" },
-        { id: "Classes & Sections", name: "Classes & Sections", i18nKey: "classesGroups", path: "/academy/classes-groups", matchPaths: ["/academy/classes-groups", "/classes-groups", "/academy/classes", "/academy/groups", "/student-management/classes", "/student-management/groups"], Icon: ClassIcon, key: "student_classes" },
-        { id: "Routine & Curriculum", name: "Routine & Curriculum", i18nKey: "routineCurriculum", path: "/academy/periods", matchPaths: ["/academy/periods"], Icon: TimerIcon, key: "class_period_slots" },
-        { id: "Calendar & Events", name: "Calendar & Events", i18nKey: "calendarSchedule", path: "/academy/calendar-events", matchPaths: ["/academy/calendar-events", "/academy/calendar-schedule", "/academy/working-hours"], Icon: CalendarIcon, key: "academy_calendar_events" },
-        { id: "Residential & Quarters", name: "Residential & Quarters", i18nKey: "residentialDormitory", path: "/academy/residential-quarters", matchPaths: ["/academy/residential-quarters", "/academy/residential", "/academy/dormitory", "/residential-quarters"], Icon: HomeIcon, key: "residential_quarters" },
+        { id: "Campus Structure", name: "Campus Structure", i18nKey: "campusProfile", path: "/academy/campus-profile", matchPaths: ["/academy/campus-profile", "/campus-profile", "/academy/branches"], Icon: BuildingOfficeIcon, key: "campus_profile" },
+        { id: "Calendar & Working Hours", name: "Calendar & Working Hours", i18nKey: "calendarSchedule", path: "/academy/calendar-events", matchPaths: ["/academy/calendar-events", "/academy/calendar-schedule", "/academy/working-hours"], Icon: CalendarIcon, key: "academy_calendar_events" },
       ]
     },
     {
       id: "Daily Classroom",
-      name: "Daily Classroom",
+      name: "Academic & Classroom",
       i18nKey: "dailyClassroom",
       Icon: BookOpenIcon,
       hasSub: true,
       key: "nav_academic_studies",
       subItems: [
+        { id: "Classes & Sections", name: "Classes & Sections", i18nKey: "classesGroups", path: "/academy/classes-groups", matchPaths: ["/academy/classes-groups", "/classes-groups", "/academy/departments", "/academy/classes", "/academy/groups", "/student-management/departments", "/student-management/classes", "/student-management/groups"], Icon: ClassIcon, key: "student_classes" },
+        { id: "Curriculum & Routine", name: "Curriculum & Routine", i18nKey: "routineCurriculum", path: "/academy/periods", matchPaths: ["/academy/periods"], Icon: TimerIcon, key: "class_period_slots" },
         {
           id: "Class Attendance",
           name: "Class Attendance",
@@ -277,8 +276,19 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       key: "nav_student_management",
       subItems: [
         { id: "Student Directory", name: "Student Directory", i18nKey: "studentDirectory", path: "/students", matchPaths: ["/students", "/student-roster", "/groups-students"], Icon: StudentIcon, key: "student_roster" },
-        { id: "Residential Attendance", name: "Residential Attendance", i18nKey: "residentialAttendance", path: "/attendance/students/residential", matchPaths: ["/attendance/students/residential"], Icon: TimerIcon, key: "residential_attendance" },
         { id: "Admission", name: "Admission", i18nKey: "admission", path: "/admission", matchPaths: ["/admission", "/short-admission", "/admission/short"], Icon: AdmissionIcon, key: "student_admission" },
+      ]
+    },
+    {
+      id: "Hostel & Residential",
+      name: "Hostel & Residential",
+      i18nKey: "hostelResidential",
+      Icon: HomeIcon,
+      hasSub: true,
+      key: "nav_residential",
+      subItems: [
+        { id: "Residential Attendance", name: "Residential Attendance", i18nKey: "residentialAttendance", path: "/attendance/students/residential", matchPaths: ["/attendance/students/residential"], Icon: TimerIcon, key: "residential_attendance" },
+        { id: "Residential & Quarters", name: "Residential & Quarters", i18nKey: "residentialDormitory", path: "/academy/residential-quarters", matchPaths: ["/academy/residential-quarters", "/academy/residential", "/academy/dormitory", "/residential-quarters"], Icon: HomeIcon, key: "residential_quarters" },
       ]
     },
     {
@@ -289,9 +299,10 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       hasSub: true,
       key: "nav_staff_management",
       subItems: [
-        { id: "Staff Directory", name: "Staff Directory", i18nKey: "staffRoster", path: "/staff/roster", matchPaths: ["/staff/roster", "/staff"], Icon: TeacherIcon, key: "staff_roster" },
+        { id: "Staff Directory", name: "Staff Directory", i18nKey: "staffRoster", path: "/staff/roster", exactMatchPaths: ["/staff"], matchPaths: ["/staff/roster"], Icon: TeacherIcon, key: "staff_roster" },
         { id: "Teacher Class Attendance", name: "Teacher Class Attendance", i18nKey: "teacherAttendance", path: "/staff/teacher-attendance", matchPaths: ["/staff/teacher-attendance"], Icon: ClassIcon, key: "teacher_class_attendance" },
         { id: "Staff Daily Attendance", name: "Staff Daily Attendance", i18nKey: "staffDailyAttendance", path: "/staff/attendance", matchPaths: ["/staff/attendance"], Icon: DutyIcon, key: "staff_daily_attendance" },
+        { id: "Official Duties", name: "Official Duties", i18nKey: "officialDuties", path: "/staff/official-duties", matchPaths: ["/staff/official-duties"], Icon: ChecklistIcon, key: "staff_official_duties" },
         { id: "Staff Onboarding", name: "Staff Onboarding", i18nKey: "staffOnboarding", path: "/staff/onboarding", matchPaths: ["/staff/onboarding"], Icon: AdmissionIcon, key: "staff_onboarding" },
       ]
     },

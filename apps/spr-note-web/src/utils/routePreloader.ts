@@ -18,7 +18,7 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   "/role-management": () => import("../modules/admin/role-management"),
   "/activity-analytics": () => import("../modules/admin/activity-analytics"),
   "/data-backup": () => import("../modules/settings/backup"),
-  "/app-management/notifications": () => import("../modules/app-management/notifications/NotificationManagementView"),
+  "/app-management/notifications": () => import("../modules/notifications/admin/NotificationManagementView"),
 
   // Academic Organization
   "/academy-profile": () => import("../modules/academy/profile"),

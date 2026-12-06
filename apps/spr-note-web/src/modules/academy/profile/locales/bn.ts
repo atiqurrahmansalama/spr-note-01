@@ -46,21 +46,6 @@ export default {
   streetAddressLabel: "ক্যাম্পাসের পূর্ণ ঠিকানা",
   streetAddressPlaceholder: "যেমন: বাড়ি #১২, রোড #৪, সেক্টর #৭, উত্তরা",
 
-  publicPortalsTitle: "পাবলিক একাডেমি লিংক ও পোর্টাল",
-  publicPortalsSubtitle: "অনলাইন ভর্তি, শিক্ষক-স্টাফ আবেদন এবং একাডেমি পোর্টালের স্বতন্ত্র লিংক",
-  canonicalUrlBadge: "ক্যানোনিকাল ইউআরএল ইঞ্জিন",
-  onlineAdmissionLinkTitle: "অনলাইন ভর্তি লিংক",
-  onlineAdmissionScopeBadge: "পাবলিক",
-  staffApplicationLinkTitle: "স্টাফ আবেদন লিংক",
-  staffApplicationScopeBadge: "শিক্ষক / স্টাফ",
-  academyPortalLinkTitle: "একাডেমি পাবলিক পোর্টাল",
-  academyPortalScopeBadge: "ল্যান্ডিং",
-  copyLink: "লিংক কপি",
-  openInNewTab: "নতুন ট্যাবে খুলুন",
-  admissionLinkCopied: "ভর্তি ফরমের লিংক কপি হয়েছে!",
-  staffLinkCopied: "স্টাফ আবেদনের লিংক কপি হয়েছে!",
-  portalLinkCopied: "একাডেমি পোর্টালের লিংক কপি হয়েছে!",
-
   lastUpdatedLabel: "সর্বশেষ হালনাগাদ",
   activeTenantContext: "সক্রিয় টেন্যান্ট ডেটাবেজ কনটেক্সট",
 };

@@ -76,15 +76,8 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   calendar_tab_personal_tasks: true,
   calendar_view_personal_tasks: true,
   calendar_add_personal_tasks: true,
-  calendar_view_official_duties: true,
-  calendar_manage_official_duties: true,
-  residential_quarters: true,
-  residential_tab_buildings: true,
-  residential_tab_rooms: true,
-  residential_tab_beds: true,
-  residential_tab_supervisors: true,
 
-  // 3. Daily Classroom
+  // 3. Academic & Classroom
   nav_academic_studies: true,
   monthly_attendance_matrix: true,
   lesson_management: true,
@@ -127,13 +120,21 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   student_profile_lifecycle_timeline: true,
   student_roster_edit_student: true,
   student_roster_academic_transfer: true,
-  residential_attendance: true,
   student_admission: true,
   student_admission_quick: true,
   student_quick_admission: true,
   student_admission_full: true,
   student_admission_online_qr: true,
   student_admission_pending_approvals: true,
+
+  // 5. Hostel & Residential
+  nav_residential: true,
+  residential_attendance: true,
+  residential_quarters: true,
+  residential_tab_buildings: true,
+  residential_tab_rooms: true,
+  residential_tab_beds: true,
+  residential_tab_supervisors: true,
 
   // 6. Staff Management
   nav_staff_management: true,
@@ -150,6 +151,9 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   teacher_class_attendance: true,
   staff_daily_attendance: true,
   staff_onboarding: true,
+  staff_official_duties: true,
+  calendar_view_official_duties: true,
+  calendar_manage_official_duties: true,
 
   // 8. Finance & Accounts
   nav_finance: true,

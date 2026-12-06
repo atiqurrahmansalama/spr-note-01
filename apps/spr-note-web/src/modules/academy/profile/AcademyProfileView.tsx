@@ -7,7 +7,6 @@ import {
   AcademyContactLocationSection,
   AcademyCredentialsSection,
   AcademyIdentityCard,
-  AcademyPublicPortalsCard,
 } from './components';
 import { useAcademyProfile } from './hooks';
 import type { AcademyProfileViewProps } from './types';
@@ -98,9 +97,6 @@ export const AcademyProfileView: React.FC<AcademyProfileViewProps> = ({
             onDistrictChange={handleDistrictChange}
           />
         </div>
-
-        {/* Public Institutional Links & Portals */}
-        <AcademyPublicPortalsCard formData={formData} />
 
         {/* Subtle Context Footer */}
         <div className="flex flex-col @[520px]:flex-row items-center justify-between gap-2 px-1 pt-1 text-xs theme-text-secondary">

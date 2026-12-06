@@ -46,21 +46,6 @@ export default {
   streetAddressLabel: "عنوان الشارع وموقع الحرم",
   streetAddressPlaceholder: "أدخل عنوان الحرم الكامل",
 
-  publicPortalsTitle: "الروابط والبوابات العامة للأكاديمية",
-  publicPortalsSubtitle: "روابط مخصصة للقبول الإلكتروني وتوظيف الكادر وبوابة الأكاديمية",
-  canonicalUrlBadge: "محرك الروابط الأساسي",
-  onlineAdmissionLinkTitle: "رابط القبول الإلكتروني",
-  onlineAdmissionScopeBadge: "عام",
-  staffApplicationLinkTitle: "رابط التقديم للكادر",
-  staffApplicationScopeBadge: "هيئة التدريس والموظفون",
-  academyPortalLinkTitle: "البوابة العامة للأكاديمية",
-  academyPortalScopeBadge: "الرئيسية",
-  copyLink: "نسخ الرابط",
-  openInNewTab: "فتح في علامة تبويب جديدة",
-  admissionLinkCopied: "تم نسخ رابط القبول العام!",
-  staffLinkCopied: "تم نسخ رابط تقديم الكادر!",
-  portalLinkCopied: "تم نسخ رابط بوابة الأكاديمية!",
-
   lastUpdatedLabel: "آخر تحديث",
   activeTenantContext: "سياق قاعدة بيانات المؤسسة النشطة",
 };

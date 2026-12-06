@@ -11,7 +11,7 @@ import IconButton from "../ui/IconButton";
 import ActionMenu, { ActionMenuItem, ActionMenuHeader } from "../ui/ActionMenu";
 import SaveStatusBadge from "../common/SaveStatusBadge";
 import { LanguageSelector } from "../../i18n";
-import NotificationBellDropdown from "./NotificationBellDropdown";
+import { NotificationBellDropdown } from "@/modules/notifications";
 import { useTheme } from "../../context/useTheme";
 import { useTenant } from "../../context/TenantContext";
 import { useToast } from "../../context/ToastContext";

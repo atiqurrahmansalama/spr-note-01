@@ -48,22 +48,6 @@ export default {
   streetAddressLabel: "Campus Street Address & Location",
   streetAddressPlaceholder: "e.g. House #12, Road #4, Sector #7, Uttara",
 
-  // Public Portals Card
-  publicPortalsTitle: "Public Academy Links & Portals",
-  publicPortalsSubtitle: "Tenant-isolated public links for online admission, staff onboarding, and academy portal",
-  canonicalUrlBadge: "Canonical URL Engine",
-  onlineAdmissionLinkTitle: "Online Admission Link",
-  onlineAdmissionScopeBadge: "Public",
-  staffApplicationLinkTitle: "Staff Application Link",
-  staffApplicationScopeBadge: "Staff / Faculty",
-  academyPortalLinkTitle: "Academy Public Portal",
-  academyPortalScopeBadge: "Landing",
-  copyLink: "Copy Link",
-  openInNewTab: "Open in new tab",
-  admissionLinkCopied: "Public admission link copied!",
-  staffLinkCopied: "Staff application link copied!",
-  portalLinkCopied: "Academy portal link copied!",
-
   // Footer
   lastUpdatedLabel: "Last Updated",
   activeTenantContext: "Active Tenant Database Context",

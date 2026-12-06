@@ -223,6 +223,7 @@ export function RightSidebarProvider({ children }) {
           'startUnit',
           'endUnit',
           'slotId',
+          'fromCenter',
           'isBulk',
           'bulk',
           'studentIds',
@@ -256,7 +257,7 @@ export function RightSidebarProvider({ children }) {
     const resolvedWidth = getSavedDrawerWidth(drawerKey, width || size || 'md');
     setDrawerWidth(resolvedWidth);
 
-    if (drawerKey && syncUrl && drawerKey !== 'notifications' && drawerKey !== 'notification_detail') {
+    if (drawerKey && syncUrl) {
       updateUrlParams((params) => {
         params.set('drawer', drawerKey);
       });
@@ -291,16 +292,14 @@ export function RightSidebarProvider({ children }) {
     }
 
     const drawerKey = drawerKeyOrConfig;
-    const syncUrl = options?.syncUrl !== undefined
-      ? options.syncUrl
-      : (drawerKey !== 'notifications' && drawerKey !== 'notification_detail');
+    const syncUrl = options?.syncUrl !== undefined ? options.syncUrl : true;
 
     if (syncUrl) {
       pushUrlParams((params) => {
         // Clear previous drawer-specific params
         const drawerParamKeys = [
           'id', 'mode', 'tokenId', 'studentId', 'bookId', 'bookName', 'subjectName',
-          'lessonTitle', 'startUnit', 'endUnit', 'slotId', 'category', 'eventId', 'date',
+          'lessonTitle', 'startUnit', 'endUnit', 'slotId', 'fromCenter', 'category', 'eventId', 'date',
           'isBulk', 'bulk', 'studentIds', 'ids', 'selectedIds'
         ];
         drawerParamKeys.forEach((k) => params.delete(k));
@@ -477,13 +476,6 @@ export function useDrawerRegistration(drawerKey, rendererFn, dependencies = []) 
       const currentParams = getUrlParams();
       const requestedDrawer = currentParams.get('drawer');
       if (requestedDrawer === drawerKey) {
-        // For notifications without an ID, do not auto-open on page reload/refresh and clean URL
-        if (drawerKey === 'notifications' && !currentParams.get('id')) {
-          updateUrlParams((params) => {
-            params.delete('drawer');
-          });
-          return;
-        }
         const config = rendererRef.current(createEnrichedDrawerParams(currentParams));
         if (config) {
           openRightSidebar({
@@ -509,7 +501,6 @@ export function useDrawerRegistration(drawerKey, rendererFn, dependencies = []) 
     if (activeDrawerRef.current !== drawerKey) return;
     if (isUpdatingRef.current) return;
     const currentParams = getUrlParams();
-    if (drawerKey === 'notifications' && !currentParams.get('id')) return;
     if (currentParams.get('drawer') !== drawerKey) return;
 
     const config = rendererRef.current ? rendererRef.current(createEnrichedDrawerParams(currentParams)) : null;

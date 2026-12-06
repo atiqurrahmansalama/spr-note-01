@@ -350,6 +350,13 @@ class ControlPanelSectionTreeView(APIView):
         needs_appearance_parent_upgrade = AppSection.objects.filter(
             section_key='personalize_tab_appearance', is_parent=False
         ).exists()
+        needs_reorg_v2_upgrade = (
+            not AppSection.objects.filter(section_key='nav_residential').exists()
+            or not AppSection.objects.filter(section_key='staff_official_duties').exists()
+            or AppSection.objects.filter(section_key='student_classes').exclude(parent_key='nav_academic_studies').exists()
+            or AppSection.objects.filter(section_key='calendar_view_official_duties').exclude(parent_key='staff_official_duties').exists()
+            or AppSection.objects.filter(section_key='campus_group_departments').exclude(parent_key='student_classes').exists()
+        )
         if (
             not registry_keys.issubset(db_keys)
             or not AppSectionCategory.objects.exists()
@@ -360,6 +367,7 @@ class ControlPanelSectionTreeView(APIView):
             or needs_sidebar_features_upgrade
             or needs_appearance_children_upgrade
             or needs_appearance_parent_upgrade
+            or needs_reorg_v2_upgrade
         ):
             sync_feature_registry_to_db()
 

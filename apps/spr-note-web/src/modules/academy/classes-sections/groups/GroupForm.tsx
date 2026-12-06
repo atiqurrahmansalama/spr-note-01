@@ -174,7 +174,7 @@ export default function GroupForm({
         {/* ─── 1. Group Information ─── */}
         <DrawerSection title="Group Information" icon={GroupIcon}>
           {/* Complementary Row: Target Class & Target Section */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
             <div>
               <ClassSelect
                 label="Target Class"

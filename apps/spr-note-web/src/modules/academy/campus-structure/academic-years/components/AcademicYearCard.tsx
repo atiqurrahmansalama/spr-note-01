@@ -145,7 +145,7 @@ export default function AcademicYearCard({
   function renderTermBadge(termStatus: string) {
     if (termStatus === 'ONGOING') {
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 flex items-center gap-1 shrink-0">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--accent-main)]/15 theme-accent border-0 flex items-center gap-1 shrink-0">
           <span className="w-1.5 h-1.5 rounded-full theme-bg-accent animate-pulse" />
           <span>{t('ongoing', 'Ongoing')}</span>
         </span>
@@ -153,13 +153,13 @@ export default function AcademicYearCard({
     }
     if (termStatus === 'UPCOMING') {
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md theme-bg-sub border theme-border theme-text-secondary shrink-0">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md theme-bg-app border-0 theme-text-secondary shrink-0">
           {t('upcoming', 'Upcoming')}
         </span>
       );
     }
     return (
-      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md theme-bg-sub border theme-border theme-text-muted shrink-0">
+      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md theme-bg-app border-0 theme-text-muted shrink-0">
         {t('completed', 'Completed')}
       </span>
     );
@@ -213,7 +213,7 @@ export default function AcademicYearCard({
     <CollapsibleCard
       collapsible={true}
       defaultExpanded={defaultExpanded}
-      className={`@container ${isGlobalActive ? 'ring-1 ring-[var(--accent-main)]/30' : ''}`}
+      className={`@container border-0 ring-0 ${isGlobalActive ? 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/15 rounded-3xl' : ''}`}
       renderHeader={(isExpanded, toggle) => (
         <div
           role="button"
@@ -231,10 +231,10 @@ export default function AcademicYearCard({
           {/* Left: Icon, Year Title, Status Badges, Subtitle */}
           <div className="flex items-start @[480px]:items-center gap-2.5 @[480px]:gap-3.5 min-w-0 flex-1">
             <div
-              className={`w-9 h-9 @[480px]:w-11 @[480px]:h-11 rounded-xl flex items-center justify-center shrink-0 border mt-0.5 @[480px]:mt-0 ${
+              className={`w-9 h-9 @[480px]:w-11 @[480px]:h-11 rounded-xl flex items-center justify-center shrink-0 border-0 mt-0.5 @[480px]:mt-0 ${
                 isGlobalActive
-                  ? 'theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20 shadow-xs'
-                  : 'theme-bg-sub border theme-border theme-text-secondary'
+                  ? 'bg-[var(--accent-main)]/15 theme-accent shadow-xs'
+                  : 'theme-bg-app theme-text-secondary'
               }`}
             >
               <SessionsIcon className="w-4 h-4 @[480px]:w-5 @[480px]:h-5" />
@@ -243,7 +243,7 @@ export default function AcademicYearCard({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <h3 className="text-sm @[480px]:text-base md:text-lg font-bold theme-text-primary">
+                  <h3 className="text-sm @[480px]:text-base @[640px]:text-lg font-bold theme-text-primary">
                     {year.name}
                   </h3>
 
@@ -261,15 +261,15 @@ export default function AcademicYearCard({
                     <span>{t('activeSession', 'Active Session')}</span>
                   </span>
                 ) : status === 'ACTIVE' ? (
-                  <span className="text-[9.5px] @[480px]:text-[10px] font-mono font-bold px-2 @[480px]:px-2.5 py-0.5 rounded-full theme-bg-sub border theme-border theme-accent">
+                  <span className="text-[9.5px] @[480px]:text-[10px] font-mono font-bold px-2 @[480px]:px-2.5 py-0.5 rounded-full theme-bg-app border-0 theme-accent">
                     {t('ongoing', 'Ongoing')}
                   </span>
                 ) : status === 'UPCOMING' ? (
-                  <span className="text-[9.5px] @[480px]:text-[10px] font-mono font-bold px-2 @[480px]:px-2.5 py-0.5 rounded-full theme-bg-sub border theme-border theme-text-secondary">
+                  <span className="text-[9.5px] @[480px]:text-[10px] font-mono font-bold px-2 @[480px]:px-2.5 py-0.5 rounded-full theme-bg-app border-0 theme-text-secondary">
                     {t('upcoming', 'Upcoming')}
                   </span>
                 ) : (
-                  <span className="text-[9.5px] @[480px]:text-[10px] font-mono font-bold px-2 @[480px]:px-2.5 py-0.5 rounded-full theme-bg-sub border theme-border theme-text-muted">
+                  <span className="text-[9.5px] @[480px]:text-[10px] font-mono font-bold px-2 @[480px]:px-2.5 py-0.5 rounded-full theme-bg-app border-0 theme-text-muted">
                     {t('pastSession', 'Past Session')}
                   </span>
                 )}
@@ -329,7 +329,7 @@ export default function AcademicYearCard({
               <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
                 {t('termsAndSemesters', 'Sessions & Terms Breakdown')}
               </h4>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full theme-bg-sub border theme-border theme-text-secondary">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full theme-bg-app border-0 theme-text-secondary">
                 {formatNumber(year.terms?.length || 0)}
               </span>
             </div>
@@ -353,14 +353,14 @@ export default function AcademicYearCard({
                 return (
                   <div
                     key={term.id || idx}
-                    className="p-3 @[480px]:p-3.5 rounded-xl border theme-border theme-bg-sub/20 hover:theme-bg-sub/40 transition-colors text-xs font-mono"
+                    className="p-3 @[480px]:p-3.5 rounded-2xl border-0 theme-bg-app hover:theme-bg-elevated/40 transition-colors text-xs font-mono"
                   >
                     {/* ─── Narrow container (< 640px / Mobile): Strictly 2 Lines ─── */}
                     <div className="flex flex-col gap-2 @[640px]:hidden">
                       {/* Line 1: Index + Term Name on Left | Status Badge on Right */}
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <span className="w-6 h-6 rounded-lg theme-bg-surface border theme-border font-mono font-bold text-[11px] theme-accent flex items-center justify-center shrink-0 shadow-2xs">
+                          <span className="w-6 h-6 rounded-lg theme-bg-surface border-0 font-mono font-bold text-[11px] theme-accent flex items-center justify-center shrink-0 shadow-2xs">
                             {formatNumber(idx + 1)}
                           </span>
                           <span className="font-bold theme-text-primary text-xs truncate font-sans">
@@ -393,7 +393,7 @@ export default function AcademicYearCard({
                       {/* Left: Index + Term Name + Date Range */}
                       <div className="flex items-center gap-3.5 min-w-0 flex-1">
                         <div className="flex items-center gap-2 min-w-0 shrink-0">
-                          <span className="w-6 h-6 rounded-lg theme-bg-surface border theme-border font-mono font-bold text-[11px] theme-accent flex items-center justify-center shrink-0 shadow-2xs">
+                          <span className="w-6 h-6 rounded-lg theme-bg-surface border-0 font-mono font-bold text-[11px] theme-accent flex items-center justify-center shrink-0 shadow-2xs">
                             {formatNumber(idx + 1)}
                           </span>
                           <span className="font-bold theme-text-primary text-sm truncate font-sans">
@@ -423,7 +423,7 @@ export default function AcademicYearCard({
               })}
             </div>
           ) : (
-            <div className="p-4 rounded-xl border theme-border border-dashed theme-bg-sub/10 text-center text-xs theme-text-secondary">
+            <div className="p-4 rounded-2xl border-0 theme-bg-app text-center text-xs theme-text-secondary">
               {t('noTermsSubMessage', 'No semesters or terms have been configured for this academic year.')}
             </div>
           )}

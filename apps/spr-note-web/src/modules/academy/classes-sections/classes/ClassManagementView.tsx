@@ -259,8 +259,8 @@ export default function ClassManagementView({
     {
       key: "name",
       header: "Class Name & Code",
-      headerClassName: "min-w-[200px] sm:min-w-[240px]",
-      cellClassName: "min-w-[200px] sm:min-w-[240px]",
+      headerClassName: "min-w-[200px]",
+      cellClassName: "min-w-[200px]",
       render: (cls: AcademicClass) => (
         <div className="space-y-0.5 py-1">
           <span className="font-bold text-sm theme-text-primary block">{cls.name}</span>
@@ -275,8 +275,8 @@ export default function ClassManagementView({
     {
       key: "department",
       header: "Department",
-      headerClassName: "min-w-[140px] sm:min-w-[180px]",
-      cellClassName: "min-w-[140px] sm:min-w-[180px]",
+      headerClassName: "min-w-[140px]",
+      cellClassName: "min-w-[140px]",
       render: (cls: AcademicClass) => (
         <span className="text-xs font-semibold theme-text-primary">
           {cls.department_name || (cls as any).department_type || "General"}
@@ -286,8 +286,8 @@ export default function ClassManagementView({
     {
       key: "class_teacher_name",
       header: "Class Teacher",
-      headerClassName: "min-w-[160px] sm:min-w-[200px]",
-      cellClassName: "min-w-[160px] sm:min-w-[200px]",
+      headerClassName: "min-w-[160px]",
+      cellClassName: "min-w-[160px]",
       render: (cls: AcademicClass) => (
         <div className="flex items-center gap-1.5 text-xs theme-text-secondary py-1">
           <TeacherIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
@@ -352,7 +352,7 @@ export default function ClassManagementView({
     <div
       key={cls.id}
       onClick={() => handleOpenEdit(cls)}
-      className="rounded-2xl theme-bg-surface border theme-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:theme-bg-sub/20 transition-all space-y-4 group cursor-pointer"
+      className="rounded-3xl theme-bg-surface border-0 ring-0 p-5 shadow-xs flex flex-col justify-between hover:theme-bg-elevated/40 transition-all space-y-4 group cursor-pointer"
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
@@ -362,7 +362,7 @@ export default function ClassManagementView({
                 {cls.name}
               </h3>
               {cls.code && (
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md theme-bg-sub theme-text-secondary border theme-border">
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary border-0">
                   {cls.code}
                 </span>
               )}
@@ -382,16 +382,16 @@ export default function ClassManagementView({
           <span className="font-semibold theme-text-primary">{cls.class_teacher_name || "Unassigned"}</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 p-2.5 rounded-xl theme-bg-sub border theme-border text-center">
+        <div className="grid grid-cols-3 gap-1.5 p-2.5 rounded-2xl theme-bg-app border-0 text-center">
           <div>
             <span className="block text-sm font-bold theme-accent font-mono">{(cls as any).student_count || cls.total_students || 0}</span>
             <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">Students</span>
           </div>
-          <div className="border-l theme-border">
+          <div>
             <span className="block text-sm font-bold theme-text-primary font-mono">{(cls as any).section_count || cls.sections_count || 0}</span>
             <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">Sections</span>
           </div>
-          <div className="border-l theme-border">
+          <div>
             <span className="block text-sm font-bold theme-text-primary font-mono">{(cls as any).group_count || cls.groups_count || 0}</span>
             <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">Groups</span>
           </div>
@@ -405,7 +405,7 @@ export default function ClassManagementView({
       isEmbedded={isEmbedded}
       maxWidth="7xl"
       animate={!isEmbedded}
-      className="space-y-4 sm:space-y-6"
+      className="@container space-y-5"
     >
       {/* ─── Reusable Responsive Filter & View Toolbar ─── */}
       <ClassesSectionsToolbar
@@ -458,8 +458,8 @@ export default function ClassManagementView({
           loading={loading}
           loadingMessage="Loading academic classes..."
           keyExtractor={(c: AcademicClass, idx: number) => c.id || `class_${idx}`}
-          cellPaddingClass="py-3.5 px-4 sm:px-5"
-          headerCellClassName="py-3 px-4 sm:px-5 text-xs uppercase tracking-wider font-bold"
+          cellPaddingClass="py-3.5 px-4 @[520px]:px-5"
+          headerCellClassName="py-3 px-4 @[520px]:px-5 text-xs uppercase tracking-wider font-bold"
           emptyIcon={ClassIcon}
           emptyTitle="No Classes Found"
           emptySubMessage="Get started by creating your first academic class or grade."
@@ -474,7 +474,7 @@ export default function ClassManagementView({
           emptyIcon={ClassIcon}
           emptyTitle="No Classes Found"
           emptySubMessage="Get started by creating your first academic class or grade."
-          gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          gridClassName="grid grid-cols-1 @[560px]:grid-cols-2 @[920px]:grid-cols-3 gap-4"
         />
       )}
 

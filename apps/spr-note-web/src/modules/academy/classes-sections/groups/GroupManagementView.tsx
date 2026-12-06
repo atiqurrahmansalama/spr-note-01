@@ -402,8 +402,8 @@ export default function GroupManagementView({
     {
       key: "name",
       header: "Group Name",
-      headerClassName: "min-w-[160px] sm:min-w-[200px]",
-      cellClassName: "min-w-[160px] sm:min-w-[200px]",
+      headerClassName: "min-w-[160px]",
+      cellClassName: "min-w-[160px]",
       render: (grp: AcademicGroup) => (
         <span className="font-bold text-sm theme-text-primary block py-1">
           {grp.name}
@@ -413,8 +413,8 @@ export default function GroupManagementView({
     {
       key: "student_class_name",
       header: "Class",
-      headerClassName: "min-w-[140px] sm:min-w-[180px]",
-      cellClassName: "min-w-[140px] sm:min-w-[180px]",
+      headerClassName: "min-w-[140px]",
+      cellClassName: "min-w-[140px]",
       render: (grp: AcademicGroup) => (
         <span className="text-xs font-semibold theme-text-primary">
           {(grp as any).student_class_name || "Academic Class"}
@@ -424,8 +424,8 @@ export default function GroupManagementView({
     {
       key: "section_name",
       header: "Section",
-      headerClassName: "min-w-[140px] sm:min-w-[180px]",
-      cellClassName: "min-w-[140px] sm:min-w-[180px]",
+      headerClassName: "min-w-[140px]",
+      cellClassName: "min-w-[140px]",
       render: (grp: AcademicGroup) => (
         <span className="text-xs font-semibold theme-text-secondary">
           {(grp as any).section_name || "Direct Class Level"}
@@ -435,8 +435,8 @@ export default function GroupManagementView({
     {
       key: "mentor_teacher_name",
       header: "Assigned Mentor",
-      headerClassName: "min-w-[160px] sm:min-w-[200px]",
-      cellClassName: "min-w-[160px] sm:min-w-[200px]",
+      headerClassName: "min-w-[160px]",
+      cellClassName: "min-w-[160px]",
       render: (grp: AcademicGroup) => (
         <div className="flex items-center gap-1.5 text-xs theme-text-secondary py-1">
           <TeacherIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
@@ -477,7 +477,7 @@ export default function GroupManagementView({
     <div
       key={grp.id}
       onClick={() => handleOpenEdit(grp)}
-      className="rounded-2xl theme-bg-surface border theme-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:theme-bg-sub/20 transition-all space-y-4 group cursor-pointer"
+      className="rounded-3xl theme-bg-surface border-0 ring-0 p-5 shadow-xs flex flex-col justify-between hover:theme-bg-elevated/40 transition-all space-y-4 group cursor-pointer"
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
@@ -496,7 +496,7 @@ export default function GroupManagementView({
           </div>
         </div>
 
-        <div className="text-xs theme-text-secondary flex items-center justify-between">
+        <div className="text-xs theme-text-secondary flex items-center justify-between p-2.5 rounded-2xl theme-bg-app border-0">
           <span>Mentor:</span>
           <span className="font-semibold theme-text-primary">{(grp as any).mentor_teacher_name || "Unassigned"}</span>
         </div>
@@ -509,7 +509,7 @@ export default function GroupManagementView({
       isEmbedded={isEmbedded}
       maxWidth="7xl"
       animate={!isEmbedded}
-      className="space-y-4 sm:space-y-6"
+      className="@container space-y-5"
     >
       {/* ─── Reusable Responsive Filter & View Toolbar ─── */}
       <ClassesSectionsToolbar
@@ -576,8 +576,8 @@ export default function GroupManagementView({
           loading={loading}
           loadingMessage="Loading study groups..."
           keyExtractor={(g: AcademicGroup, idx: number) => g.id || `grp_${idx}`}
-          cellPaddingClass="py-3.5 px-4 sm:px-5"
-          headerCellClassName="py-3 px-4 sm:px-5 text-xs uppercase tracking-wider font-bold"
+          cellPaddingClass="py-3.5 px-4 @[520px]:px-5"
+          headerCellClassName="py-3 px-4 @[520px]:px-5 text-xs uppercase tracking-wider font-bold"
           emptyIcon={GroupIcon}
           emptyTitle="No Groups Found"
           emptySubMessage={
@@ -600,7 +600,7 @@ export default function GroupManagementView({
               ? "No groups match the applied search or filter criteria."
               : "Get started by creating your first study group or circle."
           }
-          gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          gridClassName="grid grid-cols-1 @[560px]:grid-cols-2 @[920px]:grid-cols-3 gap-4"
         />
       )}
 

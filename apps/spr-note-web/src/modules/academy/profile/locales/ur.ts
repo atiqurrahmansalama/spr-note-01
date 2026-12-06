@@ -46,21 +46,6 @@ export default {
   streetAddressLabel: "کیمپس کا مکمل پتہ",
   streetAddressPlaceholder: "مکمل گلی اور عمارت کا پتہ درج کریں",
 
-  publicPortalsTitle: "عوامی اکیڈمی لنکس اور پورٹلز",
-  publicPortalsSubtitle: "آن لائن داخلہ، عملے کی بھرتی اور اکیڈمی پورٹل کے منفرد لنکس",
-  canonicalUrlBadge: "مستند URL انجن",
-  onlineAdmissionLinkTitle: "آن لائن داخلہ لنک",
-  onlineAdmissionScopeBadge: "عوامی",
-  staffApplicationLinkTitle: "عملہ درخواست لنک",
-  staffApplicationScopeBadge: "اساتذہ / عملہ",
-  academyPortalLinkTitle: "اکیڈمی پبلک پورٹل",
-  academyPortalScopeBadge: "لینڈنگ",
-  copyLink: "لنک کاپی کریں",
-  openInNewTab: "نئے ٹیب میں کھولیں",
-  admissionLinkCopied: "عوامی داخلہ لنک کاپی ہو گیا!",
-  staffLinkCopied: "عملہ درخواست لنک کاپی ہو گیا!",
-  portalLinkCopied: "اکیڈمی پورٹل لنک کاپی ہو گیا!",
-
   lastUpdatedLabel: "آخری اپ ڈیٹ",
   activeTenantContext: "فعال ادارہ جاتی ڈیٹا بیس سیاق",
 };

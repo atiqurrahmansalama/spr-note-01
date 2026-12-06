@@ -260,7 +260,7 @@ export default function ClassForm({ editingClass, onSaved, onCancel }: ClassForm
     <DrawerContainer padding="none" spacing="normal">
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
         {departments.length === 0 && (
-          <div className="p-3.5 rounded-2xl theme-bg-sub border theme-border text-xs theme-text-secondary">
+          <div className="p-3.5 rounded-2xl theme-bg-app border-0 text-xs theme-text-secondary">
             <p className="font-bold theme-text-primary">No Academic Department Found</p>
             <p className="mt-0.5">
               Classes must belong to a Department. Please create a Department under Academies &amp; Departments first.
@@ -299,7 +299,7 @@ export default function ClassForm({ editingClass, onSaved, onCancel }: ClassForm
           </div>
 
           {/* Class / Grade Name & Class Code */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
             <div>
               <CustomInput
                 label="Class / Grade Name"
@@ -350,7 +350,7 @@ export default function ClassForm({ editingClass, onSaved, onCancel }: ClassForm
 
         {/* ─── 2. Structure & Divisions ─── */}
         <DrawerSection title="Structure & Divisions" icon={SectionIcon}>
-          <div className="p-3.5 sm:p-4 rounded-2xl theme-bg-sub border theme-border shadow-2xs space-y-3">
+          <div className="p-4 rounded-2xl theme-bg-app border-0 shadow-2xs space-y-3">
             {/* 1. Section Divisions Toggle */}
             <CustomCheckbox
               id="class_has_sections_toggle"
@@ -359,9 +359,9 @@ export default function ClassForm({ editingClass, onSaved, onCancel }: ClassForm
               onChange={handleSectionToggle}
               label={
                 <span className="flex items-center gap-2">
-                  <span className="font-bold text-xs sm:text-sm theme-text-primary">Enable Section Divisions</span>
+                  <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">Enable Section Divisions</span>
                   {activeSectionCount > 0 && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border-0 bg-[var(--accent-main)]/15 theme-accent">
                       {activeSectionCount} Section{activeSectionCount > 1 ? 's' : ''} Active
                     </span>
                   )}
@@ -380,7 +380,7 @@ export default function ClassForm({ editingClass, onSaved, onCancel }: ClassForm
 
             {/* 2. Group Divisions Toggle (Revealed ONLY when Sections are disabled/unchecked) */}
             {!formData.has_sections && (
-              <div className="pt-3 border-t theme-border animate-fade-in">
+              <div className="pt-3 border-0 animate-fade-in">
                 <CustomCheckbox
                   id="class_has_groups_toggle"
                   checked={formData.has_groups}
@@ -388,9 +388,9 @@ export default function ClassForm({ editingClass, onSaved, onCancel }: ClassForm
                   onChange={handleGroupToggle}
                   label={
                     <span className="flex items-center gap-2">
-                      <span className="font-bold text-xs sm:text-sm theme-text-primary">Enable Group Divisions</span>
+                      <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">Enable Group Divisions</span>
                       {activeGroupCount > 0 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border-0 bg-[var(--accent-main)]/15 theme-accent">
                           {activeGroupCount} Group{activeGroupCount > 1 ? 's' : ''} Active
                         </span>
                       )}

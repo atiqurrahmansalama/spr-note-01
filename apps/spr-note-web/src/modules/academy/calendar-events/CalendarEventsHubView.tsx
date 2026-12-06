@@ -10,7 +10,6 @@ import {
   TimeScheduleDrawerForm,
   TimeScheduleDetailDrawer,
   UserTaskDrawerForm,
-  OfficialDutyDrawerForm,
   DayTasksDrawerContent,
   MyTasksHubView,
 } from './components';
@@ -51,13 +50,11 @@ export default function CalendarEventsHubView() {
   const isTasksTabEnabled = isSectionEnabled('calendar_tab_personal_tasks');
   const canViewPersonalTasks = isTasksTabEnabled && isSectionEnabled('calendar_view_personal_tasks');
   const canAddPersonalTasks = canViewPersonalTasks && isSectionEnabled('calendar_add_personal_tasks');
-  const canViewOfficialDuties = isTasksTabEnabled && isSectionEnabled('calendar_view_official_duties');
-  const canManageOfficialDuties = canViewOfficialDuties && isSectionEnabled('calendar_manage_official_duties');
 
-  const isMyTasksEnabled = isTasksTabEnabled && (canViewPersonalTasks || canViewOfficialDuties);
+  const isMyTasksEnabled = isTasksTabEnabled && canViewPersonalTasks;
   const canAddWorkingHours = isWorkingHoursEnabled && isSectionEnabled('calendar_add_working_hours');
   const canAddEvents = isEventsEnabled && isSectionEnabled('calendar_add_events');
-  const canAddTasks = canAddPersonalTasks || canManageOfficialDuties;
+  const canAddTasks = canAddPersonalTasks;
 
   const visibleTabs: CalendarTabItem[] = useMemo(() => {
     const list: CalendarTabItem[] = [];
@@ -71,7 +68,7 @@ export default function CalendarEventsHubView() {
       list.push({ id: 'AGENDA', label: t('agenda', 'Agenda'), icon: ChecklistIcon });
     }
     if (isMyTasksEnabled) {
-      list.push({ id: 'MY_TASKS', label: t('tasksAndDuties', 'Tasks & Duties'), icon: CheckCircleIcon });
+      list.push({ id: 'MY_TASKS', label: t('personalTasks', 'Personal Tasks'), icon: CheckCircleIcon });
     }
     return list;
   }, [isWorkingHoursEnabled, isEventsEnabled, isAgendaEnabled, isMyTasksEnabled, t]);
@@ -404,134 +401,6 @@ export default function CalendarEventsHubView() {
     [isMyTasksEnabled, canAddTasks, activeTenantId, userId, openDrawer, closeDrawer, showToast, t]
   );
 
-  // Universal Drawer Registration for Official Institutional Duty Form
-  useDrawerRegistration(
-    'official-duty',
-    (params: any) => {
-      // Zero-Trust Security Guard: Block official duties if duty viewing/management is disabled
-      if (!isTasksTabEnabled || (!canViewOfficialDuties && !canManageOfficialDuties)) {
-        return {
-          title: t('tasksRestricted', 'Duty Access Restricted'),
-          category: t('officialDuties', 'Official Duties'),
-          size: 'md' as const,
-          content: (
-            <AccessDeniedView
-              variant="drawer"
-              title={t('tasksLockedTitle', 'Duty Access Restricted')}
-              message={t(
-                'tasksLockedDesc',
-                'You do not have permission to view or manage official duties. Please contact your institution administrator.'
-              )}
-              sectionKey={['calendar_tab_personal_tasks', 'calendar_view_official_duties']}
-              onClose={closeDrawer}
-            />
-          ),
-        };
-      }
-
-      const targetDate =
-        (params?.get ? params.get('date') : params?.date) ||
-        new Date().toISOString().split('T')[0];
-
-      let targetDuty: any = null;
-      if (params?.duty && typeof params.duty === 'object' && params.duty.id) {
-        targetDuty = params.duty;
-      }
-
-      const isExisting = Boolean(targetDuty?.id);
-
-      if (!isExisting && !canManageOfficialDuties) {
-        return {
-          title: t('tasksRestricted', 'Duty Assignment Restricted'),
-          category: t('officialDuties', 'Official Duties'),
-          size: 'md' as const,
-          content: (
-            <AccessDeniedView
-              variant="drawer"
-              title={t('tasksLockedTitle', 'Duty Assignment Restricted')}
-              message={t(
-                'tasksLockedDesc',
-                'You do not have permission to assign new official duties. Please contact your institution administrator.'
-              )}
-              sectionKey={['calendar_tab_personal_tasks', 'calendar_manage_official_duties']}
-              onClose={closeDrawer}
-            />
-          ),
-        };
-      }
-
-      return {
-        title: isExisting ? t('officialDutyDetails', 'Duty Details') : t('assignDuty', 'Assign Duty'),
-        category: t('officialDuties', 'Official Duties'),
-        size: 'md' as const,
-        content: (
-          <OfficialDutyDrawerForm
-            key={`duty-form-${targetDuty?.id || 'new'}-${targetDate}`}
-            duty={targetDuty}
-            initialDate={targetDate}
-            canEdit={canManageOfficialDuties}
-            onSave={async (savedDuty) => {
-              try {
-                const isEdit = Boolean(savedDuty.id);
-                const url = isEdit
-                  ? `/api/v1/institutional-tasks/${savedDuty.id}/`
-                  : '/api/v1/institutional-tasks/';
-                const method = isEdit ? 'PATCH' : 'POST';
-                const res = await fetchWithAuth(url, {
-                  method,
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(savedDuty),
-                });
-                if (res.ok) {
-                  showToast(
-                    isEdit
-                      ? 'Official duty updated successfully!'
-                      : 'Official duty assigned successfully!',
-                    'success'
-                  );
-                  window.dispatchEvent(new CustomEvent('spr_institutional_duties_updated'));
-                  closeDrawer();
-                } else {
-                  showToast('Failed to save official duty.', 'error');
-                }
-              } catch {
-                showToast('Error saving official duty.', 'error');
-              }
-            }}
-            onQuickUpdate={async (updated) => {
-              try {
-                await fetchWithAuth(`/api/v1/institutional-tasks/${updated.id}/`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(updated),
-                });
-                window.dispatchEvent(new CustomEvent('spr_institutional_duties_updated'));
-              } catch {}
-            }}
-            onDelete={async (deletedId) => {
-              try {
-                const res = await fetchWithAuth(`/api/v1/institutional-tasks/${deletedId}/`, {
-                  method: 'DELETE',
-                });
-                if (res.ok) {
-                  showToast('Official duty removed successfully.', 'info');
-                  window.dispatchEvent(new CustomEvent('spr_institutional_duties_updated'));
-                  closeDrawer();
-                } else {
-                  showToast('Failed to delete official duty.', 'error');
-                }
-              } catch {
-                showToast('Error deleting duty.', 'error');
-              }
-            }}
-            onCancel={closeDrawer}
-          />
-        ),
-      };
-    },
-    [isMyTasksEnabled, canAddTasks, closeDrawer, showToast, t]
-  );
-
   // Universal Drawer Registration for Day Tasks List
   useDrawerRegistration(
     'day-tasks',
@@ -567,17 +436,6 @@ export default function CalendarEventsHubView() {
       openDrawer('user-task', {
         task: task?.id ? task : null,
         date: date || task?.dueDate || new Date().toISOString().split('T')[0],
-      });
-    },
-    [openDrawer]
-  );
-
-  // Open Right Sidebar for official duty assignment or detail view
-  const handleOpenOfficialDutyDrawer = useCallback(
-    (duty?: any | null, date?: string) => {
-      openDrawer('official-duty', {
-        duty: duty?.id ? duty : null,
-        date: date || duty?.due_date || new Date().toISOString().split('T')[0],
       });
     },
     [openDrawer]
@@ -686,12 +544,12 @@ export default function CalendarEventsHubView() {
           {activeTab === 'MY_TASKS' ? (
             <MyTasksHubView
               onOpenTaskDrawer={handleOpenUserTaskDrawer}
-              onOpenDutyDrawer={handleOpenOfficialDutyDrawer}
               canAddTasks={canAddTasks}
               canViewPersonalTasks={canViewPersonalTasks}
               canAddPersonalTasks={canAddPersonalTasks}
-              canViewOfficialDuties={canViewOfficialDuties}
-              canManageOfficialDuties={canManageOfficialDuties}
+              canViewOfficialDuties={false}
+              canManageOfficialDuties={false}
+              viewScope="tasks"
             />
           ) : (
             <MasterTimeCalendar

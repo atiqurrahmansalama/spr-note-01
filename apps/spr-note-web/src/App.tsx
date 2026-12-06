@@ -33,6 +33,7 @@ const StudentProfileHubView = lazy(() => import("./modules/student-management/di
 const TeacherStaffRosterView = lazy(() => import("./modules/staff-management/TeacherStaffRosterView"));
 const TeacherAttendanceView = lazy(() => import("./modules/staff-management/TeacherAttendanceView"));
 const StaffDailyAttendanceView = lazy(() => import("./modules/staff-management/StaffDailyAttendanceView"));
+const StaffOfficialDutiesView = lazy(() => import("./modules/staff-management/duties/StaffOfficialDutiesView"));
 const StaffOnboardingView = lazy(() => import("./modules/staff-management/onboarding/StaffOnboardingView"));
 const StaffProfileDetailView = lazy(() => import("./modules/staff-management/StaffProfileDetailView"));
 
@@ -46,7 +47,7 @@ const ResidentialAttendanceView = lazy(() => import("./modules/attendance/Reside
 const AdHocHeadcountView = lazy(() => import("./modules/attendance/AdHocHeadcountView"));
 
 // ─── Protected Academy & Campus Structure Views (Lazy Loaded with Auto-Retry) ─
-const DepartmentManagementView = lazy(() => import("./modules/academy/campus-structure/departments/DepartmentManagementView"));
+const DepartmentManagementView = lazy(() => import("./modules/academy/classes-sections/departments/DepartmentManagementView"));
 const ClassManagementView = lazy(() => import("./modules/academy/classes-sections/classes/ClassManagementView"));
 const GroupManagementView = lazy(() => import("./modules/academy/classes-sections/groups/GroupManagementView"));
 const BranchManagementView = lazy(() => import("./modules/academy/campus-structure/branches/BranchManagementView"));
@@ -88,7 +89,7 @@ const AboutAppView = lazy(() => import("./modules/about"));
 const SectionControlView = lazy(() => import("./modules/admin/section-control"));
 
 // ─── Protected Developer & App Management Views (Lazy Loaded) ───────────────
-const NotificationManagementView = lazy(() => import("./modules/app-management/notifications/NotificationManagementView"));
+const NotificationManagementView = lazy(() => import("./modules/notifications/admin/NotificationManagementView"));
 const InstitutionListView = lazy(() => import("./modules/academy/campus-structure/academies/InstitutionListView"));
 const InstitutionSettingsHubView = lazy(() => import("./modules/settings/institution-settings/InstitutionSettingsHubView"));
 const DeveloperToolsHubView = InstitutionSettingsHubView;
@@ -205,6 +206,7 @@ export default function App(): React.ReactElement {
                 <Route path="/staff/teacher-attendance" element={<FeatureGuard sectionKey="teacher_class_attendance"><TeacherAttendanceView /></FeatureGuard>} />
                 <Route path="/staff/attendance" element={<FeatureGuard sectionKey="staff_daily_attendance"><StaffDailyAttendanceView /></FeatureGuard>} />
                 <Route path="/staff/daily-attendance" element={<Navigate to="/staff/attendance" replace />} />
+                <Route path="/staff/official-duties" element={<FeatureGuard sectionKey="staff_official_duties"><StaffOfficialDutiesView /></FeatureGuard>} />
                 <Route path="/staff/onboarding" element={<FeatureGuard sectionKey="staff_onboarding"><StaffOnboardingView /></FeatureGuard>} />
                 <Route path="/staff-onboarding" element={<Navigate to="/staff/onboarding" replace />} />
                 <Route path="/staff" element={<Navigate to="/staff/roster" replace />} />

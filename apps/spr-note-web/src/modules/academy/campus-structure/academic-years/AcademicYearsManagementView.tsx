@@ -48,8 +48,8 @@ export default function AcademicYearsManagementView({
   // Empty State: Zero Academic Years
   if (academicYears.length === 0) {
     return (
-      <div className="p-12 text-center border theme-border rounded-2xl theme-bg-sub/30 flex flex-col items-center justify-center gap-3 animate-fade-in">
-        <div className="p-3 rounded-2xl theme-bg-surface border theme-border theme-text-secondary opacity-60 shadow-xs">
+      <div className="p-12 text-center border-0 rounded-3xl theme-bg-surface shadow-xs flex flex-col items-center justify-center gap-3 animate-fade-in">
+        <div className="p-3 rounded-2xl theme-bg-app border-0 theme-text-secondary opacity-60 shadow-xs">
           <SessionsIcon className="w-6 h-6" />
         </div>
         <div>
@@ -78,16 +78,16 @@ export default function AcademicYearsManagementView({
   }
 
   return (
-    <div className="flex flex-col w-full space-y-5 animate-fade-in">
+    <div className="@container flex flex-col w-full space-y-5 animate-fade-in">
       {/* ─── 0. Top Management Toolbar / Header ───────────────────────── */}
       {!hideHeader && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b theme-border">
+        <div className="flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3 pb-3 border-0">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-base sm:text-lg font-bold theme-text-primary">
+              <h2 className="text-base @[520px]:text-lg font-bold theme-text-primary">
                 {t('academicYears', 'Academic Years')}
               </h2>
-              <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full theme-bg-sub border theme-border theme-accent shadow-2xs">
+              <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full theme-bg-app border-0 theme-accent shadow-2xs">
                 {formatNumber(academicYears.length)} {t('academicYears', 'Years')}
               </span>
             </div>
@@ -99,7 +99,7 @@ export default function AcademicYearsManagementView({
             </p>
           </div>
 
-          <div className="shrink-0 self-start sm:self-auto">
+          <div className="shrink-0 self-start @[520px]:self-auto">
             <CustomButton
               type="button"
               variant="primary"

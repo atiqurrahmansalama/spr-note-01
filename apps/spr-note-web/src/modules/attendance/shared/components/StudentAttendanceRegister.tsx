@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/Icons';
 
 const QuickNotificationModal = lazy(() =>
-  import('@/modules/app-management/notifications').then((m) => ({
+  import('@/modules/notifications').then((m) => ({
     default: m.QuickNotificationModal,
   }))
 );

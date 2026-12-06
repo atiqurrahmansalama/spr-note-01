@@ -1,14 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   TimerIcon,
   PlusIcon,
   BookOpenIcon,
+  CalendarIcon,
 } from '../../../components/ui/Icons';
 import { CollapsiblePageHeader } from '../../../components/ui';
 import CustomButton from '../../../components/ui/CustomButton';
 import { PageContainer } from '../../../components/layout';
 import { PeriodSlotsManagementView, PeriodSlotForm } from './periods';
 import { CurriculumTrackerView, SyllabusDrawerForm } from './curriculum';
+import ClassRoutinesView from './routines/ClassRoutinesView';
 import {
   getPeriodSlots,
   deletePeriodSlot,
@@ -29,24 +32,35 @@ export default function RoutineCurriculumHubView({
   const { activeTenantId, activeTenant, currentInstitution } = useTenant();
   const effectiveTenantId = activeTenantId || (activeTenant?.id ? String(activeTenant.id) : (currentInstitution?.id ? String(currentInstitution.id) : 'default'));
 
-  const isPeriodsFeatureEnabled = isSectionEnabled('routine_tab_periods');
-  const isCurriculumFeatureEnabled = isSectionEnabled('routine_tab_curriculum');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isCurriculumFeatureEnabled = isSectionEnabled('period_tab_curriculum');
+  const isPeriodsFeatureEnabled = isSectionEnabled('period_tab_slots');
+  const isRoutinesFeatureEnabled = isSectionEnabled('period_tab_routines');
 
   const visibleTabs = useMemo(() => {
     const list = [];
-    if (isPeriodsFeatureEnabled) {
-      list.push({ id: 'periods', label: 'Daily Period Slots', icon: TimerIcon });
-    }
     if (isCurriculumFeatureEnabled) {
-      list.push({ id: 'curriculum', label: 'Curriculum & Syllabus', icon: BookOpenIcon });
+      list.push({ id: 'curriculum', label: 'Curriculum & Subjects', icon: BookOpenIcon });
     }
-    return list.length > 0 ? list : [{ id: 'periods', label: 'Daily Period Slots', icon: TimerIcon }];
-  }, [isPeriodsFeatureEnabled, isCurriculumFeatureEnabled]);
+    if (isPeriodsFeatureEnabled) {
+      list.push({ id: 'periods', label: 'Period Slots', icon: TimerIcon });
+    }
+    if (isRoutinesFeatureEnabled) {
+      list.push({ id: 'routines', label: 'Class Routines', icon: CalendarIcon });
+    }
+    return list.length > 0 ? list : [{ id: 'curriculum', label: 'Curriculum & Subjects', icon: BookOpenIcon }];
+  }, [isCurriculumFeatureEnabled, isPeriodsFeatureEnabled, isRoutinesFeatureEnabled]);
 
-  const [activeTab, setActiveTab] = useState('periods');
+  const urlTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(() => urlTab || visibleTabs[0]?.id || 'curriculum');
   const effectiveActiveTab = visibleTabs.some((t) => t.id === activeTab)
     ? activeTab
-    : (visibleTabs[0]?.id || 'periods');
+    : (visibleTabs[0]?.id || 'curriculum');
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    setSearchParams({ tab: nextTab }, { replace: true });
+  };
   const [periodSlots, setPeriodSlots] = useState([]);
   const [periodCategories, setPeriodCategories] = useState(() =>
     periodCategoriesStore.getCategories(effectiveTenantId)
@@ -236,28 +250,44 @@ export default function RoutineCurriculumHubView({
       {/* 1. Collapsible Header & Tab Switcher */}
       <CollapsiblePageHeader
         hideHeader={hideHeader}
-        title="Routine & Curriculum"
-        icon={TimerIcon}
+        title="Curriculum & Routine"
+        icon={BookOpenIcon}
         storageKey="routine_curriculum_header"
         tabs={visibleTabs}
         activeTab={effectiveActiveTab}
-        onChange={setActiveTab}
+        onChange={handleTabChange}
         actionsPlacement="tabs"
         actions={
-          <CustomButton
-            type="button"
-            variant="primary"
-            size="sm"
-            icon={PlusIcon}
-            onClick={effectiveActiveTab === 'periods' ? handleOpenAddSlot : handleOpenAddSyllabus}
-          >
-            {effectiveActiveTab === 'periods' ? 'Add Period' : 'Add Book'}
-          </CustomButton>
+          effectiveActiveTab !== 'routines' ? (
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={PlusIcon}
+              onClick={effectiveActiveTab === 'periods' ? handleOpenAddSlot : handleOpenAddSyllabus}
+            >
+              {effectiveActiveTab === 'periods' ? 'Add Period' : 'Add Book'}
+            </CustomButton>
+          ) : null
         }
       />
 
-      {/* 3. Tab 1: Daily Period Slots */}
-      {activeTab === 'periods' && (
+      {/* Tab 1: Curriculum & Subjects */}
+      {effectiveActiveTab === 'curriculum' && (
+        <div className="animate-fade-in">
+          <CurriculumTrackerView
+            activeTenantId={effectiveTenantId}
+            classes={classes}
+            sections={sections}
+            teachers={teachers}
+            periodSlots={periodSlots}
+            onOpenAddDrawer={handleOpenAddSyllabus}
+          />
+        </div>
+      )}
+
+      {/* Tab 2: Period Slots */}
+      {effectiveActiveTab === 'periods' && (
         <PeriodSlotsManagementView
           periodSlots={periodSlots}
           departments={departments}
@@ -278,16 +308,15 @@ export default function RoutineCurriculumHubView({
         />
       )}
 
-      {/* 4. Tab 2: Curriculum & Syllabus */}
-      {activeTab === 'curriculum' && (
+      {/* Tab 3: Class Routines */}
+      {effectiveActiveTab === 'routines' && (
         <div className="animate-fade-in">
-          <CurriculumTrackerView
+          <ClassRoutinesView
             activeTenantId={effectiveTenantId}
             classes={classes}
             sections={sections}
             teachers={teachers}
             periodSlots={periodSlots}
-            onOpenAddDrawer={handleOpenAddSyllabus}
           />
         </div>
       )}
