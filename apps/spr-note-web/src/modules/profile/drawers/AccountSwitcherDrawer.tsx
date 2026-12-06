@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../context/ToastContext';
+import { useAuth } from '../../../context/AuthContext';
 import { multiAccount, auth as authStore, resolveAccountKey } from '../../../utils/localStore';
 import { extractRoleName } from '../../../utils/roleUtils';
 import { fetchWithAuth } from '../../../utils/authService';
@@ -11,8 +12,13 @@ import {
   UserCheckIcon,
   GoogleIcon,
   ShieldCheckIcon,
+  SettingsIcon,
+  ArrowLeftIcon,
+  SpinnerIcon,
 } from '../../../components/ui/Icons';
 import { DrawerContainer, DrawerFooter, DrawerSection } from '../../../components/layout';
+import EmptyState from '../../../components/ui/EmptyState';
+import CustomButton from '../../../components/ui/CustomButton';
 import { ConfirmModal } from '../../../components/ui/Modal';
 import ActionMenu from '../../../components/ui/ActionMenu';
 import { useTranslation } from '../../../i18n';
@@ -24,11 +30,16 @@ interface AccountSwitcherDrawerProps {
 
 export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ onClose }) => {
   const { showToast } = useToast();
+  const { saveTokens } = useAuth() as any;
   const { t } = useTranslation('profile');
   const navigate = useNavigate();
 
   const [accounts, setAccounts] = useState<any[]>([]);
   const [activeUser, setActiveUser] = useState<UserProfile | null>(null);
+  const [isManaging, setIsManaging] = useState<boolean>(false);
+  const [switchingKey, setSwitchingKey] = useState<string | null>(null);
+  const [accountToRemove, setAccountToRemove] = useState<any | null>(null);
+  const [showClearOthersConfirm, setShowClearOthersConfirm] = useState<boolean>(false);
 
   const loadAccounts = useCallback(() => {
     const current = authStore.getUser();
@@ -57,6 +68,16 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
 
   useEffect(() => {
     loadAccounts();
+    fetchWithAuth('/api/v1/auth/device-accounts/')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.accounts && Array.isArray(data.accounts)) {
+          const updated = multiAccount.syncDeviceAccounts(data.accounts);
+          setAccounts(updated);
+        }
+      })
+      .catch(() => {});
+
     window.addEventListener('spr_saved_accounts_updated', loadAccounts);
     window.addEventListener('spr_auth_updated', loadAccounts);
     return () => {
@@ -65,41 +86,93 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
     };
   }, [loadAccounts]);
 
-  const handleSwitch = (account: any) => {
-    const targetId = resolveAccountKey(account.user);
-    const activeId = resolveAccountKey(activeUser);
+  const activeId = resolveAccountKey(activeUser);
+
+  const handleSwitch = async (account: any) => {
+    if (isManaging) return;
+    const accUser = account.user || {};
+    const targetId = resolveAccountKey(accUser);
 
     if (targetId && targetId === activeId) {
       onClose();
       return;
     }
 
-    if (account.isSignedOut || !account.access) {
-      const loginHint = account.user?.phone_number || account.user?.email || '';
-      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
-      showToast(
-        t('accountSessionEndedPrompt', 'Previous session signed out. Sign in to resume this account.'),
-        'info'
-      );
-      onClose();
-      navigate(
-        `/login?action=add_account&username=${encodeURIComponent(loginHint)}&returnTo=${encodeURIComponent(currentPath)}`
-      );
-      return;
+    // 1. Instant local token switch if valid cached token exists
+    if (account.access && !account.isSignedOut) {
+      const success = multiAccount.switchAccount(targetId);
+      if (success) {
+        showToast(
+          t('accountSwitchedSuccess', `Switched account to ${accUser.name || targetId}`),
+          'success'
+        );
+        window.dispatchEvent(new CustomEvent('spr_auth_updated'));
+        onClose();
+        window.location.reload();
+        return;
+      }
     }
 
-    const success = multiAccount.switchAccount(targetId);
-    if (success) {
-      showToast(t('accountSwitchedSuccess', `Switched account to ${account.user?.name || targetId}`), 'success');
-      window.dispatchEvent(new CustomEvent('spr_auth_updated'));
-      onClose();
-      window.location.reload();
-    } else {
-      showToast(t('accountSwitchFailed', 'Failed switching account.'), 'error');
+    // 2. Passwordless trusted-device Quick-Switch within 7-day grace window
+    if (accUser.id) {
+      setSwitchingKey(targetId);
+      try {
+        const res = await fetchWithAuth('/api/v1/auth/device-switch/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: accUser.id }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.access && data?.user) {
+            if (typeof saveTokens === 'function') {
+              saveTokens(data);
+            } else {
+              authStore.saveAccessToken(data.access);
+              if (data.refresh) authStore.saveRefreshToken(data.refresh);
+              authStore.saveUser(data.user);
+              multiAccount.saveAccount({
+                user: data.user,
+                access: data.access,
+                refresh: data.refresh,
+                isSignedOut: false,
+              });
+            }
+            if (data.user.institution_id) {
+              try {
+                localStorage.setItem('active_tenant_id', String(data.user.institution_id));
+                localStorage.setItem('spr_active_tenant_id', String(data.user.institution_id));
+              } catch {}
+            }
+            showToast(
+              t('accountSwitchedSuccess', `Switched account to ${data.user.name || targetId}`),
+              'success'
+            );
+            onClose();
+            window.location.reload();
+            return;
+          }
+        }
+      } catch {
+        // Fallback to login prompt below only if quick-switch grace expired / failed
+      } finally {
+        setSwitchingKey(null);
+      }
     }
+
+    // 3. Grace period expired or re-authentication required
+    const loginHint = accUser.phone_number || accUser.email || '';
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+    showToast(
+      t('accountSessionEndedPrompt', 'Verification required. Sign in to resume this account.'),
+      'info'
+    );
+    onClose();
+    navigate(
+      `/login?action=add_account&username=${encodeURIComponent(loginHint)}&returnTo=${encodeURIComponent(currentPath)}`
+    );
   };
-
-  const [accountToRemove, setAccountToRemove] = useState<any | null>(null);
 
   const handleRequestRemove = (e: React.MouseEvent, account: any) => {
     e.stopPropagation();
@@ -111,8 +184,34 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
     const targetId = resolveAccountKey(accountToRemove.user);
     const updated = multiAccount.removeAccount(targetId);
     setAccounts(updated);
+    if (accountToRemove.user?.id) {
+      fetchWithAuth('/api/v1/auth/device-accounts/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: accountToRemove.user.id }),
+      }).catch(() => {});
+    }
     setAccountToRemove(null);
     showToast(t('accountRemoved', 'Account removed from saved list.'), 'info');
+  };
+
+  const handleClearOtherAccounts = () => {
+    const others = accounts.filter((a) => resolveAccountKey(a.user) !== activeId);
+    others.forEach((a) => {
+      const k = resolveAccountKey(a.user);
+      if (k) multiAccount.removeAccount(k);
+      if (a.user?.id) {
+        fetchWithAuth('/api/v1/auth/device-accounts/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: a.user.id }),
+        }).catch(() => {});
+      }
+    });
+    loadAccounts();
+    setShowClearOthersConfirm(false);
+    setIsManaging(false);
+    showToast(t('otherAccountsCleared', 'Other accounts removed from this device.'), 'info');
   };
 
   const handleAddAccount = () => {
@@ -124,10 +223,22 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
   const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [unlinkingGoogle, setUnlinkingGoogle] = useState(false);
   const [showUnlinkGoogleConfirm, setShowUnlinkGoogleConfirm] = useState(false);
+  const [unlinkPassword, setUnlinkPassword] = useState('');
 
   const isGoogleLinked = Boolean(
     activeUser?.has_google_linked || activeUser?.google_sub_id || activeUser?.auth_provider === 'google'
   );
+
+  const connectedSocials = useMemo(() => {
+    if (!isGoogleLinked) return [];
+    return [
+      {
+        id: 'google',
+        label: activeUser?.email || t('googleAccountTitle', 'Google Workspace / Gmail'),
+        icon: GoogleIcon,
+      },
+    ];
+  }, [isGoogleLinked, activeUser?.email, t]);
 
   const handleLinkGoogle = async () => {
     setLinkingGoogle(true);
@@ -163,29 +274,29 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
     }
   };
 
-  const [unlinkPassword, setUnlinkPassword] = useState('');
-
   const handleUnlinkGoogle = async () => {
     if (!unlinkPassword.trim()) {
       showToast(t('passwordRequiredToDisconnect', 'Password is required to disconnect Google account.'), 'warning');
       return;
     }
+
     setUnlinkingGoogle(true);
     try {
       const res = await fetchWithAuth('/api/v1/auth/google/unlink/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: unlinkPassword.trim() }),
+        body: JSON.stringify({ password: unlinkPassword }),
       });
 
       const data = await res.json();
       if (res.ok) {
-        showToast(t('googleAccountUnlinkedSuccess', 'Google account disconnected successfully!'), 'info');
+        showToast(t('googleDisconnectedSuccess', 'Google account disconnected cleanly!'), 'info');
         if (activeUser) {
           const updatedUser: UserProfile = {
             ...activeUser,
             has_google_linked: false,
             google_sub_id: undefined,
+            auth_provider: 'email',
           };
           setActiveUser(updatedUser);
           authStore.saveUser(updatedUser);
@@ -203,32 +314,67 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
     }
   };
 
+  const otherAccountsCount = accounts.filter((a) => resolveAccountKey(a.user) !== activeId).length;
 
   return (
     <DrawerContainer
       padding="none"
       spacing="normal"
-      footer={<DrawerFooter onCancel={onClose} cancelLabel={t('close', 'Close')} />}
+      footer={
+        isManaging ? (
+          <div className="flex items-center justify-between gap-2 w-full">
+            <CustomButton
+              variant="sub"
+              size="sm"
+              icon={ArrowLeftIcon}
+              onClick={() => setIsManaging(false)}
+            >
+              {t('doneManagingAccounts', 'Done')}
+            </CustomButton>
+            {otherAccountsCount > 0 && (
+              <CustomButton
+                variant="danger"
+                size="sm"
+                icon={TrashIcon}
+                onClick={() => setShowClearOthersConfirm(true)}
+              >
+                {t('clearOtherAccounts', 'Clear Other Accounts')}
+              </CustomButton>
+            )}
+          </div>
+        ) : (
+          <DrawerFooter onCancel={onClose} cancelLabel={t('close', 'Close')} />
+        )
+      }
     >
-      <div className="@container space-y-4 pt-2 pb-6 px-1">
+      <div className="@container space-y-6 pt-2 pb-6 px-1 text-left rtl:text-right">
+        {/* Section 1: Saved Accounts / Switch or Manage Mode */}
         <DrawerSection
-          title={t('savedAccounts', 'Saved Accounts')}
-          subtitle={t('drawerAccountsSubtitle', 'Switch between multiple saved institutional profiles.')}
-          icon={UserCheckIcon}
+          title={
+            isManaging
+              ? t('manageYourAccounts', 'Manage Your Accounts')
+              : t('savedAccounts', 'Saved Accounts')
+          }
+          subtitle={
+            isManaging
+              ? t('manageAccountsSubtitle', 'Remove saved accounts or review device login access.')
+              : t('drawerAccountsSubtitle', 'Switch seamlessly between accounts used on this device.')
+          }
+          icon={isManaging ? SettingsIcon : UserCheckIcon}
           className="pt-0 first:pt-0"
         >
-          {/* Borderless Device Accounts List */}
           <div className="space-y-2.5">
             {accounts.map((acc, idx) => {
               const accUser = acc.user || {};
-              const activeId = resolveAccountKey(activeUser);
               const targetId = resolveAccountKey(accUser);
               const isCurrent = Boolean(activeId && targetId && activeId === targetId);
-              const isSignedOut = Boolean(acc.isSignedOut || !acc.access);
+              const isBusy = switchingKey === targetId;
 
               const name =
                 accUser.name ||
-                (accUser.first_name ? `${accUser.first_name} ${accUser.last_name || ''}`.trim() : null) ||
+                (accUser.first_name
+                  ? `${accUser.first_name} ${accUser.last_name || ''}`.trim()
+                  : null) ||
                 accUser.phone_number ||
                 accUser.email ||
                 accUser.username ||
@@ -240,7 +386,9 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
                 <div
                   key={targetId || idx}
                   onClick={() => handleSwitch(acc)}
-                  className={`p-3.5 rounded-2xl flex items-center justify-between gap-3 cursor-pointer transition-all border-0 ${
+                  className={`p-3.5 rounded-2xl flex items-center justify-between gap-3 transition-all border-0 ${
+                    isManaging ? 'cursor-default' : 'cursor-pointer'
+                  } ${
                     isCurrent
                       ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25'
                       : 'theme-bg-app hover:theme-bg-elevated/40'
@@ -249,7 +397,11 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-full theme-bg-surface flex items-center justify-center shrink-0 overflow-hidden border-0 shadow-2xs">
                       {accUser.avatar_url ? (
-                        <img src={accUser.avatar_url} alt={name} className="w-full h-full object-cover" />
+                        <img
+                          src={accUser.avatar_url}
+                          alt={name}
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
                         <span className="text-sm font-bold theme-text-primary">
                           {name.charAt(0).toUpperCase()}
@@ -258,128 +410,143 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-bold theme-text-primary leading-snug truncate">
-                          {name}
-                        </span>
-                        {isSignedOut && !isCurrent && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full theme-bg-surface theme-text-muted shrink-0">
-                            {t('accountSignedOutBadge', 'Signed out')}
-                          </span>
-                        )}
-                      </div>
+                      <span className="text-sm font-bold theme-text-primary leading-snug block truncate">
+                        {name}
+                      </span>
                       <p className="text-xs theme-text-secondary mt-0.5 truncate">
                         {[accUser.phone_number || accUser.email, rawRole].filter(Boolean).join(' • ')}
                       </p>
                     </div>
                   </div>
 
+                  {/* Clean Indicator vs Management Actions */}
                   <div className="flex items-center shrink-0">
-                    {isCurrent ? (
+                    {isBusy ? (
+                      <SpinnerIcon className="w-4 h-4 theme-accent" />
+                    ) : isManaging ? (
+                      isCurrent ? (
+                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[var(--accent-main)]/15 theme-accent">
+                          {t('badgeActiveNow', 'Active')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => handleRequestRemove(e, acc)}
+                          className="px-2.5 py-1.5 rounded-xl theme-bg-surface hover:theme-bg-danger-soft theme-text-secondary hover:theme-danger text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer border-0"
+                          title={t('removeSavedAccount', 'Remove Account')}
+                        >
+                          <TrashIcon className="w-3.5 h-3.5" />
+                          <span>{t('remove', 'Remove')}</span>
+                        </button>
+                      )
+                    ) : isCurrent ? (
                       <div className="w-5 h-5 rounded-full theme-bg-accent flex items-center justify-center theme-accent-text shrink-0 shadow-xs">
                         <CheckIcon className="w-3 h-3" />
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => handleRequestRemove(e, acc)}
-                        className="p-1.5 rounded-lg theme-text-secondary hover:theme-danger hover:theme-bg-danger-soft transition-colors cursor-pointer border-0"
-                        title={t('removeSavedAccount', 'Remove Account')}
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Add Another Account Action Box */}
-          <button
-            type="button"
-            onClick={handleAddAccount}
-            className="w-full p-3.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 transition-all flex items-center justify-center gap-2.5 text-xs font-semibold theme-text-primary hover:theme-accent cursor-pointer group active:scale-[0.99] select-none border-0 mt-2.5"
+          {/* Bottom Switcher Actions: Add Another Account + Manage Your Accounts */}
+          {!isManaging && (
+            <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-2.5 pt-2.5">
+              <button
+                type="button"
+                onClick={handleAddAccount}
+                className="p-3.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 transition-all flex items-center justify-center gap-2 text-xs font-semibold theme-text-primary hover:theme-accent cursor-pointer group active:scale-[0.99] select-none border-0"
+              >
+                <div className="w-6 h-6 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center transition-transform group-hover:scale-105 shrink-0">
+                  <PlusIcon className="w-3.5 h-3.5" />
+                </div>
+                <span className="truncate">{t('addAnotherAccount', 'Add Another Account')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsManaging(true)}
+                className="p-3.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 transition-all flex items-center justify-center gap-2 text-xs font-semibold theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-[0.99] select-none border-0"
+              >
+                <SettingsIcon className="w-4 h-4 theme-accent shrink-0" />
+                <span className="truncate">{t('manageYourAccounts', 'Manage Your Accounts')}</span>
+              </button>
+            </div>
+          )}
+        </DrawerSection>
+
+        {/* Section 2: Minimal 1-Line Connected Social List or Clean Empty State */}
+        {!isManaging && (
+          <DrawerSection
+            title={t('socialAccountsSection', 'Connected Social')}
+            icon={ShieldCheckIcon}
           >
-            <div className="w-7 h-7 rounded-lg bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center transition-transform group-hover:scale-110">
-              <PlusIcon className="w-4 h-4" />
-            </div>
-            <span>{t('addAnotherAccount', 'Add Another Account')}</span>
-          </button>
-        </DrawerSection>
-
-        {/* Section 2: Connected Social & Single Sign-On (SSO) */}
-        <DrawerSection
-          title={t('socialAccountsSection', 'Connected Social & Single Sign-On (SSO)')}
-          icon={ShieldCheckIcon}
-        >
-          <div className="space-y-3">
-            {/* Google Workspace Account Card */}
-            <div className="p-3.5 sm:p-4 rounded-xl border theme-border theme-bg-surface shadow-2xs flex items-start justify-between gap-3 transition-colors hover:border-[var(--accent-main)]/30">
-              <div className="flex items-start gap-3 min-w-0 flex-1">
-                <div className="w-10 h-10 rounded-xl border theme-border theme-bg-sub flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                  <GoogleIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold theme-text-primary leading-snug break-words">
-                      {t('googleAccountTitle', 'Google Workspace / Gmail')}
-                    </span>
-                    {isGoogleLinked && (
-                      <span
-                        className="w-4 h-4 rounded-full theme-bg-accent text-white inline-flex items-center justify-center shadow-xs shrink-0"
-                        title={t('badgeConnected', 'Connected')}
-                        aria-label={t('badgeConnected', 'Connected')}
-                      >
-                        <CheckIcon className="w-2.5 h-2.5 stroke-[2.5]" />
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs theme-text-secondary mt-0.5 leading-relaxed break-words">
-                    {isGoogleLinked
-                      ? activeUser?.email ||
-                        t(
-                          'googleConnectedDesc',
-                          'Linked for one-click SSO sign-in with your Google account.'
-                        )
-                      : t(
-                          'googleDisconnectedDesc',
-                          'Connect your Google account for seamless one-click authentication.'
-                        )}
-                  </p>
-                </div>
+            {connectedSocials.length === 0 ? (
+              <div className="rounded-2xl theme-bg-app p-4 border-0">
+                <EmptyState
+                  variant="minimal"
+                  size="sm"
+                  icon={GoogleIcon}
+                  title={t('noConnectedSocialTitle', 'No connected social accounts')}
+                  action={{
+                    label: linkingGoogle
+                      ? t('loading', 'Connecting...')
+                      : t('connectGoogle', 'Connect Google'),
+                    onClick: handleLinkGoogle,
+                    variant: 'sub',
+                    disabled: linkingGoogle,
+                  }}
+                />
               </div>
+            ) : (
+              <div className="space-y-2">
+                {connectedSocials.map((social) => {
+                  const SocialIcon = social.icon;
+                  return (
+                    <div
+                      key={social.id}
+                      className="px-3.5 py-3 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-8 h-8 rounded-xl theme-bg-surface flex items-center justify-center shrink-0 border-0 shadow-2xs">
+                          <SocialIcon className="w-4 h-4" />
+                        </div>
+                        <span className="text-xs @[420px]:text-sm font-semibold theme-text-primary truncate">
+                          {social.label}
+                        </span>
+                      </div>
 
-              <div className="shrink-0 flex items-start pt-0.5">
-                {isGoogleLinked ? (
-                  <ActionMenu
-                    items={[
-                      {
-                        label: t('disconnectGoogle', 'Disconnect Google Account'),
-                        icon: TrashIcon,
-                        variant: 'danger',
-                        onClick: () => setShowUnlinkGoogleConfirm(true),
-                      },
-                    ]}
-                    size="sm"
-                    align="right"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleLinkGoogle}
-                    disabled={linkingGoogle}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold theme-bg-elevated border theme-border theme-text-primary hover:theme-accent hover:border-[var(--accent-main)]/30 transition-colors cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
-                  >
-                    {linkingGoogle ? t('loading', 'Loading...') : t('connectGoogle', 'Connect Google')}
-                  </button>
-                )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className="w-4 h-4 rounded-full theme-bg-accent theme-accent-text inline-flex items-center justify-center shrink-0"
+                          title={t('badgeConnected', 'Connected')}
+                        >
+                          <CheckIcon className="w-2.5 h-2.5" />
+                        </span>
+                        <ActionMenu
+                          items={[
+                            {
+                              label: t('disconnectGoogle', 'Disconnect Google Account'),
+                              icon: TrashIcon,
+                              variant: 'danger',
+                              onClick: () => setShowUnlinkGoogleConfirm(true),
+                            },
+                          ]}
+                          size="sm"
+                          align="right"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          </div>
-        </DrawerSection>
+            )}
+          </DrawerSection>
+        )}
       </div>
 
+      {/* Disconnect Google Confirmation Modal */}
       <ConfirmModal
         isOpen={showUnlinkGoogleConfirm}
         onClose={() => {
@@ -397,7 +564,7 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
         confirmLoading={unlinkingGoogle}
         confirmDisabled={!unlinkPassword.trim() || unlinkingGoogle}
       >
-        <div className="mt-4 pt-3 border-t theme-border space-y-2 text-left">
+        <div className="mt-4 pt-3 space-y-2 text-left rtl:text-right">
           <label className="block text-xs font-semibold theme-text-secondary">
             {t('accountPasswordLabel', 'Account Password')} <span className="theme-danger">*</span>
           </label>
@@ -406,7 +573,7 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
             value={unlinkPassword}
             onChange={(e) => setUnlinkPassword(e.target.value)}
             placeholder={t('enterPasswordToConfirm', 'Enter your account password to confirm')}
-            className="w-full px-3 py-2 rounded-xl border theme-border theme-bg-sub/50 theme-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[var(--accent-main)]"
+            className="w-full px-3.5 py-2.5 rounded-xl border-0 theme-bg-app theme-text-primary text-sm focus:outline-none"
             autoFocus
             onKeyDown={(e) => {
               if (e.key === 'Enter' && unlinkPassword.trim()) {
@@ -445,6 +612,22 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
           ) : undefined
         }
         confirmText={t('removeSavedAccountConfirm', 'Remove Account')}
+        cancelText={t('cancel', 'Cancel')}
+        confirmVariant="danger"
+        confirmIcon={TrashIcon}
+      />
+
+      {/* Confirm Clear Other Accounts Modal */}
+      <ConfirmModal
+        isOpen={showClearOthersConfirm}
+        onClose={() => setShowClearOthersConfirm(false)}
+        onConfirm={handleClearOtherAccounts}
+        title={t('clearOtherAccountsTitle', 'Clear Other Accounts?')}
+        message={t(
+          'clearOtherAccountsDesc',
+          'Remove all non-active accounts from this device switcher? Your current active session stays signed in.'
+        )}
+        confirmText={t('clearOtherAccounts', 'Clear Other Accounts')}
         cancelText={t('cancel', 'Cancel')}
         confirmVariant="danger"
         confirmIcon={TrashIcon}

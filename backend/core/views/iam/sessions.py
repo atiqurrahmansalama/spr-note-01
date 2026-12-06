@@ -59,13 +59,16 @@ class UserSessionsView(APIView):
             dev_type = detect_device_type(request)
             dev_info = detect_device_info(request)
             ua = request.META.get('HTTP_USER_AGENT', '')
+            dev_id = str(request.headers.get('X-Device-ID') or '').strip()[:128]
             UserSession.objects.create(
                 user=user,
+                device_id=dev_id,
                 ip_address=ip,
                 device_type=dev_type,
                 device_info=dev_info,
                 user_agent=ua,
-                is_active=True
+                is_active=True,
+                dismissed_in_switcher=False,
             )
             sessions = UserSession.objects.filter(user=user, is_active=True).order_by('-last_activity')
 
@@ -183,13 +186,16 @@ class UserSessionView(APIView):
             dev_type = detect_device_type(request)
             dev_info = detect_device_info(request)
             ua = request.META.get('HTTP_USER_AGENT', '')
+            dev_id = str(request.headers.get('X-Device-ID') or '').strip()[:128]
             UserSession.objects.create(
                 user=user,
+                device_id=dev_id,
                 ip_address=ip,
                 device_type=dev_type,
                 device_info=dev_info,
                 user_agent=ua,
-                is_active=True
+                is_active=True,
+                dismissed_in_switcher=False,
             )
             sessions = UserSession.objects.filter(user=user, is_active=True).order_by('-last_activity')
 
@@ -322,5 +328,249 @@ class SecurityAuditLogView(APIView):
             })
 
         return Response({"status": "success", "results": results}, status=status.HTTP_200_OK)
+
+
+QUICK_SWITCH_GRACE_HOURS = 168  # 7 days grace period for passwordless device account switching
+
+
+def _build_device_session_filter(request):
+    ip = get_client_ip(request)
+    ua = str(request.META.get('HTTP_USER_AGENT', '') or '')[:500]
+    dev_id = str(request.headers.get('X-Device-ID') or '').strip()[:128]
+
+    cond = Q(user=request.user)
+    if dev_id:
+        cond |= Q(device_id=dev_id)
+    if ip and ua:
+        cond |= Q(ip_address=ip, user_agent=ua)
+    return cond, ip, ua, dev_id
+
+
+class DeviceAccountsView(APIView):
+    """
+    Returns distinct real user accounts that have previously logged in from the caller's device
+    (matched by persistent X-Device-ID header and/or historical (ip_address, user_agent) signature)
+    so the Profile Account Switcher automatically surfaces all device accounts.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        cond, _, _, _ = _build_device_session_filter(request)
+        grace_cutoff = timezone.now() - timedelta(hours=QUICK_SWITCH_GRACE_HOURS)
+        sessions_qs = (
+            UserSession.objects.filter(cond, dismissed_in_switcher=False, user__is_active=True)
+            .exclude(user__institution__is_demo_sandbox=True)
+            .select_related('user', 'user__institution')
+            .order_by('-last_activity', '-login_at')
+        )
+
+        seen_user_ids = set()
+        accounts = []
+        for sess in sessions_qs:
+            u = sess.user
+            if not u or u.id in seen_user_ids:
+                continue
+            seen_user_ids.add(u.id)
+            inst = getattr(u, 'institution', None)
+            last_ts = sess.last_activity or sess.login_at
+            resolved_name = (
+                u.name
+                or f"{getattr(u, 'first_name', '') or ''} {getattr(u, 'last_name', '') or ''}".strip()
+                or u.phone_number
+                or u.email
+            )
+            accounts.append({
+                'id': u.id,
+                'name': resolved_name,
+                'first_name': u.first_name or '',
+                'last_name': u.last_name or '',
+                'phone_number': u.phone_number or '',
+                'email': u.email or '',
+                'avatar_url': u.avatar_url or '',
+                'user_type': u.user_type,
+                'institution_id': str(inst.id) if inst else None,
+                'institution_name': inst.name if inst else '',
+                'last_login_at': last_ts.isoformat() if last_ts else None,
+                'is_active_session': bool(sess.is_active),
+                'quick_switch_eligible': bool(last_ts and last_ts >= grace_cutoff),
+                'grace_hours': QUICK_SWITCH_GRACE_HOURS,
+            })
+
+        return Response({'accounts': accounts}, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        """Dismiss a historical device account from the local Switcher list."""
+        target_user_id = request.data.get('user_id')
+        if not target_user_id:
+            return Response({'error': 'user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        cond, _, _, _ = _build_device_session_filter(request)
+        UserSession.objects.filter(cond, user_id=target_user_id).update(dismissed_in_switcher=True)
+        return Response({'status': 'dismissed'}, status=status.HTTP_200_OK)
+
+
+class QuickSwitchAccountView(APIView):
+    """
+    Passwordless trusted-device account switcher within QUICK_SWITCH_GRACE_HOURS (7 days).
+    Allows an authenticated session to switch between previously logged-in accounts on the
+    exact same verified device without forcing re-entry of password, unless grace expired.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        target_user_id = request.data.get('user_id') or request.data.get('target_user_id')
+        if not target_user_id:
+            return Response({'error': 'user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        cond, ip, ua, dev_id = _build_device_session_filter(request)
+        grace_cutoff = timezone.now() - timedelta(hours=QUICK_SWITCH_GRACE_HOURS)
+
+        matching_session = (
+            UserSession.objects.filter(
+                cond,
+                user_id=target_user_id,
+                dismissed_in_switcher=False,
+                user__is_active=True,
+            )
+            .exclude(user__institution__is_demo_sandbox=True)
+            .select_related('user', 'user__institution')
+            .order_by('-last_activity', '-login_at')
+            .first()
+        )
+
+        if not matching_session:
+            return Response(
+                {
+                    'code': 'REAUTH_REQUIRED',
+                    'error': 'No trusted device session found for this account. Please sign in.',
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        last_ts = matching_session.last_activity or matching_session.login_at
+        if not last_ts or last_ts < grace_cutoff:
+            return Response(
+                {
+                    'code': 'REAUTH_REQUIRED',
+                    'error': 'Quick-switch grace period expired. Please sign in with your password.',
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        target_user = matching_session.user
+        try:
+            from core.services import sync_user_and_staff_roles, build_user_role_payload, is_user_academy_admin
+            sync_user_and_staff_roles(target_user)
+            target_user.refresh_from_db()
+        except Exception:
+            pass
+
+        refresh = RefreshToken.for_user(target_user)
+        access_token = str(refresh.access_token)
+        refresh_token = str(refresh)
+        jti = refresh.payload.get('jti', f"jti_{uuid.uuid4().hex}")
+
+        dev_type = detect_device_type(request)
+        dev_info = detect_device_info(request)
+        UserSession.objects.filter(
+            user=target_user,
+            ip_address=ip,
+            user_agent=ua,
+            is_active=True,
+        ).update(is_active=False, logout_at=timezone.now())
+
+        UserSession.objects.create(
+            user=target_user,
+            refresh_token_jti=jti,
+            device_id=dev_id,
+            ip_address=ip,
+            device_type=dev_type,
+            device_info=dev_info,
+            user_agent=ua,
+            is_active=True,
+            dismissed_in_switcher=False,
+        )
+        UserLoginLog.objects.create(
+            user=target_user,
+            status='LOGIN',
+            ip_address=ip,
+            country='--',
+            city='--',
+        )
+
+        from core.services import build_user_role_payload, is_user_academy_admin
+        role_data = build_user_role_payload(target_user)
+        resolved_name = (
+            target_user.name
+            or f"{target_user.first_name or ''} {target_user.last_name or ''}".strip()
+            or target_user.phone_number
+            or target_user.email
+        )
+        inst = getattr(target_user, 'institution', None)
+        staff_prof = target_user.staff_profiles.filter(institution=inst).first() if inst and hasattr(target_user, 'staff_profiles') else None
+
+        institution_details = None
+        if inst:
+            institution_details = {
+                'id': str(inst.id),
+                'name': inst.name,
+                'bangla_name': getattr(inst, 'bangla_name', '') or '',
+                'code': getattr(inst, 'code', '') or '',
+                'slug': getattr(inst, 'slug', '') or '',
+                'logo_url': getattr(inst, 'logo_url', '') or '',
+                'institution_type': getattr(inst, 'institution_type', '') or '',
+                'address': getattr(inst, 'address', '') or '',
+                'district': getattr(inst, 'district', '') or '',
+                'is_verified': getattr(inst, 'is_verified', True),
+            }
+
+        staff_data = None
+        if staff_prof:
+            staff_data = {
+                'id': str(staff_prof.id),
+                'employee_id': staff_prof.employee_id,
+                'staff_type': staff_prof.staff_type,
+                'designation': staff_prof.designation,
+                'rank_order': staff_prof.rank_order,
+                'employment_status': staff_prof.employment_status,
+                'institution_id': str(staff_prof.institution_id) if staff_prof.institution_id else None,
+                'department_id': staff_prof.department_id,
+            }
+
+        return Response(
+            {
+                'access': access_token,
+                'refresh': refresh_token,
+                'user': {
+                    'id': target_user.id,
+                    'name': resolved_name,
+                    'full_name': resolved_name,
+                    'phone_number': target_user.phone_number,
+                    'email': target_user.email,
+                    'first_name': target_user.first_name,
+                    'last_name': target_user.last_name,
+                    'user_type': target_user.user_type,
+                    'is_staff': getattr(target_user, 'is_staff', False) or bool(staff_prof),
+                    'institution_id': str(inst.id) if inst else None,
+                    'institution_name': inst.name if inst else '',
+                    'institution_details': institution_details,
+                    'staff_profile': staff_data,
+                    'staff_id': str(staff_prof.id) if staff_prof else None,
+                    'is_academy_admin': is_user_academy_admin(target_user),
+                    'is_superuser': target_user.is_superuser,
+                    'role': role_data,
+                    'role_info': role_data,
+                    'role_id': role_data.get('id'),
+                    'role_code': role_data.get('code'),
+                    'role_name': role_data.get('name'),
+                    'avatar_url': target_user.avatar_url,
+                    'is_email_verified': target_user.is_email_verified,
+                    'auth_provider': target_user.auth_provider,
+                    'is_active': target_user.is_active,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 
 

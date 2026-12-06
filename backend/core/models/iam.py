@@ -293,6 +293,7 @@ class PasswordResetToken(models.Model):
 class UserSession(models.Model):
     user = models.ForeignKey('core.User', on_delete=models.CASCADE, related_name='sessions')
     refresh_token_jti = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    device_id = models.CharField(max_length=128, blank=True, default='', db_index=True)
     device_type = models.CharField(max_length=50, default='Desktop')
     device_info = models.CharField(max_length=255, null=True, blank=True)
     user_agent = models.TextField(blank=True, default='')
@@ -302,6 +303,7 @@ class UserSession(models.Model):
     logout_at = models.DateTimeField(null=True, blank=True)
     total_duration_minutes = models.IntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    dismissed_in_switcher = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-last_activity']

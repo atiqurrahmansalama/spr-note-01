@@ -54,6 +54,19 @@ export function useProfileSettings() {
 
       const saved = multiAccount.getAccounts() || [];
       setSavedAccountsCount(Math.max(1, saved.length));
+
+      try {
+        const devRes = await fetchWithAuth('/api/v1/auth/device-accounts/');
+        if (devRes.ok) {
+          const devData = await devRes.json();
+          if (Array.isArray(devData?.accounts)) {
+            const synced = multiAccount.syncDeviceAccounts(devData.accounts);
+            setSavedAccountsCount(Math.max(1, synced.length));
+          }
+        }
+      } catch {
+        // non-blocking
+      }
     } catch {
       const localUser = authStore.getUser() || {};
       setUser(localUser);

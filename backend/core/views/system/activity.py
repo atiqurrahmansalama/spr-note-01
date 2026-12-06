@@ -180,6 +180,8 @@ class HeartbeatView(APIView):
 
         device_type = request.data.get('device_type') or detect_device_type(request)
         device_info = request.data.get('device_info') or detect_device_info(request)
+        device_id = str(request.headers.get('X-Device-ID') or request.data.get('device_id') or '').strip()[:128]
+        user_agent = str(request.META.get('HTTP_USER_AGENT', '') or '')[:500]
         client_ip = get_client_ip(request)
 
         session = UserSession.objects.filter(
@@ -191,14 +193,20 @@ class HeartbeatView(APIView):
         if not session:
             session = UserSession.objects.create(
                 user=user,
+                device_id=device_id,
                 device_type=device_type,
                 device_info=device_info,
+                user_agent=user_agent,
                 ip_address=client_ip,
                 is_active=True
             )
         else:
             if device_info:
                 session.device_info = device_info
+            if device_id and not session.device_id:
+                session.device_id = device_id
+            if user_agent and not session.user_agent:
+                session.user_agent = user_agent
             session.ip_address = client_ip
             session.save()
 

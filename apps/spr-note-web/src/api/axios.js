@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { auth as authStore } from '../utils/localStore';
+import { auth as authStore, getDeviceId } from '../utils/localStore';
 import { API_BASE_URL } from '../config/api';
 
 const apiClient = axios.create({
@@ -34,6 +34,11 @@ apiClient.interceptors.request.use(
     const activeTenantId = localStorage.getItem('active_tenant_id');
     if (activeTenantId && activeTenantId !== 'ALL' && activeTenantId !== 'null' && activeTenantId !== 'undefined') {
       config.headers['X-Tenant-ID'] = activeTenantId;
+    }
+
+    const deviceId = getDeviceId();
+    if (deviceId) {
+      config.headers['X-Device-ID'] = deviceId;
     }
 
     return config;

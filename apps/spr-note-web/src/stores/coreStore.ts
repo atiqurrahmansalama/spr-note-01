@@ -310,11 +310,33 @@ export const auth = {
   },
 };
 
+const DEVICE_ID_KEY = "spr_device_id";
+const DISMISSED_ACCOUNTS_KEY = "spr_dismissed_device_accounts";
+
+export const getDeviceId = (): string => {
+  if (typeof window === "undefined") return "";
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+};
+
 export const resolveAccountKey = (u: any): string => {
   if (!u || typeof u !== "object") return "";
   const raw = u.id ?? u.phone_number ?? u.email ?? u.username ?? "";
   return String(raw).trim();
 };
+
+const getDismissedKeys = (): string[] => readJSON<string[]>(DISMISSED_ACCOUNTS_KEY, []);
 
 export const multiAccount = {
   getAccounts: (): any[] => readJSON(KEYS.SAVED_ACCOUNTS, []),
@@ -326,6 +348,10 @@ export const multiAccount = {
     if (!key) return list;
     // Do not persist temporary read-only demo sandbox visitors
     if (u?.is_demo_readonly) return list;
+
+    // Un-dismiss on explicit sign-in
+    const dismissed = getDismissedKeys().filter((d) => d !== key);
+    writeJSON(DISMISSED_ACCOUNTS_KEY, dismissed);
 
     const existing = list.find((a) => resolveAccountKey(a.user) === key);
     const mergedEntry = {
@@ -344,6 +370,52 @@ export const multiAccount = {
       window.dispatchEvent(new CustomEvent("spr_saved_accounts_updated"));
     }
     return updated;
+  },
+
+  syncDeviceAccounts: (serverUsers: any[]): any[] => {
+    const list = multiAccount.getAccounts();
+    if (!Array.isArray(serverUsers) || serverUsers.length === 0) return list;
+
+    const dismissed = new Set(getDismissedKeys());
+    const byKey = new Map<string, any>();
+    list.forEach((entry) => {
+      const k = resolveAccountKey(entry?.user);
+      if (k) byKey.set(k, entry);
+    });
+
+    let changed = false;
+    for (const srvUser of serverUsers) {
+      const k = resolveAccountKey(srvUser);
+      if (!k || dismissed.has(k) || srvUser?.is_demo_readonly) continue;
+
+      const existing = byKey.get(k);
+      if (existing) {
+        byKey.set(k, {
+          ...existing,
+          user: { ...(existing.user || {}), ...srvUser },
+          lastLoginAt: existing.lastLoginAt || srvUser.last_login_at,
+        });
+        changed = true;
+      } else {
+        byKey.set(k, {
+          user: srvUser,
+          access: "",
+          refresh: "",
+          isSignedOut: true,
+          isDeviceHistory: true,
+          lastLoginAt: srvUser.last_login_at || null,
+        });
+        changed = true;
+      }
+    }
+
+    if (!changed) return list;
+    const merged = Array.from(byKey.values());
+    writeJSON(KEYS.SAVED_ACCOUNTS, merged);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("spr_saved_accounts_updated"));
+    }
+    return merged;
   },
 
   markSignedOut: (userOrIdentifier: any): any[] => {
@@ -368,6 +440,12 @@ export const multiAccount = {
 
   removeAccount: (identifier: string): any[] => {
     const target = String(identifier || "").trim();
+    if (target) {
+      const dismissed = getDismissedKeys();
+      if (!dismissed.includes(target)) {
+        writeJSON(DISMISSED_ACCOUNTS_KEY, [...dismissed, target]);
+      }
+    }
     const list = multiAccount.getAccounts();
     const updated = list.filter((a) => {
       const k = resolveAccountKey(a.user);

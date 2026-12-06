@@ -1,4 +1,4 @@
-import { auth as authStore, multiAccount } from "./localStore";
+import { auth as authStore, multiAccount, getDeviceId } from "./localStore";
 import { API_BASE_URL } from "../config/api";
 import { sendLoginLog, sendActivityLog } from "./activityTracker";
 
@@ -6,9 +6,14 @@ import { sendLoginLog, sendActivityLog } from "./activityTracker";
 const fetchApi = async (path, options = {}, retryCount = 0) => {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const targetUrl = API_BASE_URL ? `${API_BASE_URL}${cleanPath}` : cleanPath;
-  
+  const deviceId = getDeviceId();
+  const mergedHeaders = {
+    ...(deviceId && { 'X-Device-ID': deviceId }),
+    ...(options.headers || {}),
+  };
+
   try {
-    const res = await fetch(targetUrl, options);
+    const res = await fetch(targetUrl, { ...options, headers: mergedHeaders });
     return res;
   } catch (err) {
     if (err.name === 'AbortError' || options.signal?.aborted) {
@@ -83,6 +88,12 @@ export const loginUser = async (usernameOrEmail, password) => {
         }
 
         authStore.saveUser(userObj);
+        multiAccount.saveAccount({
+          user: userObj,
+          access: data.access,
+          refresh: data.refresh,
+          isSignedOut: false,
+        });
         window.dispatchEvent(new CustomEvent("spr_auth_updated"));
 
         try {

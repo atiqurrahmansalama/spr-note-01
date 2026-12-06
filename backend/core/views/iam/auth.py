@@ -39,6 +39,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                         jti = token.payload.get('jti', f"jti_{uuid.uuid4().hex}")
                         dev_type = request.data.get('device_type') or detect_device_type(request)
                         dev_info = detect_device_info(request)
+                        dev_id = str(request.headers.get('X-Device-ID') or request.data.get('device_id') or '').strip()[:128]
                         # Deactivate previous active sessions for the same device signature
                         UserSession.objects.filter(
                             user=user_obj,
@@ -47,14 +48,23 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                             is_active=True
                         ).update(is_active=False, logout_at=timezone.now())
 
+                        if dev_id:
+                            UserSession.objects.filter(
+                                user=user_obj,
+                                device_id=dev_id,
+                                dismissed_in_switcher=True,
+                            ).update(dismissed_in_switcher=False)
+
                         UserSession.objects.create(
                             user=user_obj,
                             refresh_token_jti=jti,
+                            device_id=dev_id,
                             ip_address=ip,
                             device_type=dev_type,
                             device_info=dev_info,
                             user_agent=user_agent,
-                            is_active=True
+                            is_active=True,
+                            dismissed_in_switcher=False,
                         )
                 except Exception as ex:
                     import logging
@@ -106,6 +116,7 @@ class GoogleOAuthExchangeView(APIView):
 
             try:
                 dev_info = detect_device_info(request)
+                dev_id = str(request.headers.get('X-Device-ID') or request.data.get('device_id') or '').strip()[:128]
                 UserSession.objects.filter(
                     user=user,
                     ip_address=ip,
@@ -113,14 +124,23 @@ class GoogleOAuthExchangeView(APIView):
                     is_active=True
                 ).update(is_active=False, logout_at=timezone.now())
 
+                if dev_id:
+                    UserSession.objects.filter(
+                        user=user,
+                        device_id=dev_id,
+                        dismissed_in_switcher=True,
+                    ).update(dismissed_in_switcher=False)
+
                 UserSession.objects.create(
                     user=user,
                     refresh_token_jti=jti,
+                    device_id=dev_id,
                     ip_address=ip,
                     device_type=dev_type,
                     device_info=dev_info,
                     user_agent=user_agent,
-                    is_active=True
+                    is_active=True,
+                    dismissed_in_switcher=False,
                 )
             except Exception as sess_ex:
                 import logging
