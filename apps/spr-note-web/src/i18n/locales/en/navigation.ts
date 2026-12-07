@@ -79,6 +79,7 @@ export const navigation = {
   communications: 'Communications',
   bugReporting: 'Bug Reporting',
   institutionSettings: 'Institution Settings',
+  superAdminSettings: 'Super Admin Settings',
   masterPolicies: 'Institution Settings',
   developerConsole: 'Developer Console',
   roleInvites: 'Role Invites',

@@ -95,6 +95,7 @@ export interface CustomInputProps {
   actionTitle?: string | null;
   headerAction?: React.ReactNode;
   multiLanguage?: boolean;
+  requireEnglish?: boolean;
   collapsible?: boolean;
   defaultExpanded?: boolean;
   expanded?: boolean;

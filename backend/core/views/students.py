@@ -115,6 +115,17 @@ def _build_admission_approval_payload(
         or ''
     )
 
+    reg_no = str(src.get('student_id_card_number') or data.get('student_id_card_number') or '').strip()
+    resolved_session = academic_data.get('session_year') or (token_obj.session_year if token_obj else '')
+    resolved_adm_date = academic_data.get('admission_date') or src.get('admission_date') or data.get('admission_date') or None
+    if not reg_no and inst:
+        from core.services.student_service import generate_next_registration_number
+        reg_no = generate_next_registration_number(
+            inst.id,
+            session_year=resolved_session,
+            admission_date=resolved_adm_date,
+        )
+
     payload = {
         'name': resolved_name,
         'name_en': resolved_name,
@@ -150,8 +161,9 @@ def _build_admission_approval_payload(
         'primary_guardian_name': primary_guardian_name,
         'primary_guardian_phone': primary_guardian_phone,
         'roll_number': src.get('roll_number') or data.get('roll_number') or '',
+        'student_id_card_number': reg_no,
         'monthly_fee': src.get('monthly_fee') if src.get('monthly_fee') is not None else data.get('monthly_fee'),
-        'admission_date': src.get('admission_date') or data.get('admission_date') or None,
+        'admission_date': resolved_adm_date,
         'admission_mode': 'ONLINE_PORTAL' if source_mode == 'PUBLIC_PORTAL' else 'ADMIN_WIZARD',
     }
     if extra_user:
@@ -255,6 +267,210 @@ class StudentViewSet(viewsets.ModelViewSet):
             serializer.save(created_by=self.request.user, institution_id=tenant_id)
         else:
             serializer.save(created_by=self.request.user)
+
+    @action(detail=False, methods=['get'], url_path='next-registration-number')
+    def next_registration_number(self, request):
+        """Return next sequential `<YEAR><4-DIGIT-SERIAL>` registration number preview."""
+        from core.services.student_service import generate_next_registration_number
+
+        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        session_year = request.query_params.get('session_year')
+        admission_date = request.query_params.get('admission_date')
+        reg_no = generate_next_registration_number(
+            tenant_id,
+            session_year=session_year,
+            admission_date=admission_date,
+        )
+        return Response({'registration_number': reg_no, 'year': reg_no[:4]}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='admission-submissions')
+    def admission_submissions(self, request):
+        """
+        Unified list of all submitted student admission forms (both ApprovalRequest queue items
+        across all statuses and directly enrolled Student records without duplicate rows).
+        """
+        from core.models import ApprovalRequest
+        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
+
+        user = request.user
+        tenant_id = get_scoped_tenant_id(request) or getattr(user, 'institution_id', None)
+        is_super = bool(user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN')
+        if not tenant_id and not is_super:
+            return Response([], status=status.HTTP_200_OK)
+
+        status_filter = str(request.query_params.get('status') or 'ALL').strip().upper()
+        mode_filter = str(request.query_params.get('mode') or 'ALL').strip().upper()
+        search_q = str(request.query_params.get('search') or '').strip().lower()
+
+        appr_qs = ApprovalRequest.objects.filter(domain='STUDENT_ADMISSION').select_related(
+            'institution', 'submitted_by', 'reviewed_by'
+        ).prefetch_related('attachments')
+        if tenant_id:
+            appr_qs = appr_qs.filter(institution_id=tenant_id)
+
+        approvals = list(appr_qs.order_by('-created_at'))
+        linked_student_ids = {
+            str(a.target_object_id)
+            for a in approvals
+            if a.target_model == 'Student' and a.target_object_id
+        }
+
+        stu_qs = (
+            Student.objects.filter(is_deleted=False)
+            .select_related('student_class', 'section', 'student_group', 'branch', 'academic_detail', 'guardian_detail', 'details')
+            .order_by('-created_at')
+        )
+        if tenant_id:
+            stu_qs = stu_qs.filter(institution_id=tenant_id)
+        if linked_student_ids:
+            numeric_ids = [int(sid) for sid in linked_student_ids if str(sid).isdigit()]
+            if numeric_ids:
+                stu_qs = stu_qs.exclude(id__in=numeric_ids)
+
+        students_by_id = {}
+        if linked_student_ids:
+            numeric_ids = [int(sid) for sid in linked_student_ids if str(sid).isdigit()]
+            if numeric_ids:
+                for linked_stu in Student.objects.filter(id__in=numeric_ids).select_related(
+                    'student_class', 'section', 'branch', 'academic_detail', 'guardian_detail'
+                ):
+                    students_by_id[str(linked_stu.id)] = linked_stu
+
+        def _abs_url(file_field):
+            if not file_field:
+                return ''
+            try:
+                url = file_field.url
+            except Exception:
+                return ''
+            if url and not str(url).startswith('http'):
+                return request.build_absolute_uri(url)
+            return url or ''
+
+        records = []
+        for req in approvals:
+            payload = req.payload or {}
+            meta = req.summary_meta or {}
+            linked_stu = students_by_id.get(str(req.target_object_id)) if req.target_object_id else None
+            photo_att = next((att for att in req.attachments.all() if att.attachment_kind == 'PHOTO'), None)
+            photo_url = (
+                (_abs_url(linked_stu.photo) if linked_stu else '')
+                or (_abs_url(photo_att.file) if photo_att else '')
+                or str(meta.get('photo_url') or '')
+            )
+            name_i18n = clean_i18n_dict(payload.get('name_i18n') or meta.get('name_i18n'))
+            display_name = (
+                req.applicant_name
+                or payload.get('name_en')
+                or payload.get('name')
+                or extract_primary_i18n_text(name_i18n)
+                or 'Unnamed Applicant'
+            )
+            form_code = (
+                (linked_stu.student_id_card_number if linked_stu else '')
+                or str(payload.get('student_id_card_number') or meta.get('student_id_card_number') or '').strip()
+            )
+            records.append({
+                'submission_id': f'appr_{req.id}',
+                'record_kind': 'APPROVAL_REQUEST',
+                'approval_request_id': str(req.id),
+                'student_id': linked_stu.id if linked_stu else None,
+                'tracking_code': req.tracking_code,
+                'student_id_card_number': form_code,
+                'uniq_id': linked_stu.uniq_id if linked_stu else '',
+                'roll_number': (linked_stu.roll_number if linked_stu else None) or payload.get('roll_number') or None,
+                'name': display_name,
+                'bangla_name': payload.get('bangla_name') or meta.get('bangla_name') or '',
+                'name_i18n': name_i18n,
+                'class_name': (
+                    (linked_stu.student_class.name if linked_stu and linked_stu.student_class else '')
+                    or payload.get('class_name')
+                    or meta.get('target_class')
+                    or payload.get('education_status')
+                    or ''
+                ),
+                'section_name': (
+                    (linked_stu.section.section_name if linked_stu and linked_stu.section else '')
+                    or payload.get('group_name')
+                    or meta.get('target_group')
+                    or ''
+                ),
+                'session_year': (
+                    (linked_stu.academic_detail.session_year if linked_stu and hasattr(linked_stu, 'academic_detail') and linked_stu.academic_detail else '')
+                    or payload.get('session_year')
+                    or (payload.get('academic_data') or {}).get('session_year')
+                    or meta.get('session_year')
+                    or ''
+                ),
+                'branch_name': linked_stu.branch.name if linked_stu and linked_stu.branch else '',
+                'guardian_name': payload.get('primary_guardian_name') or meta.get('guardian_name') or '',
+                'guardian_phone': req.phone_number or payload.get('primary_guardian_phone') or meta.get('guardian_phone') or '',
+                'photo_url': photo_url,
+                'form_mode': req.form_mode or payload.get('admission_mode') or 'FULL',
+                'source_mode': req.source_mode or 'ADMIN_WIZARD',
+                'status': req.status,
+                'current_stage': req.current_stage,
+                'total_stages': req.total_stages,
+                'rejection_reason': req.rejection_reason or '',
+                'submitted_at': req.created_at.isoformat() if req.created_at else '',
+            })
+
+        for stu in stu_qs:
+            acad = getattr(stu, 'academic_detail', None)
+            guard = getattr(stu, 'guardian_detail', None)
+            det = getattr(stu, 'details', None)
+            display_name = stu.name_en or stu.name or 'Unnamed Student'
+            form_code = stu.student_id_card_number or stu.uniq_id or ''
+            records.append({
+                'submission_id': f'stu_{stu.id}',
+                'record_kind': 'DIRECT_STUDENT',
+                'approval_request_id': None,
+                'student_id': stu.id,
+                'tracking_code': stu.uniq_id or form_code,
+                'student_id_card_number': form_code,
+                'uniq_id': stu.uniq_id or '',
+                'roll_number': stu.roll_number,
+                'name': display_name,
+                'bangla_name': stu.bangla_name or (det.name_bn if det else '') or '',
+                'name_i18n': stu.name_i18n or {},
+                'class_name': (stu.student_class.name if stu.student_class else '') or stu.education_status or '',
+                'section_name': (stu.section.section_name if stu.section else '') or stu.group_name or '',
+                'session_year': (acad.session_year if acad else '') or '',
+                'branch_name': stu.branch.name if stu.branch else '',
+                'guardian_name': (guard.primary_guardian_name if guard else '') or (guard.father_name if guard else '') or (det.guardian_name if det else '') or '',
+                'guardian_phone': (guard.primary_guardian_phone if guard else '') or (guard.father_phone if guard else '') or (det.guardian_phone if det else '') or '',
+                'photo_url': _abs_url(stu.photo) or ((det.photo if det else '') or ''),
+                'form_mode': stu.admission_mode or 'FULL',
+                'source_mode': 'ADMIN_QUICK' if stu.admission_mode == 'QUICK' else 'ADMIN_WIZARD',
+                'status': 'DIRECT',
+                'current_stage': 1,
+                'total_stages': 1,
+                'rejection_reason': '',
+                'submitted_at': stu.created_at.isoformat() if stu.created_at else '',
+            })
+
+        if status_filter and status_filter != 'ALL':
+            allowed_statuses = {s.strip() for s in status_filter.split(',') if s.strip()}
+            records = [r for r in records if str(r.get('status', '')).upper() in allowed_statuses]
+
+        if mode_filter and mode_filter != 'ALL':
+            records = [
+                r for r in records
+                if str(r.get('form_mode', '')).upper() == mode_filter
+                or str(r.get('source_mode', '')).upper() == mode_filter
+            ]
+
+        if search_q:
+            records = [
+                r for r in records
+                if any(
+                    search_q in str(r.get(k) or '').lower()
+                    for k in ('name', 'bangla_name', 'tracking_code', 'student_id_card_number', 'uniq_id', 'guardian_phone', 'guardian_name', 'class_name')
+                )
+            ]
+
+        records.sort(key=lambda item: item.get('submitted_at') or '', reverse=True)
+        return Response(records, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'], url_path='admission')
     def admission(self, request):

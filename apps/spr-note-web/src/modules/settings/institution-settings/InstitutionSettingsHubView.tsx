@@ -3,12 +3,13 @@ import { useParams, useSearchParams, useNavigate, useLocation } from "react-rout
 import SettingsSplitLayout from "@/components/common/SettingsSplitLayout";
 import { SparklesIcon } from "@/components/ui/Icons";
 import { HealthDiagnosticsResponse } from "./types";
-import { INSTITUTION_SETTINGS_SECTIONS } from "./institutionSettingsSections";
+import { INSTITUTION_SETTINGS_SECTIONS, SUPER_ADMIN_SETTINGS_SECTIONS } from "./institutionSettingsSections";
 import { InstitutionSettingsContentRenderer } from "./InstitutionSettingsContentRenderer";
 import { useToast } from "@/context/ToastContext";
 import { useTenant } from "@/context/TenantContext";
 import { fetchWithAuth } from "@/utils/authService";
 import { useAuth } from "@/context/AuthContext";
+import { useFeatureControl } from "@/context/FeatureControlContext";
 import { auth as authStore } from "@/utils/localStore";
 import { isUserSuperAdmin } from "@/utils/roleUtils";
 import {
@@ -16,25 +17,48 @@ import {
   documentTypesStore,
 } from "@/utils/localStore";
 
+export interface InstitutionSettingsHubViewProps {
+  scope?: "institution" | "super_admin";
+}
+
 /**
- * Enterprise Admin & Developer Tools Central Orchestrator
- * High-level orchestration Hub connecting domain-specific feature settings cleanly.
+ * Enterprise Admin & Super Admin Settings Central Orchestrator.
+ * Dynamically scopes available sections between Institution Settings and Super Admin Settings
+ * while sharing the exact same split-layout navigation and section content renderer.
  */
-export const InstitutionSettingsHubView: React.FC = () => {
+export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProps> = ({
+  scope,
+}) => {
   const { showToast } = useToast() as any;
   const { activeTenantId, isMultiTenantAdmin } = useTenant() as any;
   const { user: authUser } = useAuth();
+  const { isFeatureEnabled } = useFeatureControl();
   const currentUser = (authUser && typeof authUser === 'object' ? authUser : null) || authStore.getUser() || {};
   const isSuper = isUserSuperAdmin(currentUser, isMultiTenantAdmin);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // Role-governed visible sections: Platform diagnostic tools are strictly reserved for Super Admin
+  const isSuperAdminScope = scope === "super_admin" || location.pathname.startsWith("/super-admin-settings");
+
+  // Scope + Feature Control filter: hides settings whenever their parent module switch is disabled
   const visibleSections = useMemo(() => {
-    return INSTITUTION_SETTINGS_SECTIONS.filter((section) => {
+    const sourceSections = isSuperAdminScope
+      ? SUPER_ADMIN_SETTINGS_SECTIONS
+      : INSTITUTION_SETTINGS_SECTIONS;
+    return sourceSections.filter((section) => {
       if (section.superAdminOnly && !isSuper) return false;
+      if (section.featureKey) {
+        const keys = Array.isArray(section.featureKey) ? section.featureKey : [section.featureKey];
+        const matchAny = section.featureMatchMode === "any";
+        const allowed = matchAny
+          ? keys.some((k) => isFeatureEnabled(k))
+          : keys.every((k) => isFeatureEnabled(k));
+        if (!allowed) return false;
+      }
       return true;
     });
-  }, [isSuper]);
+  }, [isSuperAdminScope, isSuper, isFeatureEnabled]);
 
   const [eventKinds, setEventKinds] = useState<any[]>(() => calendarEventKindsStore.getKinds(activeTenantId));
   const [docTypes, setDocTypes] = useState<any[]>(() => documentTypesStore.getDocumentTypes(activeTenantId));
@@ -84,6 +108,7 @@ export const InstitutionSettingsHubView: React.FC = () => {
     };
     window.addEventListener("spr_calendar_event_kinds_updated", handleKindsUpdated);
     window.addEventListener("spr_document_types_updated", handleDocsUpdated);
+
     return () => {
       window.removeEventListener("spr_calendar_event_kinds_updated", handleKindsUpdated);
       window.removeEventListener("spr_document_types_updated", handleDocsUpdated);
@@ -107,6 +132,7 @@ export const InstitutionSettingsHubView: React.FC = () => {
       }
     };
     loadClasses();
+
     return () => {
       isMounted = false;
     };
@@ -126,9 +152,6 @@ export const InstitutionSettingsHubView: React.FC = () => {
     }));
   }, [docTypes]);
 
-  const navigate = useNavigate();
-  const location = useLocation();
-
   // URL Tab / Section Sync: Normalize path parameter and query string
   const { sectionId: pathSectionId } = useParams<{ sectionId?: string }>();
   const queryTab = searchParams.get("tab") || searchParams.get("section");
@@ -142,13 +165,20 @@ export const InstitutionSettingsHubView: React.FC = () => {
 
   const basePath = useMemo(() => {
     const p = location.pathname;
+    if (isSuperAdminScope || p.startsWith("/super-admin-settings")) return "/super-admin-settings";
     if (p.startsWith("/institution-settings")) return "/institution-settings";
     if (p.startsWith("/admin-tools")) return "/admin-tools";
     if (p.startsWith("/sp-management")) return "/sp-management";
     return "/institution-settings";
-  }, [location.pathname]);
+  }, [isSuperAdminScope, location.pathname]);
 
-  const currentRenderSection = activeSection || visibleSections[0]?.id || "categories";
+  const defaultSectionFallback = isSuperAdminScope ? "categories" : "period-categories";
+  const hasVisibleActiveSection = Boolean(
+    activeSection && visibleSections.some((s) => s.id === activeSection)
+  );
+  const currentRenderSection = hasVisibleActiveSection
+    ? activeSection!
+    : visibleSections[0]?.id || defaultSectionFallback;
 
   const handleSectionChange = useCallback(
     (sectionId: string | null) => {
@@ -186,12 +216,48 @@ export const InstitutionSettingsHubView: React.FC = () => {
     }
   };
 
+  if (isSuperAdminScope && !isSuper) {
+    return (
+      <div className="max-w-lg mx-auto mt-10 p-6 rounded-3xl theme-bg-surface shadow-xs border-0 text-center space-y-3">
+        <h3 className="text-base font-bold theme-text-primary">Access Restricted</h3>
+        <p className="text-xs theme-text-secondary">
+          Super Admin Settings are exclusively available to platform Super Administrators.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard", { replace: true })}
+          className="px-4 py-2 rounded-xl theme-bg-accent theme-accent-text text-xs font-bold border-0 cursor-pointer"
+        >
+          Return to Dashboard
+        </button>
+      </div>
+    );
+  }
+
+  if (visibleSections.length === 0) {
+    return (
+      <div className="max-w-lg mx-auto mt-10 p-6 rounded-3xl theme-bg-surface shadow-xs border-0 text-center space-y-3">
+        <h3 className="text-base font-bold theme-text-primary">No Settings Available</h3>
+        <p className="text-xs theme-text-secondary">
+          All modules linked to this settings panel are currently disabled by Feature &amp; Module Control.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard", { replace: true })}
+          className="px-4 py-2 rounded-xl theme-bg-accent theme-accent-text text-xs font-bold border-0 cursor-pointer"
+        >
+          Return to Dashboard
+        </button>
+      </div>
+    );
+  }
+
   return (
     <SettingsSplitLayout
       title=""
       subtitle=""
       sections={visibleSections}
-      activeSection={activeSection}
+      activeSection={hasVisibleActiveSection ? activeSection : null}
       onSectionChange={handleSectionChange}
       onBackToMenu={handleBackToMenu}
     >
@@ -209,6 +275,10 @@ export const InstitutionSettingsHubView: React.FC = () => {
     </SettingsSplitLayout>
   );
 };
+
+export const SuperAdminSettingsHubView: React.FC = () => (
+  <InstitutionSettingsHubView scope="super_admin" />
+);
 
 export const DeveloperToolsHubView = InstitutionSettingsHubView;
 export default InstitutionSettingsHubView;

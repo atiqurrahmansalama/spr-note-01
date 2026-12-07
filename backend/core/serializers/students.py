@@ -573,6 +573,15 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
             max_roll = Student.objects.filter(**filter_kwargs).aggregate(Max('roll_number'))['roll_number__max'] or 0
             validated_data['roll_number'] = max_roll + 1
 
+        if not validated_data.get('student_id_card_number'):
+            from core.services.student_service import generate_next_registration_number
+            target_inst_id = validated_data.get('institution_id') or scoped_inst_id
+            validated_data['student_id_card_number'] = generate_next_registration_number(
+                target_inst_id,
+                session_year=(academic_data or {}).get('session_year'),
+                admission_date=validated_data.get('admission_date') or (academic_data or {}).get('admission_date'),
+            )
+
         student = Student.objects.create(**validated_data)
 
         # Create StudentAcademicDetail (always exists, blank defaults if not in payload)

@@ -79,6 +79,7 @@ export const navigation = {
   communications: 'مواصلات اور اعلانات',
   bugReporting: 'بگ اور تکنیکی مسائل کی رپورٹ',
   institutionSettings: 'ادارہ جاتی ترتیبات',
+  superAdminSettings: 'سپر ایڈمن ترتیبات',
   masterPolicies: 'ادارہ جاتی ترتیبات',
   developerConsole: 'ڈویلپر کنسول',
   roleInvites: 'دعوتی لنکس',

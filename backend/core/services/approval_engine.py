@@ -668,6 +668,7 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             "applicant_name": payload.get("name") or payload.get("name_en") or extract_primary_i18n_text(name_i18n) or "Unnamed Student",
             "name_i18n": name_i18n,
             "bangla_name": payload.get("bangla_name", "") or name_i18n.get("bn", ""),
+            "student_id_card_number": str(payload.get("student_id_card_number") or "").strip(),
             "gender": payload.get("gender", "MALE"),
             "blood_group": payload.get("blood_group", ""),
             "target_class": payload.get("class_name") or payload.get("target_class_name") or "General",
@@ -760,6 +761,7 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             "name_en": student_name,
             "bangla_name": bangla_name,
             "name_i18n": student_name_i18n,
+            "student_id_card_number": str(data.get("student_id_card_number") or "").strip() or None,
             "gender": data.get("gender", "MALE"),
             "dob": data.get("dob") or None,
             "blood_group": data.get("blood_group") or None,
@@ -1042,6 +1044,85 @@ class ApprovalService:
                 "joining_date": str(clean_payload.get("joining_date") or timezone.localdate()),
                 "is_pending_review": True,
             },
+        }
+
+    @classmethod
+    @transaction.atomic
+    def update_application_payload(
+        cls,
+        *,
+        approval_request_id: Any,
+        editor: Any,
+        payload: Dict[str, Any],
+        resubmit: bool = False,
+    ) -> Dict[str, Any]:
+        """Update an unprovisioned ApprovalRequest payload cleanly from an admin edit form."""
+        req = (
+            ApprovalRequest.objects.select_for_update()
+            .select_related("institution")
+            .filter(pk=approval_request_id)
+            .first()
+        )
+        if not req:
+            raise ValidationError({"detail": "Approval request not found."})
+
+        if req.target_object_id and str(req.target_object_id).strip():
+            raise ValidationError({
+                "detail": "This application has already been enrolled into a student record. Please edit the student profile directly."
+            })
+
+        handler = cls.get_handler(req.domain)
+        clean_payload = cls._sanitize_json(payload)
+        handler.validate_submission(req.institution, clean_payload)
+
+        prev_status = req.status
+        existing_meta = dict(req.summary_meta or {})
+        new_meta = cls._sanitize_json(handler.build_summary_meta(clean_payload))
+        if existing_meta.get("photo_url") and not new_meta.get("photo_url"):
+            new_meta["photo_url"] = existing_meta["photo_url"]
+        if existing_meta.get("attachments_count") is not None:
+            new_meta["attachments_count"] = existing_meta["attachments_count"]
+
+        req.payload = clean_payload
+        req.summary_meta = new_meta
+        req.applicant_name = str(clean_payload.get("name") or clean_payload.get("name_en") or "").strip()[:255]
+        req.phone_number = str(
+            clean_payload.get("phone_number") or clean_payload.get("primary_guardian_phone") or ""
+        ).strip()[:64]
+        if clean_payload.get("email") is not None:
+            req.email = str(clean_payload.get("email") or "").strip()[:255]
+
+        update_fields = ["payload", "summary_meta", "applicant_name", "phone_number", "email", "updated_at"]
+        if req.status == "CHANGES_REQUESTED" or (req.status == "REJECTED" and resubmit):
+            req.status = "PENDING"
+            req.current_stage = 1
+            req.rejection_reason = ""
+            update_fields.extend(["status", "current_stage", "rejection_reason"])
+
+        req.save(update_fields=update_fields)
+
+        ApprovalActionLog.objects.create(
+            request=req,
+            actor=editor if getattr(editor, "is_authenticated", False) else None,
+            action="UPDATED",
+            from_status=prev_status,
+            to_status=req.status,
+            notes="Application form details updated by administrator.",
+            metadata={"resubmitted": bool(resubmit and prev_status != req.status)},
+        )
+
+        return {
+            "status": "updated",
+            "approval_status": req.status,
+            "approval_request_id": str(req.id),
+            "tracking_code": req.tracking_code,
+            "student_id_card_number": str(clean_payload.get("student_id_card_number") or "").strip(),
+            "name": req.applicant_name,
+            "name_i18n": clean_payload.get("name_i18n") or {},
+            "bangla_name": clean_payload.get("bangla_name", ""),
+            "class_name": clean_payload.get("class_name") or clean_payload.get("education_status") or "",
+            "education_status": clean_payload.get("education_status") or clean_payload.get("class_name") or "",
+            "session_year": clean_payload.get("session_year") or (clean_payload.get("academic_data") or {}).get("session_year") or "",
         }
 
     @classmethod

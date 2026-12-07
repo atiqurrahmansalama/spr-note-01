@@ -42,6 +42,7 @@ export const periodSequencesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Period Sequences & Numbers",
   description: "Manage configurable daily timetable period sequences, ordinal names (1st Period, 2nd Period, etc.), and slot rank orders",
   icon: TimerIcon,
+  featureKey: ["nav_academic_studies", "class_period_slots"],
 };
 
 export const periodCategoriesSectionConfig: InstitutionSettingsSectionItem = {
@@ -50,6 +51,7 @@ export const periodCategoriesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Period Categories",
   description: "Manage pre-configured lecture slots, break intervals, prayer times, and study session types",
   icon: ClockIcon,
+  featureKey: ["nav_academic_studies", "class_period_slots", "period_tab_slots"],
 };
 
 export const academicSubjectsSectionConfig: InstitutionSettingsSectionItem = {
@@ -58,6 +60,7 @@ export const academicSubjectsSectionConfig: InstitutionSettingsSectionItem = {
   title: "Curriculum Subjects",
   description: "Manage textbook subjects, Islamic sciences (Fiqh, Hadith, Tafsir, Nahw), and academic disciplines across syllabus tracking",
   icon: BookOpenIcon,
+  featureKey: ["nav_academic_studies", "class_period_slots", "period_tab_curriculum"],
 };
 
 export const gradingPoliciesSectionConfig: InstitutionSettingsSectionItem = {
@@ -66,6 +69,7 @@ export const gradingPoliciesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Grading Policies & GPA Scales",
   description: "Universal grading scale builder, GPA thresholds, letter marks, and division honors across Dars-e-Nizami, National 5.0 GPA, and University 4.0 scales",
   icon: AcademicCapIcon,
+  featureKey: "nav_examinations",
 };
 
 // ─── Group 2: Staff Management ───────────────────────────────────────────────
@@ -76,6 +80,7 @@ export const staffCategoriesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Staff Categories",
   description: "Configure institutional staff classification categories (Teaching Faculty, Management, Administration, Finance, Support)",
   icon: GroupsIcon,
+  featureKey: "nav_staff_management",
 };
 
 export const staffRanksSectionConfig: InstitutionSettingsSectionItem = {
@@ -84,6 +89,7 @@ export const staffRanksSectionConfig: InstitutionSettingsSectionItem = {
   title: "Staff Ranks & Designations",
   description: "Institutional hierarchy, designations, and faculty rank priorities (Principal, Professor, Senior Faculty, etc.)",
   icon: TeacherIcon,
+  featureKey: "nav_staff_management",
 };
 
 export const staffRecruitmentRulesSectionConfig: InstitutionSettingsSectionItem = {
@@ -92,6 +98,7 @@ export const staffRecruitmentRulesSectionConfig: InstitutionSettingsSectionItem 
   title: "Recruitment Rules & Roles",
   description: "Configure employee recruitment rules, designation qualification baselines, and institutional salary grade brackets",
   icon: ChecklistIcon,
+  featureKey: ["nav_staff_management", "staff_onboarding"],
 };
 
 export const staffApprovalWorkflowSectionConfig: InstitutionSettingsSectionItem = {
@@ -100,6 +107,7 @@ export const staffApprovalWorkflowSectionConfig: InstitutionSettingsSectionItem 
   title: "Staff Onboarding Approval",
   description: "Configure multi-stage sequential staff approvals before new staff or faculty onboarding requests are provisioned",
   icon: ShieldCheckIcon,
+  featureKey: ["nav_staff_management", "staff_onboarding"],
 };
 
 // ─── Group 3: Calendar & Schedules ───────────────────────────────────────────
@@ -110,6 +118,7 @@ export const workingSchedulesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Working Hours & Types",
   description: "Manage operational shifts, faculty timing presets, and working schedule types",
   icon: ClockIcon,
+  featureKey: ["nav_institution", "academy_calendar_events", "calendar_tab_working_hours"],
 };
 
 export const weeklyHolidaysSectionConfig: InstitutionSettingsSectionItem = {
@@ -118,6 +127,7 @@ export const weeklyHolidaysSectionConfig: InstitutionSettingsSectionItem = {
   title: "Weekly Holidays & Weekends",
   description: "Manage institutional weekends, Friday Jummah half-days, and weekly recurring off-days",
   icon: CalendarIcon,
+  featureKey: ["nav_institution", "academy_calendar_events"],
 };
 
 export const eventTypesSectionConfig: InstitutionSettingsSectionItem = {
@@ -126,6 +136,7 @@ export const eventTypesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Calendar Events & Types",
   description: "Manage institutional event classifications, exam calendars, holidays, and event types",
   icon: CalendarIcon,
+  featureKey: ["nav_institution", "academy_calendar_events", "calendar_tab_events"],
 };
 
 export const scheduleAndEventTypesSectionConfig: InstitutionSettingsSectionItem = workingSchedulesSectionConfig;
@@ -136,6 +147,7 @@ export const impactScopesSectionConfig: InstitutionSettingsSectionItem = {
   title: "System Impact Scopes",
   description: "Configure system modules affected by calendar events (Attendance, Notifications, etc.)",
   icon: ChecklistIcon,
+  featureKey: ["nav_institution", "academy_calendar_events"],
 };
 
 // ─── Group 4: Attendance Policies ────────────────────────────────────────────
@@ -146,6 +158,7 @@ export const attendanceDefaultViewSectionConfig: InstitutionSettingsSectionItem 
   title: "Register View & Defaults",
   description: "Configure default register date range view, roll-call mode, and calendar/notification automation",
   icon: CalendarIcon,
+  featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
 };
 
 export const attendanceTimingSectionConfig: InstitutionSettingsSectionItem = {
@@ -154,6 +167,7 @@ export const attendanceTimingSectionConfig: InstitutionSettingsSectionItem = {
   title: "Attendance Timing Policies",
   description: "Configure start/late thresholds, edit lockout windows, auto-absent triggers, and overrides",
   icon: ClockIcon,
+  featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
 };
 
 export const attendanceEventRestrictionsSectionConfig: InstitutionSettingsSectionItem = {
@@ -162,6 +176,7 @@ export const attendanceEventRestrictionsSectionConfig: InstitutionSettingsSectio
   title: "Class Attendance Off Events",
   description: "Configure which calendar event types and specific events disable class attendance and mark recess",
   icon: CalendarIcon,
+  featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
 };
 
 // ─── Group 5: Admissions & Recruitment ───────────────────────────────────────
@@ -172,6 +187,7 @@ export const admissionSettingsSectionConfig: InstitutionSettingsSectionItem = {
   title: "Admission Policies & Fields",
   description: "Configure ongoing admission academic year, branch gender locking, and mother/emergency field visibility controls",
   icon: ChecklistIcon,
+  featureKey: ["nav_student_management", "student_admission"],
 };
 
 export const admissionApprovalWorkflowSectionConfig: InstitutionSettingsSectionItem = {
@@ -180,6 +196,7 @@ export const admissionApprovalWorkflowSectionConfig: InstitutionSettingsSectionI
   title: "Admission Approval Workflow",
   description: "Configure multi-stage sequential staff approvals before new student admissions are officially enrolled",
   icon: ShieldCheckIcon,
+  featureKey: ["nav_student_management", "student_admission"],
 };
 
 export const documentTypesSectionConfig: InstitutionSettingsSectionItem = {
@@ -188,6 +205,7 @@ export const documentTypesSectionConfig: InstitutionSettingsSectionItem = {
   title: "Document Titles",
   description: "Manage pre-configured document titles, sanads, certificates, and identity credentials for staff and students",
   icon: SessionsIcon,
+  featureKey: ["nav_student_management", "student_admission"],
 };
 
 export const admissionDocRequirementsSectionConfig: InstitutionSettingsSectionItem = {
@@ -196,6 +214,7 @@ export const admissionDocRequirementsSectionConfig: InstitutionSettingsSectionIt
   title: "Admission Requirements",
   description: "Configure mandatory admission document requirements by class level (e.g. Play-5th, Hifz, 6th-10th, Dawra-e Hadith)",
   icon: ChecklistIcon,
+  featureKey: ["nav_student_management", "student_admission"],
 };
 
 // ─── Group 6: Classroom Configuration ────────────────────────────────────────
@@ -206,6 +225,7 @@ export const classroomSessionsSectionConfig: InstitutionSettingsSectionItem = {
   title: "Daily Progress Study Sessions",
   description: "Manage pre-configured classroom study session topics and lesson progress categories categorized by Quran and Book",
   icon: SessionsIcon,
+  featureKey: ["nav_academic_studies", "progress_management", "progress_tab_daily_progress"],
 };
 
 export const classroomReportFormatSectionConfig: InstitutionSettingsSectionItem = {
@@ -214,6 +234,7 @@ export const classroomReportFormatSectionConfig: InstitutionSettingsSectionItem 
   title: "Daily Progress Report Settings",
   description: "Configure standard report date representation, evaluator teacher mention handle, and footer attribution in copied reports",
   icon: TeacherIcon,
+  featureKey: ["nav_academic_studies", "progress_management"],
 };
 
 export const classroomTimezoneSectionConfig: InstitutionSettingsSectionItem = {
@@ -222,6 +243,7 @@ export const classroomTimezoneSectionConfig: InstitutionSettingsSectionItem = {
   title: "Classroom Date Timezone",
   description: "Configure date timezone indicator badges and classroom-specific timezone offsets across daily classroom workflows",
   icon: ClockIcon,
+  featureKey: ["nav_academic_studies", "progress_management"],
 };
 
 export const classroomConfigSectionConfig: InstitutionSettingsSectionItem = classroomReportFormatSectionConfig;
@@ -235,6 +257,7 @@ export const versionControlSectionConfig: InstitutionSettingsSectionItem = {
   description: "Enterprise software version history, milestone notes, and update deployment logs",
   icon: RefreshIcon,
   superAdminOnly: true,
+  featureKey: "version_control",
 };
 
 export const emailTemplatesSectionConfig: InstitutionSettingsSectionItem = {
@@ -252,6 +275,7 @@ export const trashRestorationSectionConfig: InstitutionSettingsSectionItem = {
   title: "Trash & Restoration",
   description: "Inspect soft-deleted records and restore them back to system history",
   icon: TrashIcon,
+  featureKey: "nav_trash",
 };
 
 export const systemEnvironmentSectionConfig: InstitutionSettingsSectionItem = {
@@ -260,7 +284,7 @@ export const systemEnvironmentSectionConfig: InstitutionSettingsSectionItem = {
   title: "System & Environment",
   description: "Platform version, environment diagnostics, and local cache manager",
   icon: SparklesIcon,
-  superAdminOnly: true,
+  featureKey: "admin_tools",
 };
 
 // ─── Unified Canonical Menu Structure (Single Source of Truth) ───────────────
@@ -270,10 +294,7 @@ export const systemEnvironmentSectionConfig: InstitutionSettingsSectionItem = {
  * All groups, headers, menu titles, descriptions, and icons are centralized in this single file.
  */
 export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
-  // Group 1: Academic Structure
-  academyCategoriesSectionConfig,
-  branchCategoriesSectionConfig,
-  periodSequencesSectionConfig,
+  // Group 1: Academic Structure (Institution-level)
   periodCategoriesSectionConfig,
   academicSubjectsSectionConfig,
   gradingPoliciesSectionConfig,
@@ -306,11 +327,23 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   classroomReportFormatSectionConfig,
   classroomTimezoneSectionConfig,
 
-  // Group 7: System & Platform Environment
+  // Group 7: System & Runtime
+  systemEnvironmentSectionConfig,
+];
+
+/**
+ * Super Admin Settings Sections (Platform-wide & Super-Admin Exclusive)
+ */
+export const SUPER_ADMIN_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
+  // Group 1: Academic Structure (Global Classifications & Period Slots)
+  academyCategoriesSectionConfig,
+  branchCategoriesSectionConfig,
+  periodSequencesSectionConfig,
+
+  // Group 2: System & Runtime (Excluding System & Environment)
   versionControlSectionConfig,
   emailTemplatesSectionConfig,
   trashRestorationSectionConfig,
-  systemEnvironmentSectionConfig,
 ];
 
 

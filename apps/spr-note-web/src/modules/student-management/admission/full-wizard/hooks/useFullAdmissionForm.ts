@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
-import { getBranches } from '@/api/academy';
+import { getBranches, getDepartments } from '@/api/academy';
 import {
   academicYearsStore,
   admissionSettingsStore,
@@ -15,6 +15,8 @@ import { readJSON, writeJSON } from '@/stores/coreStore';
 import { useTenant } from '@/context/TenantContext';
 import { useAcademicSession } from '@/context/AcademicSessionContext';
 import { useFormAutoSave } from '@/hooks';
+import { getNextRegistrationNumber, updateAdmissionApplication } from '@/api/admissions';
+import type { MediaCropSaveResult } from '@/components/ui/MediaViewerModal';
 import {
   normalizeLocalizedValue,
   type LocalizedFieldInput,
@@ -32,6 +34,7 @@ import type {
   AdmissionClassOption,
   AdmissionIdentityDocType,
   AdmissionStudentType,
+  AdmissionValidationIssue,
   BranchItem,
   EffectiveAdmissionPolicy,
   ExistingStudentRecord,
@@ -50,6 +53,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     token = null,
     isEditing: propIsEditing = false,
     editStudentId: propEditStudentId = null,
+    editApplicationId: propEditApplicationId = null,
   } = props;
 
   const { showToast } = useToast();
@@ -61,6 +65,9 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
   const [loading, setLoading] = useState<boolean>(false);
   const [classes, setClasses] = useState<AdmissionClassOption[]>([]);
   const [branches, setBranches] = useState<BranchItem[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [nextRegistrationNumber, setNextRegistrationNumber] = useState<string>('');
+  const [focusFieldKey, setFocusFieldKey] = useState<string | null>(null);
 
   const [admissionSettings, setAdmissionSettings] = useState<any>(() =>
     admissionSettingsStore.getSettings(activeTenantId)
@@ -133,10 +140,12 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
   const setSharedData = (propSetSharedData ||
     setInternalSharedData) as React.Dispatch<React.SetStateAction<FullAdmissionFormData>>;
 
+  const editApplicationId = propEditApplicationId || sharedData?.edit_application_id || null;
+  const editStudentId = propEditStudentId || sharedData?.edit_student_id || null;
   const isEditing = Boolean(
-    propIsEditing || propEditStudentId || sharedData?.is_editing || sharedData?.edit_student_id
+    propIsEditing || editStudentId || editApplicationId || sharedData?.is_editing
   );
-  const editStudentId = propEditStudentId || sharedData?.edit_student_id;
+  const [submitAttempted, setSubmitAttempted] = useState<boolean>(false);
 
   const storageKey = token
     ? `adm_wizard_pub_${token}`
@@ -162,21 +171,76 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
         }
       })
       .catch((err: unknown) => console.warn('Failed to load branches:', err));
+    getDepartments({ page_size: 500, all: true })
+      .then((data: any) => {
+        if (!isMounted) return;
+        const list = Array.isArray(data) ? data : data?.results || [];
+        setDepartments(list);
+      })
+      .catch((err: unknown) => console.warn('Failed to load departments:', err));
     return () => {
       isMounted = false;
     };
   }, [activeTenantId]);
 
+  // Fetch read-only Registration Number preview (YEAR + 4-digit serial e.g. 20260001)
+  useEffect(() => {
+    if (isEditing || token) return;
+    let isMounted = true;
+    getNextRegistrationNumber({
+      session_year: sharedData.session_year,
+      admission_date: sharedData.admission_date,
+    })
+      .then((res: any) => {
+        if (isMounted && res?.registration_number) {
+          setNextRegistrationNumber(String(res.registration_number));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTenantId, isEditing, token, sharedData.session_year, sharedData.admission_date]);
+
+  const allowedDepartments = useMemo(() => {
+    return admissionSettingsStore.getAllowedAdmissionDepartments(
+      activeTenantId,
+      sharedData.branch_id,
+      departments
+    );
+  }, [activeTenantId, sharedData.branch_id, departments, admissionSettings]);
+
+  const registrationNumberDisplay = useMemo(() => {
+    if (isEditing) {
+      return (
+        sharedData.student_id_card_number ||
+        sharedData.uniq_id ||
+        sharedData.tracking_code ||
+        ''
+      );
+    }
+    if (nextRegistrationNumber) return nextRegistrationNumber;
+    const yearMatch = String(sharedData.session_year || sharedData.admission_date || '').match(
+      /(19|20)\d{2}/
+    );
+    const fallbackYear = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+    return `${fallbackYear}0001`;
+  }, [
+    isEditing,
+    nextRegistrationNumber,
+    sharedData.student_id_card_number,
+    sharedData.uniq_id,
+    sharedData.tracking_code,
+    sharedData.session_year,
+    sharedData.admission_date,
+  ]);
+
   const branchOptions = useMemo(() => {
     const allowed = admissionSettingsStore.getAllowedAdmissionBranches(activeTenantId, branches);
-    return allowed.map((b: BranchItem) => {
-      const bName = getBranchDisplayName(b);
-      const bCode = b.branch_code || b.code;
-      return {
-        label: bName + (bCode ? ` (${bCode})` : ''),
-        value: b.id,
-      };
-    });
+    return allowed.map((b: BranchItem) => ({
+      label: getBranchDisplayName(b),
+      value: b.id,
+    }));
   }, [branches, activeTenantId, admissionSettings]);
 
   // Existing student search & linking
@@ -395,18 +459,37 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
   const [lookupResults, setLookupResults] = useState<GuardianLookupResponse | null>(null);
   const [lookupLoading, setLookupLoading] = useState<boolean>(false);
 
-  // Required docs sync
+  // Required docs sync + hydrate existing edit documents
   useEffect(() => {
     const requiredTitles: string[] = classAdmissionRequirementsStore.getRequiredDocsForClass(
       activeTenantId,
       sharedData.student_class,
       sharedData.education_status
     );
+    const hydratedInitial: StudentDocumentItem[] = Array.isArray(sharedData.initial_documents)
+      ? sharedData.initial_documents
+      : [];
 
     setStudentDocuments((prevDocs) => {
       const existing = Array.isArray(prevDocs) ? prevDocs : [];
+      const mergedPool = [...existing];
+      hydratedInitial.forEach((initDoc) => {
+        if (
+          initDoc &&
+          initDoc.file_url &&
+          !mergedPool.some((d) => d.title === initDoc.title && d.file_url)
+        ) {
+          const idx = mergedPool.findIndex((d) => d.title === initDoc.title);
+          if (idx >= 0) {
+            mergedPool[idx] = { ...mergedPool[idx], ...initDoc };
+          } else {
+            mergedPool.push(initDoc);
+          }
+        }
+      });
+
       const requiredDocs: StudentDocumentItem[] = requiredTitles.map((title, idx) => {
-        const found = existing.find((d) => d.title === title);
+        const found = mergedPool.find((d) => d.title === title);
         if (found) return { ...found, is_required: true };
         return {
           id: `doc_req_${idx}_${title.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 15)}`,
@@ -417,12 +500,12 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
           file_size: '',
         };
       });
-      const customDocs = existing.filter(
+      const customDocs = mergedPool.filter(
         (d) => !requiredTitles.includes(d.title) && !d.is_required
       );
       return [...requiredDocs, ...customDocs];
     });
-  }, [activeTenantId, sharedData.student_class, sharedData.education_status]);
+  }, [activeTenantId, sharedData.student_class, sharedData.education_status, sharedData.initial_documents]);
 
   // Classes list load
   useEffect(() => {
@@ -572,13 +655,24 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     [showToast, t]
   );
 
+  const handlePhotoCropped = useCallback(
+    (result: MediaCropSaveResult) => {
+      if (!result) return;
+      setPhotoFile(result.file);
+      setPhotoPreview(result.url);
+      showToast(t('messages.photoSelected', 'Photo updated successfully'), 'success');
+    },
+    [showToast, t]
+  );
+
   const handleRemovePhoto = useCallback(() => {
     setPhotoFile(null);
     setPhotoPreview(null);
+    setSharedData((prev) => ({ ...prev, photo: '' }));
     if (photoInputRef.current) {
       photoInputRef.current.value = '';
     }
-  }, []);
+  }, [setSharedData]);
 
   const handleAddressClone = useCallback(
     (checked: boolean) => {
@@ -605,75 +699,181 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     return classes.find((c) => String(c.value) === String(sharedData.student_class)) || null;
   }, [classes, sharedData.student_class]);
 
+  // Single-source-of-truth validation checked across all steps on Final Step (no per-step guards)
+  const validationIssues: AdmissionValidationIssue[] = useMemo(() => {
+    const issues: AdmissionValidationIssue[] = [];
+    const stepLabels = {
+      1: t('steps.profilePhoto', 'Identity & Campus'),
+      2: t('steps.academic', 'Academic'),
+      3: t('steps.guardianAddress', 'Guardian & Address'),
+      4: t('steps.vaultReview', 'Vault & Review'),
+    };
+
+    const nameI18n = hydrateI18nField(
+      sharedData.name_i18n && Object.keys(sharedData.name_i18n).length > 0
+        ? sharedData.name_i18n
+        : sharedData.name,
+      typeof sharedData.name === 'string' ? sharedData.name : '',
+      sharedData.bangla_name
+    );
+    if (!String(nameI18n.en || '').trim()) {
+      issues.push({
+        id: 'name',
+        fieldKey: 'name',
+        step: 1,
+        stepLabel: stepLabels[1],
+        fieldLabel: t('step1.studentFullName', 'Student Full Name'),
+        message: t(
+          'messages.nameEnglishRequired',
+          'Student Full Name must include English text'
+        ),
+      });
+    }
+
+    if (identityDocType === 'BRN' && sharedData.birth_certificate_no) {
+      if (!validateBRN(sharedData.birth_certificate_no)) {
+        issues.push({
+          id: 'brn',
+          fieldKey: 'identity_number',
+          step: 1,
+          stepLabel: stepLabels[1],
+          fieldLabel: t('step1.brnLabel', 'Birth Registration Number (BRN)'),
+          message: t('messages.brnInvalid', 'Birth Certificate Number must be exactly 17 digits'),
+        });
+      }
+    }
+
+    if (identityDocType === 'NID' && sharedData.nid_no) {
+      if (!validateNID(sharedData.nid_no)) {
+        issues.push({
+          id: 'nid',
+          fieldKey: 'identity_number',
+          step: 1,
+          stepLabel: stepLabels[1],
+          fieldLabel: t('step1.nidLabel', 'National ID Number (NID)'),
+          message: t('messages.nidInvalid', 'National ID (NID) must be 10, 13, or 17 digits'),
+        });
+      }
+    }
+
+    if (!sharedData.session_year || !String(sharedData.session_year).trim()) {
+      issues.push({
+        id: 'session_year',
+        fieldKey: 'session_year',
+        step: 2,
+        stepLabel: stepLabels[2],
+        fieldLabel: t('step2.sessionYear', 'Academic Session Year'),
+        message: t('messages.sessionRequired', 'Academic Session Year is required'),
+      });
+    }
+
+    if (!sharedData.student_class && !sharedData.education_status) {
+      issues.push({
+        id: 'student_class',
+        fieldKey: 'student_class',
+        step: 2,
+        stepLabel: stepLabels[2],
+        fieldLabel: t('step2.enrollingClass', 'Enrolling Class'),
+        message: t('messages.classRequired', 'Please select an Institutional Class'),
+      });
+    }
+
+    if (!sharedData.guardian_phone || !String(sharedData.guardian_phone).trim()) {
+      issues.push({
+        id: 'guardian_phone_req',
+        fieldKey: 'guardian_phone',
+        step: 3,
+        stepLabel: stepLabels[3],
+        fieldLabel: t('step3.guardianPhone', 'Primary Guardian Phone'),
+        message: t('messages.guardianPhoneRequired', 'Primary Guardian Phone is required'),
+      });
+    } else if (!validateBDPhone(sharedData.guardian_phone)) {
+      issues.push({
+        id: 'guardian_phone_fmt',
+        fieldKey: 'guardian_phone',
+        step: 3,
+        stepLabel: stepLabels[3],
+        fieldLabel: t('step3.guardianPhone', 'Primary Guardian Phone'),
+        message: t('messages.guardianPhoneInvalid', 'Guardian Phone must be a valid 11-digit mobile'),
+      });
+    }
+
+    if (!sharedData.guardian_relation || !String(sharedData.guardian_relation).trim()) {
+      issues.push({
+        id: 'guardian_relation',
+        fieldKey: 'guardian_relation',
+        step: 3,
+        stepLabel: stepLabels[3],
+        fieldLabel: t('step3.guardianRelation', 'Guardian Relation'),
+        message: t('messages.relationRequired', 'Relation to Student is required'),
+      });
+    }
+
+    const fatherNameI18n = hydrateI18nField(sharedData.father_name_i18n, sharedData.father_name);
+    if (!String(fatherNameI18n.en || '').trim()) {
+      issues.push({
+        id: 'father_name',
+        fieldKey: 'father_name',
+        step: 3,
+        stepLabel: stepLabels[3],
+        fieldLabel: t('step3.fatherName', 'Father Name'),
+        message: t('messages.fatherNameEnglishRequired', 'Father Name must include English text'),
+      });
+    }
+
+    if (effectivePolicy.motherNameVisible !== false) {
+      const motherNameI18n = hydrateI18nField(sharedData.mother_name_i18n, sharedData.mother_name);
+      if (!String(motherNameI18n.en || '').trim()) {
+        issues.push({
+          id: 'mother_name',
+          fieldKey: 'mother_name',
+          step: 3,
+          stepLabel: stepLabels[3],
+          fieldLabel: t('step3.motherName', 'Mother Name'),
+          message: t('messages.motherNameEnglishRequired', 'Mother Name must include English text'),
+        });
+      }
+    }
+
+    const missingDocs = (studentDocuments || []).filter((doc) => doc.is_required && !doc.file_url);
+    missingDocs.forEach((doc, idx) => {
+      issues.push({
+        id: `doc_${idx}_${doc.title}`,
+        fieldKey: 'documents_vault',
+        step: 4,
+        stepLabel: stepLabels[4],
+        fieldLabel: doc.title,
+        message: t('messages.missingSingleDocument', 'Required document file is not attached yet'),
+      });
+    });
+
+    return issues;
+  }, [identityDocType, sharedData, studentDocuments, effectivePolicy.motherNameVisible, t]);
+
+  const focusIssueField = useCallback((issue: AdmissionValidationIssue) => {
+    setCurrentStep(issue.step);
+    setFocusFieldKey(issue.fieldKey);
+  }, []);
+
   const nextStep = useCallback(() => {
-    if (currentStep === 1) {
-      const namePair = buildLocalizedSubmissionPair(
-        sharedData.name_i18n && Object.keys(sharedData.name_i18n).length > 0
-          ? sharedData.name_i18n
-          : sharedData.name,
-        typeof sharedData.name === 'string' ? sharedData.name : '',
-        sharedData.bangla_name
-      );
-      if (!namePair.scalar) {
-        showToast(
-          t('messages.nameRequired', 'Student Full Name is required in at least one language'),
-          'warning'
-        );
-        return;
-      }
-      if (identityDocType === 'BRN' && sharedData.birth_certificate_no) {
-        if (!validateBRN(sharedData.birth_certificate_no)) {
-          showToast(
-            t('messages.brnInvalid', 'Birth Certificate Number must be exactly 17 digits'),
-            'warning'
-          );
-          return;
-        }
-      }
-      if (identityDocType === 'NID' && sharedData.nid_no) {
-        if (!validateNID(sharedData.nid_no)) {
-          showToast(
-            t('messages.nidInvalid', 'National ID (NID) must be 10, 13, or 17 digits'),
-            'warning'
-          );
-          return;
-        }
-      }
-    }
-
-    if (currentStep === 2) {
-      if (!sharedData.student_class && !sharedData.education_status) {
-        showToast(t('messages.classRequired', 'Please select an Institutional Class'), 'warning');
-        return;
-      }
-    }
-
-    if (currentStep === 3) {
-      if (!sharedData.guardian_phone || !String(sharedData.guardian_phone).trim()) {
-        showToast(t('messages.guardianPhoneRequired', 'Primary Guardian Phone is required'), 'warning');
-        return;
-      }
-      if (!validateBDPhone(sharedData.guardian_phone)) {
-        showToast(
-          t('messages.guardianPhoneInvalid', 'Guardian Phone must be a valid 11-digit mobile'),
-          'warning'
-        );
-        return;
-      }
-      if (!sharedData.guardian_relation || !String(sharedData.guardian_relation).trim()) {
-        showToast(t('messages.relationRequired', 'Relation to Student is required'), 'warning');
-        return;
-      }
-    }
-
     setCurrentStep((prev) => Math.min(prev + 1, 4));
-  }, [currentStep, identityDocType, sharedData, showToast, t]);
+  }, []);
 
   const prevStep = useCallback(() => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   }, []);
 
   const handleSubmit = useCallback(async () => {
+    setSubmitAttempted(true);
+    if (validationIssues.length > 0) {
+      setCurrentStep(4);
+      showToast(
+        t('messages.validationBlocked', 'Please resolve the highlighted issues before submitting.'),
+        'warning'
+      );
+      return;
+    }
+
     setLoading(true);
 
     const namePair = buildLocalizedSubmissionPair(
@@ -815,7 +1015,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       name_en: namePair.scalar,
       bangla_name: namePair.i18n.bn || sharedData.bangla_name || '',
       name_i18n: namePair.i18n,
-      student_id_card_number: sharedData.student_id_card_number || null,
+      student_id_card_number: isEditing ? sharedData.student_id_card_number || null : null,
       gender: sharedData.gender || 'MALE',
       dob: sharedData.dob || null,
       blood_group: sharedData.blood_group || null,
@@ -959,6 +1159,34 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     };
 
     try {
+      if (editApplicationId) {
+        const updatedApp = await updateAdmissionApplication(editApplicationId, {
+          ...payload,
+          resubmit: true,
+        });
+        await uploadApprovalAttachments(editApplicationId);
+        showToast(
+          t('messages.applicationUpdated', 'Submitted admission application updated successfully'),
+          'success'
+        );
+        clearDraft();
+        window.dispatchEvent(new CustomEvent('spr_approvals_updated'));
+        window.dispatchEvent(new CustomEvent('spr_admissions_updated'));
+        onSuccess?.({
+          ...updatedApp,
+          approval_status: updatedApp?.approval_status || 'PENDING',
+          approval_request_id: editApplicationId,
+          tracking_code: updatedApp?.tracking_code || sharedData.tracking_code,
+          student_id_card_number:
+            updatedApp?.student_id_card_number || sharedData.student_id_card_number,
+          name: namePair.scalar,
+          name_i18n: namePair.i18n,
+          bangla_name: namePair.i18n.bn || sharedData.bangla_name || '',
+        });
+        setLoading(false);
+        return;
+      }
+
       if (isEditing || sharedData.is_editing || editStudentId) {
         const studentIdToUpdate = editStudentId || sharedData.edit_student_id;
         if (!studentIdToUpdate) {
@@ -1036,6 +1264,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
 
         clearDraft();
         window.dispatchEvent(new CustomEvent('spr_students_updated'));
+        window.dispatchEvent(new CustomEvent('spr_admissions_updated'));
         window.dispatchEvent(new CustomEvent('spr_student_updated', { detail: enrichedData }));
 
         onSuccess?.(enrichedData);
@@ -1129,6 +1358,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       } catch {}
 
       window.dispatchEvent(new CustomEvent('spr_students_updated'));
+      window.dispatchEvent(new CustomEvent('spr_admissions_updated'));
       window.dispatchEvent(new CustomEvent('spr_student_admitted', { detail: resData }));
 
       if (onSuccess) {
@@ -1170,6 +1400,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     activeTenantId,
     branches,
     clearDraft,
+    editApplicationId,
     editStudentId,
     isEditing,
     onSuccess,
@@ -1181,6 +1412,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     studentDocuments,
     t,
     token,
+    validationIssues,
   ]);
 
   const computedAge = useMemo(
@@ -1206,6 +1438,8 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     handleClearExistingStudent,
     branches,
     branchOptions,
+    allowedDepartments,
+    registrationNumberDisplay,
     classes,
     setClasses,
     selectedClassObj,
@@ -1220,7 +1454,9 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     handleIdentityNumberChange,
     photoInputRef,
     photoPreview,
+    photoFileName: photoFile?.name || 'student-photo.jpg',
     handlePhotoSelect,
+    handlePhotoCropped,
     handleRemovePhoto,
     studentDocuments,
     setStudentDocuments,
@@ -1234,6 +1470,11 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
     nextStep,
     prevStep,
     handleSubmit,
+    validationIssues,
+    submitAttempted,
+    focusFieldKey,
+    setFocusFieldKey,
+    focusIssueField,
     autoSaveStatus,
     lastSavedAt,
     computedAge,

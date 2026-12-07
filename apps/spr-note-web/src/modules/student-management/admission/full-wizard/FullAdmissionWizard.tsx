@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import Stepper from '@/components/ui/Stepper';
 import CustomButton from '@/components/ui/CustomButton';
 import AutoSaveBadge from '@/components/ui/AutoSaveBadge';
@@ -34,6 +34,8 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
     handleSelectExistingStudent,
     handleClearExistingStudent,
     branchOptions,
+    allowedDepartments,
+    registrationNumberDisplay,
     setClasses,
     sessionOptions,
     academicYears,
@@ -46,7 +48,9 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
     handleIdentityNumberChange,
     photoInputRef,
     photoPreview,
+    photoFileName,
     handlePhotoSelect,
+    handlePhotoCropped,
     handleRemovePhoto,
     studentDocuments,
     setStudentDocuments,
@@ -60,14 +64,48 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
     nextStep,
     prevStep,
     handleSubmit,
+    validationIssues,
+    submitAttempted,
+    focusFieldKey,
+    setFocusFieldKey,
+    focusIssueField,
     autoSaveStatus,
     lastSavedAt,
     computedAge,
   } = useFullAdmissionForm(props);
 
+  // Scroll & focus the exact offending field whenever user clicks Fix from Review step
+  useEffect(() => {
+    if (!focusFieldKey) return;
+    const timer = window.setTimeout(() => {
+      const enInput = document.getElementById(`adm-field-${focusFieldKey}-en`);
+      const directEl = document.getElementById(`adm-field-${focusFieldKey}`);
+      const containerEl = document.querySelector(
+        `[data-field-id="${focusFieldKey}"]`
+      ) as HTMLElement | null;
+
+      const focusTarget =
+        (enInput as HTMLElement | null) ||
+        (directEl as HTMLElement | null) ||
+        (containerEl?.querySelector(
+          'input:not([type="hidden"]), textarea, select, button'
+        ) as HTMLElement | null) ||
+        containerEl;
+
+      if (focusTarget) {
+        (containerEl || focusTarget).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof (focusTarget as any).focus === 'function') {
+          (focusTarget as any).focus({ preventScroll: true });
+        }
+      }
+      setFocusFieldKey(null);
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [currentStep, focusFieldKey, setFocusFieldKey]);
+
   const steps = useMemo(
     () => [
-      { id: 1, label: t('steps.profilePhoto', 'Profile & Photo') },
+      { id: 1, label: t('steps.profilePhoto', 'Identity & Campus') },
       { id: 2, label: t('steps.academic', 'Academic') },
       { id: 3, label: t('steps.guardianAddress', 'Guardian & Address') },
       { id: 4, label: t('steps.vaultReview', 'Vault & Review') },
@@ -76,23 +114,43 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
   );
 
   return (
-    <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full select-none space-y-6">
-      {/* Modern Minimal Stepper Progress Bar */}
-      <div className="pb-1">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full select-none space-y-5">
+      {/* Top Progress Header Card */}
+      <div className="theme-bg-surface rounded-3xl p-4 @[560px]:px-6 @[560px]:py-5 shadow-xs border-0 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          {registrationNumberDisplay ? (
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-xl theme-bg-app border-0 text-xs font-bold">
+              <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+                {t('step2.registrationNumberLabel', 'Registration Number')}:
+              </span>
+              <span className="font-mono theme-accent">{registrationNumberDisplay}</span>
+            </span>
+          ) : (
+            <div />
+          )}
+
+          <div className="ms-auto">
+            <AutoSaveBadge
+              status={autoSaveStatus}
+              lastSavedAt={lastSavedAt}
+              size="sm"
+              variant="badge"
+            />
+          </div>
+        </div>
+
         <Stepper
           steps={steps}
           currentStep={currentStep}
-          onStepClick={(stepNum: number) => {
-            if (stepNum < currentStep) {
-              setCurrentStep(stepNum);
-            }
-          }}
+          onStepClick={(stepNum: number) => setCurrentStep(stepNum)}
           clickable={true}
+          allowFutureClick={true}
+          showStepNumbers={true}
           size="md"
         />
       </div>
 
-      {/* Step Body */}
+      {/* Active Step Body */}
       <div className="w-full">
         {currentStep === 1 && (
           <Step1ProfileIdentity
@@ -114,7 +172,9 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
             onIdentityNumberChange={handleIdentityNumberChange}
             photoInputRef={photoInputRef}
             photoPreview={photoPreview}
+            photoFileName={photoFileName}
             onPhotoSelect={handlePhotoSelect}
+            onPhotoCropped={handlePhotoCropped}
             onRemovePhoto={handleRemovePhoto}
             computedAge={computedAge}
             onChange={handleChange}
@@ -132,6 +192,7 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
             ongoingAdmissionYear={ongoingAdmissionYear}
             selectedAcademicYear={selectedAcademicYear}
             configuredPreviousClasses={configuredPreviousClasses}
+            allowedDepartments={allowedDepartments}
             onClassesLoaded={(loaded) => setClasses(loaded)}
             onChange={handleChange}
             onLocalizedChange={handleLocalizedChange}
@@ -161,14 +222,19 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
             studentDocuments={studentDocuments}
             onDocumentsChange={setStudentDocuments}
             sameAddress={sameAddress}
+            photoPreview={photoPreview}
+            registrationNumberDisplay={registrationNumberDisplay}
+            validationIssues={validationIssues}
+            submitAttempted={submitAttempted}
             onJumpToStep={(step) => setCurrentStep(step)}
+            onFixIssue={focusIssueField}
           />
         )}
       </div>
 
-      {/* Navigation Wizard Actions Footer */}
-      <div className="flex items-center justify-between pt-4 gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
+      {/* Bottom Wizard Footer Actions (Clean unboxed layout without background card) */}
+      <div className="pt-1 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
           {currentStep > 1 ? (
             <CustomButton
               type="button"
@@ -187,19 +253,10 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
             >
               {t('common.cancel', 'Cancel')}
             </CustomButton>
-          ) : (
-            <div />
-          )}
-
-          <AutoSaveBadge
-            status={autoSaveStatus}
-            lastSavedAt={lastSavedAt}
-            size="sm"
-            variant="badge"
-          />
+          ) : null}
         </div>
 
-        <div>
+        <div className="ms-auto">
           {currentStep < 4 ? (
             <CustomButton type="button" variant="primary" onClick={nextStep}>
               {t('common.next', 'Next')}

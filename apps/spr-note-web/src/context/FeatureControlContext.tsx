@@ -188,6 +188,7 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   nav_settings: true,
   settings_profile: true,
   admin_tools: true,
+  super_admin_settings: true,
   settings_personalize: true,
   personalize_tab_appearance: true,
   appearance_mode_switcher: true,

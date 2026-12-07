@@ -30,7 +30,22 @@ class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
     def get_permissions(self):
         if self.action == "upload_attachment":
             return [IsAuthenticated()]
+        if self.action in ("retrieve", "update_application"):
+            return [IsAuthenticated(), IsAdminUserRole()]
         return super().get_permissions()
+
+    def _assert_domain_section_access(self, request, obj):
+        target_key = "student_admission" if getattr(obj, "domain", "") == "STUDENT_ADMISSION" else "staff_management"
+        checker = HasSectionAccess()
+        self.required_section_key = target_key
+        if not checker.has_permission(request, self):
+            raise PermissionDenied(f"Missing required section permission: {target_key}")
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        self._assert_domain_section_access(request, instance)
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
 
     def get_serializer_class(self):
         if self.action == "retrieve":
@@ -185,5 +200,39 @@ class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
         req.save(update_fields=["summary_meta", "updated_at"])
 
         return Response(serialized, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["patch"], url_path="update-application")
+    def update_application(self, request, pk=None):
+        """Updates an unprovisioned Admission / Onboarding ApprovalRequest from the full edit form."""
+        req = self.get_queryset().filter(pk=pk).first()
+        if not req:
+            return Response({"error": "Approval request not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        self._assert_domain_section_access(request, req)
+
+        from core.views.students import _build_admission_approval_payload
+
+        if req.domain == "STUDENT_ADMISSION":
+            incoming_data = dict(request.data or {})
+            if not str(incoming_data.get("student_id_card_number") or "").strip():
+                existing_reg = str((req.payload or {}).get("student_id_card_number") or "").strip()
+                if existing_reg:
+                    incoming_data["student_id_card_number"] = existing_reg
+            normalized_payload = _build_admission_approval_payload(
+                incoming_data,
+                inst=req.institution,
+                source_mode=req.source_mode or "ADMIN_WIZARD",
+            )
+        else:
+            normalized_payload = dict(request.data or {})
+
+        resubmit_flag = bool(request.data.get("resubmit", True))
+        result = ApprovalService.update_application_payload(
+            approval_request_id=req.id,
+            editor=request.user,
+            payload=normalized_payload,
+            resubmit=resubmit_flag,
+        )
+        return Response(result, status=status.HTTP_200_OK)
 
 

@@ -4,7 +4,12 @@
  * calendar schedules, admissions, classroom configurations, and system runtime.
  */
 
-export { default, default as InstitutionSettingsHubView, DeveloperToolsHubView } from './InstitutionSettingsHubView';
+export {
+  default,
+  default as InstitutionSettingsHubView,
+  SuperAdminSettingsHubView,
+  DeveloperToolsHubView,
+} from './InstitutionSettingsHubView';
 export {
   default as InstitutionSettingsContentRenderer,
   InstitutionSettingsContentRenderer as ContentRenderer,
@@ -17,6 +22,7 @@ export type {
 
 export {
   INSTITUTION_SETTINGS_SECTIONS,
+  SUPER_ADMIN_SETTINGS_SECTIONS,
   DEVELOPER_TOOLS_SECTIONS,
   academyCategoriesSectionConfig,
   branchCategoriesSectionConfig,

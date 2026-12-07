@@ -164,6 +164,7 @@ const CustomInput = forwardRef(function CustomInput(
     actionTo = null,
     headerAction = null,
     multiLanguage = false,
+    requireEnglish = false,
     collapsible = false,
     defaultExpanded = false,
     expanded: controlledExpanded,
@@ -199,6 +200,7 @@ const CustomInput = forwardRef(function CustomInput(
       // fallback
     }
     const initialMap = normalizeLocalizedValue(value !== undefined ? value : defaultValue, currentLang);
+    if (requireEnglish && currentLang !== "en") return true;
     return hasMultiLanguageContent(initialMap);
   });
 
@@ -357,6 +359,9 @@ const CustomInput = forwardRef(function CustomInput(
           : localizedMap || normalizeLocalizedValue(val, currentLang);
       if (required && !hasAnyLanguageContent(map)) {
         return "This field is required.";
+      }
+      if (requireEnglish && !String(map?.en || "").trim()) {
+        return "English entry is required.";
       }
       return "";
     }
@@ -992,6 +997,9 @@ const CustomInput = forwardRef(function CustomInput(
                 {!isRTL && (
                   <div className={`mr-3 shrink-0 text-xs font-bold theme-text-secondary uppercase tracking-wider font-mono select-none pointer-events-none ${normalizedType === "textarea" ? "pt-1" : ""}`}>
                     {badge}
+                    {requireEnglish && lang.code === "en" && (
+                      <span className="theme-danger ml-0.5">*</span>
+                    )}
                   </div>
                 )}
 

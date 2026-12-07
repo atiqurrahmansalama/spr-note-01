@@ -6,10 +6,12 @@ import AdmissionSuccessModal from './AdmissionSuccessModal';
 import AdmissionInviteDrawerForm from './AdmissionInviteDrawerForm';
 import AdmissionQRCodeCardModal from './AdmissionQRCodeCardModal';
 import OnlineCampaignsTab from './components/OnlineCampaignsTab';
+import SubmittedAdmissionsTab, { type SubmittedAdmissionRecord } from './components/SubmittedAdmissionsTab';
 import {
   AcademicCapIcon,
   ChecklistIcon,
   CloseIcon,
+  DocumentTextIcon,
   EditIcon,
   PlusIcon,
   QrCodeIcon,
@@ -31,7 +33,7 @@ import {
   getAdmissionTokens,
   toggleAdmissionTokenActive,
 } from '@/api/admissions';
-import { getApprovalSummary } from '@/api/approvals';
+import { getApprovalDetail, getApprovalSummary } from '@/api/approvals';
 import { ApprovalQueuePanel } from '@/modules/approvals/components/ApprovalQueuePanel';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { createInitialFullAdmissionData } from './full-wizard/constants';
@@ -54,9 +56,12 @@ export default function StudentAdmissionView() {
   const canUseOnlineQr = isSectionEnabled('student_admission_online_qr');
   const canUseApprovals = isSectionEnabled('student_admission_pending_approvals');
   const canEditStudent = isSectionEnabled('student_roster_edit_student');
+  const canUseSubmissions =
+    isAdmissionModuleEnabled && (canUseQuick || canUseFull || canUseOnlineQr || canUseApprovals);
 
   const editId =
     searchParams.get('edit') || searchParams.get('student_id') || searchParams.get('id');
+  const editApplicationId = searchParams.get('edit_application');
   const rawUrlTab = searchParams.get('tab');
 
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
@@ -75,21 +80,21 @@ export default function StudentAdmissionView() {
   }, [loadApprovalCount, rawUrlTab]);
 
   const activeTab = useMemo(() => {
+    if (rawUrlTab === 'submissions' && canUseSubmissions) return 'submissions';
     if (rawUrlTab === 'approvals' && canUseApprovals) return 'approvals';
     if (rawUrlTab === 'online_qr' && canUseOnlineQr) return 'online_qr';
     if (rawUrlTab === 'quick' && canUseQuick) return 'quick';
     if (rawUrlTab === 'direct' && canUseFull) return 'direct';
 
-    if (editId) {
-      if (canUseFull) return 'direct';
-      if (canUseQuick) return 'quick';
-    }
+    if ((editId || editApplicationId) && canUseFull) return 'direct';
+    if (editId && canUseQuick) return 'quick';
     if (canUseQuick) return 'quick';
     if (canUseFull) return 'direct';
+    if (canUseSubmissions) return 'submissions';
     if (canUseOnlineQr) return 'online_qr';
     if (canUseApprovals) return 'approvals';
     return '';
-  }, [rawUrlTab, editId, canUseQuick, canUseFull, canUseOnlineQr, canUseApprovals]);
+  }, [rawUrlTab, editId, editApplicationId, canUseQuick, canUseFull, canUseSubmissions, canUseOnlineQr, canUseApprovals]);
 
   const tabsList = useMemo(() => {
     const list: Array<{ id: string; label: string; icon: any }> = [];
@@ -101,6 +106,13 @@ export default function StudentAdmissionView() {
         id: 'direct',
         label: t('host.fullTab', 'Full Institutional Form'),
         icon: AcademicCapIcon,
+      });
+    }
+    if (canUseSubmissions) {
+      list.push({
+        id: 'submissions',
+        label: t('host.submissionsTab', 'Submitted Forms'),
+        icon: DocumentTextIcon,
       });
     }
     if (canUseOnlineQr) {
@@ -123,6 +135,7 @@ export default function StudentAdmissionView() {
   }, [
     canUseQuick,
     canUseFull,
+    canUseSubmissions,
     canUseOnlineQr,
     canUseApprovals,
     pendingApprovalsCount,
@@ -133,6 +146,7 @@ export default function StudentAdmissionView() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [admittedStudent, setAdmittedStudent] = useState<any>(null);
   const [editingStudent, setEditingStudent] = useState<any>(null);
+  const [editingApplication, setEditingApplication] = useState<any>(null);
   const [loadingEditData, setLoadingEditData] = useState(false);
 
   const ongoingYear = admissionSettingsStore.getActiveAdmissionYear(activeTenantId);
@@ -263,6 +277,7 @@ export default function StudentAdmissionView() {
         previous_grade: a.previous_grade || '',
         previous_average: a.previous_average || '',
         previous_passing_year: a.previous_passing_year || '',
+        previous_roll_number: a.previous_roll_number || '',
         previous_study_details: a.previous_study_details || '',
         previous_study_details_i18n: hydrateDict(a.previous_study_details_i18n, a.previous_study_details),
         tc_number: a.tc_number || '',
@@ -320,6 +335,15 @@ export default function StudentAdmissionView() {
         perm_thana: permAddr.thana_or_upazila || permAddr.thana || '',
         perm_district: permAddr.district || '',
         perm_division: permAddr.division || '',
+        initial_documents: Array.isArray(stu.documents)
+          ? stu.documents.map((doc: any) => ({
+              id: doc.id,
+              title: doc.title || doc.doc_type || 'Document',
+              file_url: doc.file || doc.file_url || '',
+              file_name: doc.title || 'document',
+              doc_type: doc.doc_type || '',
+            }))
+          : [],
       }));
     };
 
@@ -357,6 +381,145 @@ export default function StudentAdmissionView() {
       isMounted = false;
     };
   }, [editId]);
+
+  useEffect(() => {
+    if (!editApplicationId) {
+      setEditingApplication(null);
+      return;
+    }
+
+    let isMounted = true;
+    setLoadingEditData(true);
+
+    const hydrateDict = (rawI18n: any, scalarFallback?: string) =>
+      rawI18n && typeof rawI18n === 'object' && Object.keys(rawI18n).length > 0
+        ? rawI18n
+        : scalarFallback
+        ? { en: scalarFallback }
+        : {};
+
+    getApprovalDetail(editApplicationId)
+      .then((reqData: any) => {
+        if (!isMounted || !reqData) return;
+        setEditingApplication(reqData);
+        const p = reqData.payload || {};
+        const acad = p.academic_data || {};
+        const g = p.guardian || p.guardian_data || {};
+        const pAddr = p.present_address || p.present_address_data || {};
+        const permAddr = p.permanent_address || p.permanent_address_data || {};
+        const attachments = Array.isArray(reqData.attachments) ? reqData.attachments : [];
+        const photoAtt = attachments.find((a: any) => a.attachment_kind === 'PHOTO');
+        const docAtts = attachments.filter((a: any) => a.attachment_kind !== 'PHOTO');
+
+        setSharedData((prev: any) => ({
+          ...createInitialFullAdmissionData(null, ongoingYear?.name || '2026-2027'),
+          is_editing: true,
+          edit_application_id: reqData.id,
+          edit_student_id: null,
+          tracking_code: reqData.tracking_code,
+          student_type: 'NEW',
+          name: p.name || p.name_en || reqData.applicant_name || '',
+          bangla_name: p.bangla_name || '',
+          name_i18n: hydrateDict(p.name_i18n, p.name || p.name_en || reqData.applicant_name),
+          student_id_card_number: p.student_id_card_number || '',
+          gender: p.gender || 'MALE',
+          dob: p.dob || '',
+          blood_group: p.blood_group || '',
+          birth_certificate_no: p.birth_certificate_no || '',
+          nid_no: p.nid_no || '',
+          branch_id: p.branch_id || p.branch || prev.branch_id || '',
+          target_status: p.target_status || 'NON_RESIDENTIAL',
+          photo: photoAtt?.file_url || reqData.summary_meta?.photo_url || '',
+          session_year: p.session_year || acad.session_year || ongoingYear?.name || '2026-2027',
+          admission_date:
+            acad.admission_date || p.admission_date || new Date().toISOString().split('T')[0],
+          student_class: p.student_class_id || p.student_class || '',
+          student_section: p.section_id || p.student_section || '',
+          education_status: p.education_status || p.class_name || p.target_class_name || '',
+          roll_number: p.roll_number || '',
+          previous_school_name: acad.previous_school_name || '',
+          previous_school_name_i18n: hydrateDict(
+            acad.previous_school_name_i18n,
+            acad.previous_school_name
+          ),
+          previous_school_address: acad.previous_school_address || '',
+          previous_school_address_i18n: hydrateDict(
+            acad.previous_school_address_i18n,
+            acad.previous_school_address
+          ),
+          previous_class: acad.previous_class || '',
+          previous_class_i18n: hydrateDict(acad.previous_class_i18n, acad.previous_class),
+          previous_roll_number: acad.previous_roll_number || '',
+          previous_grade: acad.previous_grade || '',
+          previous_average: acad.previous_average || '',
+          previous_result: acad.previous_result || '',
+          previous_passing_year: acad.previous_passing_year || '',
+          previous_study_details: acad.previous_study_details || '',
+          previous_study_details_i18n: hydrateDict(
+            acad.previous_study_details_i18n,
+            acad.previous_study_details
+          ),
+          tc_number: acad.tc_number || '',
+          father_name: g.father_name || '',
+          father_name_i18n: hydrateDict(g.father_name_i18n, g.father_name),
+          father_phone: g.father_phone || '',
+          father_occupation: g.father_occupation || '',
+          father_occupation_i18n: hydrateDict(g.father_occupation_i18n, g.father_occupation),
+          mother_name: g.mother_name || '',
+          mother_name_i18n: hydrateDict(g.mother_name_i18n, g.mother_name),
+          mother_phone: g.mother_phone || '',
+          mother_occupation: g.mother_occupation || '',
+          mother_occupation_i18n: hydrateDict(g.mother_occupation_i18n, g.mother_occupation),
+          primary_guardian_name: g.primary_guardian_name || p.primary_guardian_name || '',
+          primary_guardian_name_i18n: hydrateDict(
+            g.primary_guardian_name_i18n,
+            g.primary_guardian_name || p.primary_guardian_name
+          ),
+          guardian_phone:
+            g.primary_guardian_phone || p.primary_guardian_phone || reqData.phone_number || '',
+          guardian_relation: g.guardian_relation || 'Father',
+          guardian_relation_i18n: hydrateDict(g.guardian_relation_i18n, g.guardian_relation),
+          guardian_nid: g.guardian_nid || '',
+          emergency_contact_phone: g.emergency_contact_phone || '',
+          street_address: pAddr.street_address || '',
+          street_address_i18n: hydrateDict(pAddr.street_address_i18n, pAddr.street_address),
+          post_code: pAddr.post_code || pAddr.postal_code || '',
+          thana_or_upazila: pAddr.thana_or_upazila || '',
+          district: pAddr.district || '',
+          division: pAddr.division || '',
+          perm_street: permAddr.perm_street || permAddr.street_address || '',
+          perm_street_i18n: hydrateDict(
+            permAddr.street_address_i18n,
+            permAddr.perm_street || permAddr.street_address
+          ),
+          perm_post_code: permAddr.perm_post_code || permAddr.post_code || permAddr.postal_code || '',
+          perm_thana: permAddr.perm_thana || permAddr.thana_or_upazila || '',
+          perm_district: permAddr.perm_district || permAddr.district || '',
+          perm_division: permAddr.perm_division || permAddr.division || '',
+          initial_documents: docAtts.map((att: any) => ({
+            id: att.id,
+            title: att.title || att.doc_type || 'Document',
+            file_url: att.file_url || att.file || '',
+            file_name: att.title || 'document',
+            doc_type: att.doc_type || '',
+          })),
+        }));
+      })
+      .catch((err) => {
+        console.error('Failed to load application details for editing:', err);
+        showToast(
+          t('messages.applicationLoadError', 'Failed to load submitted application details.'),
+          'error'
+        );
+      })
+      .finally(() => {
+        if (isMounted) setLoadingEditData(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [editApplicationId]);
 
   useEffect(() => {
     const classParam = searchParams.get('class');
@@ -441,8 +604,40 @@ export default function StudentAdmissionView() {
 
   const handleReset = () => {
     setAdmittedStudent(null);
+    setEditingStudent(null);
+    setEditingApplication(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('edit');
+      next.delete('student_id');
+      next.delete('id');
+      next.delete('edit_application');
+      return next;
+    });
     setSharedData(createInitialFullAdmissionData(null, ongoingYear?.name || '2026-2027'));
   };
+
+  const handleEditSubmission = useCallback(
+    (item: SubmittedAdmissionRecord) => {
+      setAdmittedStudent(null);
+      setShowSuccessModal(false);
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', 'direct');
+        next.delete('edit');
+        next.delete('student_id');
+        next.delete('id');
+        next.delete('edit_application');
+        if (item.student_id) {
+          next.set('edit', String(item.student_id));
+        } else if (item.approval_request_id) {
+          next.set('edit_application', String(item.approval_request_id));
+        }
+        return next;
+      });
+    },
+    [setSearchParams]
+  );
 
   const handleClose = (studentToHighlight?: any) => {
     const returnTo = searchParams.get('returnTo');
@@ -549,48 +744,49 @@ export default function StudentAdmissionView() {
     ? getLocalizedValue(editingStudent.name_i18n, language) ||
       editingStudent.name_en ||
       editingStudent.name
+    : editingApplication
+    ? getLocalizedValue(editingApplication.payload?.name_i18n, language) ||
+      editingApplication.applicant_name ||
+      editingApplication.payload?.name
     : '';
 
   return (
     <PageContainer>
       <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4">
-        {editingStudent && activeTab !== 'online_qr' && (
-          <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--accent-main)]/15 border-0 shadow-2xs">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-xl theme-bg-accent theme-accent-text flex items-center justify-center shrink-0">
-                <EditIcon className="w-4 h-4" />
+        {(editingStudent || editingApplication) &&
+          activeTab !== 'online_qr' &&
+          activeTab !== 'submissions' && (
+            <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--accent-main)]/15 border-0 shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl theme-bg-accent theme-accent-text flex items-center justify-center shrink-0">
+                  <EditIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                  <span className="text-xs theme-text-secondary">
+                    {editingApplication
+                      ? t('host.editingApplicationBanner', 'Editing Submitted Application:')
+                      : t('host.editingBanner', 'Editing Student Profile:')}{' '}
+                    <span className="font-bold theme-text-primary">{editingStudentDisplayName}</span>
+                  </span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg theme-bg-surface border-0">
+                    {editingStudent
+                      ? editingStudent.uniq_id || `ID: ${editingStudent.id}`
+                      : editingApplication?.tracking_code}
+                  </span>
+                </div>
               </div>
-              <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                <span className="text-xs theme-text-secondary">
-                  {t('host.editingBanner', 'Editing Student Profile:')}{' '}
-                  <span className="font-bold theme-text-primary">{editingStudentDisplayName}</span>
-                </span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg theme-bg-surface border-0">
-                  {editingStudent.uniq_id || `ID: ${editingStudent.id}`}
-                </span>
-              </div>
-            </div>
 
-            <CustomButton
-              type="button"
-              variant="secondary"
-              size="xs"
-              icon={CloseIcon}
-              onClick={() => {
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev);
-                  next.delete('edit');
-                  next.delete('student_id');
-                  next.delete('id');
-                  return next;
-                });
-                handleReset();
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </CustomButton>
-          </div>
-        )}
+              <CustomButton
+                type="button"
+                variant="secondary"
+                size="xs"
+                icon={CloseIcon}
+                onClick={handleReset}
+              >
+                {t('common.cancel', 'Cancel')}
+              </CustomButton>
+            </div>
+          )}
 
         <TabSwitcher
           activeTab={activeTab}
@@ -667,11 +863,20 @@ export default function StudentAdmissionView() {
                 }}
                 sharedData={sharedData}
                 setSharedData={setSharedData}
-                isEditing={Boolean(editingStudent || sharedData?.is_editing || editId)}
+                isEditing={Boolean(
+                  editingStudent || editingApplication || sharedData?.is_editing || editId || editApplicationId
+                )}
                 editStudentId={editId || editingStudent?.id || sharedData?.edit_student_id}
+                editApplicationId={
+                  editApplicationId || editingApplication?.id || sharedData?.edit_application_id
+                }
               />
             )}
           </div>
+        )}
+
+        {activeTab === 'submissions' && (
+          <SubmittedAdmissionsTab onEditSubmission={handleEditSubmission} />
         )}
 
         {activeTab === 'online_qr' && (

@@ -92,7 +92,7 @@ export default function Step3GuardianAddress({
       )}
 
       {lookupResults && lookupResults.guardian && (
-        <div className="p-4 bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/20 border-0 rounded-2xl text-xs theme-accent flex flex-col @[520px]:flex-row justify-between items-start @[520px]:items-center gap-3 shadow-xs">
+        <div className="p-4 theme-bg-accent-soft border-0 rounded-2xl text-xs theme-accent flex flex-col @[520px]:flex-row justify-between items-start @[520px]:items-center gap-3 shadow-xs">
           <div className="leading-relaxed">
             <span className="font-bold">
               {t('step3.lookupMatchFound', 'Database Match Found:')}
@@ -110,8 +110,8 @@ export default function Step3GuardianAddress({
         </div>
       )}
 
-      {/* Section 1: Primary Guardian & Parents */}
-      <div className="theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs border-0 space-y-5">
+      {/* Section 1: Primary Guardian & Official Contact */}
+      <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-4">
         <div className="flex items-center gap-2 pb-1">
           <PhoneIcon className="w-4 h-4 theme-accent shrink-0" />
           <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
@@ -119,7 +119,7 @@ export default function Step3GuardianAddress({
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[760px]:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[760px]:grid-cols-3 gap-4 items-start">
           <CustomInput
             multiLanguage={true}
             label={t('step3.primaryGuardianName', 'Primary Guardian Name')}
@@ -133,51 +133,83 @@ export default function Step3GuardianAddress({
             )}
           />
 
-          <CustomInput
-            type="phone"
-            label={t('step3.guardianPhone', 'Primary Guardian Phone')}
-            required
-            value={sharedData.guardian_phone || ''}
-            onChange={(val: string) => onChange('guardian_phone', val)}
-            placeholder={t(
-              'step3.guardianPhonePlaceholder',
-              'Official SMS mobile (e.g. 01712345678)'
-            )}
-          />
-
-          <CustomSelect
-            label={t('step3.guardianRelation', 'Guardian Relation')}
-            required
-            searchable={true}
-            allowCustom={true}
-            customOptionLabel={t('step2.customValueAction', 'Use custom:')}
-            options={relationOptions}
-            value={sharedData.guardian_relation || ''}
-            onChange={(val: string) => {
-              setSharedData((prev) => ({
-                ...prev,
-                guardian_relation: val || '',
-                guardian_relation_i18n: val ? { en: val } : {},
-              }));
-            }}
-            placeholder={t(
-              'step3.guardianRelationPlaceholder',
-              'Select or type relation (Father, Mother...)'
-            )}
-          />
-        </div>
-
-        <div className="pt-2 space-y-4">
-          <div className="flex items-center gap-2">
-            <UsersIcon className="w-4 h-4 theme-accent shrink-0" />
-            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
-              {t('step3.parentsSection', 'Parents Details')}
-            </h4>
+          <div data-field-id="guardian_phone">
+            <CustomInput
+              id="adm-field-guardian_phone"
+              type="phone"
+              label={t('step3.guardianPhone', 'Primary Guardian Phone')}
+              required
+              value={sharedData.guardian_phone || ''}
+              onChange={(val: string) => onChange('guardian_phone', val)}
+              placeholder={t(
+                'step3.guardianPhonePlaceholder',
+                'Official SMS mobile (e.g. 01712345678)'
+              )}
+            />
           </div>
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[760px]:grid-cols-3 gap-4">
+          <div data-field-id="guardian_relation">
+            <CustomSelect
+              label={t('step3.guardianRelation', 'Guardian Relation')}
+              required
+              searchable={true}
+              allowCustom={true}
+              customOptionLabel={t('step2.customValueAction', 'Use custom:')}
+              options={relationOptions}
+              value={sharedData.guardian_relation || ''}
+              onChange={(val: string) => {
+                setSharedData((prev) => ({
+                  ...prev,
+                  guardian_relation: val || '',
+                  guardian_relation_i18n: val ? { en: val } : {},
+                }));
+              }}
+              placeholder={t(
+                'step3.guardianRelationPlaceholder',
+                'Select or type relation (Father, Mother...)'
+              )}
+            />
+          </div>
+        </div>
+
+        <div className={`grid grid-cols-1 ${effectivePolicy.emergencyPhoneVisible ? '@[520px]:grid-cols-2' : ''} gap-4 items-start`}>
+          <CustomInput
+            type="nid"
+            label={t('step3.guardianNid', 'Guardian NID Number')}
+            value={sharedData.guardian_nid || ''}
+            onChange={(val: string) => onChange('guardian_nid', val)}
+            placeholder={t('step3.guardianNidPlaceholder', 'Optional 10/13/17-digit NID')}
+          />
+
+          {effectivePolicy.emergencyPhoneVisible && (
             <CustomInput
+              type="phone"
+              label={t('step3.emergencyPhone', 'Emergency Alternate Phone')}
+              value={sharedData.emergency_contact_phone || ''}
+              onChange={(val: string) => onChange('emergency_contact_phone', val)}
+              placeholder={t('step3.emergencyPhonePlaceholder', 'Alternate contact number')}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Section 2: Parents Details (Symmetric Father & Mother rows) */}
+      <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-5">
+        <div className="flex items-center gap-2 pb-1">
+          <UsersIcon className="w-4 h-4 theme-accent shrink-0" />
+          <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+            {t('step3.parentsSection', 'Parents Details')}
+          </h3>
+        </div>
+
+        {/* Father Row */}
+        <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[760px]:grid-cols-3 gap-4 items-start">
+          <div data-field-id="father_name">
+            <CustomInput
+              id="adm-field-father_name"
               multiLanguage={true}
+              required
+              requireEnglish={true}
               label={t('step3.fatherName', 'Father Name')}
               value={fatherNameVal}
               onChange={(val: LocalizedFieldInput) =>
@@ -185,89 +217,74 @@ export default function Step3GuardianAddress({
               }
               placeholder={t('step3.fatherNamePlaceholder', 'Father full name')}
             />
-
-            <CustomInput
-              type="phone"
-              label={t('step3.fatherPhone', 'Father Phone')}
-              value={sharedData.father_phone || ''}
-              onChange={(val: string) => onChange('father_phone', val)}
-              placeholder={t('step3.fatherPhonePlaceholder', 'Father mobile number')}
-            />
-
-            <CustomInput
-              multiLanguage={true}
-              label={t('step3.fatherOccupation', 'Father Occupation')}
-              value={fatherOccupationVal}
-              onChange={(val: LocalizedFieldInput) =>
-                onLocalizedChange('father_occupation', 'father_occupation_i18n', val)
-              }
-              placeholder={t('step3.fatherOccupationPlaceholder', 'e.g. Business, Teacher')}
-            />
           </div>
 
-          {(effectivePolicy.motherNameVisible ||
-            effectivePolicy.motherPhoneVisible ||
-            effectivePolicy.emergencyPhoneVisible) && (
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[760px]:grid-cols-3 gap-4">
-              {effectivePolicy.motherNameVisible && (
-                <>
-                  <CustomInput
-                    multiLanguage={true}
-                    label={t('step3.motherName', 'Mother Name')}
-                    value={motherNameVal}
-                    onChange={(val: LocalizedFieldInput) =>
-                      onLocalizedChange('mother_name', 'mother_name_i18n', val)
-                    }
-                    placeholder={t('step3.motherNamePlaceholder', 'Mother full name')}
-                  />
-                  <CustomInput
-                    multiLanguage={true}
-                    label={t('step3.motherOccupation', 'Mother Occupation')}
-                    value={motherOccupationVal}
-                    onChange={(val: LocalizedFieldInput) =>
-                      onLocalizedChange('mother_occupation', 'mother_occupation_i18n', val)
-                    }
-                    placeholder={t('step3.motherOccupationPlaceholder', 'e.g. Homemaker, Teacher')}
-                  />
-                </>
-              )}
+          <CustomInput
+            type="phone"
+            label={t('step3.fatherPhone', 'Father Phone')}
+            value={sharedData.father_phone || ''}
+            onChange={(val: string) => onChange('father_phone', val)}
+            placeholder={t('step3.fatherPhonePlaceholder', 'Father mobile number')}
+          />
 
-              {effectivePolicy.motherPhoneVisible && (
+          <CustomInput
+            multiLanguage={true}
+            label={t('step3.fatherOccupation', 'Father Occupation')}
+            value={fatherOccupationVal}
+            onChange={(val: LocalizedFieldInput) =>
+              onLocalizedChange('father_occupation', 'father_occupation_i18n', val)
+            }
+            placeholder={t('step3.fatherOccupationPlaceholder', 'e.g. Business, Teacher')}
+          />
+        </div>
+
+        {/* Mother Row (Matching Name / Phone / Occupation order) */}
+        {(effectivePolicy.motherNameVisible || effectivePolicy.motherPhoneVisible) && (
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[760px]:grid-cols-3 gap-4 items-start">
+            {effectivePolicy.motherNameVisible && (
+              <div data-field-id="mother_name">
                 <CustomInput
-                  type="phone"
-                  label={t('step3.motherPhone', 'Mother Phone')}
-                  value={sharedData.mother_phone || ''}
-                  onChange={(val: string) => onChange('mother_phone', val)}
-                  placeholder={t('step3.motherPhonePlaceholder', 'Mother mobile number')}
+                  id="adm-field-mother_name"
+                  multiLanguage={true}
+                  required
+                  requireEnglish={true}
+                  label={t('step3.motherName', 'Mother Name')}
+                  value={motherNameVal}
+                  onChange={(val: LocalizedFieldInput) =>
+                    onLocalizedChange('mother_name', 'mother_name_i18n', val)
+                  }
+                  placeholder={t('step3.motherNamePlaceholder', 'Mother full name')}
                 />
-              )}
-            </div>
-          )}
+              </div>
+            )}
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <CustomInput
-              type="nid"
-              label={t('step3.guardianNid', 'Guardian NID Number')}
-              value={sharedData.guardian_nid || ''}
-              onChange={(val: string) => onChange('guardian_nid', val)}
-              placeholder={t('step3.guardianNidPlaceholder', 'Optional 10/13/17-digit NID')}
-            />
-
-            {effectivePolicy.emergencyPhoneVisible && (
+            {effectivePolicy.motherPhoneVisible && (
               <CustomInput
                 type="phone"
-                label={t('step3.emergencyPhone', 'Emergency Alternate Phone')}
-                value={sharedData.emergency_contact_phone || ''}
-                onChange={(val: string) => onChange('emergency_contact_phone', val)}
-                placeholder={t('step3.emergencyPhonePlaceholder', 'Alternate contact number')}
+                label={t('step3.motherPhone', 'Mother Phone')}
+                value={sharedData.mother_phone || ''}
+                onChange={(val: string) => onChange('mother_phone', val)}
+                placeholder={t('step3.motherPhonePlaceholder', 'Mother mobile number')}
+              />
+            )}
+
+            {effectivePolicy.motherNameVisible && (
+              <CustomInput
+                multiLanguage={true}
+                label={t('step3.motherOccupation', 'Mother Occupation')}
+                value={motherOccupationVal}
+                onChange={(val: LocalizedFieldInput) =>
+                  onLocalizedChange('mother_occupation', 'mother_occupation_i18n', val)
+                }
+                placeholder={t('step3.motherOccupationPlaceholder', 'e.g. Homemaker, Teacher')}
               />
             )}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Section 2: Dual Residential Address */}
-      <div className="theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs border-0 space-y-5">
+      {/* Section 3: Dual Residential Address */}
+      <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-5">
         <div className="flex items-center gap-2 pb-1">
           <LocationIcon className="w-4 h-4 theme-accent shrink-0" />
           <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">

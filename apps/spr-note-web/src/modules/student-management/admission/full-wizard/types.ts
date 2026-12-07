@@ -120,6 +120,15 @@ export interface AdmissionTokenMeta {
   available_classes?: Array<{ id: string | number; name: string }>;
 }
 
+export interface AdmissionValidationIssue {
+  id: string;
+  fieldKey: string;
+  step: 1 | 2 | 3 | 4;
+  stepLabel: string;
+  fieldLabel: string;
+  message: string;
+}
+
 export interface FullAdmissionWizardProps {
   onCancel?: () => void;
   onSuccess?: (enrolledStudent: Record<string, any>) => void;
@@ -130,6 +139,7 @@ export interface FullAdmissionWizardProps {
   token?: string | null;
   isEditing?: boolean;
   editStudentId?: string | number | null;
+  editApplicationId?: string | null;
 }
 
 export interface ExistingStudentRecord {

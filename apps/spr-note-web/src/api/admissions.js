@@ -106,3 +106,56 @@ export const submitOnlineAdmission = async (payload) => {
   }
   return await response.json();
 };
+
+// ==========================================
+// 3. SUBMITTED ADMISSION APPLICATIONS REGISTRY
+// ==========================================
+
+export const getSubmittedAdmissions = async (params = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      query.set(k, String(v));
+    }
+  });
+  const qs = query.toString();
+  const response = await fetchWithAuth(
+    `/api/v1/students/admission-submissions/${qs ? `?${qs}` : ''}`
+  );
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || err.detail || 'Failed to load submitted admission applications');
+  }
+  const data = await response.json();
+  return Array.isArray(data) ? data : data?.results || [];
+};
+
+export const updateAdmissionApplication = async (approvalRequestId, payload) => {
+  const response = await fetchWithAuth(
+    `/api/v1/approvals/${encodeURIComponent(approvalRequestId)}/update-application/`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || err.detail || 'Failed to update admission application');
+  }
+  return await response.json();
+};
+
+export const getNextRegistrationNumber = async (params = {}) => {
+  const query = new URLSearchParams();
+  if (params.session_year) query.set('session_year', String(params.session_year));
+  if (params.admission_date) query.set('admission_date', String(params.admission_date));
+  const qs = query.toString();
+  const response = await fetchWithAuth(
+    `/api/v1/students/next-registration-number/${qs ? `?${qs}` : ''}`
+  );
+  if (!response.ok) {
+    return null;
+  }
+  return await response.json();
+};

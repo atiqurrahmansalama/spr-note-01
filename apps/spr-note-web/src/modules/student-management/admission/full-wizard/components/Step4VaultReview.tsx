@@ -1,12 +1,13 @@
 import React from 'react';
 import MultiDocumentManager from '@/components/ui/MultiDocumentManager';
 import CustomButton from '@/components/ui/CustomButton';
-import { CheckCircleIcon, EditIcon } from '@/components/ui/Icons';
+import { AlertTriangleIcon, CheckCircleIcon, EditIcon } from '@/components/ui/Icons';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useStudentAdmissionTranslation } from '../../locales';
 import { extractPrimaryText, hydrateI18nField } from '../constants';
 import type {
   AdmissionIdentityDocType,
+  AdmissionValidationIssue,
   FullAdmissionFormData,
   StudentDocumentItem,
 } from '../types';
@@ -18,7 +19,12 @@ export interface Step4VaultReviewProps {
   studentDocuments: StudentDocumentItem[];
   onDocumentsChange: (docs: StudentDocumentItem[]) => void;
   sameAddress: boolean;
+  photoPreview?: string | null;
+  registrationNumberDisplay?: string;
+  validationIssues?: AdmissionValidationIssue[];
+  submitAttempted?: boolean;
   onJumpToStep: (step: number) => void;
+  onFixIssue?: (issue: AdmissionValidationIssue) => void;
 }
 
 export default function Step4VaultReview({
@@ -28,9 +34,14 @@ export default function Step4VaultReview({
   studentDocuments,
   onDocumentsChange,
   sameAddress,
+  photoPreview,
+  registrationNumberDisplay = '',
+  validationIssues = [],
+  submitAttempted = false,
   onJumpToStep,
+  onFixIssue,
 }: Step4VaultReviewProps) {
-  const { t, language } = useStudentAdmissionTranslation();
+  const { t, language, formatNumber } = useStudentAdmissionTranslation();
 
   const nameI18n = hydrateI18nField(
     sharedData.name_i18n && Object.keys(sharedData.name_i18n).length > 0
@@ -88,7 +99,7 @@ export default function Step4VaultReview({
   return (
     <div className="@container space-y-6 animate-fade-in">
       {/* Document Manager */}
-      <div className="theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs border-0">
+      <div data-field-id="documents_vault" className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0">
         <MultiDocumentManager
           title={t('step4.documentsTitle', 'Student Documents & Credentials')}
           subTitle={t(
@@ -111,33 +122,31 @@ export default function Step4VaultReview({
           </h4>
         </div>
 
-        <div className="grid grid-cols-1 @[680px]:grid-cols-2 gap-5 text-xs font-medium">
-          {/* Card 1: Student & Academic Track */}
-          <div className="theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs border-0 space-y-3">
+        <div className="grid grid-cols-1 @[720px]:grid-cols-2 gap-5 text-xs font-medium">
+          {/* Card 1: Step 1 Identity & Campus */}
+          <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1">
-              <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
-                {t('step4.studentClassCard', 'Student & Academic Track')}
-              </h5>
-              <div className="flex items-center gap-1.5">
-                <CustomButton
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  icon={EditIcon}
-                  onClick={() => onJumpToStep(1)}
-                >
-                  {t('common.edit', 'Edit')} 1
-                </CustomButton>
-                <CustomButton
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  icon={EditIcon}
-                  onClick={() => onJumpToStep(2)}
-                >
-                  {t('common.edit', 'Edit')} 2
-                </CustomButton>
+              <div className="flex items-center gap-2.5 min-w-0">
+                {photoPreview && (
+                  <img
+                    src={photoPreview}
+                    alt={displayStudentName}
+                    className="w-9 h-9 rounded-xl object-cover shrink-0"
+                  />
+                )}
+                <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px] truncate">
+                  {t('steps.profilePhoto', 'Identity & Campus')}
+                </h5>
               </div>
+              <CustomButton
+                type="button"
+                variant="ghost"
+                size="xs"
+                icon={EditIcon}
+                onClick={() => onJumpToStep(1)}
+              >
+                {t('common.edit', 'Edit')}
+              </CustomButton>
             </div>
 
             <div className="space-y-2">
@@ -149,6 +158,10 @@ export default function Step4VaultReview({
                     : t('step4.newApplicant', 'New Student')
                 }
               />
+              <ReviewRow
+                label={t('step4.studentName', 'Student Name')}
+                value={displayStudentName}
+              />
               {branchOptions.length > 1 && (
                 <ReviewRow label={t('step4.campusBranch', 'Campus Branch')} value={branchName} />
               )}
@@ -158,12 +171,49 @@ export default function Step4VaultReview({
                 accent
               />
               <ReviewRow
-                label={t('step4.studentName', 'Student Name')}
-                value={displayStudentName}
+                label={`${t('step4.identityDoc', 'Identity Document')} (${identityDocType})`}
+                value={identityVal || t('common.notProvided', 'Not provided')}
+                mono
+              />
+            </div>
+          </div>
+
+          {/* Card 2: Step 2 Academic Placement */}
+          <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
+                {t('step2.enrollmentSection', 'Target Academic Placement')}
+              </h5>
+              <CustomButton
+                type="button"
+                variant="ghost"
+                size="xs"
+                icon={EditIcon}
+                onClick={() => onJumpToStep(2)}
+              >
+                {t('common.edit', 'Edit')}
+              </CustomButton>
+            </div>
+
+            <div className="space-y-2">
+              <ReviewRow
+                label={t('step4.registrationNumber', 'Registration Number')}
+                value={
+                  registrationNumberDisplay ||
+                  sharedData.student_id_card_number ||
+                  sharedData.tracking_code ||
+                  t('common.autoGenerated', 'Auto-generated')
+                }
+                mono
               />
               <ReviewRow
                 label={t('step4.session', 'Academic Session')}
                 value={sharedData.session_year || '--'}
+              />
+              <ReviewRow
+                label={t('step2.admissionDate', 'Admission Date')}
+                value={sharedData.admission_date || '--'}
+                mono
               />
               <ReviewRow
                 label={t('step4.classTrack', 'Class / Track')}
@@ -180,16 +230,11 @@ export default function Step4VaultReview({
                   value={`${prevSchoolName}${sharedData.previous_class ? ` (${sharedData.previous_class})` : ''}`}
                 />
               )}
-              <ReviewRow
-                label={`${t('step4.identityDoc', 'Identity Document')} (${identityDocType})`}
-                value={identityVal || t('common.notProvided', 'Not provided')}
-                mono
-              />
             </div>
           </div>
 
-          {/* Card 2: Guardian & Residential Details */}
-          <div className="theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs border-0 space-y-3">
+          {/* Card 3: Step 3 Guardian & Residential Details */}
+          <div className="@[720px]:col-span-2 theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1">
               <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
                 {t('step4.guardianAddressCard', 'Guardian & Residential Details')}
@@ -201,11 +246,11 @@ export default function Step4VaultReview({
                 icon={EditIcon}
                 onClick={() => onJumpToStep(3)}
               >
-                {t('common.edit', 'Edit')} 3
+                {t('common.edit', 'Edit')}
               </CustomButton>
             </div>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 @[720px]:grid-cols-2 gap-2.5">
               <ReviewRow
                 label={t('step4.primaryGuardian', 'Primary Guardian')}
                 value={primaryGuardianName || fatherName || '--'}
@@ -235,6 +280,91 @@ export default function Step4VaultReview({
           </div>
         </div>
       </div>
+
+      {/* Detailed Final-Step Validation Summary */}
+      {validationIssues.length > 0 ? (
+        <div
+          className={`rounded-3xl p-5 @[560px]:p-6 border-0 space-y-3.5 transition-all ${
+            submitAttempted
+              ? 'bg-rose-500/12 dark:bg-rose-500/20 shadow-xs'
+              : 'bg-amber-500/10 dark:bg-amber-500/15'
+          }`}
+          role="alert"
+        >
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertTriangleIcon
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  submitAttempted
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-amber-600 dark:text-amber-400'
+                }`}
+              />
+              <div className="space-y-0.5">
+                <h4
+                  className={`text-xs @[560px]:text-sm font-bold ${
+                    submitAttempted
+                      ? 'text-rose-700 dark:text-rose-300'
+                      : 'text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  {t('step4.validationTitle', 'Incomplete or Invalid Information')} (
+                  {formatNumber(validationIssues.length)})
+                </h4>
+                <p className="text-[11px] theme-text-secondary">
+                  {t(
+                    'step4.validationSubtitle',
+                    'Please review and fix each highlighted field below before completing submission.'
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 @[680px]:grid-cols-2 gap-2.5">
+            {validationIssues.map((issue) => (
+              <div
+                key={issue.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl theme-bg-surface/90 border-0"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary">
+                      {t('step4.stepBadge', 'Step')} {formatNumber(issue.step)} · {issue.stepLabel}
+                    </span>
+                    <span className="text-xs font-bold theme-text-primary truncate">
+                      {issue.fieldLabel}
+                    </span>
+                  </div>
+                  <p className="text-[11px] theme-danger leading-snug">{issue.message}</p>
+                </div>
+
+                <CustomButton
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => (onFixIssue ? onFixIssue(issue) : onJumpToStep(issue.step))}
+                  className="shrink-0"
+                >
+                  {t('step4.fixIssue', 'Fix')}
+                </CustomButton>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-3xl px-5 py-4 bg-emerald-500/10 dark:bg-emerald-500/15 border-0 flex items-center gap-3">
+          <CheckCircleIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              {t('step4.readyTitle', 'All Required Information Verified')}
+            </p>
+            <p className="text-[11px] theme-text-secondary">
+              {t('step4.readySubtitle', 'You may review the summary above and confirm submission.')}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -248,10 +378,10 @@ interface ReviewRowProps {
 
 function ReviewRow({ label, value, accent = false, mono = false }: ReviewRowProps) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl theme-bg-app border-0">
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl theme-bg-app border-0">
       <span className="theme-text-secondary shrink-0">{label}</span>
       <span
-        className={`font-bold text-right truncate ${
+        className={`font-bold text-end truncate ${
           accent ? 'theme-accent' : 'theme-text-primary'
         } ${mono ? 'font-mono' : ''}`}
         title={value}

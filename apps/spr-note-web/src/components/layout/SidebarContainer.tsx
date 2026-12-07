@@ -376,6 +376,16 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
           key: "admin_tools", 
           adminOnly: true 
         },
+        {
+          id: "Super Admin Settings",
+          name: "Super Admin Settings",
+          i18nKey: "superAdminSettings",
+          path: "/super-admin-settings",
+          matchPaths: ["/super-admin-settings"],
+          Icon: ShieldCheckIcon,
+          key: "super_admin_settings",
+          superAdminOnly: true,
+        },
         { id: "Preferences", name: "Preferences", i18nKey: "preferences", path: "/preferences", matchPaths: ["/preferences", "/personalize", "/appearance", "/date-time", "/language"], Icon: AppearanceIcon, key: "settings_personalize" },
         { id: "Version & Releases", name: "Version & Releases", i18nKey: "versionControl", path: "/version-control", matchPaths: ["/version-control", "/releases"], Icon: RefreshIcon, key: "version_control" },
       ]

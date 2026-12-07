@@ -373,6 +373,16 @@ export default function AppLayout() {
     const path = window.location.pathname;
     const search = new URLSearchParams(window.location.search);
 
+    const isSuperAdminSettingsSubPath = path.startsWith("/super-admin-settings/");
+    const isSuperAdminSettingsQuery =
+      path === "/super-admin-settings" &&
+      Boolean(search.get("tab") || search.get("section"));
+
+    if (isMobile && (isSuperAdminSettingsSubPath || isSuperAdminSettingsQuery)) {
+      navigate("/super-admin-settings", { replace: true });
+      return;
+    }
+
     // 1. If on mobile (<768px) and inside any sub-section or content tab of Institution Settings, return to the main settings menu first
     const isInstitutionSettingsSubPath =
       path.startsWith("/institution-settings/") ||
@@ -408,6 +418,7 @@ export default function AppLayout() {
     // safely navigate back to the previous application module / page
     const isSettingsDomain =
       path.startsWith("/institution-settings") ||
+      path.startsWith("/super-admin-settings") ||
       path.startsWith("/admin-tools") ||
       path.startsWith("/developer-tools") ||
       path.startsWith("/sp-management") ||
@@ -422,6 +433,7 @@ export default function AppLayout() {
         const p = item.path.split("?")[0];
         return (
           !p.startsWith("/institution-settings") &&
+          !p.startsWith("/super-admin-settings") &&
           !p.startsWith("/admin-tools") &&
           !p.startsWith("/developer-tools") &&
           !p.startsWith("/sp-management") &&

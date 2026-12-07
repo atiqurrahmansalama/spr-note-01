@@ -4,7 +4,7 @@
  * Maps application paths to their corresponding category and breadcrumb title.
  */
 
-import { INSTITUTION_SETTINGS_SECTIONS } from "@/modules/settings/institution-settings/institutionSettingsSections";
+import { INSTITUTION_SETTINGS_SECTIONS, SUPER_ADMIN_SETTINGS_SECTIONS } from "@/modules/settings/institution-settings/institutionSettingsSections";
 
 export interface RouteMeta {
   title: string;
@@ -126,6 +126,7 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
 
   "/attendance/settings": { title: "Attendance Policies & Slots", category: "Settings" },
   "/institution-settings": { title: "Institution Settings", category: "Settings" },
+  "/super-admin-settings": { title: "Super Admin Settings", category: "Settings" },
   "/admin-tools": { title: "Institution Settings", category: "Settings" },
   "/developer-tools": { title: "Institution Settings", category: "Settings" },
 
@@ -253,6 +254,28 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
   }
 
   let meta = ROUTE_TITLE_MAP[pathname] || ROUTE_TITLE_MAP[currentPath];
+
+  if (
+    currentPath === "/super-admin-settings" ||
+    currentPath.startsWith("/super-admin-settings/")
+  ) {
+    const parts = currentPath.split("/");
+    const pathSection = parts[2];
+    const searchParams = new URLSearchParams(search);
+    const sectionId = pathSection || searchParams.get("tab") || searchParams.get("section");
+    if (sectionId) {
+      const matched = SUPER_ADMIN_SETTINGS_SECTIONS.find((s) => s.id === sectionId);
+      if (matched) {
+        return {
+          title: matched.title,
+          subCategory: matched.group || "Super Admin Settings",
+          category: "Settings",
+          breadcrumbs: ["Settings", "Super Admin Settings", matched.group || "Super Admin Settings"],
+        };
+      }
+    }
+    return { title: "Super Admin Settings", category: "Settings", breadcrumbs: ["Settings"] };
+  }
 
   if (
     currentPath === "/institution-settings" ||

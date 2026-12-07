@@ -1,6 +1,9 @@
 import { SettingsSectionItem } from "@/components/common/SettingsSplitLayout";
 
-export type InstitutionSettingsSectionItem = SettingsSectionItem;
+export type InstitutionSettingsSectionItem = SettingsSectionItem & {
+  featureKey?: string | string[];
+  featureMatchMode?: 'all' | 'any';
+};
 export type DeveloperToolsSectionItem = InstitutionSettingsSectionItem;
 
 export interface HealthServiceStatus {

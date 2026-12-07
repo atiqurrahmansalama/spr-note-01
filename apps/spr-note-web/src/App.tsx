@@ -378,6 +378,8 @@ export default function App(): React.ReactElement {
                 <Route path="/admin-tools/:sectionId" element={<DeveloperToolsHubView />} />
                 <Route path="/institution-settings" element={<DeveloperToolsHubView />} />
                 <Route path="/institution-settings/:sectionId" element={<DeveloperToolsHubView />} />
+                <Route path="/super-admin-settings" element={<InstitutionSettingsHubView scope="super_admin" />} />
+                <Route path="/super-admin-settings/:sectionId" element={<InstitutionSettingsHubView scope="super_admin" />} />
                 <Route path="/developer-tools" element={<DeveloperToolsHubView />} />
                 <Route path="/developer-tools/:sectionId" element={<DeveloperToolsHubView />} />
                 <Route path="/sp-management" element={<DeveloperToolsHubView />} />
