@@ -39,7 +39,11 @@ export function useInstitutionalDuties() {
         localStorage.setItem(cacheKey, JSON.stringify(newDuties));
       } catch {}
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('spr_institutional_duties_updated'));
+        window.dispatchEvent(
+          new CustomEvent('spr_institutional_duties_updated', {
+            detail: { reload: false },
+          })
+        );
       }
     },
     [cacheKey]
@@ -65,11 +69,18 @@ export function useInstitutionalDuties() {
   useEffect(() => {
     loadDuties();
 
-    const handleExternalUpdate = () => {
-      try {
-        const stored = localStorage.getItem(cacheKey);
-        if (stored) setDuties(JSON.parse(stored));
-      } catch {}
+    const handleExternalUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail && detail.reload === false) {
+        try {
+          const stored = localStorage.getItem(cacheKey);
+          if (stored) setDuties(JSON.parse(stored));
+        } catch {}
+        return;
+      }
+      // External components (e.g. StaffOfficialDutiesView) notify via this event after POST/PATCH/DELETE;
+      // refetch live server duties so the newly assigned duty appears immediately in the list.
+      loadDuties();
     };
 
     window.addEventListener('spr_institutional_duties_updated', handleExternalUpdate);

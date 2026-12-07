@@ -140,6 +140,10 @@ export function buildInitialStaffPayload(
   return {
     token: tokenMeta?.token || initialData.token || "",
     user_id: initialData.user_id || "",
+    edit_staff_id: initialData.edit_staff_id || "",
+    edit_application_id: initialData.edit_application_id || "",
+    employee_id: initialData.employee_id || "",
+    tracking_code: initialData.tracking_code || "",
     name: initialPrimaryName,
     name_en: initialData.name_en || initialPrimaryName,
     bangla_name: initialBanglaName,
@@ -178,10 +182,10 @@ export function buildInitialStaffPayload(
     joining_date: initialData.joining_date || new Date().toISOString().split("T")[0],
 
     // Academic & Qualifications
-    highest_degree: initialData.highest_degree || "",
-    specialization: initialData.specialization || "",
+    highest_degree: initialData.highest_degree || initialData.teacher_detail?.highest_degree || "",
+    specialization: initialData.specialization || initialData.teacher_detail?.specialization || "",
     experience_details: initialData.experience_details || "",
-    max_daily_periods: initialData.max_daily_periods || 4,
+    max_daily_periods: initialData.max_daily_periods || initialData.teacher_detail?.max_daily_periods || 4,
 
     // Documents
     cv_url: initialData.cv_url || "",

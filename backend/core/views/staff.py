@@ -235,6 +235,206 @@ class StaffProfileViewSet(viewsets.ModelViewSet):
             "on_leave_today": on_leave_today
         }, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=['get'], url_path='next-employee-id')
+    def next_employee_id(self, request):
+        """Return next generated employee ID preview for a given staff_type."""
+        from core.services import StaffOnboardingService
+
+        institution = resolve_request_institution(request, request.user)
+        staff_type = str(request.query_params.get('staff_type') or 'TEACHING').strip().upper()
+        if staff_type not in ('TEACHING', 'ADMIN', 'SUPPORT', 'FINANCE'):
+            staff_type = 'TEACHING'
+        emp_id = StaffOnboardingService.generate_employee_id(institution, staff_type)
+        return Response({'employee_id': emp_id, 'staff_type': staff_type}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='onboarding-submissions')
+    def onboarding_submissions(self, request):
+        """
+        Unified list of all submitted staff onboarding forms (both ApprovalRequest queue items
+        across all statuses and directly onboarded StaffProfile records without duplicate rows).
+        """
+        from core.models import ApprovalRequest, AcademicDepartment
+
+        user = request.user
+        tenant_id = get_scoped_tenant_id(request) or getattr(user, 'institution_id', None)
+        is_super = bool(user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN')
+        if not tenant_id and not is_super:
+            return Response([], status=status.HTTP_200_OK)
+
+        status_filter = str(request.query_params.get('status') or 'ALL').strip().upper()
+        staff_type_filter = str(request.query_params.get('staff_type') or 'ALL').strip().upper()
+        mode_filter = str(request.query_params.get('mode') or 'ALL').strip().upper()
+        search_q = str(request.query_params.get('search') or '').strip().lower()
+
+        appr_qs = ApprovalRequest.objects.filter(domain='STAFF_ONBOARDING').select_related(
+            'institution', 'submitted_by', 'reviewed_by'
+        ).prefetch_related('attachments')
+        if tenant_id:
+            appr_qs = appr_qs.filter(institution_id=tenant_id)
+
+        approvals = list(appr_qs.order_by('-created_at'))
+        linked_staff_ids = [
+            str(a.target_object_id)
+            for a in approvals
+            if a.target_model == 'StaffProfile' and a.target_object_id
+        ]
+
+        staff_qs = (
+            StaffProfile.objects.filter(is_deleted=False)
+            .select_related('user', 'department', 'teacher_detail', 'general_detail')
+            .order_by('-created_at')
+        )
+        if tenant_id:
+            staff_qs = staff_qs.filter(institution_id=tenant_id)
+        if linked_staff_ids:
+            staff_qs = staff_qs.exclude(id__in=linked_staff_ids)
+
+        staff_by_id = {}
+        if linked_staff_ids:
+            for linked_sp in StaffProfile.objects.filter(id__in=linked_staff_ids).select_related(
+                'user', 'department', 'teacher_detail', 'general_detail'
+            ):
+                staff_by_id[str(linked_sp.id)] = linked_sp
+
+        dept_name_by_id = {}
+        dept_qs = AcademicDepartment.objects.all()
+        if tenant_id:
+            dept_qs = dept_qs.filter(institution_id=tenant_id)
+        for dept in dept_qs.only('id', 'name'):
+            dept_name_by_id[str(dept.id)] = dept.name
+
+        def _abs_url(file_field):
+            if not file_field:
+                return ''
+            try:
+                url = file_field.url
+            except Exception:
+                return ''
+            if url and not str(url).startswith('http'):
+                return request.build_absolute_uri(url)
+            return url or ''
+
+        records = []
+        for req in approvals:
+            payload = req.payload or {}
+            meta = req.summary_meta or {}
+            linked_sp = staff_by_id.get(str(req.target_object_id)) if req.target_object_id else None
+            photo_att = next((att for att in req.attachments.all() if att.attachment_kind == 'PHOTO'), None)
+            photo_url = (
+                (linked_sp.user.avatar_url if linked_sp and linked_sp.user else '')
+                or (_abs_url(photo_att.file) if photo_att else '')
+                or str(meta.get('photo_url') or payload.get('photo_url') or '')
+            )
+            display_name = (
+                (linked_sp.user.name if linked_sp and linked_sp.user and linked_sp.user.name else '')
+                or req.applicant_name
+                or payload.get('name')
+                or payload.get('name_en')
+                or 'Unnamed Staff'
+            )
+            dept_id = str(payload.get('department') or meta.get('department_id') or '').strip()
+            dept_name = (
+                (linked_sp.department.name if linked_sp and linked_sp.department else '')
+                or dept_name_by_id.get(dept_id, '')
+            )
+            records.append({
+                'submission_id': f'appr_{req.id}',
+                'record_kind': 'APPROVAL_REQUEST',
+                'approval_request_id': str(req.id),
+                'staff_id': str(linked_sp.id) if linked_sp else None,
+                'tracking_code': req.tracking_code,
+                'employee_id': (linked_sp.employee_id if linked_sp else '') or str(payload.get('employee_id') or '').strip(),
+                'name': display_name,
+                'bangla_name': (
+                    (linked_sp.user.name_bn if linked_sp and linked_sp.user else '')
+                    or payload.get('bangla_name')
+                    or ''
+                ),
+                'phone_number': (
+                    (linked_sp.user.phone_number if linked_sp and linked_sp.user else '')
+                    or req.phone_number
+                    or payload.get('phone_number')
+                    or ''
+                ),
+                'email': (
+                    (linked_sp.user.email if linked_sp and linked_sp.user else '')
+                    or req.email
+                    or payload.get('email')
+                    or ''
+                ),
+                'staff_type': (linked_sp.staff_type if linked_sp else '') or payload.get('staff_type') or meta.get('staff_type') or 'TEACHING',
+                'designation': (linked_sp.designation if linked_sp else '') or payload.get('designation') or meta.get('designation') or '',
+                'department_name': dept_name,
+                'employment_status': (linked_sp.employment_status if linked_sp else '') or payload.get('employment_status') or 'PERMANENT',
+                'joining_date': (
+                    linked_sp.joining_date.isoformat()
+                    if linked_sp and linked_sp.joining_date
+                    else str(payload.get('joining_date') or meta.get('joining_date') or '')
+                ),
+                'photo_url': photo_url,
+                'form_mode': req.form_mode or 'FULL',
+                'source_mode': req.source_mode or 'ADMIN_WIZARD',
+                'status': req.status,
+                'current_stage': req.current_stage,
+                'total_stages': req.total_stages,
+                'rejection_reason': req.rejection_reason or '',
+                'submitted_at': req.created_at.isoformat() if req.created_at else '',
+            })
+
+        for sp in staff_qs:
+            display_name = (sp.user.name if sp.user and sp.user.name else '') or sp.employee_id or 'Unnamed Staff'
+            records.append({
+                'submission_id': f'staff_{sp.id}',
+                'record_kind': 'DIRECT_STAFF',
+                'approval_request_id': None,
+                'staff_id': str(sp.id),
+                'tracking_code': sp.employee_id or '',
+                'employee_id': sp.employee_id or '',
+                'name': display_name,
+                'bangla_name': (sp.user.name_bn if sp.user else '') or '',
+                'phone_number': (sp.user.phone_number if sp.user else '') or '',
+                'email': (sp.user.email if sp.user else '') or '',
+                'staff_type': sp.staff_type or 'TEACHING',
+                'designation': sp.designation or '',
+                'department_name': sp.department.name if sp.department else '',
+                'employment_status': sp.employment_status or 'PERMANENT',
+                'joining_date': sp.joining_date.isoformat() if sp.joining_date else '',
+                'photo_url': (sp.user.avatar_url if sp.user else '') or '',
+                'form_mode': 'FULL',
+                'source_mode': 'ADMIN_DIRECT',
+                'status': 'DIRECT',
+                'current_stage': 1,
+                'total_stages': 1,
+                'rejection_reason': '',
+                'submitted_at': sp.created_at.isoformat() if sp.created_at else '',
+            })
+
+        if status_filter and status_filter != 'ALL':
+            allowed_statuses = {s.strip() for s in status_filter.split(',') if s.strip()}
+            records = [r for r in records if str(r.get('status', '')).upper() in allowed_statuses]
+
+        if staff_type_filter and staff_type_filter != 'ALL':
+            records = [r for r in records if str(r.get('staff_type', '')).upper() == staff_type_filter]
+
+        if mode_filter and mode_filter != 'ALL':
+            records = [
+                r for r in records
+                if str(r.get('form_mode', '')).upper() == mode_filter
+                or str(r.get('source_mode', '')).upper() == mode_filter
+            ]
+
+        if search_q:
+            records = [
+                r for r in records
+                if any(
+                    search_q in str(r.get(k) or '').lower()
+                    for k in ('name', 'bangla_name', 'tracking_code', 'employee_id', 'phone_number', 'email', 'designation', 'department_name')
+                )
+            ]
+
+        records.sort(key=lambda r: r.get('submitted_at') or '', reverse=True)
+        return Response(records, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=['post'], url_path='upload-document')
     def upload_document(self, request, pk=None):
         staff = self.get_object()

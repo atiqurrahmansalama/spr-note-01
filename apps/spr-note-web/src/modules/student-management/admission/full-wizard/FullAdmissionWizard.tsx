@@ -119,7 +119,7 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
       <div className="theme-bg-surface rounded-3xl p-4 @[560px]:px-6 @[560px]:py-5 shadow-xs border-0 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           {registrationNumberDisplay ? (
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-xl theme-bg-app border-0 text-xs font-bold">
+            <span className="inline-flex items-center gap-2 text-xs font-bold">
               <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
                 {t('step2.registrationNumberLabel', 'Registration Number')}:
               </span>

@@ -126,35 +126,101 @@ export const verifyPublicStaffToken = async (token) => {
   return await response.json();
 };
 
+const parseApiValidationError = async (response, fallbackMsg) => {
+  const err = await response.json().catch(() => ({}));
+  const message = extractApiErrorMessage(err, fallbackMsg);
+  const apiError = new Error(message);
+
+  const fieldSource =
+    err?.details && typeof err.details === 'object'
+      ? err.details
+      : err;
+  const fieldErrors = {};
+  if (fieldSource && typeof fieldSource === 'object') {
+    const ignoredMetaKeys = new Set(['success', 'status_code', 'error_type', 'request_id']);
+    for (const [k, v] of Object.entries(fieldSource)) {
+      if (ignoredMetaKeys.has(k)) continue;
+      if (Array.isArray(v) && v.length > 0) {
+        fieldErrors[k] = String(v[0]).trim();
+      } else if (typeof v === 'string') {
+        fieldErrors[k] = v.trim();
+      }
+    }
+  }
+  apiError.fieldErrors = fieldErrors;
+  apiError.details = fieldSource;
+  return apiError;
+};
+
 export const submitStaffOnboarding = async (payload) => {
   const response = await fetchWithAuth('/api/v1/staff-onboarding/apply/', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    const message = extractApiErrorMessage(err, 'Failed to submit staff onboarding application');
-    const apiError = new Error(message);
+    throw await parseApiValidationError(response, 'Failed to submit staff onboarding application');
+  }
+  return await response.json();
+};
 
-    const fieldSource =
-      err?.details && typeof err.details === 'object'
-        ? err.details
-        : err;
-    const fieldErrors = {};
-    if (fieldSource && typeof fieldSource === 'object') {
-      const ignoredMetaKeys = new Set(['success', 'status_code', 'error_type', 'request_id']);
-      for (const [k, v] of Object.entries(fieldSource)) {
-        if (ignoredMetaKeys.has(k)) continue;
-        if (Array.isArray(v) && v.length > 0) {
-          fieldErrors[k] = String(v[0]).trim();
-        } else if (typeof v === 'string') {
-          fieldErrors[k] = v.trim();
-        }
-      }
+export const getNextStaffEmployeeId = async (staffType = 'TEACHING') => {
+  const params = new URLSearchParams();
+  if (staffType) params.set('staff_type', staffType);
+  const response = await fetchWithAuth(`/api/v1/staff/next-employee-id/?${params.toString()}`);
+  if (!response.ok) {
+    throw await parseApiValidationError(response, 'Failed to fetch next employee ID');
+  }
+  return await response.json();
+};
+
+export const getSubmittedStaffOnboardings = async ({
+  status = 'ALL',
+  staffType = 'ALL',
+  mode = 'ALL',
+  search = '',
+} = {}) => {
+  const params = new URLSearchParams();
+  if (status && status !== 'ALL') params.set('status', status);
+  if (staffType && staffType !== 'ALL') params.set('staff_type', staffType);
+  if (mode && mode !== 'ALL') params.set('mode', mode);
+  if (search && search.trim()) params.set('search', search.trim());
+  const qs = params.toString();
+  const response = await fetchWithAuth(
+    `/api/v1/staff/onboarding-submissions/${qs ? `?${qs}` : ''}`
+  );
+  if (!response.ok) {
+    throw await parseApiValidationError(response, 'Failed to load submitted onboarding forms');
+  }
+  return await response.json();
+};
+
+export const updateStaffOnboardingApplication = async (
+  approvalRequestId,
+  payload,
+  { resubmit = false } = {}
+) => {
+  const body = { ...payload };
+  if (resubmit) body.resubmit = true;
+  const response = await fetchWithAuth(
+    `/api/v1/approvals/${approvalRequestId}/update-application/`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(body),
     }
-    apiError.fieldErrors = fieldErrors;
-    apiError.details = fieldSource;
-    throw apiError;
+  );
+  if (!response.ok) {
+    throw await parseApiValidationError(response, 'Failed to update staff onboarding application');
+  }
+  return await response.json();
+};
+
+export const updateStaffProfileRecord = async (staffId, payload) => {
+  const response = await fetchWithAuth(`/api/v1/staff/${staffId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw await parseApiValidationError(response, 'Failed to update staff profile');
   }
   return await response.json();
 };

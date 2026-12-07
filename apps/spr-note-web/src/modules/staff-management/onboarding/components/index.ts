@@ -7,4 +7,5 @@ export * from './StaffOnboardingSuccess';
 export * from './StaffInviteDrawerForm';
 export * from './StaffQRCodeCardModal';
 export * from './StaffOnboardingLinksPanel';
+export * from './SubmittedStaffOnboardingsTab';
 

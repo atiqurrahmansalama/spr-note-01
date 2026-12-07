@@ -264,6 +264,7 @@ class BaseApprovalHandler(ABC):
         institution: AcademicInstitution,
         payload: Dict[str, Any],
         token_obj: Optional[Any] = None,
+        exclude_request_id: Optional[Any] = None,
     ) -> None:
         """Raise ValidationError if payload violates domain rules or creates duplicates."""
 
@@ -304,6 +305,7 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
         institution: AcademicInstitution,
         payload: Dict[str, Any],
         token_obj: Optional[StaffOnboardingToken] = None,
+        exclude_request_id: Optional[Any] = None,
     ) -> None:
         email = str(payload.get("email") or "").strip()
         phone = str(payload.get("phone_number") or "").strip()
@@ -341,25 +343,29 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
 
         # 2. Check duplicate against active pending onboarding requests in THIS institution
         if phone and "phone_number" not in validation_errors:
-            pending_phone_req = ApprovalRequest.objects.filter(
+            pending_phone_qs = ApprovalRequest.objects.filter(
                 institution=institution,
                 domain="STAFF_ONBOARDING",
                 status__in=["PENDING", "IN_REVIEW"],
                 phone_number=phone,
-            ).first()
-            if pending_phone_req:
+            )
+            if exclude_request_id:
+                pending_phone_qs = pending_phone_qs.exclude(pk=exclude_request_id)
+            if pending_phone_qs.exists():
                 validation_errors["phone_number"] = (
                     "An onboarding application with this mobile number is already pending administrative review."
                 )
 
         if email and "email" not in validation_errors:
-            pending_email_req = ApprovalRequest.objects.filter(
+            pending_email_qs = ApprovalRequest.objects.filter(
                 institution=institution,
                 domain="STAFF_ONBOARDING",
                 status__in=["PENDING", "IN_REVIEW"],
                 email__iexact=email,
-            ).first()
-            if pending_email_req:
+            )
+            if exclude_request_id:
+                pending_email_qs = pending_email_qs.exclude(pk=exclude_request_id)
+            if pending_email_qs.exists():
                 validation_errors["email"] = (
                     "An onboarding application with this email address is already pending administrative review."
                 )
@@ -518,7 +524,9 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
                 user.email = submitted_email
                 user_update_fields.append("email")
 
-        if submitted_photo.startswith(("http://", "https://")) and not (user.avatar_url or "").strip():
+        if submitted_photo and (
+            submitted_photo.startswith(("http://", "https://", "data:image/"))
+        ) and not (user.avatar_url or "").strip():
             user.avatar_url = submitted_photo
             user_update_fields.append("avatar_url")
 
@@ -648,6 +656,7 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
         institution: AcademicInstitution,
         payload: Dict[str, Any],
         token_obj: Optional[Any] = None,
+        exclude_request_id: Optional[Any] = None,
     ) -> None:
         from core.i18n_utils import extract_primary_i18n_text
 
@@ -1068,12 +1077,12 @@ class ApprovalService:
 
         if req.target_object_id and str(req.target_object_id).strip():
             raise ValidationError({
-                "detail": "This application has already been enrolled into a student record. Please edit the student profile directly."
+                "detail": "This application has already been processed into an active profile. Please edit the profile directly."
             })
 
         handler = cls.get_handler(req.domain)
         clean_payload = cls._sanitize_json(payload)
-        handler.validate_submission(req.institution, clean_payload)
+        handler.validate_submission(req.institution, clean_payload, exclude_request_id=req.id)
 
         prev_status = req.status
         existing_meta = dict(req.summary_meta or {})
@@ -1123,6 +1132,10 @@ class ApprovalService:
             "class_name": clean_payload.get("class_name") or clean_payload.get("education_status") or "",
             "education_status": clean_payload.get("education_status") or clean_payload.get("class_name") or "",
             "session_year": clean_payload.get("session_year") or (clean_payload.get("academic_data") or {}).get("session_year") or "",
+            "designation": clean_payload.get("designation") or "",
+            "staff_type": clean_payload.get("staff_type") or "",
+            "joining_date": clean_payload.get("joining_date") or "",
+            "employee_id": clean_payload.get("employee_id") or "",
         }
 
     @classmethod

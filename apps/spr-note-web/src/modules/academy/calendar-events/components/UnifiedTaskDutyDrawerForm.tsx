@@ -320,10 +320,16 @@ export function UnifiedTaskDutyDrawerForm({
         if (res.ok && mounted) {
           const data = await res.json();
           const items = Array.isArray(data) ? data : data.results || [];
-          const opts: StaffOption[] = items.map((s: any) => ({
-            value: String(s.user || s.id),
-            label: `${s.user_name || s.name_en || s.employee_id} — ${s.designation || 'Staff'}`,
-          }));
+          const opts: StaffOption[] = items
+            .map((s: any) => {
+              const userId =
+                typeof s.user === 'object' && s.user !== null ? s.user.id : s.user;
+              return {
+                value: userId ? String(userId) : '',
+                label: `${s.user_name || s.name_en || s.employee_id} — ${s.designation || 'Staff'}`,
+              };
+            })
+            .filter((opt: StaffOption) => Boolean(opt.value));
           setStaffOptions(opts);
         }
       } catch {

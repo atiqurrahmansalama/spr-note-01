@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import CustomInput from '@/components/ui/CustomInput';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { getDepartments } from '@/api/academy';
@@ -21,11 +22,13 @@ interface StaffOnboardingStepRoleProps {
 
 export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = ({
   formData,
+  ranksList = [],
   errors,
   onChange,
   showIntroBanner = true,
   mode = 'full',
   tokenMeta,
+  allowedDesignations,
   allowedStaffTypes,
   allowedDepartments,
 }) => {
@@ -46,7 +49,9 @@ export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = (
 
   useEffect(() => {
     if (filteredCategoryOptions.length > 0) {
-      const isCurrentValid = filteredCategoryOptions.some((opt) => opt.value === formData.staff_type);
+      const isCurrentValid = filteredCategoryOptions.some(
+        (opt) => opt.value === formData.staff_type
+      );
       if (!isCurrentValid) {
         onChange('staff_type', filteredCategoryOptions[0].value);
       }
@@ -96,14 +101,62 @@ export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = (
   }, [departmentsList, permittedDepts]);
 
   useEffect(() => {
-    if (departmentOptions.length === 1 && (!formData.department || formData.department !== departmentOptions[0].value)) {
+    if (
+      departmentOptions.length === 1 &&
+      (!formData.department || formData.department !== departmentOptions[0].value)
+    ) {
       onChange('department', departmentOptions[0].value);
     }
   }, [departmentOptions, formData.department, onChange]);
 
+  const permittedDesigs = tokenMeta?.allowed_designations || allowedDesignations;
+  const designationOptions = useMemo(() => {
+    const items: Array<{ value: string; label: string; rankOrder?: number }> = [];
+    const seen = new Set<string>();
+
+    if (Array.isArray(permittedDesigs) && permittedDesigs.length > 0) {
+      permittedDesigs.forEach((d: string) => {
+        const clean = String(d || '').trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          const matchedRank = ranksList.find(
+            (r) => String(r.name || '').trim().toLowerCase() === clean.toLowerCase()
+          );
+          items.push({ value: clean, label: clean, rankOrder: matchedRank?.order });
+        }
+      });
+    } else {
+      ranksList
+        .filter((r) => r.is_active !== false)
+        .filter(
+          (r) =>
+            !r.type ||
+            String(r.type).toUpperCase() === String(formData.staff_type || '').toUpperCase()
+        )
+        .forEach((r) => {
+          const clean = String(r.name || '').trim();
+          if (clean && !seen.has(clean.toLowerCase())) {
+            seen.add(clean.toLowerCase());
+            items.push({ value: clean, label: clean, rankOrder: r.order });
+          }
+        });
+    }
+
+    if (formData.designation && !seen.has(formData.designation.trim().toLowerCase())) {
+      items.unshift({
+        value: formData.designation,
+        label: formData.designation,
+        rankOrder: formData.rank_order,
+      });
+    }
+
+    return items;
+  }, [formData.designation, formData.rank_order, formData.staff_type, permittedDesigs, ranksList]);
+
   const employmentStatusOptions = useMemo(
     () => [
       { value: 'PERMANENT', label: t('empPermanent', 'Permanent Full-Time') },
+      { value: 'FULL_TIME', label: t('empFullTime', 'Full-Time') },
       { value: 'PROBATION', label: t('empProbation', 'Probationary') },
       { value: 'CONTRACT', label: t('empContract', 'Contractual') },
       { value: 'PART_TIME', label: t('empPartTime', 'Part-Time') },
@@ -119,6 +172,39 @@ export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = (
       value={formData.staff_type}
       onChange={(val) => onChange('staff_type', val)}
     />
+  );
+
+  const designationField = (
+    <div data-field-id="designation">
+      {designationOptions.length > 0 ? (
+        <CustomSelect
+          label={t('designation', 'Designation')}
+          options={designationOptions}
+          value={formData.designation}
+          onChange={(val) => {
+            onChange('designation', val);
+            const matched = designationOptions.find((o) => o.value === val);
+            if (matched?.rankOrder !== undefined) {
+              onChange('rank_order', matched.rankOrder);
+            }
+          }}
+          placeholder={t('selectDesignation', 'Select Designation')}
+          searchable={designationOptions.length > 6}
+          error={errors.designation}
+        />
+      ) : (
+        <CustomInput
+          id="staff-field-designation"
+          label={t('designation', 'Designation')}
+          name="designation"
+          required={true}
+          placeholder={t('designationPlaceholder', 'e.g. Senior Ustadh / Accountant')}
+          value={formData.designation || ''}
+          onChange={(val) => onChange('designation', val)}
+          error={errors.designation}
+        />
+      )}
+    </div>
   );
 
   const departmentField = (
@@ -153,41 +239,56 @@ export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = (
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-start animate-fade-in border-0">
           {staffTypeField}
           {departmentField}
-          <div className="@[480px]:col-span-2">{joiningDateField}</div>
+          {designationField}
+          {joiningDateField}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="@container space-y-6 animate-fade-in border-0">
-      {showIntroBanner && (
-        <div className="p-4 rounded-2xl theme-bg-app border-0 text-start">
-          <h4 className="text-xs font-bold theme-text-primary">
-            {t('roleSectionTitle', 'Department & Employment Details')}
-          </h4>
-          <p className="text-[11px] theme-text-secondary mt-0.5">
-            {t(
-              'roleSectionSubtitle',
-              'Select your staff category, target department, and employment status.'
-            )}
-          </p>
+    <div className="@container space-y-5 animate-fade-in border-0">
+      <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-5">
+        {showIntroBanner && (
+          <div className="text-start">
+            <h4 className="text-sm font-bold theme-text-primary">
+              {t('roleSectionTitle', 'Department, Role & Employment Details')}
+            </h4>
+            <p className="text-xs theme-text-secondary mt-0.5">
+              {t(
+                'roleSectionSubtitle',
+                'Select staff category, official designation, target department, and employment status.'
+              )}
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 border-0">
+          {staffTypeField}
+          {designationField}
         </div>
-      )}
 
-      <div className="grid grid-cols-1 @[540px]:grid-cols-2 gap-4 border-0">
-        {staffTypeField}
-        {departmentField}
-      </div>
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 border-0">
+          {departmentField}
+          <CustomSelect
+            label={t('employmentStatus', 'Employment Status')}
+            options={employmentStatusOptions}
+            value={formData.employment_status}
+            onChange={(val) => onChange('employment_status', val)}
+          />
+        </div>
 
-      <div className="grid grid-cols-1 @[540px]:grid-cols-2 gap-4 border-0">
-        <CustomSelect
-          label={t('employmentStatus', 'Employment Status')}
-          options={employmentStatusOptions}
-          value={formData.employment_status}
-          onChange={(val) => onChange('employment_status', val)}
-        />
-        {joiningDateField}
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 border-0">
+          {joiningDateField}
+          <CustomInput
+            label={t('hierarchyRankOrder', 'Hierarchy Rank Order')}
+            name="rank_order"
+            type="number"
+            placeholder="99"
+            value={String(formData.rank_order ?? 99)}
+            onChange={(val) => onChange('rank_order', Number(val) || 99)}
+          />
+        </div>
       </div>
     </div>
   );

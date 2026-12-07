@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Stepper from '@/components/ui/Stepper';
-import { AlertCircleIcon } from '@/components/ui/Icons';
+import CustomButton from '@/components/ui/CustomButton';
+import AutoSaveBadge from '@/components/ui/AutoSaveBadge';
+import { CheckCircleIcon } from '@/components/ui/Icons';
+import { useStaffTranslation } from '../locales';
+import { useStaffOnboardingForm } from './hooks/useStaffOnboardingForm';
 import {
   StaffOnboardingStepProfile,
   StaffOnboardingStepRole,
@@ -8,28 +12,26 @@ import {
   StaffOnboardingStepPayroll,
   StaffOnboardingStepReview,
 } from './components';
-import { useStaffOnboardingForm } from './hooks/useStaffOnboardingForm';
-import { useStaffTranslation } from '../locales';
 import type { StaffOnboardingPayload } from '../types';
 
 interface StaffOnboardingWizardProps {
-  initialData?: any;
+  initialData?: Partial<StaffOnboardingPayload> | Record<string, any>;
   tokenMeta?: any;
   isPublic?: boolean;
-  onFormDataChange?: (data: StaffOnboardingPayload) => void;
   onCompleted?: (result: any) => void;
   onCancel?: () => void;
+  onFormDataChange?: (data: StaffOnboardingPayload) => void;
 }
 
-export const StaffOnboardingWizard: React.FC<StaffOnboardingWizardProps> = ({
-  initialData,
-  tokenMeta,
-  isPublic,
-  onFormDataChange,
+export function StaffOnboardingWizard({
+  initialData = {},
+  tokenMeta = null,
+  isPublic = false,
   onCompleted,
   onCancel,
-}) => {
-  const { t } = useStaffTranslation();
+  onFormDataChange,
+}: StaffOnboardingWizardProps) {
+  const { t, isRTL } = useStaffTranslation();
 
   const {
     wizardSteps,
@@ -39,61 +41,122 @@ export const StaffOnboardingWizard: React.FC<StaffOnboardingWizardProps> = ({
     formData,
     errors,
     isSubmitting,
+    isEditing,
+    employeeIdDisplay,
     sameAsPresent,
     setSameAsPresent,
     photoInputRef,
+    photoFileName,
     handleChange,
     handlePhotoChange,
+    handlePhotoCropped,
     handleRemovePhoto,
     handleNextStep,
     handlePrevStep,
     handleSubmit,
     showPayroll,
+    validationIssues,
+    submitAttempted,
+    focusFieldKey,
+    setFocusFieldKey,
+    focusIssueField,
+    autoSaveStatus,
+    lastSavedAt,
   } = useStaffOnboardingForm({
     initialData,
     tokenMeta,
     isPublic,
-    onFormDataChange,
     onCompleted,
+    onFormDataChange,
   });
 
+  // Scroll & focus the exact offending input whenever user clicks Fix from Review step
+  useEffect(() => {
+    if (!focusFieldKey) return;
+    const timer = window.setTimeout(() => {
+      const enInput = document.getElementById(`staff-field-${focusFieldKey}-en`);
+      const directEl = document.getElementById(`staff-field-${focusFieldKey}`);
+      const containerEl = document.querySelector(
+        `[data-field-id="${focusFieldKey}"]`
+      ) as HTMLElement | null;
+
+      const focusTarget =
+        (enInput as HTMLElement | null) ||
+        (directEl as HTMLElement | null) ||
+        (containerEl?.querySelector(
+          'input:not([type="hidden"]), textarea, select, button'
+        ) as HTMLElement | null) ||
+        containerEl;
+
+      if (focusTarget) {
+        (containerEl || focusTarget).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof (focusTarget as any).focus === 'function') {
+          (focusTarget as any).focus({ preventScroll: true });
+        }
+      }
+      setFocusFieldKey(null);
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [currentStep, focusFieldKey, setFocusFieldKey]);
+
+  const idLabel = formData.edit_application_id
+    ? t('applicationRef', 'Application Ref')
+    : t('employeeIdLabel', 'Employee ID');
+
+  const submitLabel = isEditing
+    ? t('updateOnboardingSubmit', 'Save & Update Profile')
+    : t('submitOnboarding', 'Complete Onboarding');
+
   return (
-    <div className="w-full select-none text-start space-y-6">
-      {/* 1. Stepper Progress Bar */}
-      <div className="pb-2">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full select-none space-y-5">
+      {/* Top Progress Header Card */}
+      <div className="theme-bg-surface rounded-3xl p-4 @[560px]:px-6 @[560px]:py-5 shadow-xs border-0 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          {employeeIdDisplay && !isPublic ? (
+            <span className="inline-flex items-center gap-2 text-xs font-bold">
+              <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+                {idLabel}:
+              </span>
+              <span className="font-mono theme-accent">{employeeIdDisplay}</span>
+            </span>
+          ) : (
+            <div />
+          )}
+
+          {!isPublic && (
+            <div className="ms-auto">
+              <AutoSaveBadge
+                status={autoSaveStatus}
+                lastSavedAt={lastSavedAt}
+                size="sm"
+                variant="badge"
+              />
+            </div>
+          )}
+        </div>
+
         <Stepper
           steps={wizardSteps}
           currentStep={currentStep}
-          onStepClick={(stepNum) => {
-            if (stepNum < currentStep) {
-              setCurrentStep(stepNum);
-            }
-          }}
+          onStepClick={(step: number) => setCurrentStep(step)}
           clickable={true}
+          allowFutureClick={true}
+          showStepNumbers={true}
           size="md"
         />
       </div>
 
-      {/* 2. Step Container Surface (Borderless & Soft-Toned) */}
-      <div className="p-6 sm:p-8 rounded-3xl theme-bg-surface shadow-xs border-0 space-y-6">
-        {(errors.error || errors.non_field_errors) && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-2xl theme-bg-danger-soft text-[var(--danger-text)] border-0 text-xs flex items-center gap-2.5 animate-fade-in"
-          >
-            <AlertCircleIcon className="w-4 h-4 shrink-0" />
-            <span className="font-semibold text-start leading-relaxed">
-              {errors.error || errors.non_field_errors}
-            </span>
-          </div>
-        )}
+      {/* Active Step Body */}
+      <div className="w-full">
         {currentStep === 1 && (
           <StaffOnboardingStepProfile
             formData={formData}
             errors={errors}
             photoInputRef={photoInputRef}
+            photoFileName={photoFileName}
             onChange={handleChange}
             onPhotoChange={handlePhotoChange}
+            onPhotoCropped={handlePhotoCropped}
             onRemovePhoto={handleRemovePhoto}
           />
         )}
@@ -105,15 +168,11 @@ export const StaffOnboardingWizard: React.FC<StaffOnboardingWizardProps> = ({
             errors={errors}
             onChange={handleChange}
             tokenMeta={tokenMeta}
-            allowedDesignations={tokenMeta?.allowed_designations}
           />
         )}
 
         {currentStep === 3 && (
-          <StaffOnboardingStepDocs
-            formData={formData}
-            onChange={handleChange}
-          />
+          <StaffOnboardingStepDocs formData={formData} onChange={handleChange} />
         )}
 
         {currentStep === 4 && (
@@ -131,63 +190,59 @@ export const StaffOnboardingWizard: React.FC<StaffOnboardingWizardProps> = ({
           <StaffOnboardingStepReview
             formData={formData}
             showPayroll={showPayroll}
+            employeeIdDisplay={employeeIdDisplay}
+            validationIssues={validationIssues}
+            submitAttempted={submitAttempted}
+            onJumpToStep={(step) => setCurrentStep(step)}
+            onFixIssue={focusIssueField}
           />
         )}
+      </div>
 
-        {/* 3. Stepper Navigation Action Buttons */}
-        <div className="flex items-center justify-between gap-3 pt-6 mt-6 border-0">
-          <div>
-            {currentStep > 1 ? (
-              <button
-                type="button"
-                onClick={handlePrevStep}
-                disabled={isSubmitting}
-                className="px-5 py-2.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 text-xs font-bold theme-text-secondary hover:theme-text-primary transition cursor-pointer border-0 shadow-xs active:scale-98"
-              >
-                {t('prevStep', 'Previous Step')}
-              </button>
-            ) : onCancel ? (
-              <button
-                type="button"
-                onClick={onCancel}
-                disabled={isSubmitting}
-                className="px-4 py-2.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 text-xs font-semibold theme-text-secondary hover:theme-text-primary transition cursor-pointer border-0"
-              >
-                {t('cancel', 'Cancel')}
-              </button>
-            ) : null}
-          </div>
+      {/* Bottom Wizard Footer Actions (Clean unboxed layout without background card) */}
+      <div className="pt-1 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          {currentStep > 1 ? (
+            <CustomButton
+              type="button"
+              variant="secondary"
+              onClick={handlePrevStep}
+              disabled={isSubmitting}
+            >
+              {t('previous', 'Previous')}
+            </CustomButton>
+          ) : onCancel ? (
+            <CustomButton
+              type="button"
+              variant="secondary"
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              {t('cancel', 'Cancel')}
+            </CustomButton>
+          ) : null}
+        </div>
 
-          <div className="flex items-center gap-2">
-            {currentStep < wizardSteps.length ? (
-              <button
-                type="button"
-                onClick={handleNextStep}
-                className="px-6 py-2.5 rounded-2xl theme-bg-accent theme-accent-text hover:opacity-95 text-xs font-bold transition cursor-pointer shadow-xs active:scale-98 border-0"
-              >
-                {t('nextStep', 'Next Step')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="px-7 py-2.5 rounded-2xl theme-bg-accent theme-accent-text hover:opacity-95 text-xs font-bold transition cursor-pointer shadow-xs active:scale-98 border-0 disabled:opacity-50"
-              >
-                {isSubmitting
-                  ? (tokenMeta?.auto_approve === false
-                      ? t('submittingApplication', 'Submitting Application...')
-                      : t('submitting', 'Submitting Registration...'))
-                  : (tokenMeta?.auto_approve === false
-                      ? t('submitApplication', 'Submit Application')
-                      : t('submitOnboarding', 'Complete Onboarding'))}
-              </button>
-            )}
-          </div>
+        <div className="flex items-center gap-2.5 ms-auto">
+          {currentStep < wizardSteps.length ? (
+            <CustomButton type="button" variant="primary" onClick={handleNextStep}>
+              {t('nextContinue', 'Next & Continue')}
+            </CustomButton>
+          ) : (
+            <CustomButton
+              type="button"
+              variant="primary"
+              icon={CheckCircleIcon}
+              loading={isSubmitting}
+              onClick={handleSubmit}
+            >
+              {submitLabel}
+            </CustomButton>
+          )}
         </div>
       </div>
     </div>
   );
-};
+}
 
 export default StaffOnboardingWizard;

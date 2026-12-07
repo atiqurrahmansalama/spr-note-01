@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useFormAutoSave } from '@/hooks';
+import type { MediaCropSaveResult } from '@/components/ui/MediaViewerModal';
 import { useStaffRanks } from '../../hooks';
 import { validateBDPhone, validateEmail, validateNID } from '@/utils/inputValidators';
 import { compressImageFile } from '@/utils/imageCompressor';
-import { submitStaffOnboarding } from '@/api/staffOnboarding';
+import {
+  getNextStaffEmployeeId,
+  submitStaffOnboarding,
+  updateStaffOnboardingApplication,
+  updateStaffProfileRecord,
+} from '@/api/staffOnboarding';
 import {
   getLocalizedValue,
   hasAnyLanguageContent,
@@ -12,7 +19,7 @@ import {
 } from '@/i18n/localizedEntity';
 import { useStaffTranslation } from '../../locales';
 import { buildInitialStaffPayload, normalizeStaffDate } from '../utils/candidateIdentity';
-import type { StaffOnboardingPayload } from '../../types';
+import type { StaffOnboardingPayload, StaffValidationIssue } from '../../types';
 
 export { buildInitialStaffPayload };
 
@@ -35,6 +42,10 @@ export function useStaffOnboardingForm({
   const { activeTenantId } = useTenant();
   const { t } = useStaffTranslation();
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const editStaffId = String(initialData?.edit_staff_id || '').trim();
+  const editApplicationId = String(initialData?.edit_application_id || '').trim();
+  const isEditing = Boolean(editStaffId || editApplicationId);
 
   const showPayroll = !isPublic || Boolean(tokenMeta?.include_payroll);
 
@@ -59,10 +70,59 @@ export function useStaffOnboardingForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sameAsPresent, setSameAsPresent] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [focusFieldKey, setFocusFieldKey] = useState<string | null>(null);
+  const [photoFileName, setPhotoFileName] = useState('staff-photo.jpg');
+  const [nextEmployeeId, setNextEmployeeId] = useState('');
 
   const [formData, setFormData] = useState<StaffOnboardingPayload>(() =>
     buildInitialStaffPayload(initialData, tokenMeta)
   );
+
+  // Local draft auto-save scoped by tenant (disabled for public links & edit mode)
+  const storageKey = useMemo(
+    () =>
+      `spr_staff_onboarding_wizard_draft_${activeTenantId || 'global'}_${
+        tokenMeta?.token ? 'tok' : 'admin'
+      }`,
+    [activeTenantId, tokenMeta?.token]
+  );
+
+  const hasSeededInitial = Boolean(
+    initialData?.name || initialData?.phone_number || initialData?.email || isEditing
+  );
+
+  const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
+    formData,
+    setFormData,
+    storageKey,
+    enabled: !isPublic && !isEditing,
+    autoRestore: !hasSeededInitial,
+  });
+
+  // Fetch auto-generated next Employee ID preview when creating in institutional mode
+  useEffect(() => {
+    if (isPublic || isEditing || formData.employee_id) return;
+    let cancelled = false;
+    getNextStaffEmployeeId(formData.staff_type || 'TEACHING')
+      .then((res) => {
+        if (!cancelled && res?.employee_id) {
+          setNextEmployeeId(String(res.employee_id));
+        }
+      })
+      .catch(() => {
+        // Non-blocking preview fetch
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPublic, isEditing, formData.staff_type, formData.employee_id]);
+
+  const employeeIdDisplay = useMemo(() => {
+    if (formData.employee_id) return String(formData.employee_id);
+    if (formData.tracking_code) return String(formData.tracking_code);
+    return nextEmployeeId;
+  }, [formData.employee_id, formData.tracking_code, nextEmployeeId]);
 
   // Notify parent container (e.g. shared draft across Quick & Full Wizard tabs) cleanly after commit
   useEffect(() => {
@@ -112,18 +172,18 @@ export function useStaffOnboardingForm({
     initialData?.photo_url,
   ]);
 
-  // Field-level Validation
+  // Field-level Validation (strictly enforces English name)
   const validateField = useCallback(
     (field: string, value: any): string => {
       let err = '';
       if (field === 'name') {
         const resolved =
           typeof value === 'object' && value !== null
-            ? getLocalizedValue(value, 'en')
-            : String(value || '');
-        if (!resolved || !resolved.trim()) {
-          err = t('validationNameRequired', 'Candidate full name is required');
-        } else if (resolved.trim().length < 2) {
+            ? String(value.en || '').trim()
+            : String(value || '').trim();
+        if (!resolved) {
+          err = t('validationNameEnglishRequired', 'English full name is required');
+        } else if (resolved.length < 2) {
           err = t('validationNameMin', 'Name must be at least 2 characters');
         }
       } else if (field === 'phone_number') {
@@ -160,12 +220,126 @@ export function useStaffOnboardingForm({
     [t]
   );
 
+  // Full-form validation issues list for Final Review summary & Fix jumping
+  const validationIssues = useMemo<StaffValidationIssue[]>(() => {
+    const issues: StaffValidationIssue[] = [];
+
+    const englishName = String(
+      formData.name_i18n?.en || formData.name_en || formData.name || ''
+    ).trim();
+    if (!englishName) {
+      issues.push({
+        fieldKey: 'name',
+        step: 1,
+        label: t('fullName', 'Full Name'),
+        message: t('validationNameEnglishRequired', 'English full name is required'),
+      });
+    } else if (englishName.length < 2) {
+      issues.push({
+        fieldKey: 'name',
+        step: 1,
+        label: t('fullName', 'Full Name'),
+        message: t('validationNameMin', 'Name must be at least 2 characters'),
+      });
+    }
+
+    const phoneErr = validateField('phone_number', formData.phone_number);
+    if (phoneErr) {
+      issues.push({
+        fieldKey: 'phone_number',
+        step: 1,
+        label: t('mobileNumber', 'Primary Mobile Number'),
+        message: phoneErr,
+      });
+    }
+
+    const emailErr = validateField('email', formData.email);
+    if (emailErr) {
+      issues.push({
+        fieldKey: 'email',
+        step: 1,
+        label: t('emailAddress', 'Email Address'),
+        message: emailErr,
+      });
+    }
+
+    const nidErr = validateField('nid_no', formData.nid_no);
+    if (nidErr) {
+      issues.push({
+        fieldKey: 'nid_no',
+        step: 1,
+        label: t('nidNumber', 'NID / Passport No.'),
+        message: nidErr,
+      });
+    }
+
+    const emergencyErr = validateField('emergency_contact', formData.emergency_contact);
+    if (emergencyErr) {
+      issues.push({
+        fieldKey: 'emergency_contact',
+        step: 1,
+        label: t('emergencyContact', 'Emergency Contact'),
+        message: emergencyErr,
+      });
+    }
+
+    if (!isPublic) {
+      const desigErr = validateField('designation', formData.designation);
+      if (desigErr) {
+        issues.push({
+          fieldKey: 'designation',
+          step: 2,
+          label: t('designation', 'Designation'),
+          message: desigErr,
+        });
+      }
+    }
+
+    if (showPayroll) {
+      const mbErr = validateField('mobile_banking_no', formData.mobile_banking_no);
+      if (mbErr) {
+        issues.push({
+          fieldKey: 'mobile_banking_no',
+          step: 4,
+          label: t('mobileBanking', 'bKash / Nagad Number'),
+          message: mbErr,
+        });
+      }
+    }
+
+    return issues;
+  }, [
+    formData.name,
+    formData.name_en,
+    formData.name_i18n,
+    formData.phone_number,
+    formData.email,
+    formData.nid_no,
+    formData.emergency_contact,
+    formData.designation,
+    formData.mobile_banking_no,
+    isPublic,
+    showPayroll,
+    t,
+    validateField,
+  ]);
+
+  const focusIssueField = useCallback((issue: StaffValidationIssue) => {
+    setCurrentStep(issue.step);
+    setFocusFieldKey(issue.fieldKey);
+  }, []);
+
   const handleChange = (field: keyof StaffOnboardingPayload, valOrEvent: any) => {
     const value =
       typeof valOrEvent === 'object' &&
       valOrEvent !== null &&
       'target' in valOrEvent &&
-      !(typeof valOrEvent.en === 'string' || typeof valOrEvent.bn === 'string' || typeof valOrEvent.ar === 'string' || typeof valOrEvent.ur === 'string')
+      !(
+        typeof valOrEvent.en === 'string' ||
+        typeof valOrEvent.bn === 'string' ||
+        typeof valOrEvent.ar === 'string' ||
+        typeof valOrEvent.ur === 'string'
+      )
         ? valOrEvent.target.value
         : valOrEvent;
 
@@ -185,12 +359,15 @@ export function useStaffOnboardingForm({
         name_i18n: localizedMap,
       }));
 
-      const fieldErr = validateField('name', hasAnyLanguageContent(localizedMap) ? localizedMap : primaryName);
+      const fieldErr = validateField(
+        'name',
+        hasAnyLanguageContent(localizedMap) ? localizedMap : primaryName
+      );
       setErrors((prev) => ({ ...prev, name: fieldErr }));
       return;
     }
 
-    if (field === 'phone_number' || field === 'email') {
+    if ((field === 'phone_number' || field === 'email') && !isEditing) {
       setFormData((prev) => ({
         ...prev,
         user_id: '',
@@ -210,10 +387,11 @@ export function useStaffOnboardingForm({
     setErrors((prev) => ({ ...prev, [field]: fieldErr }));
   };
 
-  // Photo Upload Handler
+  // Photo Upload & Crop Handlers
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPhotoFileName(file.name || 'staff-photo.jpg');
 
     try {
       const compressed = await compressImageFile(file, {
@@ -237,12 +415,24 @@ export function useStaffOnboardingForm({
     }
   };
 
+  const handlePhotoCropped = useCallback(
+    (result: MediaCropSaveResult) => {
+      if (!result?.url) return;
+      setFormData((prev) => ({ ...prev, photo_url: result.url }));
+      if (result.name) {
+        setPhotoFileName(result.name);
+      }
+      showToast(t('photoUpdatedToast', 'Photo updated'), 'success');
+    },
+    [showToast, t]
+  );
+
   const handleRemovePhoto = () => {
     setFormData((prev) => ({ ...prev, photo_url: '' }));
     if (photoInputRef.current) photoInputRef.current.value = '';
   };
 
-  // Shared multi-step validation helper reused by both Full Wizard and Quick Onboarding
+  // Quick validation helper used by Quick Onboarding
   const validateSteps = useCallback(
     (stepsToCheck: number[]): boolean => {
       const newErrors: Record<string, string> = {};
@@ -250,7 +440,9 @@ export function useStaffOnboardingForm({
       if (stepsToCheck.includes(1)) {
         const nameErr = validateField(
           'name',
-          formData.name_i18n && hasAnyLanguageContent(formData.name_i18n) ? formData.name_i18n : formData.name
+          formData.name_i18n && hasAnyLanguageContent(formData.name_i18n)
+            ? formData.name_i18n
+            : formData.name
         );
         if (nameErr) newErrors.name = nameErr;
 
@@ -278,128 +470,255 @@ export function useStaffOnboardingForm({
       }
       return true;
     },
-    [formData, showToast, t, validateField]
+    [formData, isPublic, showToast, t, validateField]
   );
 
-  const handleNextStep = () => {
-    if (validateSteps([currentStep])) {
-      setCurrentStep((prev) => Math.min(prev + 1, wizardSteps.length));
-    }
-  };
+  // Free step navigation in Full Wizard (all validation enforced cleanly at Final Submit)
+  const handleNextStep = useCallback(() => {
+    setCurrentStep((prev) => Math.min(prev + 1, wizardSteps.length));
+  }, [wizardSteps.length]);
 
-  const handlePrevStep = () => {
+  const handlePrevStep = useCallback(() => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
-  };
+  }, []);
 
-  // Unified submission engine used by both Full Wizard & Quick Staff Onboarding
-  const submitSteps = useCallback(
-    async (stepsToValidate: number[]) => {
-      if (!validateSteps(stepsToValidate)) return;
+  const buildSubmissionPayload = useCallback(() => {
+    const localizedMap = normalizeLocalizedValue(formData.name_i18n || formData.name);
+    const primaryName = (
+      getLocalizedValue(localizedMap, 'en') ||
+      formData.name ||
+      ''
+    ).trim();
+    const bnName = String(localizedMap.bn || formData.bangla_name || '').trim();
 
-      setIsSubmitting(true);
-      try {
-        const localizedMap = normalizeLocalizedValue(formData.name_i18n || formData.name);
-        const primaryName = (
-          getLocalizedValue(localizedMap, 'en') ||
-          formData.name ||
-          ''
-        ).trim();
-        const bnName = String(localizedMap.bn || formData.bangla_name || '').trim();
+    const tokenAllowedDesignation =
+      Array.isArray(tokenMeta?.allowed_designations) && tokenMeta.allowed_designations.length > 0
+        ? tokenMeta.allowed_designations[0]
+        : null;
 
-        const tokenAllowedDesignation =
-          Array.isArray(tokenMeta?.allowed_designations) && tokenMeta.allowed_designations.length > 0
-            ? tokenMeta.allowed_designations[0]
-            : null;
+    const resolvedDesignation =
+      tokenAllowedDesignation ||
+      tokenMeta?.designation ||
+      formData.designation ||
+      'Faculty Member';
 
-        const resolvedDesignation =
-          tokenAllowedDesignation ||
-          tokenMeta?.designation ||
-          formData.designation ||
-          'Faculty Member';
+    return {
+      ...formData,
+      designation: resolvedDesignation,
+      name: primaryName,
+      name_en: primaryName,
+      bangla_name: bnName,
+      name_i18n: {
+        ...localizedMap,
+        ...(primaryName && !localizedMap.en ? { en: primaryName } : {}),
+        ...(bnName ? { bn: bnName } : {}),
+      },
+      email: String(formData.email || '').trim(),
+      user_id: formData.user_id || null,
+      department: formData.department ? String(formData.department) : null,
+      dob: normalizeStaffDate(formData.dob),
+      joining_date:
+        normalizeStaffDate(formData.joining_date) || new Date().toISOString().split('T')[0],
+      permanent_address: sameAsPresent ? formData.address : formData.permanent_address,
+      permanent_division: sameAsPresent ? formData.division : formData.permanent_division,
+      permanent_district: sameAsPresent ? formData.district : formData.permanent_district,
+      permanent_upazila_thana: sameAsPresent
+        ? formData.upazila_thana
+        : formData.permanent_upazila_thana,
+    };
+  }, [formData, sameAsPresent, tokenMeta]);
 
-        const payload = {
-          ...formData,
-          designation: resolvedDesignation,
-          name: primaryName,
-          name_en: primaryName,
-          bangla_name: bnName,
-          name_i18n: {
-            ...localizedMap,
-            ...(primaryName && !localizedMap.en ? { en: primaryName } : {}),
-            ...(bnName ? { bn: bnName } : {}),
-          },
-          email: String(formData.email || '').trim(),
-          user_id: formData.user_id || null,
-          department: formData.department ? String(formData.department) : null,
-          dob: normalizeStaffDate(formData.dob),
-          joining_date:
-            normalizeStaffDate(formData.joining_date) || new Date().toISOString().split('T')[0],
-          permanent_address: sameAsPresent ? formData.address : formData.permanent_address,
-          permanent_division: sameAsPresent ? formData.division : formData.permanent_division,
-          permanent_district: sameAsPresent ? formData.district : formData.permanent_district,
-          permanent_upazila_thana: sameAsPresent
-            ? formData.upazila_thana
-            : formData.permanent_upazila_thana,
+  const applyServerFieldErrors = useCallback(
+    (err: any) => {
+      if (
+        err?.fieldErrors &&
+        typeof err.fieldErrors === 'object' &&
+        Object.keys(err.fieldErrors).length > 0
+      ) {
+        setErrors((prev) => ({
+          ...prev,
+          ...err.fieldErrors,
+        }));
+        if (err.fieldErrors.phone_number || err.fieldErrors.email || err.fieldErrors.name) {
+          setCurrentStep(1);
+        } else if (
+          err.fieldErrors.department ||
+          err.fieldErrors.designation ||
+          err.fieldErrors.staff_type
+        ) {
+          setCurrentStep(2);
+        }
+        const hasSpecificFieldErrors = Object.keys(err.fieldErrors).some(
+          (k) => !['error', 'non_field_errors', 'detail', 'message'].includes(k)
+        );
+        if (hasSpecificFieldErrors) {
+          showToast(t('checkFormErrorsToast', 'Please check the highlighted fields below.'), 'error');
+          return true;
+        }
+      }
+      return false;
+    },
+    [showToast, t]
+  );
+
+  // Full Wizard submit: validates entire form and shows aggregated issues on Final Review step
+  const handleSubmit = useCallback(async () => {
+    setSubmitAttempted(true);
+    if (validationIssues.length > 0) {
+      const issueErrors: Record<string, string> = {};
+      validationIssues.forEach((iss) => {
+        issueErrors[iss.fieldKey] = iss.message;
+      });
+      setErrors((prev) => ({ ...prev, ...issueErrors }));
+      setCurrentStep(wizardSteps.length);
+      showToast(
+        t('fixHighlightedFieldsToast', 'Please resolve the highlighted issues before submitting.'),
+        'error'
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const payload = buildSubmissionPayload();
+      let result: any;
+
+      if (editStaffId) {
+        const staffUpdateBody: Record<string, any> = {
+          name: payload.name,
+          name_bn: payload.bangla_name || '',
+          phone_number: payload.phone_number,
+          email: payload.email,
+          photo_url: payload.photo_url || '',
+          staff_type: payload.staff_type,
+          designation: payload.designation,
+          rank_order: Number(payload.rank_order) || 99,
+          department: payload.department,
+          employment_status: payload.employment_status,
+          joining_date: payload.joining_date,
+          nid_no: payload.nid_no || '',
+          blood_group: payload.blood_group || '',
+          emergency_contact: payload.emergency_contact || '',
+          address: payload.address || '',
+          division: payload.division || '',
+          district: payload.district || '',
+          upazila_thana: payload.upazila_thana || '',
+          postal_code: payload.postal_code || '',
+          salary_type: payload.salary_type || 'MONTHLY_FIXED',
+          base_salary: Number(payload.base_salary) || 0,
+          bank_name: payload.bank_name || '',
+          bank_account_no: payload.bank_account_no || '',
+          mobile_banking_no: payload.mobile_banking_no || '',
         };
-
-        const result = await submitStaffOnboarding(payload);
+        if (payload.staff_type === 'TEACHING') {
+          staffUpdateBody.teacher_detail = {
+            highest_degree: payload.highest_degree || '',
+            specialization: payload.specialization || '',
+            max_daily_periods: Number(payload.max_daily_periods) || 4,
+          };
+        }
+        const updatedStaff = await updateStaffProfileRecord(editStaffId, staffUpdateBody);
+        result = {
+          status: 'updated',
+          staff: updatedStaff,
+        };
+        showToast(t('staffUpdatedToast', 'Staff profile updated successfully!'), 'success');
+      } else if (editApplicationId) {
+        result = await updateStaffOnboardingApplication(editApplicationId, payload, {
+          resubmit: true,
+        });
+        showToast(
+          t('applicationUpdatedToast', 'Onboarding application updated successfully!'),
+          'success'
+        );
+      } else {
+        result = await submitStaffOnboarding(payload);
+        clearDraft();
         const isPending =
           result?.status === 'pending' ||
           result?.approval_status === 'PENDING' ||
           result?.staff?.is_pending_review;
-
         showToast(
           isPending
-            ? t('applicationSubmittedToast', 'Application submitted successfully and is pending review!')
+            ? t(
+                'applicationSubmittedToast',
+                'Application submitted successfully and is pending review!'
+              )
             : t('onboardingCompletedToast', 'Staff profile onboarded successfully!'),
           'success'
         );
-
-        if (onCompleted) {
-          onCompleted(result);
-        }
-      } catch (err: any) {
-        console.error('Failed to submit staff onboarding:', err);
-        if (err?.fieldErrors && typeof err.fieldErrors === 'object' && Object.keys(err.fieldErrors).length > 0) {
-          setErrors((prev) => ({
-            ...prev,
-            ...err.fieldErrors,
-          }));
-          if (err.fieldErrors.phone_number || err.fieldErrors.email || err.fieldErrors.name) {
-            setCurrentStep(1);
-          } else if (err.fieldErrors.department || err.fieldErrors.designation || err.fieldErrors.staff_type) {
-            setCurrentStep(2);
-          }
-          const hasSpecificFieldErrors = Object.keys(err.fieldErrors).some(
-            (k) => !['error', 'non_field_errors', 'detail', 'message'].includes(k)
-          );
-          if (hasSpecificFieldErrors) {
-            showToast(
-              t('checkFormErrorsToast', 'Please check the highlighted fields below.'),
-              'error'
-            );
-            return;
-          }
-        }
-        showToast(
-          err?.message || t('onboardingFailedToast', 'Failed to complete staff onboarding'),
-          'error'
-        );
-      } finally {
-        setIsSubmitting(false);
       }
-    },
-    [formData, onCompleted, sameAsPresent, showToast, t, validateSteps]
-  );
 
-  const handleSubmit = () => submitSteps([currentStep]);
-  const handleQuickSubmit = () => submitSteps([1, 2]);
+      window.dispatchEvent(new CustomEvent('spr_staff_updated'));
+      window.dispatchEvent(new CustomEvent('spr_staff_submissions_updated'));
+
+      onCompleted?.(result);
+    } catch (err: any) {
+      console.error('Failed to submit staff onboarding:', err);
+      if (applyServerFieldErrors(err)) return;
+      showToast(
+        err?.message || t('onboardingFailedToast', 'Failed to complete staff onboarding'),
+        'error'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [
+    applyServerFieldErrors,
+    buildSubmissionPayload,
+    clearDraft,
+    editApplicationId,
+    editStaffId,
+    onCompleted,
+    showToast,
+    t,
+    validationIssues,
+    wizardSteps.length,
+  ]);
+
+  // Quick onboarding submit validates quick steps [1, 2] directly
+  const handleQuickSubmit = useCallback(async () => {
+    if (!validateSteps([1, 2])) return;
+    setIsSubmitting(true);
+    try {
+      const payload = buildSubmissionPayload();
+      const result = await submitStaffOnboarding(payload);
+      const isPending =
+        result?.status === 'pending' ||
+        result?.approval_status === 'PENDING' ||
+        result?.staff?.is_pending_review;
+      showToast(
+        isPending
+          ? t(
+              'applicationSubmittedToast',
+              'Application submitted successfully and is pending review!'
+            )
+          : t('onboardingCompletedToast', 'Staff profile onboarded successfully!'),
+        'success'
+      );
+      window.dispatchEvent(new CustomEvent('spr_staff_updated'));
+      window.dispatchEvent(new CustomEvent('spr_staff_submissions_updated'));
+      onCompleted?.(result);
+    } catch (err: any) {
+      console.error('Failed quick staff onboarding:', err);
+      if (applyServerFieldErrors(err)) return;
+      showToast(
+        err?.message || t('onboardingFailedToast', 'Failed to complete staff onboarding'),
+        'error'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [applyServerFieldErrors, buildSubmissionPayload, onCompleted, showToast, t, validateSteps]);
 
   const resetForm = useCallback(() => {
+    clearDraft();
     setFormData(buildInitialStaffPayload({}, tokenMeta));
     setErrors({});
+    setSubmitAttempted(false);
+    setFocusFieldKey(null);
     setCurrentStep(1);
-  }, [tokenMeta]);
+  }, [clearDraft, tokenMeta]);
 
   return {
     wizardSteps,
@@ -410,11 +729,15 @@ export function useStaffOnboardingForm({
     setFormData,
     errors,
     isSubmitting,
+    isEditing,
+    employeeIdDisplay,
     sameAsPresent,
     setSameAsPresent,
     photoInputRef,
+    photoFileName,
     handleChange,
     handlePhotoChange,
+    handlePhotoCropped,
     handleRemovePhoto,
     handleNextStep,
     handlePrevStep,
@@ -422,5 +745,12 @@ export function useStaffOnboardingForm({
     handleQuickSubmit,
     resetForm,
     showPayroll,
+    validationIssues,
+    submitAttempted,
+    focusFieldKey,
+    setFocusFieldKey,
+    focusIssueField,
+    autoSaveStatus,
+    lastSavedAt,
   };
 }

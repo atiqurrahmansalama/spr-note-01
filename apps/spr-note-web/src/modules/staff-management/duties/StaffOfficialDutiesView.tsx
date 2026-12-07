@@ -118,10 +118,21 @@ export default function StaffOfficialDutiesView() {
                       : 'Official duty assigned successfully!',
                     'success'
                   );
-                  window.dispatchEvent(new CustomEvent('spr_institutional_duties_updated'));
+                  window.dispatchEvent(
+                    new CustomEvent('spr_institutional_duties_updated', { detail: { reload: true } })
+                  );
                   closeDrawer();
                 } else {
-                  showToast('Failed to save official duty.', 'error');
+                  const errPayload = await res.json().catch(() => ({}));
+                  const errMsg =
+                    errPayload?.detail ||
+                    errPayload?.error ||
+                    errPayload?.message ||
+                    (typeof errPayload === 'object'
+                      ? Object.values(errPayload).flat().filter(Boolean)[0]
+                      : null) ||
+                    'Failed to save official duty.';
+                  showToast(String(errMsg), 'error');
                 }
               } catch {
                 showToast('Error saving official duty.', 'error');

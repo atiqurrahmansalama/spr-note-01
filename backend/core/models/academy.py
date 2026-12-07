@@ -418,6 +418,7 @@ class InstitutionalTask(models.Model):
         ('HIGH', 'High Priority'),
         ('MEDIUM', 'Medium Priority'),
         ('LOW', 'Low Priority'),
+        ('URGENT', 'Urgent Priority'),
     )
 
     STATUS_CHOICES = (

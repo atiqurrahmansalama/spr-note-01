@@ -744,14 +744,33 @@ class InstitutionalTaskViewSet(viewsets.ModelViewSet):
             base_qs = base_qs.filter(category=category.upper())
 
         assigned_to = self.request.query_params.get('assigned_to')
-        is_admin_user = user.is_superuser or getattr(user, 'user_type', '').upper() in ['SUPER_ADMIN', 'ADMIN']
+        role_code = (getattr(getattr(user, 'role', None), 'code', '') or '').strip().upper()
+        user_type_upper = (getattr(user, 'user_type', '') or '').strip().upper()
+        is_admin_user = (
+            user.is_superuser
+            or user_type_upper in ['SUPER_ADMIN', 'ADMIN', 'DIRECTOR', 'HEADMASTER', 'PRINCIPAL']
+            or role_code in ['SUPER_ADMIN', 'ADMIN', 'DIRECTOR', 'HEADMASTER', 'PRINCIPAL', 'MANAGER', 'REGISTRAR']
+        )
+        if not is_admin_user:
+            from core.permissions import HasSectionAccess
+            checker = HasSectionAccess()
+            prev_key = getattr(self, 'required_section_key', None)
+            try:
+                self.required_section_key = 'calendar_manage_official_duties'
+                is_admin_user = bool(checker.has_permission(self.request, self))
+                if not is_admin_user:
+                    self.required_section_key = 'staff_official_duties'
+                    is_admin_user = bool(checker.has_permission(self.request, self))
+            finally:
+                self.required_section_key = prev_key
+
         if assigned_to:
             if assigned_to == 'me':
                 base_qs = base_qs.filter(assigned_to=user)
             elif assigned_to != 'ALL':
                 base_qs = base_qs.filter(assigned_to_id=assigned_to)
         elif not is_admin_user:
-            base_qs = base_qs.filter(Q(assigned_to=user) | Q(assigned_to__isnull=True))
+            base_qs = base_qs.filter(Q(assigned_to=user) | Q(created_by=user) | Q(assigned_to__isnull=True))
 
         return base_qs.order_by('is_completed', 'due_date', '-created_at')
 

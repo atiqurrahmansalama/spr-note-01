@@ -37,9 +37,20 @@ export interface StaffFilterState {
   statusFilter: string;
 }
 
+export interface StaffValidationIssue {
+  fieldKey: string;
+  step: number;
+  label: string;
+  message: string;
+}
+
 export interface StaffOnboardingPayload {
   token?: string;
   user_id?: string | number;
+  edit_staff_id?: string;
+  edit_application_id?: string;
+  employee_id?: string;
+  tracking_code?: string;
   name: string;
   name_en?: string;
   bangla_name?: string;

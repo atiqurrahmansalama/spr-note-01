@@ -114,6 +114,7 @@ class StaffProfileSerializer(serializers.ModelSerializer):
     name_bn = serializers.CharField(required=False, allow_blank=True, write_only=True)
     phone_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
     email = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    photo_url = serializers.CharField(required=False, allow_blank=True, allow_null=True, write_only=True)
 
     class Meta:
         model = StaffProfile
@@ -132,6 +133,7 @@ class StaffProfileSerializer(serializers.ModelSerializer):
             'name_bn',
             'phone_number',
             'email',
+            'photo_url',
             'institution',
             'institution_name',
             'user_role',
@@ -302,6 +304,7 @@ class StaffProfileSerializer(serializers.ModelSerializer):
         name_bn = validated_data.pop('name_bn', None)
         phone_number = validated_data.pop('phone_number', None)
         email = validated_data.pop('email', None)
+        photo_url = validated_data.pop('photo_url', None)
 
         if not validated_data.get('employee_id'):
             from core.services import StaffOnboardingService
@@ -342,6 +345,9 @@ class StaffProfileSerializer(serializers.ModelSerializer):
                 if email and staff.user.email != email.strip():
                     staff.user.email = email.strip()
                     user_updated = True
+                if photo_url and str(photo_url).strip() and staff.user.avatar_url != str(photo_url).strip():
+                    staff.user.avatar_url = str(photo_url).strip()
+                    user_updated = True
 
                 # Align institution affinity
                 if staff.institution and staff.user.institution_id != staff.institution_id:
@@ -380,6 +386,7 @@ class StaffProfileSerializer(serializers.ModelSerializer):
         name_bn = validated_data.pop('name_bn', None)
         phone_number = validated_data.pop('phone_number', None)
         email = validated_data.pop('email', None)
+        photo_url = validated_data.pop('photo_url', None)
 
         with transaction.atomic():
             old_staff_type = instance.staff_type
@@ -416,6 +423,11 @@ class StaffProfileSerializer(serializers.ModelSerializer):
                 if email is not None and instance.user.email != email.strip():
                     instance.user.email = email.strip()
                     user_updated = True
+                if photo_url is not None:
+                    cleaned_photo = str(photo_url or '').strip()
+                    if instance.user.avatar_url != cleaned_photo:
+                        instance.user.avatar_url = cleaned_photo or None
+                        user_updated = True
 
                 # Align institution affinity
                 if instance.institution and instance.user.institution_id != instance.institution_id:
@@ -469,6 +481,7 @@ class StaffProfileSerializer(serializers.ModelSerializer):
             ret['user_phone'] = instance.user.phone_number or ''
             ret['email'] = instance.user.email or ''
             ret['user_email'] = instance.user.email or ''
+            ret['photo_url'] = instance.user.avatar_url or ''
         return ret
 
 
