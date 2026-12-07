@@ -64,7 +64,11 @@ class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
 
         status_param = self.request.query_params.get("status")
         if status_param and status_param != "ALL":
-            qs = qs.filter(status=status_param)
+            statuses = [s.strip() for s in status_param.split(",") if s.strip()]
+            if len(statuses) == 1:
+                qs = qs.filter(status=statuses[0])
+            elif statuses:
+                qs = qs.filter(status__in=statuses)
 
         search = self.request.query_params.get("search", "").strip()
         if search:

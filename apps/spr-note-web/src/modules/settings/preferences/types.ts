@@ -1,4 +1,4 @@
-export type PreferencesSectionId = "appearance" | "datetime" | "language";
+export type PreferencesSectionId = "appearance" | "notifications" | "datetime" | "language";
 
 export interface PreferencesSectionItem {
   id: PreferencesSectionId | string;

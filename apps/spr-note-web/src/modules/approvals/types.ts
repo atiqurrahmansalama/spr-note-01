@@ -41,6 +41,24 @@ export interface ApprovalActionLogItem {
   created_at: string;
 }
 
+export interface ApprovalChainStage {
+  stage_order: number;
+  title?: string;
+  approver_type: 'ROLE' | 'USER';
+  approver_role_id?: string | number | null;
+  approver_role_name?: string;
+  approver_user_id?: string | number | null;
+  approver_user_name?: string;
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  acted_by?: number | null;
+  acted_by_name?: string | null;
+  acted_at?: string | null;
+  reviewed_by_id?: string | number | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  remarks?: string;
+}
+
 export interface ApprovalRequestItem {
   id: string;
   tracking_code: string;
@@ -65,6 +83,9 @@ export interface ApprovalRequestItem {
   reviewed_at?: string | null;
   rejection_reason?: string;
   admin_remarks?: string;
+  current_stage?: number;
+  total_stages?: number;
+  approval_chain?: ApprovalChainStage[];
   attachments?: ApprovalAttachmentItem[];
   action_logs?: ApprovalActionLogItem[];
   created_at: string;

@@ -36,7 +36,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
   onReject,
   onClose,
 }) => {
-  const { t, formatDate } = useApprovalsTranslation();
+  const { t, formatDate, formatNumber } = useApprovalsTranslation();
 
   const isStaffDomain = request.domain === 'STAFF_ONBOARDING';
   const isStudentDomain = request.domain === 'STUDENT_ADMISSION';
@@ -140,6 +140,10 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
   };
 
   const isPending = request.status === 'PENDING' || request.status === 'IN_REVIEW';
+  const approvalChain = Array.isArray(request.approval_chain) ? request.approval_chain : [];
+  const totalStages = request.total_stages || approvalChain.length || 1;
+  const currentStage = request.current_stage || 1;
+  const isIntermediateStage = isPending && totalStages > 1 && currentStage < totalStages;
 
   return (
     <DrawerContainer padding="none" spacing="normal">
@@ -183,6 +187,107 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
             </div>
           </div>
         </div>
+
+        {/* 1b. Multi-Stage Sequential Approval Chain Timeline */}
+        {approvalChain.length > 0 && (
+          <DrawerSection
+            icon={ShieldCheckIcon}
+            title={t('approvalStagesTitle', 'Approval Stages & Chain')}
+          >
+            <div className="space-y-2.5">
+              {approvalChain.map((stage, idx) => {
+                const stOrder = stage.stage_order || idx + 1;
+                const stStatus = stage.status || 'PENDING';
+                const isApprovedStage = stStatus === 'APPROVED';
+                const isRejectedStage = stStatus === 'REJECTED';
+                const isCurrentStage = isPending && Number(stOrder) === Number(currentStage);
+                const assigneeLabel =
+                  stage.approver_type === 'USER'
+                    ? stage.approver_user_name || t('assignedToLabel', 'Reviewer')
+                    : stage.approver_role_name || t('assignedToLabel', 'Reviewer');
+
+                const cardBgClass = isCurrentStage
+                  ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/20'
+                  : isApprovedStage
+                  ? 'bg-emerald-500/10'
+                  : isRejectedStage
+                  ? 'bg-rose-500/10'
+                  : 'theme-bg-app';
+
+                return (
+                  <div
+                    key={`${stOrder}-${idx}`}
+                    className={`p-3.5 rounded-2xl border-0 ring-0 flex items-start justify-between gap-3 ${cardBgClass}`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold mt-0.5 ${
+                          isApprovedStage
+                            ? 'bg-emerald-600 text-white'
+                            : isRejectedStage
+                            ? 'bg-rose-600 text-white'
+                            : isCurrentStage
+                            ? 'theme-bg-accent text-white'
+                            : 'theme-bg-surface theme-text-secondary'
+                        }`}
+                      >
+                        {isApprovedStage ? (
+                          <CheckIcon className="w-3.5 h-3.5" />
+                        ) : isRejectedStage ? (
+                          <CloseIcon className="w-3.5 h-3.5" />
+                        ) : (
+                          formatNumber(stOrder)
+                        )}
+                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-xs font-bold theme-text-primary truncate">
+                          {stage.title ||
+                            t('stageProgressBadge', 'Stage {{current}}/{{total}}', {
+                              current: formatNumber(stOrder),
+                              total: formatNumber(totalStages),
+                            })}
+                        </div>
+                        <div className="text-[11px] theme-text-secondary truncate">
+                          {t('assignedToLabel', 'Reviewer')}: <span className="font-semibold theme-text-primary">{assigneeLabel}</span>
+                        </div>
+                        {(stage.reviewed_by_name || stage.acted_by_name) && (
+                          <div className="text-[10.5px] theme-text-secondary truncate">
+                            {stage.reviewed_by_name || stage.acted_by_name}
+                            {(stage.reviewed_at || stage.acted_at)
+                              ? ` · ${formatDate(stage.reviewed_at || stage.acted_at)}`
+                              : ''}
+                          </div>
+                        )}
+                        {stage.remarks && (
+                          <p className="text-[11px] theme-text-secondary italic pt-0.5">{stage.remarks}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0 ${
+                        isApprovedStage
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : isRejectedStage
+                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          : isCurrentStage
+                          ? 'bg-[var(--accent-main)]/20 theme-accent-text inline-flex items-center gap-1'
+                          : 'theme-bg-surface theme-text-secondary'
+                      }`}
+                    >
+                      {isCurrentStage && <ClockIcon className="w-3 h-3" />}
+                      {isApprovedStage
+                        ? t('stageStatusApproved', 'Approved')
+                        : isRejectedStage
+                        ? t('stageStatusRejected', 'Rejected')
+                        : t('stageStatusPending', 'Awaiting Review')}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </DrawerSection>
+        )}
 
         {/* 2. Reviewer Adjustments & Final Assignment (For Staff Onboarding) */}
         {isStaffDomain && (
@@ -436,7 +541,13 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
               disabled={isSubmitting}
               className="flex-1"
             >
-              {effectiveDate ? t('confirmSchedule', 'Schedule Approval') : t('confirmApprove', 'Approve & Activate')}
+              {isIntermediateStage
+                ? t('stageApproveAndForward', 'Approve Stage {{current}} & Forward', {
+                    current: formatNumber(currentStage),
+                  })
+                : effectiveDate
+                ? t('confirmSchedule', 'Schedule Approval')
+                : t('confirmApprove', 'Approve & Activate')}
             </CustomButton>
           </div>
         )}

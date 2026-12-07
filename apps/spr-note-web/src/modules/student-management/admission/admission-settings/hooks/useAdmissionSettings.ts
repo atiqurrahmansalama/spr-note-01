@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { getBranches } from '@/api/academy';
+import { getStaffList } from '@/api/staff';
+import { taxonomiesApi } from '@/api/taxonomies';
+import { syncTenantTaxonomies } from '@/utils/sync/taxonomySync';
 import { fetchWithAuth } from '@/utils/authService';
 import {
   academicYearsStore,
@@ -11,6 +14,11 @@ import {
   getBranchDisplayName,
 } from '@/utils/localStore';
 import { useStudentAdmissionTranslation } from '../../locales';
+import type {
+  ApprovalStageRule,
+  ApproverRoleOption,
+  ApproverStaffOption,
+} from '../types';
 
 export function useAdmissionSettings(propTenantId?: string | null) {
   const { showToast } = useToast() as any;
@@ -27,15 +35,22 @@ export function useAdmissionSettings(propTenantId?: string | null) {
   const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
+  const [roles, setRoles] = useState<any[]>([]);
+  const [staffMembers, setStaffMembers] = useState<any[]>([]);
+  const [loadingApprovers, setLoadingApprovers] = useState<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
     const loadData = async () => {
+      setLoadingApprovers(true);
       try {
-        const [branchData, deptRes, classRes] = await Promise.all([
+        const [branchData, deptRes, classRes, rolesRes, staffData] = await Promise.all([
           getBranches().catch(() => []),
           fetchWithAuth('/api/v1/departments/').catch(() => null),
           fetchWithAuth('/api/v1/classes/?page_size=500&all=true').catch(() => null),
+          fetchWithAuth('/api/v1/roles/').catch(() => null),
+          getStaffList({ is_active: true }).catch(() => []),
+          syncTenantTaxonomies(activeTenantId).catch(() => null),
         ]);
 
         if (!isMounted) return;
@@ -51,13 +66,32 @@ export function useAdmissionSettings(propTenantId?: string | null) {
           const cData = await (classRes as any).json();
           setClasses(Array.isArray(cData) ? cData : cData.results || []);
         }
+
+        if (rolesRes && (rolesRes as any).ok) {
+          const rData = await (rolesRes as any).json();
+          setRoles(Array.isArray(rData) ? rData : rData.results || []);
+        }
+
+        const sList = Array.isArray(staffData) ? staffData : (staffData as any)?.results || [];
+        setStaffMembers(sList);
       } catch (err) {
         console.warn('Failed to load metadata for admission settings:', err);
+      } finally {
+        if (isMounted) setLoadingApprovers(false);
       }
     };
     loadData();
+
+    const handleMetadataSync = () => loadData();
+    window.addEventListener('spr_branches_updated', handleMetadataSync);
+    window.addEventListener('spr_departments_updated', handleMetadataSync);
+    window.addEventListener('spr_class_updated', handleMetadataSync);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('spr_branches_updated', handleMetadataSync);
+      window.removeEventListener('spr_departments_updated', handleMetadataSync);
+      window.removeEventListener('spr_class_updated', handleMetadataSync);
     };
   }, [activeTenantId]);
 
@@ -240,11 +274,133 @@ export function useAdmissionSettings(propTenantId?: string | null) {
     activeClassBranchId,
   ]);
 
+  const roleOptions: ApproverRoleOption[] = useMemo(() => {
+    const mapped = roles
+      .filter((r) => r && (r.id || r.name))
+      .map((r) => ({
+        value: String(r.id || r.name),
+        label: r.description ? `${r.name} — ${r.description}` : String(r.name),
+        roleId: r.id,
+        roleName: String(r.name),
+      }));
+    if (mapped.length > 0) return mapped;
+    return [
+      { value: 'Administrator', label: 'Administrator', roleName: 'Administrator' },
+      { value: 'Principal', label: 'Principal', roleName: 'Principal' },
+      { value: 'Registrar', label: 'Registrar', roleName: 'Registrar' },
+    ];
+  }, [roles]);
+
+  const staffOptions: ApproverStaffOption[] = useMemo(() => {
+    return staffMembers
+      .filter((s) => s && (s.user || s.user_id))
+      .map((s) => {
+        const userId = s.user || s.user_id;
+        const name = s.user_name || s.name || `Staff #${userId}`;
+        const sub = s.designation || s.user_role || '';
+        return {
+          value: String(userId),
+          label: sub ? `${name} (${sub})` : name,
+          userId,
+          userName: name,
+          designation: sub,
+        };
+      });
+  }, [staffMembers]);
+
   const handleSave = (updated: any) => {
     const nextSettings = { ...settings, ...updated };
     setSettings(nextSettings);
-    admissionSettingsStore.saveSettings(activeTenantId, nextSettings);
+    const saved = admissionSettingsStore.saveSettings(activeTenantId, nextSettings);
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      taxonomiesApi
+        .bulkSyncTaxonomies({ admission_settings: saved }, activeTenantId)
+        .catch(() => {});
+    }
     showToast(t('policies.savedToast', 'Admission configuration saved successfully'), 'success');
+  };
+
+  const normalizedApprovalStages: ApprovalStageRule[] = useMemo(() => {
+    const rawList = Array.isArray(settings.approval_stages) ? settings.approval_stages : [];
+    if (rawList.length === 0) {
+      const firstRole = roleOptions[0];
+      return [
+        {
+          id: 'stage_1',
+          stage_order: 1,
+          title: t('policies.defaultStageTitle', 'Review Stage {{num}}', { num: 1 }),
+          approver_type: 'ROLE',
+          approver_role_id: firstRole?.roleId || '',
+          approver_role_name: firstRole?.roleName || 'Administrator',
+          approver_user_id: '',
+          approver_user_name: '',
+        },
+      ];
+    }
+    return rawList.map((st: any, idx: number) => ({
+      id: String(st?.id || `stage_${idx + 1}`),
+      stage_order: idx + 1,
+      title: String(st?.title || t('policies.defaultStageTitle', 'Review Stage {{num}}', { num: idx + 1 })),
+      approver_type: st?.approver_type === 'USER' ? 'USER' : 'ROLE',
+      approver_role_id: st?.approver_role_id ?? '',
+      approver_role_name: st?.approver_role_name ?? '',
+      approver_user_id: st?.approver_user_id ?? '',
+      approver_user_name: st?.approver_user_name ?? '',
+    }));
+  }, [settings.approval_stages, roleOptions, t]);
+
+  const handleToggleApproval = (enabled: boolean) => {
+    handleSave({
+      approval_enabled: enabled,
+      approval_stages: normalizedApprovalStages,
+    });
+  };
+
+  const handleAddApprovalStage = () => {
+    const nextNum = normalizedApprovalStages.length + 1;
+    const defaultRole = roleOptions[0];
+    const nextStage: ApprovalStageRule = {
+      id: `stage_${Date.now()}`,
+      stage_order: nextNum,
+      title: t('policies.defaultStageTitle', 'Review Stage {{num}}', { num: nextNum }),
+      approver_type: 'ROLE',
+      approver_role_id: defaultRole?.roleId || '',
+      approver_role_name: defaultRole?.roleName || 'Administrator',
+      approver_user_id: '',
+      approver_user_name: '',
+    };
+    handleSave({
+      approval_enabled: true,
+      approval_stages: [...normalizedApprovalStages, nextStage],
+    });
+  };
+
+  const handleUpdateApprovalStage = (stageId: string, updates: Partial<ApprovalStageRule>) => {
+    const nextStages = normalizedApprovalStages.map((stage) =>
+      stage.id === stageId ? { ...stage, ...updates } : stage
+    );
+    handleSave({ approval_stages: nextStages });
+  };
+
+  const handleRemoveApprovalStage = (stageId: string) => {
+    if (normalizedApprovalStages.length <= 1) return;
+    const filtered = normalizedApprovalStages
+      .filter((s) => s.id !== stageId)
+      .map((s, idx) => ({ ...s, stage_order: idx + 1 }));
+    handleSave({ approval_stages: filtered });
+  };
+
+  const handleMoveApprovalStage = (stageId: string, direction: 'up' | 'down') => {
+    const idx = normalizedApprovalStages.findIndex((s) => s.id === stageId);
+    if (idx < 0) return;
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= normalizedApprovalStages.length) return;
+    const next = [...normalizedApprovalStages];
+    const [moved] = next.splice(idx, 1);
+    next.splice(swapIdx, 0, moved);
+    handleSave({
+      approval_stages: next.map((s, i) => ({ ...s, stage_order: i + 1 })),
+    });
   };
 
   const handleBranchRuleUpdate = (ruleKey: string, branchId: any, value: any) => {
@@ -295,5 +451,15 @@ export function useAdmissionSettings(propTenantId?: string | null) {
     handleAddPreviousClass,
     handleRemovePreviousClass,
     handleResetPreviousClasses,
+    approvalEnabled: Boolean(settings.approval_enabled),
+    approvalStages: normalizedApprovalStages,
+    roleOptions,
+    staffOptions,
+    loadingApprovers,
+    handleToggleApproval,
+    handleAddApprovalStage,
+    handleUpdateApprovalStage,
+    handleRemoveApprovalStage,
+    handleMoveApprovalStage,
   };
 }

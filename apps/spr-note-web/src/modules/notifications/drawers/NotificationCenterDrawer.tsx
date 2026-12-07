@@ -1,42 +1,30 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BellIcon,
-  TrashIcon,
-  LinkIcon,
-  Volume2Icon,
-  VolumeXIcon,
-  LaptopIcon,
-  SearchIcon,
-  ChevronRightIcon,
-  SettingsIcon,
   CheckDoubleIcon,
   CheckIcon,
+  ChevronRightIcon,
+  SettingsIcon,
+  TrashIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
 import EmptyState from '@/components/ui/EmptyState';
 import { DrawerContainer } from '@/components/layout';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
-import { useToast } from '@/context/ToastContext';
-import { useRightSidebar } from '@/context/RightSidebarContext';
+import { useAuth } from '@/context/AuthContext';
 import { useFeatureControl } from '@/context/FeatureControlContext';
+import { useRightSidebar } from '@/context/RightSidebarContext';
+import { useTenant } from '@/context/TenantContext';
+import { useToast } from '@/context/ToastContext';
+import { isUserSuperAdmin } from '@/utils/roleUtils';
 import { useNotificationsTranslation } from '../locales';
 import {
+  deleteInAppNotification,
   getInAppNotifications,
   getUnreadNotificationCount,
   markAllNotificationsAsRead,
-  deleteInAppNotification,
   toggleNotificationReadStatus,
 } from '../services/notificationApi';
-import {
-  getNotificationSoundMode,
-  setNotificationSoundMode,
-  playTestChime,
-  getDeviceNotificationPermission,
-  requestDeviceNotificationPermission,
-  isDeviceNotificationSupported,
-  type NotificationSoundMode,
-} from '../services/notificationSoundService';
 import {
   formatRelativeNotificationTime,
   getNotificationBadgeMeta,
@@ -53,10 +41,10 @@ export interface NotificationCenterDrawerProps {
 /**
  * NotificationCenterDrawer
  *
- * Enterprise Right Sidebar Notification Center list view.
- * Hydrates instantaneously from tenant-scoped cache, syncs live unread metrics,
- * manages alert sound/device preferences, and delegates item inspection to the
- * dedicated NotificationDetailDrawer.
+ * Minimalist Right Sidebar Notification Center inbox.
+ * Hydrates from tenant-scoped cache, supports All / Unread filtering,
+ * clean notification scanning, quick mark-read/delete, and links to
+ * Preferences > Notifications for sound/device alert configuration.
  */
 export default function NotificationCenterDrawer({
   onClose,
@@ -67,9 +55,10 @@ export default function NotificationCenterDrawer({
   const { showToast } = useToast();
   const { openDrawer } = useRightSidebar() as any;
   const { isSectionEnabled } = useFeatureControl();
+  const { user } = useAuth();
+  const { isMultiTenantAdmin } = useTenant();
   const { t, formatDate, formatNumber, isRTL } = useNotificationsTranslation();
 
-  // Instant tenant-scoped cache hydration so drawer renders cleanly at 0ms
   const initialCache = useMemo(() => {
     try {
       const raw = localStorage.getItem(resolveNotificationCacheKey());
@@ -91,17 +80,9 @@ export default function NotificationCenterDrawer({
   const [notifications, setNotifications] = useState<InAppNotification[]>(initialCache.list);
   const [unreadCount, setUnreadCount] = useState<number>(initialCache.unreadCount);
   const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD'>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [loadingList, setLoadingList] = useState<boolean>(initialCache.list.length === 0);
   const [markingAllRead, setMarkingAllRead] = useState<boolean>(false);
 
-  // Sound & OS Alert State
-  const [soundMode, setSoundMode] = useState<NotificationSoundMode>(getNotificationSoundMode());
-  const [devicePermission, setDevicePermission] = useState<NotificationPermission>(
-    getDeviceNotificationPermission()
-  );
-
-  // Quick-delete confirmation state
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
   const [itemToDelete, setItemToDelete] = useState<InAppNotification | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
@@ -155,25 +136,6 @@ export default function NotificationCenterDrawer({
     };
   }, [loadNotifications]);
 
-  const handleSoundModeChange = async (mode: NotificationSoundMode) => {
-    setSoundMode(mode);
-    setNotificationSoundMode(mode);
-    if (mode === 'APP_CHIME') {
-      playTestChime('APP_CHIME');
-    } else if (mode === 'DEVICE_SOUND') {
-      if (isDeviceNotificationSupported() && Notification.permission === 'default') {
-        const perm = await requestDeviceNotificationPermission();
-        setDevicePermission(perm);
-      }
-      playTestChime('DEVICE_SOUND');
-    }
-  };
-
-  const handleRequestDeviceAlerts = async () => {
-    const perm = await requestDeviceNotificationPermission();
-    setDevicePermission(perm);
-  };
-
   const handleMarkAllRead = async () => {
     try {
       setMarkingAllRead(true);
@@ -184,8 +146,7 @@ export default function NotificationCenterDrawer({
       persistCache(updatedList, 0);
       window.dispatchEvent(new CustomEvent('spr_notification_refresh'));
       showToast(t('markAllReadSuccess', 'All notifications marked as read'), 'success');
-    } catch (err) {
-      console.error('[NotificationCenterDrawer] Mark all read error:', err);
+    } catch {
       showToast(t('markAllReadError', 'Failed to mark all as read'), 'error');
     } finally {
       setMarkingAllRead(false);
@@ -237,7 +198,6 @@ export default function NotificationCenterDrawer({
     }
   };
 
-  // Delegate detail inspection to dedicated NotificationDetailDrawer
   const handleOpenDetail = (notif: InAppNotification) => {
     openDrawer('notification_detail', {
       id: notif.id,
@@ -246,186 +206,95 @@ export default function NotificationCenterDrawer({
     });
   };
 
-  const filteredList = useMemo(() => {
-    let list = activeTab === 'UNREAD' ? notifications.filter((n) => !n.is_read) : notifications;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (n) =>
-          (n.title && n.title.toLowerCase().includes(q)) ||
-          (n.message && n.message.toLowerCase().includes(q)) ||
-          (n.notification_type && n.notification_type.toLowerCase().includes(q))
-      );
-    }
-    return list;
-  }, [notifications, activeTab, searchQuery]);
+  const filteredList = useMemo(
+    () => (activeTab === 'UNREAD' ? notifications.filter((n) => !n.is_read) : notifications),
+    [notifications, activeTab]
+  );
 
-  const canAccessHub = isSectionEnabled('notification_management');
+  const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
+  const canAccessHub = isSuperAdmin && isSectionEnabled('notification_management');
+  const canOpenPreferences = isSectionEnabled('personalize_tab_notifications') !== false;
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <div className="space-y-5 pt-1 pb-8 text-left rtl:text-right @container">
-        {/* 1. Sound & Device Alert Preferences */}
-        <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Volume2Icon className="w-3.5 h-3.5 theme-accent shrink-0" />
-              <span className="text-xs font-bold theme-text-primary">
-                {t('alertToneDevices', 'Alert Tone & Devices')}
-              </span>
-            </div>
+      <div className="space-y-4 pt-1 pb-8 text-left rtl:text-right @container">
+        {/* 1. Compact Filter Strip & Preferences Shortcut */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1 p-1 rounded-xl theme-bg-app border-0 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('ALL')}
+              className={`py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer border-0 ${
+                activeTab === 'ALL'
+                  ? 'theme-bg-surface theme-text-primary shadow-xs font-bold'
+                  : 'theme-text-secondary hover:theme-text-primary'
+              }`}
+            >
+              {t('allTab', 'All')} ({formatNumber(notifications.length)})
+            </button>
 
             <button
               type="button"
-              onClick={async () => {
-                if (
-                  soundMode === 'DEVICE_SOUND' &&
-                  isDeviceNotificationSupported() &&
-                  Notification.permission === 'default'
-                ) {
-                  const perm = await requestDeviceNotificationPermission();
-                  setDevicePermission(perm);
-                }
-                playTestChime(soundMode);
-              }}
-              disabled={soundMode === 'MUTE'}
-              className="text-[11px] font-semibold theme-accent hover:underline disabled:opacity-40 disabled:hover:no-underline cursor-pointer bg-transparent border-0"
+              onClick={() => setActiveTab('UNREAD')}
+              className={`py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer border-0 ${
+                activeTab === 'UNREAD'
+                  ? 'theme-bg-surface theme-text-primary shadow-xs font-bold'
+                  : 'theme-text-secondary hover:theme-text-primary'
+              }`}
             >
-              {t('testAlert', 'Test Alert')}
+              {t('unreadTab', 'Unread')} ({formatNumber(unreadCount)})
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl theme-bg-surface border-0">
-            <button
-              type="button"
-              onClick={() => handleSoundModeChange('APP_CHIME')}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 ${
-                soundMode === 'APP_CHIME'
-                  ? 'theme-bg-accent theme-accent-text shadow-xs font-bold'
-                  : 'theme-text-secondary hover:theme-text-primary'
-              }`}
-            >
-              <Volume2Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t('appChime', 'App Chime')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSoundModeChange('DEVICE_SOUND')}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 ${
-                soundMode === 'DEVICE_SOUND'
-                  ? 'theme-bg-accent theme-accent-text shadow-xs font-bold'
-                  : 'theme-text-secondary hover:theme-text-primary'
-              }`}
-            >
-              <LaptopIcon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t('systemOs', 'System OS')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSoundModeChange('MUTE')}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 ${
-                soundMode === 'MUTE'
-                  ? 'theme-bg-accent theme-accent-text shadow-xs font-bold'
-                  : 'theme-text-secondary hover:theme-text-primary'
-              }`}
-            >
-              <VolumeXIcon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t('mute', 'Mute')}</span>
-            </button>
-          </div>
-
-          {isDeviceNotificationSupported() && devicePermission === 'default' && (
-            <div className="p-2.5 rounded-xl border-0 bg-emerald-500/15 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <BellIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 truncate">
-                  {t('enableDesktopAlerts', 'Enable system desktop alerts?')}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleRequestDeviceAlerts}
-                className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer border-0 transition shrink-0"
-              >
-                {t('enable', 'Enable')}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* 2. Filter Tabs, Mark All Read & Search Bar */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1 p-1 rounded-xl theme-bg-app border-0 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveTab('ALL')}
-                className={`py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer border-0 ${
-                  activeTab === 'ALL'
-                    ? 'theme-bg-surface theme-text-primary shadow-xs font-bold'
-                    : 'theme-text-secondary hover:theme-text-primary'
-                }`}
-              >
-                {t('allTab', 'All')} ({formatNumber(notifications.length)})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('UNREAD')}
-                className={`py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer border-0 ${
-                  activeTab === 'UNREAD'
-                    ? 'theme-bg-surface theme-text-primary shadow-xs font-bold'
-                    : 'theme-text-secondary hover:theme-text-primary'
-                }`}
-              >
-                {t('unreadTab', 'Unread')} ({formatNumber(unreadCount)})
-              </button>
-            </div>
-
+          <div className="flex items-center gap-1.5 shrink-0">
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
                 disabled={markingAllRead}
-                className="text-xs font-semibold theme-accent hover:underline cursor-pointer flex items-center gap-1.5 bg-transparent border-0 disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold theme-accent hover:bg-[var(--accent-main)]/10 cursor-pointer flex items-center gap-1.5 bg-transparent border-0 transition disabled:opacity-50"
               >
                 <CheckDoubleIcon className="w-3.5 h-3.5" />
                 <span>{t('markAllRead', 'Mark all read')}</span>
               </button>
             )}
-          </div>
 
-          <CustomInput
-            placeholder={t('searchPlaceholder', 'Search notifications...')}
-            value={searchQuery}
-            onChange={(val: any) =>
-              setSearchQuery(typeof val === 'string' ? val : val?.target?.value ?? '')
-            }
-            icon={SearchIcon}
-            size="sm"
-            className="w-full"
-          />
+            {canOpenPreferences && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  navigate('/preferences?section=notifications');
+                }}
+                title={t('notificationPreferences', 'Notification Preferences')}
+                aria-label={t('notificationPreferences', 'Notification Preferences')}
+                className="w-8 h-8 rounded-xl theme-bg-app hover:theme-bg-elevated/40 theme-text-secondary hover:theme-text-primary flex items-center justify-center transition cursor-pointer border-0"
+              >
+                <SettingsIcon className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* 3. Notifications List */}
-        <div className="space-y-2.5">
+        {/* 2. Minimal Notification List */}
+        <div className="space-y-2">
           {loadingList ? (
-            <div className="space-y-2.5 animate-pulse">
-              {[0, 1, 2].map((idx) => (
-                <div key={idx} className="p-4 rounded-2xl theme-bg-app space-y-2 border-0">
-                  <div className="flex justify-between">
-                    <div className="h-4 w-20 rounded-md theme-bg-surface" />
-                    <div className="h-3 w-12 rounded-md theme-bg-surface" />
+            <div className="space-y-2 animate-pulse">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="p-3.5 rounded-2xl theme-bg-app flex items-start gap-3 border-0"
+                >
+                  <div className="w-9 h-9 rounded-xl theme-bg-surface shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-2/3 rounded-md theme-bg-surface" />
+                    <div className="h-3 w-full rounded-md theme-bg-surface" />
                   </div>
-                  <div className="h-4 w-3/4 rounded-md theme-bg-surface" />
-                  <div className="h-3 w-full rounded-md theme-bg-surface" />
                 </div>
               ))}
             </div>
           ) : filteredList.length === 0 ? (
-            <div className="p-6 rounded-2xl theme-bg-app border-0">
+            <div className="p-6 rounded-3xl theme-bg-app border-0">
               <EmptyState
                 icon={BellIcon}
                 title={
@@ -434,9 +303,7 @@ export default function NotificationCenterDrawer({
                     : t('allCaughtUp', 'All caught up!')
                 }
                 description={
-                  searchQuery
-                    ? t('noMatchingNotifications', 'No notifications match your search query.')
-                    : activeTab === 'UNREAD'
+                  activeTab === 'UNREAD'
                     ? t('allReadSummary', 'You have read all received alerts.')
                     : t(
                         'emptyNotificationsSubtitle',
@@ -462,29 +329,38 @@ export default function NotificationCenterDrawer({
                       handleOpenDetail(item);
                     }
                   }}
-                  className={`p-3.5 rounded-2xl border-0 transition-all cursor-pointer select-none flex flex-col gap-2 group ${
+                  className={`p-3.5 rounded-2xl border-0 ring-0 transition-all cursor-pointer select-none flex items-start gap-3 group ${
                     item.is_read
                       ? 'theme-bg-app hover:theme-bg-elevated/40'
                       : 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/15 hover:bg-[var(--accent-main)]/15 dark:hover:bg-[var(--accent-main)]/20'
                   }`}
                 >
-                  {/* Top Row: Type Pill, Unread Dot, Timestamp & Quick Actions */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ${badge.className}`}
-                      >
-                        <TypeIcon className="w-3 h-3 shrink-0" />
-                        <span>{badge.label}</span>
-                      </span>
+                  {/* Leading Category Icon */}
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border-0 ${badge.className}`}
+                  >
+                    <TypeIcon className="w-4 h-4" />
+                  </div>
 
-                      {!item.is_read && (
-                        <span className="w-2 h-2 rounded-full theme-bg-accent shrink-0" />
-                      )}
-                    </div>
+                  {/* Minimal Title + Message Snippet */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h4
+                          className={`text-[13px] leading-snug truncate ${
+                            item.is_read
+                              ? 'font-medium theme-text-primary'
+                              : 'font-bold theme-text-primary'
+                          }`}
+                        >
+                          {item.title}
+                        </h4>
+                        {!item.is_read && (
+                          <span className="w-2 h-2 rounded-full theme-bg-accent shrink-0" />
+                        )}
+                      </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10.5px] theme-text-secondary font-medium">
+                      <span className="text-[11px] theme-text-secondary shrink-0 whitespace-nowrap pt-0.5">
                         {formatRelativeNotificationTime(
                           item.created_at,
                           t,
@@ -492,82 +368,61 @@ export default function NotificationCenterDrawer({
                           formatDate
                         )}
                       </span>
+                    </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => handleToggleRead(item, e)}
-                        className="p-1 rounded-lg theme-text-secondary hover:theme-accent hover:theme-bg-surface transition cursor-pointer bg-transparent border-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                        title={
-                          item.is_read
-                            ? t('markAsUnread', 'Mark as Unread')
-                            : t('markAsRead', 'Mark as Read')
-                        }
-                        aria-label={
-                          item.is_read
-                            ? t('markAsUnread', 'Mark as Unread')
-                            : t('markAsRead', 'Mark as Read')
-                        }
-                      >
-                        <CheckIcon className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="flex items-end justify-between gap-2">
+                      <p className="text-xs theme-text-secondary line-clamp-2 leading-relaxed flex-1">
+                        {item.message}
+                      </p>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setItemToDelete(item);
-                          setShowDeleteModal(true);
-                        }}
-                        className="p-1 rounded-lg theme-text-secondary hover:theme-danger hover:bg-rose-500/10 transition cursor-pointer bg-transparent border-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                        title={t('deleteNotification', 'Delete Notification')}
-                        aria-label={t('deleteNotification', 'Delete Notification')}
+                      {/* Quiet Quick Actions on Hover/Focus */}
+                      <div
+                        className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <TrashIcon className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleRead(item, e)}
+                          className="p-1.5 rounded-lg theme-text-secondary hover:theme-accent hover:theme-bg-surface transition cursor-pointer bg-transparent border-0"
+                          title={
+                            item.is_read
+                              ? t('markAsUnread', 'Mark as Unread')
+                              : t('markAsRead', 'Mark as Read')
+                          }
+                          aria-label={
+                            item.is_read
+                              ? t('markAsUnread', 'Mark as Unread')
+                              : t('markAsRead', 'Mark as Read')
+                          }
+                        >
+                          <CheckIcon className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setItemToDelete(item);
+                            setShowDeleteModal(true);
+                          }}
+                          className="p-1.5 rounded-lg theme-text-secondary hover:theme-danger hover:bg-rose-500/10 transition cursor-pointer bg-transparent border-0"
+                          title={t('deleteNotification', 'Delete Notification')}
+                          aria-label={t('deleteNotification', 'Delete Notification')}
+                        >
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-
-                  {/* Title & Snippet */}
-                  <div className="space-y-0.5">
-                    <h4
-                      className={`text-xs leading-snug ${
-                        item.is_read
-                          ? 'font-semibold theme-text-primary'
-                          : 'font-bold theme-text-primary'
-                      }`}
-                    >
-                      {item.title}
-                    </h4>
-                    <p className="text-[11px] theme-text-secondary line-clamp-2 leading-relaxed">
-                      {item.message}
-                    </p>
-                  </div>
-
-                  {/* Associated Action Footer Indicator */}
-                  {item.action_url && (
-                    <div className="pt-1 flex items-center justify-between text-[11px]">
-                      <span className="theme-accent font-semibold flex items-center gap-1">
-                        <LinkIcon className="w-3 h-3" />
-                        <span>{t('actionAvailable', 'Action available')}</span>
-                      </span>
-                      <ChevronRightIcon
-                        className={`w-3.5 h-3.5 theme-text-secondary transition-transform ${
-                          isRTL
-                            ? 'rotate-180 group-hover:-translate-x-0.5'
-                            : 'group-hover:translate-x-0.5'
-                        }`}
-                      />
-                    </div>
-                  )}
                 </div>
               );
             })
           )}
         </div>
 
-        {/* 4. Optional Shortcut to Notification Management Hub */}
+        {/* 3. Admin Management Shortcut */}
         {canAccessHub && (
-          <div className="pt-1 flex items-center justify-between">
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => {
@@ -580,15 +435,12 @@ export default function NotificationCenterDrawer({
                 <SettingsIcon className="w-3.5 h-3.5" />
                 <span>{t('openNotificationHub', 'Open Notification Management Hub')}</span>
               </span>
-              <ChevronRightIcon
-                className={`w-3.5 h-3.5 ${isRTL ? 'rotate-180' : ''}`}
-              />
+              <ChevronRightIcon className={`w-3.5 h-3.5 ${isRTL ? 'rotate-180' : ''}`} />
             </button>
           </div>
         )}
       </div>
 
-      {/* Delete Confirmation Modal */}
       {showDeleteModal && itemToDelete && (
         <DeleteImpactModal
           isOpen={showDeleteModal}

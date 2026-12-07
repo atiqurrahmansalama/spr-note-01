@@ -106,6 +106,21 @@ class ApprovalRequest(models.Model):
     target_model = models.CharField(max_length=64, blank=True, default='')
     target_object_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
 
+    # Multi-Stage Sequential Workflow State
+    current_stage = models.PositiveIntegerField(
+        default=1,
+        help_text="Current 1-based stage awaiting decision in a multi-stage approval chain"
+    )
+    total_stages = models.PositiveIntegerField(
+        default=1,
+        help_text="Total configured stages in this approval workflow"
+    )
+    approval_chain = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Ordered list of approval stages with target approver metadata and completion history"
+    )
+
     # Audit & Lifecycle Tracking
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

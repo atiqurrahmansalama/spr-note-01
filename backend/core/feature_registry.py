@@ -1645,6 +1645,16 @@ FEATURE_REGISTRY = [
         "sort_order": 137,
     },
     {
+        "key": "personalize_tab_notifications",
+        "label": "Notification Preferences",
+        "category": "SETTINGS",
+        "description": "Alert tone modes, native system alerts, and browser notification permissions",
+        "is_parent": False,
+        "parent_key": "settings_personalize",
+        "default_enabled": True,
+        "sort_order": 138,
+    },
+    {
         "key": "personalize_tab_datetime",
         "label": "Date & Time",
         "category": "SETTINGS",
@@ -1652,7 +1662,7 @@ FEATURE_REGISTRY = [
         "is_parent": False,
         "parent_key": "settings_personalize",
         "default_enabled": True,
-        "sort_order": 138,
+        "sort_order": 139,
     },
     {
         "key": "personalize_tab_language",
@@ -1662,7 +1672,7 @@ FEATURE_REGISTRY = [
         "is_parent": False,
         "parent_key": "settings_personalize",
         "default_enabled": True,
-        "sort_order": 139,
+        "sort_order": 140,
     },
     {
         "key": "version_control",
@@ -1672,7 +1682,7 @@ FEATURE_REGISTRY = [
         "is_parent": False,
         "parent_key": "nav_settings",
         "default_enabled": True,
-        "sort_order": 140,
+        "sort_order": 141,
     },
 
     # =========================================================================

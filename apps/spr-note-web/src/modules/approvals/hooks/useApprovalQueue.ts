@@ -26,7 +26,7 @@ export interface UseApprovalQueueOptions {
 
 export function useApprovalQueue({
   domain = 'ALL',
-  initialStatus = 'PENDING',
+  initialStatus = 'PENDING,IN_REVIEW',
   autoLoad = true,
 }: UseApprovalQueueOptions = {}) {
   const { showToast } = useToast();

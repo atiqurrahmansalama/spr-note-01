@@ -48,4 +48,12 @@ export const approvalsAr = {
   tableView: 'عرض الجدول',
   cardGrid: 'عرض البطاقات',
   cancel: 'إلغاء',
+  statusActiveQueue: 'القائمة النشطة',
+  approvalStagesTitle: 'مراحل وسلسلة الاعتماد',
+  stageProgressBadge: 'المرحلة {{current}}/{{total}}',
+  stageApproveAndForward: 'اعتماد المرحلة {{current}} وإحالة الطلب',
+  stageStatusApproved: 'تمت الموافقة',
+  stageStatusPending: 'بانتظار المراجعة',
+  stageStatusRejected: 'مرفوض',
+  assignedToLabel: 'المراجع',
 };

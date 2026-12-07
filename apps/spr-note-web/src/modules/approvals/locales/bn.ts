@@ -48,4 +48,12 @@ export const approvalsBn = {
   tableView: 'টেবিল ভিউ',
   cardGrid: 'কার্ড গ্রিড',
   cancel: 'বাতিল',
+  statusActiveQueue: 'চলমান কিউ (অপেক্ষমাণ ও পর্যালোচনা)',
+  approvalStagesTitle: 'অনুমোদন ধাপসমূহ',
+  stageProgressBadge: 'ধাপ {{current}}/{{total}}',
+  stageApproveAndForward: 'ধাপ {{current}} অনুমোদন ও পরবর্তী ধাপে পাঠান',
+  stageStatusApproved: 'অনুমোদিত',
+  stageStatusPending: 'পর্যালোচনার অপেক্ষায়',
+  stageStatusRejected: 'প্রত্যাখ্যাত',
+  assignedToLabel: 'অনুমোদনকারী',
 };

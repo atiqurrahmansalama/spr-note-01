@@ -15,6 +15,7 @@ import {
   MailIcon,
   TrashIcon,
   SparklesIcon,
+  ShieldCheckIcon,
 } from "@/components/ui/Icons";
 
 // ─── Group 1: Academic Structure ─────────────────────────────────────────────
@@ -93,6 +94,14 @@ export const staffRecruitmentRulesSectionConfig: InstitutionSettingsSectionItem 
   icon: ChecklistIcon,
 };
 
+export const staffApprovalWorkflowSectionConfig: InstitutionSettingsSectionItem = {
+  id: "staff-onboarding-approval",
+  group: "Staff Management",
+  title: "Staff Onboarding Approval",
+  description: "Configure multi-stage sequential staff approvals before new staff or faculty onboarding requests are provisioned",
+  icon: ShieldCheckIcon,
+};
+
 // ─── Group 3: Calendar & Schedules ───────────────────────────────────────────
 
 export const workingSchedulesSectionConfig: InstitutionSettingsSectionItem = {
@@ -163,6 +172,14 @@ export const admissionSettingsSectionConfig: InstitutionSettingsSectionItem = {
   title: "Admission Policies & Fields",
   description: "Configure ongoing admission academic year, branch gender locking, and mother/emergency field visibility controls",
   icon: ChecklistIcon,
+};
+
+export const admissionApprovalWorkflowSectionConfig: InstitutionSettingsSectionItem = {
+  id: "admission-approval-workflow",
+  group: "Admissions & Recruitment",
+  title: "Admission Approval Workflow",
+  description: "Configure multi-stage sequential staff approvals before new student admissions are officially enrolled",
+  icon: ShieldCheckIcon,
 };
 
 export const documentTypesSectionConfig: InstitutionSettingsSectionItem = {
@@ -265,6 +282,7 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   staffCategoriesSectionConfig,
   staffRanksSectionConfig,
   staffRecruitmentRulesSectionConfig,
+  staffApprovalWorkflowSectionConfig,
 
   // Group 3: Calendar & Schedules
   weeklyHolidaysSectionConfig,
@@ -279,6 +297,7 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
 
   // Group 5: Admissions & Recruitment
   admissionSettingsSectionConfig,
+  admissionApprovalWorkflowSectionConfig,
   documentTypesSectionConfig,
   admissionDocRequirementsSectionConfig,
 

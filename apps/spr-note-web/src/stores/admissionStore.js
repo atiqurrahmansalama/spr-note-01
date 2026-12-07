@@ -204,6 +204,19 @@ export const DEFAULT_PREVIOUS_CLASSES = [
   "None / First Admission",
 ];
 
+const DEFAULT_APPROVAL_STAGES = [
+  {
+    id: "stage_1",
+    stage_order: 1,
+    title: "Primary Admission Review",
+    approver_type: "USER",
+    approver_role_id: "",
+    approver_role_name: "",
+    approver_user_id: "",
+    approver_user_name: "",
+  },
+];
+
 const DEFAULT_ADMISSION_SETTINGS = {
   ongoing_academic_year_mode: "AUTO",
   ongoing_academic_year_id: "AUTO",
@@ -222,6 +235,8 @@ const DEFAULT_ADMISSION_SETTINGS = {
   allowed_admission_classes: [],
   branch_class_rules: {},
   previous_classes_list: DEFAULT_PREVIOUS_CLASSES,
+  approval_enabled: false,
+  approval_stages: DEFAULT_APPROVAL_STAGES,
 };
 
 export const admissionSettingsStore = {
@@ -244,6 +259,11 @@ export const admissionSettingsStore = {
       allowed_admission_classes: Array.isArray(raw.allowed_admission_classes) ? raw.allowed_admission_classes : [],
       branch_class_rules: { ...DEFAULT_ADMISSION_SETTINGS.branch_class_rules, ...(raw.branch_class_rules || {}) },
       previous_classes_list: Array.isArray(raw.previous_classes_list) && raw.previous_classes_list.length > 0 ? raw.previous_classes_list : DEFAULT_PREVIOUS_CLASSES,
+      approval_enabled: Boolean(raw.approval_enabled),
+      approval_stages:
+        Array.isArray(raw.approval_stages) && raw.approval_stages.length > 0
+          ? raw.approval_stages
+          : DEFAULT_APPROVAL_STAGES,
     };
   },
 
@@ -268,6 +288,15 @@ export const admissionSettingsStore = {
     const safeSettings = {
       ...DEFAULT_ADMISSION_SETTINGS,
       ...(settings || {}),
+      approval_enabled: Boolean(settings?.approval_enabled),
+      approval_stages:
+        Array.isArray(settings?.approval_stages) && settings.approval_stages.length > 0
+          ? settings.approval_stages.map((st, idx) => ({
+              ...st,
+              id: st?.id || `stage_${idx + 1}`,
+              stage_order: idx + 1,
+            }))
+          : DEFAULT_APPROVAL_STAGES,
       updatedAt: new Date().toISOString(),
     };
     writeJSON(key, safeSettings);

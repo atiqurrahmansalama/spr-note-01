@@ -305,5 +305,13 @@ export const en = {
     colRole: 'ROLE',
     drawerSectionRoles: 'Eligible Roles',
   },
+  approvalWorkflow: {
+    title: 'Staff Onboarding Approval Workflow',
+    desc: 'Require sequential review by designated staff members before a new staff onboarding application is officially provisioned.',
+    enabledBadge: 'Approval Active',
+    disabledBadge: 'Direct Onboarding',
+    disabledHint: 'Direct onboarding is active for admin entries (unless an invite link disables auto-approve). Turn this on to enforce sequential staff approval across all onboarding requests.',
+    finalStep: 'Staff Provisioned',
+  },
 };
 

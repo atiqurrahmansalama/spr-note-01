@@ -68,17 +68,20 @@ export const syncTenantTaxonomies = async (
       impact_scopes: `spr_impact_scopes_${tid}`,
       admission_doc_requirements: `spr_admission_doc_requirements_${tid}`,
       staff_recruitment_requirements: `spr_staff_recruitment_requirements_${tid}`,
+      admission_settings: `spr_admission_settings_${tid}`,
+      staff_onboarding_settings: `spr_staff_onboarding_settings_${tid}`,
     };
 
     let needsLocalSave = false;
     for (const [apiKey, storageKey] of Object.entries(taxonomyKeyMap)) {
-      if (
-        cloudData[apiKey] &&
-        Array.isArray(cloudData[apiKey]) &&
-        cloudData[apiKey].length > 0
-      ) {
+      const val = cloudData[apiKey];
+      const hasData =
+        val !== null &&
+        typeof val === "object" &&
+        (Array.isArray(val) ? val.length > 0 : Object.keys(val).length > 0);
+      if (hasData) {
         try {
-          localStorage.setItem(storageKey, JSON.stringify(cloudData[apiKey]));
+          localStorage.setItem(storageKey, JSON.stringify(val));
           needsLocalSave = true;
         } catch {}
       }
@@ -88,6 +91,8 @@ export const syncTenantTaxonomies = async (
       window.dispatchEvent(new CustomEvent("spr_taxonomies_synced", { detail: cloudData }));
       window.dispatchEvent(new CustomEvent("spr_calendar_event_kinds_updated"));
       window.dispatchEvent(new CustomEvent("spr_document_types_updated"));
+      window.dispatchEvent(new CustomEvent("spr_admission_settings_updated"));
+      window.dispatchEvent(new CustomEvent("spr_staff_onboarding_settings_updated"));
     }
   } catch (err) {
     console.warn("[SyncEngine] Failed to sync tenant taxonomies:", err);

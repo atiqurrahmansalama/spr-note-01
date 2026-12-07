@@ -16,7 +16,11 @@ import {
   ImpactScopesPanel,
 } from "../../academy/calendar-events/CalendarSchedulesTaxonomyPanels";
 import WeeklyHolidaySettingsPanel from "../../academy/calendar-events/WeeklyHolidaySettingsPanel";
-import { AdmissionSettingsPanel } from "../../student-management/admission/AdmissionSettingsPanel";
+import {
+  AdmissionSettingsPanel,
+  AdmissionApprovalWorkflowPanel,
+} from "../../student-management/admission/AdmissionSettingsPanel";
+import { StaffApprovalWorkflowPanel } from "../../staff-management/settings/StaffApprovalWorkflowPanel";
 import {
   DocumentTypesPanel,
   ClassAdmissionRequirementsPanel,
@@ -173,6 +177,20 @@ export const DeveloperToolsContentRenderer: React.FC<DeveloperToolsContentRender
       {currentRenderSection === "admission-settings" && (
         <div className="w-full animate-fade-in">
           <AdmissionSettingsPanel activeTenantId={activeTenantId} />
+        </div>
+      )}
+
+      {/* Section: Admission Approval Workflow */}
+      {currentRenderSection === "admission-approval-workflow" && (
+        <div className="w-full animate-fade-in">
+          <AdmissionApprovalWorkflowPanel activeTenantId={activeTenantId} />
+        </div>
+      )}
+
+      {/* Section: Staff Onboarding Approval Workflow */}
+      {currentRenderSection === "staff-onboarding-approval" && (
+        <div className="w-full animate-fade-in">
+          <StaffApprovalWorkflowPanel activeTenantId={activeTenantId} />
         </div>
       )}
 

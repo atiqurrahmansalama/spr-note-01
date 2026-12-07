@@ -193,6 +193,7 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   appearance_mode_switcher: true,
   appearance_theme_selector: true,
   appearance_font_selector: true,
+  personalize_tab_notifications: true,
   personalize_tab_datetime: true,
   personalize_tab_language: true,
   version_control: true,

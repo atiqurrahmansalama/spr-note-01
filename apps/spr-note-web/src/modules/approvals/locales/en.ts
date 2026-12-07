@@ -48,4 +48,12 @@ export const approvalsEn = {
   tableView: 'Table View',
   cardGrid: 'Card Grid',
   cancel: 'Cancel',
+  statusActiveQueue: 'Active Queue',
+  approvalStagesTitle: 'Approval Stages & Chain',
+  stageProgressBadge: 'Stage {{current}}/{{total}}',
+  stageApproveAndForward: 'Approve Stage {{current}} & Forward',
+  stageStatusApproved: 'Approved',
+  stageStatusPending: 'Awaiting Review',
+  stageStatusRejected: 'Rejected',
+  assignedToLabel: 'Reviewer',
 };

@@ -72,6 +72,93 @@ from core.cache_utils import get_or_set_cached_data, invalidate_tenant_cache
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
+
+def _build_admission_approval_payload(
+    data,
+    inst=None,
+    token_obj=None,
+    source_mode='ADMIN_WIZARD',
+    student_data=None,
+    extra_user=None,
+):
+    """Build canonical STUDENT_ADMISSION payload shared across admin wizard and online portal."""
+    from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
+
+    src = student_data if isinstance(student_data, dict) else data
+    name_i18n = clean_i18n_dict(src.get('name_i18n') or data.get('name_i18n'))
+    resolved_name = (
+        str(src.get('name') or src.get('name_en') or data.get('name') or data.get('name_en') or '').strip()
+        or extract_primary_i18n_text(name_i18n)
+    )
+    resolved_bn = str(src.get('bangla_name') or data.get('bangla_name') or '').strip() or name_i18n.get('bn', '')
+    guardian_data = data.get('guardian_data') or data.get('guardian') or {}
+    academic_data = data.get('academic_data') or {}
+
+    target_class_name = (
+        src.get('education_status')
+        or data.get('education_status')
+        or (token_obj.target_class.name if token_obj and token_obj.target_class else '')
+        or 'General'
+    )
+    primary_guardian_name = (
+        guardian_data.get('primary_guardian_name')
+        or extract_primary_i18n_text(guardian_data.get('primary_guardian_name_i18n'))
+        or guardian_data.get('father_name', '')
+        or extract_primary_i18n_text(guardian_data.get('father_name_i18n'))
+    )
+    fallback_phone = getattr(extra_user, 'phone_number', '') if extra_user else ''
+    primary_guardian_phone = (
+        guardian_data.get('primary_guardian_phone')
+        or guardian_data.get('guardian_phone')
+        or guardian_data.get('father_phone')
+        or fallback_phone
+        or ''
+    )
+
+    payload = {
+        'name': resolved_name,
+        'name_en': resolved_name,
+        'bangla_name': resolved_bn,
+        'name_i18n': name_i18n,
+        'gender': src.get('gender') or data.get('gender') or 'MALE',
+        'dob': src.get('dob') or data.get('dob') or None,
+        'blood_group': src.get('blood_group') or data.get('blood_group') or '',
+        'birth_certificate_no': src.get('birth_certificate_no') or data.get('birth_certificate_no') or '',
+        'nid_no': src.get('nid_no') or data.get('nid_no') or '',
+        'branch_id': src.get('branch') or src.get('branch_id') or data.get('branch') or data.get('branch_id'),
+        'target_status': src.get('target_status') or data.get('target_status') or 'NON_RESIDENTIAL',
+        'student_class_id': (
+            (token_obj.target_class_id if token_obj else None)
+            or src.get('student_class')
+            or data.get('student_class')
+        ),
+        'class_name': target_class_name,
+        'target_class_name': target_class_name,
+        'education_status': src.get('education_status') or data.get('education_status') or target_class_name,
+        'student_group_id': (
+            (token_obj.target_group_id if token_obj else None)
+            or src.get('student_group')
+            or data.get('student_group')
+        ),
+        'section_id': src.get('section') or src.get('student_section') or data.get('section') or data.get('student_section'),
+        'target_group_name': token_obj.target_group.name if token_obj and token_obj.target_group else '',
+        'session_year': academic_data.get('session_year') or (token_obj.session_year if token_obj else ''),
+        'present_address': data.get('present_address_data') or data.get('present_address') or {},
+        'permanent_address': data.get('permanent_address_data') or data.get('permanent_address') or {},
+        'academic_data': academic_data,
+        'guardian': guardian_data,
+        'primary_guardian_name': primary_guardian_name,
+        'primary_guardian_phone': primary_guardian_phone,
+        'roll_number': src.get('roll_number') or data.get('roll_number') or '',
+        'monthly_fee': src.get('monthly_fee') if src.get('monthly_fee') is not None else data.get('monthly_fee'),
+        'admission_date': src.get('admission_date') or data.get('admission_date') or None,
+        'admission_mode': 'ONLINE_PORTAL' if source_mode == 'PUBLIC_PORTAL' else 'ADMIN_WIZARD',
+    }
+    if extra_user:
+        payload['user_id'] = extra_user.id
+    return payload
+
+
 class StudentViewSet(viewsets.ModelViewSet):
     queryset = Student.objects.filter(is_deleted=False).select_related('details', 'student_class', 'section', 'student_group').distinct().order_by('roll_number', 'name_en')
     serializer_class = StudentSerializer
@@ -171,10 +258,9 @@ class StudentViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='admission')
     def admission(self, request):
-        from core.models import AdmissionInviteToken
+        from core.models import AdmissionInviteToken, AcademicInstitution
         from core.serializers import StudentAdmissionSerializer, StudentFullProfileSerializer
-        from core.services.approval_engine import ApprovalService
-        from core.i18n_utils import clean_i18n_dict, extract_primary_i18n_text
+        from core.services.approval_engine import ApprovalService, get_admission_approval_config
 
         token_str = str(request.data.get('admission_token') or request.data.get('token') or '').strip()
         if token_str:
@@ -187,41 +273,14 @@ class StudentViewSet(viewsets.ModelViewSet):
                 return Response({'error': 'Invalid admission token.'}, status=status.HTTP_404_NOT_FOUND)
             if not token_obj.is_valid():
                 return Response({'error': 'This admission link has expired or reached capacity.'}, status=status.HTTP_400_BAD_REQUEST)
-            if not getattr(token_obj, 'auto_enroll', True):
-                data = request.data
-                name_i18n = clean_i18n_dict(data.get('name_i18n'))
-                resolved_name = (
-                    str(data.get('name') or data.get('name_en') or '').strip()
-                    or extract_primary_i18n_text(name_i18n)
+            approval_cfg = get_admission_approval_config(token_obj.institution)
+            if (not getattr(token_obj, 'auto_enroll', True)) or approval_cfg.get('approval_enabled', False):
+                admission_payload = _build_admission_approval_payload(
+                    request.data,
+                    inst=token_obj.institution,
+                    token_obj=token_obj,
+                    source_mode='PUBLIC_PORTAL',
                 )
-                guardian_data = data.get('guardian_data') or data.get('guardian') or {}
-                admission_payload = {
-                    'name': resolved_name,
-                    'name_en': resolved_name,
-                    'bangla_name': str(data.get('bangla_name') or '').strip() or name_i18n.get('bn', ''),
-                    'name_i18n': name_i18n,
-                    'gender': data.get('gender', 'MALE'),
-                    'dob': data.get('dob') or None,
-                    'blood_group': data.get('blood_group') or '',
-                    'birth_certificate_no': data.get('birth_certificate_no', ''),
-                    'nid_no': data.get('nid_no', ''),
-                    'branch_id': data.get('branch') or data.get('branch_id'),
-                    'target_status': data.get('target_status', 'NON_RESIDENTIAL'),
-                    'student_class_id': token_obj.target_class_id or data.get('student_class'),
-                    'class_name': data.get('education_status') or (token_obj.target_class.name if token_obj.target_class else 'General'),
-                    'target_class_name': data.get('education_status') or (token_obj.target_class.name if token_obj.target_class else 'General'),
-                    'education_status': data.get('education_status') or (token_obj.target_class.name if token_obj.target_class else ''),
-                    'student_group_id': token_obj.target_group_id or data.get('student_group'),
-                    'section_id': data.get('section') or data.get('student_section'),
-                    'session_year': (data.get('academic_data') or {}).get('session_year') or token_obj.session_year,
-                    'present_address': data.get('present_address_data') or data.get('present_address') or {},
-                    'permanent_address': data.get('permanent_address_data') or data.get('permanent_address') or {},
-                    'academic_data': data.get('academic_data') or {},
-                    'guardian': guardian_data,
-                    'primary_guardian_name': guardian_data.get('primary_guardian_name') or guardian_data.get('father_name', ''),
-                    'primary_guardian_phone': guardian_data.get('primary_guardian_phone') or guardian_data.get('guardian_phone') or guardian_data.get('father_phone', ''),
-                    'admission_mode': 'ONLINE_PORTAL',
-                }
                 appr_res = ApprovalService.submit_request(
                     institution=token_obj.institution,
                     domain='STUDENT_ADMISSION',
@@ -231,6 +290,7 @@ class StudentViewSet(viewsets.ModelViewSet):
                     token_obj=token_obj,
                     submitted_by=request.user,
                     auto_approve=False,
+                    approval_stages=approval_cfg.get('approval_stages'),
                 )
                 token_obj.applied_count = F('applied_count') + 1
                 token_obj.save(update_fields=['applied_count'])
@@ -240,6 +300,9 @@ class StudentViewSet(viewsets.ModelViewSet):
                     'approval_status': 'PENDING',
                     'approval_request_id': appr_res['approval_request_id'],
                     'tracking_code': appr_res['tracking_code'],
+                    'current_stage': appr_res.get('current_stage', 1),
+                    'total_stages': appr_res.get('total_stages', 1),
+                    'approval_chain': appr_res.get('approval_chain', []),
                     'receipt': {
                         'tracking_code': appr_res['tracking_code'],
                         'approval_status': 'PENDING',
@@ -252,11 +315,62 @@ class StudentViewSet(viewsets.ModelViewSet):
                         'submission_date': timezone.now().strftime('%Y-%m-%d'),
                         'session_year': admission_payload['session_year'],
                         'status': 'Pending Approval',
+                        'current_stage': appr_res.get('current_stage', 1),
+                        'total_stages': appr_res.get('total_stages', 1),
                     },
                 }, status=status.HTTP_201_CREATED)
 
         serializer = StudentAdmissionSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
+            tenant_id = get_scoped_tenant_id(request)
+            inst = (
+                AcademicInstitution.objects.filter(id=tenant_id).first()
+                if tenant_id
+                else getattr(request.user, 'institution', None)
+            )
+            approval_cfg = get_admission_approval_config(inst)
+            if inst and approval_cfg.get('approval_enabled', False):
+                admission_payload = _build_admission_approval_payload(
+                    request.data,
+                    inst=inst,
+                    source_mode='ADMIN_WIZARD',
+                )
+                appr_res = ApprovalService.submit_request(
+                    institution=inst,
+                    domain='STUDENT_ADMISSION',
+                    source_mode='ADMIN_WIZARD',
+                    form_mode='FULL',
+                    payload=admission_payload,
+                    submitted_by=request.user,
+                    auto_approve=False,
+                    approval_stages=approval_cfg.get('approval_stages'),
+                )
+                return Response({
+                    'success': True,
+                    'message': 'Student admission submitted for configured multi-stage approval.',
+                    'approval_status': 'PENDING',
+                    'approval_request_id': appr_res['approval_request_id'],
+                    'tracking_code': appr_res['tracking_code'],
+                    'current_stage': appr_res.get('current_stage', 1),
+                    'total_stages': appr_res.get('total_stages', 1),
+                    'approval_chain': appr_res.get('approval_chain', []),
+                    'receipt': {
+                        'tracking_code': appr_res['tracking_code'],
+                        'approval_status': 'PENDING',
+                        'name': admission_payload['name'],
+                        'bangla_name': admission_payload['bangla_name'],
+                        'name_i18n': admission_payload['name_i18n'],
+                        'class_name': admission_payload['target_class_name'],
+                        'education_status': admission_payload['target_class_name'],
+                        'institution_name': inst.name,
+                        'submission_date': timezone.now().strftime('%Y-%m-%d'),
+                        'session_year': admission_payload['session_year'],
+                        'status': 'Pending Approval',
+                        'current_stage': appr_res.get('current_stage', 1),
+                        'total_stages': appr_res.get('total_stages', 1),
+                    },
+                }, status=status.HTTP_201_CREATED)
+
             student = serializer.save()
             try:
                 notify_new_admission(student)
@@ -734,44 +848,29 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
             or (token_obj.target_class.name if token_obj.target_class else 'General')
         )
 
-        # If token does NOT have auto_enroll enabled, route through Unified Approval Workflow Engine
-        if not getattr(token_obj, 'auto_enroll', True):
-            from core.services.approval_engine import ApprovalService
+        # Route through Unified Approval Workflow Engine when token disables auto_enroll OR policy requires approval
+        from core.services.approval_engine import ApprovalService, get_admission_approval_config
 
-            admission_payload = {
-                'name': resolved_student_name,
-                'name_en': resolved_student_name,
-                'bangla_name': resolved_bangla_name,
-                'name_i18n': student_name_i18n,
-                'gender': student_data.get('gender', 'MALE'),
-                'dob': student_data.get('dob') or None,
-                'blood_group': student_data.get('blood_group') or '',
-                'birth_certificate_no': student_data.get('birth_certificate_no', ''),
-                'nid_no': student_data.get('nid_no', ''),
+        approval_cfg = get_admission_approval_config(inst)
+        if (not getattr(token_obj, 'auto_enroll', True)) or approval_cfg.get('approval_enabled', False):
+            admission_payload = _build_admission_approval_payload(
+                request.data,
+                inst=inst,
+                token_obj=token_obj,
+                source_mode='PUBLIC_PORTAL',
+                student_data=student_data,
+                extra_user=user,
+            )
+            # Preserve pre-resolved IDs from the authenticated portal flow
+            admission_payload.update({
                 'branch_id': branch_id,
-                'target_status': student_data.get('target_status') or request.data.get('target_status', 'NON_RESIDENTIAL'),
                 'student_class_id': student_class_id,
                 'class_name': target_class_label,
                 'target_class_name': target_class_label,
                 'education_status': target_class_label,
                 'student_group_id': student_group_id,
                 'section_id': section_id,
-                'target_group_name': token_obj.target_group.name if token_obj.target_group else '',
-                'session_year': academic_data.get('session_year') or token_obj.session_year,
-                'present_address': present_address_data,
-                'permanent_address': permanent_address_data,
-                'academic_data': academic_data,
-                'guardian': guardian_data,
-                'primary_guardian_name': (
-                    guardian_data.get('primary_guardian_name')
-                    or extract_primary_i18n_text(guardian_data.get('primary_guardian_name_i18n'))
-                    or guardian_data.get('father_name', '')
-                    or extract_primary_i18n_text(guardian_data.get('father_name_i18n'))
-                ),
-                'primary_guardian_phone': guardian_data.get('primary_guardian_phone') or guardian_data.get('guardian_phone') or guardian_data.get('father_phone') or user.phone_number or '',
-                'user_id': user.id,
-                'admission_mode': 'ONLINE_PORTAL',
-            }
+            })
 
             appr_res = ApprovalService.submit_request(
                 institution=inst,
@@ -781,7 +880,8 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 payload=admission_payload,
                 token_obj=token_obj,
                 submitted_by=user,
-                auto_approve=False
+                auto_approve=False,
+                approval_stages=approval_cfg.get('approval_stages'),
             )
 
             token_obj.applied_count = F('applied_count') + 1
@@ -794,6 +894,9 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 'approval_status': 'PENDING',
                 'approval_request_id': appr_res['approval_request_id'],
                 'tracking_code': appr_res['tracking_code'],
+                'current_stage': appr_res.get('current_stage', 1),
+                'total_stages': appr_res.get('total_stages', 1),
+                'approval_chain': appr_res.get('approval_chain', []),
                 'receipt': {
                     'approval_status': 'PENDING',
                     'approval_request_id': appr_res['approval_request_id'],
@@ -807,7 +910,9 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                     'submission_date': timezone.now().strftime('%Y-%m-%d'),
                     'session_year': admission_payload['session_year'],
                     'applicant_email': user.email or user.phone_number,
-                    'status': 'Pending Approval'
+                    'status': 'Pending Approval',
+                    'current_stage': appr_res.get('current_stage', 1),
+                    'total_stages': appr_res.get('total_stages', 1),
                 }
             }, status=status.HTTP_201_CREATED)
 

@@ -22,7 +22,7 @@ export const PreviousClassesSection: React.FC<PreviousClassesSectionProps> = ({
   onRemoveClass,
   onResetDefaults,
 }) => {
-  const { t } = useStudentAdmissionTranslation();
+  const { t, formatNumber } = useStudentAdmissionTranslation();
 
   return (
     <PolicySectionCard
@@ -33,7 +33,7 @@ export const PreviousClassesSection: React.FC<PreviousClassesSectionProps> = ({
         'Manage the predetermined previous classes and stages available in admission forms.'
       )}
       badgeLabel={t('policies.configBadge', 'Configuration')}
-      badgeValue={`${classesList.length}`}
+      badgeValue={formatNumber(classesList.length)}
       badgeVariant="accent"
     >
       <div className="space-y-4">
@@ -52,7 +52,7 @@ export const PreviousClassesSection: React.FC<PreviousClassesSectionProps> = ({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <CustomButton type="button" variant="primary" size="sm" icon={PlusIcon} onClick={onAddClass}>
-              {t('policies.addClassBtn', '+ Add Class')}
+              {t('policies.addClassBtn', 'Add Class')}
             </CustomButton>
             <CustomButton
               type="button"

@@ -3,10 +3,12 @@ import { useParams, useSearchParams, useLocation, useNavigate } from "react-rout
 import SettingsSplitLayout, { SettingsSectionItem } from "@/components/common/SettingsSplitLayout";
 import { useFeatureControl } from "@/context/FeatureControlContext";
 import { AppearanceSettings } from "./appearance";
+import { NotificationPreferencesView } from "./notifications";
 import { CalendarSettings } from "./date-time";
 import { LanguageSettingsView } from "./language";
 import {
   AppearanceIcon,
+  BellIcon,
   CalendarIcon,
   GlobeIcon,
 } from "@/components/ui/Icons";
@@ -23,6 +25,13 @@ const ALL_SECTIONS: FeatureGatedSection[] = [
     title: "Appearance",
     description: "Themes, dark/light modes, color palettes, font family & typography scale",
     icon: AppearanceIcon,
+  },
+  {
+    id: "notifications",
+    featureKey: "personalize_tab_notifications",
+    title: "Notifications",
+    description: "Alert tone modes, native device sound & browser notification permissions",
+    icon: BellIcon,
   },
   {
     id: "datetime",
@@ -61,6 +70,7 @@ export default function PreferencesHubView() {
       return pathSectionId as PreferencesSectionId;
     }
     if (location.pathname === "/appearance" && activePool.some((s) => s.id === "appearance")) return "appearance";
+    if (location.pathname === "/notifications-preferences" && activePool.some((s) => s.id === "notifications")) return "notifications";
     if (location.pathname === "/date-time" && activePool.some((s) => s.id === "datetime")) return "datetime";
     if (location.pathname === "/language" && activePool.some((s) => s.id === "language")) return "language";
 
@@ -107,6 +117,7 @@ export default function PreferencesHubView() {
     >
       <div className="w-full min-w-0 pb-12 sm:pb-16">
         {currentRenderSection === "appearance" && <AppearanceSettings isEmbedded hideHeader />}
+        {currentRenderSection === "notifications" && <NotificationPreferencesView isEmbedded hideHeader />}
         {currentRenderSection === "datetime" && <CalendarSettings isEmbedded hideHeader />}
         {currentRenderSection === "language" && <LanguageSettingsView isEmbedded hideHeader />}
       </div>

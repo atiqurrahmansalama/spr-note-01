@@ -777,10 +777,6 @@ html[lang="ur"] button {
   text-align: left;
 }
 
-[dir="rtl"] .rtl\:rotate-180 {
-  transform: rotate(180deg);
-}
-
 /* Standard Enterprise Icon Button Feedback (Fully rounded, borderless, subtle light background on hover & touch) */
 .theme-icon-btn,
 button[data-component="icon-button"] {

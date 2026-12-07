@@ -58,6 +58,8 @@ export const notifications = {
   enableDesktopAlerts: 'Enable system desktop alerts?',
   enable: 'Enable',
   openNotificationHub: 'Open Notification Management Hub',
+  notificationPreferences: 'Notification Preferences',
+  relatedPageSubtitle: 'Continue directly to the linked module',
   info: 'Information',
   warning: 'Warning',
   success: 'Success',

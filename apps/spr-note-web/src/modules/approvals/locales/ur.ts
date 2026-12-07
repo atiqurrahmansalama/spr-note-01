@@ -48,4 +48,12 @@ export const approvalsUr = {
   tableView: 'جدول منظر',
   cardGrid: 'کارڈ گرڈ',
   cancel: 'منسوخ کریں',
+  statusActiveQueue: 'فعال قطار (زیر التواء و جائزہ)',
+  approvalStagesTitle: 'منظوری کے مراحل اور سلسلہ',
+  stageProgressBadge: 'مرحلہ {{current}}/{{total}}',
+  stageApproveAndForward: 'مرحلہ {{current}} منظور کریں اور آگے بھیجیں',
+  stageStatusApproved: 'منظور شدہ',
+  stageStatusPending: 'جائزے کا منتظر',
+  stageStatusRejected: 'مسترد',
+  assignedToLabel: 'جائزہ کار',
 };

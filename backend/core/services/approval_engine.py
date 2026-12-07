@@ -16,7 +16,7 @@ import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Dict, Optional, Type
+from typing import Any, Dict, List, Optional, Type
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -25,7 +25,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import Count, F, Q
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from core.models import (
     AcademicDepartment,
@@ -33,13 +33,223 @@ from core.models import (
     ApprovalActionLog,
     ApprovalRequest,
     GeneralStaffDetail,
+    InAppNotification,
     StaffOnboardingToken,
     StaffProfile,
     TeacherDetail,
+    TenantTaxonomySetting,
     UserRole,
 )
 
 User = get_user_model()
+
+
+def normalize_approval_stages(raw_stages: Optional[Any]) -> List[Dict[str, Any]]:
+    """
+    Normalizes configured approval stages into an ordered 1-based list of stage definitions
+    for storage on ApprovalRequest.approval_chain.
+    """
+    if not isinstance(raw_stages, list) or len(raw_stages) == 0:
+        return [
+            {
+                "stage_order": 1,
+                "title": "Administrative Review",
+                "approver_type": "ROLE",
+                "approver_role_id": "",
+                "approver_role_name": "Administrator",
+                "approver_user_id": None,
+                "approver_user_name": "",
+                "status": "PENDING",
+                "reviewed_by_id": None,
+                "reviewed_by_name": "",
+                "reviewed_at": None,
+                "remarks": "",
+            }
+        ]
+
+    normalized: List[Dict[str, Any]] = []
+    for idx, item in enumerate(raw_stages, start=1):
+        if not isinstance(item, dict):
+            continue
+        has_staff = bool(item.get("approver_user_id"))
+        raw_type = str(item.get("approver_type") or ("USER" if has_staff else "ROLE")).upper()
+        approver_type = raw_type if raw_type in ("ROLE", "USER") else "USER"
+        normalized.append(
+            {
+                "stage_order": idx,
+                "title": str(item.get("title") or f"Stage {idx}").strip(),
+                "approver_type": approver_type,
+                "approver_role_id": str(item.get("approver_role_id") or "").strip(),
+                "approver_role_name": str(item.get("approver_role_name") or "").strip(),
+                "approver_user_id": item.get("approver_user_id") or None,
+                "approver_user_name": str(item.get("approver_user_name") or "").strip(),
+                "status": "PENDING",
+                "reviewed_by_id": None,
+                "reviewed_by_name": "",
+                "reviewed_at": None,
+                "remarks": "",
+            }
+        )
+    return normalized or normalize_approval_stages(None)
+
+
+def get_workflow_approval_config(
+    institution: Optional[AcademicInstitution],
+    taxonomy_key: str = "admission_settings",
+) -> Dict[str, Any]:
+    """
+    Reads an institution's synchronized TenantTaxonomySetting record (e.g.
+    admission_settings or staff_onboarding_settings) to determine whether
+    multi-stage approval is active and which approver stages are configured.
+    """
+    if not institution:
+        return {"approval_enabled": False, "approval_stages": []}
+
+    setting = TenantTaxonomySetting.objects.filter(
+        institution=institution,
+        taxonomy_key=taxonomy_key,
+    ).first()
+
+    data = setting.data if setting and isinstance(setting.data, dict) else {}
+    approval_enabled = bool(
+        data.get("approval_enabled")
+        or data.get("require_admission_approval")
+        or data.get("require_staff_approval")
+    )
+    raw_stages = data.get("approval_stages")
+    stages = normalize_approval_stages(raw_stages) if approval_enabled else []
+    return {
+        "approval_enabled": approval_enabled,
+        "approval_stages": stages,
+    }
+
+
+def get_admission_approval_config(institution: Optional[AcademicInstitution]) -> Dict[str, Any]:
+    """Reads student admission approval workflow settings for the institution."""
+    return get_workflow_approval_config(institution, "admission_settings")
+
+
+def get_staff_approval_config(institution: Optional[AcademicInstitution]) -> Dict[str, Any]:
+    """Reads staff onboarding approval workflow settings for the institution."""
+    return get_workflow_approval_config(institution, "staff_onboarding_settings")
+
+
+def resolve_stage_approver_users(
+    institution: AcademicInstitution,
+    stage: Optional[Dict[str, Any]],
+) -> List[Any]:
+    """Resolves active institutional User recipients matching a stage's target approver."""
+    if not stage:
+        return []
+
+    approver_type = str(stage.get("approver_type") or "ROLE").upper()
+    if approver_type == "USER" and stage.get("approver_user_id"):
+        return list(
+            User.objects.filter(
+                id=stage["approver_user_id"],
+                is_active=True,
+            )
+        )
+
+    role_id = str(stage.get("approver_role_id") or "").strip()
+    role_name = str(stage.get("approver_role_name") or "").strip()
+    base_qs = User.objects.filter(institution=institution, is_active=True)
+
+    if role_id:
+        matched = list(
+            base_qs.filter(
+                Q(role_id=role_id)
+                | Q(user_type__iexact=role_id)
+                | Q(role__code__iexact=role_id)
+            ).distinct()
+        )
+        if matched:
+            return matched
+
+    if role_name:
+        matched = list(
+            base_qs.filter(
+                Q(role__name__iexact=role_name) | Q(user_type__iexact=role_name)
+            ).distinct()
+        )
+        if matched:
+            return matched
+
+    # Fallback: notify active admins in this institution
+    return list(
+        base_qs.filter(Q(is_superuser=True) | Q(is_staff=True)).distinct()[:10]
+    )
+
+
+def is_user_authorized_for_stage(
+    user: Any,
+    institution: AcademicInstitution,
+    stage: Optional[Dict[str, Any]],
+) -> bool:
+    """Checks whether a reviewer is permitted to act on the active approval stage."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or str(getattr(user, "user_type", "")).upper() == "SUPER_ADMIN":
+        return True
+    if not stage:
+        return True
+
+    approver_type = str(stage.get("approver_type") or "ROLE").upper()
+    if approver_type == "USER" and stage.get("approver_user_id"):
+        return str(user.id) == str(stage["approver_user_id"])
+
+    role_id = str(stage.get("approver_role_id") or "").strip()
+    role_name = str(stage.get("approver_role_name") or "").strip()
+    if not role_id and not role_name:
+        return True
+
+    user_role_id = str(getattr(user, "role_id", "") or "")
+    user_type = str(getattr(user, "user_type", "") or "").lower()
+    user_role_code = str(getattr(getattr(user, "role", None), "code", "") or "").lower()
+    user_role_name = str(getattr(getattr(user, "role", None), "name", "") or "").lower()
+
+    if role_id and (
+        user_role_id == role_id
+        or user_type == role_id.lower()
+        or user_role_code == role_id.lower()
+    ):
+        return True
+    if role_name and (user_role_name == role_name.lower() or user_type == role_name.lower()):
+        return True
+    return False
+
+
+def notify_stage_approvers(req: ApprovalRequest, stage: Optional[Dict[str, Any]]) -> None:
+    """Dispatches In-App notifications to reviewers assigned to the current active stage."""
+    if not stage:
+        return
+    try:
+        recipients = resolve_stage_approver_users(req.institution, stage)
+        if not recipients:
+            return
+        stage_order = stage.get("stage_order") or req.current_stage
+        stage_title = stage.get("title") or f"Stage {stage_order}"
+        title = f"Approval Needed ({stage_title}): {req.applicant_name or req.tracking_code}"
+        message = (
+            f"{req.get_domain_display()} request {req.tracking_code} for "
+            f"{req.applicant_name or 'Applicant'} is awaiting your review at Stage "
+            f"{stage_order} of {req.total_stages}."
+        )
+        action_url = f"/approvals?drawer=approval-review&id={req.id}"
+        notifications = [
+            InAppNotification(
+                institution=req.institution,
+                recipient=recipient,
+                title=title[:200],
+                message=message,
+                notification_type="INFO",
+                action_url=action_url[:255],
+            )
+            for recipient in recipients
+        ]
+        InAppNotification.objects.bulk_create(notifications)
+    except Exception:
+        pass
 
 
 class BaseApprovalHandler(ABC):
@@ -730,6 +940,7 @@ class ApprovalService:
         token_obj: Optional[Any] = None,
         auto_approve: bool = False,
         effective_date: Optional[Any] = None,
+        approval_stages: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         handler = cls.get_handler(domain)
         clean_payload = cls._sanitize_json(payload)
@@ -737,6 +948,19 @@ class ApprovalService:
 
         summary_meta = cls._sanitize_json(handler.build_summary_meta(clean_payload, token_obj=token_obj))
         tracking_code = cls._generate_tracking_code(domain)
+
+        resolved_stages = approval_stages
+        if resolved_stages is None:
+            if domain == "STUDENT_ADMISSION":
+                cfg = get_admission_approval_config(institution)
+                if cfg.get("approval_stages"):
+                    resolved_stages = cfg["approval_stages"]
+            elif domain == "STAFF_ONBOARDING":
+                cfg = get_staff_approval_config(institution)
+                if cfg.get("approval_stages"):
+                    resolved_stages = cfg["approval_stages"]
+        normalized_chain = normalize_approval_stages(resolved_stages)
+        total_stages = len(normalized_chain)
 
         req = ApprovalRequest.objects.create(
             tracking_code=tracking_code,
@@ -750,6 +974,9 @@ class ApprovalService:
             phone_number=str(clean_payload.get("phone_number") or clean_payload.get("primary_guardian_phone") or "").strip()[:64],
             summary_meta=summary_meta,
             payload=clean_payload,
+            current_stage=1,
+            total_stages=total_stages,
+            approval_chain=normalized_chain,
             source_token_type=source_token_type,
             source_token_id=str(source_token_id) if source_token_id else None,
             submitted_by=submitted_by if getattr(submitted_by, "is_authenticated", False) else None,
@@ -763,6 +990,7 @@ class ApprovalService:
             from_status="",
             to_status="PENDING",
             notes=f"Submitted via {source_mode} ({form_mode})",
+            metadata={"current_stage": 1, "total_stages": total_stages},
         )
 
         if auto_approve:
@@ -771,6 +999,8 @@ class ApprovalService:
                 reviewer=req.submitted_by,
                 admin_remarks="Auto-approved by system policy",
             )
+
+        notify_stage_approvers(req, normalized_chain[0] if normalized_chain else None)
 
         dept_name = None
         dept_id = clean_payload.get("department") or (
@@ -792,6 +1022,9 @@ class ApprovalService:
             "approval_status": req.status,
             "approval_request_id": str(req.id),
             "tracking_code": req.tracking_code,
+            "current_stage": req.current_stage,
+            "total_stages": req.total_stages,
+            "approval_chain": req.approval_chain,
             "employee_id": req.tracking_code,
             "message": "Your application has been submitted and is pending administrative review.",
             "staff": {
@@ -832,7 +1065,86 @@ class ApprovalService:
         prev_status = req.status
         handler = cls.get_handler(req.domain)
 
-        # Check if implementation is deferred to a future date
+        chain = list(req.approval_chain) if isinstance(req.approval_chain, list) and req.approval_chain else normalize_approval_stages(None)
+        total_stages = max(len(chain), int(req.total_stages or 1))
+        current_stage = max(1, min(int(req.current_stage or 1), total_stages))
+        stage_idx = current_stage - 1
+        active_stage = chain[stage_idx] if stage_idx < len(chain) else None
+
+        if reviewer and not is_user_authorized_for_stage(reviewer, req.institution, active_stage):
+            target_label = (
+                (active_stage.get("approver_user_name") or active_stage.get("approver_role_name") or "Assigned Reviewer")
+                if active_stage else "Assigned Reviewer"
+            )
+            raise PermissionDenied(
+                f"Stage {current_stage} ({active_stage.get('title') if active_stage else 'Review'}) requires approval from {target_label}."
+            )
+
+        reviewer_obj = reviewer if getattr(reviewer, "is_authenticated", False) else None
+        reviewer_name = (
+            getattr(reviewer_obj, "name", "")
+            or getattr(reviewer_obj, "username", "")
+            or getattr(reviewer_obj, "phone_number", "")
+            or "Administrator"
+        ) if reviewer_obj else "System"
+
+        if active_stage is not None:
+            active_stage["status"] = "APPROVED"
+            active_stage["reviewed_by_id"] = str(reviewer_obj.id) if reviewer_obj else None
+            active_stage["reviewed_by_name"] = reviewer_name
+            active_stage["reviewed_at"] = timezone.now().isoformat()
+            active_stage["remarks"] = admin_remarks
+            chain[stage_idx] = active_stage
+
+        merged_overrides = {**(req.reviewer_overrides or {}), **(overrides or {})}
+
+        # Intermediate stage completion -> advance sequentially to next approver stage
+        if current_stage < total_stages:
+            next_stage_num = current_stage + 1
+            req.status = "IN_REVIEW"
+            req.current_stage = next_stage_num
+            req.total_stages = total_stages
+            req.approval_chain = chain
+            req.reviewer_overrides = merged_overrides
+            req.reviewed_by = reviewer_obj
+            req.reviewed_at = timezone.now()
+            if admin_remarks:
+                req.admin_remarks = admin_remarks
+            req.save()
+
+            next_stage_obj = chain[next_stage_num - 1] if (next_stage_num - 1) < len(chain) else None
+            stage_title = active_stage.get("title") if active_stage else f"Stage {current_stage}"
+            next_title = next_stage_obj.get("title") if next_stage_obj else f"Stage {next_stage_num}"
+
+            ApprovalActionLog.objects.create(
+                request=req,
+                actor=reviewer_obj,
+                action="STAGE_APPROVED",
+                from_status=prev_status,
+                to_status="IN_REVIEW",
+                notes=admin_remarks or f"Completed {stage_title}; forwarded to {next_title}.",
+                metadata={
+                    "completed_stage": current_stage,
+                    "next_stage": next_stage_num,
+                    "total_stages": total_stages,
+                    "overrides": overrides or {},
+                },
+            )
+
+            notify_stage_approvers(req, next_stage_obj)
+
+            return {
+                "status": "stage_approved",
+                "approval_status": req.status,
+                "approval_request_id": str(req.id),
+                "tracking_code": req.tracking_code,
+                "current_stage": req.current_stage,
+                "total_stages": req.total_stages,
+                "approval_chain": req.approval_chain,
+                "message": f"Stage {current_stage} approved. Forwarded to Stage {next_stage_num} ({next_title}).",
+            }
+
+        # Check if final implementation is deferred to a future date
         today = timezone.localdate()
         parsed_eff_date = effective_date or req.effective_date
         if isinstance(parsed_eff_date, str) and parsed_eff_date.strip():
@@ -841,8 +1153,11 @@ class ApprovalService:
         if parsed_eff_date and parsed_eff_date > today:
             req.status = "SCHEDULED"
             req.effective_date = parsed_eff_date
-            req.reviewer_overrides = overrides or {}
-            req.reviewed_by = reviewer if getattr(reviewer, "is_authenticated", False) else None
+            req.current_stage = total_stages
+            req.total_stages = total_stages
+            req.approval_chain = chain
+            req.reviewer_overrides = merged_overrides
+            req.reviewed_by = reviewer_obj
             req.reviewed_at = timezone.now()
             req.admin_remarks = admin_remarks
             req.save()
@@ -854,23 +1169,29 @@ class ApprovalService:
                 from_status=prev_status,
                 to_status="SCHEDULED",
                 notes=admin_remarks or f"Scheduled for implementation on {parsed_eff_date}",
-                metadata={"overrides": overrides or {}, "effective_date": str(parsed_eff_date)},
+                metadata={"overrides": merged_overrides, "effective_date": str(parsed_eff_date)},
             )
             return {
                 "status": "scheduled",
                 "approval_status": req.status,
                 "approval_request_id": str(req.id),
                 "tracking_code": req.tracking_code,
+                "current_stage": req.current_stage,
+                "total_stages": req.total_stages,
+                "approval_chain": req.approval_chain,
                 "effective_date": str(parsed_eff_date),
                 "message": f"Request approved and scheduled for implementation on {parsed_eff_date}.",
             }
 
-        # Immediate Execution
-        provision_result = handler.on_approve(req, reviewer, overrides=overrides)
+        # Immediate Final Execution
+        provision_result = handler.on_approve(req, reviewer, overrides=merged_overrides)
 
         req.status = "APPROVED"
-        req.reviewer_overrides = overrides or {}
-        req.reviewed_by = reviewer if getattr(reviewer, "is_authenticated", False) else None
+        req.current_stage = total_stages
+        req.total_stages = total_stages
+        req.approval_chain = chain
+        req.reviewer_overrides = merged_overrides
+        req.reviewed_by = reviewer_obj
         req.reviewed_at = timezone.now()
         req.admin_remarks = admin_remarks
         req.target_model = provision_result.get("target_model", handler.target_model)
@@ -884,7 +1205,12 @@ class ApprovalService:
             from_status=prev_status,
             to_status="APPROVED",
             notes=admin_remarks or "Approved and provisioned",
-            metadata={"overrides": overrides or {}, "target_id": req.target_object_id},
+            metadata={
+                "overrides": merged_overrides,
+                "target_id": req.target_object_id,
+                "completed_stage": total_stages,
+                "total_stages": total_stages,
+            },
         )
 
         return {
@@ -892,6 +1218,9 @@ class ApprovalService:
             "approval_status": req.status,
             "approval_request_id": str(req.id),
             "tracking_code": req.tracking_code,
+            "current_stage": req.current_stage,
+            "total_stages": req.total_stages,
+            "approval_chain": req.approval_chain,
             **provision_result,
         }
 
@@ -916,8 +1245,26 @@ class ApprovalService:
         handler = cls.get_handler(req.domain)
         handler.on_reject(req, reviewer, reason=reason)
 
+        reviewer_obj = reviewer if getattr(reviewer, "is_authenticated", False) else None
+        reviewer_name = (
+            getattr(reviewer_obj, "name", "")
+            or getattr(reviewer_obj, "username", "")
+            or getattr(reviewer_obj, "phone_number", "")
+            or "Administrator"
+        ) if reviewer_obj else "System"
+
+        chain = list(req.approval_chain) if isinstance(req.approval_chain, list) else []
+        stage_idx = max(0, int(req.current_stage or 1) - 1)
+        if stage_idx < len(chain) and isinstance(chain[stage_idx], dict):
+            chain[stage_idx]["status"] = "REJECTED"
+            chain[stage_idx]["reviewed_by_id"] = str(reviewer_obj.id) if reviewer_obj else None
+            chain[stage_idx]["reviewed_by_name"] = reviewer_name
+            chain[stage_idx]["reviewed_at"] = timezone.now().isoformat()
+            chain[stage_idx]["remarks"] = reason or admin_remarks
+
         req.status = "REJECTED"
-        req.reviewed_by = reviewer if getattr(reviewer, "is_authenticated", False) else None
+        req.approval_chain = chain
+        req.reviewed_by = reviewer_obj
         req.reviewed_at = timezone.now()
         req.rejection_reason = reason
         req.admin_remarks = admin_remarks

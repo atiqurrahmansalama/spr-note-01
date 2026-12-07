@@ -94,6 +94,7 @@ export default function AppLayout() {
         title: 'Notification Detail',
         category: 'Notifications',
         size: 'md',
+        onBack: () => openDrawer('notifications'),
         content: (
           <NotificationDetailDrawer
             key={`notification_detail_${notifId}`}
@@ -125,12 +126,13 @@ export default function AppLayout() {
       title: 'Notification Detail',
       category: 'Notifications',
       size: 'md',
+      onBack: () => openDrawer('notifications'),
       content: (
         <NotificationDetailDrawer
           key={`notification_detail_${notifId || 'active'}`}
           notificationId={notifId}
           initialNotification={(params as any).initialNotification || null}
-          onBackToList={(params as any).fromCenter ? () => openDrawer('notifications') : undefined}
+          onBackToList={() => openDrawer('notifications')}
           onClose={closeDrawer || closeRightSidebar}
         />
       ),

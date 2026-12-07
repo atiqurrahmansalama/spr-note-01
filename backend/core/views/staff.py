@@ -927,10 +927,14 @@ class StaffOnboardingApplyView(APIView):
 
         source_mode = "PUBLIC_PORTAL" if token_obj else ("ADMIN_QUICK" if data.get('onboarding_mode') == 'QUICK' else "ADMIN_WIZARD")
         form_mode = data.get('onboarding_mode') or (token_obj.onboarding_mode if token_obj else "QUICK")
-        # Public submissions follow the token's auto_approve flag; admin submissions auto-approve by default
-        auto_approve = token_obj.auto_approve if token_obj else True
 
-        from core.services.approval_engine import ApprovalService
+        from core.services.approval_engine import ApprovalService, get_staff_approval_config
+
+        staff_approval_cfg = get_staff_approval_config(institution)
+        token_requires_approval = (not getattr(token_obj, 'auto_approve', True)) if token_obj else False
+        requires_approval = token_requires_approval or bool(staff_approval_cfg.get('approval_enabled', False))
+        auto_approve = not requires_approval
+
         result = ApprovalService.submit_request(
             institution=institution,
             domain="STAFF_ONBOARDING",
@@ -942,6 +946,7 @@ class StaffOnboardingApplyView(APIView):
             source_token_id=str(token_obj.id) if token_obj else None,
             token_obj=token_obj,
             auto_approve=auto_approve,
+            approval_stages=staff_approval_cfg.get('approval_stages'),
         )
         return Response(result, status=status.HTTP_201_CREATED)
 

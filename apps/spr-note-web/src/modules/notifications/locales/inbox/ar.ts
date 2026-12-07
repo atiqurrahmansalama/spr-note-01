@@ -58,6 +58,8 @@ export const notifications = {
   enableDesktopAlerts: 'تفعيل تنبيهات سطح المكتب؟',
   enable: 'تفعيل',
   openNotificationHub: 'فتح مركز إدارة الإشعارات',
+  notificationPreferences: 'تفضيلات الإشعارات',
+  relatedPageSubtitle: 'الانتقال مباشرة إلى الصفحة المرتبطة',
   info: 'معلومات',
   warning: 'تحذير',
   success: 'نجاح',

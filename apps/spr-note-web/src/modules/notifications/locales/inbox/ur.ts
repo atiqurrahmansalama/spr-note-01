@@ -58,6 +58,8 @@ export const notifications = {
   enableDesktopAlerts: 'ڈیسک ٹاپ الرٹس فعال کریں؟',
   enable: 'فعال کریں',
   openNotificationHub: 'نوٹیفکیشن مینجمنٹ ہب کھولیں',
+  notificationPreferences: 'نوٹیفکیشن ترجیحات',
+  relatedPageSubtitle: 'متعلقہ صفحے پر براہ راست جائیں',
   info: 'معلومات',
   warning: 'انتباہ',
   success: 'کامیاب',

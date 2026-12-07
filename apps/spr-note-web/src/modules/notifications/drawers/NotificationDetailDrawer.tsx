@@ -1,14 +1,11 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BellIcon,
   AlertCircleIcon,
-  ClockIcon,
-  TrashIcon,
   ArrowRightIcon,
-  ArrowLeftIcon,
+  ClockIcon,
   LinkIcon,
-  CheckIcon,
+  TrashIcon,
 } from '@/components/ui/Icons';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -17,8 +14,8 @@ import DeleteImpactModal from '@/components/common/DeleteImpactModal';
 import { useToast } from '@/context/ToastContext';
 import { useNotificationsTranslation } from '../locales';
 import {
-  getInAppNotificationById,
   deleteInAppNotification,
+  getInAppNotificationById,
   toggleNotificationReadStatus,
 } from '../services/notificationApi';
 import {
@@ -39,8 +36,8 @@ export interface NotificationDetailDrawerProps {
 /**
  * NotificationDetailDrawer
  *
- * Dedicated Right Sidebar drawer for inspecting a single notification payload,
- * timestamps, metadata, associated navigation links, and read/delete actions.
+ * Minimalist Right Sidebar drawer for reading a notification's full content,
+ * status, and contextual navigation action without technical metadata clutter.
  */
 export default function NotificationDetailDrawer({
   notificationId,
@@ -52,7 +49,7 @@ export default function NotificationDetailDrawer({
 }: NotificationDetailDrawerProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { t, formatDate, formatNumber, isRTL } = useNotificationsTranslation();
+  const { t, formatDate, formatNumber } = useNotificationsTranslation();
 
   const [notification, setNotification] = useState<InAppNotification | null>(() => {
     if (
@@ -106,7 +103,6 @@ export default function NotificationDetailDrawer({
     }
   }, [notificationId, initialNotification, loadNotificationDetail]);
 
-  // Automatically mark unread notifications as read upon viewing in detail drawer
   useEffect(() => {
     if (!notification || notification.is_read) return;
     if (String(autoMarkedReadRef.current) === String(notification.id)) return;
@@ -191,12 +187,8 @@ export default function NotificationDetailDrawer({
     return (
       <DrawerContainer padding="none" spacing="normal">
         <div className="space-y-4 pt-2 animate-pulse">
-          <div className="h-24 w-full theme-bg-app rounded-2xl border-0" />
-          <div className="h-28 w-full theme-bg-app rounded-2xl border-0" />
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="h-12 theme-bg-app rounded-2xl border-0" />
-            <div className="h-12 theme-bg-app rounded-2xl border-0" />
-          </div>
+          <div className="h-36 w-full theme-bg-app rounded-3xl border-0" />
+          <div className="h-14 w-full theme-bg-app rounded-2xl border-0" />
         </div>
       </DrawerContainer>
     );
@@ -212,17 +204,6 @@ export default function NotificationDetailDrawer({
             description={t('noData', 'No records found')}
           />
           <div className="flex items-center justify-center gap-2">
-            {onBackToList && (
-              <CustomButton
-                type="button"
-                variant="sub"
-                size="sm"
-                icon={ArrowLeftIcon}
-                onClick={onBackToList}
-              >
-                {t('backToNotifications', 'Back to Notifications')}
-              </CustomButton>
-            )}
             <CustomButton
               type="button"
               variant="secondary"
@@ -242,63 +223,22 @@ export default function NotificationDetailDrawer({
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <div className="space-y-6 pt-1 pb-8 text-left rtl:text-right @container">
-        {/* Top Back Navigation Strip */}
-        <div className="flex items-center justify-between gap-2">
-          {onBackToList ? (
-            <button
-              type="button"
-              onClick={onBackToList}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl theme-bg-app hover:theme-bg-elevated/40 text-xs font-semibold theme-accent cursor-pointer border-0 transition"
-            >
-              <ArrowLeftIcon className={`w-3.5 h-3.5 ${isRTL ? 'rotate-180' : ''}`} />
-              <span>{t('backToNotifications', 'Back to Notifications')}</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-2 text-xs font-semibold theme-text-secondary">
-              <BellIcon className="w-3.5 h-3.5 theme-accent" />
-              <span>{t('notificationDetail', 'Notification Detail')}</span>
-            </div>
-          )}
-
-          <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg theme-bg-app theme-text-secondary">
-            #{formatNumber(Number(notification.id)) || notification.id}
-          </span>
-        </div>
-
-        {/* 1. Hero Header Summary Card */}
-        <div className="p-4 sm:p-5 rounded-3xl theme-bg-app border-0 space-y-3.5">
+      <div className="space-y-4 pt-1 pb-8 text-left rtl:text-right @container">
+        {/* 1. Clean Primary Content Surface (Category + Time + Title + Message) */}
+        <div className="p-5 rounded-3xl theme-bg-surface shadow-xs border-0 ring-0 space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10.5px] font-bold uppercase tracking-wider ${badge.className}`}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border-0 ${badge.className}`}
               >
-                <TypeIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>{badge.label}</span>
-              </span>
-
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10.5px] font-bold border-0 ${
-                  notification.is_read
-                    ? 'theme-bg-surface theme-text-secondary'
-                    : 'bg-[var(--accent-main)]/15 theme-accent'
-                }`}
-              >
-                {notification.is_read ? (
-                  <>
-                    <CheckIcon className="w-3 h-3 text-emerald-500" />
-                    <span>{t('read', 'Read')}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full theme-bg-accent" />
-                    <span>{t('unread', 'Unread')}</span>
-                  </>
-                )}
+                <TypeIcon className="w-4 h-4" />
+              </div>
+              <span className="text-xs font-semibold theme-text-secondary">
+                {badge.label}
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] font-medium theme-text-secondary">
+            <div className="flex items-center gap-1.5 text-[11px] theme-text-secondary shrink-0">
               <ClockIcon className="w-3.5 h-3.5 opacity-70" />
               <span>
                 {formatRelativeNotificationTime(
@@ -311,130 +251,67 @@ export default function NotificationDetailDrawer({
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-2.5">
             <h2 className="text-base font-bold theme-text-primary leading-snug">
               {notification.title}
             </h2>
-            <div className="text-[11px] theme-text-secondary flex items-center gap-2 flex-wrap">
-              <span>
-                {formatDate(notification.created_at, {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}
-              </span>
-              {notification.read_at && (
-                <>
-                  <span>•</span>
-                  <span>
-                    {t('readAt', 'Read at')}:{' '}
-                    {formatDate(notification.read_at, { timeStyle: 'short' })}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
 
-        {/* 2. Message Body */}
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-2 px-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-              {t('messagePayload', 'Notification Message')}
+            <p className="text-[13px] theme-text-primary/90 leading-relaxed whitespace-pre-wrap">
+              {notification.message}
+            </p>
+          </div>
+
+          <div className="pt-1 flex items-center gap-2 flex-wrap text-[11px] theme-text-muted">
+            <span>
+              {formatDate(notification.created_at, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
             </span>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl theme-bg-app border-0 text-xs sm:text-[13px] theme-text-primary leading-relaxed whitespace-pre-wrap">
-            {notification.message}
+            {notification.read_at && (
+              <>
+                <span>•</span>
+                <span>
+                  {t('readAt', 'Read at')}:{' '}
+                  {formatDate(notification.read_at, { timeStyle: 'short' })}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
-        {/* 3. Associated Action Card */}
+        {/* 3. Clean Action CTA Card (Only when action_url exists) */}
         {notification.action_url && (
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 px-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-                {t('openAction', 'Open Associated Page')}
-              </span>
-            </div>
-
-            <div className="p-4 rounded-2xl border-0 bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20 flex flex-col @[460px]:flex-row @[460px]:items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs font-bold theme-text-primary mb-0.5">
-                  <LinkIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-                  <span className="truncate">
-                    {t('openAction', 'Open Associated Page')}
-                  </span>
+          <div className="p-4 rounded-2xl border-0 bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20 flex flex-col @[460px]:flex-row @[460px]:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0 border-0">
+                <LinkIcon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold theme-text-primary truncate">
+                  {t('openAction', 'Open Associated Page')}
                 </div>
-                <div className="text-[11px] theme-text-secondary font-mono truncate">
-                  {notification.action_url}
+                <div className="text-[11px] theme-text-secondary truncate">
+                  {t('relatedPageSubtitle', 'Continue directly to the linked module')}
                 </div>
               </div>
-
-              <CustomButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={ArrowRightIcon}
-                onClick={handleOpenAction}
-                className="shrink-0 self-start @[460px]:self-center"
-              >
-                {t('viewPage', 'Go to Page')}
-              </CustomButton>
             </div>
+
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={ArrowRightIcon}
+              onClick={handleOpenAction}
+              className="shrink-0 self-start @[460px]:self-center"
+            >
+              {t('viewPage', 'Go to Page')}
+            </CustomButton>
           </div>
         )}
 
-        {/* 4. Notification Metadata */}
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-2 px-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-              {t('metadata', 'Notification Metadata')}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5 text-xs">
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-2">
-              <span className="text-[11px] theme-text-secondary">
-                {t('recipient', 'Recipient')}
-              </span>
-              <span className="text-xs font-bold font-mono theme-text-primary truncate">
-                {notification.recipient_username
-                  ? `@${notification.recipient_username}`
-                  : `#${notification.recipient}`}
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-2">
-              <span className="text-[11px] theme-text-secondary">
-                {t('notificationId', 'Notification ID')}
-              </span>
-              <span className="text-xs font-bold font-mono theme-text-secondary truncate">
-                #{notification.id}
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-2">
-              <span className="text-[11px] theme-text-secondary">
-                {t('type', 'Type')}
-              </span>
-              <span className="text-xs font-bold font-mono theme-text-primary uppercase truncate">
-                {notification.notification_type || 'INFO'}
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-2">
-              <span className="text-[11px] theme-text-secondary">
-                {t('channel', 'Channel')}
-              </span>
-              <span className="text-xs font-bold font-mono theme-accent truncate">
-                {t('channelInApp', 'IN-APP ALERT')}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 5. Footer Action Controls */}
-        <div className="pt-2 flex items-center justify-between gap-2 flex-wrap">
+        {/* 3. Minimal Footer Controls */}
+        <div className="pt-1 px-1 flex items-center justify-between gap-2 flex-wrap">
           <CustomButton
             type="button"
             variant="danger-subtle"
@@ -443,38 +320,24 @@ export default function NotificationDetailDrawer({
             onClick={() => setShowDeleteModal(true)}
             disabled={updatingStatus || isDeleting}
           >
-            {t('deleteNotification', 'Delete Notification')}
+            {t('delete', 'Delete')}
           </CustomButton>
 
-          <div className="flex items-center gap-2">
-            <CustomButton
-              type="button"
-              variant="sub"
-              size="sm"
-              onClick={handleToggleRead}
-              disabled={updatingStatus || isDeleting}
-              loading={updatingStatus}
-            >
-              {notification.is_read
-                ? t('markAsUnread', 'Mark as Unread')
-                : t('markAsRead', 'Mark as Read')}
-            </CustomButton>
-
-            {onBackToList && (
-              <CustomButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={onBackToList}
-              >
-                {t('back', 'Back')}
-              </CustomButton>
-            )}
-          </div>
+          <CustomButton
+            type="button"
+            variant="sub"
+            size="sm"
+            onClick={handleToggleRead}
+            disabled={updatingStatus || isDeleting}
+            loading={updatingStatus}
+          >
+            {notification.is_read
+              ? t('markAsUnread', 'Mark as Unread')
+              : t('markAsRead', 'Mark as Read')}
+          </CustomButton>
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
       {showDeleteModal && (
         <DeleteImpactModal
           isOpen={showDeleteModal}

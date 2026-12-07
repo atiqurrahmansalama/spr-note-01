@@ -58,6 +58,8 @@ export const notifications = {
   enableDesktopAlerts: 'ডেস্কটপ অ্যালার্ট চালু করবেন?',
   enable: 'চালু করুন',
   openNotificationHub: 'নোটিফিকেশন ম্যানেজমেন্ট হাবে যান',
+  notificationPreferences: 'নোটিফিকেশন পছন্দসমূহ',
+  relatedPageSubtitle: 'সরাসরি সংশ্লিষ্ট পেজে যান',
   info: 'তথ্য',
   warning: 'সতর্কতা',
   success: 'সফল',

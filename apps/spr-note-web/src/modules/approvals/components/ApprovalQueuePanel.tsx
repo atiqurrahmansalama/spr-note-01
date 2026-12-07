@@ -49,7 +49,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
     handleReject,
   } = useApprovalQueue({
     domain: activeDomainFilter as ApprovalDomain,
-    initialStatus: 'PENDING',
+    initialStatus: 'PENDING,IN_REVIEW',
   });
 
   const [selectedRequest, setSelectedRequest] = useState<ApprovalRequestItem | null>(null);
@@ -87,6 +87,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
 
   const statusOptions = useMemo(
     () => [
+      { value: 'PENDING,IN_REVIEW', label: t('statusActiveQueue', 'Active Queue') },
       { value: 'PENDING', label: t('statusPending', 'Pending Review') },
       { value: 'IN_REVIEW', label: t('statusInReview', 'Under Review') },
       { value: 'APPROVED', label: t('statusApproved', 'Approved') },
@@ -159,7 +160,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
             <span className="text-[10px] font-mono font-bold theme-text-secondary tracking-wider block">
               {item.tracking_code}
             </span>
-            <div className="text-xs sm:text-sm font-bold theme-text-primary truncate">
+            <div className="text-xs @[480px]:text-sm font-bold theme-text-primary truncate">
               {item.applicant_name || 'Applicant'}
             </div>
             <div className="text-[11px] theme-text-secondary truncate">
@@ -217,9 +218,33 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
       {
         key: 'status',
         label: t('colStatus', 'STATUS'),
-        minWidth: 120,
+        minWidth: 150,
         align: 'center',
-        render: (item) => <ApprovalStatusBadge status={item.status} />,
+        render: (item) => {
+          const totalStages = item.total_stages || item.approval_chain?.length || 1;
+          const currentStage = item.current_stage || 1;
+          const activeStage = item.approval_chain?.find((s) => Number(s.stage_order) === Number(currentStage));
+          const activeAssignee =
+            activeStage?.approver_type === 'USER'
+              ? activeStage?.approver_user_name
+              : activeStage?.approver_role_name;
+
+          return (
+            <div className="flex flex-col items-center gap-1">
+              <ApprovalStatusBadge status={item.status} />
+              {(totalStages > 1 || activeAssignee) && (item.status === 'PENDING' || item.status === 'IN_REVIEW') && (
+                <span className="text-[10px] font-semibold theme-text-secondary px-2 py-0.5 rounded-lg theme-bg-app truncate max-w-[160px]">
+                  {totalStages > 1
+                    ? `${t('stageProgressBadge', 'Stage {{current}}/{{total}}', {
+                        current: formatNumber(currentStage),
+                        total: formatNumber(totalStages),
+                      })}${activeAssignee ? ` · ${activeAssignee}` : ''}`
+                    : activeAssignee}
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         key: 'actions',
@@ -281,7 +306,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
             <div className="w-full @[400px]:w-44">
               <CustomSelect
                 value={statusFilter}
-                onChange={(val: string) => setStatusFilter(val || 'PENDING')}
+                onChange={(val: string) => setStatusFilter(val || 'PENDING,IN_REVIEW')}
                 options={statusOptions}
               />
             </div>
@@ -304,7 +329,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
           title={t('allCaughtUp', 'All Caught Up')}
           description={t('noRequestsFound', 'No approval requests match your criteria')}
           action={
-            searchQuery.trim() !== '' || activeDomainFilter !== 'ALL' || statusFilter !== 'PENDING'
+            searchQuery.trim() !== '' || activeDomainFilter !== 'ALL' || statusFilter !== 'PENDING,IN_REVIEW'
               ? {
                   label: t('resetFilters', 'Reset Filters'),
                   icon: RefreshIcon,
@@ -313,12 +338,12 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
                   onClick: () => {
                     setSearchQuery('');
                     setActiveDomainFilter('ALL');
-                    setStatusFilter('PENDING');
+                    setStatusFilter('PENDING,IN_REVIEW');
                   },
                 }
               : undefined
           }
-          className="rounded-3xl theme-bg-surface shadow-xs py-10 sm:py-12"
+          className="rounded-3xl theme-bg-surface shadow-xs py-10 @[560px]:py-12"
         />
       ) : viewMode === 'table' ? (
         <DataTable
@@ -342,6 +367,14 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
                     {item.tracking_code}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                    {(item.total_stages || 1) > 1 && (item.status === 'PENDING' || item.status === 'IN_REVIEW') && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[var(--accent-main)]/15 theme-accent-text">
+                        {t('stageProgressBadge', 'Stage {{current}}/{{total}}', {
+                          current: formatNumber(item.current_stage || 1),
+                          total: formatNumber(item.total_stages || 1),
+                        })}
+                      </span>
+                    )}
                     <ApprovalStatusBadge status={item.status} />
                     <ActionMenu
                       align="right"
