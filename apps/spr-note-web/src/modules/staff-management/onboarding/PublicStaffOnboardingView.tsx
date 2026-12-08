@@ -1296,15 +1296,13 @@ export const PublicStaffOnboardingView: React.FC = () => {
             onCompleted={(receipt) => setSubmittedReceipt(receipt)}
           />
         ) : (
-          <div className="rounded-3xl theme-bg-surface shadow-xs p-5 sm:p-7 md:p-8 border-0">
-            <StaffOnboardingWizard
-              isPublic={true}
-              initialData={candidateInitialData}
-              tokenMeta={tokenMeta}
-              onCancel={() => window.location.reload()}
-              onCompleted={(receipt) => setSubmittedReceipt(receipt)}
-            />
-          </div>
+          <StaffOnboardingWizard
+            isPublic={true}
+            initialData={candidateInitialData}
+            tokenMeta={tokenMeta}
+            onCancel={() => window.location.reload()}
+            onCompleted={(receipt) => setSubmittedReceipt(receipt)}
+          />
         )}
       </div>
     </PublicPortalShell>

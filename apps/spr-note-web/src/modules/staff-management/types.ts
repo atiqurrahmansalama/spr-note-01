@@ -44,6 +44,18 @@ export interface StaffValidationIssue {
   message: string;
 }
 
+export interface StaffBankAccountItem {
+  id: string;
+  bank_name: string;
+  account_no: string;
+}
+
+export interface StaffMobileBankingItem {
+  id: string;
+  number: string;
+  note: string;
+}
+
 export interface StaffOnboardingPayload {
   token?: string;
   user_id?: string | number;
@@ -61,7 +73,12 @@ export interface StaffOnboardingPayload {
   dob?: string;
   nid_no?: string;
   blood_group?: string;
+  marital_status?: string;
+  nationality?: string;
+  emergency_contact_name?: string;
+  emergency_contact_name_i18n?: LocalizedValue;
   emergency_contact?: string;
+  emergency_contact_relation?: string;
   photo_url?: string;
 
   // Role & Department
@@ -76,14 +93,19 @@ export interface StaffOnboardingPayload {
   highest_degree?: string;
   specialization?: string;
   experience_details?: string;
+  experience_details_i18n?: LocalizedValue;
   max_daily_periods?: number;
   cv_url?: string;
   cv_name?: string;
   cv_size?: string;
   documents?: Array<{
+    id?: string;
     title: string;
-    url: string;
+    is_required?: boolean;
+    url?: string;
+    file_url?: string;
     file_name?: string;
+    file_size?: string;
   }>;
 
   // Address
@@ -98,14 +120,18 @@ export interface StaffOnboardingPayload {
   permanent_upazila_thana?: string;
 
   // Payroll
+  expected_salary_type?: SalaryType;
+  expected_salary?: number;
   salary_type?: SalaryType;
   base_salary?: number;
   medical_allowance?: number;
   house_rent?: number;
   bank_name?: string;
   bank_account_no?: string;
+  bank_accounts?: StaffBankAccountItem[];
   mobile_banking_no?: string;
-  shift_type?: 'MORNING' | 'EVENING' | 'NIGHT' | 'ROTATING';
+  mobile_banking_accounts?: StaffMobileBankingItem[];
+  shift_type?: 'MORNING' | 'EVENING' | 'NIGHT' | 'ROTATIONAL';
 }
 
 export interface TeacherAssignmentItem {

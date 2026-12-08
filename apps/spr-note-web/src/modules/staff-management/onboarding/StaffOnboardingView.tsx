@@ -134,7 +134,14 @@ export const StaffOnboardingView: React.FC = () => {
             joining_date: staff.joining_date || '',
             nid_no: staff.nid_no || '',
             blood_group: staff.blood_group || '',
+            marital_status: staff.marital_status || '',
+            nationality: staff.nationality || 'Bangladeshi',
+            emergency_contact_name: staff.emergency_contact_name || '',
+            emergency_contact_name_i18n: staff.emergency_contact_name
+              ? { en: staff.emergency_contact_name }
+              : {},
             emergency_contact: staff.emergency_contact || '',
+            emergency_contact_relation: staff.emergency_contact_relation || '',
             address: staff.address || '',
             division: staff.division || '',
             district: staff.district || '',
@@ -144,7 +151,20 @@ export const StaffOnboardingView: React.FC = () => {
             base_salary: Number(staff.base_salary) || 0,
             bank_name: staff.bank_name || '',
             bank_account_no: staff.bank_account_no || '',
+            bank_accounts:
+              staff.bank_name || staff.bank_account_no
+                ? [
+                    {
+                      id: 'bank_0',
+                      bank_name: staff.bank_name || '',
+                      account_no: staff.bank_account_no || '',
+                    },
+                  ]
+                : [{ id: 'bank_0', bank_name: '', account_no: '' }],
             mobile_banking_no: staff.mobile_banking_no || '',
+            mobile_banking_accounts: staff.mobile_banking_no
+              ? [{ id: 'mfs_0', number: staff.mobile_banking_no, note: '' }]
+              : [{ id: 'mfs_0', number: '', note: '' }],
             highest_degree: staff.teacher_detail?.highest_degree || '',
             specialization: staff.teacher_detail?.specialization || '',
             max_daily_periods: staff.teacher_detail?.max_daily_periods || 4,

@@ -107,6 +107,58 @@ export function buildCandidateInitialData(user: any): CandidateInitialData | und
 }
 
 /**
+ * Ensures mandatory Resume / Bio-Data (CV) row is always present inside documents vault.
+ */
+export function ensureMandatoryStaffDocuments(
+  rawDocs: any[] = [],
+  legacyCvUrl = '',
+  legacyCvName = '',
+  legacyCvSize = ''
+) {
+  const list = Array.isArray(rawDocs) ? rawDocs : [];
+  const normalized = list.map((d: any, idx: number) => ({
+    id: d?.id || `staff_doc_${idx}`,
+    title: d?.title || '',
+    is_required: Boolean(d?.is_required),
+    file_url: d?.file_url || d?.url || '',
+    file_name: d?.file_name || '',
+    file_size: d?.file_size || '',
+  }));
+
+  const isCvMatch = (d: any) =>
+    d.id === 'staff_doc_req_cv' || /resume|bio-data|\bcv\b/i.test(String(d.title || ''));
+
+  const hasCvRow = normalized.some(isCvMatch);
+  if (hasCvRow) {
+    return normalized.map((d: any) =>
+      isCvMatch(d)
+        ? {
+            ...d,
+            id: d.id || 'staff_doc_req_cv',
+            title: d.title || 'Resume / Bio-Data (CV)',
+            is_required: true,
+            file_url: d.file_url || legacyCvUrl || '',
+            file_name: d.file_name || legacyCvName || '',
+            file_size: d.file_size || legacyCvSize || '',
+          }
+        : d
+    );
+  }
+
+  return [
+    {
+      id: 'staff_doc_req_cv',
+      title: 'Resume / Bio-Data (CV)',
+      is_required: true,
+      file_url: legacyCvUrl || '',
+      file_name: legacyCvName || '',
+      file_size: legacyCvSize || '',
+    },
+    ...normalized,
+  ];
+}
+
+/**
  * Builds canonical onboarding form payload merging optional draft values and token metadata.
  * Reused by both Quick Staff Onboarding and Full Onboarding Wizard to guarantee draft continuity.
  */
@@ -154,7 +206,18 @@ export function buildInitialStaffPayload(
     dob: initialData.dob || "",
     nid_no: initialData.nid_no || "",
     blood_group: initialData.blood_group || "",
+    marital_status: initialData.marital_status || "",
+    nationality: initialData.nationality || "Bangladeshi",
+    emergency_contact_name: initialData.emergency_contact_name || "",
+    emergency_contact_name_i18n:
+      initialData.emergency_contact_name_i18n &&
+      typeof initialData.emergency_contact_name_i18n === 'object'
+        ? initialData.emergency_contact_name_i18n
+        : initialData.emergency_contact_name
+          ? { en: String(initialData.emergency_contact_name) }
+          : {},
     emergency_contact: initialData.emergency_contact || "",
+    emergency_contact_relation: initialData.emergency_contact_relation || "",
     photo_url: initialData.photo_url || "",
 
     // Role & Hierarchy
@@ -170,7 +233,7 @@ export function buildInitialStaffPayload(
         ? tokenMeta.allowed_designations[0]
         : '') ||
       initialData.designation ||
-      "Faculty Member",
+      "",
     rank_order: tokenMeta?.rank_order || initialData.rank_order || 99,
     department:
       (Array.isArray(tokenMeta?.allowed_departments) && tokenMeta.allowed_departments.length === 1
@@ -185,13 +248,29 @@ export function buildInitialStaffPayload(
     highest_degree: initialData.highest_degree || initialData.teacher_detail?.highest_degree || "",
     specialization: initialData.specialization || initialData.teacher_detail?.specialization || "",
     experience_details: initialData.experience_details || "",
+    experience_details_i18n:
+      initialData.experience_details_i18n &&
+      typeof initialData.experience_details_i18n === 'object'
+        ? initialData.experience_details_i18n
+        : initialData.experience_details
+          ? { en: String(initialData.experience_details) }
+          : {},
     max_daily_periods: initialData.max_daily_periods || initialData.teacher_detail?.max_daily_periods || 4,
 
-    // Documents
+    // Documents (Ensure mandatory Resume / Bio-Data (CV) slot exists inside MultiDocumentManager)
     cv_url: initialData.cv_url || "",
     cv_name: initialData.cv_name || "",
     cv_size: initialData.cv_size || "",
-    documents: initialData.documents || initialData.certificates || [],
+    documents: ensureMandatoryStaffDocuments(
+      Array.isArray(initialData.documents)
+        ? initialData.documents
+        : Array.isArray(initialData.certificates)
+          ? initialData.certificates
+          : [],
+      initialData.cv_url || '',
+      initialData.cv_name || '',
+      initialData.cv_size || ''
+    ),
 
     // Address
     address: initialData.address || "",
@@ -205,13 +284,44 @@ export function buildInitialStaffPayload(
     permanent_upazila_thana: initialData.permanent_upazila_thana || "",
 
     // Payroll & Banking
+    expected_salary_type: initialData.expected_salary_type || initialData.salary_type || "MONTHLY_FIXED",
+    expected_salary: Number(initialData.expected_salary) || 0,
     salary_type: initialData.salary_type || "MONTHLY_FIXED",
     base_salary: initialData.base_salary || 0,
     medical_allowance: initialData.medical_allowance || 0,
     house_rent: initialData.house_rent || 0,
     bank_name: initialData.bank_name || "",
     bank_account_no: initialData.bank_account_no || "",
+    bank_accounts:
+      Array.isArray(initialData.bank_accounts) && initialData.bank_accounts.length > 0
+        ? initialData.bank_accounts.map((b: any, i: number) => ({
+            id: b?.id || `bank_${i}`,
+            bank_name: b?.bank_name || '',
+            account_no: b?.account_no || '',
+          }))
+        : [
+            {
+              id: 'bank_0',
+              bank_name: initialData.bank_name || '',
+              account_no: initialData.bank_account_no || '',
+            },
+          ],
     mobile_banking_no: initialData.mobile_banking_no || "",
-    shift_type: initialData.shift_type || "MORNING",
+    mobile_banking_accounts:
+      Array.isArray(initialData.mobile_banking_accounts) &&
+      initialData.mobile_banking_accounts.length > 0
+        ? initialData.mobile_banking_accounts.map((m: any, i: number) => ({
+            id: m?.id || `mfs_${i}`,
+            number: m?.number || '',
+            note: m?.note || '',
+          }))
+        : [
+            {
+              id: 'mfs_0',
+              number: initialData.mobile_banking_no || '',
+              note: '',
+            },
+          ],
+    shift_type: initialData.shift_type || initialData.general_detail?.shift_type || "MORNING",
   };
 }

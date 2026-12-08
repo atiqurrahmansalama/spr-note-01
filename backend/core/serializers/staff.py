@@ -148,8 +148,12 @@ class StaffProfileSerializer(serializers.ModelSerializer):
             'employment_status',
             'joining_date',
             'nid_no',
+            'emergency_contact_name',
             'emergency_contact',
+            'emergency_contact_relation',
             'blood_group',
+            'marital_status',
+            'nationality',
             'address',
             'division',
             'district',
@@ -749,8 +753,14 @@ class StaffOnboardingApplicationSerializer(serializers.Serializer):
     )
     nid_no = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     blood_group = serializers.CharField(max_length=10, required=False, allow_blank=True, default='')
+    marital_status = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    nationality = serializers.CharField(max_length=80, required=False, allow_blank=True, default='')
+    emergency_contact_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    emergency_contact_name_i18n = serializers.JSONField(required=False, default=dict)
     emergency_contact = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
+    emergency_contact_relation = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     photo_url = serializers.CharField(required=False, allow_blank=True, default='')
+    onboarding_mode = serializers.CharField(max_length=20, required=False, allow_blank=True, default='FULL')
 
     # Staff Role & Hierarchy
     staff_type = serializers.CharField(max_length=50, required=False, default='TEACHING')
@@ -768,7 +778,16 @@ class StaffOnboardingApplicationSerializer(serializers.Serializer):
     # Academic & Duty
     highest_degree = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
     specialization = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    experience_details = serializers.CharField(required=False, allow_blank=True, default='')
+    experience_details_i18n = serializers.JSONField(required=False, default=dict)
+    shift_type = serializers.CharField(max_length=20, required=False, allow_blank=True, default='MORNING')
     max_daily_periods = serializers.IntegerField(default=4, required=False)
+
+    # Documents Vault
+    cv_url = serializers.CharField(required=False, allow_blank=True, default='')
+    cv_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    cv_size = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
+    documents = serializers.JSONField(required=False, default=list)
 
     # Address
     address = serializers.CharField(required=False, allow_blank=True, default='')
@@ -781,13 +800,21 @@ class StaffOnboardingApplicationSerializer(serializers.Serializer):
     perm_district = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     perm_upazila = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     perm_postal_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    permanent_address = serializers.CharField(required=False, allow_blank=True, default='')
+    permanent_division = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
+    permanent_district = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
+    permanent_upazila_thana = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
 
     # Payroll & Banking
+    expected_salary_type = serializers.ChoiceField(choices=StaffProfile.SALARY_TYPE_CHOICES, required=False, default='MONTHLY_FIXED')
+    expected_salary = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, default=Decimal('0.00'))
     salary_type = serializers.ChoiceField(choices=StaffProfile.SALARY_TYPE_CHOICES, default='MONTHLY_FIXED')
     base_salary = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, default=Decimal('0.00'))
     bank_name = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     bank_account_no = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
+    bank_accounts = serializers.JSONField(required=False, default=list)
     mobile_banking_no = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
+    mobile_banking_accounts = serializers.JSONField(required=False, default=list)
 
     def to_internal_value(self, data):
         # Coerce empty string date/nullable values to None so optional blank fields (e.g. dob="")

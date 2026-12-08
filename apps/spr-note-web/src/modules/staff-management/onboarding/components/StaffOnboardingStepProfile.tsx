@@ -3,7 +3,14 @@ import CustomInput from '@/components/ui/CustomInput';
 import CustomSelect from '@/components/ui/CustomSelect';
 import MediaViewerModal, { type MediaCropSaveResult } from '@/components/ui/MediaViewerModal';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
-import { CameraIcon, CloseIcon, EyeIcon } from '@/components/ui/Icons';
+import {
+  CameraIcon,
+  CloseIcon,
+  CropIcon,
+  EyeIcon,
+  PhoneIcon,
+  TeacherIcon,
+} from '@/components/ui/Icons';
 import { hasAnyLanguageContent } from '@/i18n/localizedEntity';
 import { useStaffTranslation } from '../../locales';
 import type { StaffOnboardingPayload } from '../../types';
@@ -13,11 +20,12 @@ interface StaffOnboardingStepProfileProps {
   errors: Record<string, string>;
   photoInputRef: React.RefObject<HTMLInputElement | null>;
   photoFileName?: string;
+  computedAge?: string;
   onChange: (field: keyof StaffOnboardingPayload, val: any) => void;
+  onPhotoSelect?: (file: File | null) => void;
   onPhotoChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onPhotoCropped?: (result: MediaCropSaveResult) => void;
   onRemovePhoto: () => void;
-  mode?: 'full' | 'quick';
 }
 
 export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProps> = ({
@@ -25,14 +33,16 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
   errors,
   photoInputRef,
   photoFileName = 'staff-photo.jpg',
+  computedAge = '',
   onChange,
+  onPhotoSelect,
   onPhotoChange,
   onPhotoCropped,
   onRemovePhoto,
-  mode = 'full',
 }) => {
   const { t } = useStaffTranslation();
   const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
 
   const genderOptions = useMemo(
     () => [
@@ -45,7 +55,7 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
 
   const bloodGroupOptions = useMemo(
     () => [
-      { value: '', label: t('selectBloodGroupOptional', 'Select Blood Group (Optional)') },
+      { value: '', label: t('selectBloodGroup', 'Select Blood Group') },
       { value: 'A+', label: 'A+' },
       { value: 'A-', label: 'A-' },
       { value: 'B+', label: 'B+' },
@@ -58,110 +68,86 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
     [t]
   );
 
-  // Core shared fields reused between Full Wizard and Quick Staff Onboarding
+  // Dynamically adapt Marital Status options based on selected Gender
+  const maritalStatusOptions = useMemo(() => {
+    const gender = String(formData.gender || 'MALE').toUpperCase();
+    const widowedLabel =
+      gender === 'FEMALE'
+        ? t('maritalWidow', 'Widow')
+        : gender === 'MALE'
+          ? t('maritalWidower', 'Widower')
+          : t('maritalWidowed', 'Widowed');
+
+    return [
+      { value: '', label: t('selectMaritalStatus', 'Select Marital Status') },
+      { value: 'SINGLE', label: t('maritalSingle', 'Single') },
+      { value: 'MARRIED', label: t('maritalMarried', 'Married') },
+      { value: 'WIDOWED', label: widowedLabel },
+      { value: 'DIVORCED', label: t('maritalDivorced', 'Divorced') },
+    ];
+  }, [formData.gender, t]);
+
   const nameFieldValue =
     formData.name_i18n && hasAnyLanguageContent(formData.name_i18n)
       ? formData.name_i18n
       : formData.name;
 
-  const nameField = (
-    <div data-field-id="name">
-      <CustomInput
-        id="staff-field-name"
-        label={t('fullName', 'Full Name')}
-        name="name"
-        multiLanguage={true}
-        requireEnglish={true}
-        required={true}
-        placeholder={t('fullNameEnPlaceholder', 'e.g. Mufti Muhammad Abdullah')}
-        value={nameFieldValue}
-        onChange={(val) => onChange('name', val)}
-        error={errors.name}
-      />
-    </div>
-  );
-
-  const phoneField = (
-    <div data-field-id="phone_number">
-      <CustomInput
-        id="staff-field-phone_number"
-        label={t('phoneNumber', 'Primary Phone Number')}
-        name="phone_number"
-        type="tel"
-        required={true}
-        placeholder={t('phoneNumberPlaceholder', '017XXXXXXXX')}
-        value={formData.phone_number}
-        onChange={(val) => onChange('phone_number', val)}
-        error={errors.phone_number}
-      />
-    </div>
-  );
-
-  const emailField = (
-    <div data-field-id="email">
-      <CustomInput
-        id="staff-field-email"
-        label={t('emailAddress', 'Email Address')}
-        name="email"
-        type="email"
-        required={true}
-        placeholder={t('emailAddressPlaceholder', 'teacher@institution.edu')}
-        value={formData.email || ''}
-        onChange={(val) => onChange('email', val)}
-        error={errors.email}
-      />
-    </div>
-  );
-
-  // Compact mode for Quick Staff Onboarding (container-responsive 2 column grid)
-  if (mode === 'quick') {
-    return (
-      <div className="@container border-0">
-        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-start border-0 animate-fade-in">
-          <div className="@[480px]:col-span-2">{nameField}</div>
-          {phoneField}
-          {emailField}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="@container space-y-5 animate-fade-in border-0">
-      {/* Section Card 1: Profile Identity & Portrait Photo */}
+      {/* Section 1: Personal Identity, Demographics & Portrait Photo */}
       <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-5">
-        <div className="text-start">
-          <h4 className="text-sm font-bold theme-text-primary">
-            {t('profileSectionTitle', 'Personal Identity & Contact')}
-          </h4>
-          <p className="text-xs theme-text-secondary mt-0.5">
-            {t(
-              'profileSectionSubtitle',
-              'Enter the candidate full name (English required), primary contact details, and passport photo.'
-            )}
-          </p>
+        <div className="flex items-center gap-2 pb-1">
+          <TeacherIcon className="w-4 h-4 theme-accent shrink-0" />
+          <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+            {t('profileSectionTitle', 'Personal Identity & Photo')}
+          </h3>
         </div>
 
-        <div className="grid grid-cols-1 @[660px]:grid-cols-[1fr_auto] gap-6 items-start border-0">
-          <div className="space-y-4 min-w-0">
-            {nameField}
+        <div className="flex flex-col-reverse @[640px]:flex-row items-center @[640px]:items-start justify-between gap-7 @[760px]:gap-10 border-0">
+          <div className="w-full flex-1 space-y-4 min-w-0">
+            {/* Row 1 beside Photo: Full Name (2 cols) + Gender (1 col) */}
+            <div className="grid grid-cols-1 @[520px]:grid-cols-3 gap-4 items-start">
+              <div data-field-id="name" className="@[520px]:col-span-2">
+                <CustomInput
+                  id="staff-field-name"
+                  label={t('fullName', 'Full Name')}
+                  name="name"
+                  multiLanguage={true}
+                  requireEnglish={true}
+                  required={true}
+                  placeholder={t('fullNameEnPlaceholder', 'e.g. Mufti Muhammad Abdullah')}
+                  value={nameFieldValue}
+                  onChange={(val) => onChange('name', val)}
+                  error={errors.name}
+                />
+              </div>
 
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-start">
-              {phoneField}
-              {emailField}
+              <CustomSelect
+                label={t('gender', 'Gender')}
+                options={genderOptions}
+                value={formData.gender}
+                onChange={(val) => onChange('gender', val)}
+                required={true}
+              />
             </div>
 
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-start">
-              <div data-field-id="emergency_contact">
-                <CustomInput
-                  id="staff-field-emergency_contact"
-                  label={t('emergencyContact', 'Emergency Contact Phone')}
-                  name="emergency_contact"
-                  type="tel"
-                  placeholder={t('phoneNumberPlaceholder', '017XXXXXXXX')}
-                  value={formData.emergency_contact || ''}
-                  onChange={(val) => onChange('emergency_contact', val)}
-                  error={errors.emergency_contact}
+            {/* Row 2 beside Photo: Date of Birth (with Age pill) + National ID */}
+            <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-4 items-start">
+              <div>
+                <div className="flex justify-between items-center mb-1.5 min-h-[16px]">
+                  <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider">
+                    {t('dateOfBirth', 'Date of Birth')}
+                  </label>
+                  {computedAge && (
+                    <span className="text-[10px] font-bold theme-bg-accent-soft theme-accent px-2 py-0.5 rounded-lg border-0">
+                      {t('common.age', 'Age')}: {computedAge}
+                    </span>
+                  )}
+                </div>
+                <ReusableCalendar
+                  selectedDate={formData.dob || ''}
+                  onSelectDate={(val: string) => onChange('dob', val)}
+                  placeholder={t('selectDateOfBirth', 'Select date of birth')}
                 />
               </div>
 
@@ -177,15 +163,61 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
                 />
               </div>
             </div>
+
+            {/* Row 3 beside Photo: Blood Group + Dynamic Marital Status + Nationality */}
+            <div className="grid grid-cols-1 @[520px]:grid-cols-3 gap-4 items-start">
+              <CustomSelect
+                label={t('bloodGroup', 'Blood Group')}
+                options={bloodGroupOptions}
+                value={formData.blood_group || ''}
+                onChange={(val) => onChange('blood_group', val)}
+              />
+
+              <CustomSelect
+                label={t('maritalStatus', 'Marital Status')}
+                options={maritalStatusOptions}
+                value={formData.marital_status || ''}
+                onChange={(val) => onChange('marital_status', val)}
+              />
+
+              <CustomInput
+                label={t('nationalityLabel', 'Nationality')}
+                name="nationality"
+                placeholder={t('nationalityPlaceholder', 'e.g. Bangladeshi')}
+                value={formData.nationality || ''}
+                onChange={(val) => onChange('nationality', val)}
+              />
+            </div>
           </div>
 
-          {/* Portrait Photo Box with Generous Right Spacing + Shared MediaViewerModal */}
-          <div className="@[660px]:pe-6 @[840px]:pe-8 flex flex-col items-center justify-center border-0">
+          {/* Portrait Photo Dropzone */}
+          <div className="shrink-0 flex flex-col items-center gap-2 @[640px]:pe-6 @[840px]:pe-8">
             <div
               onClick={() =>
                 formData.photo_url ? setIsPhotoViewerOpen(true) : photoInputRef.current?.click()
               }
-              className="relative w-36 h-44 rounded-3xl theme-bg-app hover:theme-bg-elevated/40 transition-all flex flex-col items-center justify-center cursor-pointer shadow-xs group overflow-hidden border-0"
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setIsDraggingPhoto(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingPhoto(true);
+              }}
+              onDragLeave={() => setIsDraggingPhoto(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingPhoto(false);
+                const dropped = e.dataTransfer.files?.[0] || null;
+                if (onPhotoSelect) {
+                  onPhotoSelect(dropped);
+                }
+              }}
+              className={`relative w-36 @[480px]:w-40 h-44 @[480px]:h-48 rounded-3xl border-0 overflow-hidden transition-all duration-200 flex flex-col items-center justify-center cursor-pointer shadow-xs group ${
+                isDraggingPhoto
+                  ? 'theme-bg-accent-soft'
+                  : 'theme-bg-app hover:theme-bg-elevated/70'
+              }`}
               title={
                 formData.photo_url
                   ? t('viewOrCropPhoto', 'Preview / crop photo')
@@ -209,7 +241,7 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
                       e.stopPropagation();
                       onRemovePhoto();
                     }}
-                    className="absolute top-2.5 end-2.5 w-6 h-6 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center shadow-md hover:opacity-90 cursor-pointer z-10 border-0"
+                    className="absolute top-2.5 end-2.5 w-7 h-7 rounded-full theme-bg-surface/90 theme-danger border-0 flex items-center justify-center shadow-md hover:opacity-85 cursor-pointer z-10"
                     title={t('removePhoto', 'Remove Photo')}
                   >
                     <CloseIcon className="w-3.5 h-3.5" />
@@ -217,7 +249,7 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
                 </>
               ) : (
                 <div className="flex flex-col items-center justify-center p-4 text-center space-y-2 border-0">
-                  <div className="w-11 h-11 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shadow-xs border-0">
+                  <div className="w-11 h-11 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center border-0">
                     <CameraIcon className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold theme-text-primary">
@@ -232,69 +264,87 @@ export const StaffOnboardingStepProfile: React.FC<StaffOnboardingStepProfileProp
                 type="file"
                 ref={photoInputRef as any}
                 onChange={onPhotoChange}
-                accept="image/*"
+                accept="image/png,image/jpeg,image/jpg,image/webp"
                 className="hidden"
               />
             </div>
 
             {formData.photo_url && (
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold theme-accent hover:opacity-80 transition-opacity cursor-pointer border-0"
-              >
-                <CameraIcon className="w-3.5 h-3.5" />
-                <span>{t('changePhoto', 'Change Photo')}</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsPhotoViewerOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-app hover:theme-bg-elevated text-[11px] font-semibold theme-text-primary border-0 cursor-pointer transition-colors"
+                >
+                  <CropIcon className="w-3 h-3 theme-accent" />
+                  <span>{t('common.edit', 'Edit')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-app hover:theme-bg-elevated text-[11px] font-semibold theme-text-secondary hover:theme-text-primary border-0 cursor-pointer transition-colors"
+                >
+                  <CameraIcon className="w-3 h-3" />
+                  <span>{t('changePhoto', 'Change')}</span>
+                </button>
+              </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Section Card 2: Demographics */}
+      {/* Section 2: Primary Contact Details (Cleanly separated from Identity & Photo) */}
       <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-4">
-        <h5 className="text-xs font-bold uppercase tracking-wider theme-text-secondary text-start">
-          {t('personalBioSection', 'Personal Demographics')}
-        </h5>
+        <div className="flex items-center gap-2 pb-1">
+          <PhoneIcon className="w-4 h-4 theme-accent shrink-0" />
+          <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+            {t('contactSectionTitle', 'Contact Information')}
+          </h3>
+        </div>
 
-        <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-4 border-0">
-          <CustomSelect
-            label={t('gender', 'Gender')}
-            options={genderOptions}
-            value={formData.gender}
-            onChange={(val) => onChange('gender', val)}
-          />
-
-          <div>
-            <label className="text-xs font-bold theme-text-secondary block mb-1.5 text-start">
-              {t('dateOfBirth', 'Date of Birth')}
-            </label>
-            <ReusableCalendar
-              selectedDate={formData.dob || ''}
-              onSelectDate={(val: string) => onChange('dob', val)}
-              placeholder={t('selectDateOfBirth', 'Select date of birth')}
+        <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-4 items-start border-0">
+          <div data-field-id="phone_number">
+            <CustomInput
+              id="staff-field-phone_number"
+              label={t('phoneNumber', 'Primary Phone Number')}
+              name="phone_number"
+              type="tel"
+              required={true}
+              placeholder={t('phoneNumberPlaceholder', '017XXXXXXXX')}
+              value={formData.phone_number}
+              onChange={(val) => onChange('phone_number', val)}
+              error={errors.phone_number}
             />
           </div>
 
-          <CustomSelect
-            label={t('bloodGroup', 'Blood Group')}
-            options={bloodGroupOptions}
-            value={formData.blood_group || ''}
-            onChange={(val) => onChange('blood_group', val)}
-          />
+          <div data-field-id="email">
+            <CustomInput
+              id="staff-field-email"
+              label={t('emailAddress', 'Email Address')}
+              name="email"
+              type="email"
+              required={true}
+              placeholder={t('emailAddressPlaceholder', 'teacher@institution.edu')}
+              value={formData.email || ''}
+              onChange={(val) => onChange('email', val)}
+              error={errors.email}
+            />
+          </div>
         </div>
       </div>
 
-      <MediaViewerModal
-        isOpen={isPhotoViewerOpen}
-        onClose={() => setIsPhotoViewerOpen(false)}
-        src={formData.photo_url || ''}
-        fileName={photoFileName}
-        title={t('staffPhotoViewerTitle', 'Staff Portrait Photo')}
-        enableCrop={Boolean(onPhotoCropped)}
-        defaultAspect="portrait"
-        onSave={onPhotoCropped}
-      />
+      {formData.photo_url && (
+        <MediaViewerModal
+          isOpen={isPhotoViewerOpen}
+          onClose={() => setIsPhotoViewerOpen(false)}
+          src={formData.photo_url}
+          fileName={photoFileName}
+          title={t('staffPhotoViewerTitle', 'Staff Portrait Photo')}
+          enableCrop={Boolean(onPhotoCropped)}
+          defaultAspect="portrait"
+          onSave={onPhotoCropped}
+        />
+      )}
     </div>
   );
 };

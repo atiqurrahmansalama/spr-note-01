@@ -4,8 +4,14 @@ import { useTenant } from '@/context/TenantContext';
 import { useFormAutoSave } from '@/hooks';
 import type { MediaCropSaveResult } from '@/components/ui/MediaViewerModal';
 import { useStaffRanks } from '../../hooks';
-import { validateBDPhone, validateEmail, validateNID } from '@/utils/inputValidators';
+import {
+  calculateAge,
+  validateBDPhone,
+  validateEmail,
+  validateNID,
+} from '@/utils/inputValidators';
 import { compressImageFile } from '@/utils/imageCompressor';
+import { getDepartments } from '@/api/academy';
 import {
   getNextStaffEmployeeId,
   submitStaffOnboarding,
@@ -49,24 +55,27 @@ export function useStaffOnboardingForm({
 
   const showPayroll = !isPublic || Boolean(tokenMeta?.include_payroll);
 
+  // Clean 4-Step Full Wizard mirroring Student Admission workflow symmetry
   const wizardSteps = useMemo(
     () => [
-      { id: 1, label: t('stepPersonal', 'Profile & Identity') },
-      { id: 2, label: t('stepRole', 'Role & Hierarchy') },
-      { id: 3, label: t('stepQualifications', 'Qualifications & Docs') },
+      { id: 1, label: t('stepPersonal', 'Identity & Bio') },
+      { id: 2, label: t('stepRoleQualifications', 'Role & Qualifications') },
       {
-        id: 4,
+        id: 3,
         label: showPayroll
           ? t('stepPayroll', 'Address & Payroll')
-          : t('stepAddressContact', 'Address & Contact'),
+          : t('stepAddressOnly', 'Address & Location'),
       },
-      { id: 5, label: t('stepReview', 'Summary & Review') },
+      { id: 4, label: t('stepVaultReview', 'Vault & Review') },
     ],
     [showPayroll, t]
   );
 
   const [currentStep, setCurrentStep] = useState(1);
   const { ranksList } = useStaffRanks(activeTenantId);
+  const [departmentsList, setDepartmentsList] = useState<any[]>(() =>
+    Array.isArray(tokenMeta?.departments) ? tokenMeta.departments : []
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sameAsPresent, setSameAsPresent] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,7 +88,25 @@ export function useStaffOnboardingForm({
     buildInitialStaffPayload(initialData, tokenMeta)
   );
 
-  // Local draft auto-save scoped by tenant (disabled for public links & edit mode)
+  // Load departments once so both Step 2 selector and Step 4 Review display exact department names
+  useEffect(() => {
+    if (Array.isArray(tokenMeta?.departments)) {
+      setDepartmentsList(tokenMeta.departments);
+      return;
+    }
+    let isMounted = true;
+    getDepartments({ page_size: 500, all: true })
+      .then((data: any) => {
+        if (!isMounted) return;
+        const list = Array.isArray(data) ? data : data?.results || [];
+        setDepartmentsList(list);
+      })
+      .catch((err) => console.warn('Failed to load departments in staff wizard:', err));
+    return () => {
+      isMounted = false;
+    };
+  }, [tokenMeta, activeTenantId]);
+
   const storageKey = useMemo(
     () =>
       `spr_staff_onboarding_wizard_draft_${activeTenantId || 'global'}_${
@@ -124,12 +151,16 @@ export function useStaffOnboardingForm({
     return nextEmployeeId;
   }, [formData.employee_id, formData.tracking_code, nextEmployeeId]);
 
-  // Notify parent container (e.g. shared draft across Quick & Full Wizard tabs) cleanly after commit
+  const computedAge = useMemo(() => {
+    if (!formData.dob) return '';
+    return calculateAge(formData.dob) || '';
+  }, [formData.dob]);
+
   useEffect(() => {
     onFormDataChange?.(formData);
   }, [formData, onFormDataChange]);
 
-  // Sync authenticated candidate metadata (e.g., from Google OAuth) into blank profile fields without overwriting edits
+  // Sync authenticated candidate metadata (e.g., from Google OAuth) into blank profile fields
   useEffect(() => {
     if (!initialData || typeof initialData !== 'object') return;
     setFormData((prev) => {
@@ -220,7 +251,7 @@ export function useStaffOnboardingForm({
     [t]
   );
 
-  // Full-form validation issues list for Final Review summary & Fix jumping
+  // Full-form validation issues mapped accurately to the 4 wizard steps
   const validationIssues = useMemo<StaffValidationIssue[]>(() => {
     const issues: StaffValidationIssue[] = [];
 
@@ -248,7 +279,7 @@ export function useStaffOnboardingForm({
       issues.push({
         fieldKey: 'phone_number',
         step: 1,
-        label: t('mobileNumber', 'Primary Mobile Number'),
+        label: t('phoneNumber', 'Primary Phone Number'),
         message: phoneErr,
       });
     }
@@ -268,7 +299,7 @@ export function useStaffOnboardingForm({
       issues.push({
         fieldKey: 'nid_no',
         step: 1,
-        label: t('nidNumber', 'NID / Passport No.'),
+        label: t('nidNumber', 'National ID (NID)'),
         message: nidErr,
       });
     }
@@ -277,8 +308,8 @@ export function useStaffOnboardingForm({
     if (emergencyErr) {
       issues.push({
         fieldKey: 'emergency_contact',
-        step: 1,
-        label: t('emergencyContact', 'Emergency Contact'),
+        step: 3,
+        label: t('emergencyContact', 'Emergency Contact Phone'),
         message: emergencyErr,
       });
     }
@@ -296,15 +327,38 @@ export function useStaffOnboardingForm({
     }
 
     if (showPayroll) {
-      const mbErr = validateField('mobile_banking_no', formData.mobile_banking_no);
+      const mfsList = Array.isArray(formData.mobile_banking_accounts)
+        ? formData.mobile_banking_accounts
+        : [];
+      const firstInvalidMfs = mfsList.find(
+        (m) => m?.number && String(m.number).trim() && !validateBDPhone(m.number)
+      );
+      const mbTarget = firstInvalidMfs ? firstInvalidMfs.number : formData.mobile_banking_no;
+      const mbErr = validateField('mobile_banking_no', mbTarget);
       if (mbErr) {
         issues.push({
           fieldKey: 'mobile_banking_no',
-          step: 4,
-          label: t('mobileBanking', 'bKash / Nagad Number'),
+          step: 3,
+          label: t('mobileBanking', 'Mobile Banking Account'),
           message: mbErr,
         });
       }
+    }
+
+    const cvDoc = (formData.documents || []).find(
+      (d) =>
+        d.is_required ||
+        d.id === 'staff_doc_req_cv' ||
+        /resume|bio-data|\bcv\b/i.test(String(d.title || ''))
+    );
+    const hasCvFile = Boolean(cvDoc?.file_url || cvDoc?.url || formData.cv_url);
+    if (!hasCvFile) {
+      issues.push({
+        fieldKey: 'documents_vault',
+        step: 4,
+        label: t('cvMandatoryTitle', 'Resume / Bio-Data (CV)'),
+        message: t('validationCvRequired', 'Mandatory Resume / Bio-Data (CV) file is required'),
+      });
     }
 
     return issues;
@@ -318,6 +372,9 @@ export function useStaffOnboardingForm({
     formData.emergency_contact,
     formData.designation,
     formData.mobile_banking_no,
+    formData.mobile_banking_accounts,
+    formData.documents,
+    formData.cv_url,
     isPublic,
     showPayroll,
     t,
@@ -329,91 +386,184 @@ export function useStaffOnboardingForm({
     setFocusFieldKey(issue.fieldKey);
   }, []);
 
-  const handleChange = (field: keyof StaffOnboardingPayload, valOrEvent: any) => {
-    const value =
-      typeof valOrEvent === 'object' &&
-      valOrEvent !== null &&
-      'target' in valOrEvent &&
-      !(
-        typeof valOrEvent.en === 'string' ||
-        typeof valOrEvent.bn === 'string' ||
-        typeof valOrEvent.ar === 'string' ||
-        typeof valOrEvent.ur === 'string'
-      )
-        ? valOrEvent.target.value
-        : valOrEvent;
+  const handleChange = useCallback(
+    (field: keyof StaffOnboardingPayload, valOrEvent: any) => {
+      const value =
+        typeof valOrEvent === 'object' &&
+        valOrEvent !== null &&
+        'target' in valOrEvent &&
+        !(
+          typeof valOrEvent.en === 'string' ||
+          typeof valOrEvent.bn === 'string' ||
+          typeof valOrEvent.ar === 'string' ||
+          typeof valOrEvent.ur === 'string'
+        )
+          ? valOrEvent.target.value
+          : valOrEvent;
 
-    if (field === 'name') {
-      const localizedMap = normalizeLocalizedValue(value);
-      const primaryName =
-        getLocalizedValue(localizedMap, 'en') ||
-        (typeof value === 'string' ? value : '') ||
-        '';
-      const bnName = typeof localizedMap.bn === 'string' ? localizedMap.bn : '';
+      if (field === 'name') {
+        const localizedMap = normalizeLocalizedValue(value);
+        const primaryName =
+          getLocalizedValue(localizedMap, 'en') ||
+          (typeof value === 'string' ? value : '') ||
+          '';
+        const bnName = typeof localizedMap.bn === 'string' ? localizedMap.bn : '';
+
+        setFormData((prev) => ({
+          ...prev,
+          name: primaryName,
+          name_en: primaryName,
+          bangla_name: bnName,
+          name_i18n: localizedMap,
+        }));
+
+        const fieldErr = validateField(
+          'name',
+          hasAnyLanguageContent(localizedMap) ? localizedMap : primaryName
+        );
+        setErrors((prev) => ({ ...prev, name: fieldErr }));
+        return;
+      }
+
+      if ((field === 'phone_number' || field === 'email') && !isEditing) {
+        setFormData((prev) => ({
+          ...prev,
+          user_id: '',
+          [field]: value,
+        }));
+        const fieldErr = validateField(field as string, value);
+        setErrors((prev) => ({ ...prev, [field]: fieldErr }));
+        return;
+      }
+
+      if (field === 'emergency_contact_name') {
+        const localizedMap = normalizeLocalizedValue(value);
+        const primaryContactName =
+          getLocalizedValue(localizedMap, 'en') ||
+          (typeof value === 'string' ? value : '') ||
+          '';
+        setFormData((prev) => ({
+          ...prev,
+          emergency_contact_name: primaryContactName,
+          emergency_contact_name_i18n: localizedMap,
+        }));
+        return;
+      }
+
+      if (field === 'experience_details') {
+        const localizedMap = normalizeLocalizedValue(value);
+        const primaryExp =
+          getLocalizedValue(localizedMap, 'en') ||
+          (typeof value === 'string' ? value : '') ||
+          '';
+        setFormData((prev) => ({
+          ...prev,
+          experience_details: primaryExp,
+          experience_details_i18n: localizedMap,
+        }));
+        return;
+      }
+
+      if (field === 'bank_accounts') {
+        const list = Array.isArray(value) ? value : [];
+        const primaryBank = list.find((b: any) => b?.bank_name || b?.account_no) || list[0] || {};
+        setFormData((prev) => ({
+          ...prev,
+          bank_accounts: list,
+          bank_name: String(primaryBank.bank_name || '').trim(),
+          bank_account_no: String(primaryBank.account_no || '').trim(),
+        }));
+        return;
+      }
+
+      if (field === 'mobile_banking_accounts') {
+        const list = Array.isArray(value) ? value : [];
+        const primaryMfs = list.find((m: any) => m?.number) || list[0] || {};
+        const primaryNum = String(primaryMfs.number || '').trim();
+        const firstInvalid = list.find(
+          (m: any) => m?.number && String(m.number).trim() && !validateBDPhone(m.number)
+        );
+        const mfsErr = firstInvalid
+          ? validateField('mobile_banking_no', firstInvalid.number)
+          : '';
+        setFormData((prev) => ({
+          ...prev,
+          mobile_banking_accounts: list,
+          mobile_banking_no: primaryNum,
+        }));
+        setErrors((prev) => ({ ...prev, mobile_banking_no: mfsErr }));
+        return;
+      }
+
+      if (field === 'documents') {
+        const docs = Array.isArray(value) ? value : [];
+        const cvRow = docs.find(
+          (d: any) =>
+            d?.id === 'staff_doc_req_cv' ||
+            d?.is_required ||
+            /resume|bio-data|\bcv\b/i.test(String(d?.title || ''))
+        );
+        setFormData((prev) => ({
+          ...prev,
+          documents: docs,
+          cv_url: cvRow ? cvRow.file_url || cvRow.url || '' : prev.cv_url,
+          cv_name: cvRow ? cvRow.file_name || '' : prev.cv_name,
+          cv_size: cvRow ? cvRow.file_size || '' : prev.cv_size,
+        }));
+        return;
+      }
 
       setFormData((prev) => ({
         ...prev,
-        name: primaryName,
-        name_en: primaryName,
-        bangla_name: bnName,
-        name_i18n: localizedMap,
-      }));
-
-      const fieldErr = validateField(
-        'name',
-        hasAnyLanguageContent(localizedMap) ? localizedMap : primaryName
-      );
-      setErrors((prev) => ({ ...prev, name: fieldErr }));
-      return;
-    }
-
-    if ((field === 'phone_number' || field === 'email') && !isEditing) {
-      setFormData((prev) => ({
-        ...prev,
-        user_id: '',
         [field]: value,
       }));
+
       const fieldErr = validateField(field as string, value);
       setErrors((prev) => ({ ...prev, [field]: fieldErr }));
-      return;
-    }
+    },
+    [isEditing, validateField]
+  );
 
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+  // Unified Photo Select Handler supporting both File Input & Drag-and-Drop
+  const handlePhotoSelect = useCallback(
+    async (file: File | null) => {
+      if (!file) return;
+      if (file.size > 3 * 1024 * 1024) {
+        showToast(t('photoMaxSizeToast', 'Photo must be smaller than 3MB'), 'error');
+        return;
+      }
+      setPhotoFileName(file.name || 'staff-photo.jpg');
 
-    const fieldErr = validateField(field as string, value);
-    setErrors((prev) => ({ ...prev, [field]: fieldErr }));
-  };
+      try {
+        const compressed = await compressImageFile(file, {
+          maxWidth: 1200,
+          maxHeight: 1200,
+          quality: 0.85,
+        });
+        const reader = new FileReader();
+        reader.onload = () => {
+          setFormData((prev) => ({ ...prev, photo_url: String(reader.result) }));
+          showToast(t('photoUploadedToast', 'Photo uploaded successfully'), 'success');
+        };
+        reader.readAsDataURL(compressed);
+      } catch {
+        const reader = new FileReader();
+        reader.onload = () => {
+          setFormData((prev) => ({ ...prev, photo_url: String(reader.result) }));
+          showToast(t('photoUploadedToast', 'Photo uploaded successfully'), 'success');
+        };
+        reader.readAsDataURL(file);
+      }
+    },
+    [showToast, t]
+  );
 
-  // Photo Upload & Crop Handlers
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPhotoFileName(file.name || 'staff-photo.jpg');
-
-    try {
-      const compressed = await compressImageFile(file, {
-        maxWidth: 1200,
-        maxHeight: 1200,
-        quality: 0.85,
-      });
-      const reader = new FileReader();
-      reader.onload = () => {
-        setFormData((prev) => ({ ...prev, photo_url: String(reader.result) }));
-        showToast(t('photoUploadedToast', 'Photo uploaded successfully'), 'success');
-      };
-      reader.readAsDataURL(compressed);
-    } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setFormData((prev) => ({ ...prev, photo_url: String(reader.result) }));
-        showToast(t('photoUploadedToast', 'Photo uploaded successfully'), 'success');
-      };
-      reader.readAsDataURL(file);
-    }
-  };
+  const handlePhotoChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      handlePhotoSelect(e.target.files?.[0] || null);
+    },
+    [handlePhotoSelect]
+  );
 
   const handlePhotoCropped = useCallback(
     (result: MediaCropSaveResult) => {
@@ -427,12 +577,12 @@ export function useStaffOnboardingForm({
     [showToast, t]
   );
 
-  const handleRemovePhoto = () => {
+  const handleRemovePhoto = useCallback(() => {
     setFormData((prev) => ({ ...prev, photo_url: '' }));
     if (photoInputRef.current) photoInputRef.current.value = '';
-  };
+  }, []);
 
-  // Quick validation helper used by Quick Onboarding
+  // Quick validation helper reused by Quick Staff Onboarding
   const validateSteps = useCallback(
     (stepsToCheck: number[]): boolean => {
       const newErrors: Record<string, string> = {};
@@ -473,7 +623,7 @@ export function useStaffOnboardingForm({
     [formData, isPublic, showToast, t, validateField]
   );
 
-  // Free step navigation in Full Wizard (all validation enforced cleanly at Final Submit)
+  // Free step navigation across Steps 1-4 (all required validation shown together on Step 4 Review)
   const handleNextStep = useCallback(() => {
     setCurrentStep((prev) => Math.min(prev + 1, wizardSteps.length));
   }, [wizardSteps.length]);
@@ -500,7 +650,7 @@ export function useStaffOnboardingForm({
       tokenAllowedDesignation ||
       tokenMeta?.designation ||
       formData.designation ||
-      'Faculty Member';
+      '';
 
     return {
       ...formData,
@@ -525,6 +675,29 @@ export function useStaffOnboardingForm({
       permanent_upazila_thana: sameAsPresent
         ? formData.upazila_thana
         : formData.permanent_upazila_thana,
+      emergency_contact_name: (
+        getLocalizedValue(formData.emergency_contact_name_i18n, 'en') ||
+        formData.emergency_contact_name ||
+        ''
+      ).trim(),
+      emergency_contact_name_i18n: normalizeLocalizedValue(
+        formData.emergency_contact_name_i18n || formData.emergency_contact_name
+      ),
+      emergency_contact_relation: String(formData.emergency_contact_relation || '').trim(),
+      experience_details: (
+        getLocalizedValue(formData.experience_details_i18n, 'en') ||
+        formData.experience_details ||
+        ''
+      ).trim(),
+      experience_details_i18n: normalizeLocalizedValue(
+        formData.experience_details_i18n || formData.experience_details
+      ),
+      bank_accounts: (formData.bank_accounts || []).filter(
+        (b) => b?.bank_name?.trim() || b?.account_no?.trim()
+      ),
+      mobile_banking_accounts: (formData.mobile_banking_accounts || []).filter(
+        (m) => m?.number?.trim() || m?.note?.trim()
+      ),
     };
   }, [formData, sameAsPresent, tokenMeta]);
 
@@ -539,7 +712,12 @@ export function useStaffOnboardingForm({
           ...prev,
           ...err.fieldErrors,
         }));
-        if (err.fieldErrors.phone_number || err.fieldErrors.email || err.fieldErrors.name) {
+        if (
+          err.fieldErrors.phone_number ||
+          err.fieldErrors.email ||
+          err.fieldErrors.name ||
+          err.fieldErrors.nid_no
+        ) {
           setCurrentStep(1);
         } else if (
           err.fieldErrors.department ||
@@ -547,6 +725,13 @@ export function useStaffOnboardingForm({
           err.fieldErrors.staff_type
         ) {
           setCurrentStep(2);
+        } else if (
+          err.fieldErrors.emergency_contact ||
+          err.fieldErrors.mobile_banking_no ||
+          err.fieldErrors.bank_account_no ||
+          err.fieldErrors.base_salary
+        ) {
+          setCurrentStep(3);
         }
         const hasSpecificFieldErrors = Object.keys(err.fieldErrors).some(
           (k) => !['error', 'non_field_errors', 'detail', 'message'].includes(k)
@@ -561,7 +746,7 @@ export function useStaffOnboardingForm({
     [showToast, t]
   );
 
-  // Full Wizard submit: validates entire form and shows aggregated issues on Final Review step
+  // Full Wizard submit: validates entire form and shows aggregated issues on Step 4 Review
   const handleSubmit = useCallback(async () => {
     setSubmitAttempted(true);
     if (validationIssues.length > 0) {
@@ -598,7 +783,11 @@ export function useStaffOnboardingForm({
           joining_date: payload.joining_date,
           nid_no: payload.nid_no || '',
           blood_group: payload.blood_group || '',
+          marital_status: payload.marital_status || '',
+          nationality: payload.nationality || '',
+          emergency_contact_name: payload.emergency_contact_name || '',
           emergency_contact: payload.emergency_contact || '',
+          emergency_contact_relation: payload.emergency_contact_relation || '',
           address: payload.address || '',
           division: payload.division || '',
           district: payload.district || '',
@@ -615,6 +804,10 @@ export function useStaffOnboardingForm({
             highest_degree: payload.highest_degree || '',
             specialization: payload.specialization || '',
             max_daily_periods: Number(payload.max_daily_periods) || 4,
+          };
+        } else {
+          staffUpdateBody.general_detail = {
+            shift_type: payload.shift_type || 'MORNING',
           };
         }
         const updatedStaff = await updateStaffProfileRecord(editStaffId, staffUpdateBody);
@@ -676,7 +869,6 @@ export function useStaffOnboardingForm({
     wizardSteps.length,
   ]);
 
-  // Quick onboarding submit validates quick steps [1, 2] directly
   const handleQuickSubmit = useCallback(async () => {
     if (!validateSteps([1, 2])) return;
     setIsSubmitting(true);
@@ -725,17 +917,20 @@ export function useStaffOnboardingForm({
     currentStep,
     setCurrentStep,
     ranksList,
+    departmentsList,
     formData,
     setFormData,
     errors,
     isSubmitting,
     isEditing,
     employeeIdDisplay,
+    computedAge,
     sameAsPresent,
     setSameAsPresent,
     photoInputRef,
     photoFileName,
     handleChange,
+    handlePhotoSelect,
     handlePhotoChange,
     handlePhotoCropped,
     handleRemovePhoto,

@@ -85,9 +85,15 @@ export const sessions = {
   /** Delete session by ID or name under active or specified tenant. */
   remove: (idOrName: string, tenantId?: string | null): AcademicSessionItem[] => {
     const key = getScopedSessionKey(tenantId);
+    const target = String(idOrName || '').trim();
+    const targetLower = target.toLowerCase();
     const updated = sessions
       .getAll(tenantId)
-      .filter((s) => s.id !== idOrName && s.name !== idOrName);
+      .filter(
+        (s) =>
+          String(s.id ?? '') !== target &&
+          String(s.name || '').trim().toLowerCase() !== targetLower
+      );
     writeJSON(key, updated);
     return updated;
   },
@@ -98,10 +104,23 @@ export function mergeSessions(
   localSessions: AcademicSessionItem[],
   tenantId?: string | null
 ): AcademicSessionItem[] {
-  const apiNames = new Set(apiSessions.map((s) => s.name?.toLowerCase()));
+  const apiNames = new Set(
+    (apiSessions || []).map((s) => String(s.name || '').trim().toLowerCase()).filter(Boolean)
+  );
+  const apiIds = new Set(
+    (apiSessions || []).map((s) => String(s.id ?? '')).filter(Boolean)
+  );
 
-  const localOnly = localSessions
-    .filter((s) => !apiNames.has(s.name?.toLowerCase()))
+  // Only preserve genuine offline-created drafts (_local === true) not yet persisted to server;
+  // server-deleted sessions must NEVER be resurrected as _local entries.
+  const localOnly = (localSessions || [])
+    .filter(
+      (s) =>
+        s &&
+        s._local === true &&
+        !apiNames.has(String(s.name || '').trim().toLowerCase()) &&
+        !apiIds.has(String(s.id ?? ''))
+    )
     .map((s) => ({
       ...s,
       category: s.category || (s.type === 'BOOK' ? 'BOOK' : 'QURAN'),

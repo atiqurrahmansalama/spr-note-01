@@ -19,6 +19,8 @@ export interface ActionMenuItem {
   active?: boolean;
   subtitle?: React.ReactNode;
   rightElement?: React.ReactNode;
+  wrap?: boolean;
+  customContent?: React.ReactNode;
   [key: string]: any;
 }
 
@@ -74,6 +76,7 @@ export interface ActionMenuProps {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
   showActiveRing?: boolean;
+  wrapItems?: boolean;
   // --- Coordinate / Controlled Context Menu Props ---
   isOpen?: boolean;
   onClose?: (() => void) | null;
@@ -111,6 +114,7 @@ export default function ActionMenu({
   title = null,
   subtitle = null,
   showActiveRing = undefined,
+  wrapItems = false,
   // --- Coordinate / Controlled Context Menu Props ---
   isOpen: controlledIsOpen = undefined,
   onClose = null,
@@ -403,7 +407,7 @@ export default function ActionMenu({
               transform: !coords.isCustomCoord && align === 'center' ? 'translateX(-50%)' : undefined,
               zIndex: 99999,
             }}
-            className={`min-w-[190px] max-w-[min(92vw,420px)] max-h-[380px] overflow-y-auto scrollbar-none no-scrollbar rounded-2xl theme-bg-surface border theme-border shadow-2xl p-1.5 space-y-0.5 animate-scale-in text-left focus:outline-none backdrop-blur-md select-none print:hidden print-studio-no-print ${menuClassName}`}
+            className={`min-w-[190px] max-w-[min(92vw,420px)] max-h-[380px] overflow-y-auto scrollbar-none no-scrollbar rounded-2xl theme-bg-surface border theme-border theme-shadow-popover p-1.5 space-y-0.5 animate-scale-in text-left focus:outline-none backdrop-blur-md select-none print:hidden print-studio-no-print ${menuClassName}`}
           >
             {/* Header: title/subtitle or header label */}
             {(title || subtitle) ? (
@@ -423,13 +427,26 @@ export default function ActionMenu({
                 return <div key={`divider-${index}`} className="my-1 border-t theme-border-subtle mx-1" />;
               }
 
+              if (item.customContent) {
+                return (
+                  <div
+                    key={item.key || item.label || index}
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {item.customContent}
+                  </div>
+                );
+              }
+
               const isDanger = item.danger || item.variant === 'danger' || item.variant === 'destructive';
               const isWarning = item.variant === 'warning';
               const isDisabled = item.disabled;
+              const shouldWrap = Boolean(item.wrap ?? wrapItems);
 
               return (
                 <button
-                  key={item.label || index}
+                  key={item.key || item.label || index}
                   type="button"
                   role="menuitem"
                   disabled={isDisabled}
@@ -445,7 +462,9 @@ export default function ActionMenu({
                       closeMenu();
                     }
                   }}
-                  className={`w-full px-3 py-2 text-xs font-semibold rounded-xl flex items-center gap-2.5 transition-all duration-150 cursor-pointer text-left select-none group/item ${
+                  className={`w-full px-3 py-2 text-xs font-semibold rounded-xl flex ${
+                    shouldWrap ? 'items-start' : 'items-center'
+                  } gap-2.5 transition-all duration-150 cursor-pointer text-left select-none group/item ${
                     isDisabled
                       ? 'opacity-40 cursor-not-allowed theme-text-muted pointer-events-none'
                       : isDanger
@@ -465,9 +484,19 @@ export default function ActionMenu({
                     }`
                   )}
                   <div className="flex-1 min-w-0">
-                    <span className="truncate block font-semibold">{item.label}</span>
+                    <span
+                      className={`block font-semibold ${
+                        shouldWrap ? 'whitespace-normal break-words leading-snug' : 'truncate'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
                     {item.subtitle && (
-                      <span className="text-[10px] theme-text-secondary truncate block font-normal opacity-85 mt-0.5">
+                      <span
+                        className={`text-[10px] theme-text-secondary block font-normal opacity-85 mt-0.5 ${
+                          shouldWrap ? 'whitespace-normal break-words' : 'truncate'
+                        }`}
+                      >
                         {item.subtitle}
                       </span>
                     )}

@@ -8,7 +8,6 @@ import { useStaffOnboardingForm } from './hooks/useStaffOnboardingForm';
 import {
   StaffOnboardingStepProfile,
   StaffOnboardingStepRole,
-  StaffOnboardingStepDocs,
   StaffOnboardingStepPayroll,
   StaffOnboardingStepReview,
 } from './components';
@@ -38,16 +37,19 @@ export function StaffOnboardingWizard({
     currentStep,
     setCurrentStep,
     ranksList,
+    departmentsList,
     formData,
     errors,
     isSubmitting,
     isEditing,
     employeeIdDisplay,
+    computedAge,
     sameAsPresent,
     setSameAsPresent,
     photoInputRef,
     photoFileName,
     handleChange,
+    handlePhotoSelect,
     handlePhotoChange,
     handlePhotoCropped,
     handleRemovePhoto,
@@ -146,7 +148,7 @@ export function StaffOnboardingWizard({
         />
       </div>
 
-      {/* Active Step Body */}
+      {/* Active Step Body (Clean 4-Step Separation) */}
       <div className="w-full">
         {currentStep === 1 && (
           <StaffOnboardingStepProfile
@@ -154,7 +156,9 @@ export function StaffOnboardingWizard({
             errors={errors}
             photoInputRef={photoInputRef}
             photoFileName={photoFileName}
+            computedAge={computedAge}
             onChange={handleChange}
+            onPhotoSelect={handlePhotoSelect}
             onPhotoChange={handlePhotoChange}
             onPhotoCropped={handlePhotoCropped}
             onRemovePhoto={handleRemovePhoto}
@@ -165,6 +169,7 @@ export function StaffOnboardingWizard({
           <StaffOnboardingStepRole
             formData={formData}
             ranksList={ranksList}
+            departmentsList={departmentsList}
             errors={errors}
             onChange={handleChange}
             tokenMeta={tokenMeta}
@@ -172,27 +177,28 @@ export function StaffOnboardingWizard({
         )}
 
         {currentStep === 3 && (
-          <StaffOnboardingStepDocs formData={formData} onChange={handleChange} />
-        )}
-
-        {currentStep === 4 && (
           <StaffOnboardingStepPayroll
             formData={formData}
             sameAsPresent={sameAsPresent}
             showPayroll={showPayroll}
+            isPublic={isPublic}
             errors={errors}
             onSameAsPresentChange={setSameAsPresent}
             onChange={handleChange}
           />
         )}
 
-        {currentStep === 5 && (
+        {currentStep === 4 && (
           <StaffOnboardingStepReview
             formData={formData}
+            departmentsList={departmentsList}
+            sameAsPresent={sameAsPresent}
             showPayroll={showPayroll}
+            isPublic={isPublic}
             employeeIdDisplay={employeeIdDisplay}
             validationIssues={validationIssues}
             submitAttempted={submitAttempted}
+            onChange={handleChange}
             onJumpToStep={(step) => setCurrentStep(step)}
             onFixIssue={focusIssueField}
           />
@@ -226,7 +232,7 @@ export function StaffOnboardingWizard({
         <div className="flex items-center gap-2.5 ms-auto">
           {currentStep < wizardSteps.length ? (
             <CustomButton type="button" variant="primary" onClick={handleNextStep}>
-              {t('nextContinue', 'Next & Continue')}
+              {t('next', 'Next')}
             </CustomButton>
           ) : (
             <CustomButton

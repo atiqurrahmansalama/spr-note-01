@@ -590,6 +590,16 @@ class SessionViewSet(viewsets.ModelViewSet):
             name=str(serializer.validated_data.get('name', '')).strip(),
         )
 
+    def check_object_permissions(self, request, obj):
+        user = request.user
+        if user and user.is_authenticated:
+            if getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN' or user.is_superuser:
+                return
+            scoped_id = self._resolve_target_institution_id()
+            if scoped_id and obj.institution_id and str(obj.institution_id) == str(scoped_id):
+                return
+        super().check_object_permissions(request, obj)
+
 
 class CalendarEventViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]

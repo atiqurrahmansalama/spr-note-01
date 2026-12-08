@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
 import {
   AlertTriangleIcon,
@@ -8,24 +8,33 @@ import {
 } from '@/components/ui/Icons';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useStaffTranslation } from '../../locales';
+import { StaffOnboardingStepDocs } from './StaffOnboardingStepDocs';
 import type { StaffOnboardingPayload, StaffValidationIssue } from '../../types';
 
 interface StaffOnboardingStepReviewProps {
   formData: StaffOnboardingPayload;
+  departmentsList?: any[];
+  sameAsPresent?: boolean;
   showPayroll: boolean;
+  isPublic?: boolean;
   employeeIdDisplay?: string;
   validationIssues?: StaffValidationIssue[];
   submitAttempted?: boolean;
+  onChange: (field: keyof StaffOnboardingPayload, val: any) => void;
   onJumpToStep?: (step: number) => void;
   onFixIssue?: (issue: StaffValidationIssue) => void;
 }
 
 export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps> = ({
   formData,
+  departmentsList = [],
+  sameAsPresent = true,
   showPayroll,
+  isPublic = false,
   employeeIdDisplay,
   validationIssues = [],
   submitAttempted = false,
+  onChange,
   onJumpToStep,
   onFixIssue,
 }) => {
@@ -37,20 +46,50 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
     formData.name ||
     '--';
 
+  const departmentName = useMemo(() => {
+    if (!formData.department) return '--';
+    const match = departmentsList.find((d) => String(d.id) === String(formData.department));
+    return match?.name || String(formData.department);
+  }, [departmentsList, formData.department]);
+
+  const presentAddressSummary =
+    formData.address ||
+    [formData.upazila_thana, formData.district, formData.division].filter(Boolean).join(', ') ||
+    t('common.notProvided', 'Not provided');
+
+  const permanentAddressSummary = sameAsPresent
+    ? t('sameAsPresentShort', 'Same as present address')
+    : formData.permanent_address ||
+      [formData.permanent_upazila_thana, formData.permanent_district, formData.permanent_division]
+        .filter(Boolean)
+        .join(', ') ||
+      t('common.notProvided', 'Not provided');
+
   const stepLabelByNum: Record<number, string> = {
-    1: t('stepPersonal', 'Profile & Identity'),
-    2: t('stepRole', 'Role & Hierarchy'),
-    3: t('stepQualifications', 'Qualifications & Docs'),
-    4: showPayroll
+    1: t('stepPersonal', 'Identity & Bio'),
+    2: t('stepRoleQualifications', 'Role & Qualifications'),
+    3: showPayroll
       ? t('stepPayroll', 'Address & Payroll')
-      : t('stepAddressContact', 'Address & Contact'),
+      : t('stepAddressOnly', 'Address & Location'),
+    4: t('stepVaultReview', 'Vault & Review'),
   };
 
   return (
-    <div className="@container space-y-5 animate-fade-in border-0">
-      {/* Main Candidate Profile Card */}
-      <div className="p-5 @[560px]:p-6 rounded-3xl theme-bg-surface shadow-xs space-y-5 border-0">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className="@container space-y-6 animate-fade-in border-0">
+      {/* 1. Documents & Credentials Vault (Mandatory CV + Additional Documents in one clean container) */}
+      <StaffOnboardingStepDocs formData={formData} onChange={onChange} />
+
+      {/* 2. Review & Confirmation Section */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <CheckCircleIcon className="w-4 h-4 theme-accent shrink-0" />
+          <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+            {t('reviewConfirmationTitle', 'Review & Confirmation')}
+          </h4>
+        </div>
+
+        {/* Hero Summary Banner */}
+        <div className="p-5 @[560px]:p-6 rounded-3xl theme-bg-surface shadow-xs border-0 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4 min-w-0">
             <div className="w-16 h-16 rounded-3xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0 overflow-hidden shadow-xs border-0">
               {formData.photo_url ? (
@@ -69,7 +108,7 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
                 <p className="text-xs theme-text-secondary truncate">{formData.bangla_name}</p>
               )}
               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                {employeeIdDisplay && (
+                {employeeIdDisplay && !isPublic && (
                   <span className="text-[11px] font-bold font-mono theme-accent">
                     {employeeIdDisplay}
                   </span>
@@ -96,13 +135,13 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
           )}
         </div>
 
-        {/* Step-linked Summary Cards */}
-        <div className="grid grid-cols-1 @[720px]:grid-cols-2 gap-4 border-0 text-xs">
-          {/* Card 1: Contact & Identity */}
-          <div className="p-4 rounded-2xl theme-bg-app space-y-2 border-0">
+        {/* Step-Linked Summary Cards */}
+        <div className="grid grid-cols-1 @[720px]:grid-cols-2 gap-5 text-xs font-medium border-0">
+          {/* Card 1: Step 1 Identity & Biographics */}
+          <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1">
               <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
-                {t('reviewContactIdentity', 'Contact & Identity')}
+                {t('reviewContactIdentity', 'Identity & Biographics')}
               </h5>
               {onJumpToStep && (
                 <CustomButton
@@ -116,20 +155,40 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
                 </CustomButton>
               )}
             </div>
-            <ReviewRow label={t('phoneNumber', 'Phone')} value={formData.phone_number || '--'} mono />
-            <ReviewRow
-              label={t('emailAddress', 'Email')}
-              value={formData.email || t('common.notProvided', 'Not provided')}
-            />
-            <ReviewRow label={t('nidNumber', 'NID')} value={formData.nid_no || '--'} mono />
-            <ReviewRow label={t('gender', 'Gender')} value={formData.gender || '--'} />
+            <div className="space-y-2">
+              <ReviewRow label={t('fullName', 'Full Name')} value={displayName} />
+              <ReviewRow
+                label={t('phoneNumber', 'Phone')}
+                value={formData.phone_number || '--'}
+                mono
+              />
+              <ReviewRow
+                label={t('emailAddress', 'Email')}
+                value={formData.email || t('common.notProvided', 'Not provided')}
+              />
+              <ReviewRow
+                label={t('gender', 'Gender')}
+                value={[formData.gender, formData.blood_group, formData.marital_status]
+                  .filter(Boolean)
+                  .join(' · ') || '--'}
+              />
+              <ReviewRow
+                label={t('nidNumber', 'NID')}
+                value={formData.nid_no || '--'}
+                mono
+              />
+              <ReviewRow
+                label={t('nationalityLabel', 'Nationality')}
+                value={formData.nationality || '--'}
+              />
+            </div>
           </div>
 
-          {/* Card 2: Role & Employment */}
-          <div className="p-4 rounded-2xl theme-bg-app space-y-2 border-0">
+          {/* Card 2: Step 2 Role & Qualifications */}
+          <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1">
               <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
-                {t('reviewRoleEmployment', 'Role & Employment')}
+                {t('reviewRoleQualifications', 'Role & Qualifications')}
               </h5>
               {onJumpToStep && (
                 <CustomButton
@@ -143,28 +202,43 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
                 </CustomButton>
               )}
             </div>
-            <ReviewRow
-              label={t('designation', 'Designation')}
-              value={formData.designation || '--'}
-              accent
-            />
-            <ReviewRow label={t('staffType', 'Category')} value={formData.staff_type || '--'} />
-            <ReviewRow
-              label={t('employmentStatus', 'Status')}
-              value={formData.employment_status || '--'}
-            />
-            <ReviewRow
-              label={t('joiningDate', 'Joining Date')}
-              value={formData.joining_date || '--'}
-              mono
-            />
+            <div className="space-y-2">
+              <ReviewRow
+                label={t('designation', 'Designation')}
+                value={formData.designation || '--'}
+                accent
+              />
+              <ReviewRow
+                label={t('department', 'Department')}
+                value={departmentName}
+              />
+              <ReviewRow
+                label={t('employmentStatus', 'Employment Status')}
+                value={formData.employment_status || '--'}
+              />
+              <ReviewRow
+                label={t('joiningDate', 'Joining Date')}
+                value={formData.joining_date || '--'}
+                mono
+              />
+              <ReviewRow
+                label={t('highestDegree', 'Highest Degree')}
+                value={formData.highest_degree || '--'}
+              />
+              <ReviewRow
+                label={t('specializationLabel', 'Specialization')}
+                value={formData.specialization || '--'}
+              />
+            </div>
           </div>
 
-          {/* Card 3: Academic & Credentials */}
-          <div className="p-4 rounded-2xl theme-bg-app space-y-2 border-0">
+          {/* Card 3: Step 3 Address & Payroll */}
+          <div className="@[720px]:col-span-2 theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1">
               <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
-                {t('reviewQualifications', 'Academic Background')}
+                {showPayroll
+                  ? t('reviewAddressPayroll', 'Address & Payroll')
+                  : t('reviewAddress', 'Address & Location')}
               </h5>
               {onJumpToStep && (
                 <CustomButton
@@ -178,75 +252,88 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
                 </CustomButton>
               )}
             </div>
-            <ReviewRow
-              label={t('highestDegree', 'Highest Degree')}
-              value={formData.highest_degree || '--'}
-            />
-            <ReviewRow
-              label={t('specializationLabel', 'Specialization')}
-              value={formData.specialization || '--'}
-            />
-            <ReviewRow
-              label={t('cvUploadLabel', 'CV / Bio-Data')}
-              value={
-                formData.cv_name ||
-                (formData.cv_url ? t('attached', 'Attached') : t('none', 'None'))
-              }
-            />
-          </div>
 
-          {/* Card 4: Address & Payroll */}
-          <div className="p-4 rounded-2xl theme-bg-app space-y-2 border-0">
-            <div className="flex items-center justify-between gap-2 pb-1">
-              <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
-                {showPayroll
-                  ? t('reviewAddressPayroll', 'Address & Payroll')
-                  : t('reviewAddress', 'Address & Contact')}
-              </h5>
-              {onJumpToStep && (
-                <CustomButton
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  icon={EditIcon}
-                  onClick={() => onJumpToStep(4)}
-                >
-                  {t('common.edit', 'Edit')}
-                </CustomButton>
+            <div className="grid grid-cols-1 @[720px]:grid-cols-2 gap-3">
+              <ReviewRow
+                label={t('emergencyContactPerson', 'Emergency Person')}
+                value={
+                  [
+                    getLocalizedValue(formData.emergency_contact_name_i18n, 'en') ||
+                      formData.emergency_contact_name,
+                    formData.emergency_contact_relation
+                      ? `(${formData.emergency_contact_relation})`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || '--'
+                }
+              />
+              <ReviewRow
+                label={t('emergencyContact', 'Emergency Phone')}
+                value={formData.emergency_contact || '--'}
+                mono
+              />
+              <ReviewRow label={t('presentAddress', 'Present Address')} value={presentAddressSummary} />
+              <ReviewRow label={t('permanentAddress', 'Permanent Address')} value={permanentAddressSummary} />
+              {showPayroll && (
+                <>
+                  <ReviewRow
+                    label={t('expectedSalaryReview', 'Expected Salary')}
+                    value={
+                      formData.expected_salary
+                        ? `BDT ${formatNumber(formData.expected_salary)} (${
+                            formData.expected_salary_type || 'MONTHLY_FIXED'
+                          })`
+                        : '--'
+                    }
+                    mono
+                  />
+                  {!isPublic && (
+                    <ReviewRow
+                      label={t('approvedSalaryReview', 'Official Salary')}
+                      value={
+                        formData.base_salary
+                          ? `BDT ${formatNumber(formData.base_salary)} (${
+                              formData.salary_type || 'MONTHLY_FIXED'
+                            })`
+                          : '--'
+                      }
+                      accent
+                      mono
+                    />
+                  )}
+                  <ReviewRow
+                    label={t('bankAccountsSection', 'Bank Accounts')}
+                    value={
+                      (formData.bank_accounts || [])
+                        .filter((b) => b.bank_name || b.account_no)
+                        .map((b) => [b.bank_name, b.account_no].filter(Boolean).join(': '))
+                        .join(' | ') ||
+                      ([formData.bank_name, formData.bank_account_no].filter(Boolean).join(': ') ||
+                        '--')
+                    }
+                    mono
+                  />
+                  <ReviewRow
+                    label={t('mobileAccountsSection', 'Mobile Accounts')}
+                    value={
+                      (formData.mobile_banking_accounts || [])
+                        .filter((m) => m.number || m.note)
+                        .map((m) => (m.note ? `${m.number} (${m.note})` : m.number))
+                        .join(' | ') ||
+                      formData.mobile_banking_no ||
+                      '--'
+                    }
+                    mono
+                  />
+                </>
               )}
             </div>
-            <ReviewRow
-              label={t('presentAddress', 'Address')}
-              value={
-                formData.address ||
-                [formData.upazila_thana, formData.district].filter(Boolean).join(', ') ||
-                t('common.notProvided', 'Not provided')
-              }
-            />
-            {showPayroll && (
-              <>
-                <ReviewRow
-                  label={t('baseSalaryBdt', 'Base Salary')}
-                  value={
-                    formData.base_salary
-                      ? `BDT ${formatNumber(formData.base_salary)}`
-                      : '--'
-                  }
-                  accent
-                  mono
-                />
-                <ReviewRow
-                  label={t('mobileBanking', 'Mobile Banking')}
-                  value={formData.mobile_banking_no || '--'}
-                  mono
-                />
-              </>
-            )}
           </div>
         </div>
       </div>
 
-      {/* Incomplete / Invalid Information Summary or Ready State */}
+      {/* 3. Incomplete / Invalid Information Summary or Ready State */}
       {validationIssues.length > 0 ? (
         <div
           className={`rounded-3xl p-5 border-0 space-y-4 ${
@@ -344,7 +431,7 @@ interface ReviewRowProps {
 
 function ReviewRow({ label, value, accent = false, mono = false }: ReviewRowProps) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl theme-bg-surface/80 border-0">
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl theme-bg-app border-0">
       <span className="theme-text-secondary shrink-0">{label}</span>
       <span
         className={`font-bold text-end truncate ${

@@ -1,5 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
+  CheckIcon,
+  CloseIcon,
+  EditIcon,
   RefreshIcon,
   SaveIcon,
   SavedMessagesIcon,
@@ -45,10 +48,10 @@ export interface TemplateActionToolbarProps {
 
 /**
  * Enterprise Reusable Template Action Toolbar
- * 
+ *
  * Powered by ActionMenu (Project Menu Standard).
  * Provides interactive Clear, Save, and Saved Messages/Templates controls
- * for any text input, textarea, or comment/remark field across the application.
+ * with inline Edit, Delete, Search, and multi-line wrapping support.
  */
 export default function TemplateActionToolbar({
   value = "",
@@ -91,10 +94,13 @@ export default function TemplateActionToolbar({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isFocusedScope, setIsFocusedScope] = useState(false);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const shouldShowCount = showCountBadge !== undefined ? Boolean(showCountBadge) : Boolean(showCount);
   const shouldShowSearch = searchable !== undefined ? Boolean(searchable) : Boolean(showSearch);
+  const shouldAllowEdit = editable !== undefined ? Boolean(editable) : Boolean(showEdit);
   const shouldAllowDelete = deletable !== undefined ? Boolean(deletable) : Boolean(showDelete);
 
   const {
@@ -102,6 +108,7 @@ export default function TemplateActionToolbar({
     count,
     isAlreadySaved,
     addTemplate,
+    updateTemplate,
     deleteTemplate,
     applyTemplate,
   } = useTemplateStore({
@@ -117,7 +124,6 @@ export default function TemplateActionToolbar({
     const currentEl = containerRef.current;
     if (!currentEl) return;
 
-    // Find the enclosing cell, form group, or scope container
     const scopeEl = targetInputId
       ? document.getElementById(targetInputId)
       : currentEl.closest("td") || currentEl.closest("[data-template-scope]") || currentEl.parentElement;
@@ -206,9 +212,46 @@ export default function TemplateActionToolbar({
     }
   };
 
-  // Delete template action
-  const handleDelete = async (e: React.SyntheticEvent, item: any) => {
+  // Start / Save / Cancel inline edit for a saved template
+  const getItemKey = (item: any, idx: number) =>
+    typeof item === "object" && item !== null && item.id
+      ? String(item.id)
+      : `idx_${idx}_${typeof item === "object" && item !== null ? item.text : String(item)}`;
+
+  const handleStartEdit = (e: React.SyntheticEvent, item: any, itemKey: string) => {
     e.stopPropagation();
+    const text = typeof item === "object" && item !== null ? item.text : String(item);
+    setEditingKey(itemKey);
+    setEditingText(text);
+  };
+
+  const handleCancelEdit = (e?: React.SyntheticEvent) => {
+    e?.stopPropagation();
+    setEditingKey(null);
+    setEditingText("");
+  };
+
+  const handleConfirmEdit = async (e: React.SyntheticEvent, item: any) => {
+    e.stopPropagation();
+    const trimmed = editingText.trim();
+    if (!trimmed) {
+      showToast("Template text cannot be empty.", "warning");
+      return;
+    }
+    const res = await updateTemplate(item, trimmed);
+    if (res?.success) {
+      setEditingKey(null);
+      setEditingText("");
+    }
+  };
+
+  // Delete template action
+  const handleDelete = async (e: React.SyntheticEvent, item: any, itemKey: string) => {
+    e.stopPropagation();
+    if (editingKey === itemKey) {
+      setEditingKey(null);
+      setEditingText("");
+    }
     await deleteTemplate(item);
   };
 
@@ -261,14 +304,15 @@ export default function TemplateActionToolbar({
         />
       )}
 
-      {/* Saved Messages / Templates Project Menu (ActionMenu) */}
+      {/* Saved Messages / Templates Menu (ActionMenu) */}
       {showSaved && (
         <ActionMenu
           align={dropdownPosition.endsWith("left") ? "left" : "right"}
           size={size === "xs" ? "xs" : size === "sm" ? "sm" : "md"}
           variant="sub"
-          buttonClassName="border-0 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary shadow-2xs px-2 py-1 text-xs"
-          menuClassName="border-0 shadow-2xl rounded-2xl min-w-[260px] max-w-[340px] p-1.5"
+          wrapItems={true}
+          buttonClassName="border-0 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary theme-shadow-subtle px-2 py-1 text-xs"
+          menuClassName="border-0 theme-shadow-popover rounded-2xl min-w-[270px] max-w-[380px] p-1.5"
           icon={SavedMessagesIcon}
           label={
             shouldShowCount && count > 0 ? (
@@ -280,8 +324,8 @@ export default function TemplateActionToolbar({
           showChevron={false}
           ariaLabel={dropdownTitle || "Browse Saved Templates"}
           header={
-            <div className="px-2 py-1 space-y-2 border-b theme-border-subtle mb-1">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider theme-text-secondary">
                   <SavedMessagesIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
                   <span>{dropdownTitle}</span>
@@ -301,43 +345,118 @@ export default function TemplateActionToolbar({
                     placeholder="Search templates..."
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
-                    className="w-full text-xs py-1.5 pl-7 pr-2.5 rounded-xl theme-bg-sub theme-text-primary border-0 focus:outline-none focus:ring-1 focus:ring-[var(--accent-main)]/40 transition-colors placeholder:theme-text-secondary/60"
+                    className="w-full text-xs py-1.5 pl-7 pr-2.5 rounded-xl theme-bg-sub theme-text-primary border-0 focus:outline-none focus:ring-1 focus:ring-[var(--accent-main)]/40 transition-colors placeholder:theme-text-secondary/60 normal-case font-medium tracking-normal"
                   />
                   <SearchIcon className="w-3.5 h-3.5 absolute left-2 top-2.5 theme-text-secondary/60 pointer-events-none" />
                 </div>
               )}
             </div>
           }
-          items={filteredTemplates.map((item: any) => {
+          items={filteredTemplates.map((item: any, idx: number) => {
             const text = typeof item === "object" && item !== null ? item.text : String(item);
+            const itemKey = getItemKey(item, idx);
             const isSelected = (value || "").trim() === text.trim() || (value || "").includes(text);
+            const isEditing = editingKey === itemKey;
+
+            if (isEditing) {
+              return {
+                key: itemKey,
+                label: text,
+                customContent: (
+                  <div className="p-2 rounded-xl theme-bg-app theme-shadow-card space-y-2 border-0 animate-fade-in">
+                    <textarea
+                      autoFocus
+                      rows={2}
+                      value={editingText}
+                      onChange={(e) => setEditingText(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleConfirmEdit(e, item);
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          handleCancelEdit(e);
+                        }
+                      }}
+                      className="w-full text-xs p-2 rounded-lg theme-bg-surface theme-text-primary border-0 focus:outline-none resize-none leading-snug"
+                    />
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => handleCancelEdit(e)}
+                        className="px-2 py-1 rounded-lg theme-bg-surface hover:theme-bg-elevated text-[11px] font-semibold theme-text-secondary inline-flex items-center gap-1 cursor-pointer border-0"
+                        title="Cancel edit"
+                      >
+                        <CloseIcon className="w-3 h-3" />
+                        <span>Cancel</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleConfirmEdit(e, item)}
+                        className="px-2.5 py-1 rounded-lg theme-bg-accent theme-accent-text hover:opacity-90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer border-0"
+                        title="Save changes"
+                      >
+                        <CheckIcon className="w-3 h-3" />
+                        <span>Save</span>
+                      </button>
+                    </div>
+                  </div>
+                ),
+              };
+            }
 
             return {
+              key: itemKey,
               label: text,
               active: isSelected,
+              wrap: true,
               onClick: () => handlePick(item),
-              rightElement: shouldAllowDelete ? (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(e, item);
-                  }}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.stopPropagation();
-                      handleDelete(e, item);
-                    }
-                  }}
-                  className="p-1 rounded-lg hover:theme-bg-elevated text-slate-400 hover:text-rose-500 opacity-60 hover:opacity-100 transition-all cursor-pointer inline-flex items-center justify-center shrink-0 ml-1.5"
-                  title="Delete template"
-                  aria-label="Delete template"
-                >
-                  <TrashIcon className="w-3.5 h-3.5" />
-                </span>
-              ) : null,
+              rightElement:
+                shouldAllowEdit || shouldAllowDelete ? (
+                  <div className="inline-flex items-center gap-0.5 shrink-0 ml-1.5">
+                    {shouldAllowEdit && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => handleStartEdit(e, item, itemKey)}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleStartEdit(e, item, itemKey);
+                          }
+                        }}
+                        className="p-1 rounded-lg hover:theme-bg-elevated theme-text-secondary hover:theme-accent opacity-70 hover:opacity-100 transition-all cursor-pointer inline-flex items-center justify-center"
+                        title="Edit template"
+                        aria-label="Edit template"
+                      >
+                        <EditIcon className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                    {shouldAllowDelete && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => handleDelete(e, item, itemKey)}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleDelete(e, item, itemKey);
+                          }
+                        }}
+                        className="p-1 rounded-lg hover:theme-bg-elevated theme-text-secondary hover:text-rose-500 opacity-70 hover:opacity-100 transition-all cursor-pointer inline-flex items-center justify-center"
+                        title="Delete template"
+                        aria-label="Delete template"
+                      >
+                        <TrashIcon className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                  </div>
+                ) : null,
             };
           })}
         >

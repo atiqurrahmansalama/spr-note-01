@@ -577,7 +577,11 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
             joining_date=data.get("joining_date") or timezone.localdate(),
             nid_no=data.get("nid_no", ""),
             blood_group=data.get("blood_group", ""),
+            marital_status=data.get("marital_status", ""),
+            nationality=data.get("nationality", ""),
+            emergency_contact_name=str(data.get("emergency_contact_name") or "").strip()[:150],
             emergency_contact=data.get("emergency_contact", ""),
+            emergency_contact_relation=str(data.get("emergency_contact_relation") or "").strip()[:64],
             address=data.get("address", ""),
             division=data.get("division", ""),
             district=data.get("district", ""),
@@ -599,9 +603,12 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
                 max_daily_periods=data.get("max_daily_periods", 4),
             )
         else:
+            raw_shift = str(data.get("shift_type") or "MORNING").strip().upper()
+            valid_shifts = {"MORNING", "EVENING", "NIGHT", "ROTATIONAL"}
             GeneralStaffDetail.objects.create(
                 staff=staff_profile,
                 assigned_zone=data.get("division", "") or "Campus Main",
+                shift_type=raw_shift if raw_shift in valid_shifts else "MORNING",
             )
 
         if token_obj:

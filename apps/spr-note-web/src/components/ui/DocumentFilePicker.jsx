@@ -47,6 +47,7 @@ export default function DocumentFilePicker({
   cropOnSelect = false,
   defaultAspect = 'square',
   viewerTitle = 'Media Viewer & Cropper',
+  activeBorder = false,
   className = '',
 }) {
   const fileInputRef = useRef(null);
@@ -200,7 +201,9 @@ export default function DocumentFilePicker({
       return (
         <>
           <div
-            className={`p-3 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-3 ${className}`}
+            className={`p-3 rounded-2xl theme-bg-app ${
+              activeBorder ? 'border border-[var(--accent-main)]/30' : 'border-0'
+            } flex items-center justify-between gap-3 ${className}`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -351,6 +354,8 @@ export default function DocumentFilePicker({
             ? 'opacity-50 cursor-not-allowed theme-border theme-bg-app/50'
             : isDragging
             ? 'border-[var(--accent-main)] bg-[var(--accent-main)]/10 scale-[0.99] cursor-copy'
+            : activeBorder
+            ? 'border-[var(--accent-main)]/35 hover:border-[var(--accent-main)]/75 theme-bg-app hover:theme-bg-elevated/40 cursor-pointer'
             : 'border-transparent hover:border-[var(--accent-main)]/50 theme-bg-app hover:theme-bg-elevated/40 cursor-pointer'
         } ${compact ? 'p-3.5 sm:p-4' : ''}`}
       >

@@ -270,15 +270,23 @@ export const SessionManager: React.FC = () => {
     setIsDeleting(true);
     try {
       if (isOnline() && !deleteTarget._local) {
-        await fetchWithAuth(`/api/v1/sessions/${deleteTarget.id}/`, {
+        const res = await fetchWithAuth(`/api/v1/sessions/${deleteTarget.id}/`, {
           method: "DELETE",
         });
+        if (!res.ok && res.status !== 404) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(
+            errData?.detail ||
+              errData?.error ||
+              t("toast.deleteError", "Failed to delete study session.")
+          );
+        }
       }
+      sessionStore.remove(String(deleteTarget.id), activeTenantId);
       const next = normalizeSessionList(
-        sessionStore.remove(String(deleteTarget.id), activeTenantId)
+        sessionStore.getAll(activeTenantId)
       );
       setSessions(next);
-      syncSessionsAndComments().catch(() => {});
       showToast(t("toast.deleted", "Study session deleted successfully."), "success");
       setDeleteTarget(null);
     } catch (err: any) {
