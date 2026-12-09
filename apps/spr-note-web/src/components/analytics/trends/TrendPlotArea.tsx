@@ -3,6 +3,8 @@ import { TrendDataPoint, ChartSeriesConfig, ChartViewMode } from "../types";
 import {
   computeNiceYAxis,
   formatTickValue,
+  formatCompactCount,
+  getDateWeekdayParts,
   parseDateParts,
   generateSmoothPath,
   extendCoordsToEdges,
@@ -37,6 +39,83 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
   onCoordinatesComputed,
 }) => {
   const chartCanvasRef = useRef<HTMLDivElement>(null);
+  const touchStateRef = useRef<{
+    startX: number;
+    startY: number;
+    scrubbing: boolean;
+  } | null>(null);
+
+  const getIndexFromClientX = useCallback(
+    (clientX: number): number | null => {
+      if (!chartCanvasRef.current || dataPoints.length === 0) return null;
+      const rect = chartCanvasRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return null;
+      const relX = Math.max(0, Math.min(rect.width - 0.01, clientX - rect.left));
+      const idx = Math.floor((relX / rect.width) * dataPoints.length);
+      return Math.max(0, Math.min(dataPoints.length - 1, idx));
+    },
+    [dataPoints.length]
+  );
+
+  // Smooth touch-device tap & horizontal swipe scrubbing across bars and line points
+  useEffect(() => {
+    const el = chartCanvasRef.current;
+    if (!el) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      touchStateRef.current = { startX: t.clientX, startY: t.clientY, scrubbing: false };
+      const idx = getIndexFromClientX(t.clientX);
+      if (idx !== null) onHoverIndexChange(idx);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!touchStateRef.current || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = Math.abs(t.clientX - touchStateRef.current.startX);
+      const dy = Math.abs(t.clientY - touchStateRef.current.startY);
+
+      if (!touchStateRef.current.scrubbing) {
+        if (dx > 6 && dx >= dy) {
+          touchStateRef.current.scrubbing = true;
+        } else if (dy > 10) {
+          touchStateRef.current = null;
+          return;
+        }
+      }
+
+      if (touchStateRef.current?.scrubbing) {
+        e.preventDefault();
+        const idx = getIndexFromClientX(t.clientX);
+        if (idx !== null) onHoverIndexChange(idx);
+      }
+    };
+
+    const handleTouchEnd = () => {
+      touchStateRef.current = null;
+    };
+
+    const handleOutsideTouch = (e: TouchEvent) => {
+      if (e.target instanceof Node && !el.contains(e.target)) {
+        onHoverIndexChange(null);
+      }
+    };
+
+    el.addEventListener("touchstart", handleTouchStart, { passive: true });
+    el.addEventListener("touchmove", handleTouchMove, { passive: false });
+    el.addEventListener("touchend", handleTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", handleTouchEnd, { passive: true });
+    document.addEventListener("touchstart", handleOutsideTouch, { passive: true });
+
+    return () => {
+      el.removeEventListener("touchstart", handleTouchStart);
+      el.removeEventListener("touchmove", handleTouchMove);
+      el.removeEventListener("touchend", handleTouchEnd);
+      el.removeEventListener("touchcancel", handleTouchEnd);
+      document.removeEventListener("touchstart", handleOutsideTouch);
+    };
+  }, [getIndexFromClientX, onHoverIndexChange]);
 
   const chartHeight = 220;
   const topPadding = 12;
@@ -270,7 +349,7 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
           {/* Main Plot Canvas */}
           <div
             ref={chartCanvasRef}
-            className="relative w-full overflow-hidden"
+            className="relative w-full overflow-hidden touch-pan-y select-none"
             style={{ height: `${chartHeight}px` }}
           >
             {/* Background Gridlines */}
@@ -454,7 +533,7 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
                             stroke="var(--text-secondary)"
                             strokeWidth="1"
                             strokeDasharray="2 1.5"
-                            opacity="0.6"
+                            opacity="0.35"
                           />
                         );
                       })()}
@@ -494,37 +573,47 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
           </div>
 
           {/* Floating Pill Tooltip */}
-          {hoveredIndex !== null && dataPoints[hoveredIndex] && (
-            <TrendChartTooltip
-              hoveredIndex={hoveredIndex}
-              label={dataPoints[hoveredIndex].label}
-              subLabel={dataPoints[hoveredIndex].dateStr}
-              totalPointsCount={dataPoints.length}
-              containerWidth={containerWidth}
-              rows={visibleSeries.map((s) => {
-                const raw =
-                  dataPoints[hoveredIndex].values?.[s.key] !== undefined
-                    ? dataPoints[hoveredIndex].values![s.key]
-                    : (dataPoints[hoveredIndex] as Record<string, any>)[s.key];
-                const val = Number(raw) || 0;
-                return {
-                  label: s.label,
-                  value: typeof val === "number" ? `${Number(val.toFixed(1))}${s.unit ? s.unit : ""}` : val,
-                  dotColorClass: s.indicatorClass || s.color || "theme-bg-accent",
-                  valueColorClass: s.strokeColor ? "" : "theme-text-primary",
-                };
-              })}
-              footerNote={
-                dataPoints[hoveredIndex].accuracyRate !== undefined
-                  ? `${dataPoints[hoveredIndex].accuracyRate}%`
-                  : undefined
-              }
-            >
-              {customTooltipRenderer
-                ? customTooltipRenderer(dataPoints[hoveredIndex], visibleSeries)
-                : undefined}
-            </TrendChartTooltip>
-          )}
+          {hoveredIndex !== null && dataPoints[hoveredIndex] && (() => {
+            const hoveredPoint = dataPoints[hoveredIndex];
+            const { dateLabel, weekdayLabel } = getDateWeekdayParts(
+              hoveredPoint.dateStr,
+              hoveredPoint.label
+            );
+            const resolvedWeekday = hoveredPoint.dayName || weekdayLabel;
+
+            return (
+              <TrendChartTooltip
+                hoveredIndex={hoveredIndex}
+                label={dateLabel || hoveredPoint.label}
+                subLabel={resolvedWeekday}
+                totalPointsCount={dataPoints.length}
+                containerWidth={containerWidth}
+                rows={visibleSeries.map((s) => {
+                  const raw =
+                    hoveredPoint.values?.[s.key] !== undefined
+                      ? hoveredPoint.values![s.key]
+                      : (hoveredPoint as Record<string, any>)[s.key];
+                  const val = Number(raw) || 0;
+                  const formattedVal = formatCompactCount(val, 1);
+                  return {
+                    label: s.label,
+                    value: s.unit ? `${formattedVal}${s.unit}` : formattedVal,
+                    dotColorClass: s.indicatorClass || s.color || "theme-bg-accent",
+                    valueColorClass: s.strokeColor ? "" : "theme-text-primary",
+                  };
+                })}
+                footerNote={
+                  hoveredPoint.accuracyRate !== undefined && hoveredPoint.accuracyRate !== null
+                    ? `${hoveredPoint.accuracyRate}%`
+                    : undefined
+                }
+              >
+                {customTooltipRenderer
+                  ? customTooltipRenderer(hoveredPoint, visibleSeries)
+                  : undefined}
+              </TrendChartTooltip>
+            );
+          })()}
 
           {/* Bottom X-Axis Timeline Dates (Absolute positioned, aligned with bars) */}
           <div className="relative w-full h-8 pt-1 select-none min-w-0 overflow-visible">

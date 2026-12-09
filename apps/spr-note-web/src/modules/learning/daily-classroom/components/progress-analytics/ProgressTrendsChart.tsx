@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   TrendChart,
+  formatCompactCount,
   type TrendDataPoint,
   type ChartSeriesConfig,
   type MetricType,
@@ -156,34 +157,41 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
 
   // 3. Exact Top KPI Cards
   const kpiItems: TrendKpiItem[] = useMemo(() => {
+    const compactTotalPages = `${formatCompactCount(formattedTotalPages)}p`;
+    const compactAvgPages = `${formatCompactCount(avgPagesVal)}p`;
+    const compactPeakPages = `${formatCompactCount(peakPagesVal)}p`;
+    const compactMistakes = formatCompactCount(totalMistakesVal);
+    const compactStucks = formatCompactCount(totalStucksVal);
+    const compactTotalErrors = formatCompactCount(totalErrors);
+
     if (currentMetric === "combined") {
       return [
-        { label: "Total Recited", value: `${formattedTotalPages}p`, borderVar: "var(--accent-main)" },
-        { label: "Daily Average", value: `${avgPagesVal}p`, borderVar: "var(--accent-main)" },
-        { label: "Total Mistakes", value: totalMistakesVal, borderVar: "var(--color-danger)" },
-        { label: "Total Stucks", value: totalStucksVal, borderVar: "var(--color-warning, #f59e0b)" },
+        { label: "Total Recited", value: compactTotalPages, borderVar: "var(--accent-main)" },
+        { label: "Daily Average", value: compactAvgPages, borderVar: "var(--accent-main)" },
+        { label: "Total Mistakes", value: compactMistakes, borderVar: "var(--color-danger)" },
+        { label: "Total Stucks", value: compactStucks, borderVar: "var(--color-warning, #f59e0b)" },
       ];
     }
     if (currentMetric === "mistakes") {
       return [
-        { label: "Total Mistakes", value: totalMistakesVal, borderVar: "var(--color-danger)" },
-        { label: "Total Stucks", value: totalStucksVal, borderVar: "var(--color-warning, #f59e0b)" },
+        { label: "Total Mistakes", value: compactMistakes, borderVar: "var(--color-danger)" },
+        { label: "Total Stucks", value: compactStucks, borderVar: "var(--color-warning, #f59e0b)" },
         {
           label: "Combined Errors",
-          value: totalErrors,
+          value: compactTotalErrors,
           borderVar: "var(--border-strong)",
-          colSpanClass: "col-span-2 sm:col-span-1",
+          colSpanClass: "col-span-2 @[480px]:col-span-1",
         },
       ];
     }
     return [
-      { label: "Total Recited", value: `${formattedTotalPages}p`, borderVar: "var(--accent-main)" },
-      { label: "Daily Average", value: `${avgPagesVal}p`, borderVar: "var(--accent-main)" },
+      { label: "Total Recited", value: compactTotalPages, borderVar: "var(--accent-main)" },
+      { label: "Daily Average", value: compactAvgPages, borderVar: "var(--accent-main)" },
       {
         label: "Peak Day Volume",
-        value: `${peakPagesVal}p`,
+        value: compactPeakPages,
         borderVar: "var(--border-strong)",
-        colSpanClass: "col-span-2 sm:col-span-1",
+        colSpanClass: "col-span-2 @[480px]:col-span-1",
       },
     ];
   }, [currentMetric, formattedTotalPages, avgPagesVal, totalMistakesVal, totalStucksVal, totalErrors, peakPagesVal]);
@@ -242,7 +250,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
           activeHoverPoint?.studentNames && activeHoverPoint.studentNames.length > 0
             ? activeHoverPoint.studentNames
             : overallStudents,
-        emptyText: propStudentCount ? `${propStudentCount} Students` : "No student details",
+        emptyText: propStudentCount ? `${formatCompactCount(propStudentCount)} Students` : "No student details",
         totalSuffix: "Total Students",
       },
       {
@@ -265,6 +273,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
             ? activeHoverPoint.departmentNames
             : overallDepartments,
         emptyText: "General",
+        totalSuffix: "Total Departments",
       },
       {
         id: "classes",
@@ -275,6 +284,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
             ? activeHoverPoint.classNames
             : overallClasses,
         emptyText: "All Classes",
+        totalSuffix: "Total Classes",
       },
       {
         id: "sections",
@@ -285,6 +295,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
             ? activeHoverPoint.sectionNames
             : overallSections,
         emptyText: "All Sections",
+        totalSuffix: "Total Sections",
       },
       {
         id: "teachers",
@@ -295,6 +306,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
             ? activeHoverPoint.teacherNames
             : overallTeachers,
         emptyText: "Staff Teacher",
+        totalSuffix: "Total Teachers",
       },
     ],
     [

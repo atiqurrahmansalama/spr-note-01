@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { SessionBreakdownItem } from "./types";
 import { InfoIcon, SparklesIcon, ChevronIcon } from "@/components/ui/Icons";
+import { formatCompactCount } from "@/components/analytics";
 
 export interface ProgressSessionBreakdownProps {
   sessionBreakdown: SessionBreakdownItem[];
@@ -113,7 +114,7 @@ export const ProgressSessionBreakdown: React.FC<ProgressSessionBreakdownProps> =
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold theme-text-primary">
-                          {Number(val).toFixed(1)}
+                          {formatCompactCount(Number(val))}
                         </span>
                         <span className="text-[10px] theme-text-secondary font-mono w-7 text-right">
                           {item.percentOfTotal}%
@@ -145,7 +146,7 @@ export const ProgressSessionBreakdown: React.FC<ProgressSessionBreakdownProps> =
             <div className="flex items-center gap-1.5 font-mono">
               <span className="text-[11px] theme-text-secondary">Total:</span>
               <span className="font-bold theme-accent text-[11px]">
-                {Number(totalVolume).toFixed(1)}p
+                {formatCompactCount(Number(totalVolume))}p
               </span>
             </div>
           </div>

@@ -12,7 +12,7 @@ import { academicYearsStore } from '../../utils/localStore';
 export default function SemesterSelect({
   value,
   onChange,
-  academicYearId,
+  academicYearId = undefined,
   label = 'Semester',
   placeholder = 'Select Semester...',
   allowAll = false,
@@ -22,9 +22,9 @@ export default function SemesterSelect({
   searchable = true,
   size = 'md',
   compactMode = false,
-  error,
+  error = null,
   icon = CalendarIcon,
-  onTermsLoaded,
+  onTermsLoaded = undefined,
   ...rest
 }) {
   const { activeTenantId } = useTenant();

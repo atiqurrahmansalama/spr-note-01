@@ -174,6 +174,11 @@ export const commitReportToCloud = async (
     }
 
     const tenantId = resolveSyncTenantId();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("spr_sync_state_changed", { detail: { isSyncing: true, tenantId } })
+      );
+    }
     const reports = getLocalReports(tenantId);
     const targetIdStr = String(reportId).trim().toLowerCase();
     const reportIndex = reports.findIndex((r) => {
@@ -233,18 +238,17 @@ export const commitReportToCloud = async (
         safeSetPendingQueue(updatedQueue);
 
         const syncedRecord = reports[reportIndex];
-        import("../../offline")
-          .then(({ dailyProgressRepository, offlineDB }) => {
-            if (oldLocalId && String(oldLocalId) !== String(serverReport.id)) {
-              offlineDB.entities
-                .delete([tenantId, "daily-progress", oldLocalId])
-                .catch(() => {});
-            }
-            dailyProgressRepository
-              .bulkHydrate([syncedRecord as any], { tenantId })
+        try {
+          const { dailyProgressRepository, offlineDB } = await import("../../offline");
+          if (oldLocalId && String(oldLocalId) !== String(serverReport.id)) {
+            await offlineDB.entities
+              .delete([tenantId, "daily-progress", oldLocalId])
               .catch(() => {});
-          })
-          .catch(() => {});
+          }
+          await dailyProgressRepository
+            .bulkHydrate([syncedRecord as any], { tenantId })
+            .catch(() => {});
+        } catch {}
 
         window.dispatchEvent(
           new CustomEvent("spr_report_saved", {
@@ -262,7 +266,7 @@ export const commitReportToCloud = async (
         last_sync_error_at: Date.now(),
       };
       persistUnsyncedLocalReports(reports, tenantId);
-      mirrorReportsToIndexedDB([reports[reportIndex]], tenantId);
+      await mirrorReportsToIndexedDB([reports[reportIndex]], tenantId);
 
       return {
         success: false,
@@ -280,7 +284,7 @@ export const commitReportToCloud = async (
           last_sync_error_at: Date.now(),
         };
         persistUnsyncedLocalReports(reports, tenantId);
-        mirrorReportsToIndexedDB([reports[reportIndex]], tenantId);
+        await mirrorReportsToIndexedDB([reports[reportIndex]], tenantId);
       }
       return { success: false, error: err?.message || "Sync failed" };
     }
@@ -291,5 +295,10 @@ export const commitReportToCloud = async (
     return await commitPromise;
   } finally {
     if (lockKey) inFlightReportCommits.delete(lockKey);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("spr_sync_state_changed", { detail: { isSyncing: false } })
+      );
+    }
   }
 };

@@ -14,12 +14,15 @@ import {
   getReportMistakes,
   getReportStucks,
   formatDayLabel,
+  formatDayOfWeek,
+  calculateRecitationAccuracy,
   generateDatesBetween,
   extractReportDimensions,
   padSparkline,
   calculateDelta,
   generateProgressAiInsight,
 } from "./utils/progressAnalyticsHelpers";
+import { formatCompactCount } from "@/components/analytics/chartUtils";
 
 /**
  * Enterprise Canonical Hook for Calculating Daily Classroom Analytics
@@ -82,9 +85,7 @@ export function useProgressAnalyticsEngine(
     const totalErrors = totalMistakes + totalStucks;
     const studentCount = studentSet.size;
     const averagePagesPerReport = totalReports > 0 ? Number((totalPages / totalReports).toFixed(1)) : 0;
-    const accuracyRate = totalPages > 0
-      ? Math.max(0, Math.min(100, Math.round(100 - (totalErrors / Math.max(1, totalPages)) * 6)))
-      : totalReports > 0 ? 100 : 0;
+    const accuracyRate = calculateRecitationAccuracy(totalPages, totalErrors, totalReports) ?? 0;
 
     // 2. Timeline Aggregation
     interface BucketData {
@@ -180,10 +181,7 @@ export function useProgressAnalyticsEngine(
     // Build trend points with active values
     const trendPoints: ProgressTrendPoint[] = sortedBuckets.map((b) => {
       const bErrors = b.totalMistakes + b.totalStucks;
-      const bAcc =
-        b.totalPages > 0
-          ? Math.max(0, Math.min(100, Math.round(100 - (bErrors / Math.max(1, b.totalPages)) * 6)))
-          : 100;
+      const bAcc = calculateRecitationAccuracy(b.totalPages, bErrors, b.totalReports);
 
       let activeValue = b.totalPages;
       if (metric === "mistakes") {
@@ -196,6 +194,7 @@ export function useProgressAnalyticsEngine(
         key: b.key,
         label: b.label,
         dateStr: b.dateStr,
+        dayName: formatDayOfWeek(b.dateStr),
         totalPages: b.totalPages,
         totalReports: b.totalReports,
         totalMistakes: b.totalMistakes,
@@ -237,23 +236,23 @@ export function useProgressAnalyticsEngine(
       {
         id: "total_pages",
         label: "Total Pages",
-        value: `${totalPages} Pages`,
-        subValue: `${avgPagesPerDay}p daily`,
+        value: `${formatCompactCount(totalPages)} Pages`,
+        subValue: `${formatCompactCount(avgPagesPerDay)}p daily`,
         sparkline: padSparkline(sparklinePages, totalPages),
         trend: calculateDelta(sparklinePages),
       },
       {
         id: "total_mistakes",
         label: "Mistakes",
-        value: totalMistakes,
-        subValue: `Across ${totalReports} sessions`,
+        value: formatCompactCount(totalMistakes),
+        subValue: `Across ${formatCompactCount(totalReports)} sessions`,
         sparkline: padSparkline(sparklineMistakes, totalMistakes),
         trend: calculateDelta(sparklineMistakes, true),
       },
       {
         id: "total_stucks",
         label: "Stucks",
-        value: totalStucks,
+        value: formatCompactCount(totalStucks),
         subValue: `Total pauses noted`,
         sparkline: padSparkline(sparklineStucks, totalStucks),
         trend: calculateDelta(sparklineStucks, true),
@@ -261,7 +260,7 @@ export function useProgressAnalyticsEngine(
       {
         id: "active_students",
         label: "Students Recited",
-        value: studentCount,
+        value: formatCompactCount(studentCount),
         subValue: `${trendPoints.length} ${trendPoints.length === 1 ? "day" : "days"} timeline`,
         sparkline: padSparkline(sparklineStudents, studentCount),
         trend: calculateDelta(sparklineStudents),
@@ -272,9 +271,7 @@ export function useProgressAnalyticsEngine(
     const sessionBreakdown: SessionBreakdownItem[] = Array.from(sessionMap.entries())
       .map(([name, s]) => {
         const cleanRate =
-          s.totalPages > 0
-            ? Math.max(0, Math.min(100, Math.round(100 - (s.totalErrors / Math.max(1, s.totalPages)) * 6)))
-            : 100;
+          calculateRecitationAccuracy(s.totalPages, s.totalErrors, s.totalReports) ?? 100;
         const percentOfTotal = totalPages > 0 ? Math.round((s.totalPages / totalPages) * 100) : 0;
 
         return {

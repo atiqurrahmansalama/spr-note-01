@@ -160,8 +160,16 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/app-management/institutions": { title: "Academies", category: "Institution & Campus" },
   "/institutions": { title: "Academies", category: "Institution & Campus" },
   "/academy/campus-profile": { title: "Campus Structure", category: "Institution & Campus" },
+  "/academy/classes-sections": { title: "Classes & Sections", category: "Academic & Classroom" },
+  "/classes-sections": { title: "Classes & Sections", category: "Academic & Classroom" },
   "/academy/classes-groups": { title: "Classes & Sections", category: "Academic & Classroom" },
   "/classes-groups": { title: "Classes & Sections", category: "Academic & Classroom" },
+  "/academy/departments": { title: "Departments", subCategory: "Classes & Sections", category: "Academic & Classroom" },
+  "/academy/classes": { title: "Classes", subCategory: "Classes & Sections", category: "Academic & Classroom" },
+  "/classes": { title: "Classes", subCategory: "Classes & Sections", category: "Academic & Classroom" },
+  "/academy/sections": { title: "Sections", subCategory: "Classes & Sections", category: "Academic & Classroom" },
+  "/sections": { title: "Sections", subCategory: "Classes & Sections", category: "Academic & Classroom" },
+  "/academy/groups": { title: "Groups", subCategory: "Classes & Sections", category: "Academic & Classroom" },
   "/academy/periods": { title: "Curriculum & Routine", category: "Academic & Classroom" },
   "/academy/calendar-events": { title: "Calendar & Working Hours", category: "Institution & Campus" },
   "/academy/calendar-schedule": { title: "Calendar & Working Hours", category: "Institution & Campus" },
@@ -412,8 +420,42 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
     } else {
       meta = { title: "Academies", subCategory: "Academies & Departments", category: "Academy" };
     }
-  } else if (currentPath === "/academy/classes-groups" || currentPath === "/classes-groups" || currentPath === "/academy/classes-sections" || currentPath === "/classes-sections") {
-    meta = { title: "Classes & Sections", subCategory: "Classes & Groups", category: "Academy" };
+  } else if (
+    currentPath === "/academy/classes-sections" ||
+    currentPath === "/classes-sections" ||
+    currentPath === "/academy/classes-groups" ||
+    currentPath === "/classes-groups" ||
+    currentPath === "/academy/departments" ||
+    currentPath === "/academy/classes" ||
+    currentPath === "/classes" ||
+    currentPath === "/academy/sections" ||
+    currentPath === "/sections" ||
+    currentPath === "/academy/groups"
+  ) {
+    const searchParams = new URLSearchParams(search);
+    const activeTab = searchParams.get("tab");
+    const inferredTab =
+      activeTab ||
+      (currentPath.includes("departments")
+        ? "departments"
+        : currentPath.includes("sections")
+          ? "sections"
+          : currentPath.includes("groups")
+            ? "groups"
+            : currentPath.includes("classes") && !currentPath.includes("classes-")
+              ? "classes"
+              : "");
+    if (inferredTab === "departments") {
+      meta = { title: "Departments", subCategory: "Classes & Sections", category: "Academic & Classroom" };
+    } else if (inferredTab === "classes") {
+      meta = { title: "Classes", subCategory: "Classes & Sections", category: "Academic & Classroom" };
+    } else if (inferredTab === "sections") {
+      meta = { title: "Sections", subCategory: "Classes & Sections", category: "Academic & Classroom" };
+    } else if (inferredTab === "groups") {
+      meta = { title: "Groups", subCategory: "Classes & Sections", category: "Academic & Classroom" };
+    } else {
+      meta = { title: "Classes & Sections", category: "Academic & Classroom" };
+    }
   } else if (!meta) {
     if (/^\/students\/[^/]+/.test(currentPath)) {
       meta = { title: "Student Profile", subCategory: "Student Directory", category: "Student" };

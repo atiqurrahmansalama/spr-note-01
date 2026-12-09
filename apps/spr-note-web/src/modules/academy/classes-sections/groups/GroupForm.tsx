@@ -1,51 +1,43 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { fetchWithAuth } from "../../../../utils/authService";
-import { useToast } from "../../../../context/ToastContext";
-import {
-  GroupIcon,
-  ClassIcon,
-  SectionIcon,
-  TeacherIcon,
-} from "../../../../components/ui/Icons";
-import CustomInput from "../../../../components/ui/CustomInput";
-import { ClassSelect, SectionSelect, TeacherSelect } from "../../../../components/selectors";
-import { DrawerContainer, DrawerSection, DrawerFooter } from "../../../../components/layout";
-import { useFormAutoSave } from "../../../../hooks";
-import {
-  GroupFormProps,
-  AcademicClass,
-  TeacherUser,
-  GroupFormData,
-} from "../types";
+import React, { useState, useEffect, useMemo } from 'react';
+import { fetchWithAuth } from '@/utils/authService';
+import { useToast } from '@/context/ToastContext';
+import { useTenant } from '@/context/TenantContext';
+import { GroupIcon, ClassIcon, SectionIcon, TeacherIcon } from '@/components/ui/Icons';
+import CustomInput from '@/components/ui/CustomInput';
+import { ClassSelect, SectionSelect, TeacherSelect } from '@/components/selectors';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import { useFormAutoSave } from '@/hooks';
+import type { GroupFormProps, AcademicClass, GroupFormData } from '../types';
 
 export default function GroupForm({
   editingGroup = null,
   classes = [],
   teachers = [],
-  defaultClassId = "",
-  defaultSectionId = "",
+  defaultClassId = '',
+  defaultSectionId = '',
   onSaved,
   onCancel,
 }: GroupFormProps) {
   const { showToast } = useToast();
+  const { activeTenantId } = useTenant();
   const isEdit = Boolean(editingGroup?.id);
 
   const initialValues = useMemo<GroupFormData>(() => {
     if (editingGroup) {
       return {
-        name: editingGroup.name || "",
-        student_class: editingGroup.student_class ? String(editingGroup.student_class) : "",
-        section: editingGroup.section ? String(editingGroup.section) : "",
-        mentor_teacher: editingGroup.mentor_teacher ? String(editingGroup.mentor_teacher) : "",
+        name: editingGroup.name || '',
+        student_class: editingGroup.student_class ? String(editingGroup.student_class) : '',
+        section: editingGroup.section ? String(editingGroup.section) : '',
+        mentor_teacher: editingGroup.mentor_teacher ? String(editingGroup.mentor_teacher) : '',
         order_rank: editingGroup.order_rank ?? 1,
         is_active: editingGroup.is_active ?? true,
       };
     }
     return {
-      name: "",
-      student_class: defaultClassId ? String(defaultClassId) : (classes[0]?.id ? String(classes[0].id) : ""),
-      section: defaultSectionId ? String(defaultSectionId) : "",
-      mentor_teacher: "",
+      name: '',
+      student_class: defaultClassId ? String(defaultClassId) : (classes[0]?.id ? String(classes[0].id) : ''),
+      section: defaultSectionId ? String(defaultSectionId) : '',
+      mentor_teacher: '',
       order_rank: 1,
       is_active: true,
     };
@@ -53,8 +45,12 @@ export default function GroupForm({
 
   const [formData, setFormData] = useState<GroupFormData>(initialValues);
 
-  // Auto-Save / Draft Persistence
-  const storageKey = isEdit ? `group_edit_${editingGroup?.id}` : `group_create_${formData.student_class || 'default'}`;
+  // Strictly tenant-scoped Auto-Save / Draft Persistence
+  const scopedTenantKey = activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : 'default';
+  const storageKey = isEdit
+    ? `group_${scopedTenantKey}_edit_${editingGroup?.id}`
+    : `group_${scopedTenantKey}_create_${formData.student_class || 'default'}`;
+
   const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
     formData,
     setFormData,
@@ -63,50 +59,44 @@ export default function GroupForm({
   });
 
   const [classList, setClassList] = useState<AcademicClass[]>(classes);
-  const [teacherList, setTeacherList] = useState<TeacherUser[]>(teachers);
-  const [loadingLookups, setLoadingLookups] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (classes.length > 0) {
+      setClassList(classes);
+    }
+  }, [classes]);
 
   useEffect(() => {
     setFormData(initialValues);
   }, [initialValues]);
 
-  // Load lookups if not passed via props
+  // Standalone fallback if classes were not passed via props (tenant-scoped)
   useEffect(() => {
-    async function loadData() {
-      if (classes.length > 0 && teachers.length > 0) return;
-      setLoadingLookups(true);
-      try {
-        const [cRes, tRes] = await Promise.allSettled([
-          classes.length === 0 ? fetchWithAuth("/api/v1/classes/?page_size=500&all=true") : Promise.resolve(null),
-          teachers.length === 0 ? fetchWithAuth("/api/v1/users/") : Promise.resolve(null),
-        ]);
+    if (classes.length > 0) return;
+    let isMounted = true;
+    const tenantParam =
+      activeTenantId && activeTenantId !== 'ALL' ? `&institution=${activeTenantId}` : '';
 
-        if (cRes.status === "fulfilled" && cRes.value && cRes.value.ok) {
-          const d = await cRes.value.json();
-          const list: AcademicClass[] = Array.isArray(d) ? d : d.results || [];
-          setClassList(list.filter((c) => !c.is_deleted));
-        }
-        if (tRes.status === "fulfilled" && tRes.value && tRes.value.ok) {
-          const d = await tRes.value.json();
-          const list: TeacherUser[] = Array.isArray(d) ? d : d.results || [];
-          setTeacherList(list.filter((u: any) => u.is_active && !u.is_deactivated));
-        }
-      } catch {
-        // Fallback gracefully
-      } finally {
-        setLoadingLookups(false);
-      }
-    }
-    loadData();
-  }, [classes.length, teachers.length]);
+    fetchWithAuth(`/api/v1/classes/?page_size=500&all=true${tenantParam}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!d || !isMounted) return;
+        const list: AcademicClass[] = Array.isArray(d) ? d : d.results || [];
+        setClassList(list.filter((c) => !c.is_deleted));
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [classes.length, activeTenantId]);
 
   const handleClassChange = (newClassId: string) => {
     setFormData((prev) => ({
       ...prev,
       student_class: newClassId,
-      // Clear section if parent class changed
-      section: prev.student_class !== newClassId ? "" : prev.section,
+      section: prev.student_class !== newClassId ? '' : prev.section,
     }));
   };
 
@@ -120,13 +110,13 @@ export default function GroupForm({
   const canSave = isDirty && isValid && !submitting;
 
   const handleSubmit = async (e?: React.FormEvent) => {
-    if (e && e.preventDefault) e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     if (!formData.student_class) {
-      showToast("Please select a target Academic Class.", "warning");
+      showToast('Please select a target Academic Class.', 'warning');
       return;
     }
     if (!formData.name.trim()) {
-      showToast("Group Name is required.", "warning");
+      showToast('Group Name is required.', 'warning');
       return;
     }
 
@@ -135,34 +125,35 @@ export default function GroupForm({
       const payload = {
         name: formData.name.trim(),
         student_class: formData.student_class,
-        section: formData.section || null,
-        mentor_teacher: formData.mentor_teacher || null,
-        order_rank: parseInt(String(formData.order_rank), 10) || 1,
+        section: formData.section && formData.section !== 'ALL' ? formData.section : null,
+        mentor_teacher:
+          formData.mentor_teacher && formData.mentor_teacher !== 'ALL' ? formData.mentor_teacher : null,
         is_active: formData.is_active,
       };
 
-      const url = isEdit && editingGroup ? `/api/v1/groups/${editingGroup.id}/` : "/api/v1/groups/";
-      const method = isEdit ? "PATCH" : "POST";
+      const url = isEdit && editingGroup ? `/api/v1/groups/${editingGroup.id}/` : '/api/v1/groups/';
+      const method = isEdit ? 'PATCH' : 'POST';
 
       const res = await fetchWithAuth(url, {
         method,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 
       if (res.ok) {
         showToast(
-          isEdit ? "Group updated successfully!" : "New group created successfully!",
-          "success"
+          isEdit ? 'Group updated successfully!' : 'New group created successfully!',
+          'success'
         );
-        window.dispatchEvent(new CustomEvent("spr_group_updated"));
+        window.dispatchEvent(new CustomEvent('spr_group_updated'));
         clearDraft();
         onSaved?.();
       } else {
         const err = await res.json().catch(() => ({}));
-        showToast(err.error || err.detail || "Failed to save group.", "error");
+        showToast(err.error || err.detail || 'Failed to save group.', 'error');
       }
     } catch {
-      showToast("Network error while saving group.", "error");
+      showToast('Network error while saving group.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -173,76 +164,71 @@ export default function GroupForm({
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
         {/* ─── 1. Group Information ─── */}
         <DrawerSection title="Group Information" icon={GroupIcon}>
-          {/* Complementary Row: Target Class & Target Section */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <div>
-              <ClassSelect
-                label="Target Class"
-                value={formData.student_class}
-                onChange={handleClassChange}
-                classes={classList}
-                allowAll={false}
-                placeholder="Select Class (Required)..."
-                icon={ClassIcon}
-                required={true}
-              />
-            </div>
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+            <ClassSelect
+              label="Target Class"
+              value={formData.student_class}
+              onChange={handleClassChange}
+              classes={classList}
+              allowAll={false}
+              placeholder="Select Class (Required)..."
+              icon={ClassIcon}
+              required={true}
+            />
 
-            <div>
-              <SectionSelect
-                label="Target Section"
-                value={formData.section}
-                onChange={(val: string) => setFormData({ ...formData, section: val })}
-                classId={formData.student_class}
-                allowAll={false}
-                placeholder="All Sections (Optional)..."
-                icon={SectionIcon}
-                optional={true}
-              />
-            </div>
-          </div>
-
-          {/* Group Name */}
-          <div>
-            <CustomInput
-              label="Group Name"
-              required
-              placeholder="e.g. Group A, Circle Alpha, Nazera Group"
-              value={formData.name}
-              onChange={(val: string) => setFormData({ ...formData, name: val })}
+            <SectionSelect
+              label="Target Section"
+              value={formData.section}
+              onChange={(val: string) =>
+                setFormData((prev) => ({ ...prev, section: val === 'ALL' ? '' : val }))
+              }
+              classId={formData.student_class}
+              allowAll={false}
+              optional={true}
+              optionalLabel="No Section (Direct Class Level)"
+              placeholder="Select Section (Optional)..."
+              icon={SectionIcon}
             />
           </div>
+
+          <CustomInput
+            label="Group Name"
+            required
+            placeholder="e.g. Group A, Circle Alpha, Nazera Group"
+            value={formData.name}
+            onChange={(val: string) => setFormData((prev) => ({ ...prev, name: val }))}
+          />
         </DrawerSection>
 
         {/* ─── 2. Mentorship & Supervision ─── */}
         <DrawerSection title="Mentorship & Supervision" icon={TeacherIcon}>
-          <div>
-            <TeacherSelect
-              label="Assigned Mentor"
-              value={formData.mentor_teacher}
-              onChange={(val: string) => setFormData({ ...formData, mentor_teacher: val })}
-              teachers={teacherList}
-              allowAll={true}
-              allLabel="Unassigned"
-              placeholder="Select Mentor Teacher..."
-              searchable={true}
-              disabled={loadingLookups}
-            />
-          </div>
+          <TeacherSelect
+            label="Assigned Mentor"
+            value={formData.mentor_teacher}
+            onChange={(val: string) =>
+              setFormData((prev) => ({ ...prev, mentor_teacher: val === 'ALL' ? '' : val }))
+            }
+            teachers={teachers.length > 0 ? teachers : undefined}
+            valueKey="user"
+            onlyTeachers={true}
+            allowAll={true}
+            allValue=""
+            allLabel="No Mentor Assigned"
+            placeholder="Select Mentor Teacher..."
+            searchable={true}
+          />
         </DrawerSection>
 
-        {/* Bottom Action Buttons */}
         <DrawerFooter
           onCancel={onCancel}
           isSubmitting={submitting}
           isSaveDisabled={!canSave}
           autoSaveStatus={autoSaveStatus}
           lastSavedAt={lastSavedAt}
-          saveLabel={isEdit ? "Save Changes" : "Create Group"}
+          saveLabel={isEdit ? 'Save Changes' : 'Create Group'}
           onSubmit={true}
         />
       </form>
     </DrawerContainer>
   );
 }
-

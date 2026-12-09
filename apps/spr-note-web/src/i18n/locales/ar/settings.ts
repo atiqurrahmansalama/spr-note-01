@@ -1,7 +1,7 @@
 export const settings = {
   languageTitle: 'اللغة والتعريب',
   languageSubtitle: 'تخصيص لغة العرض والخطوط واتجاه واجهة النظام.',
-  selectLanguage: 'اختر لغة العرض',
+  selectLanguage: 'اختر اللغة',
   activeDefault: 'اللغة النشطة',
   directionLtr: 'من اليسار إلى اليمين (LTR)',
   directionRtl: 'من اليمين إلى اليسار (RTL)',

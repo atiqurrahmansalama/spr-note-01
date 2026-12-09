@@ -97,6 +97,74 @@ export function setLastActiveRoute(fullPath: string): void {
 }
 
 /**
+ * Computes a canonical screen identity key so aliases, sub-tabs of the same view
+ * (e.g. /studies/daily-progress/quran vs /book), and query-param updates
+ * (e.g. ?date=..., ?departmentId=...) collapse into a single history entry.
+ */
+export function getRouteHistoryScreenKey(
+  item: Pick<RouteHistoryItem, 'path' | 'title' | 'category' | 'subCategory'>
+): string {
+  const [rawPathname = '', rawSearch = ''] = (item.path || '').split('?');
+  const normalizedPathname = rawPathname.length > 1
+    ? rawPathname.replace(/\/+$/, '').toLowerCase()
+    : rawPathname.toLowerCase();
+
+  const resolved = normalizedPathname
+    ? resolveRouteMeta(normalizedPathname, rawSearch ? `?${rawSearch}` : '')
+    : null;
+
+  const title = (resolved?.title || item.title || 'Page').trim().toLowerCase();
+  const category = (resolved?.category || item.category || 'General').trim().toLowerCase();
+  const subCategory = (resolved?.subCategory || item.subCategory || '').trim().toLowerCase();
+
+  return `${title}::${category}::${subCategory}`;
+}
+
+/**
+ * Deduplicates a route history list (newest-first) by canonical screen identity
+ * and exact path, while filtering out dashboard entries.
+ */
+export function deduplicateRouteHistory(items: RouteHistoryItem[]): RouteHistoryItem[] {
+  if (!Array.isArray(items)) return [];
+
+  const seenPaths = new Set<string>();
+  const seenScreenKeys = new Set<string>();
+  const result: RouteHistoryItem[] = [];
+
+  for (const item of items) {
+    if (!item || typeof item.path !== 'string' || !isSavableRoute(item.path)) continue;
+
+    const [rawPathname = '', rawSearch = ''] = item.path.split('?');
+    const meta = resolveRouteMeta(rawPathname, rawSearch ? `?${rawSearch}` : '');
+    if (meta.isDashboard || rawPathname === '/' || rawPathname.startsWith('/dashboard')) {
+      continue;
+    }
+
+    const screenKey = getRouteHistoryScreenKey({
+      path: item.path,
+      title: meta.title || item.title,
+      category: meta.category || item.category,
+      subCategory: meta.subCategory ?? item.subCategory,
+    });
+
+    if (seenPaths.has(item.path) || seenScreenKeys.has(screenKey)) {
+      continue;
+    }
+
+    seenPaths.add(item.path);
+    seenScreenKeys.add(screenKey);
+    result.push({
+      ...item,
+      title: meta.title || item.title || 'Page',
+      category: meta.category || item.category || 'General',
+      subCategory: meta.subCategory ?? item.subCategory,
+    });
+  }
+
+  return result.slice(0, MAX_HISTORY_ITEMS);
+}
+
+/**
  * Records a route in the session-level navigation history stack.
  */
 export function recordRouteHistory(cleanPath: string): void {
@@ -117,30 +185,22 @@ export function recordRouteHistory(cleanPath: string): void {
       return;
     }
 
-    // If already the top item, just update timestamp
-    if (stack.length > 0 && stack[0].path === cleanPath) {
-      stack[0].timestamp = Date.now();
-      stack[0].title = meta.title || stack[0].title;
-      sessionStorage.setItem(ROUTE_HISTORY_STACK_KEY, JSON.stringify(stack));
-      return;
-    }
-
-    // Remove any previous occurrence of the exact same path to keep list clean & unique
-    stack = stack.filter((item) => item.path !== cleanPath);
-
-    // Prepend the new route entry
-    stack.unshift({
+    const nextEntry: RouteHistoryItem = {
       path: cleanPath,
       title: meta.title || 'Page',
       category: meta.category || 'General',
       subCategory: meta.subCategory,
       timestamp: Date.now(),
-    });
+    };
+    const nextScreenKey = getRouteHistoryScreenKey(nextEntry);
 
-    // Constrain stack to MAX_HISTORY_ITEMS
-    if (stack.length > MAX_HISTORY_ITEMS) {
-      stack = stack.slice(0, MAX_HISTORY_ITEMS);
-    }
+    // Replace any previous occurrence matching either exact path or canonical screen identity
+    stack = stack.filter(
+      (item) => item && item.path !== cleanPath && getRouteHistoryScreenKey(item) !== nextScreenKey
+    );
+
+    // Prepend the latest route entry and enforce unique, capped stack
+    stack = deduplicateRouteHistory([nextEntry, ...stack]);
 
     sessionStorage.setItem(ROUTE_HISTORY_STACK_KEY, JSON.stringify(stack));
   } catch {
@@ -149,7 +209,7 @@ export function recordRouteHistory(cleanPath: string): void {
 }
 
 /**
- * Retrieves the current session's route history stack.
+ * Retrieves the current session's deduplicated route history stack.
  */
 export function getRouteHistoryStack(): RouteHistoryItem[] {
   if (typeof window === 'undefined') return [];
@@ -157,7 +217,12 @@ export function getRouteHistoryStack(): RouteHistoryItem[] {
     const raw = sessionStorage.getItem(ROUTE_HISTORY_STACK_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const deduplicated = deduplicateRouteHistory(parsed);
+    if (deduplicated.length !== parsed.length) {
+      sessionStorage.setItem(ROUTE_HISTORY_STACK_KEY, JSON.stringify(deduplicated));
+    }
+    return deduplicated;
   } catch {
     return [];
   }

@@ -52,6 +52,7 @@ import {
 import {
   useProgressReportsData,
   useProgressReportsFilters,
+  getDefaultLastMonthRange,
 } from "./hooks";
 import {
   ProgressReportsViewProps,
@@ -95,6 +96,10 @@ export default function ProgressReportsView({
     return () => clearTimeout(timer);
   }, []);
 
+  // Controlled Date Range state (defaults to Last 1 Month so initial fetch never loads all-time history)
+  const [startDate, setStartDate] = useState<string>(() => getDefaultLastMonthRange().startDate);
+  const [endDate, setEndDate] = useState<string>(() => getDefaultLastMonthRange().endDate);
+
   // 1. Data management hook (IndexedDB caching, sync queue, multi-endpoint API, permanent delete)
   const {
     reportsList,
@@ -117,6 +122,8 @@ export default function ProgressReportsView({
   } = useProgressReportsData({
     activeTenantId,
     academicData,
+    startDate,
+    endDate,
     showToast,
   });
 
@@ -138,14 +145,9 @@ export default function ProgressReportsView({
     setSelectedSessionFilter,
     selectedTeacherFilter,
     setSelectedTeacherFilter,
-    startDate,
-    setStartDate,
-    endDate,
-    setEndDate,
     selectedIds,
     isAllExpanded,
     handleToggleExpandAll,
-    minEarliestDate,
     todayMaxDate,
     groupOptions,
     sessionOptions,
@@ -167,6 +169,10 @@ export default function ProgressReportsView({
     academicData,
     canViewAllTeachers,
     currentUser,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
     showToast,
   });
 
@@ -605,7 +611,7 @@ export default function ProgressReportsView({
               title="Sync offline reports to database"
             >
               {isSyncing ? (
-                <SpinnerIcon className="w-3.5 h-3.5 shrink-0" />
+                <SpinnerIcon className="w-3.5 h-3.5 animate-spin shrink-0" />
               ) : (
                 <CloudIcon className="w-3.5 h-3.5 shrink-0" />
               )}
@@ -826,12 +832,12 @@ export default function ProgressReportsView({
               setStartDate(start);
               setEndDate(end);
             }}
-            minDate={minEarliestDate}
             maxDate={todayMaxDate}
             isHijriEnabled={false}
             onReset={() => {
-              setStartDate("");
-              setEndDate("");
+              const defaultRange = getDefaultLastMonthRange();
+              setStartDate(defaultRange.startDate);
+              setEndDate(defaultRange.endDate);
             }}
           />
         )}

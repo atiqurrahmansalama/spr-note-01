@@ -22,7 +22,7 @@ export default function LanguageSelector({
   size = 'sm',
   variant = 'ghost',
 }: LanguageSelectorProps) {
-  const { language, config, supportedLanguages, t } = useI18n();
+  const { language, supportedLanguages, t } = useI18n();
   const { switchLanguage } = useLocaleNavigate();
   const navigate = useNavigate();
 
@@ -33,12 +33,6 @@ export default function LanguageSelector({
         label: lang.nativeName,
         title: `${lang.nativeName} (${lang.name})`,
         icon: isActive ? CheckIcon : GlobeIcon,
-        badge: lang.dir.toUpperCase(),
-        badgeClassName: isActive
-          ? 'theme-accent font-bold opacity-100'
-          : lang.isRTL
-          ? 'text-amber-600 dark:text-amber-400 font-bold opacity-100'
-          : 'theme-text-muted',
         onClick: () => switchLanguage(lang.code),
       };
     });
@@ -72,10 +66,7 @@ export default function LanguageSelector({
           <div className="flex items-center justify-between text-[11px] font-bold">
             <span className="flex items-center gap-1.5 theme-text-secondary">
               <GlobeIcon className="w-3.5 h-3.5 theme-accent" />
-              {t('settings.selectLanguage', 'Display Language')}
-            </span>
-            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md theme-bg-sub theme-text-muted border theme-border">
-              {config.isRTL ? 'RTL' : 'LTR'}
+              {t('settings.selectLanguage', 'Select Language')}
             </span>
           </div>
         }

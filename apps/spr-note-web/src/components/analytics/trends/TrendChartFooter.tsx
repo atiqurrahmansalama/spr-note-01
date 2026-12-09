@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon } from "@/components/ui/Icons";
+import { formatCompactCount } from "../chartUtils";
 
 export interface TrendFooterFieldItemProps {
   icon: React.ComponentType<{ className?: string }>;
@@ -28,8 +29,8 @@ export const TrendFooterFieldItem: React.FC<TrendFooterFieldItemProps> = ({
     : items.length <= 3
     ? items.join(", ")
     : totalLabelSuffix
-    ? `${items.length} ${totalLabelSuffix}`
-    : items.join(", ");
+    ? `${formatCompactCount(items.length)} ${totalLabelSuffix}`
+    : `${formatCompactCount(items.length)} Total`;
 
   if (isExpanded) {
     return (

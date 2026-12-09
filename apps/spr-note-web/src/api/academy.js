@@ -85,8 +85,11 @@ export const getBranchStats = async (id) => {
   return await response.json();
 };
 
-export const getBranchMetrics = async () => {
-  const response = await fetchWithAuth('/api/v1/academy/branches/metrics/');
+export const getBranchMetrics = async (params = {}) => {
+  const query = new URLSearchParams();
+  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
+  const qs = query.toString() ? `?${query.toString()}` : '';
+  const response = await fetchWithAuth(`/api/v1/academy/branches/metrics/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch branch metrics (Status: ${response.status})`);
   }
@@ -141,6 +144,8 @@ export const getSections = async (params = {}) => {
   if (params.student_class && params.student_class !== 'ALL') query.append('class', params.student_class);
   if (params.branch && params.branch !== 'ALL') query.append('branch', params.branch);
   if (params.section_type && params.section_type !== 'ALL') query.append('section_type', params.section_type);
+  if (params.page_size) query.append('page_size', params.page_size);
+  if (params.all) query.append('all', 'true');
   if (params.trash) query.append('trash', params.trash);
 
   const qs = query.toString() ? `?${query.toString()}` : '';
@@ -213,11 +218,14 @@ export const deleteSection = async (id) => {
 export const getPeriodSlots = async (params = {}) => {
   const query = new URLSearchParams();
   if (params.search) query.append('search', params.search);
+  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
   if (params.department && params.department !== 'ALL') query.append('department', params.department);
   if (params.class && params.class !== 'ALL') query.append('class', params.class);
   if (params.branch && params.branch !== 'ALL') query.append('branch', params.branch);
   if (params.teacher && params.teacher !== 'ALL') query.append('teacher', params.teacher);
   if (params.slot_type && params.slot_type !== 'ALL') query.append('slot_type', params.slot_type);
+  if (params.page_size) query.append('page_size', params.page_size);
+  if (params.all) query.append('all', 'true');
   if (params.trash) query.append('trash', params.trash);
 
   const qs = query.toString() ? `?${query.toString()}` : '';
@@ -313,8 +321,11 @@ export const getDepartmentDetails = async (id) => {
   return await response.json();
 };
 
-export const getDepartmentMetrics = async () => {
-  const response = await fetchWithAuth('/api/v1/departments/metrics/');
+export const getDepartmentMetrics = async (params = {}) => {
+  const query = new URLSearchParams();
+  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
+  const qs = query.toString() ? `?${query.toString()}` : '';
+  const response = await fetchWithAuth(`/api/v1/departments/metrics/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch department metrics (Status: ${response.status})`);
   }

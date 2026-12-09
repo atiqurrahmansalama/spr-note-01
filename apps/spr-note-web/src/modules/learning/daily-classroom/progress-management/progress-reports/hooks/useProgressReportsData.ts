@@ -3,6 +3,7 @@ import { fetchWithAuth } from "@/utils/authService";
 import { isOnline } from "@/utils/localStore";
 import {
   triggerCloudSync,
+  getIsCloudSyncInProgress,
   isReportUnsynced,
   getLocalReports,
   deleteReportFromSync,
@@ -15,9 +16,14 @@ import { auth as authStore } from "@/utils/localStore";
 import { ReportItem, SyncErrorItem } from "../types";
 import { getMistakesCount, getStucksCount, getTotalPages, isReportEdited } from "../utils/studentMetaResolver";
 
+const AUTO_SYNC_RETRY_INTERVAL_MS = 3 * 60 * 1000;
+const MAX_AUTO_SYNC_RETRIES = 3;
+
 export interface UseProgressReportsDataOptions {
   activeTenantId?: string | null;
   academicData: any;
+  startDate?: string;
+  endDate?: string;
   showToast: (msg: string, type?: "info" | "success" | "warning" | "error") => void;
 }
 
@@ -61,6 +67,8 @@ export function deduplicateReports<T extends { id?: any; server_id?: any; report
 export function useProgressReportsData({
   activeTenantId,
   academicData,
+  startDate = "",
+  endDate = "",
   showToast,
 }: UseProgressReportsDataOptions) {
   const [reportsList, setReportsList] = useState<ReportItem[]>([]);
@@ -68,16 +76,37 @@ export function useProgressReportsData({
   const [isDeleting, setIsDeleting] = useState(false);
   const [offline, setOffline] = useState(!isOnline());
   const [loading, setLoading] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
+  const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(() =>
+    getIsCloudSyncInProgress()
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [syncErrors, setSyncErrors] = useState<SyncErrorItem[] | null>(null);
 
+  const isSyncing = isManualSyncing || isBackgroundSyncing;
+
   const recentlyDeletedIdsRef = useRef<Set<string>>(new Set());
   const reportsListRef = useRef<ReportItem[]>([]);
+  const autoRetryCountRef = useRef<number>(0);
+  const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     reportsListRef.current = reportsList;
   }, [reportsList]);
+
+  useEffect(() => {
+    const handleSyncState = (e: any) => {
+      const next =
+        e?.detail?.isSyncing !== undefined
+          ? Boolean(e.detail.isSyncing)
+          : getIsCloudSyncInProgress();
+      setIsBackgroundSyncing(next || getIsCloudSyncInProgress());
+    };
+    window.addEventListener("spr_sync_state_changed", handleSyncState);
+    return () => {
+      window.removeEventListener("spr_sync_state_changed", handleSyncState);
+    };
+  }, []);
 
   // Normalize a single raw report object into strict typed contract
   const normalizeReport = useCallback(
@@ -680,28 +709,37 @@ export function useProgressReportsData({
         });
       };
 
+      const filterCachedByActiveRange = (items: any[]): any[] => {
+        if (!startDate && !endDate) return items;
+        return items.filter((item) => {
+          // Always keep pending/unsynced records visible regardless of date filter so sync badge stays accurate
+          if (isReportUnsynced(item)) return true;
+          const iso = item.isoDateOnly || (typeof item.date === "string" ? item.date.split("T")[0].split(" ")[0] : "") || (typeof item.report_date === "string" ? item.report_date.split("T")[0].split(" ")[0] : "");
+          if (!iso) return true;
+          if (startDate && iso < startDate) return false;
+          if (endDate && iso > endDate) return false;
+          return true;
+        });
+      };
+
       // 1. Immediate synchronous local cache ingestion (0ms perceived latency for unsynced records)
       try {
         ingestLocal(getLocalReports(activeTenantId));
       } catch {}
 
-      localReps = deduplicateReports(Array.from(canonicalLocalReports.values()));
+      localReps = deduplicateReports(filterCachedByActiveRange(Array.from(canonicalLocalReports.values())));
       if (localReps.length > 0) {
         setReportsList(localReps.map(normalizeReport));
         setLoading(false); // Cache hit! Zero loading delay
       }
 
-      // 2. Asynchronous IndexedDB storage layer
+      // 2. Asynchronous IndexedDB storage layer (strictly scoped to activeTenantId)
       try {
-        const idbReps = await dailyProgressRepository.list(undefined, { tenantId: activeTenantId });
+        const scopedTenant = activeTenantId && activeTenantId !== "ALL" ? activeTenantId : "default";
+        const idbReps = await dailyProgressRepository.list(undefined, { tenantId: scopedTenant });
         ingestLocal(idbReps);
 
-        if (activeTenantId && activeTenantId !== "default") {
-          const defaultIdbReps = await dailyProgressRepository.list(undefined, { tenantId: "default" });
-          ingestLocal(defaultIdbReps);
-        }
-
-        localReps = deduplicateReports(Array.from(canonicalLocalReports.values()));
+        localReps = deduplicateReports(filterCachedByActiveRange(Array.from(canonicalLocalReports.values())));
         if (localReps.length > 0) {
           setReportsList(localReps.map(normalizeReport));
           setLoading(false);
@@ -721,10 +759,19 @@ export function useProgressReportsData({
       }
 
       try {
+        const queryParams = new URLSearchParams();
+        queryParams.set("page_size", "200");
+        if (startDate) queryParams.set("start_date", startDate);
+        if (endDate) queryParams.set("end_date", endDate);
+        if (activeTenantId && activeTenantId !== "ALL") {
+          queryParams.set("institution", String(activeTenantId));
+        }
+        const qs = queryParams.toString();
+
         const endpoints = [
-          "/api/v1/reports/?page_size=500",
-          "/api/reports/?page_size=500",
-          "/reports/?page_size=500",
+          `/api/v1/reports/?${qs}`,
+          `/api/reports/?${qs}`,
+          `/reports/?${qs}`,
         ];
         let res: Response | null = null;
         for (const ep of endpoints) {
@@ -759,7 +806,7 @@ export function useProgressReportsData({
           const seenPagePaths = new Set<string>();
           let nextPath = extractRelativeNextPath(raw?.next);
           let pageCount = 1;
-          const MAX_REPORT_PAGES = 50;
+          const MAX_REPORT_PAGES = startDate || endDate ? 12 : 4;
 
           while (nextPath && !seenPagePaths.has(nextPath) && pageCount < MAX_REPORT_PAGES) {
             seenPagePaths.add(nextPath);
@@ -818,10 +865,11 @@ export function useProgressReportsData({
               const localUpdated = localMatch.client_updated_at ? new Date(localMatch.client_updated_at).getTime() : 0;
               const serverUpdated = apiRep.updated_at || apiRep.created_at ? new Date(apiRep.updated_at || apiRep.created_at).getTime() : 0;
 
-              // Only true uncommitted client edits override server state
+              // Only true uncommitted local edits or newly edited records not yet synced override server state
               const isEditedLocal = Boolean(localMatch.is_local_edited);
+              const hasActiveUnsyncedOverride = isEditedLocal || (isLocalUnsynced && localUpdated > serverUpdated + 2000);
 
-              if (isLocalUnsynced || isEditedLocal || localUpdated >= serverUpdated) {
+              if (hasActiveUnsyncedOverride) {
                 return {
                   ...apiRep,
                   ...localMatch,
@@ -930,13 +978,14 @@ export function useProgressReportsData({
         setLoading(false);
       }
     },
-    [normalizeReport, activeTenantId]
+    [normalizeReport, activeTenantId, startDate, endDate]
   );
 
   // Online / Offline & auto-refresh
   useEffect(() => {
     const handleOnline = () => {
       setOffline(false);
+      autoRetryCountRef.current = 0;
       loadReports();
     };
     const handleOffline = () => setOffline(true);
@@ -953,6 +1002,9 @@ export function useProgressReportsData({
   useEffect(() => {
     const handleReportSaved = (e: any) => {
       if (e?.detail?.source === "sync") return;
+      if (e?.detail?.source === "local") {
+        autoRetryCountRef.current = 0;
+      }
       const savedData = e?.detail?.data;
       if (savedData) {
         const normalized = normalizeReport(savedData);
@@ -1010,7 +1062,13 @@ export function useProgressReportsData({
       }
     };
     const handleTenantChanged = () => {
-      loadReports(true);
+      setReportsList([]);
+      autoRetryCountRef.current = 0;
+      if (autoRetryTimerRef.current) {
+        clearTimeout(autoRetryTimerRef.current);
+        autoRetryTimerRef.current = null;
+      }
+      loadReports(false);
     };
     const handleOfflinePurged = () => {
       setReportsList([]);
@@ -1047,10 +1105,11 @@ export function useProgressReportsData({
   // Refresh with DB push
   const handleRefresh = async () => {
     setIsRefreshing(true);
+    autoRetryCountRef.current = 0;
     try {
       if (isOnline()) {
         try {
-          const syncResult = await triggerCloudSync({ force: true });
+          const syncResult = await triggerCloudSync({ force: true, tenantId: activeTenantId });
           if (syncResult && syncResult.syncedCount && syncResult.syncedCount > 0) {
             showToast(`Synced ${syncResult.syncedCount} report(s) directly to Database!`, "success");
           }
@@ -1067,6 +1126,56 @@ export function useProgressReportsData({
 
   const pendingSyncCount = reportsList.filter(isReportUnsynced).length;
 
+  // Bounded Auto-Retry Scheduler: if unsynced items fail or remain pending, retry every 3 minutes
+  // up to a maximum of 3 automatic attempts (never looping infinitely).
+  useEffect(() => {
+    if (autoRetryTimerRef.current) {
+      clearTimeout(autoRetryTimerRef.current);
+      autoRetryTimerRef.current = null;
+    }
+
+    if (pendingSyncCount === 0) {
+      autoRetryCountRef.current = 0;
+      return;
+    }
+
+    if (offline || isSyncing || autoRetryCountRef.current >= MAX_AUTO_SYNC_RETRIES) {
+      return;
+    }
+
+    autoRetryTimerRef.current = setTimeout(async () => {
+      autoRetryTimerRef.current = null;
+      if (!isOnline() || getIsCloudSyncInProgress()) return;
+      if (autoRetryCountRef.current >= MAX_AUTO_SYNC_RETRIES) return;
+
+      const currentUnsynced = reportsListRef.current.filter(isReportUnsynced);
+      if (currentUnsynced.length === 0) {
+        autoRetryCountRef.current = 0;
+        return;
+      }
+
+      autoRetryCountRef.current += 1;
+      try {
+        const res = await triggerCloudSync({
+          force: true,
+          tenantId: activeTenantId,
+          reports: currentUnsynced,
+        });
+        if (res?.errors && res.errors.length > 0) {
+          setSyncErrors(res.errors);
+        }
+        await loadReports(true);
+      } catch {}
+    }, AUTO_SYNC_RETRY_INTERVAL_MS);
+
+    return () => {
+      if (autoRetryTimerRef.current) {
+        clearTimeout(autoRetryTimerRef.current);
+        autoRetryTimerRef.current = null;
+      }
+    };
+  }, [pendingSyncCount, offline, isSyncing, activeTenantId, loadReports]);
+
   const handleSyncOfflineReports = async () => {
     const unsyncedList = reportsList.filter(isReportUnsynced);
     if (unsyncedList.length === 0) {
@@ -1074,10 +1183,40 @@ export function useProgressReportsData({
       return;
     }
 
-    setIsSyncing(true);
+    autoRetryCountRef.current = 0;
+    setIsManualSyncing(true);
     setSyncErrors(null);
     try {
-      const res = await triggerCloudSync({ force: true, reports: unsyncedList });
+      const res = await triggerCloudSync({
+        force: true,
+        tenantId: activeTenantId,
+        reports: unsyncedList,
+      });
+      const failedKeys = new Set(
+        (res?.errors || []).flatMap((err) =>
+          [err.id, err.report_unique_id].filter(Boolean).map((x) => String(x).toLowerCase())
+        )
+      );
+
+      // Optimistically mark synced items immediately in React state so Sync to DB button disappears cleanly
+      if (res && res.syncedCount && res.syncedCount > 0) {
+        setReportsList((prev) =>
+          prev.map((r) => {
+            if (!isReportUnsynced(r)) return r;
+            const rKeys = [r.id, r.server_id, r.report_unique_id]
+              .filter(Boolean)
+              .map((x) => String(x).toLowerCase());
+            if (rKeys.some((k) => failedKeys.has(k))) return r;
+            return {
+              ...r,
+              sync_status: "SYNCED",
+              sync_error: null,
+              is_local_edited: false,
+            };
+          })
+        );
+      }
+
       if (res && res.errors && res.errors.length > 0) {
         setSyncErrors(res.errors);
         if (res.syncedCount && res.syncedCount > 0) {
@@ -1087,8 +1226,8 @@ export function useProgressReportsData({
         }
       } else if (res && res.syncedCount && res.syncedCount > 0) {
         showToast(`Successfully synced ${res.syncedCount} report(s) to Database!`, "success");
-      } else if (pendingSyncCount > 0) {
-        showToast(`Sync attempted, but ${pendingSyncCount} report(s) still require review.`, "warning");
+      } else if (unsyncedList.length > 0) {
+        showToast(`Sync attempted, but ${unsyncedList.length} report(s) still require review.`, "warning");
       } else {
         showToast("All local reports are already in sync with Database", "info");
       }
@@ -1102,16 +1241,21 @@ export function useProgressReportsData({
         },
       ]);
     } finally {
-      setIsSyncing(false);
-      await loadReports(false);
+      setIsManualSyncing(false);
+      await loadReports(true);
     }
   };
 
   const handleSyncSingleReport = async (report: ReportItem) => {
-    setIsSyncing(true);
+    autoRetryCountRef.current = 0;
+    setIsManualSyncing(true);
     setSyncErrors(null);
     try {
-      const res = await triggerCloudSync({ force: true, reports: [report] });
+      const res = await triggerCloudSync({
+        force: true,
+        tenantId: activeTenantId,
+        reports: [report],
+      });
       if (res && res.errors && res.errors.length > 0) {
         setSyncErrors(res.errors);
         showToast(`Failed to sync report: ${res.errors[0]?.reason || "Cloud error"}`, "error");
@@ -1123,8 +1267,8 @@ export function useProgressReportsData({
     } catch (err: any) {
       showToast("Sync failed: " + (err?.message || "Server error"), "error");
     } finally {
-      setIsSyncing(false);
-      await loadReports(false);
+      setIsManualSyncing(false);
+      await loadReports(true);
     }
   };
 
@@ -1134,10 +1278,15 @@ export function useProgressReportsData({
       showToast("Selected report(s) are already in sync with Database", "info");
       return;
     }
-    setIsSyncing(true);
+    autoRetryCountRef.current = 0;
+    setIsManualSyncing(true);
     setSyncErrors(null);
     try {
-      const res = await triggerCloudSync({ force: true, reports: unsyncedTargets });
+      const res = await triggerCloudSync({
+        force: true,
+        tenantId: activeTenantId,
+        reports: unsyncedTargets,
+      });
       if (res && res.errors && res.errors.length > 0) {
         setSyncErrors(res.errors);
         if (res.syncedCount && res.syncedCount > 0) {
@@ -1153,8 +1302,8 @@ export function useProgressReportsData({
     } catch (err: any) {
       showToast("Sync failed: " + (err?.message || "Server error"), "error");
     } finally {
-      setIsSyncing(false);
-      await loadReports(false);
+      setIsManualSyncing(false);
+      await loadReports(true);
     }
   };
 

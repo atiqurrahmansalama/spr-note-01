@@ -13,14 +13,19 @@ export { DEFAULT_CURRICULUM_ITEMS };
 
 export const curriculumStore = {
   getItems: (tenantId?: string | null): CurriculumItem[] => {
-    const key = `spr_curriculum_syllabus_${tenantId || 'default'}`;
-    const legacyKey = `spr_curriculum_kitabs_${tenantId || 'default'}`;
+    const normalizedTenant =
+      tenantId && tenantId !== 'ALL' ? String(tenantId) : 'default';
+    const key = `spr_curriculum_syllabus_${normalizedTenant}`;
+    const legacyKey = `spr_curriculum_kitabs_${normalizedTenant}`;
     let raw = readJSON(key, null);
-    if (!raw) {
+    if (raw === null) {
       raw = readJSON(legacyKey, null);
     }
-    if (!raw || !Array.isArray(raw) || raw.length === 0) {
-      return DEFAULT_CURRICULUM_ITEMS;
+    if (raw === null) {
+      return normalizedTenant === 'default' ? DEFAULT_CURRICULUM_ITEMS : [];
+    }
+    if (!Array.isArray(raw) || raw.length === 0) {
+      return [];
     }
 
     // Deduplicate purely by unique item ID
@@ -36,11 +41,13 @@ export const curriculumStore = {
       }
     });
 
-    return cleanList.length > 0 ? cleanList : DEFAULT_CURRICULUM_ITEMS;
+    return cleanList;
   },
 
   saveItems: (tenantId: string | null | undefined, items: CurriculumItem[]): CurriculumItem[] => {
-    const key = `spr_curriculum_syllabus_${tenantId || 'default'}`;
+    const normalizedTenant =
+      tenantId && tenantId !== 'ALL' ? String(tenantId) : 'default';
+    const key = `spr_curriculum_syllabus_${normalizedTenant}`;
     const safe = Array.isArray(items) ? items : [];
     writeJSON(key, safe);
     if (typeof window !== 'undefined') {

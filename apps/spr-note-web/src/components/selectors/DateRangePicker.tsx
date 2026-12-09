@@ -372,9 +372,9 @@ export default function DateRangePicker({
     if (activeKey === "full_hijri_month") {
       return `Full Hijri Month`;
     }
-    if (activeKey === "past_month") return "Last 30 Days";
-    if (activeKey === "past_3months") return "Last 90 Days";
-    if (activeKey === "all_time") return "Full Month";
+    if (activeKey === "past_month") return "Last 1 Month";
+    if (activeKey === "past_3months") return "Last 3 Months";
+    if (activeKey === "all_time") return "All Time";
 
     if (startDate && endDate) {
       return `${formatDateDisplay(startDate)} – ${formatDateDisplay(endDate)}`;
@@ -385,7 +385,6 @@ export default function DateRangePicker({
 
   const PRESET_OPTIONS = useMemo(() => {
     const list = [
-      { key: "all_time", label: "Full Month (Reset)" },
       { key: "today", label: "Today" },
       { key: "yesterday", label: "Yesterday" },
       { key: "past_week", label: "Last 7 Days" },
@@ -396,8 +395,9 @@ export default function DateRangePicker({
       list.push({ key: "full_hijri_month", label: "Full Hijri Month" });
     }
     list.push(
-      { key: "past_month", label: "Last 30 Days" },
-      { key: "past_3months", label: "Last 90 Days" },
+      { key: "past_month", label: "Last 1 Month" },
+      { key: "past_3months", label: "Last 3 Months" },
+      { key: "all_time", label: "All Time (All History)" },
       { key: "custom", label: "Custom Date Range…" }
     );
     return list;

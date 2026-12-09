@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { fetchWithAuth } from "../../../../utils/authService";
-import { useToast } from "../../../../context/ToastContext";
-import { useFeatureControl } from "../../../../context/FeatureControlContext";
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { fetchWithAuth } from '@/utils/authService';
+import { useToast } from '@/context/ToastContext';
+import { useFeatureControl } from '@/context/FeatureControlContext';
+import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { useTenant } from '@/context/TenantContext';
 import {
   ClassIcon,
   GroupIcon,
@@ -10,22 +12,23 @@ import {
   TeacherIcon,
   EditIcon,
   TrashIcon,
-  TableIcon,
-  Squares2X2Icon,
   PlusIcon,
-} from "../../../../components/ui/Icons";
-import ActionMenu from "../../../../components/ui/ActionMenu";
-import DataTable from "../../../../components/ui/DataTable";
-import DataCardGrid from "../../../../components/ui/DataCardGrid";
-import EmptyState from "../../../../components/ui/EmptyState";
-import { useRightSidebar, useDrawerRegistration } from "../../../../context/RightSidebarContext";
-import { useTenant } from "../../../../context/TenantContext";
-import ClassForm from "./ClassForm";
-import ClassMigrationModal from "./ClassMigrationModal";
-import DeleteImpactModal from "../../../../components/common/DeleteImpactModal";
-import ClassesSectionsToolbar from "../components/ClassesSectionsToolbar";
-import { PageContainer } from "../../../../components/layout";
-import { AcademicClass, ClassManagementViewProps } from "../types";
+} from '@/components/ui/Icons';
+import ActionMenu from '@/components/ui/ActionMenu';
+import CustomButton from '@/components/ui/CustomButton';
+import DataTable from '@/components/ui/DataTable';
+import DataCardGrid from '@/components/ui/DataCardGrid';
+import EmptyState from '@/components/ui/EmptyState';
+import MetricsGrid from '@/components/ui/MetricsGrid';
+import Pagination from '@/components/ui/Pagination';
+import DeleteImpactModal from '@/components/common/DeleteImpactModal';
+import { PageContainer } from '@/components/layout';
+import ClassesSectionsToolbar from '../components/ClassesSectionsToolbar';
+import { buildClassesHubKpiCards, useClassesHubMetrics } from '../hooks';
+import { useClassesSectionsTranslation } from '../locales';
+import type { AcademicClass, ClassManagementViewProps } from '../types';
+import ClassForm from './ClassForm';
+import ClassMigrationModal from './ClassMigrationModal';
 
 export default function ClassManagementView({
   hideHeader = false,
@@ -41,48 +44,54 @@ export default function ClassManagementView({
   const { activeTenantId } = useTenant();
   const { isSectionEnabled } = useFeatureControl();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { t, formatNumber, localizeEntity } = useClassesSectionsTranslation();
 
-  const canMigrateDelete = isSectionEnabled("classes_action_migrate_delete") !== false;
-  const canAddClass = isSectionEnabled("classes_action_add_class") !== false;
+  const canMigrateDelete = isSectionEnabled('classes_action_migrate_delete') !== false;
+  const canAddClass = isSectionEnabled('classes_action_add_class') !== false;
 
-  const queryDept = searchParams.get("department") || "ALL";
+  const { deptMetrics, classMetrics, sectionMetrics, groupMetrics } =
+    useClassesHubMetrics(activeTenantId);
+
+  const queryDept = searchParams.get('department') || 'ALL';
 
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [deptFilter, setDeptFilter] = useState<string>(queryDept);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   useEffect(() => {
-    if (queryDept !== deptFilter) {
-      setDeptFilter(queryDept);
-    }
+    setDeptFilter(queryDept);
   }, [queryDept]);
 
   const handleDeptFilterChange = (val: string) => {
-    setDeptFilter(val);
-    const next = new URLSearchParams(searchParams);
-    if (val === "ALL" || !val) {
-      next.delete("department");
-    } else {
-      next.set("department", val);
-    }
-    setSearchParams(next);
+    const normalized = val || 'ALL';
+    setDeptFilter(normalized);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (normalized === 'ALL') next.delete('department');
+        else next.set('department', normalized);
+        return next;
+      },
+      { replace: true }
+    );
   };
 
-  // View Mode
-  const [viewMode, setViewMode] = useState<"table" | "card">(() => {
+  const [viewMode, setViewMode] = useState<'table' | 'card'>(() => {
     try {
-      const saved = localStorage.getItem("spr_classes_view_mode");
-      return saved === "card" || saved === "grid" ? "card" : "table";
+      const saved = localStorage.getItem('spr_classes_view_mode');
+      return saved === 'card' || saved === 'grid' ? 'card' : 'table';
     } catch {
-      return "table";
+      return 'table';
     }
   });
 
-  const handleViewModeChange = (mode: "table" | "card") => {
+  const handleViewModeChange = (mode: 'table' | 'card') => {
     setViewMode(mode);
     try {
-      localStorage.setItem("spr_classes_view_mode", mode);
+      localStorage.setItem('spr_classes_view_mode', mode);
     } catch {}
   };
 
@@ -92,82 +101,124 @@ export default function ClassManagementView({
   const [isMigrationModalOpen, setIsMigrationModalOpen] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  const loadClasses = useCallback(async (isSilent = false) => {
-    try {
-      if (!isSilent && classes.length === 0) {
-        setLoading(true);
+  const loadClasses = useCallback(
+    async (isSilent = false) => {
+      try {
+        if (!isSilent) {
+          setLoading(true);
+        }
+        const tenantParam =
+          activeTenantId && activeTenantId !== 'ALL' ? `&institution=${activeTenantId}` : '';
+        const res = await fetchWithAuth(`/api/v1/classes/?page_size=500&all=true${tenantParam}`);
+        if (res.ok) {
+          const data = await res.json();
+          const list: AcademicClass[] = Array.isArray(data) ? data : data.results || [];
+          setClasses(list.filter((c) => !c.is_deleted));
+        }
+      } catch {
+        showToast('Failed to load classes.', 'error');
+      } finally {
+        setLoading(false);
       }
-      const tenantParam = activeTenantId && activeTenantId !== "ALL" ? `&institution=${activeTenantId}` : "";
-      const res = await fetchWithAuth(`/api/v1/classes/?page_size=500&all=true${tenantParam}`);
-      if (res.ok) {
-        const data = await res.json();
-        const list: AcademicClass[] = Array.isArray(data) ? data : data.results || [];
-        setClasses(list.filter((c) => !c.is_deleted));
-      }
-    } catch {
-      showToast("Failed to load classes.", "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast, activeTenantId, classes.length]);
+    },
+    [showToast, activeTenantId]
+  );
 
+  // Immediately clear stale tenant data when active institution changes
   useEffect(() => {
-    loadClasses();
+    setClasses([]);
+    setCurrentPage(1);
+    loadClasses(false);
 
     const handleTenantChanged = () => {
+      setClasses([]);
+      setCurrentPage(1);
       loadClasses(false);
     };
+    const handleSilentRefresh = () => loadClasses(true);
 
-    const handleClassUpdated = () => {
-      loadClasses(true);
-    };
+    const refreshEvents = [
+      'spr_class_updated',
+      'spr_departments_updated',
+      'spr_section_updated',
+      'spr_group_updated',
+      'spr_student_updated',
+      'spr_admission_updated',
+    ];
+    refreshEvents.forEach((evt) => window.addEventListener(evt, handleSilentRefresh));
+    window.addEventListener('spr_tenant_changed', handleTenantChanged);
 
-    window.addEventListener("spr_tenant_changed", handleTenantChanged);
-    window.addEventListener("spr_class_updated", handleClassUpdated);
     return () => {
-      window.removeEventListener("spr_tenant_changed", handleTenantChanged);
-      window.removeEventListener("spr_class_updated", handleClassUpdated);
+      refreshEvents.forEach((evt) => window.removeEventListener(evt, handleSilentRefresh));
+      window.removeEventListener('spr_tenant_changed', handleTenantChanged);
     };
   }, [loadClasses]);
 
-  // Filtered dataset (supporting search query and URL department filter)
-  const displayedClasses = classes.filter((cls) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = cls.name?.toLowerCase().includes(q);
-      const matchCode = cls.code?.toLowerCase().includes(q);
-      const matchDept = cls.department_name?.toLowerCase().includes(q);
-      const matchTeacher = cls.class_teacher_name?.toLowerCase().includes(q);
-      if (!matchName && !matchCode && !matchDept && !matchTeacher) return false;
-    }
+  const displayedClasses = useMemo(() => {
+    return classes.filter((cls) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = cls.name?.toLowerCase().includes(q);
+        const matchCode = cls.code?.toLowerCase().includes(q);
+        const matchDept = cls.department_name?.toLowerCase().includes(q);
+        const matchTeacher = cls.class_teacher_name?.toLowerCase().includes(q);
+        if (!matchName && !matchCode && !matchDept && !matchTeacher) return false;
+      }
 
-    if (deptFilter !== "ALL" && String(cls.department) !== String(deptFilter)) {
-      return false;
-    }
-    return true;
-  });
+      if (deptFilter !== 'ALL' && String(cls.department) !== String(deptFilter)) {
+        return false;
+      }
+      return true;
+    });
+  }, [classes, searchQuery, deptFilter]);
+
+  // Reset pagination when search/filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, deptFilter, activeTenantId]);
+
+  const paginatedClasses = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return displayedClasses.slice(start, start + pageSize);
+  }, [displayedClasses, currentPage, pageSize]);
+
+  const kpiCards = useMemo(
+    () =>
+      buildClassesHubKpiCards(
+        'classes',
+        { deptMetrics, classMetrics, sectionMetrics, groupMetrics },
+        t,
+        formatNumber
+      ),
+    [deptMetrics, classMetrics, sectionMetrics, groupMetrics, t, formatNumber]
+  );
 
   // Drawer Registration for Add/Edit Class
   useDrawerRegistration(
-    "class",
-    (params) => {
-      const mode = params.get("mode") || "add";
-      const classId = params.get("id");
+    'class',
+    (params: URLSearchParams) => {
+      const mode = params.get('mode') || 'add';
+      const classId = params.get('id');
       const foundClass = classId ? classes.find((c) => String(c.id) === String(classId)) : null;
 
       return {
-        title: mode === "edit" ? "Edit Class" : "Create New Class",
+        title: mode === 'edit' ? t('editClass', 'Edit Class') : 'Create New Class',
         subtitle:
-          mode === "edit"
-            ? `Update settings for ${foundClass?.name || "Class"}`
-            : "Define a new academic grade or classroom unit",
-        width: "lg",
+          mode === 'edit'
+            ? `Update settings for ${foundClass?.name || 'Class'}`
+            : 'Define a new academic grade or classroom unit',
+        size: 'md',
         content: (
           <ClassForm
-            key={classId ? `edit-class-${classId}` : "add-class"}
+            key={
+              classId
+                ? `edit-class-${activeTenantId || 'default'}-${classId}`
+                : `add-class-${activeTenantId || 'default'}`
+            }
             editingClass={foundClass}
+            defaultDepartmentId={deptFilter !== 'ALL' ? deptFilter : ''}
             onSaved={() => {
-              loadClasses();
+              loadClasses(true);
               closeDrawer();
             }}
             onCancel={closeDrawer}
@@ -175,11 +226,11 @@ export default function ClassManagementView({
         ),
       };
     },
-    [classes, loadClasses, closeDrawer]
+    [classes, activeTenantId, deptFilter, loadClasses, closeDrawer, t]
   );
 
   const handleOpenEdit = (cls: AcademicClass) => {
-    openDrawer("class", { mode: "edit", id: cls.id });
+    openDrawer('class', { mode: 'edit', id: cls.id });
   };
 
   const handleDeletePrompt = (cls: AcademicClass) => {
@@ -192,48 +243,53 @@ export default function ClassManagementView({
     try {
       setIsDeleting(true);
       const res = await fetchWithAuth(`/api/v1/classes/${deletingClass.id}/`, {
-        method: "DELETE",
+        method: 'DELETE',
       });
       if (res.ok) {
-        showToast(`Class "${deletingClass.name}" deleted successfully.`, "success");
+        showToast(`Class "${deletingClass.name}" deleted successfully.`, 'success');
         setIsDeleteModalOpen(false);
         setDeletingClass(null);
-        loadClasses();
-        window.dispatchEvent(new CustomEvent("spr_class_updated"));
+        loadClasses(true);
+        window.dispatchEvent(new CustomEvent('spr_class_updated'));
       } else {
         const err = await res.json().catch(() => ({}));
-        showToast(err.error || "Failed to delete class.", "error");
+        showToast(err.error || 'Failed to delete class.', 'error');
       }
     } catch {
-      showToast("Network error while deleting class.", "error");
+      showToast('Network error while deleting class.', 'error');
     } finally {
       setIsDeleting(false);
     }
   };
 
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    handleDeptFilterChange('ALL');
+  };
+
   const getActionMenuItems = (cls: AcademicClass) => [
     {
-      label: "Edit Class",
+      label: t('editClass', 'Edit Class'),
       icon: EditIcon,
       onClick: () => handleOpenEdit(cls),
     },
     {
-      label: "View Sections",
+      label: t('sections', 'View Sections'),
       icon: SectionIcon,
       hidden: cls.has_sections === false || (!isSuperAdmin && !showSectionsTab),
-      onClick: () => navigate(`/academy/classes-groups?tab=sections&class=${cls.id}`),
+      onClick: () => navigate(`/academy/classes-sections?tab=sections&class=${cls.id}`),
     },
     {
-      label: "View Groups",
+      label: t('groups', 'View Groups'),
       icon: GroupIcon,
       hidden: (cls.has_groups === false && cls.has_sections === false) || (!isSuperAdmin && !showGroupsTab),
-      onClick: () => navigate(`/academy/classes-groups?tab=groups&student_class=${cls.id}`),
+      onClick: () => navigate(`/academy/classes-sections?tab=groups&student_class=${cls.id}`),
     },
     ...(canMigrateDelete
       ? [
           { divider: true },
           {
-            label: "Delete Class",
+            label: t('deleteClass', 'Delete Class'),
             icon: TrashIcon,
             danger: true,
             onClick: () => handleDeletePrompt(cls),
@@ -242,103 +298,106 @@ export default function ClassManagementView({
       : []),
   ];
 
-  // Table Columns
   const tableColumns = [
     {
-      key: "index",
-      header: "No",
-      align: "center",
-      headerClassName: "w-14 text-center font-mono text-xs",
-      cellClassName: "w-14 text-center font-mono text-xs",
+      key: 'index',
+      header: 'No',
+      align: 'center',
+      headerClassName: 'w-14 text-center font-mono text-xs',
+      cellClassName: 'w-14 text-center font-mono text-xs',
       render: (_: any, rowIdx: number) => (
         <span className="font-mono text-xs font-bold theme-text-secondary">
-          {rowIdx + 1}
+          {formatNumber((currentPage - 1) * pageSize + rowIdx + 1)}
         </span>
       ),
     },
     {
-      key: "name",
-      header: "Class Name & Code",
-      headerClassName: "min-w-[200px]",
-      cellClassName: "min-w-[200px]",
+      key: 'name',
+      header: 'Class Name & Code',
+      headerClassName: 'min-w-[200px]',
+      cellClassName: 'min-w-[200px]',
       render: (cls: AcademicClass) => (
         <div className="space-y-0.5 py-1">
-          <span className="font-bold text-sm theme-text-primary block">{cls.name}</span>
+          <span className="font-bold text-sm theme-text-primary block">
+            {localizeEntity(cls, 'name', cls.name)}
+          </span>
           {cls.code && (
-            <span className="text-xs font-mono theme-text-secondary block">
-              {cls.code}
-            </span>
+            <span className="text-xs font-mono theme-text-secondary block">{cls.code}</span>
           )}
         </div>
       ),
     },
     {
-      key: "department",
-      header: "Department",
-      headerClassName: "min-w-[140px]",
-      cellClassName: "min-w-[140px]",
+      key: 'department',
+      header: t('department', 'Department'),
+      headerClassName: 'min-w-[140px]',
+      cellClassName: 'min-w-[140px]',
       render: (cls: AcademicClass) => (
         <span className="text-xs font-semibold theme-text-primary">
-          {cls.department_name || (cls as any).department_type || "General"}
+          {cls.department_name || (cls as any).department_type || 'General'}
         </span>
       ),
     },
     {
-      key: "class_teacher_name",
-      header: "Class Teacher",
-      headerClassName: "min-w-[160px]",
-      cellClassName: "min-w-[160px]",
+      key: 'class_teacher_name',
+      header: 'Class Teacher',
+      headerClassName: 'min-w-[160px]',
+      cellClassName: 'min-w-[160px]',
       render: (cls: AcademicClass) => (
         <div className="flex items-center gap-1.5 text-xs theme-text-secondary py-1">
           <TeacherIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-          <span className={`font-semibold ${cls.class_teacher_name ? "theme-text-primary" : "theme-text-muted italic"}`}>
-            {cls.class_teacher_name || "Unassigned"}
+          <span
+            className={`font-semibold ${
+              cls.class_teacher_name ? 'theme-text-primary' : 'theme-text-muted italic'
+            }`}
+          >
+            {cls.class_teacher_name || 'No Class Teacher'}
           </span>
         </div>
       ),
     },
     {
-      key: "student_count",
-      header: "Students",
-      align: "center",
-      headerClassName: "w-24 text-center",
-      cellClassName: "w-24 text-center",
+      key: 'student_count',
+      header: 'Students',
+      align: 'center',
+      headerClassName: 'w-24 text-center',
+      cellClassName: 'w-24 text-center',
       render: (cls: AcademicClass) => (
         <span className="text-xs font-semibold font-mono theme-accent">
-          {(cls as any).student_count || cls.total_students || 0}
+          {formatNumber((cls as any).student_count || cls.total_students || 0)}
         </span>
       ),
     },
     {
-      key: "section_count",
-      header: "Sections",
-      align: "center",
-      headerClassName: "w-24 text-center",
-      cellClassName: "w-24 text-center",
+      key: 'section_count',
+      header: t('sections', 'Sections'),
+      align: 'center',
+      headerClassName: 'w-24 text-center',
+      cellClassName: 'w-24 text-center',
       render: (cls: AcademicClass) => (
         <span className="text-xs font-semibold font-mono theme-text-secondary">
-          {(cls as any).section_count || cls.sections_count || 0}
+          {formatNumber((cls as any).section_count || cls.sections_count || 0)}
         </span>
       ),
     },
     {
-      key: "group_count",
-      header: "Groups",
-      align: "center",
-      headerClassName: "w-24 text-center",
-      cellClassName: "w-24 text-center",
+      key: 'group_count',
+      header: t('groups', 'Groups'),
+      align: 'center',
+      headerClassName: 'w-24 text-center',
+      cellClassName: 'w-24 text-center',
       render: (cls: AcademicClass) => (
         <span className="text-xs font-semibold font-mono theme-text-secondary">
-          {(cls as any).group_count || cls.groups_count || 0}
+          {formatNumber((cls as any).group_count || cls.groups_count || 0)}
         </span>
       ),
     },
     {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      headerClassName: "w-16 text-right",
-      cellClassName: "w-16 text-right",
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      headerClassName: 'w-16 text-right',
+      cellClassName: 'w-16 text-right',
       render: (cls: AcademicClass) => (
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <ActionMenu items={getActionMenuItems(cls)} align="right" />
@@ -347,7 +406,6 @@ export default function ClassManagementView({
     },
   ];
 
-  // Card Renderer
   const renderClassCard = (cls: AcademicClass) => (
     <div
       key={cls.id}
@@ -359,7 +417,7 @@ export default function ClassManagementView({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               <h3 className="font-bold theme-text-primary text-sm leading-tight truncate group-hover:theme-accent transition-colors">
-                {cls.name}
+                {localizeEntity(cls, 'name', cls.name)}
               </h3>
               {cls.code && (
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary border-0">
@@ -368,7 +426,7 @@ export default function ClassManagementView({
               )}
             </div>
             <p className="text-xs font-medium theme-text-secondary mt-1">
-              {cls.department_name || (cls as any).department_type || "General"}
+              {cls.department_name || (cls as any).department_type || 'General'}
             </p>
           </div>
 
@@ -378,27 +436,43 @@ export default function ClassManagementView({
         </div>
 
         <div className="text-xs theme-text-secondary flex items-center justify-between">
-          <span>Teacher:</span>
-          <span className="font-semibold theme-text-primary">{cls.class_teacher_name || "Unassigned"}</span>
+          <span>{t('teacher', 'Teacher')}:</span>
+          <span className="font-semibold theme-text-primary">
+            {cls.class_teacher_name || 'No Class Teacher'}
+          </span>
         </div>
 
         <div className="grid grid-cols-3 gap-1.5 p-2.5 rounded-2xl theme-bg-app border-0 text-center">
           <div>
-            <span className="block text-sm font-bold theme-accent font-mono">{(cls as any).student_count || cls.total_students || 0}</span>
-            <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">Students</span>
+            <span className="block text-sm font-bold theme-accent font-mono">
+              {formatNumber((cls as any).student_count || cls.total_students || 0)}
+            </span>
+            <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">
+              Students
+            </span>
           </div>
           <div>
-            <span className="block text-sm font-bold theme-text-primary font-mono">{(cls as any).section_count || cls.sections_count || 0}</span>
-            <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">Sections</span>
+            <span className="block text-sm font-bold theme-text-primary font-mono">
+              {formatNumber((cls as any).section_count || cls.sections_count || 0)}
+            </span>
+            <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">
+              {t('sections', 'Sections')}
+            </span>
           </div>
           <div>
-            <span className="block text-sm font-bold theme-text-primary font-mono">{(cls as any).group_count || cls.groups_count || 0}</span>
-            <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">Groups</span>
+            <span className="block text-sm font-bold theme-text-primary font-mono">
+              {formatNumber((cls as any).group_count || cls.groups_count || 0)}
+            </span>
+            <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">
+              {t('groups', 'Groups')}
+            </span>
           </div>
         </div>
       </div>
     </div>
   );
+
+  const hasFilters = Boolean(searchQuery.trim() || deptFilter !== 'ALL');
 
   return (
     <PageContainer
@@ -407,74 +481,124 @@ export default function ClassManagementView({
       animate={!isEmbedded}
       className="@container space-y-5"
     >
-      {/* ─── Reusable Responsive Filter & View Toolbar ─── */}
+      {!hideHeader && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex items-center gap-2">
+            <ClassIcon className="w-4 h-4 theme-accent" />
+            <h5 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+              {t('classes', 'Classes')} ({formatNumber(classes.length)})
+            </h5>
+          </div>
+
+          {canAddClass && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon={PlusIcon}
+              onClick={() => openDrawer('class', { mode: 'add' })}
+            >
+              {t('addClass', 'Add Class')}
+            </CustomButton>
+          )}
+        </div>
+      )}
+
+      {!hideMetrics && <MetricsGrid items={kpiCards} variant="kpi" cols={4} />}
+
+      {/* Reusable Container-Responsive FilterBox Toolbar */}
       <ClassesSectionsToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search classes by name, code, teacher..."
+        searchPlaceholder={t('searchClasses', 'Search classes by name, code, teacher...')}
         viewMode={viewMode}
         onViewModeChange={handleViewModeChange}
         departmentFilter={{
           value: deptFilter,
           onChange: handleDeptFilterChange,
         }}
+        onRefresh={() => loadClasses(false)}
+        loading={loading}
+        onResetFilters={handleResetFilters}
         totalCount={displayedClasses.length}
-        entityName="Classes"
+        entityName={t('classes', 'Classes')}
       />
 
-      {/* Main View Content (Table or Cards Grid with EmptyState fallback) */}
+      {/* Main View Content */}
       {!loading && displayedClasses.length === 0 ? (
         <EmptyState
           icon={ClassIcon}
           iconVariant="sub"
-          title={searchQuery || deptFilter !== "ALL" ? "No Matching Classes" : "No Classes Found"}
+          title={
+            hasFilters
+              ? t('noMatchingClasses', 'No Matching Classes')
+              : t('noClassesFound', 'No Classes Found')
+          }
           description={
-            searchQuery || deptFilter !== "ALL"
-              ? "No classes match your current search and department filter criteria."
-              : "Get started by defining your institution's academic classes and grades."
+            hasFilters
+              ? t('emptyMatchDesc', 'No records match your current search and filter criteria.')
+              : t('emptyClassesDesc', 'Get started by defining your institution academic classes and grades.')
           }
           action={
-            searchQuery || deptFilter !== "ALL"
+            hasFilters
               ? {
-                  label: "Clear Filters",
-                  onClick: () => {
-                    setSearchQuery("");
-                    handleDeptFilterChange("ALL");
-                  },
+                  label: t('clearFilters', 'Clear Filters'),
+                  onClick: handleResetFilters,
                 }
               : canAddClass
-              ? {
-                  label: "Add Class",
-                  icon: PlusIcon,
-                  onClick: () => openDrawer("class", { mode: "add" }),
-                }
-              : undefined
+                ? {
+                    label: t('addClass', 'Add Class'),
+                    icon: PlusIcon,
+                    onClick: () => openDrawer('class', { mode: 'add' }),
+                  }
+                : undefined
           }
         />
-      ) : viewMode === "table" ? (
+      ) : viewMode === 'table' ? (
         <DataTable
           columns={tableColumns}
-          data={displayedClasses}
+          data={paginatedClasses}
           loading={loading}
           loadingMessage="Loading academic classes..."
           keyExtractor={(c: AcademicClass, idx: number) => c.id || `class_${idx}`}
           cellPaddingClass="py-3.5 px-4 @[520px]:px-5"
           headerCellClassName="py-3 px-4 @[520px]:px-5 text-xs uppercase tracking-wider font-bold"
           emptyIcon={ClassIcon}
-          emptyTitle="No Classes Found"
-          emptySubMessage="Get started by creating your first academic class or grade."
+          emptyTitle={t('noClassesFound', 'No Classes Found')}
+          emptySubMessage={t(
+            'emptyClassesDesc',
+            'Get started by creating your first academic class or grade.'
+          )}
           onRowClick={(cls: AcademicClass) => handleOpenEdit(cls)}
         />
       ) : (
         <DataCardGrid
-          data={displayedClasses}
+          data={paginatedClasses}
           renderCard={renderClassCard}
           isLoading={loading}
           loadingMessage="Loading academic classes..."
           emptyIcon={ClassIcon}
-          emptyTitle="No Classes Found"
-          emptySubMessage="Get started by creating your first academic class or grade."
+          emptyTitle={t('noClassesFound', 'No Classes Found')}
+          emptySubMessage={t(
+            'emptyClassesDesc',
+            'Get started by creating your first academic class or grade.'
+          )}
           gridClassName="grid grid-cols-1 @[560px]:grid-cols-2 @[920px]:grid-cols-3 gap-4"
+        />
+      )}
+
+      {!loading && displayedClasses.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={displayedClasses.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          itemLabel={t('classes', 'classes')}
+          className="mt-4"
         />
       )}
 
@@ -485,8 +609,8 @@ export default function ClassManagementView({
           onClose={() => {
             setIsDeleteModalOpen(false);
             setDeletingClass(null);
-          } }
-          title="Delete Class"
+          }}
+          title={t('deleteClass', 'Delete Class')}
           itemName={deletingClass.name}
           itemType="class"
           impactData={{
@@ -515,12 +639,11 @@ export default function ClassManagementView({
           deletingClass={deletingClass}
           availableClasses={classes}
           onSuccess={() => {
-            loadClasses();
-            window.dispatchEvent(new CustomEvent("spr_class_updated"));
+            loadClasses(true);
+            window.dispatchEvent(new CustomEvent('spr_class_updated'));
           }}
         />
       )}
     </PageContainer>
   );
 }
-

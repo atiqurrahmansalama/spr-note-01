@@ -84,6 +84,8 @@ export interface ActionMenuProps {
   x?: number | null;
   y?: number | null;
   headless?: boolean;
+  anchorRef?: React.RefObject<HTMLElement | null>;
+  borderless?: boolean;
   children?: React.ReactNode;
 }
 
@@ -122,6 +124,8 @@ export default function ActionMenu({
   x = null,
   y = null,
   headless = false,
+  anchorRef = null,
+  borderless = false,
   children = null,
 }: ActionMenuProps) {
   const EffectiveIcon = icon !== undefined ? icon : (label ? null : DotsVerticalIcon);
@@ -146,8 +150,9 @@ export default function ActionMenu({
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuPortalRef = useRef<HTMLDivElement | null>(null);
 
-  // Check if opening in mouse coordinate mode
-  const isCoordMode = headless || externalCoords !== null || (x !== null && y !== null);
+  // Check if opening in mouse coordinate mode (external anchorRef uses anchored mode instead)
+  const isCoordMode = !anchorRef && (headless || externalCoords !== null || (x !== null && y !== null));
+  const hideDefaultTrigger = headless || Boolean(anchorRef) || isCoordMode;
 
   const closeMenu = useCallback(() => {
     if (!isControlled) {
@@ -177,10 +182,11 @@ export default function ActionMenu({
       return;
     }
 
-    // 2. Anchor Button Mode (Relative to trigger button DOMRect)
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const menuWidth = 200;
+    // 2. Anchor Element Mode (Relative to external anchorRef or internal trigger button DOMRect)
+    const anchorEl = anchorRef?.current || buttonRef.current;
+    if (!anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const menuWidth = 240;
     const menuHeight = 220;
     const padding = 6;
 
@@ -189,11 +195,12 @@ export default function ActionMenu({
     const isFlipped = spaceBelow < menuHeight && rect.top > menuHeight;
 
     const top = isFlipped ? rect.top - padding : rect.bottom + padding;
-    const left = align === 'center' ? rect.left + rect.width / 2 : rect.left;
-    const right = window.innerWidth - rect.right;
+    const clampedLeft = Math.max(10, Math.min(rect.left, window.innerWidth - menuWidth - 10));
+    const left = align === 'center' ? rect.left + rect.width / 2 : clampedLeft;
+    const right = Math.max(10, window.innerWidth - rect.right);
 
     setCoords({ top, left, right, isFlipped, isCustomCoord: false });
-  }, [isCoordMode, x, y, externalCoords, align]);
+  }, [isCoordMode, anchorRef, x, y, externalCoords, align]);
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -216,7 +223,8 @@ export default function ActionMenu({
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       const target = event.target as Node;
-      const isButtonClicked = buttonRef.current && buttonRef.current.contains(target);
+      const anchorEl = anchorRef?.current || buttonRef.current;
+      const isButtonClicked = anchorEl && anchorEl.contains(target);
       const isMenuClicked = menuPortalRef.current && menuPortalRef.current.contains(target);
 
       if (!isButtonClicked && !isMenuClicked) {
@@ -253,7 +261,7 @@ export default function ActionMenu({
       window.removeEventListener('resize', handleScrollOrResize, true);
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
-  }, [isMenuOpen, isCoordMode, updatePosition, closeMenu]);
+  }, [isMenuOpen, isCoordMode, anchorRef, updatePosition, closeMenu]);
 
   const rawItems = items && items.length > 0 ? items : actions || [];
   const activeItems = rawItems.filter((item) => item && !item.hidden);
@@ -298,11 +306,11 @@ export default function ActionMenu({
 
   return (
     <div
-      className={isCoordMode ? 'inline' : 'relative inline-block text-left'}
+      className={hideDefaultTrigger ? 'contents' : 'relative inline-block text-left'}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* 1. Trigger Button (Omitted if in headless or coordinate mode) */}
-      {!isCoordMode && (
+      {/* 1. Trigger Button (Omitted if in headless, external anchorRef, or coordinate mode) */}
+      {!hideDefaultTrigger && (
         label ? (
           <button
             ref={buttonRef}
@@ -407,16 +415,18 @@ export default function ActionMenu({
               transform: !coords.isCustomCoord && align === 'center' ? 'translateX(-50%)' : undefined,
               zIndex: 99999,
             }}
-            className={`min-w-[190px] max-w-[min(92vw,420px)] max-h-[380px] overflow-y-auto scrollbar-none no-scrollbar rounded-2xl theme-bg-surface border theme-border theme-shadow-popover p-1.5 space-y-0.5 animate-scale-in text-left focus:outline-none backdrop-blur-md select-none print:hidden print-studio-no-print ${menuClassName}`}
+            className={`min-w-[190px] max-w-[min(92vw,420px)] max-h-[380px] overflow-y-auto scrollbar-none no-scrollbar rounded-2xl theme-bg-surface ${
+              borderless ? 'border-0' : 'border theme-border'
+            } theme-shadow-popover p-1.5 space-y-0.5 animate-scale-in text-left focus:outline-none backdrop-blur-md select-none print:hidden print-studio-no-print ${menuClassName}`}
           >
             {/* Header: title/subtitle or header label */}
             {(title || subtitle) ? (
-              <div className="px-3 py-2 border-b theme-border text-[11px] theme-text-secondary select-none mb-1">
+              <div className={`px-3 py-2 text-[11px] theme-text-secondary select-none mb-1 ${borderless ? 'border-0' : 'border-b theme-border'}`}>
                 {title && <p className="font-bold theme-text-primary truncate">{title}</p>}
                 {subtitle && <p className="text-[10px] truncate mt-0.5 opacity-80">{subtitle}</p>}
               </div>
             ) : header ? (
-              <div className="px-3 py-1.5 text-[10px] font-bold theme-text-secondary uppercase tracking-wider border-b theme-border-subtle mb-1">
+              <div className={`px-3 py-1.5 text-[10px] font-bold theme-text-secondary uppercase tracking-wider ${borderless ? 'border-0 mb-0.5' : 'border-b theme-border-subtle mb-1'}`}>
                 {header}
               </div>
             ) : null}
@@ -424,7 +434,12 @@ export default function ActionMenu({
             {/* Menu Items */}
             {activeItems.map((item, index) => {
               if (item.divider) {
-                return <div key={`divider-${index}`} className="my-1 border-t theme-border-subtle mx-1" />;
+                return (
+                  <div
+                    key={`divider-${index}`}
+                    className={borderless ? 'my-1 h-px theme-bg-app mx-1.5' : 'my-1 border-t theme-border-subtle mx-1'}
+                  />
+                );
               }
 
               if (item.customContent) {

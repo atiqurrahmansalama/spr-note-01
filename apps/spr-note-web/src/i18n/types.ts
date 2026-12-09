@@ -59,6 +59,7 @@ export interface I18nContextType {
   numeralSystem: NumeralSystem;
   setNumeralSystem: (sys: NumeralSystem) => void;
   t: (key: string, defaultTextOrParams?: string | TranslationParams, params?: TranslationParams) => string;
+  localizeEntity: (source: any, fields?: string | string[], fallbackText?: string) => string;
   formatNumber: (num: number | string, options?: Intl.NumberFormatOptions) => string;
   formatDate: (date: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
   getLocalizedPath: (path: string, targetLang?: LanguageCode) => string;

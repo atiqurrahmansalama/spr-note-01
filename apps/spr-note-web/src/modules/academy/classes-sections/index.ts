@@ -1,11 +1,6 @@
 export { default as ClassesSectionsHubView } from './ClassesSectionsHubView';
 export { default as ClassesGroupsHubView } from './ClassesSectionsHubView';
-export { DepartmentManagementView, DepartmentForm } from './departments';
-export type {
-  DepartmentFormData,
-  DepartmentFormProps,
-  DepartmentManagementViewProps,
-} from './departments/types';
+export * from './departments';
 export * from './classes';
 export * from './sections';
 export * from './groups';

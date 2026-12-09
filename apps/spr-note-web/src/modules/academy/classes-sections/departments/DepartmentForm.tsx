@@ -286,6 +286,7 @@ export default function DepartmentForm({
                   onlyTeachers={true}
                   valueKey="user"
                   allowAll={true}
+                  allValue=""
                   allLabel="No Head Assigned"
                   placeholder="Select Department Head..."
                   searchable={true}

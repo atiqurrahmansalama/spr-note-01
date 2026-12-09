@@ -47,11 +47,10 @@ export function normalizeLocalizedValue(
 
 /**
  * Resolves the best human-readable text from a LocalizedFieldInput for a requested language.
- * Follows enterprise fallback cascade:
+ * Follows enterprise English-default fallback cascade:
  * 1. Target Language
- * 2. Default Language (English)
- * 3. First non-empty available translation
- * 4. Empty string
+ * 2. English Default ('en')
+ * 3. Fallback empty string (or specified fallbackLang if provided and non-'en')
  */
 export function getLocalizedValue(
   value: LocalizedFieldInput,
@@ -63,32 +62,112 @@ export function getLocalizedValue(
 
   if (typeof value === 'object') {
     // 1. Target language check
-    if (value[targetLang] !== undefined && value[targetLang] !== null && String(value[targetLang]).length > 0) {
-      return String(value[targetLang]);
+    if (value[targetLang] !== undefined && value[targetLang] !== null && String(value[targetLang]).trim().length > 0) {
+      return String(value[targetLang]).trim();
     }
 
-    // 2. Fallback language check
-    if (fallbackLang !== targetLang && value[fallbackLang] !== undefined && value[fallbackLang] !== null && String(value[fallbackLang]).length > 0) {
-      return String(value[fallbackLang]);
+    // 2. Strict English default fallback when target language data is absent
+    if (value[DEFAULT_LANGUAGE] !== undefined && value[DEFAULT_LANGUAGE] !== null && String(value[DEFAULT_LANGUAGE]).trim().length > 0) {
+      return String(value[DEFAULT_LANGUAGE]).trim();
     }
 
-    // 3. Any available non-empty translation
-    for (const langConfig of SUPPORTED_LANGUAGES) {
-      const code = langConfig.code;
-      if (value[code] !== undefined && value[code] !== null && String(value[code]).length > 0) {
-        return String(value[code]);
-      }
-    }
-
-    // 4. Any other custom key
-    for (const val of Object.values(value)) {
-      if (typeof val === 'string' && val.length > 0) {
-        return val;
-      }
+    // 3. Explicit secondary fallback if different
+    if (fallbackLang !== DEFAULT_LANGUAGE && fallbackLang !== targetLang && value[fallbackLang] !== undefined && value[fallbackLang] !== null && String(value[fallbackLang]).trim().length > 0) {
+      return String(value[fallbackLang]).trim();
     }
   }
 
   return '';
+}
+
+const LANGUAGE_FIELD_ALIASES: Record<LanguageCode, (base: string) => string[]> = {
+  en: (base) => [`${base}_en`, `english_${base}`, `${base}_english`, base],
+  bn: (base) => [`${base}_bn`, `bangla_${base}`, `${base}_bangla`, `bn_${base}`],
+  ar: (base) => [`${base}_ar`, `arabic_${base}`, `${base}_arabic`, `ar_${base}`],
+  ur: (base) => [`${base}_ur`, `urdu_${base}`, `${base}_urdu`, `ur_${base}`],
+};
+
+/**
+ * Dynamic Entity Field Resolver for hardcoded/multi-language DB & frontend records.
+ * Automatically picks the active application language (from dict fields, `<field>_i18n`,
+ * `<field>_bn`, `<field>_ar`, `<field>_ur`, `bangla_name`, etc.), and cleanly falls back
+ * to English (`<field>_en` / base `<field>`) whenever the active language value is absent.
+ */
+export function resolveEntityText(
+  source: any,
+  fields: string | string[] = ['name', 'full_name', 'title', 'label'],
+  targetLang: LanguageCode = DEFAULT_LANGUAGE,
+  fallbackText = ''
+): string {
+  if (source === null || source === undefined) return fallbackText;
+  if (typeof source === 'string' || typeof source === 'number') {
+    return String(source);
+  }
+
+  // Direct localized map { en, bn, ar, ur }
+  if (
+    typeof source === 'object' &&
+    !Array.isArray(source) &&
+    ('en' in source || 'bn' in source || 'ar' in source || 'ur' in source)
+  ) {
+    const resolvedMapVal = getLocalizedValue(source as LocalizedValue, targetLang, DEFAULT_LANGUAGE);
+    if (resolvedMapVal) return resolvedMapVal;
+  }
+
+  const fieldList = Array.isArray(fields) ? fields : [fields];
+
+  const extractFromField = (base: string, lang: LanguageCode): string => {
+    // 1. Check `<field>_i18n` nested dictionary if present
+    const i18nObj = source?.[`${base}_i18n`] || source?.translations?.[base] || source?.[`${base}_translations`];
+    if (i18nObj && typeof i18nObj === 'object') {
+      const val = i18nObj[lang];
+      if (typeof val === 'string' && val.trim().length > 0) return val.trim();
+    }
+
+    // 2. Check direct field if it is already a LocalizedValue dictionary
+    const directVal = source?.[base];
+    if (directVal && typeof directVal === 'object' && !Array.isArray(directVal)) {
+      const val = directVal[lang];
+      if (typeof val === 'string' && val.trim().length > 0) return val.trim();
+    }
+
+    // 3. Check language-specific suffixed/aliased keys (`name_bn`, `bangla_name`, `name_ar`, etc.)
+    const candidateKeys = LANGUAGE_FIELD_ALIASES[lang]?.(base) || [`${base}_${lang}`];
+    for (const key of candidateKeys) {
+      const raw = source?.[key];
+      if (typeof raw === 'string' && raw.trim().length > 0) {
+        return raw.trim();
+      }
+    }
+
+    return '';
+  };
+
+  // Pass 1: Try requested active language across candidate fields
+  if (targetLang !== DEFAULT_LANGUAGE) {
+    for (const base of fieldList) {
+      const matched = extractFromField(base, targetLang);
+      if (matched) return matched;
+    }
+  }
+
+  // Pass 2: Strict English default fallback across candidate fields (`<field>_en`, base string `<field>`)
+  for (const base of fieldList) {
+    const enMatch = extractFromField(base, DEFAULT_LANGUAGE);
+    if (enMatch) return enMatch;
+
+    const i18nObj = source?.[`${base}_i18n`] || source?.translations?.[base] || source?.[`${base}_translations`];
+    if (i18nObj && typeof i18nObj[DEFAULT_LANGUAGE] === 'string' && i18nObj[DEFAULT_LANGUAGE].trim()) {
+      return i18nObj[DEFAULT_LANGUAGE].trim();
+    }
+
+    const rawBase = source?.[base];
+    if (typeof rawBase === 'string' && rawBase.trim().length > 0) {
+      return rawBase.trim();
+    }
+  }
+
+  return fallbackText;
 }
 
 /**

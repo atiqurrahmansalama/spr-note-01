@@ -51,13 +51,13 @@ export const TrendChartTooltip: React.FC<TrendChartTooltipProps> = ({
         <div className="font-bold theme-text-primary flex items-center justify-between gap-3 text-[12px]">
           <span className="truncate">{label}</span>
           {subLabel && (
-            <span className="text-[10px] font-mono theme-text-secondary opacity-80 shrink-0">
+            <span className="text-[11px] font-medium theme-text-secondary shrink-0">
               {subLabel}
             </span>
           )}
         </div>
 
-        <div className="h-px w-full theme-bg-sub/80 border-0" />
+        <div className="h-px w-full theme-bg-sub/60 border-0" />
 
         <div className="space-y-1.5 text-[11px]">
           {children ? (
@@ -79,10 +79,13 @@ export const TrendChartTooltip: React.FC<TrendChartTooltipProps> = ({
           )}
 
           {footerNote && (
-            <div className="flex items-center justify-between gap-4 pt-0.5 border-t theme-border/60">
-              <span className="theme-text-secondary">Accuracy:</span>
-              <span className="font-mono font-bold theme-text-primary">{footerNote}</span>
-            </div>
+            <>
+              <div className="h-px w-full theme-bg-sub/50 border-0 my-0.5" />
+              <div className="flex items-center justify-between gap-4 pt-0.5">
+                <span className="theme-text-secondary">Accuracy:</span>
+                <span className="font-mono font-bold theme-text-primary">{footerNote}</span>
+              </div>
+            </>
           )}
         </div>
       </div>

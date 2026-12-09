@@ -345,7 +345,7 @@ class AcademicBranchViewSet(viewsets.ModelViewSet):
     def metrics(self, request):
         tenant_id = get_scoped_tenant_id(request)
         filter_kwargs = {'is_deleted': False}
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             filter_kwargs['institution_id'] = tenant_id
         elif not (request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'):
             if request.user.institution_id:
@@ -499,7 +499,7 @@ class AcademicDepartmentViewSet(viewsets.ModelViewSet):
         tenant_id = get_scoped_tenant_id(request)
         is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
         filter_kwargs = {'is_deleted': False}
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             filter_kwargs['institution_id'] = tenant_id
         elif not is_super:
             if getattr(request.user, 'institution_id', None):
@@ -508,16 +508,20 @@ class AcademicDepartmentViewSet(viewsets.ModelViewSet):
                 return Response({
                     "total_departments": 0,
                     "total_classes": 0,
-                    "total_enrolled_students": 0
+                    "total_enrolled_students": 0,
+                    "quran_tracker_count": 0
                 }, status=status.HTTP_200_OK)
 
-        total_depts = AcademicDepartment.objects.filter(**filter_kwargs).count()
+        dept_qs = AcademicDepartment.objects.filter(**filter_kwargs)
+        total_depts = dept_qs.count()
+        quran_tracker_count = dept_qs.filter(has_quran_tracker=True).count()
         total_classes = StudentClass.objects.filter(**filter_kwargs).count()
         total_enrolled = Student.objects.filter(**filter_kwargs).count()
         return Response({
             "total_departments": total_depts,
             "total_classes": total_classes,
-            "total_enrolled_students": total_enrolled
+            "total_enrolled_students": total_enrolled,
+            "quran_tracker_count": quran_tracker_count
         }, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='delete-with-migration')

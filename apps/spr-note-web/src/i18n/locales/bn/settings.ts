@@ -1,7 +1,7 @@
 export const settings = {
   languageTitle: 'ভাষা ও লোকালাইজেশন',
   languageSubtitle: 'অ্যাপ্লিকেশনের ডিসপ্লে ভাষা, ফন্ট এবং লেআউট ডিরেকশন কাস্টমাইজ করুন।',
-  selectLanguage: 'ডিসপ্লে ভাষা নির্বাচন করুন',
+  selectLanguage: 'ভাষা নির্বাচন করুন',
   activeDefault: 'সক্রিয় ভাষা',
   directionLtr: 'বাম থেকে ডানে (LTR)',
   directionRtl: 'ডান থেকে বামে (RTL)',

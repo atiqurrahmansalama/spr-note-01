@@ -29,6 +29,16 @@ import {
 let isSyncInProgress = false;
 let inFlightSyncPromise: Promise<TriggerCloudSyncResult> | null = null;
 
+export const getIsCloudSyncInProgress = (): boolean => isSyncInProgress;
+
+const emitSyncState = (syncing: boolean, tenantId?: string) => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("spr_sync_state_changed", { detail: { isSyncing: syncing, tenantId } })
+    );
+  }
+};
+
 const deduplicateReportsList = (reports: SyncReportRecord[]): SyncReportRecord[] => {
   const deduped: SyncReportRecord[] = [];
   const seenIds = new Set<string>();
@@ -55,6 +65,7 @@ export const triggerCloudSync = async (
     return await inFlightSyncPromise;
   }
   isSyncInProgress = true;
+  emitSyncState(true, options?.tenantId || undefined);
 
   inFlightSyncPromise = (async (): Promise<TriggerCloudSyncResult> => {
     try {
@@ -143,6 +154,7 @@ export const triggerCloudSync = async (
       let syncedCount = 0;
       const syncErrors: SyncErrorItem[] = [];
       const syncedRecordsForIdb: SyncReportRecord[] = [];
+      const staleIdbIdsToDelete: Array<string | number> = [];
 
       for (const item of pendingItems) {
         if (!force && (item.sync_status === "FAILED" || item.sync_error)) continue;
@@ -154,9 +166,13 @@ export const triggerCloudSync = async (
             (r) => r.id === item.id || r.report_unique_id === item.report_unique_id
           );
           if (pruneIdx > -1) reports.splice(pruneIdx, 1);
-          updatedIds = updatedIds.filter(
-            (id) => id !== item.id && id !== item.report_unique_id
-          );
+          const blankId = item.id ? String(item.id).toLowerCase() : "";
+          const blankUniq = item.report_unique_id ? String(item.report_unique_id).toLowerCase() : "";
+          updatedIds = updatedIds.filter((id) => {
+            const s = String(id).toLowerCase();
+            return s !== blankId && s !== blankUniq;
+          });
+          if (item.id) staleIdbIdsToDelete.push(item.id);
           continue;
         }
 
@@ -199,10 +215,10 @@ export const triggerCloudSync = async (
             let replaced = false;
             reports = reports.map((r) => {
               if (
-                (oldLocalId && r.id === oldLocalId) ||
+                (oldLocalId && String(r.id) === String(oldLocalId)) ||
                 (canonicalUniqId && r.report_unique_id === canonicalUniqId) ||
                 (serverReport.id &&
-                  (r.server_id === serverReport.id || r.id === serverReport.id))
+                  (String(r.server_id) === String(serverReport.id) || String(r.id) === String(serverReport.id)))
               ) {
                 replaced = true;
                 syncedEntry = {
@@ -242,21 +258,16 @@ export const triggerCloudSync = async (
             reports = deduplicateReportsList(reports);
 
             if (oldLocalId && String(oldLocalId) !== String(serverReport.id)) {
-              import("../../offline")
-                .then(({ offlineDB }) => {
-                  offlineDB.entities
-                    .delete([tenantId, "daily-progress", oldLocalId])
-                    .catch(() => {});
-                })
-                .catch(() => {});
+              staleIdbIdsToDelete.push(oldLocalId);
             }
 
-            updatedIds = updatedIds.filter(
-              (id) =>
-                id !== item.id &&
-                id !== item.report_unique_id &&
-                id !== serverReport.id
-            );
+            const oldLower = oldLocalId ? String(oldLocalId).toLowerCase() : "";
+            const uniqLower = canonicalUniqId ? String(canonicalUniqId).toLowerCase() : "";
+            const srvLower = serverReport.id ? String(serverReport.id).toLowerCase() : "";
+            updatedIds = updatedIds.filter((id) => {
+              const s = String(id).toLowerCase();
+              return s !== oldLower && s !== uniqLower && s !== srvLower;
+            });
             syncedCount += 1;
           } else {
             const reason = parseErrorReason(
@@ -313,10 +324,22 @@ export const triggerCloudSync = async (
 
       persistUnsyncedLocalReports(reports, tenantId);
       safeSetPendingQueue(updatedIds);
-      mirrorReportsToIndexedDB(
-        [...syncedRecordsForIdb, ...reports.filter(isReportUnsynced)],
-        tenantId
-      );
+
+      // Await IndexedDB cleanup & mirroring BEFORE returning so loadReports reads clean SYNCED state
+      try {
+        if (staleIdbIdsToDelete.length > 0) {
+          const { offlineDB } = await import("../../offline");
+          await Promise.all(
+            staleIdbIdsToDelete.map((staleId) =>
+              offlineDB.entities.delete([tenantId, "daily-progress", staleId]).catch(() => {})
+            )
+          );
+        }
+        await mirrorReportsToIndexedDB(
+          [...syncedRecordsForIdb, ...reports.filter(isReportUnsynced)],
+          tenantId
+        );
+      } catch {}
 
       if (syncedCount > 0) {
         window.dispatchEvent(
@@ -342,6 +365,7 @@ export const triggerCloudSync = async (
     } finally {
       isSyncInProgress = false;
       inFlightSyncPromise = null;
+      emitSyncState(false, options?.tenantId || undefined);
     }
   })();
 

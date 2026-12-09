@@ -140,8 +140,12 @@ export const quickDeskStore = {
     }
     try {
       const current = this.getRecentPages(tenantId, userId);
-      // Remove existing occurrence to place it at the front
-      const filtered = current.filter((r) => r.path !== item.path && normalizeDeskPath(r.path) !== norm);
+      // Remove existing occurrence by path, normalized path, or canonical title+category+subCategory
+      const nextKey = `${(item.title || '').trim()}::${(item.category || '').trim()}::${(item.subCategory || '').trim()}`.toLowerCase();
+      const filtered = current.filter((r) => {
+        const existingKey = `${(r.title || '').trim()}::${(r.category || '').trim()}::${(r.subCategory || '').trim()}`.toLowerCase();
+        return r.path !== item.path && normalizeDeskPath(r.path) !== norm && (!item.title || existingKey !== nextKey);
+      });
       const newEntry: RecentPageItem = {
         ...item,
         visitedAt: Date.now(),

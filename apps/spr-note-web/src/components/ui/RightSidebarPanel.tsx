@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { CloseIcon } from './Icons';
 import PanelResizer from './PanelResizer';
 import IconButton from './IconButton';
@@ -97,14 +98,13 @@ export default function RightSidebarPanel({
   className = '',
   bodyClassName = '',
 }: RightSidebarPanelProps) {
+  const location = useLocation();
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const touchStartTimeRef = useRef<number | null>(null);
 
-  // Resolve active parent route title for history menu
-  const parentRouteMeta = typeof window !== 'undefined'
-    ? resolveRouteMeta(window.location.pathname, window.location.search)
-    : null;
+  // Resolve active parent route title reactively for the drawer's NavigationBackButton history menu
+  const parentRouteMeta = resolveRouteMeta(location.pathname, location.search);
   const parentRouteTitle = parentRouteMeta?.title || 'Parent View';
 
   // ESC key listener to close drawer
@@ -222,10 +222,14 @@ export default function RightSidebarPanel({
 
       {/* ─── Main Scrollable Body ───────────────────────────────────── */}
       <div
-        className={`sidebar-screen-container flex-1 overflow-y-auto p-2 sm:p-3.5 @md:p-4 @lg:p-5 custom-scrollbar ${bodyClassName}`}
+        className={`sidebar-screen-container flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 @md:p-5 custom-scrollbar ${bodyClassName}`}
       >
-        <div className="w-full max-w-full min-w-0 h-full flex flex-col flex-1 animate-fade-in pb-16 sm:pb-20">
-          {children}
+        <div className="w-full max-w-full min-w-0 min-h-full flex flex-col animate-fade-in">
+          <div className="w-full flex-1 flex flex-col min-w-0">
+            {children}
+          </div>
+          {/* Guaranteed bottom breathing space in both short and tall scrollable drawers */}
+          <div className="h-12 sm:h-16 shrink-0" aria-hidden="true" />
         </div>
       </div>
 

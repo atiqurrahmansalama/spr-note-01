@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSectionMetrics } from '@/api/academy';
+import {
+  ClassIcon,
+  DashboardIcon,
+  DepartmentIcon,
+  GroupIcon,
+  SectionIcon,
+  SparklesIcon,
+  StudentIcon,
+  TeacherIcon,
+} from '@/components/ui/Icons';
+import type { MetricItem } from '@/components/ui/MetricsGrid';
 import { fetchWithAuth } from '@/utils/authService';
 import type {
   ClassMetrics,
@@ -8,28 +19,30 @@ import type {
   SectionMetrics,
 } from '../types';
 
-const DEFAULT_DEPT_METRICS: DepartmentMetrics = {
+export type ClassesHubTabKey = 'departments' | 'classes' | 'sections' | 'groups';
+
+export const DEFAULT_DEPT_METRICS: DepartmentMetrics = {
   total_departments: 0,
   total_classes: 0,
   total_enrolled_students: 0,
   quran_tracker_count: 0,
 };
 
-const DEFAULT_CLASS_METRICS: ClassMetrics = {
+export const DEFAULT_CLASS_METRICS: ClassMetrics = {
   total_classes: 0,
   total_enrolled_students: 0,
   avg_students_per_class: 0.0,
   total_departments: 0,
 };
 
-const DEFAULT_SECTION_METRICS: SectionMetrics = {
+export const DEFAULT_SECTION_METRICS: SectionMetrics = {
   total_sections: 0,
   total_capacity: 0,
   total_enrolled: 0,
   occupancy_rate: 0,
 };
 
-const DEFAULT_GROUP_METRICS: GroupMetrics = {
+export const DEFAULT_GROUP_METRICS: GroupMetrics = {
   total_groups: 0,
   total_assigned_students: 0,
   total_classes: 0,
@@ -40,48 +53,207 @@ function getMetricsCacheKey(tenantId: string | number | null | undefined): strin
   return `spr_classes_metrics_${tenantId || 'default'}_v1`;
 }
 
-export function useClassesHubMetrics(activeTenantId: string | number | null | undefined) {
-  const initialSnapshot = (() => {
-    try {
-      const raw = localStorage.getItem(getMetricsCacheKey(activeTenantId));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          deptMetrics: parsed.deptMetrics || DEFAULT_DEPT_METRICS,
-          classMetrics: parsed.classMetrics || DEFAULT_CLASS_METRICS,
-          sectionMetrics: parsed.sectionMetrics || DEFAULT_SECTION_METRICS,
-          groupMetrics: parsed.groupMetrics || DEFAULT_GROUP_METRICS,
-        };
-      }
-    } catch {
-      // ignore storage errors
+function readCachedMetrics(tenantId: string | number | null | undefined) {
+  try {
+    const raw = localStorage.getItem(getMetricsCacheKey(tenantId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        deptMetrics: { ...DEFAULT_DEPT_METRICS, ...(parsed.deptMetrics || {}) },
+        classMetrics: { ...DEFAULT_CLASS_METRICS, ...(parsed.classMetrics || {}) },
+        sectionMetrics: { ...DEFAULT_SECTION_METRICS, ...(parsed.sectionMetrics || {}) },
+        groupMetrics: { ...DEFAULT_GROUP_METRICS, ...(parsed.groupMetrics || {}) },
+      };
     }
-    return {
-      deptMetrics: DEFAULT_DEPT_METRICS,
-      classMetrics: DEFAULT_CLASS_METRICS,
-      sectionMetrics: DEFAULT_SECTION_METRICS,
-      groupMetrics: DEFAULT_GROUP_METRICS,
-    };
-  })();
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    deptMetrics: { ...DEFAULT_DEPT_METRICS },
+    classMetrics: { ...DEFAULT_CLASS_METRICS },
+    sectionMetrics: { ...DEFAULT_SECTION_METRICS },
+    groupMetrics: { ...DEFAULT_GROUP_METRICS },
+  };
+}
+
+/**
+ * Canonical Single Source of Truth KPI card builder for Classes & Sections tabs and standalone views.
+ */
+export function buildClassesHubKpiCards(
+  tab: ClassesHubTabKey,
+  metrics: {
+    deptMetrics: DepartmentMetrics;
+    classMetrics: ClassMetrics;
+    sectionMetrics: SectionMetrics;
+    groupMetrics: GroupMetrics;
+  },
+  t: (key: string, fallback: string, params?: Record<string, any>) => string,
+  formatNumber: (val: number | string) => string
+): MetricItem[] {
+  const { deptMetrics, classMetrics, sectionMetrics, groupMetrics } = metrics;
+
+  if (tab === 'departments') {
+    return [
+      {
+        id: 'metric_0',
+        label: t('academicDepartments', 'Academic Departments'),
+        value: formatNumber(deptMetrics.total_departments ?? 0),
+        icon: DepartmentIcon,
+        color: 'accent',
+        subLabel: t('activeDivisions', 'Active divisions'),
+      },
+      {
+        id: 'metric_1',
+        label: t('quranTrackerDepts', 'Progress Tracking Depts'),
+        value: formatNumber(deptMetrics.quran_tracker_count ?? 0),
+        icon: SparklesIcon,
+        color: 'emerald',
+        subLabel: t('hifzEnabled', 'Progress assessment'),
+      },
+      {
+        id: 'metric_2',
+        label: t('assignedClasses', 'Assigned Classes'),
+        value: formatNumber(deptMetrics.total_classes ?? 0),
+        icon: ClassIcon,
+        color: 'sky',
+        subLabel: t('acrossDepartments', 'Across departments'),
+      },
+      {
+        id: 'metric_3',
+        label: t('enrolledStudents', 'Enrolled Students'),
+        value: formatNumber(deptMetrics.total_enrolled_students ?? 0),
+        icon: StudentIcon,
+        color: 'amber',
+        subLabel: t('departmentRoll', 'Department roll'),
+      },
+    ];
+  }
+
+  if (tab === 'sections') {
+    return [
+      {
+        id: 'metric_0',
+        label: t('totalSections', 'Total Sections'),
+        value: formatNumber(sectionMetrics.total_sections ?? 0),
+        icon: SectionIcon,
+        color: 'accent',
+        subLabel: t('activeSections', 'Active sections'),
+      },
+      {
+        id: 'metric_1',
+        label: t('totalCapacity', 'Total Capacity'),
+        value: formatNumber(sectionMetrics.total_capacity ?? 0),
+        icon: StudentIcon,
+        color: 'sky',
+        subLabel: t('allocatedSeats', 'Allocated seats'),
+      },
+      {
+        id: 'metric_2',
+        label: t('enrolledStudents', 'Enrolled Students'),
+        value: formatNumber(sectionMetrics.total_enrolled ?? 0),
+        icon: StudentIcon,
+        color: 'emerald',
+        subLabel: t('activeEnrollment', 'Active enrollment'),
+      },
+      {
+        id: 'metric_3',
+        label: t('occupancyRate', 'Occupancy Rate'),
+        value: `${formatNumber(sectionMetrics.occupancy_rate ?? 0)}%`,
+        icon: SparklesIcon,
+        color: 'amber',
+        subLabel: t('seatUtilization', 'Seat utilization'),
+      },
+    ];
+  }
+
+  if (tab === 'groups') {
+    return [
+      {
+        id: 'metric_0',
+        label: t('totalGroups', 'Total Groups'),
+        value: formatNumber(groupMetrics.total_groups ?? 0),
+        icon: GroupIcon,
+        color: 'accent',
+        subLabel: t('activeBatches', 'Active batches'),
+      },
+      {
+        id: 'metric_1',
+        label: t('assignedStudents', 'Assigned Students'),
+        value: formatNumber(groupMetrics.total_assigned_students ?? 0),
+        icon: StudentIcon,
+        color: 'sky',
+        subLabel: t('groupEnrollment', 'Group enrollment'),
+      },
+      {
+        id: 'metric_2',
+        label: t('parentClasses', 'Parent Classes'),
+        value: formatNumber(groupMetrics.total_classes ?? 0),
+        icon: ClassIcon,
+        color: 'emerald',
+        subLabel: t('targetClasses', 'Target classes'),
+      },
+      {
+        id: 'metric_3',
+        label: t('activeMentors', 'Active Mentors'),
+        value: formatNumber(groupMetrics.active_mentors ?? 0),
+        icon: TeacherIcon,
+        color: 'amber',
+        subLabel: t('groupMentors', 'Group mentors'),
+      },
+    ];
+  }
+
+  return [
+    {
+      id: 'metric_0',
+      label: t('totalClasses', 'Total Classes'),
+      value: formatNumber(classMetrics.total_classes ?? 0),
+      icon: ClassIcon,
+      color: 'accent',
+      subLabel: t('academicGrades', 'Academic grades'),
+    },
+    {
+      id: 'metric_1',
+      label: t('enrolledStudents', 'Enrolled Students'),
+      value: formatNumber(classMetrics.total_enrolled_students ?? 0),
+      icon: StudentIcon,
+      color: 'sky',
+      subLabel: t('activeEnrollment', 'Active enrollment'),
+    },
+    {
+      id: 'metric_2',
+      label: t('avgStudentsPerClass', 'Avg Students / Class'),
+      value: formatNumber(classMetrics.avg_students_per_class ?? 0),
+      icon: DashboardIcon,
+      color: 'emerald',
+      subLabel: t('classDensity', 'Class density'),
+    },
+    {
+      id: 'metric_3',
+      label: t('academicDepartments', 'Academic Departments'),
+      value: formatNumber(classMetrics.total_departments ?? 0),
+      icon: DepartmentIcon,
+      color: 'amber',
+      subLabel: t('activeDivisions', 'Active divisions'),
+    },
+  ];
+}
+
+export function useClassesHubMetrics(activeTenantId: string | number | null | undefined) {
+  const initialSnapshot = readCachedMetrics(activeTenantId);
 
   const [deptMetrics, setDeptMetrics] = useState<DepartmentMetrics>(initialSnapshot.deptMetrics);
   const [classMetrics, setClassMetrics] = useState<ClassMetrics>(initialSnapshot.classMetrics);
   const [sectionMetrics, setSectionMetrics] = useState<SectionMetrics>(initialSnapshot.sectionMetrics);
   const [groupMetrics, setGroupMetrics] = useState<GroupMetrics>(initialSnapshot.groupMetrics);
 
+  // Immediately hydrate or reset when switching tenants to prevent cross-tenant stale data
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(getMetricsCacheKey(activeTenantId));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.deptMetrics) setDeptMetrics(parsed.deptMetrics);
-        if (parsed.classMetrics) setClassMetrics(parsed.classMetrics);
-        if (parsed.sectionMetrics) setSectionMetrics(parsed.sectionMetrics);
-        if (parsed.groupMetrics) setGroupMetrics(parsed.groupMetrics);
-      }
-    } catch {
-      // ignore storage errors
-    }
+    const snap = readCachedMetrics(activeTenantId);
+    setDeptMetrics(snap.deptMetrics);
+    setClassMetrics(snap.classMetrics);
+    setSectionMetrics(snap.sectionMetrics);
+    setGroupMetrics(snap.groupMetrics);
   }, [activeTenantId]);
 
   const loadAllMetrics = useCallback(async () => {
@@ -178,18 +350,20 @@ export function useClassesHubMetrics(activeTenantId: string | number | null | un
     loadAllMetrics();
     const handleRefresh = () => loadAllMetrics();
 
-    window.addEventListener('spr_tenant_changed', handleRefresh);
-    window.addEventListener('spr_departments_updated', handleRefresh);
-    window.addEventListener('spr_class_updated', handleRefresh);
-    window.addEventListener('spr_section_updated', handleRefresh);
-    window.addEventListener('spr_group_updated', handleRefresh);
+    const refreshEvents = [
+      'spr_tenant_changed',
+      'spr_departments_updated',
+      'spr_class_updated',
+      'spr_section_updated',
+      'spr_group_updated',
+      'spr_student_updated',
+      'spr_admission_updated',
+      'spr_academy_updated',
+    ];
 
+    refreshEvents.forEach((evt) => window.addEventListener(evt, handleRefresh));
     return () => {
-      window.removeEventListener('spr_tenant_changed', handleRefresh);
-      window.removeEventListener('spr_departments_updated', handleRefresh);
-      window.removeEventListener('spr_class_updated', handleRefresh);
-      window.removeEventListener('spr_section_updated', handleRefresh);
-      window.removeEventListener('spr_group_updated', handleRefresh);
+      refreshEvents.forEach((evt) => window.removeEventListener(evt, handleRefresh));
     };
   }, [loadAllMetrics]);
 

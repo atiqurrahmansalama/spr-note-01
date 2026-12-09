@@ -1,7 +1,7 @@
-import React from "react";
-import { SectionIcon } from "../../../../components/ui/Icons";
-import DataMigrationModal from "../../../../components/common/DataMigrationModal";
-import { SectionMigrationModalProps } from "../types";
+import React from 'react';
+import { SectionIcon } from '@/components/ui/Icons';
+import DataMigrationModal from '@/components/common/DataMigrationModal';
+import type { SectionMigrationModalProps } from '../types';
 
 export default function SectionMigrationModal({
   isOpen,
@@ -19,10 +19,13 @@ export default function SectionMigrationModal({
       deletingItem={deletingSection}
       availableItems={availableSections}
       entityIcon={SectionIcon}
-      apiEndpoint={deletingSection ? `/api/v1/sections/${deletingSection.id}/delete-with-migration/` : undefined}
+      apiEndpoint={
+        deletingSection
+          ? `/api/v1/academy/sections/${deletingSection.id}/delete-with-migration/`
+          : undefined
+      }
       payloadKey="target_section_id"
       onSuccess={onSuccess}
     />
   );
 }
-

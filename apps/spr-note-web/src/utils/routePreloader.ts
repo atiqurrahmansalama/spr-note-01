@@ -23,6 +23,7 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   // Academic Organization
   "/academy-profile": () => import("../modules/academy/profile"),
   "/academy/campus-profile": () => import("../modules/academy/campus-structure/CampusProfileHubView"),
+  "/academy/classes-sections": () => import("../modules/academy/classes-sections/ClassesSectionsHubView"),
   "/academy/classes-groups": () => import("../modules/academy/classes-sections/ClassesSectionsHubView"),
   "/academy/periods": () => import("../modules/academy/routine-curriculum/RoutineCurriculumHubView"),
   "/academy/calendar-events": () => import("../modules/academy/calendar-events/CalendarEventsHubView"),

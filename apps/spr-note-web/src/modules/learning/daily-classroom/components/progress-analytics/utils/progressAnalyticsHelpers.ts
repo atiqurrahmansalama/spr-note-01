@@ -1,6 +1,47 @@
 import { ReportItem } from "../../../progress-management/progress-reports/types";
 import { getTotalPages, getMistakesCount, getStucksCount } from "../../../progress-management/progress-reports/utils/studentMetaResolver";
 import { SessionBreakdownItem } from "../types";
+import { formatCompactCount } from "@/components/analytics/chartUtils";
+
+const STANDARD_QURAN_LINES_PER_PAGE = 15;
+
+/**
+ * Canonical Pure Accuracy Resolver (Single Source of Truth)
+ * Computes 15-line Mushaf recitation accuracy with strict guardrails:
+ * - No activity -> undefined (prevents misleading 100% on empty dates)
+ * - Zero errors with activity -> 100
+ * - Any errors > 0 -> scales proportionally across lines and caps at 99.9 (never 100%)
+ */
+export const calculateRecitationAccuracy = (
+  totalPages: number,
+  totalErrors: number,
+  totalReports: number = 0
+): number | undefined => {
+  if (totalReports <= 0 && totalPages <= 0 && totalErrors <= 0) {
+    return undefined;
+  }
+  if (totalErrors <= 0) {
+    return 100;
+  }
+  const effectivePages = totalPages > 0 ? totalPages : Math.max(1, totalReports);
+  const totalLines = effectivePages * STANDARD_QURAN_LINES_PER_PAGE;
+  const raw = Math.max(0, ((totalLines - totalErrors) / totalLines) * 100);
+  const rounded = Number(raw.toFixed(1));
+  return rounded >= 100 ? 99.9 : rounded;
+};
+
+export const formatDayOfWeek = (dateStr: string): string => {
+  try {
+    const parts = dateStr.split("-");
+    if (parts.length === 3) {
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleDateString("en-US", { weekday: "long" });
+      }
+    }
+  } catch {}
+  return "";
+};
 
 export const getReportDate = (r: ReportItem): string => {
   if (r.isoDateOnly) return r.isoDateOnly;
@@ -150,13 +191,13 @@ export const generateProgressAiInsight = (
   const errorRateText =
     totalErrors === 0
       ? "with flawless zero recorded errors"
-      : `with ${totalMistakes} mistakes and ${totalStucks} stucks across ${totalPages} pages`;
+      : `with ${formatCompactCount(totalMistakes)} mistakes and ${formatCompactCount(totalStucks)} stucks across ${formatCompactCount(totalPages)} pages`;
 
-  return `${studentCount} student${studentCount === 1 ? "" : "s"} recited across ${totalReports} session${
+  return `${formatCompactCount(studentCount)} student${studentCount === 1 ? "" : "s"} recited across ${formatCompactCount(totalReports)} session${
     totalReports === 1 ? "" : "s"
-  }, covering ${totalPages} pages (${errorRateText}). ${
+  }, covering ${formatCompactCount(totalPages)} pages (${errorRateText}). ${
     topSession
-      ? `${topSession.sessionName} registered the highest recitation volume (${topSession.totalPages} pages, ${topSession.totalErrors} errors).`
+      ? `${topSession.sessionName} registered the highest recitation volume (${formatCompactCount(topSession.totalPages)} pages, ${formatCompactCount(topSession.totalErrors)} errors).`
       : ""
   }`;
 };

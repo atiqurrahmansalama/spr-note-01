@@ -1,23 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useToast } from '../../../../context/ToastContext';
-import { createSection, updateSection } from '../../../../api/academy';
-import { fetchWithAuth } from '../../../../utils/authService';
-import {
-  ClassIcon,
-  SectionIcon,
-  GroupIcon,
-} from '../../../../components/ui/Icons';
-import CustomInput from '../../../../components/ui/CustomInput';
-import { TeacherSelect, ClassSelect } from '../../../../components/selectors';
-import CustomCheckbox from '../../../../components/ui/CustomCheckbox';
-import { DrawerContainer, DrawerSection, DrawerFooter } from '../../../../components/layout';
-import { useFormAutoSave } from '../../../../hooks';
-import {
-  SectionFormProps,
-  AcademicClass,
-  TeacherUser,
-  SectionFormData,
-} from '../types';
+import { useToast } from '@/context/ToastContext';
+import { useTenant } from '@/context/TenantContext';
+import { createSection, updateSection } from '@/api/academy';
+import { fetchWithAuth } from '@/utils/authService';
+import { ClassIcon, SectionIcon, GroupIcon } from '@/components/ui/Icons';
+import CustomInput from '@/components/ui/CustomInput';
+import CustomCheckbox from '@/components/ui/CustomCheckbox';
+import { TeacherSelect, ClassSelect } from '@/components/selectors';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import { useFormAutoSave } from '@/hooks';
+import type { SectionFormProps, AcademicClass } from '../types';
+
+interface SectionFormValues {
+  student_class: string;
+  section_name: string;
+  class_teacher: string;
+  has_groups: boolean;
+}
 
 export default function SectionForm({
   section = null,
@@ -28,16 +27,15 @@ export default function SectionForm({
   onCancel,
 }: SectionFormProps) {
   const { showToast } = useToast();
+  const { activeTenantId } = useTenant();
   const isEdit = Boolean(section?.id);
 
-  const initialValues = useMemo<SectionFormData>(() => {
+  const initialValues = useMemo<SectionFormValues>(() => {
     if (section) {
       const knownGrpCount = Number(section.group_count) || 0;
       return {
         student_class: section.student_class ? String(section.student_class) : '',
         section_name: section.section_name || section.name || '',
-        room_number: section.room_number || '',
-        max_capacity: section.max_capacity ?? 40,
         class_teacher: section.class_teacher ? String(section.class_teacher) : '',
         has_groups: knownGrpCount > 0 ? true : (section.has_groups ?? true),
       };
@@ -45,17 +43,19 @@ export default function SectionForm({
     return {
       student_class: defaultClassId ? String(defaultClassId) : (classes[0]?.id ? String(classes[0].id) : ''),
       section_name: '',
-      room_number: '',
-      max_capacity: 40,
       class_teacher: '',
       has_groups: true,
     };
   }, [section, defaultClassId, classes]);
 
-  const [formData, setFormData] = useState<SectionFormData>(initialValues);
+  const [formData, setFormData] = useState<SectionFormValues>(initialValues);
 
-  // Auto-Save / Draft Persistence
-  const storageKey = isEdit ? `section_edit_${section?.id}` : `section_create_${formData.student_class || 'default'}`;
+  // Strictly tenant-scoped Auto-Save / Draft Persistence
+  const scopedTenantKey = activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : 'default';
+  const storageKey = isEdit
+    ? `section_${scopedTenantKey}_edit_${section?.id}`
+    : `section_${scopedTenantKey}_create_${formData.student_class || 'default'}`;
+
   const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
     formData,
     setFormData,
@@ -64,62 +64,56 @@ export default function SectionForm({
   });
 
   const [classList, setClassList] = useState<AcademicClass[]>(classes);
-  const [teacherList, setTeacherList] = useState<TeacherUser[]>(teachers);
   const [activeGroupCount, setActiveGroupCount] = useState<number>(section?.group_count || 0);
-  const [loadingLookups, setLoadingLookups] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (classes.length > 0) {
+      setClassList(classes);
+    }
+  }, [classes]);
 
   useEffect(() => {
     setFormData(initialValues);
     if (section?.id) {
-      // Live check for active groups count under this section
+      setActiveGroupCount(Number(section.group_count) || 0);
       fetchWithAuth(`/api/v1/groups/?section=${section.id}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data) {
             const list = Array.isArray(data) ? data : data.results || [];
-            const gCount = list.length;
-            setActiveGroupCount(gCount);
-            if (gCount > 0) {
+            setActiveGroupCount(list.length);
+            if (list.length > 0) {
               setFormData((prev) => ({ ...prev, has_groups: true }));
             }
           }
         })
-        .catch((err) => console.warn('Could not check live section groups count:', err));
+        .catch(() => {});
     } else {
       setActiveGroupCount(0);
     }
-  }, [initialValues, section?.id]);
+  }, [initialValues, section?.id, section?.group_count]);
 
-  // Load lookups if not passed via props
+  // Standalone fallback if classes were not passed via props (tenant-scoped)
   useEffect(() => {
-    async function loadData() {
-      if (classes.length > 0 && teachers.length > 0) return;
-      setLoadingLookups(true);
-      try {
-        const [cRes, tRes] = await Promise.allSettled([
-          classes.length === 0 ? fetchWithAuth('/api/v1/classes/?page_size=500&all=true') : Promise.resolve(null),
-          teachers.length === 0 ? fetchWithAuth('/api/v1/users/') : Promise.resolve(null),
-        ]);
+    if (classes.length > 0) return;
+    let isMounted = true;
+    const tenantParam =
+      activeTenantId && activeTenantId !== 'ALL' ? `&institution=${activeTenantId}` : '';
 
-        if (cRes.status === 'fulfilled' && cRes.value && cRes.value.ok) {
-          const d = await cRes.value.json();
-          const list: AcademicClass[] = Array.isArray(d) ? d : d.results || [];
-          setClassList(list.filter((c) => !c.is_deleted));
-        }
-        if (tRes.status === 'fulfilled' && tRes.value && tRes.value.ok) {
-          const d = await tRes.value.json();
-          const list: TeacherUser[] = Array.isArray(d) ? d : d.results || [];
-          setTeacherList(list.filter((u: any) => u.is_active && !u.is_deactivated));
-        }
-      } catch {
-        // Fallback gracefully
-      } finally {
-        setLoadingLookups(false);
-      }
-    }
-    loadData();
-  }, [classes.length, teachers.length]);
+    fetchWithAuth(`/api/v1/classes/?page_size=500&all=true${tenantParam}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!d || !isMounted) return;
+        const list: AcademicClass[] = Array.isArray(d) ? d : d.results || [];
+        setClassList(list.filter((c) => !c.is_deleted));
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [classes.length, activeTenantId]);
 
   const handleGroupToggle = (checked: boolean) => {
     if (!checked && activeGroupCount > 0) {
@@ -132,9 +126,8 @@ export default function SectionForm({
     setFormData((prev) => ({ ...prev, has_groups: checked }));
   };
 
-  // Dirty check
   const isDirty = useMemo(() => {
-    return (Object.keys(initialValues) as (keyof SectionFormData)[]).some(
+    return (Object.keys(initialValues) as (keyof SectionFormValues)[]).some(
       (key) => formData[key] !== initialValues[key]
     );
   }, [formData, initialValues]);
@@ -143,7 +136,7 @@ export default function SectionForm({
   const canSave = isDirty && isValid && !submitting;
 
   const handleSubmit = async (e?: React.FormEvent) => {
-    if (e && e.preventDefault) e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     if (!formData.student_class) {
       showToast('Please select a target Academic Class.', 'warning');
       return;
@@ -157,10 +150,9 @@ export default function SectionForm({
     const payload = {
       student_class: formData.student_class,
       section_name: formData.section_name.trim(),
-      section_type: 'GENERAL_SECTION',
-      room_number: formData.room_number.trim(),
-      max_capacity: parseInt(String(formData.max_capacity), 10) || 40,
-      class_teacher: formData.class_teacher || null,
+      section_type: section?.section_type || 'GENERAL_SECTION',
+      class_teacher:
+        formData.class_teacher && formData.class_teacher !== 'ALL' ? formData.class_teacher : null,
       has_groups: Boolean(activeGroupCount > 0 ? true : formData.has_groups),
       is_active: section?.is_active ?? true,
     };
@@ -202,85 +194,58 @@ export default function SectionForm({
 
         {/* ─── 1. Section Information ─── */}
         <DrawerSection title="Section Information" icon={SectionIcon}>
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <div>
-              <ClassSelect
-                label="Target Class"
-                value={formData.student_class}
-                onChange={(val: string) => setFormData({ ...formData, student_class: val })}
-                classes={eligibleClassList}
-                allowAll={false}
-                placeholder="Select Class (Required)..."
-                icon={ClassIcon}
-                required={true}
-              />
-            </div>
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+            <ClassSelect
+              label="Target Class"
+              value={formData.student_class}
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, student_class: val }))}
+              classes={eligibleClassList}
+              allowAll={false}
+              placeholder="Select Class (Required)..."
+              icon={ClassIcon}
+              required={true}
+            />
 
-            <div>
-              <CustomInput
-                label="Section Name"
-                required
-                placeholder="e.g. Section A"
-                value={formData.section_name}
-                onChange={(val: string) => setFormData({ ...formData, section_name: val })}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <div>
-              <CustomInput
-                label="Room Number"
-                optional
-                placeholder="e.g. Room 204"
-                value={formData.room_number}
-                onChange={(val: string) => setFormData({ ...formData, room_number: val })}
-              />
-            </div>
-
-            <div>
-              <CustomInput
-                type="number"
-                label="Max Students"
-                optional
-                min={1}
-                max={2000}
-                value={formData.max_capacity}
-                onChange={(val: string) =>
-                  setFormData({
-                    ...formData,
-                    max_capacity: parseInt(val, 10) || 1,
-                  })
-                }
-              />
-            </div>
-          </div>
-
-          <div>
-            <TeacherSelect
-              label="Section In-Charge"
-              value={formData.class_teacher}
-              onChange={(val: string) => setFormData({ ...formData, class_teacher: val })}
-              teachers={teacherList}
-              allLabel="Unassigned"
-              placeholder="Select Section In-Charge..."
-              searchable={false}
-              disabled={loadingLookups}
+            <CustomInput
+              label="Section Name"
+              required
+              placeholder="e.g. Section A"
+              value={formData.section_name}
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, section_name: val }))}
             />
           </div>
+
+          {/* ClassSection.class_teacher is a StaffProfile ForeignKey -> requires valueKey="id" */}
+          <TeacherSelect
+            label="Section In-Charge"
+            value={formData.class_teacher}
+            onChange={(val: string) =>
+              setFormData((prev) => ({ ...prev, class_teacher: val === 'ALL' ? '' : val }))
+            }
+            teachers={teachers.length > 0 ? teachers : undefined}
+            valueKey="id"
+            onlyTeachers={true}
+            allowAll={true}
+            allValue=""
+            allLabel="No In-Charge Teacher"
+            placeholder="Select Section In-Charge..."
+            searchable={true}
+          />
         </DrawerSection>
 
         {/* ─── 2. Group Divisions Configuration ─── */}
         <DrawerSection title="Group Divisions" icon={GroupIcon}>
-          <div className="pt-1">
+          <div className="p-4 rounded-2xl theme-bg-app border-0 shadow-2xs">
             <CustomCheckbox
               id="section_has_groups_toggle"
               checked={formData.has_groups}
               disabled={activeGroupCount > 0}
               onChange={handleGroupToggle}
               label={
-                <span className="flex items-center gap-2">
-                  <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">Enable Group Divisions</span>
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">
+                    Enable Group Divisions
+                  </span>
                   {activeGroupCount > 0 && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border-0 bg-[var(--accent-main)]/15 theme-accent">
                       {activeGroupCount} Group{activeGroupCount > 1 ? 's' : ''} Active
@@ -301,7 +266,6 @@ export default function SectionForm({
           </div>
         </DrawerSection>
 
-        {/* Action Buttons */}
         <DrawerFooter
           onCancel={onCancel}
           isSubmitting={submitting}
@@ -315,4 +279,3 @@ export default function SectionForm({
     </DrawerContainer>
   );
 }
-

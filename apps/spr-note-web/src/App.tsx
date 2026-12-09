@@ -224,12 +224,12 @@ export default function App(): React.ReactElement {
 
                 {/* Attendance Settings Route */}
                 <Route path="/attendance/settings" element={<FeatureGuard sectionKey="attendance_policies_slots"><AttendanceSettingsView /></FeatureGuard>} />
-                <Route path="/student-management/departments" element={<FeatureGuard sectionKey="student_departments"><DepartmentManagementView /></FeatureGuard>} />
-                <Route path="/student-management/classes" element={<Navigate to="/academy/classes-groups?tab=classes" replace />} />
-                <Route path="/student-management/groups" element={<Navigate to="/academy/classes-groups?tab=groups" replace />} />
+                <Route path="/student-management/departments" element={<Navigate to="/academy/classes-sections?tab=departments" replace />} />
+                <Route path="/student-management/classes" element={<Navigate to="/academy/classes-sections?tab=classes" replace />} />
+                <Route path="/student-management/groups" element={<Navigate to="/academy/classes-sections?tab=groups" replace />} />
                 <Route path="/groups-students" element={<FeatureGuard sectionKey="student_roster"><StudentDirectoryView /></FeatureGuard>} />
                 <Route path="/student-roster" element={<FeatureGuard sectionKey="student_roster"><StudentDirectoryView viewMode="students" /></FeatureGuard>} />
-                <Route path="/group-roster" element={<Navigate to="/academy/classes-groups?tab=groups" replace />} />
+                <Route path="/group-roster" element={<Navigate to="/academy/classes-sections?tab=groups" replace />} />
                 <Route path="/short-admission" element={<Navigate to="/admission" replace />} />
                 <Route path="/admission/short" element={<Navigate to="/admission" replace />} />
                 <Route path="/admission" element={<FeatureGuard sectionKey={["student_admission", "student_quick_admission"]} matchMode="any"><StudentAdmissionView /></FeatureGuard>} />
@@ -249,13 +249,15 @@ export default function App(): React.ReactElement {
                 {/* Academy Multi-Branch, Section & Period Routes */}
                 <Route path="/academy/campus-profile" element={<CampusProfileHubView />} />
                 <Route path="/campus-profile" element={<CampusProfileHubView />} />
-                <Route path="/academy/classes-groups" element={<ClassesGroupsHubView />} />
-                <Route path="/classes-groups" element={<ClassesGroupsHubView />} />
                 <Route path="/academy/classes-sections" element={<ClassesGroupsHubView />} />
                 <Route path="/classes-sections" element={<ClassesGroupsHubView />} />
+                <Route path="/academy/classes-groups" element={<ClassesGroupsHubView />} />
+                <Route path="/classes-groups" element={<ClassesGroupsHubView />} />
+                <Route path="/academy/departments" element={<ClassesGroupsHubView />} />
                 <Route path="/academy/classes" element={<ClassesGroupsHubView />} />
                 <Route path="/classes" element={<ClassesGroupsHubView />} />
                 <Route path="/academy/sections" element={<ClassesGroupsHubView />} />
+                <Route path="/sections" element={<ClassesGroupsHubView />} />
                 <Route path="/academy/groups" element={<ClassesGroupsHubView />} />
                 <Route path="/academy/branches" element={<FeatureGuard sectionKey="academic_branches"><BranchManagementView /></FeatureGuard>} />
                 <Route path="/academy/periods" element={<FeatureGuard sectionKey="class_period_slots"><RoutineCurriculumHubView /></FeatureGuard>} />

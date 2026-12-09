@@ -13,7 +13,7 @@ import { academicSubjectsStore } from '../../utils/localStore';
 export default function SubjectSelect({
   value,
   onChange,
-  subjects: propSubjects,
+  subjects: propSubjects = undefined,
   label = 'Subject',
   placeholder = 'Select Subject...',
   allowAll = false,
@@ -23,9 +23,9 @@ export default function SubjectSelect({
   searchable = true,
   size = 'md',
   compactMode = false,
-  error,
+  error = null,
   icon = BookOpenIcon,
-  onSubjectsLoaded,
+  onSubjectsLoaded = undefined,
   ...rest
 }) {
   const { activeTenantId } = useTenant();

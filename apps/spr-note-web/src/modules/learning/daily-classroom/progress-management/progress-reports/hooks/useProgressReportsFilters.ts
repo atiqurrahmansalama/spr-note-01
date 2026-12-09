@@ -4,12 +4,32 @@ import { isReportUnsynced } from "@/utils/sync";
 import { calendarSettings } from "@/utils/localStore";
 import { getTodayInTimezone, getClassroomEffectiveTimezone } from "@/constants/calendarConstants";
 
+export function getDefaultLastMonthRange(): { startDate: string; endDate: string } {
+  const todayStr = getTodayInTimezone(getClassroomEffectiveTimezone());
+  const parts = todayStr.split("-").map((v) => parseInt(v, 10));
+  if (parts.length !== 3 || parts.some(isNaN)) {
+    return { startDate: todayStr, endDate: todayStr };
+  }
+  const [y, m, d] = parts;
+  const endObj = new Date(y, m - 1, d, 12, 0, 0);
+  const startObj = new Date(endObj);
+  startObj.setDate(startObj.getDate() - 29);
+  const yyyy = startObj.getFullYear();
+  const mm = String(startObj.getMonth() + 1).padStart(2, "0");
+  const dd = String(startObj.getDate()).padStart(2, "0");
+  return { startDate: `${yyyy}-${mm}-${dd}`, endDate: todayStr };
+}
+
 export interface UseProgressReportsFiltersOptions {
   reportsList: ReportItem[];
   filterProps?: any;
   academicData?: any;
   canViewAllTeachers?: boolean;
   currentUser?: any;
+  startDate?: string;
+  setStartDate?: (val: string) => void;
+  endDate?: string;
+  setEndDate?: (val: string) => void;
   showToast?: (msg: string, type?: "info" | "success" | "warning" | "error") => void;
 }
 
@@ -19,6 +39,10 @@ export function useProgressReportsFilters({
   academicData = {},
   canViewAllTeachers = true,
   currentUser = null,
+  startDate: controlledStartDate,
+  setStartDate: controlledSetStartDate,
+  endDate: controlledEndDate,
+  setEndDate: controlledSetEndDate,
   showToast,
 }: UseProgressReportsFiltersOptions) {
   // Local academic fallback state when filterProps is not supplied
@@ -84,9 +108,17 @@ export function useProgressReportsFilters({
     }
   }, [canViewAllTeachers, currentTeacherId, selectedTeacherFilter]);
 
-  // Date Range state
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  // Date Range state (defaults to Last 1 Month)
+  const [internalStartDate, setInternalStartDate] = useState(
+    () => getDefaultLastMonthRange().startDate
+  );
+  const [internalEndDate, setInternalEndDate] = useState(
+    () => getDefaultLastMonthRange().endDate
+  );
+  const startDate = controlledStartDate !== undefined ? controlledStartDate : internalStartDate;
+  const setStartDate = controlledSetStartDate || setInternalStartDate;
+  const endDate = controlledEndDate !== undefined ? controlledEndDate : internalEndDate;
+  const setEndDate = controlledSetEndDate || setInternalEndDate;
 
   // Selection state
   const [selectedIds, setSelectedIds] = useState<Set<number | string>>(new Set());
@@ -398,8 +430,9 @@ export function useProgressReportsFilters({
     setSelectedGroupFilter("ALL");
     setSelectedSessionFilter("ALL");
     setSelectedTeacherFilter(!canViewAllTeachers && currentTeacherId ? currentTeacherId : "ALL");
-    setStartDate("");
-    setEndDate("");
+    const defaultRange = getDefaultLastMonthRange();
+    setStartDate(defaultRange.startDate);
+    setEndDate(defaultRange.endDate);
     setInternalDeptId("");
     setInternalClassId("");
     setInternalSectionId("");

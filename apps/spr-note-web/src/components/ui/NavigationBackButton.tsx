@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useMemo, useRef, useState, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeftIcon,
@@ -6,8 +6,13 @@ import {
   DashboardIcon,
 } from './Icons';
 import IconButton, { IconButtonSize, IconButtonVariant } from './IconButton';
+import ActionMenu, { ActionMenuHeader, ActionMenuItem } from './ActionMenu';
 import { useRightSidebar } from '../../context/RightSidebarContext';
-import { getRouteHistoryStack, RouteHistoryItem } from '../../utils/navigationHistory';
+import {
+  getRouteHistoryStack,
+  getRouteHistoryScreenKey,
+} from '../../utils/navigationHistory';
+import { resolveRouteMeta } from '../layout/routeMeta';
 
 export interface NavigationHistoryCustomItem {
   title: string;
@@ -38,7 +43,7 @@ export interface NavigationBackButtonProps {
   parentTitle?: string;
 
   /**
-   * Optional custom history items (used by RightSidebarPanel or multi-step views).
+   * Optional custom history items (used by multi-step views).
    * If omitted or empty, automatically resolves recent history from the session stack.
    */
   customHistoryItems?: NavigationHistoryCustomItem[];
@@ -78,12 +83,12 @@ export interface NavigationBackButtonProps {
  * Enterprise Navigation Back Button with Long-Press History Mechanism
  * =====================================================================
  * Reusable across Main Page Views (SidebarScreenBlockView) and Right Sidebar Drawers (RightSidebarPanel).
- * 
+ *
  * Features:
  * - Single Short Click/Tap: Standard back navigation or custom onBack/onClose handler.
  * - Press & Hold (Long-press >= 380ms) or Right-Click (onContextMenu): Opens History Menu.
- * - Displays session route history stack or drawer context items.
- * - Borderless & Soft-Surface Visual Standard (Rule 14).
+ * - Reuses the project's ActionMenu portal with single-line items (zero sub-lines).
+ * - Deduplicates session history entries by canonical screen identity.
  * - Desktop Mouse & Mobile Touch compatible.
  */
 export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
@@ -104,7 +109,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const longPressTimerRef = useRef<any>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPressRef = useRef(false);
 
   // Start long-press timer
@@ -125,7 +130,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
   }, []);
 
   // Primary short click handler
-  const handleButtonClick = useCallback((e?: React.MouseEvent) => {
+  const handleButtonClick = useCallback(() => {
     if (isLongPressRef.current) {
       isLongPressRef.current = false;
       return;
@@ -150,39 +155,141 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
     setIsHistoryOpen(true);
   }, []);
 
-  // Close history menu on outside click or ESC key
-  useEffect(() => {
-    if (!isHistoryOpen) return;
-
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsHistoryOpen(false);
+  // Navigate to a historical route cleanly, dismissing any open right drawer without popstate race
+  const navigateToHistoryPath = useCallback(
+    (targetPath: string) => {
+      if (isRightSidebarOpen) {
+        closeRightSidebar(true);
+      } else if (onClose) {
+        onClose();
       }
-    };
-
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setIsHistoryOpen(false);
-      }
-    };
-
-    window.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      window.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [isHistoryOpen]);
-
-  // Resolve history items to render
-  const currentPathWithSearch = `${location.pathname}${location.search || ''}`;
-  const sessionHistoryStack = getRouteHistoryStack();
-
-  // Filter out the active page to show genuine past pages
-  const pastRoutes = sessionHistoryStack.filter(
-    (item) => item.path !== currentPathWithSearch && item.path !== location.pathname
+      navigate(targetPath);
+    },
+    [isRightSidebarOpen, closeRightSidebar, onClose, navigate]
   );
+
+  // Build single-line ActionMenu items shared across Main View and Right Drawer
+  const historyMenuItems = useMemo<ActionMenuItem[]>(() => {
+    if (!isHistoryOpen) return [];
+
+    // Mode A: Explicit custom history items (single-line only, no subtitle)
+    if (customHistoryItems && customHistoryItems.length > 0) {
+      const items: ActionMenuItem[] = [];
+      customHistoryItems.forEach((item, idx) => {
+        if (item.dividerAbove && items.length > 0) {
+          items.push({ key: `custom-div-${idx}`, divider: true });
+        }
+        items.push({
+          key: `custom-hist-${idx}`,
+          label: item.title,
+          icon: item.icon || ArrowLeftIcon,
+          active: Boolean(item.isAccent),
+          onClick: item.onClick,
+        });
+      });
+      return items;
+    }
+
+    const currentPathWithSearch = `${location.pathname}${location.search || ''}`;
+    const currentMeta = resolveRouteMeta(location.pathname, location.search || '');
+    const currentScreenKey = getRouteHistoryScreenKey({
+      path: currentPathWithSearch,
+      title: currentMeta.title,
+      category: currentMeta.category,
+      subCategory: currentMeta.subCategory,
+    });
+
+    // Exclude the active screen (by path or canonical identity) so no active/duplicate entries show
+    const pastRoutes = getRouteHistoryStack().filter(
+      (item) =>
+        item.path !== currentPathWithSearch &&
+        item.path !== location.pathname &&
+        getRouteHistoryScreenKey(item) !== currentScreenKey
+    );
+
+    const items: ActionMenuItem[] = [];
+
+    // Drawer context items when used inside RightSidebarPanel
+    if (parentTitle) {
+      if (onBack) {
+        items.push({
+          key: 'drawer-prev-step',
+          label: 'Previous Step',
+          icon: HistoryIcon,
+          onClick: () => onBack(),
+        });
+      }
+
+      items.push({
+        key: 'drawer-parent-view',
+        label: parentTitle,
+        icon: ArrowLeftIcon,
+        active: true,
+        onClick: () => {
+          if (onClose) onClose();
+          else if (onBack) onBack();
+          else if (isRightSidebarOpen) closeRightSidebar();
+        },
+      });
+    }
+
+    // Session visited routes (unique, deduplicated, single-line)
+    if (pastRoutes.length > 0) {
+      pastRoutes.slice(0, 6).forEach((item, idx) => {
+        items.push({
+          key: `hist-route-${idx}-${item.path}`,
+          label: item.title,
+          icon: ArrowLeftIcon,
+          onClick: () => navigateToHistoryPath(item.path),
+        });
+      });
+    } else if (!parentTitle) {
+      items.push({
+        key: 'hist-prev-fallback',
+        label: 'Previous Page',
+        icon: ArrowLeftIcon,
+        onClick: () => {
+          if (typeof window !== 'undefined' && window.history.length > 1) {
+            navigate(-1);
+          } else {
+            navigate('/dashboard');
+          }
+        },
+      });
+    }
+
+    // Dashboard quick access (omit divider if list empty; skip if parent is already Dashboard)
+    const isCurrentDashboard =
+      currentMeta.isDashboard ||
+      location.pathname === '/' ||
+      location.pathname.startsWith('/dashboard');
+
+    if (!isCurrentDashboard) {
+      if (items.length > 0) {
+        items.push({ key: 'hist-divider-dashboard', divider: true });
+      }
+      items.push({
+        key: 'hist-dashboard',
+        label: 'Dashboard',
+        icon: DashboardIcon,
+        onClick: () => navigateToHistoryPath('/dashboard'),
+      });
+    }
+
+    return items;
+  }, [
+    isHistoryOpen,
+    customHistoryItems,
+    location.pathname,
+    location.search,
+    parentTitle,
+    onBack,
+    onClose,
+    isRightSidebarOpen,
+    closeRightSidebar,
+    navigate,
+    navigateToHistoryPath,
+  ]);
 
   return (
     <div ref={containerRef} className={`relative shrink-0 select-none ${className}`}>
@@ -196,10 +303,11 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
         onMouseUp={cancelPressTimer}
         onMouseLeave={cancelPressTimer}
         onTouchStart={startPressTimer}
-        onTouchEnd={() => {
+        onTouchEnd={(e: React.TouchEvent) => {
           cancelPressTimer();
-          if (!isLongPressRef.current) {
-            handleButtonClick();
+          if (isLongPressRef.current) {
+            e.preventDefault();
+            isLongPressRef.current = false;
           }
         }}
         onContextMenu={handleContextMenu}
@@ -207,212 +315,24 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
         ariaLabel={ariaLabel}
       />
 
-      {/* Floating Navigation History Menu (Rule 14: Borderless & Soft-Surface) */}
-      {isHistoryOpen && (
-        <div
-          className={`absolute ${
-            menuPlacement === 'bottom-right' ? 'right-0' : 'left-0'
-          } top-full mt-1.5 z-50 min-w-[240px] max-w-[320px] rounded-2xl theme-bg-surface shadow-2xl p-1.5 animate-fade-in border-0`}
-          role="menu"
-          aria-label="Navigation History"
-        >
-          {/* Header */}
-          <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider theme-text-secondary flex items-center justify-between border-0">
-            <span>Navigation History</span>
-            <HistoryIcon className="w-3.5 h-3.5 opacity-60" />
-          </div>
-
-          <div className="py-1 space-y-1">
-            {/* Mode A: Custom History Items (e.g. from Right Sidebar or Multi-step drawer) */}
-            {customHistoryItems && customHistoryItems.length > 0 ? (
-              customHistoryItems.map((item, idx) => {
-                const ItemIcon = item.icon || ArrowLeftIcon;
-                return (
-                  <button
-                    key={`custom-hist-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      setIsHistoryOpen(false);
-                      item.onClick();
-                    }}
-                    className={`w-full px-2.5 py-2 text-left rounded-xl transition flex items-center gap-2.5 cursor-pointer group border-0 ${
-                      item.isAccent
-                        ? 'theme-bg-accent-soft theme-accent hover:brightness-105'
-                        : 'theme-bg-app hover:theme-bg-elevated/40'
-                    } ${item.dividerAbove ? 'mt-1' : ''}`}
-                  >
-                    <div className="w-6 h-6 rounded-lg theme-bg-surface flex items-center justify-center shrink-0 shadow-2xs">
-                      <ItemIcon className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-bold theme-text-primary truncate group-hover:theme-accent transition-colors">
-                        {item.title}
-                      </span>
-                      {item.subtitle && (
-                        <span className="block text-[10px] theme-text-secondary truncate">
-                          {item.subtitle}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })
-            ) : parentTitle ? (
-              /* Mode B: Right Sidebar Drawer Standard Stack */
-              <>
-                {/* 1. Return to Parent View */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsHistoryOpen(false);
-                    if (onClose) onClose();
-                    else if (onBack) onBack();
-                    else if (isRightSidebarOpen) closeRightSidebar();
-                  }}
-                  className="w-full px-2.5 py-2 text-left rounded-xl theme-bg-app hover:theme-bg-elevated/40 transition flex items-center gap-2.5 cursor-pointer group border-0"
-                >
-                  <div className="w-6 h-6 rounded-lg theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0 shadow-2xs">
-                    <ArrowLeftIcon className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold theme-text-primary truncate group-hover:theme-accent transition-colors">
-                      {parentTitle}
-                    </span>
-                    <span className="block text-[10px] theme-text-secondary truncate">
-                      Return to parent view
-                    </span>
-                  </div>
-                </button>
-
-                {/* 2. Optional Sub-step Back */}
-                {onBack && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsHistoryOpen(false);
-                      onBack();
-                    }}
-                    className="w-full px-2.5 py-2 text-left rounded-xl theme-bg-app hover:theme-bg-elevated/40 transition flex items-center gap-2.5 cursor-pointer group border-0"
-                  >
-                    <div className="w-6 h-6 rounded-lg theme-bg-surface flex items-center justify-center shrink-0 shadow-2xs">
-                      <HistoryIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-bold theme-text-primary truncate">
-                        Previous Step
-                      </span>
-                      <span className="block text-[10px] theme-text-secondary truncate">
-                        Back one step
-                      </span>
-                    </div>
-                  </button>
-                )}
-
-                {/* 3. System Dashboard */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsHistoryOpen(false);
-                    if (onClose) onClose();
-                    else if (isRightSidebarOpen) closeRightSidebar();
-                    navigate('/dashboard');
-                  }}
-                  className="w-full px-2.5 py-2 text-left rounded-xl theme-bg-app hover:theme-bg-elevated/40 transition flex items-center gap-2.5 cursor-pointer group border-0"
-                >
-                  <div className="w-6 h-6 rounded-lg theme-bg-surface flex items-center justify-center shrink-0 shadow-2xs">
-                    <DashboardIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold theme-text-primary truncate">
-                      Dashboard
-                    </span>
-                    <span className="block text-[10px] theme-text-secondary truncate">
-                      Main system overview
-                    </span>
-                  </div>
-                </button>
-              </>
-            ) : (
-              /* Mode C: Main Screen Route History Stack */
-              <>
-                {pastRoutes.length > 0 ? (
-                  pastRoutes.slice(0, 6).map((item, idx) => (
-                    <button
-                      key={`hist-route-${idx}`}
-                      type="button"
-                      onClick={() => {
-                        setIsHistoryOpen(false);
-                        navigate(item.path);
-                      }}
-                      className="w-full px-2.5 py-2 text-left rounded-xl theme-bg-app hover:theme-bg-elevated/40 transition flex items-center gap-2.5 cursor-pointer group border-0"
-                    >
-                      <div className="w-6 h-6 rounded-lg theme-bg-surface flex items-center justify-center shrink-0 shadow-2xs">
-                        <ArrowLeftIcon className="w-3.5 h-3.5 theme-text-secondary group-hover:theme-accent transition-colors" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <span className="block text-xs font-bold theme-text-primary truncate group-hover:theme-accent transition-colors">
-                          {item.title}
-                        </span>
-                        <span className="block text-[10px] theme-text-secondary truncate">
-                          {item.category}{item.subCategory ? ` / ${item.subCategory}` : ''}
-                        </span>
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  /* Fallback if no history recorded yet */
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsHistoryOpen(false);
-                      if (typeof window !== 'undefined' && window.history.length > 1) {
-                        navigate(-1);
-                      } else {
-                        navigate('/dashboard');
-                      }
-                    }}
-                    className="w-full px-2.5 py-2 text-left rounded-xl theme-bg-app hover:theme-bg-elevated/40 transition flex items-center gap-2.5 cursor-pointer group border-0"
-                  >
-                    <div className="w-6 h-6 rounded-lg theme-bg-surface flex items-center justify-center shrink-0 shadow-2xs">
-                      <ArrowLeftIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-bold theme-text-primary truncate">
-                        Previous Page
-                      </span>
-                      <span className="block text-[10px] theme-text-secondary truncate">
-                        Navigate back one step
-                      </span>
-                    </div>
-                  </button>
-                )}
-
-                {/* Dashboard Quick Access */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsHistoryOpen(false);
-                    navigate('/dashboard');
-                  }}
-                  className="w-full px-2.5 py-2 text-left rounded-xl theme-bg-app hover:theme-bg-elevated/40 transition flex items-center gap-2.5 cursor-pointer group border-0 mt-1"
-                >
-                  <div className="w-6 h-6 rounded-lg theme-bg-surface flex items-center justify-center shrink-0 shadow-2xs">
-                    <DashboardIcon className="w-3.5 h-3.5 theme-text-secondary group-hover:theme-accent transition-colors" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold theme-text-primary truncate group-hover:theme-accent transition-colors">
-                      Dashboard
-                    </span>
-                    <span className="block text-[10px] theme-text-secondary truncate">
-                      Main system overview
-                    </span>
-                  </div>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Project ActionMenu Portal Reused for Both Main View & Right Drawer */}
+      <ActionMenu
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        anchorRef={containerRef}
+        headless
+        borderless
+        align={menuPlacement === 'bottom-right' ? 'right' : 'left'}
+        menuClassName="min-w-[230px] max-w-[310px]"
+        ariaLabel="Navigation History"
+        header={
+          <ActionMenuHeader
+            title="Navigation History"
+            icon={HistoryIcon}
+          />
+        }
+        items={historyMenuItems}
+      />
     </div>
   );
 };

@@ -136,13 +136,21 @@ class ClassSectionViewSet(viewsets.ModelViewSet):
         return qs.select_related('student_class', 'branch', 'class_teacher__user').order_by('student_class__order_rank', 'section_name')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         student_class = serializer.validated_data.get('student_class')
         branch = serializer.validated_data.get('branch')
+        scoped_tid = get_scoped_tenant_id(self.request)
+        if not is_super and scoped_tid:
+            if student_class and str(getattr(student_class, 'institution_id', '')) != str(scoped_tid):
+                raise serializers.ValidationError({"student_class": "Selected class does not belong to your institution."})
+            if branch and str(getattr(branch, 'institution_id', '')) != str(scoped_tid):
+                raise serializers.ValidationError({"branch": "Selected branch does not belong to your institution."})
         tenant_id = (
             getattr(student_class, 'institution_id', None)
             or getattr(branch, 'institution_id', None)
-            or get_scoped_tenant_id(self.request)
-            or getattr(self.request.user, 'institution_id', None)
+            or (scoped_tid if scoped_tid and str(scoped_tid).upper() != 'ALL' else None)
+            or getattr(user, 'institution_id', None)
         )
         target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first() if tenant_id else None
         if target_inst:
@@ -155,17 +163,21 @@ class ClassSectionViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='metrics')
     def metrics(self, request):
-        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
-        filter_kwargs = {'is_deleted': False}
-        if tenant_id:
-            filter_kwargs['student_class__institution_id'] = tenant_id
-        elif not (request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'):
-            filter_kwargs['student_class__institution_id'] = None
+        is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
+        tenant_id = get_scoped_tenant_id(request)
+        if not tenant_id and not is_super:
+            tenant_id = getattr(request.user, 'institution_id', None)
 
-        total_sections = ClassSection.objects.filter(**filter_kwargs).count()
+        sec_qs = ClassSection.objects.filter(is_deleted=False)
+        if tenant_id and str(tenant_id).upper() != 'ALL':
+            sec_qs = sec_qs.filter(Q(student_class__institution_id=tenant_id) | Q(branch__institution_id=tenant_id))
+        elif not is_super:
+            sec_qs = sec_qs.none()
+
+        total_sections = sec_qs.count()
         from django.db.models import Sum
-        total_capacity = ClassSection.objects.filter(**filter_kwargs).aggregate(total=Sum('max_capacity'))['total'] or 0
-        total_enrolled = Student.objects.filter(section__in=ClassSection.objects.filter(**filter_kwargs), is_deleted=False).count()
+        total_capacity = sec_qs.aggregate(total=Sum('max_capacity'))['total'] or 0
+        total_enrolled = Student.objects.filter(section__in=sec_qs, is_deleted=False).count()
         occupancy_rate = round((total_enrolled / total_capacity * 100), 1) if total_capacity > 0 else 0.0
 
         return Response({
@@ -214,7 +226,7 @@ class ClassPeriodSlotViewSet(viewsets.ModelViewSet):
         qs = ClassPeriodSlot.objects.filter(is_deleted=True) if show_trash else ClassPeriodSlot.objects.filter(is_deleted=False)
 
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(institution_id=tenant_id)
         elif not (user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'):
             qs = qs.none()
@@ -259,31 +271,46 @@ class ClassPeriodSlotViewSet(viewsets.ModelViewSet):
         return qs.select_related('institution', 'branch', 'department', 'student_class', 'section', 'teacher', 'teacher__user').order_by('period_order', 'start_time')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         tenant_id = get_scoped_tenant_id(self.request)
+        if tenant_id and str(tenant_id).upper() == 'ALL':
+            tenant_id = None
+        if not tenant_id:
+            tenant_id = getattr(user, 'institution_id', None)
+        if not is_super and tenant_id:
+            for fk_field in ('student_class', 'section', 'department', 'branch'):
+                fk_obj = serializer.validated_data.get(fk_field)
+                fk_inst = getattr(fk_obj, 'institution_id', None) if fk_obj else None
+                if fk_inst and str(fk_inst) != str(tenant_id):
+                    raise serializers.ValidationError({fk_field: f"Selected {fk_field} does not belong to your institution."})
         if tenant_id:
             serializer.save(institution_id=tenant_id)
-        elif self.request.user.institution_id:
-            serializer.save(institution_id=self.request.user.institution_id)
-        else:
+        elif is_super:
             first_inst = AcademicInstitution.objects.filter(is_deleted=False).first()
+            if not first_inst:
+                raise serializers.ValidationError({"institution": "Active institution scope is required."})
             serializer.save(institution=first_inst)
+        else:
+            raise serializers.ValidationError({"institution": "Active institution scope is required."})
 
     @action(detail=False, methods=['post'], url_path='reorder')
     def reorder(self, request):
         """
-        Bulk update period slot ordering.
+        Bulk update period slot ordering (strictly scoped to active tenant queryset).
         Payload: [{'id': uuid, 'period_order': int}, ...] or {'slots': [...]}
         """
         slots_data = request.data.get('slots', request.data) if isinstance(request.data, dict) else request.data
         if not isinstance(slots_data, list):
             return Response({"error": "Expected a list of slots with id and period_order"}, status=status.HTTP_400_BAD_REQUEST)
 
+        scoped_qs = self.get_queryset()
         with transaction.atomic():
             for item in slots_data:
                 slot_id = item.get('id')
                 order = item.get('period_order')
                 if slot_id and order is not None:
-                    ClassPeriodSlot.objects.filter(id=slot_id).update(period_order=order, updated_at=timezone.now())
+                    scoped_qs.filter(id=slot_id).update(period_order=order, updated_at=timezone.now())
 
         return Response({"status": "success", "message": "Period slots re-ordered successfully."}, status=status.HTTP_200_OK)
 
@@ -333,14 +360,20 @@ class StudentClassViewSet(viewsets.ModelViewSet):
         return qs.select_related('department', 'class_teacher', 'institution').order_by('order_rank', 'name')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         tenant_id = get_scoped_tenant_id(self.request)
+        if tenant_id and str(tenant_id).upper() == 'ALL':
+            tenant_id = None
         department = serializer.validated_data.get('department')
+        if not is_super and tenant_id and department and str(getattr(department, 'institution_id', '')) != str(tenant_id):
+            raise serializers.ValidationError({"department": "Selected department does not belong to your institution."})
         explicit_inst = serializer.validated_data.get('institution')
-        target_inst = explicit_inst or (getattr(department, 'institution', None) if department else None)
+        target_inst = (explicit_inst if is_super else None) or (getattr(department, 'institution', None) if department else None)
         if not target_inst and tenant_id:
             target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first()
-        if not target_inst and getattr(self.request.user, 'institution_id', None):
-            target_inst = AcademicInstitution.objects.filter(id=self.request.user.institution_id, is_deleted=False).first()
+        if not target_inst and getattr(user, 'institution_id', None):
+            target_inst = AcademicInstitution.objects.filter(id=user.institution_id, is_deleted=False).first()
 
         if target_inst:
             current_count = StudentClass.objects.filter(institution=target_inst, is_deleted=False).count()
@@ -353,11 +386,15 @@ class StudentClassViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='metrics')
     def metrics(self, request):
-        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
+        tenant_id = get_scoped_tenant_id(request)
+        if not tenant_id and not is_super:
+            tenant_id = getattr(request.user, 'institution_id', None)
+
         filter_kwargs = {'is_deleted': False}
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             filter_kwargs['institution_id'] = tenant_id
-        elif not (request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'):
+        elif not is_super:
             filter_kwargs['institution_id'] = None
 
         active_classes = StudentClass.objects.filter(**filter_kwargs)
@@ -365,13 +402,8 @@ class StudentClassViewSet(viewsets.ModelViewSet):
         total_enrolled = Student.objects.filter(student_class__in=active_classes, is_deleted=False).count()
         avg_students = round(total_enrolled / total_classes, 1) if total_classes > 0 else 0.0
 
-        dept_kwargs = {'is_deleted': False}
-        if tenant_id:
-            dept_kwargs['institution_id'] = tenant_id
-        elif not (request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'):
-            dept_kwargs['institution_id'] = None
         from core.models.academy import AcademicDepartment
-        total_departments = AcademicDepartment.objects.filter(**dept_kwargs).count()
+        total_departments = AcademicDepartment.objects.filter(**filter_kwargs).count()
 
         return Response({
             "total_classes": total_classes,
@@ -421,7 +453,7 @@ class StudentGroupViewSet(viewsets.ModelViewSet):
         qs = StudentGroup.objects.filter(is_deleted=True) if show_trash else StudentGroup.objects.filter(is_deleted=False)
 
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(institution_id=tenant_id)
         elif not (getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN' or user.is_superuser):
             qs = qs.none()
@@ -445,19 +477,28 @@ class StudentGroupViewSet(viewsets.ModelViewSet):
         return qs.select_related('student_class', 'section', 'mentor_teacher', 'institution').order_by('name')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         tenant_id = get_scoped_tenant_id(self.request)
+        if tenant_id and str(tenant_id).upper() == 'ALL':
+            tenant_id = None
         student_class = serializer.validated_data.get('student_class')
         section = serializer.validated_data.get('section')
+        if not is_super and tenant_id:
+            if student_class and str(getattr(student_class, 'institution_id', '')) != str(tenant_id):
+                raise serializers.ValidationError({"student_class": "Selected class does not belong to your institution."})
+            if section and getattr(section, 'student_class', None) and str(getattr(section.student_class, 'institution_id', '')) != str(tenant_id):
+                raise serializers.ValidationError({"section": "Selected section does not belong to your institution."})
         explicit_inst = serializer.validated_data.get('institution')
         target_inst = (
-            explicit_inst
+            (explicit_inst if is_super else None)
             or (getattr(student_class, 'institution', None) if student_class else None)
             or (getattr(section.student_class, 'institution', None) if section and section.student_class else None)
         )
         if not target_inst and tenant_id:
             target_inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first()
-        if not target_inst and getattr(self.request.user, 'institution_id', None):
-            target_inst = AcademicInstitution.objects.filter(id=self.request.user.institution_id, is_deleted=False).first()
+        if not target_inst and getattr(user, 'institution_id', None):
+            target_inst = AcademicInstitution.objects.filter(id=user.institution_id, is_deleted=False).first()
 
         if target_inst:
             current_count = StudentGroup.objects.filter(institution=target_inst, is_deleted=False).count()
@@ -470,11 +511,15 @@ class StudentGroupViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='metrics')
     def metrics(self, request):
-        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        is_super = request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'
+        tenant_id = get_scoped_tenant_id(request)
+        if not tenant_id and not is_super:
+            tenant_id = getattr(request.user, 'institution_id', None)
+
         filter_kwargs = {'is_deleted': False}
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             filter_kwargs['institution_id'] = tenant_id
-        elif not (request.user.is_superuser or getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN'):
+        elif not is_super:
             filter_kwargs['institution_id'] = None
 
         active_groups = StudentGroup.objects.filter(**filter_kwargs)
@@ -811,7 +856,7 @@ class InstitutionalTaskViewSet(viewsets.ModelViewSet):
 
 
 class DynamicPeriodSlotViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsOwnerOrSuperAdmin]
     serializer_class = DynamicPeriodSlotSerializer
     queryset = DynamicPeriodSlot.objects.filter(is_deleted=False)
 
@@ -819,10 +864,13 @@ class DynamicPeriodSlotViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user or not user.is_authenticated:
             return self.queryset.none()
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         qs = DynamicPeriodSlot.objects.filter(is_deleted=False).select_related('institution', 'department', 'student_class', 'section')
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(institution_id=tenant_id)
+        elif not is_super:
+            return self.queryset.none()
         class_id = self.request.query_params.get('class_id')
         if class_id and class_id != 'ALL':
             qs = qs.filter(student_class_id=class_id)
@@ -832,7 +880,12 @@ class DynamicPeriodSlotViewSet(viewsets.ModelViewSet):
         return qs.order_by('period_order', 'start_time')
 
     def perform_create(self, serializer):
-        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        tenant_id = get_scoped_tenant_id(self.request)
+        if tenant_id and str(tenant_id).upper() == 'ALL':
+            tenant_id = None
+        tenant_id = tenant_id or getattr(self.request.user, 'institution_id', None)
+        if not tenant_id:
+            raise serializers.ValidationError({"institution": "Active institution scope is required."})
         serializer.save(institution_id=tenant_id)
 
     def perform_destroy(self, instance):
@@ -841,7 +894,7 @@ class DynamicPeriodSlotViewSet(viewsets.ModelViewSet):
 
 
 class TeacherRoutineScheduleViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsOwnerOrSuperAdmin]
     serializer_class = TeacherRoutineScheduleSerializer
     queryset = TeacherRoutineSchedule.objects.all()
 
@@ -849,12 +902,15 @@ class TeacherRoutineScheduleViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user or not user.is_authenticated:
             return self.queryset.none()
+        is_super = user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'
         qs = TeacherRoutineSchedule.objects.select_related(
             'institution', 'teacher', 'period_slot', 'student_class', 'student_group'
         )
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(institution_id=tenant_id)
+        elif not is_super:
+            return self.queryset.none()
         teacher_id = self.request.query_params.get('teacher_id')
         if teacher_id and teacher_id != 'ALL':
             qs = qs.filter(teacher_id=teacher_id)
@@ -864,7 +920,12 @@ class TeacherRoutineScheduleViewSet(viewsets.ModelViewSet):
         return qs.order_by('teacher__name_en', 'period_slot__period_order', 'student_class__name')
 
     def perform_create(self, serializer):
-        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        tenant_id = get_scoped_tenant_id(self.request)
+        if tenant_id and str(tenant_id).upper() == 'ALL':
+            tenant_id = None
+        tenant_id = tenant_id or getattr(self.request.user, 'institution_id', None)
+        if not tenant_id:
+            raise serializers.ValidationError({"institution": "Active institution scope is required."})
         serializer.save(institution_id=tenant_id)
 
 

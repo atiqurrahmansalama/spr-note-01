@@ -115,7 +115,7 @@ export function DrawerContainer({
 
       {/* Optional Bottom Action Footer Slot */}
       {footer && (
-        <div className="w-full shrink-0 pt-2 pb-6 sm:pb-8">
+        <div className="w-full shrink-0 pt-3 pb-4">
           {footer}
         </div>
       )}

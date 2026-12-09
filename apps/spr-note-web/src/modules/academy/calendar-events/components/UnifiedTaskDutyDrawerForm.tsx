@@ -748,7 +748,7 @@ export function UnifiedTaskDutyDrawerForm({
   // RENDER: Edit / Create Form View
   // ─────────────────────────────────────────────────────────────
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col h-full">
+    <form onSubmit={handleSubmit} className="flex flex-col min-h-full">
       <DrawerContainer padding="none">
         <div className="space-y-6 pt-2 pb-6 px-1 @container">
           {/* Domain Selector (Shown when creating a new record) */}

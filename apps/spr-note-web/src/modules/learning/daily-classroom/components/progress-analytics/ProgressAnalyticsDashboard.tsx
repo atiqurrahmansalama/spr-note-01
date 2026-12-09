@@ -8,6 +8,7 @@ import ProgressSparklineKPIs from "./ProgressSparklineKPIs";
 import { ProgressTrendsChart } from "./ProgressTrendsChart";
 import { ProgressSessionBreakdown } from "./ProgressSessionBreakdown";
 import { TrendingUpIcon, ChevronIcon } from "@/components/ui/Icons";
+import { formatCompactCount } from "@/components/analytics";
 
 export const ProgressAnalyticsDashboard: React.FC<ProgressAnalyticsDashboardProps> = ({
   reports = [],
@@ -81,7 +82,7 @@ export const ProgressAnalyticsDashboard: React.FC<ProgressAnalyticsDashboardProp
 
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono font-bold theme-accent">
-              {analytics.totalPages} Pages · {analytics.totalReports} Sessions
+              {formatCompactCount(analytics.totalPages)} Pages · {formatCompactCount(analytics.totalReports)} Sessions
             </span>
             <ChevronIcon isOpen={isExpanded} className="w-4 h-4 theme-text-secondary shrink-0" />
           </div>

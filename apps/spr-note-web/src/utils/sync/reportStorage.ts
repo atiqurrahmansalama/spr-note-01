@@ -163,17 +163,16 @@ export const persistUnsyncedLocalReports = (
   }
 };
 
-export const mirrorReportsToIndexedDB = (
+export const mirrorReportsToIndexedDB = async (
   items: SyncReportRecord[],
   explicitTenantId?: string | null
-): void => {
+): Promise<void> => {
   if (!Array.isArray(items) || items.length === 0) return;
   const tenantId = resolveSyncTenantId(explicitTenantId);
-  import("../../offline")
-    .then(({ dailyProgressRepository }) => {
-      dailyProgressRepository.bulkHydrate(items as any[], { tenantId }).catch(() => {});
-    })
-    .catch(() => {});
+  try {
+    const { dailyProgressRepository } = await import("../../offline");
+    await dailyProgressRepository.bulkHydrate(items as any[], { tenantId });
+  } catch {}
 };
 
 /**

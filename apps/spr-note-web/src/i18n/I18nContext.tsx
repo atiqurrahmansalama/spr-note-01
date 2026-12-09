@@ -17,6 +17,7 @@ import {
 import { LOCALES } from './locales';
 import { formatLocalizedNumber, formatLocalizedDate } from './formatters';
 import { getLanguageFromPath, buildLocalizedPath, stripLanguagePrefix } from './routing';
+import { resolveEntityText } from './localizedEntity';
 
 // Module-level dynamic translation registry for colocated module locales
 const MODULE_LOCALES: Record<string, Partial<Record<LanguageCode, any>>> = {};
@@ -125,6 +126,8 @@ export function createDefaultI18nContext(): I18nContextType {
     setNumeralSystem: () => {},
     t: (key: string, defaultTextOrParams?: string | TranslationParams, params?: TranslationParams) =>
       resolveTranslation(language, key, defaultTextOrParams, params),
+    localizeEntity: (source: any, fields?: string | string[], fallbackText?: string) =>
+      resolveEntityText(source, fields, language, fallbackText),
     formatNumber: (num: number | string, options?: Intl.NumberFormatOptions) =>
       formatLocalizedNumber(num, language, options, 'LATIN'),
     formatDate: (date: Date | string | number, options?: Intl.DateTimeFormatOptions) =>
@@ -442,6 +445,13 @@ export function I18nProvider({ children }: I18nProviderProps) {
     [language]
   );
 
+  const localizeEntity = useCallback(
+    (source: any, fields?: string | string[], fallbackText = '') => {
+      return resolveEntityText(source, fields, language, fallbackText);
+    },
+    [language]
+  );
+
   const formatNumber = useCallback(
     (num: number | string, options?: Intl.NumberFormatOptions) => {
       return formatLocalizedNumber(num, language, options, numeralSystem);
@@ -474,6 +484,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
       numeralSystem,
       setNumeralSystem,
       t,
+      localizeEntity,
       formatNumber,
       formatDate,
       getLocalizedPath,
@@ -488,6 +499,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
       numeralSystem,
       setNumeralSystem,
       t,
+      localizeEntity,
       formatNumber,
       formatDate,
       getLocalizedPath,

@@ -125,7 +125,7 @@ export default function QuickAdmissionForm(props: QuickAdmissionFormProps) {
             onChange={(val: any) => handleFieldChange('student_section', val)}
             actionLabel={t('quick.addSection', '+ Add Section')}
             onActionClick={() =>
-              navigate('/academy/classes-groups?tab=sections&drawer=section&mode=add')
+              navigate('/academy/classes-sections?tab=sections&drawer=section&mode=add')
             }
           />
         </div>

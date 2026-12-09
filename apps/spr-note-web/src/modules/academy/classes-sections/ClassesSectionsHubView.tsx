@@ -1,15 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   ClassIcon,
-  DashboardIcon,
   DepartmentIcon,
   GroupIcon,
   PlusIcon,
   SectionIcon,
-  SparklesIcon,
-  StudentIcon,
-  TeacherIcon,
 } from '@/components/ui/Icons';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import MetricsGrid from '@/components/ui/MetricsGrid';
@@ -25,7 +21,11 @@ import { ClassManagementView } from './classes';
 import { DepartmentManagementView } from './departments';
 import { GroupManagementView } from './groups';
 import { SectionManagementView } from './sections';
-import { useClassesHubMetrics } from './hooks';
+import {
+  buildClassesHubKpiCards,
+  useClassesHubMetrics,
+  type ClassesHubTabKey,
+} from './hooks';
 import { useClassesSectionsTranslation } from './locales';
 
 export default function ClassesSectionsHubView() {
@@ -47,49 +47,54 @@ export default function ClassesSectionsHubView() {
     location.pathname === '/academy/departments' ||
     location.pathname === '/student-management/departments'
       ? 'departments'
-      : location.pathname === '/academy/sections' || location.pathname === '/sections'
-        ? 'sections'
-        : location.pathname === '/academy/groups' || location.pathname === '/groups'
-          ? 'groups'
-          : null;
+      : location.pathname === '/academy/classes' || location.pathname === '/classes'
+        ? 'classes'
+        : location.pathname === '/academy/sections' || location.pathname === '/sections'
+          ? 'sections'
+          : location.pathname === '/academy/groups' || location.pathname === '/groups'
+            ? 'groups'
+            : null;
 
   const isDepartmentDrawer = searchParams.get('drawer') === 'department';
   const isSectionDrawer = searchParams.get('drawer') === 'section';
   const isGroupDrawer = searchParams.get('drawer') === 'group';
+  const isClassDrawer = searchParams.get('drawer') === 'class';
   const rawTab =
     urlTab ||
     pathTab ||
     (isDepartmentDrawer
       ? 'departments'
-      : isSectionDrawer
-        ? 'sections'
-        : isGroupDrawer
-          ? 'groups'
-          : 'departments');
+      : isClassDrawer
+        ? 'classes'
+        : isSectionDrawer
+          ? 'sections'
+          : isGroupDrawer
+            ? 'groups'
+            : 'departments');
 
   const candidateTabs = useMemo(
     () => [
       {
-        id: 'departments',
+        id: 'departments' as ClassesHubTabKey,
         label: t('departments', 'Departments'),
         icon: DepartmentIcon,
         featureKey: 'campus_tab_departments',
         groupKey: 'campus_group_departments',
       },
       {
-        id: 'classes',
+        id: 'classes' as ClassesHubTabKey,
         label: t('classes', 'Classes'),
         icon: ClassIcon,
         featureKey: 'classes_tab_classes',
       },
       {
-        id: 'sections',
+        id: 'sections' as ClassesHubTabKey,
         label: t('sections', 'Sections'),
         icon: SectionIcon,
         featureKey: 'classes_tab_sections',
       },
       {
-        id: 'groups',
+        id: 'groups' as ClassesHubTabKey,
         label: t('groups', 'Groups'),
         icon: GroupIcon,
         featureKey: 'classes_tab_groups',
@@ -107,18 +112,20 @@ export default function ClassesSectionsHubView() {
     return list.length > 0 ? list : candidateTabs;
   }, [candidateTabs, isSectionEnabled]);
 
-  const defaultTab = TABS[0]?.id || 'classes';
-  const activeTab = useMemo(() => {
-    if (rawTab && TABS.some((tab) => tab.id === rawTab)) return rawTab;
-    return defaultTab;
+  const defaultTab: ClassesHubTabKey = TABS[0]?.id || 'classes';
+  const activeTab: ClassesHubTabKey = useMemo(() => {
+    const matched = TABS.find((tab) => tab.id === rawTab);
+    return matched ? matched.id : defaultTab;
   }, [rawTab, TABS, defaultTab]);
 
-  const [visitedTabs] = useState<Record<string, boolean>>({
-    departments: true,
-    classes: true,
-    sections: true,
-    groups: true,
-  });
+  // Mount tabs lazily on first visit, then keep visited tabs mounted for instant switching
+  const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>(() => ({
+    [activeTab]: true,
+  }));
+
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
+  }, [activeTab]);
 
   const handleTabChange = (tabId: string) => {
     if (tabId === activeTab) return;
@@ -231,156 +238,19 @@ export default function ClassesSectionsHubView() {
     return t('addClass', 'Add Class');
   }, [activeTab, t]);
 
-  const dynamicCards = useMemo(() => {
-    if (activeTab === 'departments') {
-      return [
-        {
-          id: 'metric_0',
-          label: t('academicDepartments', 'Academic Departments'),
-          value: formatNumber(deptMetrics.total_departments ?? 0),
-          icon: DepartmentIcon,
-          color: 'accent',
-          subLabel: t('activeDivisions', 'Active divisions'),
-        },
-        {
-          id: 'metric_1',
-          label: t('quranTrackerDepts', 'Quran Tracker Depts'),
-          value: formatNumber(deptMetrics.quran_tracker_count ?? 0),
-          icon: SparklesIcon,
-          color: 'emerald',
-          subLabel: t('hifzEnabled', 'Hifz enabled'),
-        },
-        {
-          id: 'metric_2',
-          label: t('assignedClasses', 'Assigned Classes'),
-          value: formatNumber(deptMetrics.total_classes ?? 0),
-          icon: ClassIcon,
-          color: 'sky',
-          subLabel: t('acrossDepartments', 'Across departments'),
-        },
-        {
-          id: 'metric_3',
-          label: t('enrolledStudents', 'Enrolled Students'),
-          value: formatNumber(deptMetrics.total_enrolled_students ?? 0),
-          icon: StudentIcon,
-          color: 'amber',
-          subLabel: t('departmentRoll', 'Department roll'),
-        },
-      ];
-    }
-
-    if (activeTab === 'sections') {
-      return [
-        {
-          id: 'metric_0',
-          label: t('totalSections', 'Total Sections'),
-          value: formatNumber(sectionMetrics.total_sections ?? 0),
-          icon: SectionIcon,
-          color: 'accent',
-          subLabel: t('activeSections', 'Active sections'),
-        },
-        {
-          id: 'metric_1',
-          label: t('totalCapacity', 'Total Capacity'),
-          value: formatNumber(sectionMetrics.total_capacity ?? 0),
-          icon: StudentIcon,
-          color: 'sky',
-          subLabel: t('allocatedSeats', 'Allocated seats'),
-        },
-        {
-          id: 'metric_2',
-          label: t('enrolledStudents', 'Enrolled Students'),
-          value: formatNumber(sectionMetrics.total_enrolled ?? 0),
-          icon: StudentIcon,
-          color: 'emerald',
-          subLabel: t('activeEnrollment', 'Active enrollment'),
-        },
-        {
-          id: 'metric_3',
-          label: t('occupancyRate', 'Occupancy Rate'),
-          value: `${formatNumber(sectionMetrics.occupancy_rate ?? 0)}%`,
-          icon: SparklesIcon,
-          color: 'amber',
-          subLabel: t('seatUtilization', 'Seat utilization'),
-        },
-      ];
-    }
-
-    if (activeTab === 'groups') {
-      return [
-        {
-          id: 'metric_0',
-          label: t('totalGroups', 'Total Groups'),
-          value: formatNumber(groupMetrics.total_groups ?? 0),
-          icon: GroupIcon,
-          color: 'accent',
-          subLabel: t('activeBatches', 'Active batches'),
-        },
-        {
-          id: 'metric_1',
-          label: t('assignedStudents', 'Assigned Students'),
-          value: formatNumber(groupMetrics.total_assigned_students ?? 0),
-          icon: StudentIcon,
-          color: 'sky',
-          subLabel: t('groupEnrollment', 'Group enrollment'),
-        },
-        {
-          id: 'metric_2',
-          label: t('parentClasses', 'Parent Classes'),
-          value: formatNumber(groupMetrics.total_classes ?? 0),
-          icon: ClassIcon,
-          color: 'emerald',
-          subLabel: t('targetClasses', 'Target classes'),
-        },
-        {
-          id: 'metric_3',
-          label: t('activeMentors', 'Active Mentors'),
-          value: formatNumber(groupMetrics.active_mentors ?? 0),
-          icon: TeacherIcon,
-          color: 'amber',
-          subLabel: t('groupMentors', 'Group mentors'),
-        },
-      ];
-    }
-
-    return [
-      {
-        id: 'metric_0',
-        label: t('totalClasses', 'Total Classes'),
-        value: formatNumber(classMetrics.total_classes ?? 0),
-        icon: ClassIcon,
-        color: 'accent',
-        subLabel: t('academicGrades', 'Academic grades'),
-      },
-      {
-        id: 'metric_1',
-        label: t('enrolledStudents', 'Enrolled Students'),
-        value: formatNumber(classMetrics.total_enrolled_students ?? 0),
-        icon: StudentIcon,
-        color: 'sky',
-        subLabel: t('activeEnrollment', 'Active enrollment'),
-      },
-      {
-        id: 'metric_2',
-        label: t('avgStudentsPerClass', 'Avg Students / Class'),
-        value: formatNumber(classMetrics.avg_students_per_class ?? 0),
-        icon: DashboardIcon,
-        color: 'emerald',
-        subLabel: t('classDensity', 'Class density'),
-      },
-      {
-        id: 'metric_3',
-        label: t('academicDepartments', 'Academic Departments'),
-        value: formatNumber(classMetrics.total_departments ?? 0),
-        icon: DepartmentIcon,
-        color: 'amber',
-        subLabel: t('activeDivisions', 'Active divisions'),
-      },
-    ];
-  }, [activeTab, deptMetrics, sectionMetrics, groupMetrics, classMetrics, formatNumber, t]);
+  const dynamicCards = useMemo(
+    () =>
+      buildClassesHubKpiCards(
+        activeTab,
+        { deptMetrics, classMetrics, sectionMetrics, groupMetrics },
+        t,
+        formatNumber
+      ),
+    [activeTab, deptMetrics, classMetrics, sectionMetrics, groupMetrics, formatNumber, t]
+  );
 
   return (
-    <PageContainer className="space-y-5 animate-fade-in">
+    <PageContainer className="@container space-y-5 animate-fade-in">
       <TabSwitcher
         tabs={TABS}
         activeTab={activeTab}
@@ -414,8 +284,8 @@ export default function ClassesSectionsHubView() {
                 hideMetrics
                 isEmbedded
                 isSuperAdmin={isSuperAdmin}
-                showSectionsTab={true}
-                showGroupsTab={true}
+                showSectionsTab={TABS.some((tab) => tab.id === 'sections')}
+                showGroupsTab={TABS.some((tab) => tab.id === 'groups')}
               />
             </ErrorBoundary>
           </div>

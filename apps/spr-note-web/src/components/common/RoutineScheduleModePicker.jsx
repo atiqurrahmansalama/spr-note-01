@@ -10,12 +10,14 @@ import { useTenant } from '../../context/TenantContext';
  * Reusable enterprise component for configuring Routine Schedule Mode (Full Week vs Split Days).
  * Dynamically synchronized with the Institution Event Calendar and Weekly Holidays settings.
  *
- * @param {string} scheduleType - 'FULL_WEEK' | 'SPLIT_DAYS'
- * @param {Array<string>} scheduleDays - Array of day codes (e.g. ['SAT', 'SUN', 'MON'])
- * @param {Function} onChange - Callback returning ({ scheduleType, scheduleDays })
- * @param {string} tenantId - Active tenant ID (optional)
- * @param {boolean} disabled - Whether the control is disabled
- * @param {string} label - Custom header label
+ * @param {object} props
+ * @param {string} [props.scheduleType] - 'FULL_WEEK' | 'SPLIT_DAYS'
+ * @param {Array<string>} [props.scheduleDays] - Array of day codes (e.g. ['SAT', 'SUN', 'MON'])
+ * @param {Function} [props.onChange] - Callback returning ({ scheduleType, scheduleDays })
+ * @param {string} [props.tenantId] - Active tenant ID (optional)
+ * @param {boolean} [props.disabled] - Whether the control is disabled
+ * @param {string} [props.label] - Custom header label
+ * @param {Array<any>} [props.conflicts] - Detected conflict descriptors
  */
 export default function RoutineScheduleModePicker({
   scheduleType = 'FULL_WEEK',

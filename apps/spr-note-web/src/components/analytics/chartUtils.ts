@@ -16,10 +16,50 @@ export const computeNiceYAxis = (maxVal: number): { max: number; ticks: number[]
   return { max: niceMax, ticks };
 };
 
+export const formatCompactCount = (val: number, maxDecimals: number = 1): string => {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "0";
+  const abs = Math.abs(num);
+  const formatUnit = (divisor: number, suffix: string) => {
+    const scaled = Number((num / divisor).toFixed(maxDecimals));
+    return `${scaled}${suffix}`;
+  };
+  if (abs >= 1_000_000) return formatUnit(1_000_000, "m");
+  if (abs >= 1_000) return formatUnit(1_000, "k");
+  return Number.isInteger(num) ? String(num) : String(Number(num.toFixed(maxDecimals)));
+};
+
 export const formatTickValue = (val: number): string => {
-  if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
-  if (val >= 1000) return `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}K`;
-  return String(val);
+  return formatCompactCount(val, 1);
+};
+
+// Formats a YYYY-MM-DD date string into a readable date label and weekday name without duplicating dates
+export const getDateWeekdayParts = (
+  dateStr?: string,
+  fallbackLabel?: string
+): { dateLabel: string; weekdayLabel?: string } => {
+  if (dateStr) {
+    const parts = dateStr.split("-");
+    if (parts.length === 3) {
+      const y = Number(parts[0]);
+      const m = Number(parts[1]);
+      const d = Number(parts[2]);
+      if (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) {
+        const dt = new Date(y, m - 1, d);
+        if (!Number.isNaN(dt.getTime())) {
+          return {
+            dateLabel: dt.toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }),
+            weekdayLabel: dt.toLocaleDateString("en-US", { weekday: "long" }),
+          };
+        }
+      }
+    }
+  }
+  return { dateLabel: fallbackLabel || dateStr || "" };
 };
 
 // Splits dateStr into month (top) and day (bottom) for 2-line staggered rendering

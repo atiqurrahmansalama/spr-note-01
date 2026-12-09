@@ -14,9 +14,11 @@ import { LanguageSelector } from "../../i18n";
 import { NotificationBellDropdown } from "@/modules/notifications";
 import { useTheme } from "../../context/useTheme";
 import { useTenant } from "../../context/TenantContext";
+import { useAcademicSession } from "../../context/AcademicSessionContext";
 import { useToast } from "../../context/ToastContext";
 import { useFeatureControl } from "../../context/FeatureControlContext";
 import { getBranchDisplayName } from "../../utils/localStore";
+import { CheckIcon } from "../ui/Icons";
 import { UpdateBadge } from "../../modules/version-control/components/UpdateBadge";
 
 export interface AppHeaderProps {
@@ -59,6 +61,9 @@ export default function AppHeader({
   } = useTenant();
   const { showToast } = useToast();
   const { isFeatureEnabled } = useFeatureControl();
+  const sessionCtx = useAcademicSession() as any;
+  const availableBranches: any[] = Array.isArray(sessionCtx?.branches) ? sessionCtx.branches : [];
+  const setActiveBranch: ((branch: any) => void) | undefined = sessionCtx?.setActiveBranch;
 
   const handleSelectInstitution = (inst: any) => {
     const targetId = String(inst.id);
@@ -66,7 +71,17 @@ export default function AppHeader({
       return;
     }
     switchInstitution(targetId);
-    showToast(`Switched academic workspace to ${inst.name}`, "success");
+    showToast(`Switched academic workspace to ${inst.name_en || inst.name}`, "success");
+  };
+
+  const handleSelectBranch = (inst: any, branch: any) => {
+    const instId = inst?.id ? String(inst.id) : "";
+    if (instId && instId !== String(activeTenantId)) {
+      switchInstitution(instId);
+    }
+    setActiveBranch?.(branch);
+    const branchLabel = getBranchDisplayName(branch) || branch.branch_name || branch.name_en || branch.name || "Branch";
+    showToast(`Switched campus branch to ${branchLabel}`, "success");
   };
 
   const handleSelectGlobal = () => {
@@ -76,6 +91,8 @@ export default function AppHeader({
     switchInstitution("ALL");
     showToast("Switched to Global All-Institutions view", "success");
   };
+
+  const canSwitchHeaderContext = hasMultipleInstitutions || availableBranches.length > 0;
 
   const academyMenuItems = useMemo<ActionMenuItem[]>(() => {
     const items: ActionMenuItem[] = [];
@@ -94,13 +111,13 @@ export default function AppHeader({
 
     availableInstitutions.forEach((inst: any) => {
       const isActive = String(inst.id) === String(activeTenantId);
+      const englishName = inst.name_en || inst.name || "Academic Institution";
       const subParts: string[] = [];
-      if (inst.bangla_name) subParts.push(inst.bangla_name);
       if (inst.code) subParts.push(inst.code);
-      if (inst.district) subParts.push(inst.district);
+      if (inst.district || inst.city) subParts.push(inst.district || inst.city);
 
       items.push({
-        label: inst.name || "Academic Institution",
+        label: englishName,
         subtitle: subParts.join(" • "),
         active: isActive,
         icon: () => (
@@ -108,20 +125,72 @@ export default function AppHeader({
             {inst.logo_url ? (
               <img src={inst.logo_url} alt="" className="w-full h-full object-cover" />
             ) : (
-              (inst.name || "A").charAt(0).toUpperCase()
+              englishName.charAt(0).toUpperCase()
             )}
           </div>
         ),
         onClick: () => handleSelectInstitution(inst),
       });
+
+      // Render branch sub-items in English only under the academy
+      const instBranches: any[] =
+        Array.isArray(inst.branches) && inst.branches.length > 0
+          ? inst.branches.filter((b: any) => !b?.is_deleted)
+          : isActive
+            ? availableBranches
+            : [];
+
+      if (instBranches.length > 0) {
+        items.push({
+          key: `branches_${inst.id}`,
+          customContent: (
+            <div className="pl-5 pr-1 py-0.5 space-y-0.5">
+              {instBranches.map((branch: any) => {
+                const isBranchActive =
+                  isActive && activeBranch && String(activeBranch.id) === String(branch.id);
+                const branchEnglishName =
+                  getBranchDisplayName(branch) ||
+                  branch.branch_name ||
+                  branch.name_en ||
+                  branch.name ||
+                  "Branch";
+
+                return (
+                  <button
+                    key={branch.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectBranch(inst, branch);
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs transition-all cursor-pointer border-0 ${
+                      isBranchActive
+                        ? "bg-[var(--accent-main)]/15 theme-accent font-bold"
+                        : "theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/60"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0" />
+                      <span className="truncate">{branchEnglishName}</span>
+                    </span>
+                    {isBranchActive && <CheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          ),
+        });
+      }
     });
 
     return items;
-  }, [availableInstitutions, activeTenantId, isMultiTenantAdmin]);
+  }, [availableInstitutions, availableBranches, activeBranch, activeTenantId, isMultiTenantAdmin]);
 
   const institutionDisplayName =
+    currentInstitution?.name_en ||
     currentInstitution?.name ||
     user?.institution_name ||
+    user?.institution_details?.name_en ||
     user?.institution_details?.name ||
     (user?.staff_profile ? "Darus Salam Islamic School (DS)" : "");
 
@@ -152,7 +221,7 @@ export default function AppHeader({
       {/* Selected Active Institution, Branch & Academic Year in Header Middle (Hidden on small screens) */}
       {institutionDisplayName && (
         <div className="hidden md:flex absolute left-1/2 -translate-x-1/2 justify-center items-center px-4 max-w-[calc(100%-420px)] text-center">
-          {hasMultipleInstitutions ? (
+          {canSwitchHeaderContext ? (
             <ActionMenu
               align="center"
               showChevron={false}
