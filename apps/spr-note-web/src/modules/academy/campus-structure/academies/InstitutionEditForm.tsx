@@ -12,10 +12,13 @@ import {
   normalizeLocalizedValue,
 } from '@/i18n/localizedEntity';
 import '@/modules/admin/onboarding/locales';
-import { CampusStructureQuotaGroup, OnboardingSteps } from './components';
+import {
+  OnboardingReviewStep,
+  OnboardingSteps,
+  type OnboardingValidationIssue,
+} from './components';
 import { useCampusStructureTranslation } from '../locales';
 import type {
-  CampusQuotaKey,
   InstitutionCategoryOption,
   InstitutionCategoryRecord,
   InstitutionEditFormProps,
@@ -44,7 +47,7 @@ export default function InstitutionEditForm({
   showStructureQuotas = false,
 }: InstitutionEditFormProps) {
   const { showToast } = useToast();
-  const { t: tOnboard, language } = useTranslation('onboarding');
+  const { t: tOnboard, language, formatNumber } = useTranslation('onboarding');
   const { t: tCampus } = useCampusStructureTranslation();
 
   const initialValues = useMemo<InstitutionEditStepFormData>(() => {
@@ -99,6 +102,8 @@ export default function InstitutionEditForm({
   }, [institution, language]);
 
   const [step, setStep] = useState<number>(1);
+  const [submitAttempted, setSubmitAttempted] = useState<boolean>(false);
+  const [focusFieldKey, setFocusFieldKey] = useState<string | null>(null);
   const [formData, setFormData] = useState<InstitutionEditStepFormData>(initialValues);
   const [categoryOptions, setCategoryOptions] = useState<InstitutionCategoryOption[]>(
     FALLBACK_CATEGORY_OPTIONS
@@ -106,13 +111,49 @@ export default function InstitutionEditForm({
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  const totalSteps = showStructureQuotas ? 3 : 2;
+  const totalSteps = 3;
+
+  const registrationNumberDisplay = useMemo(() => {
+    if (institution?.code) return String(institution.code);
+    if (institution?.id) return `ACA-${String(institution.id).slice(0, 8).toUpperCase()}`;
+    return '';
+  }, [institution]);
 
   useEffect(() => {
     setFormData(initialValues);
     setStep(1);
+    setSubmitAttempted(false);
     setErrors({});
   }, [initialValues]);
+
+  // Scroll & focus exact field when user clicks Fix on final Review step
+  useEffect(() => {
+    if (!focusFieldKey) return;
+    const timer = window.setTimeout(() => {
+      const enInput = document.getElementById(`onboard-field-${focusFieldKey}-en`);
+      const directEl = document.getElementById(`onboard-field-${focusFieldKey}`);
+      const containerEl = document.querySelector(
+        `[data-field-id="${focusFieldKey}"]`
+      ) as HTMLElement | null;
+
+      const focusTarget =
+        (enInput as HTMLElement | null) ||
+        (directEl as HTMLElement | null) ||
+        (containerEl?.querySelector(
+          'input:not([type="hidden"]), textarea, select, button'
+        ) as HTMLElement | null) ||
+        containerEl;
+
+      if (focusTarget) {
+        (containerEl || focusTarget).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof (focusTarget as any).focus === 'function') {
+          (focusTarget as any).focus({ preventScroll: true });
+        }
+      }
+      setFocusFieldKey(null);
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [step, focusFieldKey]);
 
   useEffect(() => {
     let active = true;
@@ -155,26 +196,46 @@ export default function InstitutionEditForm({
     clearError('name');
   };
 
-  const validateStep = (targetStep: number): boolean => {
-    const nextErrs: Record<string, string> = {};
-    if (targetStep === 1) {
-      if (!hasAnyLanguageContent(formData.name_i18n) && !formData.name.trim()) {
-        nextErrs.name = tOnboard(
+  const validationIssues = useMemo<OnboardingValidationIssue[]>(() => {
+    const issues: OnboardingValidationIssue[] = [];
+    const s1Label = tOnboard('steps.identityTitle', 'Identity & Contact');
+    const s2Label = tOnboard('steps.locationTitle', 'Brand & Location');
+
+    if (!hasAnyLanguageContent(formData.name_i18n) && !formData.name.trim()) {
+      issues.push({
+        id: 'name',
+        step: 1,
+        stepLabel: s1Label,
+        fieldKey: 'name',
+        fieldLabel: tOnboard('fields.academyName', 'Academy Name'),
+        message: tOnboard(
           'validation.nameRequired',
           'Academy name is required in at least one language.'
-        );
-      }
-      if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-        nextErrs.email = tOnboard('validation.emailInvalid', 'Please provide a valid email address.');
-      }
-    } else if (targetStep === 2) {
-      if (!formData.slug.trim()) {
-        nextErrs.slug = tOnboard('validation.slugRequired', 'Portal URL slug identifier is required.');
-      }
+        ),
+      });
     }
-    setErrors(nextErrs);
-    return Object.keys(nextErrs).length === 0;
-  };
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      issues.push({
+        id: 'email',
+        step: 1,
+        stepLabel: s1Label,
+        fieldKey: 'email',
+        fieldLabel: tOnboard('fields.officialEmail', 'Official Email'),
+        message: tOnboard('validation.emailInvalid', 'Please provide a valid email address.'),
+      });
+    }
+    if (!formData.slug.trim()) {
+      issues.push({
+        id: 'slug',
+        step: 2,
+        stepLabel: s2Label,
+        fieldKey: 'slug',
+        fieldLabel: tOnboard('fields.tenantSlug', 'Unique Portal Slug'),
+        message: tOnboard('validation.slugRequired', 'Portal URL slug identifier is required.'),
+      });
+    }
+    return issues;
+  }, [formData, tOnboard]);
 
   const isDirty = useMemo(() => {
     return JSON.stringify(formData) !== JSON.stringify(initialValues);
@@ -187,7 +248,20 @@ export default function InstitutionEditForm({
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
     if (!institution?.id) return;
-    if (!validateStep(1) || !validateStep(2)) return;
+    setSubmitAttempted(true);
+    if (validationIssues.length > 0) {
+      const nextErrs: Record<string, string> = {};
+      validationIssues.forEach((iss) => {
+        nextErrs[iss.fieldKey] = iss.message;
+      });
+      setErrors(nextErrs);
+      setStep(3);
+      showToast(
+        tOnboard('review.validationTitle', 'Incomplete or Invalid Information'),
+        'warning'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -247,34 +321,40 @@ export default function InstitutionEditForm({
     }
   };
 
-  const stepperSteps = useMemo(() => {
-    const base = [
+  const stepperSteps = useMemo(
+    () => [
       {
         id: 1,
         label: tOnboard('steps.identityTitle', 'Identity & Contact'),
-        description: tOnboard('steps.identityDesc', 'Academy Details'),
       },
       {
         id: 2,
         label: tOnboard('steps.locationTitle', 'Brand & Location'),
-        description: tOnboard('steps.locationDesc', 'Portal Slug & Map'),
       },
-    ];
-    if (showStructureQuotas) {
-      base.push({
+      {
         id: 3,
-        label: tCampus('hubTitle', 'Campus Structure'),
-        description: tCampus('tabAcademies', 'Capacity Quotas'),
-      });
-    }
-    return base;
-  }, [showStructureQuotas, tCampus, tOnboard]);
+        label: tOnboard('steps.reviewTitle', 'Review & Submit'),
+      },
+    ],
+    [tOnboard]
+  );
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <div className="@container w-full space-y-6 text-left rtl:text-right">
-        {/* Stepper Header Surface Matching Onboarding Wizard */}
-        <div className="p-4 rounded-2xl theme-bg-app border-0 shrink-0 max-w-2xl mx-auto w-full">
+      <div className="@container w-full space-y-5 text-left rtl:text-right">
+        {/* Stepper Header Surface Matching Admission */}
+        <div className="p-4 rounded-2xl theme-bg-app border-0 shrink-0 max-w-2xl mx-auto w-full space-y-3">
+          {registrationNumberDisplay && (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-2 text-xs font-bold">
+                <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+                  {tOnboard('review.registrationNumber', 'Registration Number')}:
+                </span>
+                <span className="font-mono theme-accent">{registrationNumberDisplay}</span>
+              </span>
+            </div>
+          )}
+
           <Stepper
             steps={stepperSteps}
             currentStep={step}
@@ -283,6 +363,8 @@ export default function InstitutionEditForm({
             }}
             clickable={true}
             allowFutureClick={true}
+            showStepNumbers={true}
+            size="md"
           />
         </div>
 
@@ -303,18 +385,22 @@ export default function InstitutionEditForm({
               t={tOnboard}
             />
           ) : (
-            <div className="animate-fade-in">
-              <CampusStructureQuotaGroup
-                values={{
-                  max_institutions: formData.max_institutions,
-                  max_branches: formData.max_branches,
-                  max_departments: formData.max_departments,
-                }}
-                onChange={(key: CampusQuotaKey, val: number) =>
-                  setFormData((prev) => ({ ...prev, [key]: val }))
-                }
-              />
-            </div>
+            <OnboardingReviewStep
+              formData={formData}
+              categoryOptions={categoryOptions}
+              registrationNumberDisplay={registrationNumberDisplay}
+              validationIssues={validationIssues}
+              submitAttempted={submitAttempted}
+              showAdminSection={false}
+              language={language}
+              formatNumber={formatNumber}
+              t={tOnboard}
+              onJumpToStep={(s) => setStep(s)}
+              onFixIssue={(issue) => {
+                setStep(issue.step);
+                setFocusFieldKey(issue.fieldKey);
+              }}
+            />
           )}
         </div>
 
@@ -336,14 +422,10 @@ export default function InstitutionEditForm({
                 type="button"
                 variant={canSave ? 'sub' : 'primary'}
                 size="sm"
-                onClick={() => {
-                  if (validateStep(step)) {
-                    setStep((prev) => Math.min(totalSteps, prev + 1));
-                  }
-                }}
+                onClick={() => setStep((prev) => Math.min(totalSteps, prev + 1))}
                 disabled={submitting}
               >
-                {tOnboard('actions.continue', 'Continue')}
+                {tOnboard('actions.next', 'Next')}
               </CustomButton>
             )}
 

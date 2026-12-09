@@ -13,6 +13,7 @@ import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { TrashIcon, AlertCircleIcon } from '@/components/ui/Icons';
 import { AcademicTerm } from '../types';
 import { useTranslation } from '@/i18n';
+import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 
 export interface TermFormCardProps {
   term: AcademicTerm;
@@ -22,7 +23,7 @@ export interface TermFormCardProps {
   yearEndDate: string;
   disabledRanges?: { startDate: string; endDate: string }[];
   errorMessage?: string | null;
-  onChange: (index: number, field: keyof AcademicTerm, value: string) => void;
+  onChange: (index: number, field: keyof AcademicTerm, value: any) => void;
   onRemove: (index: number) => void;
 }
 
@@ -37,19 +38,20 @@ export default function TermFormCard({
   onChange,
   onRemove,
 }: TermFormCardProps) {
-  const { t, formatNumber } = useTranslation('academy');
+  const { t, formatNumber, language } = useTranslation('academy');
+  const termNameI18n = normalizeLocalizedValue(term.name_i18n || term.name || '', language);
 
   return (
     <div
-      className={`p-3.5 sm:p-4 rounded-xl border ${
+      className={`@container p-3.5 @[480px]:p-4 rounded-2xl border-0 ${
         errorMessage
-          ? 'border-rose-500/50 bg-rose-500/[0.02]'
-          : 'theme-border theme-bg-surface'
+          ? 'bg-rose-500/10'
+          : 'theme-bg-app'
       } space-y-3 relative group shadow-2xs transition-all`}
     >
       {/* Header: Term Tag + Action Buttons */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono font-bold theme-accent px-2.5 py-0.5 rounded-lg theme-bg-sub border theme-border">
+        <span className="text-[11px] font-mono font-bold theme-accent px-2.5 py-0.5 rounded-lg theme-bg-surface border-0">
           {t('termName', 'Term')} #{formatNumber(index + 1)}
         </span>
 
@@ -65,12 +67,18 @@ export default function TermFormCard({
         )}
       </div>
 
-      {/* Row 1: Term Name */}
+      {/* Row 1: Term Name (Multilingual) */}
       <div className="w-full">
         <CustomInput
+          multiLanguage={true}
           label={t('termName', 'Term Name')}
-          value={term.name}
-          onChange={(val) => onChange(index, 'name', val)}
+          value={termNameI18n}
+          onChange={(val: any) => {
+            const map = normalizeLocalizedValue(val, language);
+            const primary = map.en || getLocalizedValue(map, language) || '';
+            onChange(index, 'name', primary);
+            onChange(index, 'name_i18n', map);
+          }}
           placeholder="e.g. 1st Semester / Mid-Term"
           required
         />

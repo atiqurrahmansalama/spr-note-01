@@ -43,7 +43,7 @@ export default function AcademicYearCard({
   onSwitchSession,
   onSetActive,
 }: AcademicYearCardProps) {
-  const { t, formatNumber, formatDate } = useTranslation('academy');
+  const { t, formatNumber, formatDate, localizeEntity } = useTranslation('academy');
 
   const status: AcademicYearStatus = useMemo(
     () => getAcademicYearStatus(year.startDate, year.endDate),
@@ -213,7 +213,7 @@ export default function AcademicYearCard({
     <CollapsibleCard
       collapsible={true}
       defaultExpanded={defaultExpanded}
-      className={`@container border-0 ring-0 ${isGlobalActive ? 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/15 rounded-3xl' : ''}`}
+      className="@container border-0 ring-0"
       renderHeader={(isExpanded, toggle) => (
         <div
           role="button"
@@ -341,7 +341,7 @@ export default function AcademicYearCard({
               {year.terms.map((term, idx) => {
                 const termStatus = getTermStatus(term);
                 const termDisplayName =
-                  term.name?.trim() ||
+                  localizeEntity(term, ['name', 'name_i18n'], term.name)?.trim() ||
                   (year.termSystem === 'QUARTER'
                     ? `Quarter ${idx + 1}`
                     : year.termSystem === 'TRIMESTER'

@@ -9,6 +9,8 @@ const DEFAULT_BRANCH_METRICS: BranchMetrics = {
   main_campuses: 0,
   sub_branches: 0,
   total_capacity: 0,
+  total_sections: 0,
+  total_students: 0,
   active_in_charges: 0,
 };
 

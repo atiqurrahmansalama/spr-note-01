@@ -357,13 +357,18 @@ class AcademicBranchViewSet(viewsets.ModelViewSet):
         active_in_charges = AcademicBranch.objects.filter(in_charge_staff__isnull=False, **filter_kwargs).count()
         
         from django.db.models import Sum
-        capacity_sum = ClassSection.objects.filter(branch__in=AcademicBranch.objects.filter(**filter_kwargs), is_deleted=False).aggregate(total=Sum('max_capacity'))['total'] or 0
+        branch_qs = AcademicBranch.objects.filter(**filter_kwargs)
+        capacity_sum = ClassSection.objects.filter(branch__in=branch_qs, is_deleted=False).aggregate(total=Sum('max_capacity'))['total'] or 0
+        total_sections = ClassSection.objects.filter(branch__in=branch_qs, is_deleted=False).count()
+        total_students = Student.objects.filter(branch__in=branch_qs, is_deleted=False).count()
 
         return Response({
             "total_branches": total_branches,
             "main_campuses": main_campuses,
             "sub_branches": sub_branches,
             "total_capacity": capacity_sum,
+            "total_sections": total_sections,
+            "total_students": total_students,
             "active_in_charges": active_in_charges
         }, status=status.HTTP_200_OK)
 

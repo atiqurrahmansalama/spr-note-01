@@ -10,6 +10,7 @@ export interface AcademyCategory {
 export interface AcademyProfileFormData {
   id?: string | number;
   name: string;
+  name_i18n?: Record<string, string>;
   bangla_name: string;
   slug: string;
   institution_type: string;
@@ -19,6 +20,7 @@ export interface AcademyProfileFormData {
   phone: string;
   email: string;
   address: string;
+  address_i18n?: Record<string, string>;
   street_address: string;
   district: string;
   division: string;

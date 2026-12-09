@@ -244,10 +244,11 @@ export default function AddressPickerInput({
       )}
 
       {/* Structured Address Form Inputs */}
-      <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3.5">
         {/* Division */}
-        <div>
+        <div data-field-id="division">
           <CustomSelect
+            id="onboard-field-division"
             label="Division"
             required={required}
             options={divisionOptions}
@@ -259,8 +260,9 @@ export default function AddressPickerInput({
         </div>
 
         {/* District */}
-        <div>
+        <div data-field-id="district">
           <CustomSelect
+            id="onboard-field-district"
             label="District"
             required={required}
             options={districtOptions}
@@ -310,7 +312,7 @@ export default function AddressPickerInput({
 
         {/* Street / Physical / Village Address */}
         {showStreetAddress && (
-          <div className="@[480px]:col-span-2">
+          <div className="col-span-2" data-field-id="street_address">
             <CustomInput
               type="textarea"
               label={streetAddressLabel}

@@ -1077,8 +1077,8 @@ function DataTable<T = any>({
           isNestedTable
             ? 'bg-transparent border-0 rounded-none p-6 shadow-none'
             : isTransparentBg
-            ? 'bg-transparent border theme-border rounded-2xl p-12 shadow-xs'
-            : 'theme-bg-surface border theme-border rounded-2xl p-12 shadow-xs'
+            ? 'bg-transparent border-0 rounded-3xl p-12 shadow-xs'
+            : 'theme-bg-surface border-0 rounded-3xl p-12 shadow-xs'
         } text-center ${wrapperClassName}`}
       >
         <div className="flex flex-col items-center justify-center gap-3">
@@ -1096,8 +1096,8 @@ function DataTable<T = any>({
           isNestedTable
             ? 'bg-transparent border-0 rounded-none p-6 shadow-none'
             : isTransparentBg
-            ? 'bg-transparent border theme-border rounded-2xl p-12 shadow-xs'
-            : 'theme-bg-surface border theme-border rounded-2xl p-12 shadow-xs'
+            ? 'bg-transparent border-0 rounded-3xl p-12 shadow-xs'
+            : 'theme-bg-surface border-0 rounded-3xl p-12 shadow-xs'
         } text-center space-y-3 ${wrapperClassName}`}
       >
         {EmptyIcon && (
@@ -1145,8 +1145,8 @@ function DataTable<T = any>({
           isNestedTable
             ? 'bg-transparent border-0 rounded-none shadow-none'
             : isTransparentBg
-            ? 'bg-transparent border theme-border rounded-2xl shadow-xs'
-            : 'theme-bg-surface border theme-border rounded-2xl shadow-xs'
+            ? 'bg-transparent border-0 rounded-3xl shadow-xs'
+            : 'theme-bg-surface border-0 rounded-3xl shadow-xs'
         } overflow-hidden ${wrapperClassName}`}
       >
         <div className={isNestedTable ? "w-full" : "overflow-x-auto"}>

@@ -157,9 +157,12 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/admission": { title: "Admission", category: "Student" },
 
   "/app-management/notifications": { title: "Notification Management", category: "App Management" },
-  "/app-management/institutions": { title: "Academies", category: "Institution & Campus" },
-  "/institutions": { title: "Academies", category: "Institution & Campus" },
-  "/academy/campus-profile": { title: "Campus Structure", category: "Institution & Campus" },
+  "/app-management/institutions": { title: "Academies", subCategory: "Campus Structure", category: "Institution & Campus" },
+  "/institutions": { title: "Academies", subCategory: "Campus Structure", category: "Institution & Campus" },
+  "/academy/campus-profile": { title: "Branches", subCategory: "Campus Structure", category: "Institution & Campus" },
+  "/academy/academies": { title: "Academies", subCategory: "Campus Structure", category: "Institution & Campus" },
+  "/academy/academic-years": { title: "Academic Years", subCategory: "Campus Structure", category: "Institution & Campus" },
+  "/academic-years": { title: "Academic Years", subCategory: "Campus Structure", category: "Institution & Campus" },
   "/academy/classes-sections": { title: "Classes & Sections", category: "Academic & Classroom" },
   "/classes-sections": { title: "Classes & Sections", category: "Academic & Classroom" },
   "/academy/classes-groups": { title: "Classes & Sections", category: "Academic & Classroom" },
@@ -174,7 +177,8 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/academy/calendar-events": { title: "Calendar & Working Hours", category: "Institution & Campus" },
   "/academy/calendar-schedule": { title: "Calendar & Working Hours", category: "Institution & Campus" },
   "/academy/working-hours": { title: "Calendar & Working Hours", category: "Institution & Campus" },
-  "/academy/branches": { title: "Branches", category: "Institution & Campus" },
+  "/academy/branches": { title: "Branches", subCategory: "Campus Structure", category: "Institution & Campus" },
+  "/branches": { title: "Branches", subCategory: "Campus Structure", category: "Institution & Campus" },
   "/academy/residential-quarters": { title: "Residential & Quarters", category: "Hostel & Residential" },
   "/academy/residential": { title: "Residential & Quarters", category: "Hostel & Residential" },
   "/academy/dormitory": { title: "Residential & Quarters", category: "Hostel & Residential" },
@@ -410,15 +414,43 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
     return { title: "Quick Admission", subCategory: "Admission", category: "Student" };
   }
 
-  if (currentPath === "/academy/campus-profile") {
+  if (
+    currentPath === "/academy/campus-profile" ||
+    currentPath === "/academy/branches" ||
+    currentPath === "/branches" ||
+    currentPath === "/academy/academies" ||
+    currentPath === "/academy/academic-years" ||
+    currentPath === "/academic-years" ||
+    currentPath === "/institutions" ||
+    currentPath === "/app-management/institutions"
+  ) {
     const searchParams = new URLSearchParams(search);
     const activeTab = searchParams.get("tab");
-    if (activeTab === "branches") {
-      meta = { title: "Branches", subCategory: "Academies & Departments", category: "Academy" };
-    } else if (activeTab === "departments") {
-      meta = { title: "Departments", subCategory: "Academies & Departments", category: "Academy" };
+    if (
+      activeTab === "academic_years" ||
+      currentPath.includes("academic-years")
+    ) {
+      meta = {
+        title: "Academic Years",
+        subCategory: "Campus Structure",
+        category: "Institution & Campus",
+      };
+    } else if (
+      activeTab === "academies" ||
+      currentPath.includes("academies") ||
+      currentPath.includes("institutions")
+    ) {
+      meta = {
+        title: "Academies",
+        subCategory: "Campus Structure",
+        category: "Institution & Campus",
+      };
     } else {
-      meta = { title: "Academies", subCategory: "Academies & Departments", category: "Academy" };
+      meta = {
+        title: "Branches",
+        subCategory: "Campus Structure",
+        category: "Institution & Campus",
+      };
     }
   } else if (
     currentPath === "/academy/classes-sections" ||

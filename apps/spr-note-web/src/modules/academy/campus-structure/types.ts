@@ -5,6 +5,8 @@ export interface BranchMetrics {
   main_campuses: number;
   sub_branches: number;
   total_capacity: number;
+  total_sections?: number;
+  total_students?: number;
   active_in_charges: number;
 }
 

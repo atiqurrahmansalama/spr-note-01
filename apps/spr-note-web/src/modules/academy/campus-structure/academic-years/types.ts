@@ -12,6 +12,7 @@ export type AcademicYearStatus = 'ACTIVE' | 'UPCOMING' | 'COMPLETED' | 'PAST';
 export interface AcademicTerm {
   id: string;
   name: string;
+  name_i18n?: Record<string, string>;
   startDate: string;
   endDate: string;
   description?: string;

@@ -49,6 +49,7 @@ function mapInstitutionToForm(inst: any): AcademyProfileFormData {
   return {
     id: inst?.id,
     name: inst?.name || '',
+    name_i18n: inst?.name_i18n,
     bangla_name: inst?.bangla_name || '',
     slug: inst?.slug || '',
     institution_type: inst?.institution_type || 'MADRASA',
@@ -58,6 +59,7 @@ function mapInstitutionToForm(inst: any): AcademyProfileFormData {
     phone: inst?.phone || '',
     email: inst?.email || '',
     address: inst?.address || '',
+    address_i18n: inst?.address_i18n,
     street_address: inst?.street_address || inst?.address || '',
     district: inst?.district || '',
     division: inst?.division || '',
@@ -81,6 +83,7 @@ export function useAcademyProfile() {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [categories, setCategories] = useState<AcademyCategory[]>([]);
+  const [rawInstitution, setRawInstitution] = useState<any>(currentInstitution || null);
   const [formData, setFormData] = useState<AcademyProfileFormData>(INITIAL_FORM_STATE);
   const [snapshot, setSnapshot] = useState<AcademyProfileFormData>(INITIAL_FORM_STATE);
 
@@ -99,10 +102,12 @@ export function useAcademyProfile() {
       }
 
       if (instRes.status === 'fulfilled' && instRes.value) {
+        setRawInstitution(instRes.value);
         const mapped = mapInstitutionToForm(instRes.value);
         setFormData(mapped);
         setSnapshot(mapped);
       } else if (currentInstitution) {
+        setRawInstitution(currentInstitution);
         const mapped = mapInstitutionToForm(currentInstitution);
         setFormData(mapped);
         setSnapshot(mapped);
@@ -116,6 +121,9 @@ export function useAcademyProfile() {
 
   useEffect(() => {
     loadData();
+    const handleUpdated = () => loadData();
+    window.addEventListener('spr_institutions_updated', handleUpdated);
+    return () => window.removeEventListener('spr_institutions_updated', handleUpdated);
   }, [loadData]);
 
   const handleFieldChange = useCallback(
@@ -249,7 +257,10 @@ export function useAcademyProfile() {
     isEditing,
     setIsEditing,
     isSaving,
+    rawInstitution,
     formData,
+    loadData,
+    refreshInstitutions,
     typeLabel,
     categoryOptions,
     availableDistricts,

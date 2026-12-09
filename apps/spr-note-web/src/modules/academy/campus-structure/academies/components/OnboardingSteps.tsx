@@ -50,17 +50,20 @@ export default function OnboardingSteps({
             </span>
           </div>
 
-          <CustomInput
-            multiLanguage={true}
-            label={t('fields.academyName', 'Academy Name')}
-            required
-            value={formData.name_i18n}
-            onChange={onLocalizedAcademyNameChange}
-            placeholder={t('fields.academyNamePlaceholder', 'e.g. Darul Ulum Islamic Academy')}
-            error={errors.name || undefined}
-          />
+          <div data-field-id="name">
+            <CustomInput
+              id="onboard-field-name"
+              multiLanguage={true}
+              label={t('fields.academyName', 'Academy Name')}
+              required
+              value={formData.name_i18n}
+              onChange={onLocalizedAcademyNameChange}
+              placeholder={t('fields.academyNamePlaceholder', 'e.g. Darul Ulum Islamic Academy')}
+              error={errors.name || undefined}
+            />
+          </div>
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3.5">
             <CustomSelect
               label={t('fields.academyType', 'Academy Type')}
               value={formData.institution_type}
@@ -73,6 +76,7 @@ export default function OnboardingSteps({
             />
 
             <CustomInput
+              id="onboard-field-eiin_or_reg_no"
               label={t('fields.regNo', 'Govt. Reg. / EIIN No.')}
               value={formData.eiin_or_reg_no}
               onChange={(val: string) =>
@@ -94,30 +98,36 @@ export default function OnboardingSteps({
           </div>
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <CustomInput
-              type="phone"
-              label={t('fields.officialPhone', 'Official Phone')}
-              required
-              value={formData.phone}
-              onChange={(val: string) => {
-                setFormData((prev) => ({ ...prev, phone: val }));
-                clearError('phone');
-              }}
-              placeholder={t('fields.officialPhonePlaceholder', 'e.g. 01712345678')}
-              error={errors.phone || undefined}
-            />
+            <div data-field-id="phone">
+              <CustomInput
+                id="onboard-field-phone"
+                type="phone"
+                label={t('fields.officialPhone', 'Official Phone')}
+                required
+                value={formData.phone}
+                onChange={(val: string) => {
+                  setFormData((prev) => ({ ...prev, phone: val }));
+                  clearError('phone');
+                }}
+                placeholder={t('fields.officialPhonePlaceholder', 'e.g. 01712345678')}
+                error={errors.phone || undefined}
+              />
+            </div>
 
-            <CustomInput
-              type="email"
-              label={t('fields.officialEmail', 'Official Email')}
-              value={formData.email}
-              onChange={(val: string) => {
-                setFormData((prev) => ({ ...prev, email: val }));
-                clearError('email');
-              }}
-              placeholder={t('fields.officialEmailPlaceholder', 'e.g. info@academy.edu')}
-              error={errors.email || undefined}
-            />
+            <div data-field-id="email">
+              <CustomInput
+                id="onboard-field-email"
+                type="email"
+                label={t('fields.officialEmail', 'Official Email')}
+                value={formData.email}
+                onChange={(val: string) => {
+                  setFormData((prev) => ({ ...prev, email: val }));
+                  clearError('email');
+                }}
+                placeholder={t('fields.officialEmailPlaceholder', 'e.g. info@academy.edu')}
+                error={errors.email || undefined}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -137,21 +147,24 @@ export default function OnboardingSteps({
             </span>
           </div>
 
-          <CustomInput
-            label={t('fields.tenantSlug', 'Unique Portal Slug')}
-            required
-            prefix="app/"
-            value={formData.slug}
-            onChange={(val: string) => {
-              setFormData((prev) => ({
-                ...prev,
-                slug: String(val || '').toLowerCase().replace(/[^a-z0-9-]/g, ''),
-              }));
-              clearError('slug');
-            }}
-            placeholder={t('fields.tenantSlugPlaceholder', 'e.g. darul-ulum')}
-            error={errors.slug || undefined}
-          />
+          <div data-field-id="slug">
+            <CustomInput
+              id="onboard-field-slug"
+              label={t('fields.tenantSlug', 'Unique Portal Slug')}
+              required
+              prefix="app/"
+              value={formData.slug}
+              onChange={(val: string) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  slug: String(val || '').toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                }));
+                clearError('slug');
+              }}
+              placeholder={t('fields.tenantSlugPlaceholder', 'e.g. darul-ulum')}
+              error={errors.slug || undefined}
+            />
+          </div>
 
           <div className="space-y-1.5">
             <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider">
@@ -252,55 +265,67 @@ export default function OnboardingSteps({
         </div>
       </div>
 
-      <CustomInput
-        multiLanguage={true}
-        label={t('fields.adminName', 'Admin Full Name')}
-        required
-        value={formData.admin_name_i18n}
-        onChange={onLocalizedAdminNameChange}
-        placeholder={t('fields.adminNamePlaceholder', 'e.g. Maulana Shamsul Haque')}
-        error={errors.admin_name || undefined}
-      />
-
-      <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+      <div data-field-id="admin_name">
         <CustomInput
-          type="phone"
-          label={t('fields.adminPhone', 'Admin Phone')}
+          id="onboard-field-admin_name"
+          multiLanguage={true}
+          label={t('fields.adminName', 'Admin Full Name')}
           required
-          value={formData.admin_phone}
-          onChange={(val: string) => {
-            setFormData((prev) => ({ ...prev, admin_phone: val }));
-            clearError('admin_phone');
-          }}
-          placeholder={t('fields.adminPhonePlaceholder', 'e.g. 01812345678')}
-          error={errors.admin_phone || undefined}
-        />
-
-        <CustomInput
-          type="email"
-          label={t('fields.adminEmail', 'Admin Email')}
-          value={formData.admin_email}
-          onChange={(val: string) => {
-            setFormData((prev) => ({ ...prev, admin_email: val }));
-            clearError('admin_email');
-          }}
-          placeholder={t('fields.adminEmailPlaceholder', 'admin@academy.edu')}
-          error={errors.admin_email || undefined}
+          value={formData.admin_name_i18n}
+          onChange={onLocalizedAdminNameChange}
+          placeholder={t('fields.adminNamePlaceholder', 'e.g. Maulana Shamsul Haque')}
+          error={errors.admin_name || undefined}
         />
       </div>
 
-      <CustomInput
-        type="password"
-        label={t('fields.adminPassword', 'Admin Login Password')}
-        required
-        value={formData.admin_password}
-        onChange={(val: string) => {
-          setFormData((prev) => ({ ...prev, admin_password: val }));
-          clearError('admin_password');
-        }}
-        placeholder="••••••••"
-        error={errors.admin_password || undefined}
-      />
+      <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+        <div data-field-id="admin_phone">
+          <CustomInput
+            id="onboard-field-admin_phone"
+            type="phone"
+            label={t('fields.adminPhone', 'Admin Phone')}
+            required
+            value={formData.admin_phone}
+            onChange={(val: string) => {
+              setFormData((prev) => ({ ...prev, admin_phone: val }));
+              clearError('admin_phone');
+            }}
+            placeholder={t('fields.adminPhonePlaceholder', 'e.g. 01812345678')}
+            error={errors.admin_phone || undefined}
+          />
+        </div>
+
+        <div data-field-id="admin_email">
+          <CustomInput
+            id="onboard-field-admin_email"
+            type="email"
+            label={t('fields.adminEmail', 'Admin Email')}
+            value={formData.admin_email}
+            onChange={(val: string) => {
+              setFormData((prev) => ({ ...prev, admin_email: val }));
+              clearError('admin_email');
+            }}
+            placeholder={t('fields.adminEmailPlaceholder', 'admin@academy.edu')}
+            error={errors.admin_email || undefined}
+          />
+        </div>
+      </div>
+
+      <div data-field-id="admin_password">
+        <CustomInput
+          id="onboard-field-admin_password"
+          type="password"
+          label={t('fields.adminPassword', 'Admin Login Password')}
+          required
+          value={formData.admin_password}
+          onChange={(val: string) => {
+            setFormData((prev) => ({ ...prev, admin_password: val }));
+            clearError('admin_password');
+          }}
+          placeholder="••••••••"
+          error={errors.admin_password || undefined}
+        />
+      </div>
     </div>
   );
 }

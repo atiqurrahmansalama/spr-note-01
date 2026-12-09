@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircleIcon } from '@/components/ui/Icons';
+import AutoSaveBadge from '@/components/ui/AutoSaveBadge';
 import CustomButton from '@/components/ui/CustomButton';
 import Stepper from '@/components/ui/Stepper';
 import { DrawerContainer } from '@/components/layout';
 import { getInstitutionCategories, registerInstitution } from '@/api/institutions';
+import { useFormAutoSave } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { useTranslation } from '@/i18n';
@@ -17,7 +19,9 @@ import {
   CAMPUS_STRUCTURE_QUOTA_FIELDS,
   CampusStructureQuotaGroup,
   OnboardingHandoverSlip,
+  OnboardingReviewStep,
   OnboardingSteps,
+  type OnboardingValidationIssue,
 } from './components';
 import type {
   InstitutionCategoryOption,
@@ -72,12 +76,14 @@ export default function InstitutionOnboardingForm({
   onCancel,
   isEmbedded = false,
 }: InstitutionOnboardingFormProps) {
-  const { t, language } = useTranslation('onboarding');
+  const { t, language, isRTL, formatNumber } = useTranslation('onboarding');
   const { showToast } = useToast();
-  const { switchInstitution } = useTenant();
+  const { switchInstitution, activeTenantId, availableInstitutions } = useTenant();
 
   const [step, setStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitAttempted, setSubmitAttempted] = useState<boolean>(false);
+  const [focusFieldKey, setFocusFieldKey] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [categories, setCategories] = useState<InstitutionCategoryOption[]>([]);
   const [completedResult, setCompletedResult] = useState<InstitutionOnboardingResult | null>(
@@ -86,6 +92,71 @@ export default function InstitutionOnboardingForm({
   const [formData, setFormData] = useState<InstitutionOnboardingFormData>(
     createInitialOnboardingForm
   );
+
+  const registrationNumberDisplay = useMemo(() => {
+    const yr = new Date().getFullYear();
+    const seq = (Array.isArray(availableInstitutions) ? availableInstitutions.length : 0) + 1;
+    return `ACA-${yr}-${String(seq).padStart(4, '0')}`;
+  }, [availableInstitutions]);
+
+  const storageKey = `onboard_academy_${activeTenantId && activeTenantId !== 'ALL' ? activeTenantId : 'global'}_draft`;
+  const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
+    formData,
+    setFormData,
+    storageKey,
+    enabled: !completedResult,
+  });
+
+  const wizardSteps = useMemo(
+    () => [
+      {
+        id: 1,
+        label: t('steps.identityTitle', 'Identity & Contact'),
+      },
+      {
+        id: 2,
+        label: t('steps.locationTitle', 'Brand & Location'),
+      },
+      {
+        id: 3,
+        label: t('steps.adminTitle', 'Admin & Access'),
+      },
+      {
+        id: 4,
+        label: t('steps.reviewTitle', 'Review & Submit'),
+      },
+    ],
+    [t]
+  );
+
+  // Scroll and focus exact field when user clicks Fix on final Review step
+  useEffect(() => {
+    if (!focusFieldKey) return;
+    const timer = window.setTimeout(() => {
+      const enInput = document.getElementById(`onboard-field-${focusFieldKey}-en`);
+      const directEl = document.getElementById(`onboard-field-${focusFieldKey}`);
+      const containerEl = document.querySelector(
+        `[data-field-id="${focusFieldKey}"]`
+      ) as HTMLElement | null;
+
+      const focusTarget =
+        (enInput as HTMLElement | null) ||
+        (directEl as HTMLElement | null) ||
+        (containerEl?.querySelector(
+          'input:not([type="hidden"]), textarea, select, button'
+        ) as HTMLElement | null) ||
+        containerEl;
+
+      if (focusTarget) {
+        (containerEl || focusTarget).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof (focusTarget as any).focus === 'function') {
+          (focusTarget as any).focus({ preventScroll: true });
+        }
+      }
+      setFocusFieldKey(null);
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [step, focusFieldKey]);
 
   useEffect(() => {
     let active = true;
@@ -160,59 +231,111 @@ export default function InstitutionOnboardingForm({
     clearError('admin_name');
   };
 
-  const validateStep = (currentStep: number): boolean => {
-    const errs: Record<string, string> = {};
-    if (currentStep === 1) {
-      if (!hasAnyLanguageContent(formData.name_i18n) && !formData.name.trim()) {
-        errs.name = t(
-          'validation.nameRequired',
-          'Academy name is required in at least one language.'
-        );
-      }
-      if (!formData.phone.trim()) {
-        errs.phone = t('validation.phoneRequired', 'Official contact phone is required.');
-      }
-      if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-        errs.email = t('validation.emailInvalid', 'Please provide a valid email address.');
-      }
-    } else if (currentStep === 2) {
-      if (!formData.slug.trim()) {
-        errs.slug = t('validation.slugRequired', 'Portal URL slug identifier is required.');
-      }
-      if (!formData.division) {
-        errs.division = t('validation.divisionRequired', 'Division selection is required.');
-      }
-      if (!formData.district) {
-        errs.district = t('validation.districtRequired', 'District selection is required.');
-      }
-    } else if (currentStep === 3) {
-      if (!hasAnyLanguageContent(formData.admin_name_i18n) && !formData.admin_name.trim()) {
-        errs.admin_name = t(
-          'validation.adminNameRequired',
-          'Administrator full name is required.'
-        );
-      }
-      if (!formData.admin_phone.trim()) {
-        errs.admin_phone = t(
-          'validation.adminPhoneRequired',
-          'Administrator phone number is required.'
-        );
-      }
-      if (!formData.admin_password || formData.admin_password.length < 6) {
-        errs.admin_password = t(
-          'validation.adminPasswordMin',
-          'Password must be at least 6 characters.'
-        );
-      }
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
+  const validationIssues = useMemo<OnboardingValidationIssue[]>(() => {
+    const issues: OnboardingValidationIssue[] = [];
+    const s1Label = t('steps.identityTitle', 'Identity & Contact');
+    const s2Label = t('steps.locationTitle', 'Brand & Location');
+    const s3Label = t('steps.adminTitle', 'Admin & Access');
 
-  const handleNext = () => {
-    if (validateStep(step)) {
-      setStep((prev) => Math.min(3, prev + 1));
+    if (!hasAnyLanguageContent(formData.name_i18n) && !formData.name.trim()) {
+      issues.push({
+        id: 'name',
+        step: 1,
+        stepLabel: s1Label,
+        fieldKey: 'name',
+        fieldLabel: t('fields.academyName', 'Academy Name'),
+        message: t('validation.nameRequired', 'Academy name is required in at least one language.'),
+      });
     }
+    if (!formData.phone.trim()) {
+      issues.push({
+        id: 'phone',
+        step: 1,
+        stepLabel: s1Label,
+        fieldKey: 'phone',
+        fieldLabel: t('fields.officialPhone', 'Official Phone'),
+        message: t('validation.phoneRequired', 'Official contact phone is required.'),
+      });
+    }
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      issues.push({
+        id: 'email',
+        step: 1,
+        stepLabel: s1Label,
+        fieldKey: 'email',
+        fieldLabel: t('fields.officialEmail', 'Official Email'),
+        message: t('validation.emailInvalid', 'Please provide a valid email address.'),
+      });
+    }
+
+    if (!formData.slug.trim()) {
+      issues.push({
+        id: 'slug',
+        step: 2,
+        stepLabel: s2Label,
+        fieldKey: 'slug',
+        fieldLabel: t('fields.tenantSlug', 'Unique Portal Slug'),
+        message: t('validation.slugRequired', 'Portal URL slug identifier is required.'),
+      });
+    }
+    if (!formData.division) {
+      issues.push({
+        id: 'division',
+        step: 2,
+        stepLabel: s2Label,
+        fieldKey: 'division',
+        fieldLabel: 'Division',
+        message: t('validation.divisionRequired', 'Division selection is required.'),
+      });
+    }
+    if (!formData.district) {
+      issues.push({
+        id: 'district',
+        step: 2,
+        stepLabel: s2Label,
+        fieldKey: 'district',
+        fieldLabel: 'District',
+        message: t('validation.districtRequired', 'District selection is required.'),
+      });
+    }
+
+    if (!hasAnyLanguageContent(formData.admin_name_i18n) && !formData.admin_name.trim()) {
+      issues.push({
+        id: 'admin_name',
+        step: 3,
+        stepLabel: s3Label,
+        fieldKey: 'admin_name',
+        fieldLabel: t('fields.adminName', 'Admin Full Name'),
+        message: t('validation.adminNameRequired', 'Administrator full name is required.'),
+      });
+    }
+    if (!formData.admin_phone.trim()) {
+      issues.push({
+        id: 'admin_phone',
+        step: 3,
+        stepLabel: s3Label,
+        fieldKey: 'admin_phone',
+        fieldLabel: t('fields.adminPhone', 'Admin Phone'),
+        message: t('validation.adminPhoneRequired', 'Administrator phone number is required.'),
+      });
+    }
+    if (!formData.admin_password || formData.admin_password.length < 6) {
+      issues.push({
+        id: 'admin_password',
+        step: 3,
+        stepLabel: s3Label,
+        fieldKey: 'admin_password',
+        fieldLabel: t('fields.adminPassword', 'Admin Login Password'),
+        message: t('validation.adminPasswordMin', 'Password must be at least 6 characters.'),
+      });
+    }
+
+    return issues;
+  }, [formData, t]);
+
+  // Zero blocking per-step guards: users move freely across steps and validate at final Review step
+  const handleNext = () => {
+    setStep((prev) => Math.min(4, prev + 1));
   };
 
   const handleBack = () => {
@@ -221,7 +344,20 @@ export default function InstitutionOnboardingForm({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
-    if (!validateStep(3)) return;
+    setSubmitAttempted(true);
+    if (validationIssues.length > 0) {
+      const nextErrs: Record<string, string> = {};
+      validationIssues.forEach((iss) => {
+        nextErrs[iss.fieldKey] = iss.message;
+      });
+      setErrors(nextErrs);
+      setStep(4);
+      showToast(
+        t('review.validationTitle', 'Incomplete or Invalid Information'),
+        'warning'
+      );
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -241,6 +377,7 @@ export default function InstitutionOnboardingForm({
       };
 
       const response = await registerInstitution(payload);
+      clearDraft();
       showToast(t('completed.toastSuccess', 'Academy onboarded successfully!'), 'success');
       if (response?.institution?.id && switchInstitution) {
         switchInstitution(String(response.institution.id));
@@ -311,6 +448,7 @@ export default function InstitutionOnboardingForm({
   };
 
   const handleStartAnother = () => {
+    clearDraft();
     setCompletedResult(null);
     setStep(1);
     setErrors({});
@@ -331,82 +469,169 @@ export default function InstitutionOnboardingForm({
     );
   }
 
-  return (
-    <DrawerContainer padding={isEmbedded ? 'none' : 'normal'} spacing="normal">
-      <div className="@container w-full space-y-6 text-left rtl:text-right">
-        <div className="p-4 rounded-2xl theme-bg-app border-0 shrink-0 max-w-2xl mx-auto w-full">
-          <Stepper
-            steps={[
-              {
-                id: 1,
-                label: t('steps.identityTitle', 'Identity & Contact'),
-                description: t('steps.identityDesc', 'Academy Details'),
-              },
-              {
-                id: 2,
-                label: t('steps.locationTitle', 'Brand & Location'),
-                description: t('steps.locationDesc', 'Portal Slug & Map'),
-              },
-              {
-                id: 3,
-                label: t('steps.adminTitle', 'Admin & Access'),
-                description: t('steps.adminDesc', 'Credentials & Setup'),
-              },
-            ]}
-            currentStep={step}
-            onStepClick={(stepNum: number) => {
-              if (stepNum < step) setStep(stepNum);
-            }}
-            clickable={true}
-          />
-        </div>
+  const resolvedCategories = categories.length > 0 ? categories : FALLBACK_INSTITUTION_TYPES;
 
-        <div className="flex-1 w-full max-w-2xl mx-auto">
-          <OnboardingSteps
-            step={step}
-            formData={formData}
-            setFormData={setFormData}
-            errors={errors}
-            clearError={clearError}
-            categoryOptions={
-              categories.length > 0 ? categories : FALLBACK_INSTITUTION_TYPES
-            }
-            onLocalizedAcademyNameChange={handleLocalizedAcademyNameChange}
-            onLocalizedAdminNameChange={handleLocalizedAdminNameChange}
-            t={t}
-          />
-        </div>
+  const stepBody =
+    step <= 3 ? (
+      <OnboardingSteps
+        step={step}
+        formData={formData}
+        setFormData={setFormData}
+        errors={errors}
+        clearError={clearError}
+        categoryOptions={resolvedCategories}
+        onLocalizedAcademyNameChange={handleLocalizedAcademyNameChange}
+        onLocalizedAdminNameChange={handleLocalizedAdminNameChange}
+        t={t}
+      />
+    ) : (
+      <OnboardingReviewStep
+        formData={formData}
+        categoryOptions={resolvedCategories}
+        registrationNumberDisplay={registrationNumberDisplay}
+        validationIssues={validationIssues}
+        submitAttempted={submitAttempted}
+        showAdminSection={true}
+        language={language}
+        formatNumber={formatNumber}
+        t={t}
+        onJumpToStep={(s) => setStep(s)}
+        onFixIssue={(issue) => {
+          setStep(issue.step);
+          setFocusFieldKey(issue.fieldKey);
+        }}
+      />
+    );
 
-        <div className="flex items-center justify-between gap-3 pt-3 max-w-2xl mx-auto w-full select-none border-0">
+  const footerActions = (
+    <>
+      <div>
+        {step > 1 ? (
           <CustomButton
             type="button"
-            variant="sub"
+            variant="secondary"
             size="sm"
-            onClick={step === 1 ? onCancel : handleBack}
+            onClick={handleBack}
             disabled={isSubmitting}
           >
-            {step === 1 ? t('actions.cancel', 'Cancel') : t('actions.back', 'Back')}
+            {t('actions.back', 'Back')}
           </CustomButton>
-
-          {step < 3 ? (
-            <CustomButton type="button" variant="primary" size="sm" onClick={handleNext}>
-              {t('actions.continue', 'Continue')}
-            </CustomButton>
-          ) : (
-            <CustomButton
-              type="button"
-              variant="primary"
-              size="sm"
-              icon={CheckCircleIcon}
-              loading={isSubmitting}
-              loadingText={t('actions.submitting', 'Creating Academy...')}
-              onClick={handleSubmit}
-            >
-              {t('actions.complete', 'Complete Academy Onboarding')}
-            </CustomButton>
-          )}
-        </div>
+        ) : onCancel ? (
+          <CustomButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
+            {t('actions.cancel', 'Cancel')}
+          </CustomButton>
+        ) : null}
       </div>
-    </DrawerContainer>
+
+      <div className="ms-auto">
+        {step < 4 ? (
+          <CustomButton type="button" variant="primary" size="sm" onClick={handleNext}>
+            {t('actions.next', 'Next')}
+          </CustomButton>
+        ) : (
+          <CustomButton
+            type="button"
+            variant="primary"
+            size="sm"
+            icon={CheckCircleIcon}
+            loading={isSubmitting}
+            loadingText={t('actions.submitting', 'Creating Academy...')}
+            onClick={handleSubmit}
+          >
+            {t('actions.complete', 'Complete Academy Onboarding')}
+          </CustomButton>
+        )}
+      </div>
+    </>
+  );
+
+  if (isEmbedded) {
+    return (
+      <DrawerContainer padding="none" spacing="normal">
+        <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full space-y-5 text-start">
+          <div className="p-4 rounded-2xl theme-bg-app border-0 shrink-0 w-full space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-2 text-xs font-bold">
+                <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+                  {t('review.registrationNumber', 'Registration Number')}:
+                </span>
+                <span className="font-mono theme-accent">{registrationNumberDisplay}</span>
+              </span>
+              <AutoSaveBadge
+                status={autoSaveStatus}
+                lastSavedAt={lastSavedAt}
+                size="sm"
+                variant="badge"
+              />
+            </div>
+            <Stepper
+              steps={wizardSteps}
+              currentStep={step}
+              onStepClick={(stepNum: number) => setStep(stepNum)}
+              clickable={true}
+              allowFutureClick={true}
+              showStepNumbers={true}
+              size="md"
+            />
+          </div>
+
+          <div className="flex-1 w-full">{stepBody}</div>
+
+          <div className="flex items-center justify-between gap-3 pt-3 w-full select-none border-0">
+            {footerActions}
+          </div>
+        </div>
+      </DrawerContainer>
+    );
+  }
+
+  return (
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full select-none space-y-5 text-start">
+      {/* Admission-Style Top Progress Card */}
+      <div className="theme-bg-surface rounded-3xl p-4 @[560px]:px-6 @[560px]:py-5 shadow-xs border-0 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <span className="inline-flex items-center gap-2 text-xs font-bold">
+            <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+              {t('review.registrationNumber', 'Registration Number')}:
+            </span>
+            <span className="font-mono theme-accent">{registrationNumberDisplay}</span>
+          </span>
+          <div className="ms-auto">
+            <AutoSaveBadge
+              status={autoSaveStatus}
+              lastSavedAt={lastSavedAt}
+              size="sm"
+              variant="badge"
+            />
+          </div>
+        </div>
+
+        <Stepper
+          steps={wizardSteps}
+          currentStep={step}
+          onStepClick={(stepNum: number) => setStep(stepNum)}
+          clickable={true}
+          allowFutureClick={true}
+          showStepNumbers={true}
+          size="md"
+        />
+      </div>
+
+      {/* Main Step Card */}
+      <div className="theme-bg-surface rounded-3xl p-5 @[580px]:p-6 shadow-xs border-0">
+        {stepBody}
+      </div>
+
+      {/* Admission-Style Bottom Navigation Bar */}
+      <div className="theme-bg-surface rounded-3xl px-5 py-3.5 shadow-xs border-0 flex items-center justify-between gap-3">
+        {footerActions}
+      </div>
+    </div>
   );
 }

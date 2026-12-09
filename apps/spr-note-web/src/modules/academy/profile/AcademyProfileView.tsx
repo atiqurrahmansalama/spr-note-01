@@ -2,7 +2,12 @@ import React from 'react';
 import { PageContainer } from '@/components/layout';
 import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
 import { CheckCircleIcon } from '@/components/ui/Icons';
+import { useAuth } from '@/context/AuthContext';
+import { useDrawerRegistration, useRightSidebar } from '@/context/RightSidebarContext';
+import { useTenant } from '@/context/TenantContext';
 import { useTranslation } from '@/i18n';
+import { isUserSuperAdmin } from '@/utils/roleUtils';
+import InstitutionEditForm from '@/modules/academy/campus-structure/academies/InstitutionEditForm';
 import {
   AcademyContactLocationSection,
   AcademyCredentialsSection,
@@ -16,25 +21,43 @@ export const AcademyProfileView: React.FC<AcademyProfileViewProps> = ({
   isEmbedded = false,
 }) => {
   const { t, formatDate } = useTranslation('academyProfile');
+  const { openDrawer, closeDrawer } = useRightSidebar();
+  const { user } = useAuth();
+  const { isMultiTenantAdmin } = useTenant();
+  const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
 
   const {
-    fileInputRef,
     isLoading,
-    isEditing,
-    setIsEditing,
-    isSaving,
+    rawInstitution,
     formData,
+    loadData,
+    refreshInstitutions,
     typeLabel,
-    categoryOptions,
-    availableDistricts,
-    availableThanas,
-    handleFieldChange,
-    handleDivisionChange,
-    handleDistrictChange,
-    handleLogoUpload,
-    handleCancelEdit,
-    handleSave,
   } = useAcademyProfile();
+
+  useDrawerRegistration(
+    'academy-profile-edit',
+    () => ({
+      title: t('editProfile', 'Edit Academy Profile'),
+      subtitle: formData.name || t('defaultNamePlaceholder', 'Academy Name'),
+      category: 'Institution & Campus',
+      width: 'md',
+      content: (
+        <InstitutionEditForm
+          key={`academy-profile-edit-${rawInstitution?.id || formData.id || 'current'}`}
+          institution={rawInstitution || (formData as any)}
+          showStructureQuotas={isSuperAdmin}
+          onSuccess={() => {
+            closeDrawer();
+            loadData();
+            refreshInstitutions?.();
+          }}
+          onCancel={() => closeDrawer()}
+        />
+      ),
+    }),
+    [rawInstitution, formData, isSuperAdmin, closeDrawer, loadData, refreshInstitutions, t]
+  );
 
   if (isLoading) {
     return (
@@ -56,46 +79,21 @@ export const AcademyProfileView: React.FC<AcademyProfileViewProps> = ({
 
   return (
     <PageContainer isEmbedded={isEmbedded} className="pb-12">
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleLogoUpload}
-        accept="image/*"
-        className="hidden"
-      />
-
       <div className="space-y-5">
-        {/* Compact Identity Hero & Edit Actions (Zero Big Header, Zero KPI Cards) */}
+        {/* Clean Identity Hero (Opens Edit Onboard Academy drawer) */}
         <AcademyIdentityCard
           formData={formData}
-          typeLabel={typeLabel}
-          isEditing={isEditing}
-          isSaving={isSaving}
-          onTriggerLogoUpload={() => fileInputRef.current?.click()}
-          onStartEdit={() => setIsEditing(true)}
-          onCancelEdit={handleCancelEdit}
-          onSave={() => handleSave()}
+          onStartEdit={() => openDrawer('academy-profile-edit')}
         />
 
         {/* Main 2-Column Workspace Grid */}
         <div className="grid grid-cols-1 @[900px]:grid-cols-2 gap-5 items-stretch">
           <AcademyCredentialsSection
             formData={formData}
-            isEditing={isEditing}
             typeLabel={typeLabel}
-            categoryOptions={categoryOptions}
-            onFieldChange={handleFieldChange}
           />
 
-          <AcademyContactLocationSection
-            formData={formData}
-            isEditing={isEditing}
-            availableDistricts={availableDistricts}
-            availableThanas={availableThanas}
-            onFieldChange={handleFieldChange}
-            onDivisionChange={handleDivisionChange}
-            onDistrictChange={handleDistrictChange}
-          />
+          <AcademyContactLocationSection formData={formData} />
         </div>
 
         {/* Subtle Context Footer */}

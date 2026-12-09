@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useTranslation } from '@/i18n';
+import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import { ClockIcon, TimerIcon } from '@/components/ui/Icons';
 import CustomInput from '@/components/ui/CustomInput';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -35,6 +37,7 @@ export interface PeriodSlotFormProps {
 
 interface PeriodFormState {
   period_name: string;
+  period_name_i18n: Record<string, string>;
   slot_type: string;
   period_order: string;
   start_time: string;
@@ -76,6 +79,7 @@ export default function PeriodSlotForm({
 }: PeriodSlotFormProps) {
   const { showToast } = useToast();
   const { activeTenantId } = useTenant();
+  const { language } = useTranslation('academy');
   const isEdit = Boolean(editingSlot?.id);
 
   const sessionMinDate = useMemo(() => {
@@ -102,6 +106,10 @@ export default function PeriodSlotForm({
 
   const [formData, setFormData] = useState<PeriodFormState>({
     period_name: editingSlot?.period_name || '',
+    period_name_i18n: normalizeLocalizedValue(
+      (editingSlot as any)?.period_name_i18n || editingSlot?.period_name || '',
+      language
+    ),
     slot_type: editingSlot?.slot_type || 'TEACHING_PERIOD',
     period_order: String(editingSlot?.period_order ?? nextOrder ?? 1),
     start_time: editingSlot?.start_time ? editingSlot.start_time.slice(0, 5) : '08:00',
@@ -212,6 +220,10 @@ export default function PeriodSlotForm({
     if (editingSlot) {
       setFormData({
         period_name: editingSlot.period_name || '',
+        period_name_i18n: normalizeLocalizedValue(
+          (editingSlot as any)?.period_name_i18n || editingSlot?.period_name || '',
+          language
+        ),
         slot_type: editingSlot.slot_type || 'TEACHING_PERIOD',
         period_order: String(editingSlot.period_order ?? 1),
         start_time: editingSlot.start_time ? editingSlot.start_time.slice(0, 5) : '08:00',
@@ -224,15 +236,17 @@ export default function PeriodSlotForm({
       setSectionScope(editingSlot.section ? 'SPECIFIC' : 'ALL');
     } else {
       const initialOrdinal = getOrdinalPeriodLabel(nextOrder ?? 1);
+      const initialName = `${initialOrdinal}: `;
       setFormData((prev) => ({
         ...prev,
-        period_name: `${initialOrdinal}: `,
+        period_name: initialName,
+        period_name_i18n: normalizeLocalizedValue(initialName, language),
         period_order: String(nextOrder ?? 1),
         student_class: defaultClassId ? String(defaultClassId) : prev.student_class,
         effective_from: prev.effective_from || sessionMinDate,
       }));
     }
-  }, [editingSlot, defaultClassId, nextOrder, sessionMinDate]);
+  }, [editingSlot, defaultClassId, nextOrder, sessionMinDate, language]);
 
   useEffect(() => {
     if (formData.start_time && formData.end_time) {
@@ -246,7 +260,6 @@ export default function PeriodSlotForm({
     return periodCategories.map((c) => ({
       value: String(c.code || c.id || ''),
       label: c.name,
-      badge: c.badge || c.name,
     }));
   }, [periodCategories]);
 
@@ -430,20 +443,30 @@ export default function PeriodSlotForm({
         {/* 1. Slot Timing & Category */}
         <DrawerSection title="Slot Timing & Sequence" icon={TimerIcon}>
           <CustomInput
+            multiLanguage={true}
             label="Period Name"
             required
             placeholder="e.g. 1st Period: Hifz Revision, Tiffin Break"
-            value={formData.period_name}
-            onChange={(val: string) => setFormData((prev) => ({ ...prev, period_name: val }))}
+            value={formData.period_name_i18n}
+            onChange={(val: any) => {
+              const map = normalizeLocalizedValue(val, language);
+              const primary = map.en || getLocalizedValue(map, language) || '';
+              setFormData((prev) => ({
+                ...prev,
+                period_name: primary,
+                period_name_i18n: map,
+              }));
+            }}
           />
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-3.5">
             <CustomSelect
               label="Period Category"
               options={slotTypeOptions}
               value={formData.slot_type}
               onChange={(val: string) => setFormData((prev) => ({ ...prev, slot_type: val }))}
               placeholder="Select Slot Type"
+              showBadge={false}
             />
 
             <CustomSelect
@@ -464,6 +487,10 @@ export default function PeriodSlotForm({
                   ...prev,
                   period_order: String(num),
                   period_name: newName,
+                  period_name_i18n: {
+                    ...prev.period_name_i18n,
+                    en: newName,
+                  },
                 }));
               }}
               placeholder="Select Period Number"
@@ -471,7 +498,7 @@ export default function PeriodSlotForm({
             />
           </div>
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-3.5">
             <CustomTimePicker
               label="Start Time"
               required

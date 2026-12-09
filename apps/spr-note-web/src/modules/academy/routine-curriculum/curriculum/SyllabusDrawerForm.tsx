@@ -18,6 +18,8 @@ import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layou
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { useAcademicData } from '@/hooks/useAcademicData';
+import { useTranslation } from '@/i18n';
+import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import { curriculumStore, academicYearsStore } from '@/utils/localStore';
 import { weeklyHolidaysStore } from '@/stores/calendarStore';
 import { fetchWithAuth } from '@/utils/authService';
@@ -38,6 +40,7 @@ export interface SyllabusDrawerFormProps {
 
 interface SyllabusFormState {
   name: string;
+  name_i18n?: Record<string, string>;
   subject: string;
   departmentId: string;
   departmentName: string;
@@ -62,6 +65,7 @@ interface SyllabusFormState {
   currentPage: number | string;
   targetDate: string;
   notes: string;
+  notes_i18n?: Record<string, string>;
 }
 
 export default function SyllabusDrawerForm({
@@ -77,6 +81,7 @@ export default function SyllabusDrawerForm({
   onCancel,
 }: SyllabusDrawerFormProps) {
   const { showToast } = useToast();
+  const { language } = useTranslation('academy');
   const { activeTenant, activeTenantId: contextTenantId } = useTenant();
   const effectiveTenantId =
     activeTenantId ||
@@ -169,6 +174,7 @@ export default function SyllabusDrawerForm({
 
   const [formData, setFormData] = useState<SyllabusFormState>({
     name: '',
+    name_i18n: { en: '', bn: '', ar: '', ur: '' },
     subject: '',
     departmentId: '',
     departmentName: '',
@@ -203,6 +209,7 @@ export default function SyllabusDrawerForm({
     currentPage: 0,
     targetDate: '',
     notes: '',
+    notes_i18n: { en: '', bn: '', ar: '', ur: '' },
   });
 
   const [customSemesterInput, setCustomSemesterInput] = useState<string>('');
@@ -264,6 +271,7 @@ export default function SyllabusDrawerForm({
 
       setFormData({
         name: item.name || '',
+        name_i18n: normalizeLocalizedValue((item as any).name_i18n || item.name || '', language),
         subject: item.subject || '',
         departmentId: deptId ? String(deptId) : '',
         departmentName: item.departmentName || matchedDept?.name || matchedClass?.department_name || '',
@@ -289,6 +297,7 @@ export default function SyllabusDrawerForm({
         currentPage: Number(item.currentPage) || 0,
         targetDate: item.targetDate || '',
         notes: item.notes || '',
+        notes_i18n: normalizeLocalizedValue((item as any).notes_i18n || item.notes || '', language),
       });
     } else {
       const firstClass = effectiveClasses.length > 0 ? effectiveClasses[0] : null;
@@ -619,6 +628,7 @@ export default function SyllabusDrawerForm({
     try {
       const payload = {
         name: formData.name.trim(),
+        name_i18n: formData.name_i18n,
         subject: formData.subject.trim() || 'General Studies',
         departmentId: formData.departmentId || null,
         departmentName: formData.departmentName || null,
@@ -658,6 +668,7 @@ export default function SyllabusDrawerForm({
         currentPage: Number(formData.currentPage || 0),
         targetDate: formData.targetDate || '',
         notes: formData.notes.trim() || '',
+        notes_i18n: formData.notes_i18n,
       };
 
       if (isEdit && item?.id) {
@@ -687,10 +698,15 @@ export default function SyllabusDrawerForm({
         {/* 1. Book & Teacher */}
         <DrawerSection title="Book & Subject" icon={BookOpenIcon}>
           <CustomInput
+            multiLanguage={true}
             label="Textbook Title"
             placeholder="e.g. Hidayah, Quduri, Math for Class 5"
-            value={formData.name}
-            onChange={(val: string) => setFormData((prev) => ({ ...prev, name: val }))}
+            value={formData.name_i18n}
+            onChange={(val: any) => {
+              const map = normalizeLocalizedValue(val, language);
+              const primary = map.en || getLocalizedValue(map, language) || '';
+              setFormData((prev) => ({ ...prev, name: primary, name_i18n: map }));
+            }}
             required
           />
 
@@ -864,7 +880,7 @@ export default function SyllabusDrawerForm({
 
           {!formData.hasVolumes ? (
             <div className="space-y-3.5 animate-fade-in">
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-2 gap-3.5">
                 <CustomInput
                   label="Start Page"
                   type="number"
@@ -952,7 +968,7 @@ export default function SyllabusDrawerForm({
                     required
                   />
 
-                  <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-2 gap-3.5">
                     <CustomInput
                       label="Start Page"
                       type="number"
@@ -1062,11 +1078,16 @@ export default function SyllabusDrawerForm({
           />
 
           <CustomInput
+            multiLanguage={true}
             label="Syllabus Scope Notes"
             type="textarea"
             rows={3}
-            value={formData.notes}
-            onChange={(val: string) => setFormData((prev) => ({ ...prev, notes: val }))}
+            value={formData.notes_i18n}
+            onChange={(val: any) => {
+              const map = normalizeLocalizedValue(val, language);
+              const primary = map.en || getLocalizedValue(map, language) || '';
+              setFormData((prev) => ({ ...prev, notes: primary, notes_i18n: map }));
+            }}
             placeholder="e.g. Volume 1 covers Kitab al-Taharah..."
             maxLength={300}
           />

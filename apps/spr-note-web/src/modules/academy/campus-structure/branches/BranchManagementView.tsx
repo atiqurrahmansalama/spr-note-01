@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   BuildingOfficeIcon,
   EditIcon,
@@ -7,20 +7,24 @@ import {
   TeacherIcon,
   CheckIcon,
   SleekCheckIcon,
-  TableIcon,
-  Squares2X2Icon,
+  PlusIcon,
 } from '@/components/ui/Icons';
 import ActionMenu from '@/components/ui/ActionMenu';
+import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
 import DataCardGrid from '@/components/ui/DataCardGrid';
+import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import EmptyState from '@/components/ui/EmptyState';
+import Pagination from '@/components/ui/Pagination';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
-import BranchForm from './BranchForm';
+import BranchForm, { getBranchLocalizedMap } from './BranchForm';
 import { getBranches, deleteBranch } from '@/api/academy';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useAcademicSession } from '@/context/AcademicSessionContext';
 import { getBranchDisplayName, branchCategoriesStore } from '@/utils/localStore';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useCampusStructureTranslation } from '../locales';
 import type { BranchRecord, BranchManagementViewProps } from './types';
 
@@ -30,10 +34,23 @@ function resolveBranchesCacheKey(tenantId: string | number | null | undefined): 
 
 export default function BranchManagementView({}: BranchManagementViewProps) {
   const { showToast } = useToast();
-  const { t, formatNumber } = useCampusStructureTranslation();
+  const { t, formatNumber, language } = useCampusStructureTranslation();
   const { activeTenantId } = useTenant();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const { activeBranch, setActiveBranch } = useAcademicSession();
+
+  const resolveBranchTitle = useCallback(
+    (branch: BranchRecord | null | undefined): string => {
+      if (!branch) return '';
+      const storedMap = branch.branch_name_i18n || getBranchLocalizedMap(activeTenantId, branch.id);
+      if (storedMap) {
+        const localized = getLocalizedValue(storedMap, language);
+        if (localized) return localized;
+      }
+      return getBranchDisplayName(branch);
+    },
+    [activeTenantId, language]
+  );
 
   const initialCachedBranches = (() => {
     try {
@@ -46,6 +63,10 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
 
   const [branches, setBranches] = useState<BranchRecord[]>(initialCachedBranches);
   const [loading, setLoading] = useState<boolean>(initialCachedBranches.length === 0);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
   const [deletingBranch, setDeletingBranch] = useState<BranchRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>(() => {
@@ -128,11 +149,53 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
     [setActiveBranch, showToast, t]
   );
 
+  const categoryOptions = useMemo(() => {
+    const categories = branchCategoriesStore.getCategories(activeTenantId);
+    return [
+      { value: 'ALL', label: t('allBranchTypes', 'All Branch Categories') },
+      ...categories.map((c: any) => ({
+        value: String(c.code || c.id || ''),
+        label: c.name || String(c.code || ''),
+      })),
+    ];
+  }, [activeTenantId, t]);
+
+  const filteredBranches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return branches.filter((b) => {
+      if (categoryFilter !== 'ALL' && b.branch_type !== categoryFilter) return false;
+      if (!q) return true;
+      const title = resolveBranchTitle(b).toLowerCase();
+      return (
+        title.includes(q) ||
+        (b.branch_name || '').toLowerCase().includes(q) ||
+        (b.branch_code || b.code || '').toLowerCase().includes(q) ||
+        (b.in_charge_name || '').toLowerCase().includes(q) ||
+        (b.district || b.city || b.address || '').toLowerCase().includes(q)
+      );
+    });
+  }, [branches, searchQuery, categoryFilter, resolveBranchTitle]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, categoryFilter, activeTenantId]);
+
+  const paginatedBranches = useMemo(() => {
+    const startIdx = (currentPage - 1) * pageSize;
+    return filteredBranches.slice(startIdx, startIdx + pageSize);
+  }, [filteredBranches, currentPage, pageSize]);
+
+  const hasFilters = Boolean(searchQuery.trim() || categoryFilter !== 'ALL');
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('ALL');
+  };
+
   useDrawerRegistration(
     'branch',
-    (params) => {
-      const mode = params.get('mode') || 'add';
-      const branchId = params.get('id');
+    (params: any) => {
+      const mode = (typeof params?.get === 'function' ? params.get('mode') : params?.mode) || 'add';
+      const branchId = typeof params?.get === 'function' ? params.get('id') : params?.id;
       const foundBranch = branchId
         ? branches.find((b) => String(b.id) === String(branchId)) || null
         : null;
@@ -141,9 +204,9 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
         title:
           mode === 'add'
             ? t('registerBranchDrawer', 'Register Academic Branch')
-            : `${t('editBranchDrawer', 'Edit Branch')}: ${getBranchDisplayName(foundBranch) || ''}`,
+            : `${t('editBranchDrawer', 'Edit Branch')}: ${resolveBranchTitle(foundBranch)}`,
         category: t('drawerCategory', 'Institution & Campus'),
-        size: 'lg',
+        width: 'md',
         content: (
           <BranchForm
             key={branchId ? `edit-branch-${branchId}` : 'add-branch'}
@@ -158,7 +221,7 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
         ),
       };
     },
-    [branches, loadData, closeDrawer, t]
+    [branches, loadData, closeDrawer, t, resolveBranchTitle]
   );
 
   const handleOpenEdit = (branch: BranchRecord) => {
@@ -191,15 +254,20 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
   const getActionMenuItems = (branch: BranchRecord) => {
     const isCurrentActive = String(branch.id) === String(activeBranch?.id);
     return [
-      ...(!isCurrentActive
-        ? [
-            {
-              label: t('makeActiveCampus', 'Make Active Campus'),
-              icon: SleekCheckIcon,
-              onClick: () => handleSetActiveBranch(branch),
-            },
-          ]
-        : []),
+      isCurrentActive
+        ? {
+            label: t('activeBranchBadge', 'Current Active Branch'),
+            icon: CheckIcon,
+            active: true,
+            disabled: true,
+            onClick: () => {},
+          }
+        : {
+            label: t('switchToThisBranch', 'Switch to This Branch'),
+            icon: SleekCheckIcon,
+            onClick: () => handleSetActiveBranch(branch),
+          },
+      { divider: true },
       {
         label: t('editBranch', 'Edit Branch'),
         icon: EditIcon,
@@ -239,7 +307,7 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
           <div className="space-y-1 py-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-sm theme-text-primary block">
-                {getBranchDisplayName(branch)}
+                {resolveBranchTitle(branch)}
               </span>
               {isCurrentActive && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full theme-bg-accent theme-accent-text inline-flex items-center gap-1">
@@ -296,15 +364,20 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
     },
     {
       key: 'capacity',
-      header: t('colCapacity', 'Capacity'),
+      header: t('activeStudents', 'Students / Sections'),
       align: 'center' as const,
-      headerClassName: 'w-24 text-center',
-      cellClassName: 'w-24 text-center',
-      render: (branch: BranchRecord) => (
-        <span className="text-xs font-bold font-mono theme-text-primary px-2.5 py-1 rounded-xl theme-bg-app border-0 inline-block">
-          {branch.capacity ? formatNumber(branch.capacity) : '—'}
-        </span>
-      ),
+      headerClassName: 'w-36 text-center',
+      cellClassName: 'w-36 text-center',
+      render: (branch: BranchRecord) => {
+        const stuCount = branch.total_students ?? 0;
+        const secCount = branch.total_sections ?? 0;
+        return (
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold font-mono theme-text-primary px-2.5 py-1 rounded-xl theme-bg-app border-0">
+            <span>{formatNumber(stuCount)}</span>
+            <span className="text-[10px] font-normal theme-text-secondary">/ {formatNumber(secCount)}s</span>
+          </div>
+        );
+      },
     },
     {
       key: 'actions',
@@ -313,7 +386,7 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
       headerClassName: 'w-16 text-right',
       cellClassName: 'w-16 text-right',
       render: (branch: BranchRecord) => (
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <ActionMenu items={getActionMenuItems(branch)} align="right" />
         </div>
       ),
@@ -337,7 +410,7 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-bold theme-text-primary text-sm leading-tight truncate group-hover:theme-accent transition-colors">
-                  {getBranchDisplayName(branch)}
+                  {resolveBranchTitle(branch)}
                 </h3>
                 {isCurrentActive && (
                   <div className="w-5 h-5 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0">
@@ -373,9 +446,9 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span>{t('colCapacity', 'Capacity')}:</span>
+              <span>{t('activeStudents', 'Students & Sections')}:</span>
               <span className="font-mono font-bold theme-text-primary">
-                {branch.capacity ? formatNumber(branch.capacity) : '—'}
+                {formatNumber(branch.total_students ?? 0)} ({formatNumber(branch.total_sections ?? 0)}s)
               </span>
             </div>
           </div>
@@ -402,48 +475,74 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
 
   return (
     <div className="flex flex-col w-full space-y-4 @container">
-      {/* Compact Header & Switcher Row */}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2">
-          <BuildingOfficeIcon className="w-4 h-4 theme-accent" />
-          <h5 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-            {t('campusBranchesTitle', 'Campus Branches')} ({formatNumber(branches.length)})
-          </h5>
-        </div>
+      {/* Container-Responsive FilterBox Toolbar */}
+      <DataViewToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t(
+          'searchBranchesPlaceholder',
+          'Search branches by name, code, location, or in-charge...'
+        )}
+        viewMode={viewMode}
+        onViewModeChange={handleViewModeChange}
+        tableLabel={t('tableView', 'Table View')}
+        cardsLabel={t('cardsView', 'Cards View')}
+        onRefresh={loadData}
+        loading={loading}
+        hasActiveFilters={hasFilters}
+        onResetFilters={handleResetFilters}
+        filteredCount={filteredBranches.length}
+        totalCount={branches.length}
+        itemLabel={t('tabBranches', 'Branches')}
+        filterElement={
+          <div className="w-full @[480px]:max-w-[260px]">
+            <CustomSelect
+              options={categoryOptions}
+              value={categoryFilter}
+              onChange={(val: any) => setCategoryFilter(String(val || 'ALL'))}
+              placeholder={t('allBranchTypes', 'All Branch Categories')}
+              showBadge={false}
+            />
+          </div>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => handleViewModeChange(viewMode === 'grid' ? 'table' : 'grid')}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-surface border-0 hover:theme-bg-elevated/40 theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 select-none"
+      {!loading && filteredBranches.length === 0 ? (
+        <EmptyState
+          icon={BuildingOfficeIcon}
+          iconVariant="sub"
           title={
-            viewMode === 'grid'
-              ? t('switchToTable', 'Switch to Table View')
-              : t('switchToCards', 'Switch to Cards View')
+            hasFilters
+              ? t('noMatchingBranches', 'No Matching Branches')
+              : t('noBranchesFound', 'No Branches Found')
           }
-        >
-          {viewMode === 'grid' ? (
-            <>
-              <TableIcon className="w-3.5 h-3.5 theme-accent" />
-              <span>{t('tableView', 'Table View')}</span>
-            </>
-          ) : (
-            <>
-              <Squares2X2Icon className="w-3.5 h-3.5 theme-accent" />
-              <span>{t('cardsView', 'Cards View')}</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {viewMode === 'table' ? (
+          description={
+            hasFilters
+              ? t('emptyMatchDesc', 'No records match your current search and filter criteria.')
+              : t('noBranchesSub', 'Get started by creating your first campus branch or facility.')
+          }
+          action={
+            hasFilters
+              ? {
+                  label: t('clearFilters', 'Clear Filters'),
+                  onClick: handleResetFilters,
+                }
+              : {
+                  label: t('actionAddBranch', 'Add Academic Branch'),
+                  icon: PlusIcon,
+                  onClick: () => openDrawer('branch', { mode: 'add' }),
+                }
+          }
+        />
+      ) : viewMode === 'table' ? (
         <DataTable
           columns={tableColumns}
-          data={branches}
+          data={paginatedBranches}
           loading={loading}
           loadingMessage={t('loadingBranches', 'Loading academic branches...')}
           keyExtractor={(b: BranchRecord, idx: number) => String(b.id || `branch_${idx}`)}
-          cellPaddingClass="py-3.5 px-4 sm:px-5"
-          headerCellClassName="py-3 px-4 sm:px-5 text-xs uppercase tracking-wider font-bold"
+          cellPaddingClass="py-3.5 px-4 @[520px]:px-5"
+          headerCellClassName="py-3 px-4 @[520px]:px-5 text-xs uppercase tracking-wider font-bold"
           emptyIcon={BuildingOfficeIcon}
           emptyTitle={t('noBranchesFound', 'No Branches Found')}
           emptySubMessage={t(
@@ -454,7 +553,7 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
         />
       ) : (
         <DataCardGrid
-          data={branches}
+          data={paginatedBranches}
           renderCard={renderBranchCard}
           isLoading={loading}
           loadingMessage={t('loadingBranches', 'Loading academic branches...')}
@@ -465,6 +564,22 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
             'Get started by creating your first campus branch or facility.'
           )}
           gridClassName="grid grid-cols-1 @[560px]:grid-cols-2 @[920px]:grid-cols-3 gap-4"
+        />
+      )}
+
+      {!loading && filteredBranches.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredBranches.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 20, 50]}
+          itemLabel={t('branchesFooterLabel', 'branches')}
+          className="mt-2"
         />
       )}
 

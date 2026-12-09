@@ -8,19 +8,23 @@
  * Fully localized with 4-language i18n support.
  */
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SessionsIcon, PlusIcon } from '@/components/ui/Icons';
 import CustomButton from '@/components/ui/CustomButton';
+import CustomSelect from '@/components/ui/CustomSelect';
+import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import EmptyState from '@/components/ui/EmptyState';
+import Pagination from '@/components/ui/Pagination';
 import { useRightSidebar } from '@/context/RightSidebarContext';
+import { getAcademicYearStatus } from '@/utils/localStore';
 import { AcademicYear, AcademicYearsManagementViewProps } from './types';
 import { useAcademicYears } from './hooks/useAcademicYears';
 import { AcademicYearCard } from './components';
 import { useTranslation } from '@/i18n';
+import { useCampusStructureTranslation } from '../locales';
 
 export default function AcademicYearsManagementView({
-  isEmbedded = false,
   hideHeader = false,
-  hideMetrics = false,
 }: AcademicYearsManagementViewProps) {
   const { openDrawer } = useRightSidebar();
   const {
@@ -31,54 +35,82 @@ export default function AcademicYearsManagementView({
   } = useAcademicYears();
 
   const { t, formatNumber } = useTranslation('academy');
+  const { t: tCampus } = useCampusStructureTranslation();
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [systemFilter, setSystemFilter] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'ALL', label: tCampus('allStatuses', 'All Statuses') },
+      { value: 'ACTIVE', label: tCampus('statusActive', 'Active') },
+      { value: 'UPCOMING', label: tCampus('statusUpcoming', 'Upcoming') },
+      { value: 'PAST', label: tCampus('statusCompleted', 'Completed') },
+    ],
+    [tCampus]
+  );
+
+  const systemOptions = useMemo(
+    () => [
+      { value: 'ALL', label: tCampus('allTermSystems', 'All Term Systems') },
+      { value: 'SEMESTER', label: t('semesterSystem', 'Semester System') },
+      { value: 'TRIMESTER', label: t('trimesterSystem', 'Trimester System') },
+      { value: 'QUARTER', label: t('quarterSystem', 'Quarter System') },
+      { value: 'ANNUAL', label: t('annualSession', 'Annual Session') },
+      { value: 'CUSTOM', label: t('customTermSystem', 'Custom Term System') },
+    ],
+    [t, tCampus]
+  );
+
+  const filteredYears = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return academicYears.filter((ay) => {
+      if (statusFilter !== 'ALL') {
+        const st = getAcademicYearStatus(ay.startDate, ay.endDate);
+        const normalizedSt = st === 'COMPLETED' ? 'PAST' : st;
+        if (normalizedSt !== statusFilter) return false;
+      }
+      if (systemFilter !== 'ALL' && ay.termSystem !== systemFilter) return false;
+      if (!q) return true;
+      const termsText = (ay.terms || []).map((term) => term.name).join(' ').toLowerCase();
+      return (ay.name || '').toLowerCase().includes(q) || termsText.includes(q);
+    });
+  }, [academicYears, searchQuery, statusFilter, systemFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, systemFilter]);
+
+  const paginatedYears = useMemo(() => {
+    const startIdx = (currentPage - 1) * pageSize;
+    return filteredYears.slice(startIdx, startIdx + pageSize);
+  }, [filteredYears, currentPage, pageSize]);
+
+  const hasFilters = Boolean(searchQuery.trim() || statusFilter !== 'ALL' || systemFilter !== 'ALL');
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('ALL');
+    setSystemFilter('ALL');
+  };
 
   // Open Drawer for Add/Edit
   const handleOpenAdd = () => {
-    openDrawer('campus-action', { type: 'academic_years', mode: 'add' });
+    openDrawer('campus-action', { action: 'academic_years', mode: 'add' });
   };
 
   const handleOpenEdit = (year: AcademicYear) => {
-    openDrawer('campus-action', { type: 'academic_years', mode: 'edit', yearId: year.id });
+    openDrawer('campus-action', { action: 'academic_years', mode: 'edit', yearId: year.id, data: year });
   };
 
   const handleSwitchSession = (year: AcademicYear) => {
-    openDrawer('campus-action', { type: 'switch_session', yearId: year.id });
+    openDrawer('campus-action', { action: 'switch_session', yearId: year.id });
   };
 
-  // Empty State: Zero Academic Years
-  if (academicYears.length === 0) {
-    return (
-      <div className="p-12 text-center border-0 rounded-3xl theme-bg-surface shadow-xs flex flex-col items-center justify-center gap-3 animate-fade-in">
-        <div className="p-3 rounded-2xl theme-bg-app border-0 theme-text-secondary opacity-60 shadow-xs">
-          <SessionsIcon className="w-6 h-6" />
-        </div>
-        <div>
-          <h4 className="text-sm font-bold theme-text-primary">
-            {t('noAcademicYearsFound', 'No Academic Years Found')}
-          </h4>
-          <p className="text-xs theme-text-secondary mt-0.5">
-            {t(
-              'noAcademicYearsSubMessage',
-              'Configure an academic year to scope classes, admissions, routines, and exam schedules.'
-            )}
-          </p>
-        </div>
-        <CustomButton
-          type="button"
-          variant="primary"
-          size="sm"
-          icon={PlusIcon}
-          onClick={handleOpenAdd}
-          className="mt-2"
-        >
-          {t('createAcademicYear', 'Create Academic Year')}
-        </CustomButton>
-      </div>
-    );
-  }
-
   return (
-    <div className="@container flex flex-col w-full space-y-5 animate-fade-in">
+    <div className="@container flex flex-col w-full space-y-4 animate-fade-in">
       {/* ─── 0. Top Management Toolbar / Header ───────────────────────── */}
       {!hideHeader && (
         <div className="flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3 pb-3 border-0">
@@ -113,25 +145,106 @@ export default function AcademicYearsManagementView({
         </div>
       )}
 
-      {/* ─── 1. Collapsible Academic Year Cards Stack ─────────────────── */}
-      <div className="space-y-4">
-        {academicYears.map((ay) => {
-          const isAct = String(globalActiveYear?.id) === String(ay.id);
+      {/* ─── FilterBox Toolbar ────────────────────────────────────────── */}
+      {academicYears.length > 0 && (
+        <DataViewToolbar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={tCampus(
+            'searchYearsPlaceholder',
+            'Search academic years, Hijri span, or terms...'
+          )}
+          hasActiveFilters={hasFilters}
+          onResetFilters={handleResetFilters}
+          filteredCount={filteredYears.length}
+          totalCount={academicYears.length}
+          itemLabel={tCampus('tabAcademicYears', 'Academic Years')}
+          filterElement={
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 w-full">
+              <CustomSelect
+                options={statusOptions}
+                value={statusFilter}
+                onChange={(val: any) => setStatusFilter(String(val || 'ALL'))}
+                showBadge={false}
+              />
+              <CustomSelect
+                options={systemOptions}
+                value={systemFilter}
+                onChange={(val: any) => setSystemFilter(String(val || 'ALL'))}
+                showBadge={false}
+              />
+            </div>
+          }
+        />
+      )}
 
-          return (
-            <AcademicYearCard
-              key={ay.id}
-              year={ay}
-              isGlobalActive={isAct}
-              defaultExpanded={false}
-              onEdit={handleOpenEdit}
-              onDelete={deleteAcademicYear}
-              onSwitchSession={handleSwitchSession}
-              onSetActive={setAsActiveYear}
-            />
-          );
-        })}
-      </div>
+      {/* ─── 1. EmptyState or Collapsible Academic Year Cards Stack ───── */}
+      {filteredYears.length === 0 ? (
+        <EmptyState
+          icon={SessionsIcon}
+          iconVariant="sub"
+          title={
+            hasFilters
+              ? tCampus('noMatchingYears', 'No Matching Academic Years')
+              : t('noAcademicYearsFound', 'No Academic Years Found')
+          }
+          description={
+            hasFilters
+              ? tCampus('emptyMatchDesc', 'No records match your current search and filter criteria.')
+              : t(
+                  'noAcademicYearsSubMessage',
+                  'Configure an academic year to scope classes, admissions, routines, and exam schedules.'
+                )
+          }
+          action={
+            hasFilters
+              ? {
+                  label: tCampus('clearFilters', 'Clear Filters'),
+                  onClick: handleResetFilters,
+                }
+              : {
+                  label: t('createAcademicYear', 'Create Academic Year'),
+                  icon: PlusIcon,
+                  onClick: handleOpenAdd,
+                }
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          {paginatedYears.map((ay) => {
+            const isAct = String(globalActiveYear?.id) === String(ay.id);
+
+            return (
+              <AcademicYearCard
+                key={ay.id}
+                year={ay}
+                isGlobalActive={isAct}
+                defaultExpanded={false}
+                onEdit={handleOpenEdit}
+                onDelete={deleteAcademicYear}
+                onSwitchSession={handleSwitchSession}
+                onSetActive={setAsActiveYear}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {filteredYears.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredYears.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 20, 50]}
+          itemLabel={tCampus('academicYearsFooterLabel', 'academic years')}
+          className="mt-2"
+        />
+      )}
     </div>
   );
 }

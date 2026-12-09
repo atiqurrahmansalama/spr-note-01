@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   LocationIcon,
   PhoneIcon,
+  PlusIcon,
   ShieldIcon,
   SleekCheckIcon,
   TrashIcon,
@@ -17,8 +18,9 @@ import ActionMenu from '@/components/ui/ActionMenu';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataCardGrid from '@/components/ui/DataCardGrid';
 import DataTable from '@/components/ui/DataTable';
-import DataViewFooter from '@/components/ui/DataViewFooter';
 import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import EmptyState from '@/components/ui/EmptyState';
+import Pagination from '@/components/ui/Pagination';
 import {
   deleteInstitution,
   getInstitutionCategories,
@@ -52,7 +54,7 @@ export default function InstitutionListView({
   showStructureQuotas = false,
 }: InstitutionListViewProps) {
   const { showToast } = useToast();
-  const { t, formatNumber } = useCampusStructureTranslation();
+  const { t, formatNumber, localizeEntity } = useCampusStructureTranslation();
   const { activeTenantId, switchInstitution, refreshInstitutions } = useTenant();
   const { openDrawer, closeDrawer } = useRightSidebar();
 
@@ -71,6 +73,8 @@ export default function InstitutionListView({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(12);
   const [decommissionTarget, setDecommissionTarget] = useState<InstitutionRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
@@ -201,23 +205,14 @@ export default function InstitutionListView({
     [categories, t]
   );
 
-  const activeAcademyOptions = useMemo(
-    () => [
-      { value: 'ALL', label: t('allCampusesScope', 'All Campuses (Global Scope)') },
-      ...institutions.map((inst) => ({
-        value: String(inst.id),
-        label: inst.name,
-      })),
-    ],
-    [institutions, t]
-  );
-
   const filteredInstitutions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return institutions.filter((inst) => {
       if (typeFilter !== 'ALL' && inst.institution_type !== typeFilter) return false;
       if (!q) return true;
+      const localizedName = localizeEntity(inst, ['name', 'name_i18n'], inst.name || '');
       return (
+        (localizedName || '').toLowerCase().includes(q) ||
         (inst.name || '').toLowerCase().includes(q) ||
         (inst.bangla_name || '').toLowerCase().includes(q) ||
         (inst.slug || '').toLowerCase().includes(q) ||
@@ -225,7 +220,22 @@ export default function InstitutionListView({
         (inst.phone || '').toLowerCase().includes(q)
       );
     });
-  }, [institutions, searchQuery, typeFilter]);
+  }, [institutions, searchQuery, typeFilter, localizeEntity]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, typeFilter, activeTenantId]);
+
+  const paginatedInstitutions = useMemo(() => {
+    const startIdx = (currentPage - 1) * pageSize;
+    return filteredInstitutions.slice(startIdx, startIdx + pageSize);
+  }, [filteredInstitutions, currentPage, pageSize]);
+
+  const hasFilters = Boolean(searchQuery.trim() || typeFilter !== 'ALL');
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setTypeFilter('ALL');
+  };
 
   const handleSwitchContext = (val: any) => {
     const targetId = val ? String(val) : 'ALL';
@@ -334,7 +344,9 @@ export default function InstitutionListView({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm theme-text-primary truncate">{inst.name}</span>
+                <span className="font-bold text-sm theme-text-primary truncate">
+                  {localizeEntity(inst, ['name', 'name_i18n'], inst.name)}
+                </span>
                 {isCurrentActive && (
                   <div className="w-4 h-4 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0">
                     <CheckIcon className="w-2.5 h-2.5" />
@@ -430,7 +442,7 @@ export default function InstitutionListView({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold theme-text-primary text-sm leading-tight truncate group-hover:theme-accent transition-colors">
-                    {inst.name}
+                    {localizeEntity(inst, ['name', 'name_i18n'], inst.name)}
                   </h3>
                   {isCurrentActive && (
                     <div className="w-5 h-5 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0">
@@ -548,29 +560,55 @@ export default function InstitutionListView({
           count: formatNumber(selectedIds.length),
         })}
         onClearSelection={() => setSelectedIds([])}
+        hasActiveFilters={hasFilters}
+        onResetFilters={handleResetFilters}
+        filteredCount={filteredInstitutions.length}
+        totalCount={institutions.length}
+        itemLabel={t('academiesTitle', 'Academies')}
         filterElement={
-          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 w-full">
+          <div className="w-full @[480px]:max-w-[260px]">
             <CustomSelect
               label={t('academyTypeLabel', 'Academy Type')}
               options={typeFilterOptions}
               value={typeFilter}
               onChange={(val: any) => setTypeFilter(String(val || 'ALL'))}
-            />
-            <CustomSelect
-              label={t('activeAcademyLabel', 'Active Academy')}
-              options={activeAcademyOptions}
-              value={String(activeTenantId || 'ALL')}
-              onChange={handleSwitchContext}
-              placeholder={t('switchActiveAcademyPlaceholder', 'Switch Active Academy...')}
+              showBadge={false}
             />
           </div>
         }
       />
 
-      {viewMode === 'table' ? (
+      {!loading && filteredInstitutions.length === 0 ? (
+        <EmptyState
+          icon={BuildingOfficeIcon}
+          iconVariant="sub"
+          title={
+            hasFilters
+              ? t('noMatchingAcademies', 'No Matching Academies')
+              : t('noAcademiesFound', 'No Academies Found')
+          }
+          description={
+            hasFilters
+              ? t('emptyMatchDesc', 'No records match your current search and filter criteria.')
+              : t('noAcademiesSub', 'Onboard your first multi-tenant academy to get started.')
+          }
+          action={
+            hasFilters
+              ? {
+                  label: t('clearFilters', 'Clear Filters'),
+                  onClick: handleResetFilters,
+                }
+              : {
+                  label: t('actionOnboardAcademy', 'Onboard Academy'),
+                  icon: PlusIcon,
+                  onClick: () => openDrawer('institution', { mode: 'add' }),
+                }
+          }
+        />
+      ) : viewMode === 'table' ? (
         <DataTable
           columns={tableColumns}
-          data={filteredInstitutions}
+          data={paginatedInstitutions}
           loading={loading}
           keyExtractor={(inst: InstitutionRecord, idx: number) =>
             String(inst.id || `inst_${idx}`)
@@ -592,7 +630,7 @@ export default function InstitutionListView({
         />
       ) : (
         <DataCardGrid
-          data={filteredInstitutions}
+          data={paginatedInstitutions}
           renderCard={renderAcademyCard}
           isLoading={loading}
           emptyIcon={BuildingOfficeIcon}
@@ -610,11 +648,19 @@ export default function InstitutionListView({
         />
       )}
 
-      {!loading && institutions.length > 0 && (
-        <DataViewFooter
-          filteredCount={filteredInstitutions.length}
-          totalCount={institutions.length}
+      {!loading && filteredInstitutions.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredInstitutions.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[12, 24, 50]}
           itemLabel={t('academiesFooterLabel', 'academies & organizations')}
+          className="mt-2"
         />
       )}
 

@@ -880,7 +880,9 @@ const CustomInput = forwardRef(function CustomInput(
     innerRef.current?.focus();
   };
 
-  const multiLangFilledCount = localizedMap ? getFilledLanguagesCount(localizedMap) : 0;
+  const multiLangFilledCount = localizedMap
+    ? activeMultiLanguages.filter((l) => Boolean(String(localizedMap[l.code] || "").trim())).length
+    : 0;
 
   const multiLangToggleButton = isMultiLang && activeMultiLanguages.length > 1 ? (
     <button

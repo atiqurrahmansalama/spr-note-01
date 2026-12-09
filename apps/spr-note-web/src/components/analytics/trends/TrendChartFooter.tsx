@@ -108,6 +108,10 @@ export const TrendChartFooter: React.FC<TrendChartFooterProps> = ({
 
   if (!fields || fields.length === 0) return null;
 
+  // Show More / Show Less toggle whenever any footer field collapsed into a numeric summary (items > 3) or clipped horizontally
+  const hasCollapsedSummary = fields.some((field) => field.items && field.items.length > 3);
+  const canToggleDetails = hasCollapsedSummary || hasFooterOverflow || isFooterExpanded;
+
   return (
     <div className={`pt-2.5 border-0 select-none ${className}`}>
       <div
@@ -129,7 +133,7 @@ export const TrendChartFooter: React.FC<TrendChartFooterProps> = ({
 
       {/* Toggle More / Less button placed cleanly at the bottom right with reserved min-height to prevent layout shifts */}
       <div className="flex items-center justify-end min-h-[22px] pt-1">
-        {(hasFooterOverflow || isFooterExpanded) && (
+        {canToggleDetails && (
           <button
             type="button"
             onClick={() => setIsFooterExpanded((prev) => !prev)}

@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useTheme } from "../../context/useTheme";
 import { useTranslation } from "../../i18n/useTranslation";
-import { SUPPORTED_LANGUAGES } from "../../i18n/constants";
 import type { LanguageCode } from "../../i18n/types";
 import {
   AcademicCapIcon,
@@ -32,7 +31,7 @@ export default function PortalTopUtilityBar({
   rightExtra,
 }: PortalTopUtilityBarProps): React.JSX.Element {
   const { modeId, setModeId, effectiveMode, systemMode } = useTheme();
-  const { t, language, setLanguage } = useTranslation("auth");
+  const { t, language, setLanguage, supportedLanguages } = useTranslation("auth");
 
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
@@ -41,7 +40,7 @@ export default function PortalTopUtilityBar({
   const resolvedBrandBadge = brandBadge || t("brandBadge", "One Platform. Complete Education");
   const isCurrentlyDark = (effectiveMode || modeId) === "dark";
 
-  const activeLangObj = SUPPORTED_LANGUAGES.find((l) => l.code === language);
+  const activeLangObj = supportedLanguages.find((l) => l.code === language) || supportedLanguages[0];
 
   // Close dropdown on outside click or Escape key
   useEffect(() => {
@@ -118,7 +117,7 @@ export default function PortalTopUtilityBar({
               role="menu"
               className="absolute end-0 mt-1.5 w-48 rounded-2xl theme-bg-surface shadow-xl p-1.5 z-[100] border-0 ring-0 animate-in fade-in zoom-in-95 duration-150"
             >
-              {SUPPORTED_LANGUAGES.map((lang) => {
+              {supportedLanguages.map((lang) => {
                 const isActive = language === lang.code;
                 return (
                   <button

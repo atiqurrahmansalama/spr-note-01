@@ -12,7 +12,44 @@ import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layou
 import { branchCategoriesStore } from '@/utils/localStore';
 import { useFormAutoSave } from '@/hooks';
 import { useCampusStructureTranslation } from '../locales';
+import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import type { BranchFormData, BranchFormProps } from './types';
+
+function resolveBranchI18nStoreKey(tenantId: string | number | null | undefined): string {
+  return `spr_branch_i18n_${tenantId && tenantId !== 'ALL' ? String(tenantId) : 'default'}_v1`;
+}
+
+export function getBranchLocalizedMap(
+  tenantId: string | number | null | undefined,
+  branchId: string | number | undefined | null
+): Record<string, string> | null {
+  if (!branchId) return null;
+  try {
+    const raw = localStorage.getItem(resolveBranchI18nStoreKey(tenantId));
+    if (!raw) return null;
+    const map = JSON.parse(raw);
+    return map?.[String(branchId)] || null;
+  } catch {
+    return null;
+  }
+}
+
+function saveBranchLocalizedMap(
+  tenantId: string | number | null | undefined,
+  branchId: string | number | undefined | null,
+  nameI18n: Record<string, string>
+) {
+  if (!branchId) return;
+  try {
+    const key = resolveBranchI18nStoreKey(tenantId);
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : {};
+    parsed[String(branchId)] = nameI18n;
+    localStorage.setItem(key, JSON.stringify(parsed));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export default function BranchForm({
   branch = null,
@@ -22,7 +59,7 @@ export default function BranchForm({
 }: BranchFormProps) {
   const activeBranchData = branch || editingBranch;
   const { showToast } = useToast();
-  const { t, formatNumber } = useCampusStructureTranslation();
+  const { t, formatNumber, language } = useCampusStructureTranslation();
   const { activeTenantId, institutions, isMultiTenantAdmin, currentInstitution } = useTenant();
   const isEdit = Boolean(activeBranchData?.id);
 
@@ -59,15 +96,22 @@ export default function BranchForm({
       '';
 
     if (activeBranchData) {
+      const storedI18n =
+        activeBranchData.branch_name_i18n ||
+        getBranchLocalizedMap(activeTenantId, activeBranchData.id);
+      const rawName = activeBranchData.branch_name || activeBranchData.name || '';
+      const resolvedNameI18n = normalizeLocalizedValue(storedI18n || rawName, language);
       return {
         institution: defaultInstId,
-        branch_name: activeBranchData.branch_name || activeBranchData.name || '',
+        branch_name: rawName,
+        branch_name_i18n: resolvedNameI18n,
         branch_code: activeBranchData.branch_code || activeBranchData.code || '',
         branch_type: activeBranchData.branch_type || 'MAIN_CAMPUS',
         in_charge_staff: activeBranchData.in_charge_staff || '',
         contact_phone: activeBranchData.contact_phone || '',
         contact_email: activeBranchData.contact_email || '',
         address: activeBranchData.address || '',
+        address_i18n: normalizeLocalizedValue(activeBranchData.address || '', language),
         district: activeBranchData.district || '',
         division: activeBranchData.division || '',
         maps_location_query: activeBranchData.address
@@ -80,27 +124,30 @@ export default function BranchForm({
     return {
       institution: defaultInstId,
       branch_name: '',
+      branch_name_i18n: { en: '', bn: '', ar: '', ur: '' },
       branch_code: '',
       branch_type: 'MAIN_CAMPUS',
       in_charge_staff: '',
       contact_phone: '',
       contact_email: '',
       address: '',
+      address_i18n: { en: '', bn: '', ar: '', ur: '' },
       district: '',
       division: '',
       maps_location_query: '',
       is_active: true,
     };
-  }, [activeBranchData, activeTenantId, currentInstitution]);
+  }, [activeBranchData, activeTenantId, currentInstitution, language]);
 
   const [formData, setFormData] = useState<BranchFormData>(initialValues);
   const [staffList, setStaffList] = useState<any[]>([]);
   const [loadingStaff, setLoadingStaff] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  const scopedTenantKey = activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : 'default';
   const storageKey = isEdit
-    ? `branch_edit_${activeBranchData?.id}`
-    : `branch_create_${formData.institution || 'default'}`;
+    ? `branch_${scopedTenantKey}_edit_${activeBranchData?.id}`
+    : `branch_${scopedTenantKey}_create_${formData.institution || 'default'}`;
 
   const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
     formData,
@@ -147,7 +194,7 @@ export default function BranchForm({
   const isQuotaReached = !isEdit && currentBranchCount >= branchQuotaLimit && !isMultiTenantAdmin;
 
   const isDirty = useMemo(
-    () => (Object.keys(initialValues) as Array<keyof BranchFormData>).some((k) => formData[k] !== initialValues[k]),
+    () => JSON.stringify(formData) !== JSON.stringify(initialValues),
     [formData, initialValues]
   );
 
@@ -193,11 +240,14 @@ export default function BranchForm({
     };
 
     try {
+      let savedRecord: any = null;
       if (isEdit && activeBranchData?.id) {
-        await updateBranch(activeBranchData.id, payload);
+        savedRecord = await updateBranch(activeBranchData.id, payload);
+        saveBranchLocalizedMap(activeTenantId, activeBranchData.id, formData.branch_name_i18n);
         showToast(t('branchUpdated', 'Academic Branch updated successfully!'), 'success');
       } else {
-        await createBranch(payload);
+        savedRecord = await createBranch(payload);
+        saveBranchLocalizedMap(activeTenantId, savedRecord?.id, formData.branch_name_i18n);
         showToast(t('branchCreated', 'Academic Branch registered successfully!'), 'success');
       }
       clearDraft();
@@ -244,11 +294,20 @@ export default function BranchForm({
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
               <div className="@[480px]:col-span-2">
                 <CustomInput
+                  multiLanguage={true}
                   label={t('branchNameLabel', 'Branch Name')}
                   required
                   placeholder={t('branchNamePlaceholder', 'e.g. Uttara Main Campus, Mirpur Sub-Branch')}
-                  value={formData.branch_name}
-                  onChange={(val: string) => setFormData({ ...formData, branch_name: val })}
+                  value={formData.branch_name_i18n}
+                  onChange={(val: any) => {
+                    const map = normalizeLocalizedValue(val, language);
+                    const primary = map.en || getLocalizedValue(map, language) || '';
+                    setFormData((prev) => ({
+                      ...prev,
+                      branch_name: primary,
+                      branch_name_i18n: map,
+                    }));
+                  }}
                 />
               </div>
 
@@ -279,10 +338,12 @@ export default function BranchForm({
         {/* Section 2: Location & Map */}
         <div className="pt-1">
           <AddressPickerInput
+            multiLanguageStreet={true}
             value={{
               division: formData.division,
               district: formData.district,
               street_address: formData.address,
+              street_address_i18n: formData.address_i18n,
               coordinates: formData.maps_location_query,
             }}
             onChange={(addr: any) => {
@@ -291,11 +352,11 @@ export default function BranchForm({
                 division: addr.division || '',
                 district: addr.district || '',
                 address: addr.street_address || addr.address || '',
+                address_i18n: addr.street_address_i18n || prev.address_i18n,
                 maps_location_query: addr.coordinates || addr.maps_location_query || '',
               }));
             }}
             title={t('locationTitle', 'Campus Location & Map')}
-            subTitle={t('locationSub', 'Select division, district, address, or drop a map pin')}
             showUpazila={true}
             showPostCode={true}
           />

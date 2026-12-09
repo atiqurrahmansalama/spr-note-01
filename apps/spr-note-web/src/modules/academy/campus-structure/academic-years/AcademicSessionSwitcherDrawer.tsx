@@ -35,7 +35,7 @@ export default function AcademicSessionSwitcherDrawer({
     setActiveSemester,
   } = useAcademicSession();
   const { showToast } = useToast();
-  const { t, formatNumber, formatDate } = useTranslation('academy');
+  const { t, formatNumber, formatDate, localizeEntity } = useTranslation('academy');
 
   function formatDateDisplay(dateStr: string): string {
     if (!dateStr) return '—';
@@ -101,13 +101,14 @@ export default function AcademicSessionSwitcherDrawer({
       const isCurrentActiveTerm =
         String(globalActiveYear?.id) === String(selectedYear.id) &&
         String(globalActiveSemester?.id) === String(tItem.id);
+      const localizedTermName = localizeEntity(tItem, ['name', 'name_i18n'], tItem.name);
       return {
         value: String(tItem.id),
-        label: `${tItem.name} (${formatDateDisplay(tItem.startDate)} – ${formatDateDisplay(tItem.endDate)})`,
+        label: `${localizedTermName} (${formatDateDisplay(tItem.startDate)} – ${formatDateDisplay(tItem.endDate)})`,
         badge: isCurrentActiveTerm ? t('activeSemesterTerm', 'Active Term') : undefined,
       };
     });
-  }, [selectedYear, globalActiveYear, globalActiveSemester, t]);
+  }, [selectedYear, globalActiveYear, globalActiveSemester, t, localizeEntity]);
 
   // Handle Year Change
   const handleYearChange = (yearId: string) => {
@@ -148,7 +149,7 @@ export default function AcademicSessionSwitcherDrawer({
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <form onSubmit={handleSubmit} className="space-y-6 pt-2 pb-10 sm:pb-12">
+      <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 pb-10 @[480px]:pb-12">
         {/* Section 1: Academic Year Selection */}
         <DrawerSection
           title={t('activeAcademicYear', 'Active Academic Year')}
@@ -171,7 +172,7 @@ export default function AcademicSessionSwitcherDrawer({
             />
 
             {selectedYear && (
-              <div className="p-3.5 rounded-xl theme-bg-sub border theme-border space-y-2">
+              <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="theme-text-secondary font-medium">
                     {t('sessionDates', 'Session Dates:')}
@@ -227,7 +228,7 @@ export default function AcademicSessionSwitcherDrawer({
               />
 
               {selectedTerm && (
-                <div className="p-3.5 rounded-xl theme-bg-sub border theme-border space-y-2">
+                <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="theme-text-secondary font-medium">
                       {t('termPeriod', 'Term Period:')}
@@ -242,7 +243,7 @@ export default function AcademicSessionSwitcherDrawer({
                       {t('termSequence', 'Term Sequence:')}
                     </span>
                     <span className="font-mono font-bold theme-accent">
-                      {selectedTerm.name}
+                      {localizeEntity(selectedTerm, ['name', 'name_i18n'], selectedTerm.name)}
                     </span>
                   </div>
                 </div>
@@ -252,7 +253,7 @@ export default function AcademicSessionSwitcherDrawer({
         )}
 
         {/* Global Context Notice */}
-        <div className="p-3.5 rounded-2xl theme-bg-sub/60 border theme-border text-xs flex items-start gap-2.5">
+        <div className="p-3.5 rounded-2xl theme-bg-app border-0 text-xs flex items-start gap-2.5">
           <ClockIcon className="w-4 h-4 theme-accent shrink-0 mt-0.5" />
           <div className="theme-text-secondary leading-relaxed">
             {t(

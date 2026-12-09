@@ -3,6 +3,8 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   AcademicCapIcon,
   BuildingOfficeIcon,
+  CalendarIcon,
+  ClockIcon,
   PlusIcon,
   SessionsIcon,
   ShieldCheckIcon,
@@ -52,7 +54,8 @@ export default function CampusProfileHubView() {
   const { t, formatNumber } = useCampusStructureTranslation();
 
   const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
-  const { branchMetrics, instMetrics, loadAllMetrics } = useCampusHubMetrics(activeTenantId);
+  const { branchMetrics, instMetrics, academicYearMetrics, loadAllMetrics } =
+    useCampusHubMetrics(activeTenantId);
 
   const canShowAcademiesTab =
     isSuperAdmin ||
@@ -153,8 +156,16 @@ export default function CampusProfileHubView() {
 
   useDrawerRegistration(
     'campus-action',
-    (payload: { action?: CampusHubTabId | string; data?: any } = {}) => {
-      const action = payload.action || activeTab;
+    (
+      payload: {
+        action?: CampusHubTabId | string;
+        type?: CampusHubTabId | string;
+        mode?: string;
+        yearId?: string;
+        data?: any;
+      } = {}
+    ) => {
+      const action = payload.action || payload.type || activeTab;
 
       if (action === 'switch_session' || action === 'switch_academic_session') {
         return {
@@ -164,7 +175,7 @@ export default function CampusProfileHubView() {
           width: 'md',
           content: (
             <AcademicSessionSwitcherDrawer
-              key={`switch-session-${activeTenantId || 'default'}`}
+              key={`switch-session-${activeTenantId || 'default'}-${payload.yearId || 'active'}`}
               onSaved={() => {
                 closeDrawer();
                 refreshAcademicYears?.();
@@ -177,7 +188,13 @@ export default function CampusProfileHubView() {
       }
 
       if (action === 'academic_years' || action === 'edit_academic_year') {
-        const editingYear = payload.data || null;
+        const editingYear =
+          payload.data ||
+          (payload.yearId
+            ? academicYearsStore
+                .getAcademicYears(activeTenantId)
+                .find((y: any) => String(y.id) === String(payload.yearId)) || null
+            : null);
         return {
           title: editingYear
             ? t('editYearDrawer', 'Edit Academic Year & Terms')
@@ -198,6 +215,7 @@ export default function CampusProfileHubView() {
                 showToast(t('hubTitle', 'Academic Year saved successfully!'), 'success');
                 closeDrawer();
                 refreshAcademicYears?.();
+                window.dispatchEvent(new CustomEvent('spr_academic_years_updated'));
                 loadAllMetrics();
               }}
               onCancel={() => closeDrawer()}
@@ -346,9 +364,11 @@ export default function CampusProfileHubView() {
           color: 'emerald',
         },
         {
-          label: t('studentCapacity', 'Student Capacity'),
-          value: formatNumber(branchMetrics.total_capacity || 0),
-          subLabel: t('allocatedSeats', 'Allocated Seats'),
+          label: t('activeStudents', 'Active Students'),
+          value: formatNumber(branchMetrics.total_students ?? 0),
+          subLabel: t('sectionsCountLabel', `${branchMetrics.total_sections || 0} Sections`, {
+            count: formatNumber(branchMetrics.total_sections || 0),
+          }),
           icon: StudentIcon,
           color: 'sky',
         },
@@ -362,8 +382,41 @@ export default function CampusProfileHubView() {
       ];
     }
 
+    if (activeTab === 'academic_years') {
+      return [
+        {
+          label: t('totalAcademicYears', 'Academic Years'),
+          value: formatNumber(academicYearMetrics.total_years || 0),
+          subLabel: t('configuredSessions', 'Configured Sessions'),
+          icon: SessionsIcon,
+          color: 'accent',
+        },
+        {
+          label: t('activeSessionLabel', 'Active Session'),
+          value: academicYearMetrics.active_year_name || '—',
+          subLabel: t('currentAcademicSession', 'Current Session'),
+          icon: CalendarIcon,
+          color: 'emerald',
+        },
+        {
+          label: t('configuredTermsLabel', 'Configured Terms'),
+          value: formatNumber(academicYearMetrics.total_terms || 0),
+          subLabel: t('acrossAllSessions', 'Across All Sessions'),
+          icon: AcademicCapIcon,
+          color: 'sky',
+        },
+        {
+          label: t('avgTermsPerYearLabel', 'Avg Terms / Year'),
+          value: formatNumber(academicYearMetrics.avg_terms_per_year || 0),
+          subLabel: t('termDensity', 'Term Density'),
+          icon: ClockIcon,
+          color: 'amber',
+        },
+      ];
+    }
+
     return [];
-  }, [activeTab, branchMetrics, instMetrics, formatNumber, t]);
+  }, [activeTab, branchMetrics, instMetrics, academicYearMetrics, formatNumber, t]);
 
   return (
     <PageContainer className="space-y-5 animate-fade-in">
@@ -379,7 +432,9 @@ export default function CampusProfileHubView() {
       />
 
       {activeMetrics.length > 0 && (
-        <MetricsGrid items={activeMetrics} variant="kpi" cols={4} />
+        <div className="@container w-full">
+          <MetricsGrid items={activeMetrics} variant="kpi" cols={4} />
+        </div>
       )}
 
       <div className="w-full">

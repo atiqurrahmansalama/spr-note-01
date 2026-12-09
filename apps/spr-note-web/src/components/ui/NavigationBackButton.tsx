@@ -4,7 +4,51 @@ import {
   ArrowLeftIcon,
   HistoryIcon,
   DashboardIcon,
+  BookOpenIcon,
+  SessionsIcon,
+  AcademicCapIcon,
+  BanknotesIcon,
+  TeacherIcon,
+  StudentIcon,
+  BuildingOfficeIcon,
+  DepartmentIcon,
+  HomeIcon,
+  BellIcon,
+  SettingsIcon,
+  PrinterIcon,
+  ShortcutsIcon,
+  AppGuideIcon,
+  InfoIcon,
 } from './Icons';
+
+/**
+ * Resolves a distinct project module icon for Navigation History entries
+ * based on canonical route path and category.
+ */
+function resolveHistoryModuleIcon(
+  path: string,
+  category?: string
+): React.ComponentType<{ className?: string }> {
+  const p = String(path || '').toLowerCase();
+  const c = String(category || '').toLowerCase();
+
+  if (p === '/' || p.startsWith('/dashboard') || c.includes('dashboard')) return DashboardIcon;
+  if (p.includes('progress') || p.includes('studies') || p.includes('lesson') || p.includes('recitation') || p.includes('homework') || c.includes('daily classroom')) return BookOpenIcon;
+  if (p.includes('exam') || p.includes('mark') || p.includes('tabulation') || p.includes('transcript') || p.includes('admit') || p.includes('seat-plan') || p.includes('grading') || c.includes('examination')) return AcademicCapIcon;
+  if (p.includes('finance') || p.includes('billing') || p.includes('payroll') || p.includes('ledger') || c.includes('finance')) return BanknotesIcon;
+  if (p.includes('staff') || p.includes('teacher') || c.includes('staff')) return TeacherIcon;
+  if (p.includes('admission') || p.includes('student') || c.includes('student')) return StudentIcon;
+  if (p.includes('campus') || p.includes('branch') || p.includes('institution') || p.includes('academic-year') || p.includes('calendar') || c.includes('institution')) return BuildingOfficeIcon;
+  if (p.includes('residential') || p.includes('dormitory') || c.includes('residential') || c.includes('hostel')) return HomeIcon;
+  if (p.includes('classes') || p.includes('department') || p.includes('section') || p.includes('group') || p.includes('period') || c.includes('academic')) return DepartmentIcon;
+  if (p.includes('print') || c.includes('doclab')) return PrinterIcon;
+  if (p.includes('notification') || p.includes('announcement') || p.includes('approval') || p.includes('helpdesk') || p.includes('communication') || p.includes('bug') || c.includes('helpdesk')) return BellIcon;
+  if (p.includes('shortcut')) return ShortcutsIcon;
+  if (p.includes('guide')) return AppGuideIcon;
+  if (p.includes('about')) return InfoIcon;
+  if (p.includes('setting') || p.includes('preference') || p.includes('appearance') || p.includes('language') || p.includes('role') || p.includes('user-management') || p.includes('section-control') || p.includes('backup') || p.includes('trash') || c.includes('setting') || c.includes('app management')) return SettingsIcon;
+  return SessionsIcon;
+}
 import IconButton, { IconButtonSize, IconButtonVariant } from './IconButton';
 import ActionMenu, { ActionMenuHeader, ActionMenuItem } from './ActionMenu';
 import { useRightSidebar } from '../../context/RightSidebarContext';
@@ -223,7 +267,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
       items.push({
         key: 'drawer-parent-view',
         label: parentTitle,
-        icon: ArrowLeftIcon,
+        icon: resolveHistoryModuleIcon(location.pathname, currentMeta.category),
         active: true,
         onClick: () => {
           if (onClose) onClose();
@@ -233,13 +277,13 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
       });
     }
 
-    // Session visited routes (unique, deduplicated, single-line)
+    // Session visited routes (unique, deduplicated, single-line with module icons)
     if (pastRoutes.length > 0) {
       pastRoutes.slice(0, 6).forEach((item, idx) => {
         items.push({
           key: `hist-route-${idx}-${item.path}`,
           label: item.title,
-          icon: ArrowLeftIcon,
+          icon: resolveHistoryModuleIcon(item.path, item.category),
           onClick: () => navigateToHistoryPath(item.path),
         });
       });
