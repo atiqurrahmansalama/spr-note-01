@@ -5,7 +5,7 @@ import { useTenant } from '@/context/TenantContext';
 import { useTranslation } from '@/i18n';
 import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import { ClockIcon, TimerIcon } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { CustomTimePicker, formatDisplayTime } from '@repo/ui';
 import ReusableCalendar from '@/components/common/ReusableCalendar';

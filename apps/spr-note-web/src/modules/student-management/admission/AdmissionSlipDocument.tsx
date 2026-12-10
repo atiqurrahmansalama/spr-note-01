@@ -26,13 +26,11 @@ export default function AdmissionSlipDocument({
   const instPhone = currentInstitution?.phone || '';
 
   const studentId =
-    student.student_id_card_number ||
     student.uniq_id ||
+    student.student_id_card_number ||
     student.id_number ||
     (student.id
-      ? String(student.id).startsWith('stu_')
-        ? `STD-${new Date().getFullYear()}-${String(student.id).slice(-4).toUpperCase()}`
-        : `STD-${new Date().getFullYear()}-${String(student.id).padStart(4, '0')}`
+      ? `STD-${new Date().getFullYear()}-${String(student.id).replace(/\D/g, '').slice(-4).padStart(4, '0')}`
       : '--');
 
   const displayName =

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { SleekCheckIcon, ChevronIcon, AlertCircleIcon } from './Icons';
-import CustomInput from './CustomInput';
+import CustomInput from './custom-input';
 import { usePortalPosition } from '../../hooks/usePortalPosition';
 import PortalDropdownMenu from './PortalDropdownMenu';
 

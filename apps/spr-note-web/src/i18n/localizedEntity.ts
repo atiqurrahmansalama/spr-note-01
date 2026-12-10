@@ -61,19 +61,19 @@ export function getLocalizedValue(
   if (typeof value === 'string') return value;
 
   if (typeof value === 'object') {
-    // 1. Target language check
+    // 1. Target language check (use trim() for presence only so live trailing spaces stay intact)
     if (value[targetLang] !== undefined && value[targetLang] !== null && String(value[targetLang]).trim().length > 0) {
-      return String(value[targetLang]).trim();
+      return String(value[targetLang]);
     }
 
     // 2. Strict English default fallback when target language data is absent
     if (value[DEFAULT_LANGUAGE] !== undefined && value[DEFAULT_LANGUAGE] !== null && String(value[DEFAULT_LANGUAGE]).trim().length > 0) {
-      return String(value[DEFAULT_LANGUAGE]).trim();
+      return String(value[DEFAULT_LANGUAGE]);
     }
 
     // 3. Explicit secondary fallback if different
     if (fallbackLang !== DEFAULT_LANGUAGE && fallbackLang !== targetLang && value[fallbackLang] !== undefined && value[fallbackLang] !== null && String(value[fallbackLang]).trim().length > 0) {
-      return String(value[fallbackLang]).trim();
+      return String(value[fallbackLang]);
     }
   }
 
@@ -214,15 +214,76 @@ export function getPopulatedLanguageCodes(value: LocalizedFieldInput): LanguageC
   return [];
 }
 
+const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
+const ARABIC_SCRIPT_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const URDU_SPECIFIC_REGEX = /[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2\u067E\u0686\u0698\u06AF\u06A9]/;
+const LATIN_SCRIPT_REGEX = /[A-Za-z]/;
+
 /**
- * Detects the dominant script language of a given text string.
- * Returns 'bn' for Bengali, 'ar' for Arabic/Urdu, 'en' for English/Latin.
+ * Checks whether a text string contains alphabetic script characters belonging to the given language.
  */
-export function detectScriptLanguage(text: string, fallback: LanguageCode = DEFAULT_LANGUAGE): LanguageCode {
+export function hasLettersForLanguage(text: string, langCode: string): boolean {
+  if (!text) return false;
+  const code = String(langCode || '').toLowerCase();
+  if (code === 'en') return LATIN_SCRIPT_REGEX.test(text);
+  if (code === 'bn') return BENGALI_SCRIPT_REGEX.test(text);
+  if (code === 'ar' || code === 'ur') return ARABIC_SCRIPT_REGEX.test(text);
+  return false;
+}
+
+/**
+ * Extracts the newly inserted substring between a previous input string and next input string.
+ */
+export function extractNewlyTypedSegment(prevText: string, nextText: string): string {
+  if (!nextText) return '';
+  if (!prevText) return nextText;
+  if (nextText === prevText) return '';
+
+  let prefixLen = 0;
+  const minLen = Math.min(prevText.length, nextText.length);
+  while (prefixLen < minLen && prevText[prefixLen] === nextText[prefixLen]) {
+    prefixLen++;
+  }
+
+  let prevSuffix = prevText.length;
+  let nextSuffix = nextText.length;
+  while (
+    prevSuffix > prefixLen &&
+    nextSuffix > prefixLen &&
+    prevText[prevSuffix - 1] === nextText[nextSuffix - 1]
+  ) {
+    prevSuffix--;
+    nextSuffix--;
+  }
+
+  return nextText.slice(prefixLen, nextSuffix);
+}
+
+/**
+ * Detects the dominant script language of a given text string within optional allowed languages.
+ * Returns 'bn' for Bengali, 'ur' for Urdu-specific letters or active 'ur' context,
+ * 'ar' for Arabic script, and 'en' for English/Latin.
+ */
+export function detectScriptLanguage(
+  text: string,
+  fallback: LanguageCode = DEFAULT_LANGUAGE,
+  allowedLanguages?: readonly LanguageCode[]
+): LanguageCode {
   if (!text) return fallback;
-  if (/[\u0980-\u09FF]/.test(text)) return 'bn';
-  if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text)) return 'ar';
-  if (/[A-Za-z]/.test(text)) return 'en';
+  const isAllowed = (code: LanguageCode): boolean =>
+    !allowedLanguages || allowedLanguages.length === 0 || allowedLanguages.includes(code);
+
+  if (BENGALI_SCRIPT_REGEX.test(text) && isAllowed('bn')) return 'bn';
+
+  if (ARABIC_SCRIPT_REGEX.test(text)) {
+    if (fallback === 'ur' && isAllowed('ur')) return 'ur';
+    if (URDU_SPECIFIC_REGEX.test(text) && isAllowed('ur')) return 'ur';
+    if (fallback === 'ar' && isAllowed('ar')) return 'ar';
+    if (isAllowed('ar')) return 'ar';
+    if (isAllowed('ur')) return 'ur';
+  }
+
+  if (LATIN_SCRIPT_REGEX.test(text) && isAllowed('en')) return 'en';
   return fallback;
 }
 

@@ -133,6 +133,22 @@ class HasSectionAccess(BasePermission):
         if section_key == 'class_sections':
             return flags.get('classes_tab_sections', flags.get('student_classes', False))
 
+        if section_key == 'student_roster' and getattr(view, 'action', None) in (
+            'admission',
+            'next_registration_number',
+            'guardian_lookup',
+        ):
+            return any(
+                flags.get(k, False)
+                for k in (
+                    'student_roster',
+                    'student_admission',
+                    'student_admission_quick',
+                    'student_admission_full',
+                    'student_admission_online_qr',
+                )
+            )
+
         return flags.get(section_key, False)
 
 

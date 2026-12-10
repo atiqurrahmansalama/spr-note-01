@@ -5,7 +5,7 @@ import {
   KeyIcon,
   SaveIcon,
 } from '../../../../components/ui/Icons';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '../../../../components/layout';
 import { useRoleActions } from '../hooks/useRoleActions';
 import { RoleRecord, RoleFormData } from '../types';

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import CustomButton from '@/components/ui/CustomButton';
@@ -172,7 +172,18 @@ export default function Step3GuardianAddress({
           </div>
         </div>
 
-        <div className={`grid grid-cols-1 ${effectivePolicy.emergencyPhoneVisible ? '@[520px]:grid-cols-2' : ''} gap-4 items-start`}>
+        <div className={`grid grid-cols-1 ${effectivePolicy.emergencyPhoneVisible ? '@[520px]:grid-cols-2 @[780px]:grid-cols-3' : '@[520px]:grid-cols-2'} gap-4 items-start`}>
+          <div data-field-id="primary_guardian_email">
+            <CustomInput
+              id="adm-field-primary_guardian_email"
+              type="email"
+              label={t('step3.guardianEmail', 'Primary Guardian Email')}
+              value={sharedData.primary_guardian_email || ''}
+              onChange={(val: string) => onChange('primary_guardian_email', val)}
+              placeholder={t('step3.guardianEmailPlaceholder', 'guardian@example.com')}
+            />
+          </div>
+
           <CustomInput
             type="nid"
             label={t('step3.guardianNid', 'Guardian NID Number')}
@@ -182,13 +193,15 @@ export default function Step3GuardianAddress({
           />
 
           {effectivePolicy.emergencyPhoneVisible && (
-            <CustomInput
-              type="phone"
-              label={t('step3.emergencyPhone', 'Emergency Alternate Phone')}
-              value={sharedData.emergency_contact_phone || ''}
-              onChange={(val: string) => onChange('emergency_contact_phone', val)}
-              placeholder={t('step3.emergencyPhonePlaceholder', 'Alternate contact number')}
-            />
+            <div className="@[520px]:col-span-2 @[780px]:col-span-1">
+              <CustomInput
+                type="phone"
+                label={t('step3.emergencyPhone', 'Emergency Alternate Phone')}
+                value={sharedData.emergency_contact_phone || ''}
+                onChange={(val: string) => onChange('emergency_contact_phone', val)}
+                placeholder={t('step3.emergencyPhonePlaceholder', 'Alternate contact number')}
+              />
+            </div>
           )}
         </div>
       </div>

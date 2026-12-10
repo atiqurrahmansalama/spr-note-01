@@ -7,7 +7,7 @@ import {
   CalendarIcon,
   TimerIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
@@ -417,7 +417,7 @@ export default function SyllabusDrawerForm({
           p.section_name ||
           (typeof rawSec === 'object' ? (rawSec as any)?.section_name : null) ||
           (secId ? effectiveSections.find((s: any) => String(s.id) === secId)?.section_name : null);
-        const secBadge = secName ? ` • Section: ${secName}` : '';
+        const secBadge = secName ? ` â€¢ Section: ${secName}` : '';
 
         return {
           value: String(p.id),
@@ -1017,7 +1017,7 @@ export default function SyllabusDrawerForm({
                 <span className="text-xs theme-text-secondary font-medium">
                   Total:{' '}
                   <strong className="theme-text-primary font-bold font-mono text-sm">
-                    {formData.volumes?.length || 0} Volumes • {aggregateVolumeStats.totalTargetPages}{' '}
+                    {formData.volumes?.length || 0} Volumes â€¢ {aggregateVolumeStats.totalTargetPages}{' '}
                     Pages
                   </strong>
                 </span>

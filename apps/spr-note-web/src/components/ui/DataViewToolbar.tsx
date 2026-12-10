@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from './CustomInput';
+import CustomInput from './custom-input';
 import { RefreshIcon, CloseIcon } from './Icons';
 import IconButton from './IconButton';
 import ViewModeToggle from './ViewModeToggle';

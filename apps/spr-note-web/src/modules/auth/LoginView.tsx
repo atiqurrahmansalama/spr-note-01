@@ -136,7 +136,7 @@ export default function LoginView(): React.JSX.Element {
 
   // Deferred post-interaction validation (only displayed after blur or submit attempt)
   const identifierError = !isValidLoginIdentifier(usernameOrEmail)
-    ? t("invalidEmailOrPhone", "Please enter a valid email address or phone number.")
+    ? t("invalidEmailOrPhone", "Please enter a valid ID, email address or phone number.")
     : null;
   const passwordError = !password
     ? t("passwordRequired", "Please enter your password.")
@@ -249,14 +249,14 @@ export default function LoginView(): React.JSX.Element {
           <PortalInputField
             name="usernameOrEmail"
             type="text"
-            label={t("emailOrPhoneLabel", "Email or Phone Number")}
+            label={t("emailOrPhoneLabel", "ID, Email or Phone Number")}
             value={usernameOrEmail}
             onChange={(val) => {
               setUsernameOrEmail(val);
               if (authErrorBanner) setAuthErrorBanner(null);
             }}
             onBlur={() => setTouched((prev) => ({ ...prev, usernameOrEmail: true }))}
-            placeholder={t("emailOrPhonePlaceholder", "name@taleemos.com or 01700000000")}
+            placeholder={t("emailOrPhonePlaceholder", "STD-2026-0001 or email")}
             autoComplete="username"
             required
             disabled={loading}

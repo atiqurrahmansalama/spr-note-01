@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import TemplateTextarea from '@/components/ui/TemplateTextarea';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
@@ -121,7 +121,7 @@ export const LifecycleTimelineDrawerForm: React.FC<LifecycleTimelineDrawerFormPr
 
   return (
     <form onSubmit={handleSubmit} className="@container space-y-5 pt-2 pb-6 select-none">
-      {/* ─── 1. Date & Badge Row (Container Query Responsive) ─── */}
+      {/* â”€â”€â”€ 1. Date & Badge Row (Container Query Responsive) â”€â”€â”€ */}
       <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-start">
         <ReusableCalendar
           label="Milestone Date"
@@ -145,7 +145,7 @@ export const LifecycleTimelineDrawerForm: React.FC<LifecycleTimelineDrawerFormPr
         />
       </div>
 
-      {/* ─── 2. Milestone Header (Title) ─── */}
+      {/* â”€â”€â”€ 2. Milestone Header (Title) â”€â”€â”€ */}
       <CustomInput
         label="Header"
         placeholder={entityType === 'student' ? 'e.g. Enrolled in Tahfeez Class' : 'e.g. Promoted to Senior Ustadh'}
@@ -159,7 +159,7 @@ export const LifecycleTimelineDrawerForm: React.FC<LifecycleTimelineDrawerFormPr
         error={errors.title}
       />
 
-      {/* ─── 3. Subtitle ─── */}
+      {/* â”€â”€â”€ 3. Subtitle â”€â”€â”€ */}
       <CustomInput
         label="Subtitle"
         placeholder={entityType === 'student' ? 'e.g. Academic Session 2026-2027' : 'e.g. Department Transfer, Annual Session'}
@@ -170,16 +170,18 @@ export const LifecycleTimelineDrawerForm: React.FC<LifecycleTimelineDrawerFormPr
         }}
       />
 
-      {/* ─── 4. Description & Details (Reused TemplateTextarea) ─── */}
+      {/* â”€â”€â”€ 4. Description & Details (Reused TemplateTextarea) â”€â”€â”€ */}
       <TemplateTextarea
         label="Description"
         placeholder="Write concise context..."
+        moduleKey="timeline"
+        namespace="lifecycle_timeline_description"
         value={description}
         onChange={(val: string) => setDescription(val)}
         rows={3}
       />
 
-      {/* ─── 5. Milestone Icon & Milestone Color (Always 2 Columns in One Row Across All Screen Sizes) ─── */}
+      {/* â”€â”€â”€ 5. Milestone Icon & Milestone Color (Always 2 Columns in One Row Across All Screen Sizes) â”€â”€â”€ */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 items-start">
         {/* Column 1: Milestone Icon (Input Height h-[46px]) */}
         <div ref={iconDropdownRef} className="relative w-full">
@@ -255,7 +257,7 @@ export const LifecycleTimelineDrawerForm: React.FC<LifecycleTimelineDrawerFormPr
         />
       </div>
 
-      {/* ─── 7. Action Buttons ─── */}
+      {/* â”€â”€â”€ 7. Action Buttons â”€â”€â”€ */}
       <div className="flex items-center justify-end gap-3 pt-4">
         <CustomButton
           type="button"

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import CustomSelect from '../../../ui/CustomSelect';
-import CustomInput from '../../../ui/CustomInput';
+import CustomInput from '../../../ui/custom-input';
 import CustomCheckbox from '../../../ui/CustomCheckbox';
 import {
   PlusIcon,
@@ -107,7 +107,7 @@ export const DocLabLayoutTab: React.FC<DocLabLayoutTabProps> = ({
 
   return (
     <div className="@container space-y-6 pt-1 pb-6">
-      {/* ─── 1. Paper & Dimensions Section ─── */}
+      {/* â”€â”€â”€ 1. Paper & Dimensions Section â”€â”€â”€ */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 pb-2 border-b theme-border">
           <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
@@ -175,7 +175,7 @@ export const DocLabLayoutTab: React.FC<DocLabLayoutTabProps> = ({
         </div>
       </div>
 
-      {/* ─── 2. Institutional Branding & Title ─── */}
+      {/* â”€â”€â”€ 2. Institutional Branding & Title â”€â”€â”€ */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 pb-2 border-b theme-border">
           <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
@@ -204,7 +204,7 @@ export const DocLabLayoutTab: React.FC<DocLabLayoutTabProps> = ({
         </div>
       </div>
 
-      {/* ─── 3. Metadata Grid Box ─── */}
+      {/* â”€â”€â”€ 3. Metadata Grid Box â”€â”€â”€ */}
       {!isCustomDocxActive && (
         <div className="space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b theme-border">
@@ -229,7 +229,7 @@ export const DocLabLayoutTab: React.FC<DocLabLayoutTabProps> = ({
         </div>
       )}
 
-      {/* ─── 4. Watermark & Security ─── */}
+      {/* â”€â”€â”€ 4. Watermark & Security â”€â”€â”€ */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 pb-2 border-b theme-border">
           <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
@@ -259,7 +259,7 @@ export const DocLabLayoutTab: React.FC<DocLabLayoutTabProps> = ({
         </div>
       </div>
 
-      {/* ─── 5. Institutional Signatures & Authority Signers ─── */}
+      {/* â”€â”€â”€ 5. Institutional Signatures & Authority Signers â”€â”€â”€ */}
       <div className="space-y-3">
         <div className="flex items-center justify-between pb-2 border-b theme-border">
           <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">

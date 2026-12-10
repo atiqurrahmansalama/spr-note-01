@@ -1,6 +1,6 @@
 import React from 'react';
 import FilterBox from '@/components/ui/FilterBox';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { RoleSelect } from '@/components/selectors';
 import IconButton from '@/components/ui/IconButton';

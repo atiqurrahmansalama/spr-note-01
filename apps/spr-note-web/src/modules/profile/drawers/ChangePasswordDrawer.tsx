@@ -11,7 +11,7 @@ import {
   RefreshIcon,
   ShieldCheckIcon 
 } from '../../../components/ui/Icons';
-import CustomInput from '../../../components/ui/CustomInput';
+import CustomInput from '../../../components/ui/custom-input';
 import CustomButton from '../../../components/ui/CustomButton';
 import { DrawerContainer, DrawerFooter } from '../../../components/layout';
 import { useTranslation } from '../../../i18n';

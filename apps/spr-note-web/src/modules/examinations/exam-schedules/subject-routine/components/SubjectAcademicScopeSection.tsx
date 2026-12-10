@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import {
   DepartmentSelect,
   ClassSelect,
@@ -36,7 +36,7 @@ export default function SubjectAcademicScopeSection({
 }: SubjectAcademicScopeSectionProps) {
   return (
     <div className="space-y-6 text-left">
-      {/* ─── Academic Scope & Location ────────────────────────────────────── */}
+      {/* â”€â”€â”€ Academic Scope & Location â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="space-y-3.5">
         <div className="flex items-center gap-2 pb-2 border-b theme-border">
           <BuildingLibraryIcon className="w-4 h-4 theme-accent shrink-0" />
@@ -87,7 +87,7 @@ export default function SubjectAcademicScopeSection({
         </div>
       </div>
 
-      {/* ─── Examiner & Invigilation ─────────────────────────────────────── */}
+      {/* â”€â”€â”€ Examiner & Invigilation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="space-y-3.5">
         <div className="flex items-center gap-2 pb-2 border-b theme-border">
           <UserIcon className="w-4 h-4 theme-accent shrink-0" />
@@ -151,7 +151,7 @@ export default function SubjectAcademicScopeSection({
             label="Invigilation Notes / Instructions"
             value={formData.notes}
             onChange={(val: string) => setFormData((prev: any) => ({ ...prev, notes: val }))}
-            placeholder="e.g. Roll 1–40 in Hall A, Calculators strictly prohibited"
+            placeholder="e.g. Roll 1â€“40 in Hall A, Calculators strictly prohibited"
             icon={DocumentTextIcon}
           />
         </div>

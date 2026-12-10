@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import { SparklesIcon } from '@/components/ui/Icons';
 import { useTranslation } from '@/i18n';

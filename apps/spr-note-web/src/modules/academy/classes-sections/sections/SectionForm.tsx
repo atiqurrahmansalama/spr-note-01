@@ -4,7 +4,7 @@ import { useTenant } from '@/context/TenantContext';
 import { createSection, updateSection } from '@/api/academy';
 import { fetchWithAuth } from '@/utils/authService';
 import { ClassIcon, SectionIcon, GroupIcon } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { TeacherSelect, ClassSelect } from '@/components/selectors';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
@@ -192,7 +192,7 @@ export default function SectionForm({
           </div>
         )}
 
-        {/* ─── 1. Section Information ─── */}
+        {/* â”€â”€â”€ 1. Section Information â”€â”€â”€ */}
         <DrawerSection title="Section Information" icon={SectionIcon}>
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <ClassSelect
@@ -233,7 +233,7 @@ export default function SectionForm({
           />
         </DrawerSection>
 
-        {/* ─── 2. Group Divisions Configuration ─── */}
+        {/* â”€â”€â”€ 2. Group Divisions Configuration â”€â”€â”€ */}
         <DrawerSection title="Group Divisions" icon={GroupIcon}>
           <div className="p-4 rounded-2xl theme-bg-app border-0 shadow-2xs">
             <CustomCheckbox

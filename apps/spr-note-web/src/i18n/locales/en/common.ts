@@ -112,4 +112,11 @@ export const common = {
   nextNinetyDays: 'Next 90 Days',
   prevPeriod: 'Prev Period',
   nextPeriod: 'Next Period',
+  locked: 'Locked',
+  lockedHint: 'Locked / Read Only',
+  unsavedChanges: 'Unsaved changes',
+  unsavedPending: 'Unsaved changes pending...',
+  autoSaved: 'Auto-saved',
+  autoSavedAt: 'Auto-saved at {{time}}',
+  autoSavingHint: 'Auto-saving in background...',
 };

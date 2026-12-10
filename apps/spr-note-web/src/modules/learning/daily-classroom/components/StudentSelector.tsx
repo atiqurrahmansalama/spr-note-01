@@ -265,18 +265,23 @@ export default function StudentSelector({
         return false;
       });
 
-      // Canonical Student Directory ID resolution (Strict 'STU-B1BD3C86' standard)
+      // Canonical Student Directory ID resolution (STD-YEAR-0001 / legacy STU-* standard)
+      const isPrefixedId = (val: unknown): val is string => {
+        if (typeof val !== "string") return false;
+        const upper = val.trim().toUpperCase();
+        return upper.startsWith("STD-") || upper.startsWith("STU-");
+      };
       const canonicalStudentId =
-        (typeof uniq === "string" && uniq.trim().toUpperCase().startsWith("STU-") ? uniq.trim() : null) ||
-        (typeof s.unique_id === "string" && s.unique_id.trim().toUpperCase().startsWith("STU-") ? s.unique_id.trim() : null) ||
-        (typeof cardNo === "string" && cardNo.trim().toUpperCase().startsWith("STU-") ? cardNo.trim() : null) ||
-        (typeof matched?.uniq_id === "string" && matched.uniq_id.trim().toUpperCase().startsWith("STU-") ? matched.uniq_id.trim() : null) ||
-        (typeof matched?.unique_id === "string" && matched.unique_id.trim().toUpperCase().startsWith("STU-") ? matched.unique_id.trim() : null) ||
-        (typeof matched?.student_id_card_number === "string" && matched.student_id_card_number.trim().toUpperCase().startsWith("STU-") ? matched.student_id_card_number.trim() : null) ||
-        (uniq ? `STU-${String(uniq).replace(/^STU[-_]?/i, "")}` : null) ||
-        (cardNo ? `STU-${String(cardNo).replace(/^STU[-_]?/i, "")}` : null) ||
-        (matched?.uniq_id ? `STU-${String(matched.uniq_id).replace(/^STU[-_]?/i, "")}` : null) ||
-        (rawId != null ? `STU-${String(rawId).padStart(8, "0")}` : undefined);
+        (isPrefixedId(uniq) ? uniq.trim() : null) ||
+        (isPrefixedId(s.unique_id) ? s.unique_id.trim() : null) ||
+        (isPrefixedId(cardNo) ? cardNo.trim() : null) ||
+        (isPrefixedId(matched?.uniq_id) ? matched.uniq_id.trim() : null) ||
+        (isPrefixedId(matched?.unique_id) ? matched.unique_id.trim() : null) ||
+        (isPrefixedId(matched?.student_id_card_number) ? matched.student_id_card_number.trim() : null) ||
+        (uniq ? `STD-${new Date().getFullYear()}-${String(uniq).replace(/\D/g, "").slice(-4).padStart(4, "0")}` : null) ||
+        (cardNo ? `STD-${new Date().getFullYear()}-${String(cardNo).replace(/\D/g, "").slice(-4).padStart(4, "0")}` : null) ||
+        (matched?.uniq_id ? String(matched.uniq_id).trim() : null) ||
+        (rawId != null ? `STD-${new Date().getFullYear()}-${String(rawId).replace(/\D/g, "").padStart(4, "0")}` : undefined);
 
       const badge = canonicalStudentId || undefined;
 

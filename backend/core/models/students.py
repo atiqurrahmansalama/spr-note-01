@@ -60,6 +60,14 @@ class Student(models.Model):
     name = models.CharField(max_length=255, blank=True, null=True)
     bangla_name = models.CharField(max_length=255, blank=True, null=True)
     name_i18n = models.JSONField(default=dict, blank=True, null=True)
+    email = models.EmailField(null=True, blank=True, db_index=True)
+    user = models.OneToOneField(
+        'core.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='student_profile'
+    )
     student_id_card_number = models.CharField(max_length=64, blank=True, null=True)
     gender = models.CharField(max_length=20, choices=[('MALE', 'Male'), ('FEMALE', 'Female'), ('OTHER', 'Other')], default='MALE')
     dob = models.DateField(null=True, blank=True)
@@ -96,7 +104,11 @@ class Student(models.Model):
             self.name = self.name_en
 
         if not self.uniq_id or not str(self.uniq_id).strip():
-            self.uniq_id = f"STU-{uuid.uuid4().hex[:8].upper()}"
+            from core.services.student_service import generate_next_student_uniq_id
+            self.uniq_id = generate_next_student_uniq_id(
+                institution_id=self.institution_id,
+                admission_date=self.admission_date,
+            )
 
         if not self.student_id_card_number:
             self.student_id_card_number = self.uniq_id
@@ -366,10 +378,18 @@ class StudentGuardian(models.Model):
     primary_guardian_name = models.CharField(max_length=255, blank=True, null=True)
     primary_guardian_name_i18n = models.JSONField(default=dict, blank=True, null=True)
     primary_guardian_phone = models.CharField(max_length=32, blank=True, null=True)
+    primary_guardian_email = models.EmailField(null=True, blank=True, db_index=True)
     guardian_relation = models.CharField(max_length=64, default='Father')
     guardian_relation_i18n = models.JSONField(default=dict, blank=True, null=True)
     guardian_nid = models.CharField(max_length=64, blank=True, null=True)
     emergency_contact_phone = models.CharField(max_length=32, blank=True, null=True)
+    user = models.ForeignKey(
+        'core.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='guardian_student_links'
+    )
     created_by = models.ForeignKey(
         'User',
         on_delete=models.CASCADE,

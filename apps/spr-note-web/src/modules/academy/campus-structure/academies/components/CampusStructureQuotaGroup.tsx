@@ -6,7 +6,7 @@ import {
   MinusIcon,
   PlusIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import type {
   CampusQuotaFieldDef,
   CampusQuotaKey,

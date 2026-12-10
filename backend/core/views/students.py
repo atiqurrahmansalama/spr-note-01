@@ -131,6 +131,7 @@ def _build_admission_approval_payload(
         'name_en': resolved_name,
         'bangla_name': resolved_bn,
         'name_i18n': name_i18n,
+        'email': str(src.get('email') or src.get('student_email') or data.get('email') or data.get('student_email') or '').strip().lower() or None,
         'gender': src.get('gender') or data.get('gender') or 'MALE',
         'dob': src.get('dob') or data.get('dob') or None,
         'blood_group': src.get('blood_group') or data.get('blood_group') or '',
@@ -160,11 +161,22 @@ def _build_admission_approval_payload(
         'guardian': guardian_data,
         'primary_guardian_name': primary_guardian_name,
         'primary_guardian_phone': primary_guardian_phone,
+        'primary_guardian_email': str(
+            guardian_data.get('primary_guardian_email')
+            or guardian_data.get('guardian_email')
+            or src.get('primary_guardian_email')
+            or data.get('primary_guardian_email')
+            or ''
+        ).strip().lower() or None,
         'roll_number': src.get('roll_number') or data.get('roll_number') or '',
         'student_id_card_number': reg_no,
         'monthly_fee': src.get('monthly_fee') if src.get('monthly_fee') is not None else data.get('monthly_fee'),
         'admission_date': resolved_adm_date,
-        'admission_mode': 'ONLINE_PORTAL' if source_mode == 'PUBLIC_PORTAL' else 'ADMIN_WIZARD',
+        'admission_mode': (
+            'QUICK'
+            if str(src.get('admission_mode') or data.get('admission_mode') or '').upper().strip() == 'QUICK'
+            else ('ONLINE_PORTAL' if source_mode == 'PUBLIC_PORTAL' else 'FULL')
+        ),
     }
     if extra_user:
         payload['user_id'] = extra_user.id
@@ -405,6 +417,8 @@ class StudentViewSet(viewsets.ModelViewSet):
                 'branch_name': linked_stu.branch.name if linked_stu and linked_stu.branch else '',
                 'guardian_name': payload.get('primary_guardian_name') or meta.get('guardian_name') or '',
                 'guardian_phone': req.phone_number or payload.get('primary_guardian_phone') or meta.get('guardian_phone') or '',
+                'guardian_email': payload.get('primary_guardian_email') or (payload.get('guardian') or {}).get('primary_guardian_email') or '',
+                'student_email': payload.get('email') or '',
                 'photo_url': photo_url,
                 'form_mode': req.form_mode or payload.get('admission_mode') or 'FULL',
                 'source_mode': req.source_mode or 'ADMIN_WIZARD',
@@ -439,6 +453,8 @@ class StudentViewSet(viewsets.ModelViewSet):
                 'branch_name': stu.branch.name if stu.branch else '',
                 'guardian_name': (guard.primary_guardian_name if guard else '') or (guard.father_name if guard else '') or (det.guardian_name if det else '') or '',
                 'guardian_phone': (guard.primary_guardian_phone if guard else '') or (guard.father_phone if guard else '') or (det.guardian_phone if det else '') or '',
+                'guardian_email': (guard.primary_guardian_email if guard else '') or '',
+                'student_email': stu.email or '',
                 'photo_url': _abs_url(stu.photo) or ((det.photo if det else '') or ''),
                 'form_mode': stu.admission_mode or 'FULL',
                 'source_mode': 'ADMIN_QUICK' if stu.admission_mode == 'QUICK' else 'ADMIN_WIZARD',
@@ -545,17 +561,23 @@ class StudentViewSet(viewsets.ModelViewSet):
                 else getattr(request.user, 'institution', None)
             )
             approval_cfg = get_admission_approval_config(inst)
-            if inst and approval_cfg.get('approval_enabled', False):
+            req_form_mode = (
+                'QUICK'
+                if str(request.data.get('admission_mode') or '').upper().strip() == 'QUICK'
+                else 'FULL'
+            )
+            if inst and approval_cfg.get('approval_enabled', False) and req_form_mode != 'QUICK':
+                req_source_mode = 'ADMIN_WIZARD'
                 admission_payload = _build_admission_approval_payload(
                     request.data,
                     inst=inst,
-                    source_mode='ADMIN_WIZARD',
+                    source_mode=req_source_mode,
                 )
                 appr_res = ApprovalService.submit_request(
                     institution=inst,
                     domain='STUDENT_ADMISSION',
-                    source_mode='ADMIN_WIZARD',
-                    form_mode='FULL',
+                    source_mode=req_source_mode,
+                    form_mode=req_form_mode,
                     payload=admission_payload,
                     submitted_by=request.user,
                     auto_approve=False,
@@ -820,24 +842,30 @@ class StudentViewSet(viewsets.ModelViewSet):
             
         from django.db.models import Q
         from core.models import StudentGuardian, Student
-        
+
+        inst = getattr(request.user, 'institution', None)
         guardians = StudentGuardian.objects.filter(
             Q(primary_guardian_phone__contains=cleaned_phone) |
             Q(father_phone__contains=cleaned_phone) |
             Q(mother_phone__contains=cleaned_phone)
         ).select_related('student')
-        
+        if inst:
+            guardians = guardians.filter(student__institution=inst)
+
         if not guardians.exists():
             return Response({"siblings": [], "guardian": None})
-            
+
         first_guardian = guardians.first()
-        
+
         sibling_students = Student.objects.filter(
             Q(guardian_detail__primary_guardian_phone__contains=cleaned_phone) |
             Q(guardian_detail__father_phone__contains=cleaned_phone) |
             Q(guardian_detail__mother_phone__contains=cleaned_phone),
             is_deleted=False
-        ).distinct()
+        )
+        if inst:
+            sibling_students = sibling_students.filter(institution=inst)
+        sibling_students = sibling_students.distinct()
         
         siblings_data = []
         for s in sibling_students:
@@ -863,6 +891,7 @@ class StudentViewSet(viewsets.ModelViewSet):
             "primary_guardian_name": first_guardian.primary_guardian_name or "",
             "primary_guardian_name_i18n": first_guardian.primary_guardian_name_i18n or {},
             "primary_guardian_phone": first_guardian.primary_guardian_phone or "",
+            "primary_guardian_email": first_guardian.primary_guardian_email or "",
             "guardian_relation": first_guardian.guardian_relation or "",
             "guardian_relation_i18n": first_guardian.guardian_relation_i18n or {},
             "guardian_nid": first_guardian.guardian_nid or "",
@@ -1171,6 +1200,16 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 created_by=user
             )
 
+        student_email_val = str(
+            student_data.get('email') or student_data.get('student_email') or request.data.get('email') or ''
+        ).strip().lower() or None
+        guardian_email_val = str(
+            guardian_data.get('primary_guardian_email')
+            or guardian_data.get('guardian_email')
+            or request.data.get('primary_guardian_email')
+            or ''
+        ).strip().lower() or None
+
         # Create Student
         student = Student.objects.create(
             institution=inst,
@@ -1178,6 +1217,7 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
             name_en=resolved_student_name,
             bangla_name=resolved_bangla_name,
             name_i18n=student_name_i18n,
+            email=student_email_val,
             gender=student_data.get('gender', 'MALE'),
             dob=student_data.get('dob') or None,
             blood_group=student_data.get('blood_group') or None,
@@ -1234,6 +1274,7 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
             primary_guardian_name=guardian_data.get('primary_guardian_name', '') or guardian_data.get('father_name', ''),
             primary_guardian_name_i18n=clean_i18n_dict(guardian_data.get('primary_guardian_name_i18n')) or clean_i18n_dict(guardian_data.get('father_name_i18n')),
             primary_guardian_phone=guardian_data.get('primary_guardian_phone', '') or guardian_data.get('guardian_phone', '') or guardian_data.get('father_phone', '') or (user.phone_number or ''),
+            primary_guardian_email=guardian_email_val,
             guardian_relation=guardian_data.get('guardian_relation', 'Father') or 'Father',
             guardian_relation_i18n=clean_i18n_dict(guardian_data.get('guardian_relation_i18n')),
             guardian_nid=guardian_data.get('guardian_nid', ''),
@@ -1241,12 +1282,27 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
             created_by=user
         )
 
-        # Link GuardianProfile to applicant User if guardian role
+        # Link GuardianProfile to applicant User if guardian role & provision both Student + Guardian accounts
         if hasattr(user, 'guardian_profile'):
             user.guardian_profile.students.add(student)
         elif not getattr(user, 'is_staff', False):
             gp, _ = GuardianProfile.objects.get_or_create(user=user, defaults={'name_en': guardian_data.get('primary_guardian_name') or user.name or user.phone_number})
             gp.students.add(student)
+
+        provisioned_accounts = None
+        try:
+            from core.services.student_service import provision_admission_user_accounts
+            provisioned_accounts = provision_admission_user_accounts(
+                student=student,
+                institution=inst,
+                student_email=student.email,
+                guardian_email=guardian_email_val or (getattr(user, 'email', '') if not getattr(user, 'is_staff', False) else ''),
+                guardian_name=guardian_data.get('primary_guardian_name') or guardian_data.get('father_name') or getattr(user, 'name', ''),
+                guardian_phone=guardian_data.get('primary_guardian_phone') or guardian_data.get('guardian_phone') or guardian_data.get('father_phone') or getattr(user, 'phone_number', ''),
+                performed_by=user,
+            )
+        except Exception as acc_err:
+            logger.warning(f"[Online Admission Account Provisioning] {acc_err}")
 
         # Increment token applied count
         token_obj.applied_count = F('applied_count') + 1
@@ -1258,6 +1314,7 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
             'id': student.id,
             'student_id': student.id,
             'uniq_id': student.uniq_id,
+            'provisioned_accounts': provisioned_accounts,
             'message': 'Student online admission completed successfully.',
             'receipt': {
                 'student_id': student.id,
@@ -1265,6 +1322,7 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 'name': student.name_en or student.name,
                 'bangla_name': student.bangla_name,
                 'name_i18n': student.name_i18n,
+                'email': student.email or '',
                 'roll_number': student.roll_number,
                 'class_name': student.student_class.name if student.student_class else "General",
                 'education_status': student.education_status or (student.student_class.name if student.student_class else "General"),
@@ -1272,6 +1330,7 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
                 'admission_date': student.admission_date.strftime('%Y-%m-%d'),
                 'session_year': token_obj.session_year,
                 'applicant_email': user.email or user.phone_number,
+                'provisioned_accounts': provisioned_accounts,
                 'status': student.status
             }
         }, status=status.HTTP_201_CREATED)

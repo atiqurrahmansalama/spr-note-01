@@ -1,6 +1,6 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import { SignalIcon, SendIcon, CheckCircle2Icon, AlertTriangleIcon } from '@/components/ui/Icons';
 import { testPingGateway } from '../../services/notificationApi';

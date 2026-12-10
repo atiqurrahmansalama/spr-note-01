@@ -1,7 +1,7 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import ActionMenu from '@/components/ui/ActionMenu';
 import {
   TemplateIcon,

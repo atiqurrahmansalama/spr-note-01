@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import CustomInput from './CustomInput';
+import CustomInput from './custom-input';
 import CustomButton from './CustomButton';
 import DocumentFilePicker from './DocumentFilePicker';
 import { DocumentTextIcon, PlusIcon, TrashIcon } from './Icons';

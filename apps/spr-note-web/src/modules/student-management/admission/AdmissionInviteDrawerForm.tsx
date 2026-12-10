@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar } from '@/context/RightSidebarContext';
 import { useTenant } from '@/context/TenantContext';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import ReusableCalendar from '@/components/common/ReusableCalendar';

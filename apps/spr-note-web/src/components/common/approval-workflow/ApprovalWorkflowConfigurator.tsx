@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import IconButton from '@/components/ui/IconButton';
 import {
@@ -212,7 +212,7 @@ export const ApprovalWorkflowConfigurator: React.FC<ApprovalWorkflowConfigurator
                         </span>
                         {stage.title && (
                           <span className="text-[11px] font-medium theme-text-secondary truncate hidden @[480px]:inline">
-                            — {stage.title}
+                            â€” {stage.title}
                           </span>
                         )}
                       </div>

@@ -31,11 +31,18 @@ def build_user_role_payload(user) -> Dict[str, Any]:
             'is_system_role': role_obj.code == 'SUPER_ADMIN' or bool(role_obj.is_system_role),
         }
 
-    fallback_code = (getattr(user, 'user_type', '') or 'TEACHER').strip().upper()
+    fallback_code = (getattr(user, 'user_type', '') or '').strip().upper()
+    if not fallback_code:
+        if getattr(user, 'student_profile', None) is not None:
+            fallback_code = 'STUDENT'
+        elif getattr(user, 'guardian_profile', None) is not None:
+            fallback_code = 'GUARDIAN'
+        else:
+            fallback_code = 'USER'
     display_name = (
         user.get_user_type_display()
-        if hasattr(user, 'get_user_type_display')
-        else fallback_code
+        if hasattr(user, 'get_user_type_display') and getattr(user, 'user_type', None)
+        else fallback_code.title()
     )
     return {
         'id': None,
@@ -139,8 +146,8 @@ def create_security_session(
 def resolve_user_linked_students(user, institution=None):
     """
     Canonical resolver for Student records associated with an authenticated user.
-    Checks GuardianProfile M2M links first, then falls back to normalized phone matching
-    on guardian contact numbers within the user's institution scope.
+    Checks direct Student.user profile first, then GuardianProfile M2M & StudentGuardian.user links,
+    then falls back to email / normalized phone matching within the user's institution scope.
     """
     if not user or not getattr(user, 'is_authenticated', False):
         return []
@@ -154,6 +161,16 @@ def resolve_user_linked_students(user, institution=None):
         'student_class', 'student_group', 'section', 'institution'
     )
 
+    # 1. Direct Student account link (`STUDENT` role)
+    try:
+        direct_student = getattr(user, 'student_profile', None)
+        if direct_student and not getattr(direct_student, 'is_deleted', False):
+            if not target_inst_id or str(direct_student.institution_id) == str(target_inst_id):
+                return [direct_student]
+    except Exception:
+        pass
+
+    # 2. Guardian M2M / direct guardian_detail.user links
     guardian_profile = getattr(user, 'guardian_profile', None)
     if guardian_profile:
         qs = guardian_profile.students.filter(is_deleted=False).select_related(
@@ -167,18 +184,33 @@ def resolve_user_linked_students(user, institution=None):
         if direct_matches:
             return direct_matches
 
+    guardian_linked_qs = base_qs.filter(guardian_detail__user=user).distinct()
+    if target_inst_id:
+        guardian_linked_qs = guardian_linked_qs.filter(institution_id=target_inst_id)
+    linked_rows = list(guardian_linked_qs.order_by('roll_number', 'id'))
+    if linked_rows:
+        return linked_rows
+
+    # 3. Email & Phone matching fallback
     phone = getattr(user, 'phone_number', None) or ''
+    user_email = str(getattr(user, 'email', None) or '').strip()
     cleaned_digits = re.sub(r'[^\d]', '', str(phone))
+    contact_filter = Q()
     if len(cleaned_digits) >= 10:
         tail_digits = cleaned_digits[-10:]
-        phone_qs = base_qs.filter(
+        contact_filter |= (
             Q(guardian_detail__primary_guardian_phone__endswith=tail_digits)
             | Q(guardian_detail__father_phone__endswith=tail_digits)
             | Q(guardian_detail__mother_phone__endswith=tail_digits)
             | Q(guardian_detail__emergency_contact_phone__endswith=tail_digits)
-        ).distinct()
+        )
+    if user_email:
+        contact_filter |= Q(email__iexact=user_email) | Q(guardian_detail__primary_guardian_email__iexact=user_email)
+
+    if contact_filter:
+        contact_qs = base_qs.filter(contact_filter).distinct()
         if target_inst_id:
-            phone_qs = phone_qs.filter(institution_id=target_inst_id)
-        return list(phone_qs.order_by('roll_number', 'id'))
+            contact_qs = contact_qs.filter(institution_id=target_inst_id)
+        return list(contact_qs.order_by('roll_number', 'id'))
 
     return []

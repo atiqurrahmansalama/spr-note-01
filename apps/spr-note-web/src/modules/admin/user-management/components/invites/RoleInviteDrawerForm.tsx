@@ -6,7 +6,7 @@ import {
   SaveIcon,
   ClockIcon,
 } from '../../../../../components/ui/Icons';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '../../../../../components/layout';
 import { RoleInviteFormData, UserRole } from '../../types';

@@ -11,13 +11,13 @@
  * - Cloud synchronization status indicator (Synced / Syncing) positioned before search bar.
  * - Official Duties creation & editing merged into Right Drawer (onOpenTaskDrawer).
  * - Official Duties icon and accents use the application theme color.
- * - Sub-sectioning into In Progress (রানিং / চলমান) and Pending (অপেক্ষমান) in both columns.
+ * - Sub-sectioning into In Progress (à¦°à¦¾à¦¨à¦¿à¦‚ / à¦šà¦²à¦®à¦¾à¦¨) and Pending (à¦…à¦ªà§‡à¦•à§à¦·à¦®à¦¾à¦¨) in both columns.
  * - Standard project EmptyState component used for clean zero-data presentation.
  * - Zero hardcoded colors, zero emojis (RULE 1 & user_rules).
  */
 
 import React, { useState, useMemo } from 'react';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import CustomButton from '../../../../components/ui/CustomButton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -186,7 +186,7 @@ export function MyTasksHubView({
 
   return (
     <div className={`${embeddedSurface ? 'space-y-3 pb-0' : 'space-y-4 pb-28 min-h-full'} @container select-none`}>
-      {/* ─── 1. Unified Filter Toolbar (Full Calendar & Events page only; hidden in Dashboard widgets) ─── */}
+      {/* â”€â”€â”€ 1. Unified Filter Toolbar (Full Calendar & Events page only; hidden in Dashboard widgets) â”€â”€â”€ */}
       {!embeddedSurface && (
       <div className="p-3 sm:p-3.5 rounded-3xl theme-bg-surface shadow-xs gap-3 border-0 flex flex-col @[640px]:flex-row items-stretch @[640px]:items-center justify-between">
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -250,9 +250,9 @@ export function MyTasksHubView({
       </div>
       )}
 
-      {/* ─── 2. Unified 2-Column or Scoped Single-Column Board ─── */}
+      {/* â”€â”€â”€ 2. Unified 2-Column or Scoped Single-Column Board â”€â”€â”€ */}
       <div className={`grid grid-cols-1 ${isDualColumn ? '@[640px]:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
-        {/* ── COLUMN 1: Official Duties ── */}
+        {/* â”€â”€ COLUMN 1: Official Duties â”€â”€ */}
         {showDutiesColumn && (
         <div
           className={
@@ -336,7 +336,7 @@ export function MyTasksHubView({
             />
           ) : (
             <div className="space-y-4">
-              {/* ── Sub-section 1: In Progress / Running (চলমান) ── */}
+              {/* â”€â”€ Sub-section 1: In Progress / Running (à¦šà¦²à¦®à¦¾à¦¨) â”€â”€ */}
               {(statusFilter === 'ALL' || statusFilter === 'PENDING') && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
@@ -375,7 +375,7 @@ export function MyTasksHubView({
                 </div>
               )}
 
-              {/* ── Sub-section 2: Pending (অপেক্ষমান) ── */}
+              {/* â”€â”€ Sub-section 2: Pending (à¦…à¦ªà§‡à¦•à§à¦·à¦®à¦¾à¦¨) â”€â”€ */}
               {(statusFilter === 'ALL' || statusFilter === 'PENDING') && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
@@ -414,7 +414,7 @@ export function MyTasksHubView({
                 </div>
               )}
 
-              {/* ── Sub-section 3: Completed (সম্পন্ন) ── */}
+              {/* â”€â”€ Sub-section 3: Completed (à¦¸à¦®à§à¦ªà¦¨à§à¦¨) â”€â”€ */}
               {(statusFilter === 'ALL' || statusFilter === 'COMPLETED') && completedDuties.length > 0 && (
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between px-1">
@@ -449,7 +449,7 @@ export function MyTasksHubView({
         </div>
         )}
 
-        {/* ── COLUMN 2: Personal Tasks & To-Do (ব্যক্তিগত নিজস্ব টাস্ক) ── */}
+        {/* â”€â”€ COLUMN 2: Personal Tasks & To-Do (à¦¬à§à¦¯à¦•à§à¦¤à¦¿à¦—à¦¤ à¦¨à¦¿à¦œà¦¸à§à¦¬ à¦Ÿà¦¾à¦¸à§à¦•) â”€â”€ */}
         {showTasksColumn && (
         <div
           className={
@@ -529,7 +529,7 @@ export function MyTasksHubView({
             />
           ) : (
             <div className="space-y-4">
-              {/* ── Sub-section 1: In Progress / Running (চলমান) ── */}
+              {/* â”€â”€ Sub-section 1: In Progress / Running (à¦šà¦²à¦®à¦¾à¦¨) â”€â”€ */}
               {(statusFilter === 'ALL' || statusFilter === 'PENDING') && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
@@ -567,7 +567,7 @@ export function MyTasksHubView({
                 </div>
               )}
 
-              {/* ── Sub-section 2: Pending (অপেক্ষমান) ── */}
+              {/* â”€â”€ Sub-section 2: Pending (à¦…à¦ªà§‡à¦•à§à¦·à¦®à¦¾à¦¨) â”€â”€ */}
               {(statusFilter === 'ALL' || statusFilter === 'PENDING') && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
@@ -605,7 +605,7 @@ export function MyTasksHubView({
                 </div>
               )}
 
-              {/* ── Sub-section 3: Completed (সম্পন্ন) ── */}
+              {/* â”€â”€ Sub-section 3: Completed (à¦¸à¦®à§à¦ªà¦¨à§à¦¨) â”€â”€ */}
               {(statusFilter === 'ALL' || statusFilter === 'COMPLETED') && completedPersonalTasks.length > 0 && (
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between px-1">
@@ -640,7 +640,7 @@ export function MyTasksHubView({
         )}
       </div>
 
-      {/* ─── Bottom Action Dock for Fast Task Creation (Full page only) ─── */}
+      {/* â”€â”€â”€ Bottom Action Dock for Fast Task Creation (Full page only) â”€â”€â”€ */}
       {!embeddedSurface && canAddTasks && <TaskQuickInputDock onOpenDrawer={onOpenTaskDrawer} />}
     </div>
   );
@@ -667,7 +667,7 @@ function getPriorityCheckButtonClass(priority: string | undefined, isCompleted: 
   }
 }
 
-// ─── Sub-component: Official Duty Card (Column 1) ───────────────────────────
+// â”€â”€â”€ Sub-component: Official Duty Card (Column 1) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function OfficialDutyCard({
   duty,
   onToggleComplete,
@@ -779,7 +779,7 @@ function OfficialDutyCard({
               <span>{formatDisplayDate(duty.due_date)}</span>
               {duty.due_time && (
                 <>
-                  <span className="opacity-40">•</span>
+                  <span className="opacity-40">â€¢</span>
                   <span>{duty.due_time}</span>
                 </>
               )}
@@ -830,7 +830,7 @@ function OfficialDutyCard({
   );
 }
 
-// ─── Sub-component: Personal Task Card (Column 2) ──────────────────────────
+// â”€â”€â”€ Sub-component: Personal Task Card (Column 2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function PersonalTaskCard({
   task,
   onToggleStatus,
@@ -920,7 +920,7 @@ function PersonalTaskCard({
               <span>{formatDisplayDate(task.dueDate)}</span>
               {task.dueTime && (
                 <>
-                  <span className="opacity-40">•</span>
+                  <span className="opacity-40">â€¢</span>
                   <span>{task.dueTime}</span>
                 </>
               )}

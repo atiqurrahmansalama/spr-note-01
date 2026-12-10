@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import IconButton from '@/components/ui/IconButton';
@@ -490,6 +490,7 @@ export default function TemplateEditorDrawer({
                     title={t('templates.keyPalette.title', 'DocLab Variable & Logic Palette')}
                   />
                 }
+                moduleKey="notifications"
                 namespace="notification_template_studio"
                 rows={6}
                 value={formData.body}
@@ -542,6 +543,7 @@ export default function TemplateEditorDrawer({
                   title={t('templates.keyPalette.title', 'DocLab Variable & Logic Palette')}
                 />
               }
+              moduleKey="notifications"
               namespace="notification_template_studio_overrides"
               rows={5}
               value={formData.channel_overrides?.[activeContentChannel] || ''}

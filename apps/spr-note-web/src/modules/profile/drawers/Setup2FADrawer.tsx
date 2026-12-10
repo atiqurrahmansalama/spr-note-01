@@ -14,7 +14,7 @@ import {
   SpinnerIcon,
   RefreshIcon,
 } from '../../../components/ui/Icons';
-import CustomInput from '../../../components/ui/CustomInput';
+import CustomInput from '../../../components/ui/custom-input';
 import CustomButton from '../../../components/ui/CustomButton';
 import CustomCheckbox from '../../../components/ui/CustomCheckbox';
 import Stepper from '../../../components/ui/Stepper';
@@ -158,7 +158,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
     const timestamp = new Date().toISOString().slice(0, 10);
     const content = [
       '==================================================',
-      'SPR Note Suite — Emergency Backup Recovery Codes',
+      'SPR Note Suite â€” Emergency Backup Recovery Codes',
       `Generated: ${timestamp}`,
       '==================================================',
       '',
@@ -284,7 +284,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
     const timestamp = new Date().toISOString().slice(0, 10);
     const content = [
       '==================================================',
-      'SPR Note Suite — Emergency Backup Recovery Codes',
+      'SPR Note Suite â€” Emergency Backup Recovery Codes',
       `Generated: ${timestamp}`,
       '==================================================',
       '',
@@ -491,7 +491,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
                       disabled={!hasAcknowledgedRegen}
                       onClick={() => setNewlyRegeneratedCodes([])}
                     >
-                      {t('hideCodesAction', 'I have saved these codes • Done')}
+                      {t('hideCodesAction', 'I have saved these codes â€¢ Done')}
                     </CustomButton>
                   </div>
                 </div>
@@ -669,7 +669,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
                   onChange={(val: any) =>
                     setDisableValue(typeof val === 'string' ? val : val?.target?.value || '')
                   }
-                  placeholder={disableMethod === 'code' ? '000000' : '••••••••'}
+                  placeholder={disableMethod === 'code' ? '000000' : 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢'}
                   maxLength={disableMethod === 'code' ? 6 : undefined}
                 />
 
@@ -839,7 +839,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
                           <CopyIcon className="w-3.5 h-3.5" />
                           <span>{t('copyCodes', 'Copy')}</span>
                         </button>
-                        <span className="theme-text-secondary">•</span>
+                        <span className="theme-text-secondary">â€¢</span>
                         <button
                           type="button"
                           onClick={downloadBackupCodes}

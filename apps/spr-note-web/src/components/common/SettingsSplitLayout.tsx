@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import PageHeader from "../ui/PageHeader";
 import { ArrowLeftIcon } from "../ui/Icons";
-import CustomInput from "../ui/CustomInput";
+import CustomInput from "../ui/custom-input";
 import SettingsMenuList, { type SettingsMenuGroup, type SettingsMenuItem } from "./SettingsMenuList";
 
 export interface SettingsSectionItem {
@@ -148,7 +148,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
         isCompact ? "pb-16" : "h-full min-h-0 flex flex-col"
       } ${className}`}
     >
-      {/* ─── 1. Compact Container Mode (< 740px width or mobile) ──────── */}
+      {/* â”€â”€â”€ 1. Compact Container Mode (< 740px width or mobile) â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {isCompact ? (
         <div className="w-full space-y-4">
           {!showCompactDetail ? (
@@ -197,7 +197,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
           )}
         </div>
       ) : (
-        /* ─── 2. Wide Split-Panel Layout (>= 740px width) ─────────────── */
+        /* â”€â”€â”€ 2. Wide Split-Panel Layout (>= 740px width) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
         <div className="w-full flex-1 min-h-0 flex flex-col space-y-5">
           {title && (
             <div className="shrink-0">

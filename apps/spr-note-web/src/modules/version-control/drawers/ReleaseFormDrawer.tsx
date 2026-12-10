@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../../../i18n';
 import DrawerContainer from '../../../components/layout/DrawerContainer';
-import CustomInput from '../../../components/ui/CustomInput';
+import CustomInput from '../../../components/ui/custom-input';
 import CustomCheckbox from '../../../components/ui/CustomCheckbox';
 import ChangelogItemInput from '../components/ChangelogItemInput';
 import {
@@ -186,7 +186,7 @@ export const ReleaseFormDrawer: React.FC<ReleaseFormDrawerProps> = ({
 
           <CustomInput
             label={t('release_title_label', 'Release Title')}
-            placeholder={t('release_title_placeholder', 'e.g. v1.4.0 — Enhanced Analytics & Release Management')}
+            placeholder={t('release_title_placeholder', 'e.g. v1.4.0 â€” Enhanced Analytics & Release Management')}
             value={title}
             onChange={(e: any) => setTitle(e.target.value)}
             required

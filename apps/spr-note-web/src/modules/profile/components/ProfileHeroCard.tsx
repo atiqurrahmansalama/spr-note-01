@@ -5,7 +5,7 @@ import {
 } from '../../../components/ui/Icons';
 import { useTranslation } from '../../../i18n';
 import { useTenant } from '../../../context/TenantContext';
-import { extractRoleName } from '../../../utils/roleUtils';
+import { extractRoleCode, extractRoleName } from '../../../utils/roleUtils';
 import type { UserProfile } from '../types';
 
 interface ProfileHeroCardProps {
@@ -29,8 +29,12 @@ export const ProfileHeroCard: React.FC<ProfileHeroCardProps> = ({
 
   const avatarInitial = fullName.charAt(0).toUpperCase();
 
-  // Clean role format (e.g. 'SUPER_ADMIN' -> 'Super Admin', or 'Academy Administrator')
-  const rawRole = user.staff_profile?.designation || extractRoleName(user);
+  // Clean role format dynamically (Students & Guardians always resolve their portal role directly)
+  const roleCode = extractRoleCode(user);
+  const isNonStaffPortalRole = roleCode === 'STUDENT' || roleCode === 'GUARDIAN';
+  const rawRole = isNonStaffPortalRole
+    ? extractRoleName(user)
+    : user.staff_profile?.designation || extractRoleName(user);
 
   const roleName = rawRole
     .replace(/_/g, ' ')

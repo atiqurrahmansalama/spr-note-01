@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { CopyIcon, CheckCircleIcon } from '@/components/ui/Icons';
 import IconButton from '@/components/ui/IconButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import { DocLabItemCard } from '../DocLabItemCard';
 
 export interface DocLabIndentRuleCardProps {
@@ -126,7 +126,7 @@ export const DocLabIndentRuleCard: React.FC<DocLabIndentRuleCardProps> = ({ onIn
           />
         </div>
 
-        {/* ─── Bottom Full-Width Generated Snippet with Multi-Line Word Wrap ─── */}
+        {/* â”€â”€â”€ Bottom Full-Width Generated Snippet with Multi-Line Word Wrap â”€â”€â”€ */}
         <div
           onClick={handleInsertAndCopy}
           onMouseDown={(e) => e.preventDefault()}

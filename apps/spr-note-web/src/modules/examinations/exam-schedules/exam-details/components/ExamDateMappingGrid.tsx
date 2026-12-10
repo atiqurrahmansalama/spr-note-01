@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import ActionMenu from '../../../../../components/ui/ActionMenu';
 import {
   CalendarIcon,
@@ -245,7 +245,7 @@ export default function ExamDateMappingGrid({
     <CustomInput
       label="Exam Schedule & Gaps"
       icon={CalendarIcon}
-      value={`${totalExamSlotsCount} ${totalExamSlotsCount === 1 ? 'Exam' : 'Exams'} (${totalActiveExamDays} ${totalActiveExamDays === 1 ? 'Day' : 'Days'})${prepGapsCount > 0 ? ` • ${prepGapsCount} ${prepGapsCount === 1 ? 'Gap' : 'Gaps'}` : ''}`}
+      value={`${totalExamSlotsCount} ${totalExamSlotsCount === 1 ? 'Exam' : 'Exams'} (${totalActiveExamDays} ${totalActiveExamDays === 1 ? 'Day' : 'Days'})${prepGapsCount > 0 ? ` â€¢ ${prepGapsCount} ${prepGapsCount === 1 ? 'Gap' : 'Gaps'}` : ''}`}
       collapsible={true}
       defaultExpanded={defaultExpanded}
       headerAction={

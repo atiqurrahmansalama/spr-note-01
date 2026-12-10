@@ -6,7 +6,7 @@ import {
   ChevronIcon,
   TagIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   calendarWorkingSchedulesStore,

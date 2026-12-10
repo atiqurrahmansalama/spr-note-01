@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import { ActionMenuItem } from '@/components/ui/ActionMenu';
 import {
   SparklesIcon,
@@ -486,7 +486,7 @@ export function useMarkEntryColumns({
       name: 'Class Average',
       attendance: stats ? `${stats.presentCount} Pres` : '-',
       remarks: stats
-        ? `${stats.passedCount} Passed • ${stats.failedCount} Failed`
+        ? `${stats.passedCount} Passed â€¢ ${stats.failedCount} Failed`
         : '-',
     };
 

@@ -8,7 +8,7 @@ import {
   staffCategoriesStore,
 } from '../../../utils/localStore';
 import { DrawerContainer } from '../../layout';
-import CustomInput from '../../ui/CustomInput';
+import CustomInput from '../../ui/custom-input';
 import CustomSelect from '../../ui/CustomSelect';
 import ClassSelect from '../../selectors/ClassSelect';
 import type { TaxonomyDrawerFormProps, TaxonomyTypeOption } from './types';
@@ -234,7 +234,7 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
                 options={kindsList}
                 placeholder={
                   kindsList.length === 0
-                    ? `No ${typeLabel.toLowerCase()}s added yet — click Manage ${typeLabel}s`
+                    ? `No ${typeLabel.toLowerCase()}s added yet â€” click Manage ${typeLabel}s`
                     : `Select ${typeLabel}...`
                 }
                 searchable={kindsList.length > 4}

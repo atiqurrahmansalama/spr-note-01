@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/Icons';
 import { getStaffDuties, assignGeneralDuty, deleteGeneralDuty } from '@/api/staff';
 import { useToast } from '@/context/ToastContext';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { useStaffTranslation } from '../../locales';
 import type { StaffMember } from '../../types';
@@ -165,7 +165,7 @@ export const GeneralDutyModal: React.FC<GeneralDutyModalProps> = ({
                     <span className="text-xs font-bold theme-text-primary block">{item.title}</span>
                     <span className="text-[10px] theme-text-secondary">
                       {item.duty_type_display || item.duty_type}
-                      {item.location ? ` • ${item.location}` : ''}
+                      {item.location ? ` â€¢ ${item.location}` : ''}
                     </span>
                   </div>
                   <button

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import MediaViewerModal, { type MediaCropSaveResult } from '@/components/ui/MediaViewerModal';
 import ReusableCalendar from '@/components/common/ReusableCalendar';

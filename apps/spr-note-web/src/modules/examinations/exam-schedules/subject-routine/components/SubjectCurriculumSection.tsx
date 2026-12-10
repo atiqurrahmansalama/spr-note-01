@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import { BookOpenIcon } from '../../../../../components/ui/Icons';
 import { SelectOption } from '../types';

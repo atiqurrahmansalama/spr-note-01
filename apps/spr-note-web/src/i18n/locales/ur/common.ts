@@ -112,4 +112,11 @@ export const common = {
   nextNinetyDays: 'اگلے 90 دن',
   prevPeriod: 'پچھلی مدت',
   nextPeriod: 'اگلی مدت',
+  locked: 'مقفل',
+  lockedHint: 'مقفل / صرف مطالعہ',
+  unsavedChanges: 'غیر محفوظ تبدیلیاں',
+  unsavedPending: 'تبدیلیاں محفوظ ہونے کے انتظار میں...',
+  autoSaved: 'خودکار محفوظ شدہ',
+  autoSavedAt: 'خودکار محفوظ شدہ: {{time}}',
+  autoSavingHint: 'پس منظر میں خودکار محفوظ ہو رہا ہے...',
 };

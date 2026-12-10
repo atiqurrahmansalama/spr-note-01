@@ -72,6 +72,7 @@ class User(AbstractUser):
         ('SUPER_ADMIN', 'Super Admin'),
         ('ADMIN', 'Admin / Nazim'),
         ('TEACHER', 'Teacher / Ustadh'),
+        ('STUDENT', 'Student / Learner'),
         ('GUARDIAN', 'Guardian / Parent'),
         ('STAFF', 'Staff / Accountant'),
     )

@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import CustomCheckbox from '../../../../../components/ui/CustomCheckbox';
 import {
   SparklesIcon,
@@ -57,7 +57,7 @@ export default function SubjectEvaluationSection({
 
   return (
     <div className="space-y-6 text-left">
-      {/* ─── SECTION 1: Marks & Assessment Components Breakdown ───────────── */}
+      {/* â”€â”€â”€ SECTION 1: Marks & Assessment Components Breakdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="space-y-3.5">
         <div className="flex items-center gap-2 pb-2 border-b theme-border">
           <SparklesIcon className="w-4 h-4 theme-accent shrink-0" />
@@ -222,7 +222,7 @@ export default function SubjectEvaluationSection({
         </div>
       </div>
 
-      {/* ─── SECTION 2: Previous Exams Marks Merger (If enabled on active exam) ─── */}
+      {/* â”€â”€â”€ SECTION 2: Previous Exams Marks Merger (If enabled on active exam) â”€â”€â”€ */}
       {isPreviousExamsEnabledOnExam && (
         <div className="space-y-3.5">
           <div className="flex items-center gap-2 pb-2 border-b theme-border">

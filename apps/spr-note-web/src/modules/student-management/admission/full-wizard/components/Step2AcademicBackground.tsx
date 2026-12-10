@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { ClassSelect, DepartmentSelect, SectionSelect } from '@/components/selectors';
 import ReusableCalendar from '@/components/common/ReusableCalendar';

@@ -5,7 +5,7 @@ import {
   LocationIcon,
   UsersIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DocumentFilePicker from '@/components/ui/DocumentFilePicker';
 import AddressPickerInput from '@/components/ui/AddressPickerInput';
@@ -322,7 +322,7 @@ export default function OnboardingSteps({
             setFormData((prev) => ({ ...prev, admin_password: val }));
             clearError('admin_password');
           }}
-          placeholder="••••••••"
+          placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
           error={errors.admin_password || undefined}
         />
       </div>

@@ -261,6 +261,8 @@ export function StudentStatusTransitionDrawer({
             label={t('remarksLabel', 'Remarks')}
             value={remarks}
             onChange={(val: string) => setRemarks(val)}
+            moduleKey="student_management"
+            userScoped={false}
             category="student_status_remarks"
             templateCategory="student_status_remarks"
             templateNamespace="student_status_remarks"

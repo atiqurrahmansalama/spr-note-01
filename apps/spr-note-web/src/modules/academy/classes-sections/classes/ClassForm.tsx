@@ -3,7 +3,7 @@ import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { ClassIcon, SectionIcon } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { DepartmentSelect, TeacherSelect } from '@/components/selectors';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
@@ -210,7 +210,7 @@ export default function ClassForm({
   return (
     <DrawerContainer padding="none" spacing="normal">
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
-        {/* ─── 1. Class Information ─── */}
+        {/* â”€â”€â”€ 1. Class Information â”€â”€â”€ */}
         <DrawerSection title="Class Information" icon={ClassIcon}>
           <DepartmentSelect
             label="Academic Department"
@@ -280,7 +280,7 @@ export default function ClassForm({
           </div>
         </DrawerSection>
 
-        {/* ─── 2. Structure & Divisions ─── */}
+        {/* â”€â”€â”€ 2. Structure & Divisions â”€â”€â”€ */}
         <DrawerSection title="Structure & Divisions" icon={SectionIcon}>
           <div className="p-4 rounded-2xl theme-bg-app border-0 shadow-2xs space-y-3">
             <CustomCheckbox

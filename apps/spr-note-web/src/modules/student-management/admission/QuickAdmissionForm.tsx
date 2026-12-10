@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
@@ -18,6 +18,7 @@ export interface QuickAdmissionFormProps {
     student_class?: string;
     student_section?: string;
     guardian_phone?: string;
+    email?: string;
     admission_date?: string;
   };
   sharedData?: any;
@@ -78,6 +79,16 @@ export default function QuickAdmissionForm(props: QuickAdmissionFormProps) {
               autoFocus={true}
             />
           </div>
+
+          <CustomInput
+            id="quick_adm_email"
+            name="email"
+            type="email"
+            label={t('quick.studentEmail', 'Student Email')}
+            placeholder={t('step1.studentEmailPlaceholder', 'student@example.com')}
+            value={formData.email || ''}
+            onChange={(val: any) => handleFieldChange('email', val)}
+          />
 
           <CustomInput
             id="quick_adm_phone"

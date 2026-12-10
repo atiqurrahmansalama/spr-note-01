@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import TeacherSelect from '@/components/selectors/TeacherSelect';
 import { UserIcon, CheckIcon, TrashIcon } from '@/components/ui/Icons';
@@ -120,7 +120,7 @@ export default function BedAllocationModal({
       isOpen={isOpen}
       onClose={onClose}
       title={`Manage Seat: ${bed.bed_number}`}
-      subtitle={`Room ${bed.room_number || ''} ${bed.room_name ? `(${bed.room_name})` : ''} • ${bed.building_name || 'Residential Hall'}`}
+      subtitle={`Room ${bed.room_number || ''} ${bed.room_name ? `(${bed.room_name})` : ''} â€¢ ${bed.building_name || 'Residential Hall'}`}
       size="md"
       icon={UserIcon}
       badge={bed.status}
@@ -212,7 +212,7 @@ export default function BedAllocationModal({
                   >
                     <span>{s.name_en || s.name || s.label}</span>
                     <span className="text-[10px] opacity-75">
-                      {s.uniq_id ? `${s.uniq_id} • ` : ''}
+                      {s.uniq_id ? `${s.uniq_id} â€¢ ` : ''}
                       {s.student_class_name || s.class_name || ''}
                     </span>
                   </button>

@@ -18,7 +18,7 @@ import { useTenant } from '../../context/TenantContext';
 import { fetchWithAuth } from '../../utils/authService';
 import { useStaffRanks, useStaffCategories } from './hooks';
 import CustomSelect from '../../components/ui/CustomSelect';
-import CustomInput from '../../components/ui/CustomInput';
+import CustomInput from '../../components/ui/custom-input';
 import CustomCheckbox from '../../components/ui/CustomCheckbox';
 import Stepper from '../../components/ui/Stepper';
 import AddressLocationPicker from '../../components/common/AddressLocationPicker';
@@ -87,9 +87,9 @@ const SALARY_TYPE_OPTIONS = [
 ];
 
 const SHIFT_TYPE_OPTIONS = [
-  { value: 'MORNING', label: 'Morning Shift (06:00 AM – 02:00 PM)' },
-  { value: 'EVENING', label: 'Evening Shift (02:00 PM – 10:00 PM)' },
-  { value: 'NIGHT', label: 'Night Dormitory Shift (10:00 PM – 06:00 AM)' },
+  { value: 'MORNING', label: 'Morning Shift (06:00 AM â€“ 02:00 PM)' },
+  { value: 'EVENING', label: 'Evening Shift (02:00 PM â€“ 10:00 PM)' },
+  { value: 'NIGHT', label: 'Night Dormitory Shift (10:00 PM â€“ 06:00 AM)' },
   { value: 'ROTATING', label: 'Rotating 24/7 Shift' },
 ];
 
@@ -423,7 +423,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
       .filter((s) => !staffData || String(s.id) !== String(staffData.id))
       .map((s) => ({
         value: String(s.id),
-        label: `${s.user_name || s.name || s.employee_id} — ${s.designation || 'Staff'}`,
+        label: `${s.user_name || s.name || s.employee_id} â€” ${s.designation || 'Staff'}`,
       })),
   ];
 
@@ -471,7 +471,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   <div>
                     <CustomInput
                       label="Full Name (Native)"
-                      placeholder="e.g. মুফতী আব্দুল্লাহ আল-মনসুর"
+                      placeholder="e.g. à¦®à§à¦«à¦¤à§€ à¦†à¦¬à§à¦¦à§à¦²à§à¦²à¦¾à¦¹ à¦†à¦²-à¦®à¦¨à¦¸à§à¦°"
                       value={formData.bangla_name}
                       onChange={(val) => setFormData((prev) => ({ ...prev, bangla_name: val }))}
                     />
@@ -691,7 +691,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   className="px-4 py-2 text-xs font-bold rounded-xl theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                 >
                   <span>Next: {formData.staff_type === 'TEACHING' ? 'Academic Details' : 'Duties & Shift'}</span>
-                  <span>→</span>
+                  <span>â†’</span>
                 </button>
               </div>
             </div>
@@ -878,7 +878,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   onClick={() => setActiveTab('core')}
                   className="px-4 py-2 text-xs font-semibold rounded-xl theme-bg-sub theme-text-primary hover:theme-bg-sub/80 border theme-border transition-all cursor-pointer"
                 >
-                  ← Back to Identity
+                  â† Back to Identity
                 </button>
                 <button
                   type="button"
@@ -886,7 +886,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   className="px-4 py-2 text-xs font-bold rounded-xl theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                 >
                   <span>Next: Payroll &amp; Bank</span>
-                  <span>→</span>
+                  <span>â†’</span>
                 </button>
               </div>
             </div>
@@ -969,7 +969,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   onClick={() => setActiveTab('academic_operational')}
                   className="px-4 py-2 text-xs font-semibold rounded-xl theme-bg-sub theme-text-primary hover:theme-bg-sub/80 border theme-border transition-all cursor-pointer"
                 >
-                  ← Back to {formData.staff_type === 'TEACHING' ? 'Academic' : 'Duties'}
+                  â† Back to {formData.staff_type === 'TEACHING' ? 'Academic' : 'Duties'}
                 </button>
                 <button
                   type="button"
@@ -977,7 +977,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   className="px-4 py-2 text-xs font-bold rounded-xl theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                 >
                   <span>Next: Access &amp; Status</span>
-                  <span>→</span>
+                  <span>â†’</span>
                 </button>
               </div>
             </div>
@@ -1039,7 +1039,7 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
                   onClick={() => setActiveTab('payroll')}
                   className="px-4 py-2 text-xs font-semibold rounded-xl theme-bg-sub theme-text-primary hover:theme-bg-sub/80 border theme-border transition-all cursor-pointer"
                 >
-                  ← Back to Payroll &amp; Bank
+                  â† Back to Payroll &amp; Bank
                 </button>
               </div>
             </div>

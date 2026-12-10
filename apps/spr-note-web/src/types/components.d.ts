@@ -39,33 +39,6 @@ declare module '@/components/ui/CustomButton' {
   export default CustomButton;
 }
 
-declare module '@/components/ui/CustomInput' {
-  export interface CustomInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'prefix'> {
-    label?: React.ReactNode;
-    subLabel?: React.ReactNode;
-    error?: string;
-    helperText?: React.ReactNode;
-    prefix?: React.ComponentType<{ className?: string }> | React.ReactNode;
-    suffix?: React.ComponentType<{ className?: string }> | React.ReactNode;
-    clearable?: boolean;
-    onClear?: () => void;
-    fullWidth?: boolean;
-    compact?: boolean;
-    className?: string;
-    containerClassName?: string;
-    value?: any;
-    onChange?: any;
-    size?: 'sm' | 'md' | 'lg' | string;
-    variant?: 'default' | 'filled' | 'elevated' | 'sub' | 'borderless' | 'compact-number' | string;
-    [key: string]: any;
-  }
-  const CustomInput: React.ComponentType<CustomInputProps>;
-  export default CustomInput;
-}
-
-
-
-
 declare module '@/components/ui/TabSwitcher' {
   export interface TabItem {
     id: string;

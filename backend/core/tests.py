@@ -1356,5 +1356,514 @@ class UserActivityAnalyticsTestCase(APITestCase):
         self.assertEqual(teacher_record["activity_logs"][0]["action_name"], "AUTH_LOGIN")
 
 
+class UnifiedProjectTemplateIsolationTestCase(APITestCase):
+    """
+    Validates single unified `core_savedmessage` database table and multi-dimensional
+    isolation across module_key, tenant_key, user_key, and category.
+    """
+
+    def setUp(self):
+        from core.models.institutions import AcademicInstitution
+        self.inst_alpha = AcademicInstitution.objects.create(
+            name="Alpha Academy",
+            bangla_name="Alpha Academy",
+            slug="alpha-academy",
+        )
+        self.inst_beta = AcademicInstitution.objects.create(
+            name="Beta Academy",
+            bangla_name="Beta Academy",
+            slug="beta-academy",
+        )
+
+        self.teacher_alpha_1 = User.objects.create_user(
+            phone_number="01710000001",
+            password="password123",
+            user_type="TEACHER",
+            institution=self.inst_alpha,
+        )
+        self.teacher_alpha_2 = User.objects.create_user(
+            phone_number="01710000002",
+            password="password123",
+            user_type="TEACHER",
+            institution=self.inst_alpha,
+        )
+        self.teacher_beta = User.objects.create_user(
+            phone_number="01710000003",
+            password="password123",
+            user_type="TEACHER",
+            institution=self.inst_beta,
+        )
+
+    def test_module_tenant_user_isolation_and_mark_used(self):
+        # 1. Teacher Alpha 1 creates a private USER-scoped template in daily_classroom
+        self.client.force_authenticate(user=self.teacher_alpha_1)
+        res_user = self.client.post(
+            "/api/v1/messages/",
+            {
+                "text": "Mashallah, excellent Sabaq retention today.",
+                "category": "report_builder_comments",
+                "module_key": "daily_classroom",
+                "scope_type": "USER",
+            },
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+            format="json",
+        )
+        self.assertEqual(res_user.status_code, status.HTTP_201_CREATED)
+        tmpl_id = res_user.data["id"]
+        self.assertEqual(res_user.data["module_key"], "daily_classroom")
+        self.assertEqual(res_user.data["tenant_key"], str(self.inst_alpha.id))
+        self.assertEqual(res_user.data["user_key"], str(self.teacher_alpha_1.id))
+
+        # 2. Teacher Alpha 1 creates a TENANT-shared template in student_management
+        res_tenant = self.client.post(
+            "/api/v1/templates/",
+            {
+                "text": "Relocation of guardian residence.",
+                "category": "student_transfer_reasons",
+                "module_key": "student_management",
+                "scope_type": "TENANT",
+            },
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+            format="json",
+        )
+        self.assertEqual(res_tenant.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_tenant.data["user_key"], "")
+        self.assertEqual(res_tenant.data["scope_type"], "TENANT")
+
+        # 3. Same academy peer (Teacher Alpha 2) does NOT see Alpha 1's USER template, DOES see TENANT shared template
+        self.client.force_authenticate(user=self.teacher_alpha_2)
+        peer_daily = self.client.get(
+            "/api/v1/messages/?module_key=daily_classroom&category=report_builder_comments",
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+        )
+        self.assertEqual(peer_daily.status_code, status.HTTP_200_OK)
+        peer_daily_rows = peer_daily.data if isinstance(peer_daily.data, list) else peer_daily.data.get("results", [])
+        self.assertEqual(len(peer_daily_rows), 0)
+
+        peer_transfer = self.client.get(
+            "/api/v1/messages/?module_key=student_management&category=student_transfer_reasons",
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+        )
+        peer_transfer_rows = peer_transfer.data if isinstance(peer_transfer.data, list) else peer_transfer.data.get("results", [])
+        self.assertEqual(peer_transfer_rows[0]["text"], "Relocation of guardian residence.")
+
+        # Teacher Alpha 2 cannot delete Teacher Alpha 1's private USER template (returns 404 from scoped queryset)
+        peer_del = self.client.delete(
+            f"/api/v1/messages/{tmpl_id}/",
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+        )
+        self.assertIn(peer_del.status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND))
+
+        # 4. Different academy (Beta) sees NEITHER Alpha's USER NOR Alpha's TENANT templates
+        self.client.force_authenticate(user=self.teacher_beta)
+        beta_res = self.client.get(
+            "/api/v1/messages/",
+            HTTP_X_TENANT_ID=str(self.inst_beta.id),
+        )
+        beta_rows = beta_res.data if isinstance(beta_res.data, list) else beta_res.data.get("results", [])
+        self.assertEqual(len(beta_rows), 0)
+
+        # 5. Module isolation + mark-used increment for Teacher Alpha 1
+        self.client.force_authenticate(user=self.teacher_alpha_1)
+        wrong_mod = self.client.get(
+            "/api/v1/messages/?module_key=examinations",
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+        )
+        wrong_rows = wrong_mod.data if isinstance(wrong_mod.data, list) else wrong_mod.data.get("results", [])
+        self.assertEqual(len(wrong_rows), 0)
+
+        used_res = self.client.post(
+            f"/api/v1/messages/{tmpl_id}/mark-used/",
+            {},
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+        )
+        self.assertEqual(used_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(used_res.data["usage_count"], 1)
+
+
+class AdmissionDualAccountProvisioningTestCase(APITestCase):
+    """
+    Verifies Full Admission Wizard student & guardian email persistence and
+    automatic dual academy user account creation (Student + Guardian).
+    """
+
+    def setUp(self):
+        from core.models import (
+            AcademicInstitution,
+            AcademicDepartment,
+            AcademicBranch,
+            StudentClass,
+        )
+
+        self.inst = AcademicInstitution.objects.create(
+            name="Noor Academy",
+            bangla_name="নূর একাডেমি",
+            slug="noor-academy",
+        )
+        self.branch = AcademicBranch.objects.create(
+            institution=self.inst,
+            branch_name="Main Campus",
+            branch_code="MAIN",
+        )
+        self.dept = AcademicDepartment.objects.create(
+            institution=self.inst,
+            name="Kitab",
+            code="KT",
+        )
+        self.cls = StudentClass.objects.create(
+            institution=self.inst,
+            department=self.dept,
+            name="Class Five",
+        )
+        self.admin = User.objects.create_user(
+            phone_number="01755000001",
+            password="password123",
+            user_type="ADMIN",
+            is_staff=True,
+            institution=self.inst,
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    def test_direct_admission_creates_student_and_guardian_accounts(self):
+        from core.services.auth_service import resolve_user_linked_students
+
+        payload = {
+            "name": "Tariq Hasan",
+            "name_en": "Tariq Hasan",
+            "name_i18n": {"en": "Tariq Hasan"},
+            "email": "tariq.student@noor.edu",
+            "gender": "MALE",
+            "admission_mode": "FULL",
+            "branch": str(self.branch.id),
+            "student_class": str(self.cls.id),
+            "education_status": "Class Five",
+            "academic_data": {
+                "session_year": "2026-2027",
+                "department": str(self.dept.id),
+            },
+            "guardian_data": {
+                "father_name": "Mahmud Hasan",
+                "father_name_i18n": {"en": "Mahmud Hasan"},
+                "mother_name": "Salma Hasan",
+                "mother_name_i18n": {"en": "Salma Hasan"},
+                "primary_guardian_name": "Mahmud Hasan",
+                "primary_guardian_phone": "01712340001",
+                "primary_guardian_email": "mahmud.guardian@noor.edu",
+                "guardian_relation": "Father",
+            },
+        }
+        res = self.client.post(
+            "/api/v1/students/admission/",
+            payload,
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        accounts = res.data.get("provisioned_accounts")
+        self.assertIsNotNone(accounts)
+        self.assertTrue(accounts["student_account"]["created"])
+        self.assertTrue(accounts["guardian_account"]["created"])
+        self.assertEqual(accounts["student_account"]["email"], "tariq.student@noor.edu")
+        self.assertEqual(accounts["guardian_account"]["email"], "mahmud.guardian@noor.edu")
+        self.assertEqual(accounts["student_account"]["role_code"], "STUDENT")
+        self.assertEqual(accounts["guardian_account"]["role_code"], "GUARDIAN")
+        self.assertRegex(accounts["student_account"].get("login_id", ""), r"^STD-\d{4}-\d{4,}$")
+        self.assertTrue(accounts["student_account"].get("initial_password"))
+        self.assertEqual(accounts["guardian_account"].get("login_id"), "mahmud.guardian@noor.edu")
+        self.assertTrue(accounts["guardian_account"].get("initial_password"))
+
+        # Student can sign in with Student ID (STD-YYYY-NNNN) OR email and initial_password
+        anon_client = type(self.client)()
+        stu_login_by_id = anon_client.post(
+            "/api/v1/auth/token/",
+            {
+                "phone_number": accounts["student_account"]["login_id"],
+                "password": accounts["student_account"]["initial_password"],
+            },
+            format="json",
+        )
+        self.assertEqual(stu_login_by_id.status_code, status.HTTP_200_OK, stu_login_by_id.data)
+        self.assertIn("access", stu_login_by_id.data)
+        self.assertEqual(stu_login_by_id.data.get("user", {}).get("role", {}).get("code"), "STUDENT")
+        self.assertIsNone(stu_login_by_id.data.get("user", {}).get("staff_profile"))
+
+        # Ensure Student logging in / viewing profile is NEVER auto-recruited into StaffProfile / Teacher role
+        student = Student.objects.get(id=res.data["id"])
+        student.user.refresh_from_db()
+        self.assertFalse(student.user.is_staff)
+        self.assertIsNone(getattr(student.user, "staff_profile", None))
+
+        anon_client.credentials(HTTP_AUTHORIZATION=f"Bearer {stu_login_by_id.data['access']}")
+        me_res = anon_client.get("/api/v1/auth/profile/")
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK, me_res.data)
+        self.assertEqual(me_res.data.get("role_code"), "STUDENT")
+        self.assertEqual(me_res.data.get("role_name"), "Student")
+        self.assertIsNone(me_res.data.get("staff_profile"))
+        self.assertFalse(me_res.data.get("is_staff"))
+        anon_client.credentials()
+
+        grd_login = anon_client.post(
+            "/api/v1/auth/token/",
+            {
+                "phone_number": accounts["guardian_account"]["login_id"],
+                "password": accounts["guardian_account"]["initial_password"],
+            },
+            format="json",
+        )
+        self.assertEqual(grd_login.status_code, status.HTTP_200_OK, grd_login.data)
+        self.assertIn("access", grd_login.data)
+
+        self.assertRegex(student.uniq_id or "", r"^STD-\d{4}-\d{4,}$")
+        self.assertEqual(student.email, "tariq.student@noor.edu")
+        self.assertIsNotNone(student.user)
+        self.assertEqual(student.user.institution_id, self.inst.id)
+        self.assertEqual(student.user.user_type, "STUDENT")
+
+        guardian_detail = student.guardian_detail
+        self.assertEqual(guardian_detail.primary_guardian_email, "mahmud.guardian@noor.edu")
+        self.assertIsNotNone(guardian_detail.user)
+        self.assertEqual(guardian_detail.user.institution_id, self.inst.id)
+        self.assertEqual(guardian_detail.user.user_type, "GUARDIAN")
+
+        # Linked student resolution works for both accounts
+        self.assertEqual(
+            [s.id for s in resolve_user_linked_students(student.user)],
+            [student.id],
+        )
+        self.assertEqual(
+            [s.id for s in resolve_user_linked_students(guardian_detail.user)],
+            [student.id],
+        )
+
+        # Sibling admission reuses Guardian account and creates a separate Student account
+        sibling_payload = {
+            **payload,
+            "name": "Zayed Hasan",
+            "name_en": "Zayed Hasan",
+            "name_i18n": {"en": "Zayed Hasan"},
+            "email": "zayed.student@noor.edu",
+        }
+        res_sib = self.client.post(
+            "/api/v1/students/admission/",
+            sibling_payload,
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res_sib.status_code, status.HTTP_201_CREATED, res_sib.data)
+        sib_accounts = res_sib.data.get("provisioned_accounts")
+        self.assertTrue(sib_accounts["student_account"]["created"])
+        self.assertFalse(sib_accounts["guardian_account"]["created"])
+        self.assertEqual(
+            sib_accounts["guardian_account"]["user_id"],
+            accounts["guardian_account"]["user_id"],
+        )
+        linked_for_guardian = {s.id for s in resolve_user_linked_students(guardian_detail.user)}
+        self.assertEqual(linked_for_guardian, {student.id, res_sib.data["id"]})
+
+    def test_duplicate_student_and_guardian_email_rejected(self):
+        payload = {
+            "name": "Same Email Student",
+            "name_en": "Same Email Student",
+            "email": "shared@noor.edu",
+            "gender": "MALE",
+            "admission_mode": "FULL",
+            "branch": str(self.branch.id),
+            "student_class": str(self.cls.id),
+            "guardian_data": {
+                "father_name": "Parent Name",
+                "mother_name": "Mother Name",
+                "primary_guardian_name": "Parent Name",
+                "primary_guardian_phone": "01712340009",
+                "primary_guardian_email": "shared@noor.edu",
+            },
+        }
+        res = self.client.post(
+            "/api/v1/students/admission/",
+            payload,
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_approval_workflow_provisions_dual_accounts_on_final_approval(self):
+        from core.models import ApprovalRequest, TenantTaxonomySetting
+        from core.services.approval_engine import ApprovalService
+
+        TenantTaxonomySetting.objects.create(
+            institution=self.inst,
+            taxonomy_key="admission_settings",
+            data={
+                "approval_enabled": True,
+                "approval_stages": [
+                    {
+                        "stage": 1,
+                        "title": "Admin Review",
+                        "approver_type": "ROLE",
+                        "approver_role": "ADMIN",
+                    }
+                ],
+            },
+        )
+
+        payload = {
+            "name": "Omar Faruq",
+            "name_en": "Omar Faruq",
+            "name_i18n": {"en": "Omar Faruq"},
+            "email": "omar.student@noor.edu",
+            "gender": "MALE",
+            "admission_mode": "FULL",
+            "branch": str(self.branch.id),
+            "student_class": str(self.cls.id),
+            "education_status": "Class Five",
+            "guardian_data": {
+                "father_name": "Faruq Ahmed",
+                "mother_name": "Amina Begum",
+                "primary_guardian_name": "Faruq Ahmed",
+                "primary_guardian_phone": "01712340077",
+                "primary_guardian_email": "faruq.guardian@noor.edu",
+                "guardian_relation": "Father",
+            },
+        }
+        submit_res = self.client.post(
+            "/api/v1/students/admission/",
+            payload,
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(submit_res.status_code, status.HTTP_201_CREATED, submit_res.data)
+        self.assertEqual(submit_res.data.get("approval_status"), "PENDING")
+        req_id = submit_res.data["approval_request_id"]
+
+        # No user accounts provisioned while still pending
+        self.assertFalse(User.objects.filter(email__iexact="omar.student@noor.edu").exists())
+        self.assertFalse(User.objects.filter(email__iexact="faruq.guardian@noor.edu").exists())
+
+        result = ApprovalService.approve_request(
+            approval_request_id=req_id,
+            reviewer=self.admin,
+        )
+        req_obj = ApprovalRequest.objects.get(id=req_id)
+        self.assertEqual(req_obj.status, "APPROVED")
+        student_user = User.objects.get(email__iexact="omar.student@noor.edu")
+        guardian_user = User.objects.get(email__iexact="faruq.guardian@noor.edu")
+        self.assertEqual(student_user.user_type, "STUDENT")
+        self.assertEqual(guardian_user.user_type, "GUARDIAN")
+        self.assertEqual(student_user.institution_id, self.inst.id)
+        self.assertEqual(guardian_user.institution_id, self.inst.id)
+        self.assertIn("provisioned_accounts", result.get("summary", {}))
+        self.assertEqual(
+            result["summary"]["provisioned_accounts"]["student_account"]["email"],
+            "omar.student@noor.edu",
+        )
+        self.assertEqual(
+            result["summary"]["provisioned_accounts"]["guardian_account"]["email"],
+            "faruq.guardian@noor.edu",
+        )
+
+    def test_quick_admission_creates_only_student_account_no_guardian_account(self):
+        payload = {
+            "name": "Bilal Quick",
+            "name_en": "Bilal Quick",
+            "name_i18n": {"en": "Bilal Quick"},
+            "email": "bilal.quick@noor.edu",
+            "admission_mode": "QUICK",
+            "student_class": str(self.cls.id),
+            "education_status": "Class Five",
+            "academic_data": {
+                "department": str(self.dept.id),
+                "student_class": str(self.cls.id),
+                "admission_date": "2026-12-10",
+            },
+            "guardian_data": {
+                "primary_guardian_phone": "01712349999",
+                "guardian_phone": "01712349999",
+            },
+        }
+        res = self.client.post(
+            "/api/v1/students/admission/",
+            payload,
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        accounts = res.data.get("provisioned_accounts")
+        self.assertIsNotNone(accounts)
+        self.assertIsNotNone(accounts.get("student_account"))
+        self.assertTrue(accounts["student_account"]["created"])
+        self.assertEqual(accounts["student_account"]["email"], "bilal.quick@noor.edu")
+        self.assertEqual(accounts["student_account"]["role_code"], "STUDENT")
+        self.assertRegex(accounts["student_account"].get("login_id", ""), r"^STD-\d{4}-\d{4,}$")
+        self.assertTrue(accounts["student_account"].get("initial_password"))
+        self.assertIsNone(accounts.get("guardian_account"))
+
+        quick_login = type(self.client)().post(
+            "/api/v1/auth/token/",
+            {
+                "username": accounts["student_account"]["login_id"],
+                "password": accounts["student_account"]["initial_password"],
+            },
+            format="json",
+        )
+        self.assertEqual(quick_login.status_code, status.HTTP_200_OK, quick_login.data)
+        self.assertIn("access", quick_login.data)
+
+        student = Student.objects.get(id=res.data["id"])
+        self.assertEqual(student.admission_mode, "QUICK")
+        self.assertRegex(student.uniq_id or "", r"^STD-2026-\d{4,}$")
+        self.assertEqual(student.email, "bilal.quick@noor.edu")
+        self.assertIsNotNone(student.user)
+        self.assertEqual(student.user.user_type, "STUDENT")
+        self.assertEqual(student.user.institution_id, self.inst.id)
+
+        # Ensure zero Guardian account created or linked for Quick Admission
+        if getattr(student, "guardian_detail", None):
+            self.assertIsNone(student.guardian_detail.user)
+        self.assertFalse(User.objects.filter(user_type="GUARDIAN").exists())
+        self.assertFalse(User.objects.filter(phone_number="01712349999").exists())
+
+    def test_quick_admission_direct_enrolls_even_when_approval_enabled(self):
+        from core.models import TenantTaxonomySetting
+
+        TenantTaxonomySetting.objects.create(
+            institution=self.inst,
+            taxonomy_key="admission_settings",
+            data={
+                "approval_enabled": True,
+                "approval_stages": [
+                    {
+                        "stage": 1,
+                        "title": "Admin Review",
+                        "approver_type": "ROLE",
+                        "approver_role": "ADMIN",
+                    }
+                ],
+            },
+        )
+        res = self.client.post(
+            "/api/v1/students/admission/",
+            {
+                "name": "Direct Quick",
+                "name_en": "Direct Quick",
+                "name_i18n": {"en": "Direct Quick"},
+                "email": "direct.quick@noor.edu",
+                "admission_mode": "QUICK",
+                "admission_date": "",
+                "academic_data": {"admission_date": ""},
+                "guardian_data": {"primary_guardian_phone": ""},
+            },
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertIn("id", res.data)
+        self.assertRegex(res.data.get("uniq_id", ""), r"^STD-\d{4}-\d{4,}$")
+        self.assertTrue(res.data["provisioned_accounts"]["student_account"]["created"])
+        self.assertIsNone(res.data["provisioned_accounts"]["guardian_account"])
+
+
+
+
 
 

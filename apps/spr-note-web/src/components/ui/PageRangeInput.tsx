@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import CustomInput from './CustomInput';
+import CustomInput from './custom-input';
 import { handleEnterFocusNext, handleBackspaceFocusPrev } from '../../utils/keyboardUtils';
 
 export interface PageRangeObject {
@@ -52,7 +52,7 @@ export interface PageRangeInputProps {
 /**
  * Enterprise Reusable Page Range Input Component
  * 
- * Provides a unified linked dual-input box for (Start Page — End Page).
+ * Provides a unified linked dual-input box for (Start Page â€” End Page).
  * Pure generic UI component without domain-specific hardcoding.
  * Supports unrestricted typing during keystrokes and smart validation upon completion (onBlur / onEnter).
  * Fully responsive, accessible, with keyboard navigation and theme token styling.

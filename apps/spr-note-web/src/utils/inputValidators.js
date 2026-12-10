@@ -84,6 +84,8 @@ export function validateURL(url) {
 
 /**
  * Validates numeric value within optional min and max bounds.
+ * @param {unknown} value
+ * @param {{ min?: number; max?: number; allowDecimals?: boolean; allowNegative?: boolean }} [options]
  */
 export function validateNumber(value, { min, max, allowDecimals = true, allowNegative = false } = {}) {
   if (value === "" || value === null || value === undefined) return false;

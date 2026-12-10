@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import DepartmentSelect from '@/components/selectors/DepartmentSelect';
@@ -160,7 +160,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
               </h3>
               <div className="flex flex-wrap items-center gap-2 text-xs theme-text-secondary">
                 {request.email && <span>{request.email}</span>}
-                {request.email && request.phone_number && <span>•</span>}
+                {request.email && request.phone_number && <span>â€¢</span>}
                 {request.phone_number && <span>{request.phone_number}</span>}
               </div>
             </div>
@@ -254,7 +254,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
                           <div className="text-[10.5px] theme-text-secondary truncate">
                             {stage.reviewed_by_name || stage.acted_by_name}
                             {(stage.reviewed_at || stage.acted_at)
-                              ? ` · ${formatDate(stage.reviewed_at || stage.acted_at)}`
+                              ? ` Â· ${formatDate(stage.reviewed_at || stage.acted_at)}`
                               : ''}
                           </div>
                         )}
@@ -382,7 +382,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
                     Gender & Blood
                   </span>
                   <span className="font-semibold theme-text-primary">
-                    {summaryMeta.gender || 'MALE'} {summaryMeta.blood_group ? `• ${summaryMeta.blood_group}` : ''}
+                    {summaryMeta.gender || 'MALE'} {summaryMeta.blood_group ? `â€¢ ${summaryMeta.blood_group}` : ''}
                   </span>
                 </div>
               </div>

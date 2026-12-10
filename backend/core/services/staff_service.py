@@ -57,9 +57,12 @@ def sync_user_and_staff_roles(user, institution=None):
     if not user:
         return None
 
-    # Global Super Admins remain decoupled from institutional operational rosters
-    if user.is_superuser or (getattr(user, 'user_type', '') or '').upper() == 'SUPER_ADMIN':
-        return getattr(user, 'staff_profile', None)
+    # Global Super Admins, Students, and Guardians remain decoupled from institutional HR/staff rosters
+    non_staff_types = {'SUPER_ADMIN', 'STUDENT', 'GUARDIAN'}
+    user_type_upper = (getattr(user, 'user_type', '') or '').upper().strip()
+    role_code_upper = (getattr(getattr(user, 'role', None), 'code', '') or '').upper().strip()
+    if user.is_superuser or user_type_upper in non_staff_types or role_code_upper in non_staff_types:
+        return None
 
     from core.models.staff import StaffProfile
     from core.models.iam import UserRole
@@ -195,8 +198,11 @@ def ensure_institution_staff_profile(user, institution=None):
     if not user:
         return None
 
-    # 0. Global Super Admins are platform-level operators; never auto-recruit into institutional HR rosters
-    if user.is_superuser or (getattr(user, 'user_type', '') or '').upper() == 'SUPER_ADMIN':
+    # 0. Global Super Admins, Students, and Guardians are never auto-recruited into HR staff rosters
+    non_staff_types = {'SUPER_ADMIN', 'STUDENT', 'GUARDIAN'}
+    user_type_upper = (getattr(user, 'user_type', '') or '').upper().strip()
+    role_code_upper = (getattr(getattr(user, 'role', None), 'code', '') or '').upper().strip()
+    if user.is_superuser or user_type_upper in non_staff_types or role_code_upper in non_staff_types:
         return None
 
     inst = institution or getattr(user, 'institution', None)

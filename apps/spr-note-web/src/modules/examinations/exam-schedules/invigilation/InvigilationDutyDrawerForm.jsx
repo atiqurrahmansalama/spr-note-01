@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DrawerContainer, DrawerBanner, DrawerFooter } from '../../../../components/layout';
 import { TeacherSelect } from '../../../../components/selectors';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import {
   UserIcon,
   CalendarIcon,
@@ -70,7 +70,7 @@ export default function InvigilationDutyDrawerForm({
           badge={activeExam?.name || 'Active Session'}
         />
 
-        {/* ─── SECTION 1: Slot Details Summary ─────────────────────────────── */}
+        {/* â”€â”€â”€ SECTION 1: Slot Details Summary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <div className="space-y-3 pt-1">
           <div className="flex items-center gap-2 pb-2 border-b theme-border">
             <CalendarIcon className="w-4 h-4 theme-accent shrink-0" />
@@ -96,13 +96,13 @@ export default function InvigilationDutyDrawerForm({
                 <span>Shift & Timing</span>
               </div>
               <div className="text-xs sm:text-sm font-bold theme-text-primary font-mono truncate">
-                {slotData?.shiftName || 'Shift 1'}: {slotData?.startTime || '09:00 AM'} – {slotData?.endTime || '11:00 AM'}
+                {slotData?.shiftName || 'Shift 1'}: {slotData?.startTime || '09:00 AM'} â€“ {slotData?.endTime || '11:00 AM'}
               </div>
             </div>
           </div>
         </div>
 
-        {/* ─── SECTION 2: Invigilator & Room Assignment ─────────────────────── */}
+        {/* â”€â”€â”€ SECTION 2: Invigilator & Room Assignment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <div className="space-y-4 pt-2">
           <div className="flex items-center gap-2 pb-2 border-b theme-border">
             <UserIcon className="w-4 h-4 theme-accent shrink-0" />
@@ -153,7 +153,7 @@ export default function InvigilationDutyDrawerForm({
           </div>
         </div>
 
-        {/* ─── Drawer Action Footer ─────────────────────────────────────────── */}
+        {/* â”€â”€â”€ Drawer Action Footer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <DrawerFooter
           onCancel={onCancel}
           cancelLabel="Cancel"

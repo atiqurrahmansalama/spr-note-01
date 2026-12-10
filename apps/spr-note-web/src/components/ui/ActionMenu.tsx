@@ -79,12 +79,17 @@ export interface ActionMenuProps {
   wrapItems?: boolean;
   // --- Coordinate / Controlled Context Menu Props ---
   isOpen?: boolean;
+  onOpenChange?: ((open: boolean) => void) | null;
   onClose?: (() => void) | null;
   coords?: { x?: number; y?: number; left?: number; top?: number } | null;
   x?: number | null;
   y?: number | null;
   headless?: boolean;
   anchorRef?: React.RefObject<HTMLElement | null>;
+  outsideClickIgnoreRef?: React.RefObject<HTMLElement | null>;
+  highlightedIndex?: number | null;
+  onItemHover?: ((index: number) => void) | null;
+  preserveFocus?: boolean;
   borderless?: boolean;
   children?: React.ReactNode;
 }
@@ -119,12 +124,17 @@ export default function ActionMenu({
   wrapItems = false,
   // --- Coordinate / Controlled Context Menu Props ---
   isOpen: controlledIsOpen = undefined,
+  onOpenChange = null,
   onClose = null,
   coords: externalCoords = null,
   x = null,
   y = null,
   headless = false,
   anchorRef = null,
+  outsideClickIgnoreRef = null,
+  highlightedIndex = null,
+  onItemHover = null,
+  preserveFocus = false,
   borderless = false,
   children = null,
 }: ActionMenuProps) {
@@ -149,6 +159,7 @@ export default function ActionMenu({
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuPortalRef = useRef<HTMLDivElement | null>(null);
+  const menuItemRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   // Check if opening in mouse coordinate mode (external anchorRef uses anchored mode instead)
   const isCoordMode = !anchorRef && (headless || externalCoords !== null || (x !== null && y !== null));
@@ -158,8 +169,9 @@ export default function ActionMenu({
     if (!isControlled) {
       setInternalIsOpen(false);
     }
+    onOpenChange?.(false);
     onClose?.();
-  }, [isControlled, onClose]);
+  }, [isControlled, onOpenChange, onClose]);
 
   const updatePosition = useCallback(() => {
     // 1. Coordinate / Context Menu Mode (Arbitrary mouse position x, y)
@@ -208,10 +220,20 @@ export default function ActionMenu({
     if (!isMenuOpen) {
       updatePosition();
       if (!isControlled) setInternalIsOpen(true);
+      onOpenChange?.(true);
     } else {
       closeMenu();
     }
   };
+
+  // Keep keyboard-highlighted item scrolled into view when navigating externally (e.g. `/` slash mode)
+  useEffect(() => {
+    if (!isMenuOpen || highlightedIndex === null || highlightedIndex === undefined) return;
+    const targetBtn = menuItemRefs.current[highlightedIndex];
+    if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
+      targetBtn.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isMenuOpen, highlightedIndex]);
 
   // Synchronously measure and place menu before browser paint
   useLayoutEffect(() => {
@@ -226,8 +248,9 @@ export default function ActionMenu({
       const anchorEl = anchorRef?.current || buttonRef.current;
       const isButtonClicked = anchorEl && anchorEl.contains(target);
       const isMenuClicked = menuPortalRef.current && menuPortalRef.current.contains(target);
+      const isIgnoredClicked = outsideClickIgnoreRef?.current && outsideClickIgnoreRef.current.contains(target);
 
-      if (!isButtonClicked && !isMenuClicked) {
+      if (!isButtonClicked && !isMenuClicked && !isIgnoredClicked) {
         closeMenu();
       }
     }
@@ -235,6 +258,37 @@ export default function ActionMenu({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         closeMenu();
+        return;
+      }
+
+      const menuEl = menuPortalRef.current;
+      if (!menuEl) return;
+
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (activeTag === 'TEXTAREA') return;
+      if (activeTag === 'INPUT' && event.key !== 'ArrowDown') return;
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+        const itemsEls = Array.from(
+          menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')
+        );
+        if (itemsEls.length === 0) return;
+
+        event.preventDefault();
+        const currentIdx = itemsEls.findIndex((el) => el === document.activeElement);
+        let nextIdx = 0;
+
+        if (event.key === 'Home') {
+          nextIdx = 0;
+        } else if (event.key === 'End') {
+          nextIdx = itemsEls.length - 1;
+        } else if (event.key === 'ArrowDown') {
+          nextIdx = currentIdx >= 0 ? (currentIdx + 1) % itemsEls.length : 0;
+        } else {
+          nextIdx = currentIdx >= 0 ? (currentIdx - 1 + itemsEls.length) % itemsEls.length : itemsEls.length - 1;
+        }
+
+        itemsEls[nextIdx]?.focus();
       }
     }
 
@@ -261,7 +315,7 @@ export default function ActionMenu({
       window.removeEventListener('resize', handleScrollOrResize, true);
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
-  }, [isMenuOpen, isCoordMode, anchorRef, updatePosition, closeMenu]);
+  }, [isMenuOpen, isCoordMode, anchorRef, outsideClickIgnoreRef, updatePosition, closeMenu]);
 
   const rawItems = items && items.length > 0 ? items : actions || [];
   const activeItems = rawItems.filter((item) => item && !item.hidden);
@@ -458,14 +512,23 @@ export default function ActionMenu({
               const isWarning = item.variant === 'warning';
               const isDisabled = item.disabled;
               const shouldWrap = Boolean(item.wrap ?? wrapItems);
+              const isKeyboardHighlighted =
+                highlightedIndex !== null && highlightedIndex !== undefined && index === highlightedIndex;
 
               return (
                 <button
                   key={item.key || item.label || index}
+                  ref={(el) => {
+                    menuItemRefs.current[index] = el;
+                  }}
                   type="button"
                   role="menuitem"
                   disabled={isDisabled}
+                  onMouseEnter={() => onItemHover?.(index)}
                   onMouseDown={(e) => {
+                    if (preserveFocus) {
+                      e.preventDefault();
+                    }
                     e.stopPropagation();
                   }}
                   onClick={(e) => {
@@ -486,7 +549,7 @@ export default function ActionMenu({
                       ? 'text-rose-400 hover:bg-rose-500/15 focus:bg-rose-500/15 active:bg-rose-500/20'
                       : isWarning
                       ? 'text-amber-400 hover:bg-amber-500/15 focus:bg-amber-500/15 active:bg-amber-500/20'
-                      : item.active
+                      : item.active || isKeyboardHighlighted
                       ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold'
                       : 'theme-text-primary hover:theme-bg-elevated focus:theme-bg-elevated'
                   }`}

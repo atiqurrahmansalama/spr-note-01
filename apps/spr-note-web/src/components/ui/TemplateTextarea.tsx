@@ -1,5 +1,5 @@
 import React, { forwardRef } from "react";
-import CustomInput from "./CustomInput";
+import CustomInput from "./custom-input";
 import { useUndoRedo } from "../../context/useUndoRedo";
 
 export interface TemplateTextareaProps {
@@ -14,6 +14,10 @@ export interface TemplateTextareaProps {
   templateCategory?: string;
   namespace?: string;
   templateNamespace?: string;
+  moduleKey?: string;
+  templateModule?: string;
+  userScoped?: boolean;
+  scopeMode?: "user" | "tenant" | "global";
   initialTemplates?: string[];
   mode?: "append" | "replace";
   required?: boolean;
@@ -62,6 +66,10 @@ const TemplateTextarea = forwardRef<HTMLTextAreaElement, TemplateTextareaProps>(
     templateCategory,
     namespace = "comments",
     templateNamespace,
+    moduleKey,
+    templateModule,
+    userScoped = true,
+    scopeMode,
     initialTemplates = [],
     mode = "append",
     required = false,
@@ -156,6 +164,9 @@ const TemplateTextarea = forwardRef<HTMLTextAreaElement, TemplateTextareaProps>(
       enableTemplates={true}
       templateCategory={resolvedCategory}
       templateNamespace={resolvedCategory}
+      templateModule={moduleKey || templateModule}
+      userScoped={userScoped}
+      templateScope={scopeMode}
       templateInitialList={initialTemplates}
       templateMode={mode}
       showTemplateClear={showClear}

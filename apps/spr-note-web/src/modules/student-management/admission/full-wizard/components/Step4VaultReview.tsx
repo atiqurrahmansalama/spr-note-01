@@ -162,6 +162,11 @@ export default function Step4VaultReview({
                 label={t('step4.studentName', 'Student Name')}
                 value={displayStudentName}
               />
+              <ReviewRow
+                label={t('step4.studentEmail', 'Student Email')}
+                value={sharedData.email || t('common.notProvided', 'Not provided')}
+                mono
+              />
               {branchOptions.length > 1 && (
                 <ReviewRow label={t('step4.campusBranch', 'Campus Branch')} value={branchName} />
               )}
@@ -258,6 +263,11 @@ export default function Step4VaultReview({
               <ReviewRow
                 label={t('step4.guardianPhone', 'Guardian Phone')}
                 value={sharedData.guardian_phone || '--'}
+                mono
+              />
+              <ReviewRow
+                label={t('step4.guardianEmail', 'Guardian Email')}
+                value={sharedData.primary_guardian_email || t('common.notProvided', 'Not provided')}
                 mono
               />
               <ReviewRow

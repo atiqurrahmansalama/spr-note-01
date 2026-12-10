@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/Modal';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import {
   UploadIcon,
   CheckIcon,
@@ -8,7 +8,7 @@ import {
   ShieldCheckIcon,
 } from '@/components/ui/Icons';
 
-// ── 1. CSV Import Modal ── //
+// â”€â”€ 1. CSV Import Modal â”€â”€ //
 export interface CsvImportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -101,7 +101,7 @@ export function CsvImportModal({
   );
 }
 
-// ── 2. Supervisor Unlock Modal ── //
+// â”€â”€ 2. Supervisor Unlock Modal â”€â”€ //
 export interface SupervisorUnlockModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -147,7 +147,7 @@ export function SupervisorUnlockModal({
   );
 }
 
-// ── 3. Submit to Exam Controller Confirmation Modal ── //
+// â”€â”€ 3. Submit to Exam Controller Confirmation Modal â”€â”€ //
 export interface SubmitConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;

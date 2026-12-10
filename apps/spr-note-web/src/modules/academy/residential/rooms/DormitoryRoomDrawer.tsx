@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import BranchSelect from '@/components/selectors/BranchSelect';
 import ResidentialBuildingSelect from '@/components/selectors/ResidentialBuildingSelect';
@@ -293,7 +293,7 @@ export default function DormitoryRoomDrawer({
                       : 'theme-bg-sub theme-text-secondary theme-border hover:theme-bg-elevated'
                   }`}
                 >
-                  {isSelected ? `✓ ${amenity}` : `+ ${amenity}`}
+                  {isSelected ? `âœ“ ${amenity}` : `+ ${amenity}`}
                 </button>
               );
             })}

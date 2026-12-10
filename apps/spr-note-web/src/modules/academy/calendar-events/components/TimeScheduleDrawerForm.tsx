@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import CustomSelect from "../../../../components/ui/CustomSelect";
-import CustomInput from "../../../../components/ui/CustomInput";
+import CustomInput from "../../../../components/ui/custom-input";
 import CustomButton from "../../../../components/ui/CustomButton";
 import {
   SaveIcon,
@@ -674,7 +674,7 @@ export default function TimeScheduleDrawerForm({
   return (
     <DrawerContainer padding="none" spacing="normal">
       <form id={formId} onSubmit={handleSubmit} className="space-y-6 pt-2 pb-6 @container">
-        {/* ─── 1. Schedule Information Section ─── */}
+        {/* â”€â”€â”€ 1. Schedule Information Section â”€â”€â”€ */}
         <DrawerSection
           title={isWorkingHours ? t("workingScheduleInformation", "Working Schedule Information") : t("eventInformation", "Event Information")}
           icon={UsersIcon}
@@ -789,7 +789,7 @@ export default function TimeScheduleDrawerForm({
           </div>
         </DrawerSection>
 
-        {/* ─── 2. Timing & Recurrence Section (Unified Reusable Engine) ─── */}
+        {/* â”€â”€â”€ 2. Timing & Recurrence Section (Unified Reusable Engine) â”€â”€â”€ */}
         <CalendarDateTimeSection
           startDate={formData.startDate}
           endDate={formData.untilDate || formData.endDate}
@@ -835,7 +835,7 @@ export default function TimeScheduleDrawerForm({
           validationErrors={validationErrors}
         />
 
-        {/* ─── 3. Visual Styling Section ─── */}
+        {/* â”€â”€â”€ 3. Visual Styling Section â”€â”€â”€ */}
         <DrawerSection
           title={t("visualAppearance", "Visual Appearance")}
           icon={ShapesIcon}

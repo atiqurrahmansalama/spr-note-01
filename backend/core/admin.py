@@ -199,8 +199,9 @@ class SessionAdmin(admin.ModelAdmin):
 
 @admin.register(SavedMessage)
 class SavedMessageAdmin(admin.ModelAdmin):
-    list_display = ('text', 'created_at')
-    search_fields = ('text',)
+    list_display = ('title', 'text', 'module_key', 'category', 'tenant_key', 'user_key', 'scope_type', 'usage_count', 'created_at')
+    list_filter = ('scope_type', 'module_key', 'category', 'tenant_key')
+    search_fields = ('title', 'text', 'module_key', 'category', 'tenant_key', 'user_key')
 
 
 # ─────────────────────────────────────────────────────────────

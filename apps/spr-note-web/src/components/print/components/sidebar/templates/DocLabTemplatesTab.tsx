@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/Icons';
 import Modal, { ConfirmModal } from '@/components/ui/Modal';
 import CustomButton from '@/components/ui/CustomButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import { DocLabTemplateCard } from './DocLabTemplateCard';
 import { DocLabSaveModal } from './DocLabSaveModal';
 import { DocxTemplate } from '@/components/print/types';

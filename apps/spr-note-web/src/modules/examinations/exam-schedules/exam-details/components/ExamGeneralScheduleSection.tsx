@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import { CustomTimePicker } from '@repo/ui';
 import IconButton from '../../../../../components/ui/IconButton';
@@ -54,7 +54,7 @@ export default function ExamGeneralScheduleSection({
 }: ExamGeneralScheduleSectionProps) {
   return (
     <div className="space-y-6">
-      {/* ── Sub-Section 1: Examination Information & Dates ── */}
+      {/* â”€â”€ Sub-Section 1: Examination Information & Dates â”€â”€ */}
       <DrawerSection
         title="Examination Information Details"
         icon={CalendarIcon}
@@ -122,7 +122,7 @@ export default function ExamGeneralScheduleSection({
         </div>
       </DrawerSection>
 
-      {/* ── Sub-Section 2: Reusable Collapsible Examination Shifts Box ── */}
+      {/* â”€â”€ Sub-Section 2: Reusable Collapsible Examination Shifts Box â”€â”€ */}
       <CustomInput
         label="Examination Shifts"
         icon={ClockIcon}
@@ -197,7 +197,7 @@ export default function ExamGeneralScheduleSection({
         </div>
       </CustomInput>
 
-      {/* ── Sub-Section 3: Interactive Day-by-Day Schedule & Study Gap Mapper ── */}
+      {/* â”€â”€ Sub-Section 3: Interactive Day-by-Day Schedule & Study Gap Mapper â”€â”€ */}
       <ExamDateMappingGrid
         startDate={startDate}
         endDate={endDate}
@@ -208,7 +208,7 @@ export default function ExamGeneralScheduleSection({
         defaultExpanded={false}
       />
 
-      {/* ── Sub-Section 4: Description & General Guidelines ── */}
+      {/* â”€â”€ Sub-Section 4: Description & General Guidelines â”€â”€ */}
       <DrawerSection
         title="Description & Instructions"
         icon={DocumentTextIcon}

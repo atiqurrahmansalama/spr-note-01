@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { CopyIcon, CheckCircleIcon } from '@/components/ui/Icons';
 import IconButton from '@/components/ui/IconButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { DocLabItemCard } from '../DocLabItemCard';
 
@@ -70,8 +70,8 @@ export const DocLabDirectionRuleCard: React.FC<DocLabDirectionRuleCardProps> = (
   const descriptionText = useMemo(() => {
     if (separator === 'cell') {
       return direction === 'horizontal'
-        ? 'Horizontal across consecutive table cells (→ <td>)'
-        : 'Vertical across consecutive table rows (↓ <tr>)';
+        ? 'Horizontal across consecutive table cells (â†’ <td>)'
+        : 'Vertical across consecutive table rows (â†“ <tr>)';
     }
     const pfxText = prefix !== 'none' ? `, ${prefix} list` : '';
     const limitText = limit ? `, max ${limit}` : '';
@@ -81,7 +81,7 @@ export const DocLabDirectionRuleCard: React.FC<DocLabDirectionRuleCardProps> = (
       const sepDesc = separator === 'newline' ? 'lines' : `separated by "${separator}"`;
       return `Vertical ${sepDesc} (${orderText})${pfxText}${limitText}`;
     } else {
-      const sepDesc = separator === ', ' ? 'comma' : separator === ' • ' ? 'bullet (•)' : separator === ' - ' ? 'dash (-)' : separator === 'newline' ? 'new line' : `"${separator}"`;
+      const sepDesc = separator === ', ' ? 'comma' : separator === ' â€¢ ' ? 'bullet (â€¢)' : separator === ' - ' ? 'dash (-)' : separator === 'newline' ? 'new line' : `"${separator}"`;
       const orderDesc = order === 'desc' ? ' (Reverse)' : '';
       return `Horizontal inline separated by ${sepDesc}${orderDesc}${pfxText}${limitText}`;
     }
@@ -105,7 +105,7 @@ export const DocLabDirectionRuleCard: React.FC<DocLabDirectionRuleCardProps> = (
   const prefixOptions = [
     { value: 'none', label: 'None' },
     { value: 'number', label: '1. 2. 3. (Numbered)' },
-    { value: 'bullet', label: '• (Bullet)' },
+    { value: 'bullet', label: 'â€¢ (Bullet)' },
     { value: 'dash', label: '- (Dash)' },
   ];
 
@@ -125,17 +125,17 @@ export const DocLabDirectionRuleCard: React.FC<DocLabDirectionRuleCardProps> = (
     return direction === 'vertical'
       ? [
           { value: 'newline', label: 'New Line (<br>)' },
-          { value: 'cell', label: 'Next Table Row (↓ <tr>)' },
+          { value: 'cell', label: 'Next Table Row (â†“ <tr>)' },
           { value: ', ', label: 'Comma (,)' },
-          { value: ' • ', label: 'Bullet (•)' },
+          { value: ' â€¢ ', label: 'Bullet (â€¢)' },
           { value: ' - ', label: 'Dash (-)' },
           { value: ' | ', label: 'Pipe (|)' },
           { value: '  ', label: 'Space ( )' },
         ]
       : [
           { value: ', ', label: 'Comma (,)' },
-          { value: 'cell', label: 'Next Table Cell (→ <td>)' },
-          { value: ' • ', label: 'Bullet (•)' },
+          { value: 'cell', label: 'Next Table Cell (â†’ <td>)' },
+          { value: ' â€¢ ', label: 'Bullet (â€¢)' },
           { value: ' - ', label: 'Dash (-)' },
           { value: ' / ', label: 'Slash (/)' },
           { value: ' | ', label: 'Pipe (|)' },
@@ -214,7 +214,7 @@ export const DocLabDirectionRuleCard: React.FC<DocLabDirectionRuleCardProps> = (
           />
         </div>
 
-        {/* ─── Bottom Full-Width Generated Snippet with Multi-Line Word Wrap ─── */}
+        {/* â”€â”€â”€ Bottom Full-Width Generated Snippet with Multi-Line Word Wrap â”€â”€â”€ */}
         <div
           onClick={handleInsertAndCopy}
           onMouseDown={(e) => e.preventDefault()}

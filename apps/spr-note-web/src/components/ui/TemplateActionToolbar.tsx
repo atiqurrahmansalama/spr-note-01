@@ -20,6 +20,9 @@ export interface TemplateActionToolbarProps {
   onChange?: (val: string) => void;
   category?: string;
   namespace?: string;
+  moduleKey?: string;
+  userScoped?: boolean;
+  scopeMode?: "user" | "tenant" | "global";
   initialTemplates?: string[];
   mode?: "append" | "replace";
   showClear?: boolean;
@@ -40,6 +43,15 @@ export interface TemplateActionToolbarProps {
   showOnFocusOnly?: boolean;
   active?: boolean;
   targetInputId?: string;
+  targetInputRef?: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
+  getSelectionRange?: () => { start: number | null; end: number | null };
+  onApplyAtCursor?: (nextValue: string, nextCaret: number) => void;
+  slashOpen?: boolean;
+  slashQuery?: string;
+  slashHighlightedIndex?: number;
+  onSlashClose?: () => void;
+  onSlashHoverIndex?: (idx: number) => void;
+  onSlashSelectItem?: (item: any) => void;
   onClear?: () => void;
   onSave?: (text: string) => void;
   onPick?: (item: any) => void;
@@ -58,6 +70,9 @@ export default function TemplateActionToolbar({
   onChange,
   category,
   namespace = "general",
+  moduleKey,
+  userScoped = true,
+  scopeMode,
   initialTemplates = [],
   mode = "append",
   showClear = true,
@@ -78,6 +93,15 @@ export default function TemplateActionToolbar({
   showOnFocusOnly = false,
   active = undefined,
   targetInputId,
+  targetInputRef,
+  getSelectionRange,
+  onApplyAtCursor,
+  slashOpen = false,
+  slashQuery = "",
+  slashHighlightedIndex = 0,
+  onSlashClose,
+  onSlashHoverIndex,
+  onSlashSelectItem,
   onClear,
   onSave,
   onPick,
@@ -93,6 +117,7 @@ export default function TemplateActionToolbar({
   const resolvedCategory = category || namespace || "general";
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [manualMenuOpen, setManualMenuOpen] = useState(false);
   const [isFocusedScope, setIsFocusedScope] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
@@ -111,11 +136,15 @@ export default function TemplateActionToolbar({
     updateTemplate,
     deleteTemplate,
     applyTemplate,
+    applyTemplateAtCursor,
   } = useTemplateStore({
     category: resolvedCategory,
     namespace: resolvedCategory,
+    moduleKey,
+    userScoped,
+    scopeMode,
     initialTemplates,
-    syncWithServer: false,
+    syncWithServer: true,
   });
 
   // Reusable focus tracking: automatically detects clicks or focus in the associated input / container
@@ -149,11 +178,21 @@ export default function TemplateActionToolbar({
     };
   }, [showOnFocusOnly, targetInputId]);
 
-  const isToolbarVisible = active !== undefined
-    ? Boolean(active)
-    : showOnFocusOnly
-    ? Boolean(isFocusedScope)
-    : true;
+  const isToolbarVisible =
+    Boolean(slashOpen) ||
+    (active !== undefined
+      ? Boolean(active)
+      : showOnFocusOnly
+      ? Boolean(isFocusedScope)
+      : true);
+
+  const isActionMenuOpen = manualMenuOpen || Boolean(slashOpen);
+
+  useEffect(() => {
+    if (!slashOpen && searchQuery) {
+      return;
+    }
+  }, [slashOpen, searchQuery]);
 
   // Clear action
   const handleClear = () => {
@@ -189,13 +228,77 @@ export default function TemplateActionToolbar({
     await addTemplate(trimmed);
   };
 
-  // Pick template action
+  // Pick template action: inserts plain text at active caret when textarea/input target exists
   const handlePick = (item: any) => {
+    if (slashOpen && onSlashSelectItem) {
+      onSlashSelectItem(item);
+      return;
+    }
     const text = typeof item === "object" && item !== null ? item.text : String(item);
     if (onPick) {
       onPick(item);
-    } else if (onChange) {
-      const prev = value;
+      return;
+    }
+
+    const prev = value;
+    const customRange = getSelectionRange?.();
+    const domTarget =
+      targetInputRef?.current ||
+      (targetInputId && typeof document !== "undefined"
+        ? (document.getElementById(targetInputId) as HTMLTextAreaElement | HTMLInputElement | null)
+        : null);
+
+    const hasCursorTarget = Boolean(
+      onApplyAtCursor ||
+        (customRange && (customRange.start !== null || customRange.end !== null)) ||
+        domTarget
+    );
+
+    if (hasCursorTarget) {
+      const selStart =
+        customRange?.start !== null && customRange?.start !== undefined
+          ? customRange.start
+          : typeof domTarget?.selectionStart === "number"
+          ? domTarget.selectionStart
+          : null;
+      const selEnd =
+        customRange?.end !== null && customRange?.end !== undefined
+          ? customRange.end
+          : typeof domTarget?.selectionEnd === "number"
+          ? domTarget.selectionEnd
+          : selStart;
+
+      const { nextValue, nextCaret } = applyTemplateAtCursor(item, value, selStart, selEnd);
+
+      if (onApplyAtCursor) {
+        onApplyAtCursor(nextValue, nextCaret);
+      } else if (onChange) {
+        onChange(nextValue);
+        if (domTarget) {
+          requestAnimationFrame(() => {
+            domTarget.focus();
+            try {
+              domTarget.setSelectionRange(nextCaret, nextCaret);
+            } catch {}
+          });
+        }
+      }
+
+      if (undoRedoCtx?.pushAction) {
+        const shortTxt = text.length > 20 ? text.slice(0, 18) + "..." : text;
+        undoRedoCtx.pushAction({
+          title: `Insert template: "${shortTxt}"`,
+          domain: "Input",
+          scope: "global",
+          undo: () => onChange?.(prev),
+          redo: () => onChange?.(nextValue),
+        });
+      }
+      showToast("Template inserted.", "info");
+      return;
+    }
+
+    if (onChange) {
       const updated = applyTemplate(item, value, mode);
       onChange(updated);
       if (undoRedoCtx?.pushAction) {
@@ -255,15 +358,17 @@ export default function TemplateActionToolbar({
     await deleteTemplate(item);
   };
 
-  // Filter templates based on search query
+  // Filter templates based on active search or `/` slash query
+  const effectiveQuery = (slashOpen ? slashQuery : searchQuery).trim();
   const filteredTemplates = useMemo(() => {
-    if (!searchQuery.trim()) return sortedTemplates;
-    const q = searchQuery.toLowerCase().trim();
+    if (!effectiveQuery) return sortedTemplates;
+    const q = effectiveQuery.toLowerCase();
     return sortedTemplates.filter((item: any) => {
       const text = typeof item === "object" && item !== null ? item.text : String(item);
-      return text.toLowerCase().includes(q);
+      const title = typeof item === "object" && item !== null && item.title ? String(item.title) : "";
+      return text.toLowerCase().includes(q) || title.toLowerCase().includes(q);
     });
-  }, [sortedTemplates, searchQuery]);
+  }, [sortedTemplates, effectiveQuery]);
 
   // Determine whether to display the Save button
   const isSaveVisible = showSave && (value || "").trim().length > 0 && !isAlreadySaved(value);
@@ -311,6 +416,21 @@ export default function TemplateActionToolbar({
           size={size === "xs" ? "xs" : size === "sm" ? "sm" : "md"}
           variant="sub"
           wrapItems={true}
+          isOpen={isActionMenuOpen}
+          onOpenChange={(nextOpen) => {
+            setManualMenuOpen(nextOpen);
+            if (!nextOpen) {
+              onSlashClose?.();
+            }
+          }}
+          onClose={() => {
+            setManualMenuOpen(false);
+            onSlashClose?.();
+          }}
+          highlightedIndex={slashOpen ? slashHighlightedIndex : null}
+          onItemHover={slashOpen ? onSlashHoverIndex : null}
+          preserveFocus={Boolean(slashOpen)}
+          outsideClickIgnoreRef={targetInputRef}
           buttonClassName="border-0 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary theme-shadow-subtle px-2 py-1 text-xs"
           menuClassName="border-0 theme-shadow-popover rounded-2xl min-w-[270px] max-w-[380px] p-1.5"
           icon={SavedMessagesIcon}
@@ -326,17 +446,22 @@ export default function TemplateActionToolbar({
           header={
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider theme-text-secondary">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider theme-text-secondary min-w-0">
                   <SavedMessagesIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-                  <span>{dropdownTitle}</span>
+                  <span className="truncate">{dropdownTitle}</span>
+                  {slashOpen && slashQuery.trim() && (
+                    <span className="text-[10px] font-mono lowercase px-1.5 py-0.5 rounded-md theme-bg-app theme-accent truncate max-w-[110px]">
+                      /{slashQuery.trim()}
+                    </span>
+                  )}
                 </div>
                 {count > 0 && (
-                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full theme-bg-accent-soft theme-accent">
-                    {count}
+                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full theme-bg-accent-soft theme-accent shrink-0">
+                    {filteredTemplates.length}
                   </span>
                 )}
               </div>
-              {shouldShowSearch && count >= 3 && (
+              {shouldShowSearch && count >= 3 && !slashOpen && (
                 <div className="relative pt-0.5">
                   <input
                     type="text"
@@ -344,7 +469,11 @@ export default function TemplateActionToolbar({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search templates..."
                     onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key !== "ArrowDown") {
+                        e.stopPropagation();
+                      }
+                    }}
                     className="w-full text-xs py-1.5 pl-7 pr-2.5 rounded-xl theme-bg-sub theme-text-primary border-0 focus:outline-none focus:ring-1 focus:ring-[var(--accent-main)]/40 transition-colors placeholder:theme-text-secondary/60 normal-case font-medium tracking-normal"
                   />
                   <SearchIcon className="w-3.5 h-3.5 absolute left-2 top-2.5 theme-text-secondary/60 pointer-events-none" />
@@ -462,7 +591,7 @@ export default function TemplateActionToolbar({
         >
           {filteredTemplates.length === 0 && (
             <div className="py-5 px-3 text-center text-xs theme-text-secondary select-none">
-              {searchQuery.trim() ? "No matching templates found." : "No saved templates yet."}
+              {effectiveQuery ? "No matching templates found." : "No saved templates yet."}
             </div>
           )}
         </ActionMenu>

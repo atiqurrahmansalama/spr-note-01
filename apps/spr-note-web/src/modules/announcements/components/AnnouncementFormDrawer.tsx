@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { DrawerContainer } from '@/components/layout';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import {
   BellIcon,

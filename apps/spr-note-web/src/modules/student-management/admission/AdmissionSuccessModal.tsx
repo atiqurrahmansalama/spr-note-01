@@ -11,10 +11,15 @@ import {
   CheckCircle2Icon,
   CheckIcon,
   CopyIcon,
+  KeyIcon,
+  MailIcon,
   PhoneIcon,
   PlusIcon,
   PrintIcon,
   RefreshIcon,
+  ShieldCheckIcon,
+  UserIcon,
+  UsersIcon,
 } from '@/components/ui/Icons';
 import AdmissionSlipDocument from './AdmissionSlipDocument';
 import { useStudentAdmissionTranslation } from './locales';
@@ -70,6 +75,30 @@ export interface AdmissionSuccessStudent {
     primary_guardian_name?: string;
     primary_guardian_name_i18n?: LocalizedValue;
     primary_guardian_phone?: string;
+    primary_guardian_email?: string;
+  };
+  email?: string;
+  provisioned_accounts?: {
+    student_account?: {
+      user_id?: string | number;
+      name?: string;
+      login_id?: string;
+      email?: string;
+      phone_number?: string;
+      initial_password?: string | null;
+      role_code?: string;
+      created?: boolean;
+    };
+    guardian_account?: {
+      user_id?: string | number;
+      name?: string;
+      login_id?: string;
+      email?: string;
+      phone_number?: string;
+      initial_password?: string | null;
+      role_code?: string;
+      created?: boolean;
+    };
   };
   personal_detail?: {
     photo?: string;
@@ -98,6 +127,7 @@ export default function AdmissionSuccessModal({
   const { t, language, isRTL, formatNumber } = useStudentAdmissionTranslation();
   const [showPrintSlip, setShowPrintSlip] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedCredentialKey, setCopiedCredentialKey] = useState<string | null>(null);
 
   if (!student) return null;
 
@@ -178,21 +208,21 @@ export default function AdmissionSuccessModal({
       ? rawDept
       : matchedDept?.name || matchedDept?.department_name || matchedDept?.label || 'Academic Department';
 
-  const rawStudentId = student.student_id_card_number || student.uniq_id || student.id_number;
+  const rawStudentId = student.uniq_id || student.student_id_card_number || student.id_number;
   const sessionYear =
     student.session_year ||
     student.academic_detail?.session_year ||
     `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
   const currentYearPrefix = sessionYear?.slice(0, 4) || String(new Date().getFullYear());
 
+  const fallbackNumericId = student.id
+    ? String(student.id).replace(/\D/g, '').slice(-4).padStart(4, '0')
+    : '0001';
+
   const studentId =
     rawStudentId && String(rawStudentId).trim() !== '' && rawStudentId !== 'ACTIVE'
       ? String(rawStudentId).trim()
-      : student.id
-      ? String(student.id).startsWith('stu_')
-        ? `STD-${currentYearPrefix}-${String(student.id).slice(-4).toUpperCase()}`
-        : `STD-${currentYearPrefix}-${String(student.id).padStart(4, '0')}`
-      : `STD-${currentYearPrefix}-0001`;
+      : `STD-${currentYearPrefix}-${fallbackNumericId}`;
 
   const groupName = student.group_name || student.academic_detail?.group_name || '';
   const rollNumber = student.roll_number ?? student.academic_detail?.roll_number ?? '';
@@ -229,6 +259,19 @@ export default function AdmissionSuccessModal({
     navigator.clipboard.writeText(String(studentId));
     setCopiedId(true);
     setTimeout(() => setCopiedId(false), 2200);
+  };
+
+  const handleCopyCredentials = (key: string, label: string, loginId: string, password?: string | null, email?: string) => {
+    const lines = [`${label}`, `${t('successModal.loginIdLabel', 'Login ID')}: ${loginId}`];
+    if (email && email !== loginId) {
+      lines.push(`Email: ${email}`);
+    }
+    if (password) {
+      lines.push(`${t('successModal.passwordLabel', 'Password')}: ${password}`);
+    }
+    navigator.clipboard.writeText(lines.join('\n'));
+    setCopiedCredentialKey(key);
+    setTimeout(() => setCopiedCredentialKey(null), 2200);
   };
 
   const handleViewDirectory = () => {
@@ -278,7 +321,7 @@ export default function AdmissionSuccessModal({
       </div>
 
       {/* Borderless Soft Student Identity Card */}
-      <div className="w-full max-w-md mx-auto rounded-3xl theme-bg-app border-0 p-4 sm:p-5 text-start shadow-xs space-y-3.5">
+      <div className="w-full max-w-lg mx-auto rounded-3xl theme-bg-app border-0 p-4 sm:p-5 text-start shadow-xs space-y-4">
         <div className="flex items-center justify-between gap-3 pb-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-12 h-12 rounded-2xl theme-bg-accent theme-accent-text flex items-center justify-center text-base font-bold shrink-0 uppercase overflow-hidden">
@@ -388,13 +431,144 @@ export default function AdmissionSuccessModal({
           <span>{t('successModal.trackLabel', 'Registration Track')}</span>
           <span className="font-bold uppercase tracking-wider theme-accent">{admissionMode}</span>
         </div>
+
+        {(student?.provisioned_accounts?.student_account ||
+          student?.provisioned_accounts?.guardian_account) && (
+          <div className="pt-1 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
+              <ShieldCheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span>{t('successModal.accountsSectionTitle', 'Academy Accounts Provisioned')}</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 text-start">
+              {[
+                {
+                  key: 'student',
+                  account: student?.provisioned_accounts?.student_account,
+                  label: t('successModal.studentAccountLabel', 'Student Account'),
+                  Icon: UserIcon,
+                },
+                {
+                  key: 'guardian',
+                  account: student?.provisioned_accounts?.guardian_account,
+                  label: t('successModal.guardianAccountLabel', 'Guardian Account'),
+                  Icon: UsersIcon,
+                },
+              ]
+                .filter((item) => Boolean(item.account))
+                .map(({ key, account, label, Icon }) => {
+                  const loginIdentifier =
+                    account?.login_id ||
+                    (key === 'student' ? studentId : account?.email || account?.phone_number || '');
+                  const initialPassword = account?.initial_password || '';
+                  const secondaryEmail =
+                    account?.email && account.email !== loginIdentifier ? account.email : '';
+                  const isCopied = copiedCredentialKey === key;
+
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-2xl theme-bg-surface p-3.5 shadow-2xs border-0 space-y-2.5 min-w-0"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold theme-text-primary">
+                            <Icon className="w-3.5 h-3.5 theme-accent shrink-0" />
+                            <span>{label}</span>
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 border-0 ${
+                              account?.created
+                                ? 'theme-bg-accent-soft theme-accent'
+                                : 'theme-bg-app theme-text-secondary'
+                            }`}
+                          >
+                            {account?.created
+                              ? t('successModal.accountCreatedBadge', 'New Account Created')
+                              : t('successModal.accountLinkedBadge', 'Existing Account Linked')}
+                          </span>
+                        </div>
+
+                        {(loginIdentifier || initialPassword) && (
+                          <CustomButton
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="whitespace-nowrap shrink-0"
+                            icon={isCopied ? CheckIcon : CopyIcon}
+                            onClick={() =>
+                              handleCopyCredentials(
+                                key,
+                                label,
+                                loginIdentifier,
+                                initialPassword,
+                                account?.email
+                              )
+                            }
+                          >
+                            {isCopied
+                              ? t('successModal.copiedCredentials', 'Copied!')
+                              : t('successModal.copyCredentials', 'Copy Login')}
+                          </CustomButton>
+                        )}
+                      </div>
+
+                      {(loginIdentifier || initialPassword) && (
+                        <div
+                          className={`grid grid-cols-1 ${
+                            loginIdentifier && initialPassword ? '@[380px]:grid-cols-2' : ''
+                          } gap-2`}
+                        >
+                          {loginIdentifier && (
+                            <div className="rounded-xl theme-bg-app px-3 py-2 border-0 flex items-center justify-between gap-2 min-w-0">
+                              <span className="text-[11px] font-medium theme-text-secondary shrink-0">
+                                {t('successModal.loginIdLabel', 'Login ID')}
+                              </span>
+                              <span
+                                className="text-xs font-mono font-bold theme-text-primary truncate select-all"
+                                title={loginIdentifier}
+                              >
+                                {loginIdentifier}
+                              </span>
+                            </div>
+                          )}
+
+                          {initialPassword && (
+                            <div className="rounded-xl theme-bg-app px-3 py-2 border-0 flex items-center justify-between gap-2 min-w-0">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium theme-text-secondary shrink-0">
+                                <KeyIcon className="w-3 h-3 theme-accent shrink-0" />
+                                <span>{t('successModal.passwordLabel', 'Password')}</span>
+                              </span>
+                              <span className="text-xs font-mono font-bold theme-accent px-1.5 py-0.5 rounded-md theme-bg-accent-soft select-all">
+                                {initialPassword}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {secondaryEmail && (
+                        <div className="flex items-center gap-1.5 text-[11px] theme-text-secondary px-1 min-w-0">
+                          <MailIcon className="w-3 h-3 theme-accent shrink-0" />
+                          <span className="font-mono font-medium theme-text-primary truncate select-all">
+                            {secondaryEmail}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-col @[460px]:flex-row items-center justify-center gap-2.5 max-w-md mx-auto pt-1">
+      <div className="flex flex-col @[460px]:flex-row items-stretch @[460px]:items-center justify-center gap-2.5 max-w-lg mx-auto pt-1">
         <CustomButton
           type="button"
           variant="primary"
           fullWidth
+          className="whitespace-nowrap"
           icon={PrintIcon}
           onClick={() => setShowPrintSlip(true)}
         >
@@ -405,6 +579,7 @@ export default function AdmissionSuccessModal({
           type="button"
           variant="secondary"
           fullWidth
+          className="whitespace-nowrap"
           icon={isEditing ? RefreshIcon : PlusIcon}
           onClick={onReset}
         >
@@ -417,6 +592,7 @@ export default function AdmissionSuccessModal({
           type="button"
           variant="secondary"
           fullWidth
+          className="whitespace-nowrap"
           icon={ArrowRightIcon}
           onClick={handleViewDirectory}
         >

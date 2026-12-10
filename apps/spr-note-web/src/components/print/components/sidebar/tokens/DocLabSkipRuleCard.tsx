@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { CopyIcon, CheckCircleIcon } from '@/components/ui/Icons';
 import IconButton from '@/components/ui/IconButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { DocLabItemCard } from '../DocLabItemCard';
 
@@ -184,7 +184,7 @@ export const DocLabSkipRuleCard: React.FC<DocLabSkipRuleCardProps> = ({
           />
         </div>
 
-        {/* ─── Bottom Full-Width Generated Snippet with Multi-Line Word Wrap ─── */}
+        {/* â”€â”€â”€ Bottom Full-Width Generated Snippet with Multi-Line Word Wrap â”€â”€â”€ */}
         <div
           onClick={handleInsertAndCopy}
           onMouseDown={(e) => e.preventDefault()}
@@ -196,7 +196,7 @@ export const DocLabSkipRuleCard: React.FC<DocLabSkipRuleCardProps> = ({
               {snippet}
             </code>
             <p className="text-[10px] theme-text-secondary mt-1 select-none flex items-center gap-1">
-              {copied && <span className="theme-accent font-semibold ml-1">✓ Copied!</span>}
+              {copied && <span className="theme-accent font-semibold ml-1">âœ“ Copied!</span>}
             </p>
           </div>
 

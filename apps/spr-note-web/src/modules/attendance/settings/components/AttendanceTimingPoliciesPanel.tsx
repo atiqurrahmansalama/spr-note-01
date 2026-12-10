@@ -11,7 +11,7 @@ import {
   ChevronIcon,
 } from '@/components/ui/Icons';
 import CustomButton from '@/components/ui/CustomButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { CustomTimePicker } from '@repo/ui';
 import { useToast } from '@/context/ToastContext';
@@ -99,14 +99,14 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
       {
         key: 'on_time',
         label: t('timelineOnTime', 'On-Time (Present)'),
-        timeSpanLabel: `0–${formatNumber(lateStart)} ${t('unitMins', 'Mins')}`,
+        timeSpanLabel: `0â€“${formatNumber(lateStart)} ${t('unitMins', 'Mins')}`,
         tone: 'accent',
         flexWeight: Math.max(1, lateStart),
       },
       {
         key: 'late',
         label: t('timelineLateGrace', 'Late Grace Window'),
-        timeSpanLabel: `${formatNumber(lateStart)}–${formatNumber(lateEnd)} ${t('unitMins', 'Mins')}`,
+        timeSpanLabel: `${formatNumber(lateStart)}â€“${formatNumber(lateEnd)} ${t('unitMins', 'Mins')}`,
         tone: 'warning',
         flexWeight: Math.max(1, lateEnd - lateStart),
       },
@@ -137,14 +137,14 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
       {
         key: 'on_time',
         label: t('timelineOnTime', 'On-Time (Present)'),
-        timeSpanLabel: `0–${formatNumber(lateStart)} ${t('unitMins', 'Mins')}`,
+        timeSpanLabel: `0â€“${formatNumber(lateStart)} ${t('unitMins', 'Mins')}`,
         tone: 'accent',
         flexWeight: Math.max(1, lateStart),
       },
       {
         key: 'late',
         label: t('timelineLateGrace', 'Late Grace Window'),
-        timeSpanLabel: `${formatNumber(lateStart)}–${formatNumber(lateEnd)} ${t('unitMins', 'Mins')}`,
+        timeSpanLabel: `${formatNumber(lateStart)}â€“${formatNumber(lateEnd)} ${t('unitMins', 'Mins')}`,
         tone: 'warning',
         flexWeight: Math.max(1, lateEnd - lateStart),
       },
@@ -181,21 +181,21 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
       {
         key: 'on_time',
         label: t('timelineOnTime', 'On-Time (Present)'),
-        timeSpanLabel: `${startStr}–${lateStartStr}`,
+        timeSpanLabel: `${startStr}â€“${lateStartStr}`,
         tone: 'accent',
         flexWeight: Math.max(10, lsMin - sMin),
       },
       {
         key: 'late',
         label: t('timelineLateGrace', 'Late Grace Window'),
-        timeSpanLabel: `${lateStartStr}–${lateEndStr}`,
+        timeSpanLabel: `${lateStartStr}â€“${lateEndStr}`,
         tone: 'warning',
         flexWeight: Math.max(10, leMin - lsMin),
       },
       {
         key: 'buffer',
         label: t('timelineEndBuffer', 'Period End Buffer'),
-        timeSpanLabel: `${lateEndStr}–${endStr}`,
+        timeSpanLabel: `${lateEndStr}â€“${endStr}`,
         tone: 'muted',
         flexWeight: Math.max(10, eMin - leMin),
       },
@@ -444,14 +444,14 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
                         Class: {entry.policy?.class_late_start_minutes ?? 10}/
                         {entry.policy?.class_late_end_minutes ?? 25}m
                       </span>
-                      <span>•</span>
+                      <span>â€¢</span>
                       <span>
                         Res: {entry.policy?.residential_late_start_minutes ?? 15}/
                         {entry.policy?.residential_late_end_minutes ?? 35}m
                       </span>
-                      <span>•</span>
+                      <span>â€¢</span>
                       <span>
-                        Staff: {entry.policy?.staff_start_time || '07:30'}–
+                        Staff: {entry.policy?.staff_start_time || '07:30'}â€“
                         {entry.policy?.staff_end_time || '10:00'}
                       </span>
                     </div>

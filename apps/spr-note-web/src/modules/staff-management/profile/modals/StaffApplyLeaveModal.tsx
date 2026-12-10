@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import { useToast } from '@/context/ToastContext';
 import { applyLeave } from '@/api/staff';
 import type { LeaveType } from '@/types/staff';

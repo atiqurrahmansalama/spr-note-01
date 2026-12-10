@@ -19,7 +19,7 @@ import {
   DrawerSection,
   DrawerFooter,
 } from '@/components/layout';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import {
@@ -326,7 +326,7 @@ export function UnifiedTaskDutyDrawerForm({
                 typeof s.user === 'object' && s.user !== null ? s.user.id : s.user;
               return {
                 value: userId ? String(userId) : '',
-                label: `${s.user_name || s.name_en || s.employee_id} — ${s.designation || 'Staff'}`,
+                label: `${s.user_name || s.name_en || s.employee_id} â€” ${s.designation || 'Staff'}`,
               };
             })
             .filter((opt: StaffOption) => Boolean(opt.value));
@@ -488,9 +488,9 @@ export function UnifiedTaskDutyDrawerForm({
     }
   };
 
-  // ─────────────────────────────────────────────────────────────
+  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // RENDER: Read-Only Detail View
-  // ─────────────────────────────────────────────────────────────
+  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   if (!isEditing && hasExistingRecord) {
     return (
       <DrawerContainer padding="none">
@@ -560,9 +560,9 @@ export function UnifiedTaskDutyDrawerForm({
                 <ClockIcon className="w-4 h-4 shrink-0 theme-accent" />
                 <span>
                   {until === 'ONGOING' ? (
-                    `${formatDisplayDate(startDate)} — ${t('ongoing', 'Ongoing')}`
+                    `${formatDisplayDate(startDate)} â€” ${t('ongoing', 'Ongoing')}`
                   ) : endDate && endDate !== startDate ? (
-                    `${formatDisplayDate(startDate)} — ${formatDisplayDate(endDate)}`
+                    `${formatDisplayDate(startDate)} â€” ${formatDisplayDate(endDate)}`
                   ) : (
                     formatDisplayDate(startDate)
                   )}
@@ -744,9 +744,9 @@ export function UnifiedTaskDutyDrawerForm({
     );
   }
 
-  // ─────────────────────────────────────────────────────────────
+  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // RENDER: Edit / Create Form View
-  // ─────────────────────────────────────────────────────────────
+  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   return (
     <form onSubmit={handleSubmit} className="flex flex-col min-h-full">
       <DrawerContainer padding="none">
@@ -897,7 +897,7 @@ export function UnifiedTaskDutyDrawerForm({
             </div>
           </DrawerSection>
 
-          {/* ─── Shared Canonical Date & Timing Section (Reusing Academic Event Engine) ─── */}
+          {/* â”€â”€â”€ Shared Canonical Date & Timing Section (Reusing Academic Event Engine) â”€â”€â”€ */}
           <CalendarDateTimeSection
             startDate={startDate}
             endDate={endDate}

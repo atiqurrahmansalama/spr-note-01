@@ -3,7 +3,7 @@ import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { GroupIcon, ClassIcon, SectionIcon, TeacherIcon } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import { ClassSelect, SectionSelect, TeacherSelect } from '@/components/selectors';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import { useFormAutoSave } from '@/hooks';
@@ -162,7 +162,7 @@ export default function GroupForm({
   return (
     <DrawerContainer padding="none" spacing="normal">
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
-        {/* ─── 1. Group Information ─── */}
+        {/* â”€â”€â”€ 1. Group Information â”€â”€â”€ */}
         <DrawerSection title="Group Information" icon={GroupIcon}>
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <ClassSelect
@@ -200,7 +200,7 @@ export default function GroupForm({
           />
         </DrawerSection>
 
-        {/* ─── 2. Mentorship & Supervision ─── */}
+        {/* â”€â”€â”€ 2. Mentorship & Supervision â”€â”€â”€ */}
         <DrawerSection title="Mentorship & Supervision" icon={TeacherIcon}>
           <TeacherSelect
             label="Assigned Mentor"

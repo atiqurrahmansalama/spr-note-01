@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import CustomButton from '@/components/ui/CustomButton';

@@ -1,8 +1,8 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import DepartmentSelect from '@/components/selectors/DepartmentSelect';
 import ClassSelect from '@/components/selectors/ClassSelect';
 import SectionSelect from '@/components/selectors/SectionSelect';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import {
   UsersIcon,
   UserIcon,

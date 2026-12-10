@@ -1,16 +1,32 @@
-import React from 'react';
-import type { LocalizedFieldInput, LocalizedValue } from '@/i18n/localizedEntity';
+import type React from "react";
+import type { LocalizedFieldInput, LocalizedValue } from "@/i18n/localizedEntity";
+import type { TemplateScopeMode } from "@/hooks/useTemplateStore";
+
+export type CustomInputVariant =
+  | "default"
+  | "filled"
+  | "elevated"
+  | "sub"
+  | "app"
+  | "card"
+  | "borderless"
+  | "compact-number";
+
+export type CustomInputSize = "xs" | "sm" | "md" | "lg";
 
 export interface CustomInputProps {
   id?: string;
   name?: string;
   type?: string;
-  value?: string | number | LocalizedFieldInput;
-  defaultValue?: string | number | LocalizedFieldInput;
-  onChange?: (value: any, event?: any) => void;
+  value?: any;
+  defaultValue?: any;
+  onChange?: (val: any, event?: any) => void;
   onBlur?: (e: React.FocusEvent<any>) => void;
   onFocus?: (e: React.FocusEvent<any>) => void;
   onKeyDown?: (e: React.KeyboardEvent<any>) => void;
+  onKeyUp?: (e: React.KeyboardEvent<any>) => void;
+  onClick?: (e: React.MouseEvent<any>) => void;
+  onSelect?: (e: React.SyntheticEvent<any>) => void;
   onEnter?: (e: React.KeyboardEvent<any>) => void;
   onShiftEnter?: (e: React.KeyboardEvent<any>) => void;
   onEmptyBackspace?: (e: React.KeyboardEvent<any>) => void;
@@ -26,20 +42,24 @@ export interface CustomInputProps {
   optional?: boolean;
   badge?: React.ReactNode;
   placeholder?: string | Record<string, string>;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
-  variant?: 'default' | 'filled' | 'elevated' | 'sub' | 'app' | 'card' | 'borderless' | 'compact-number';
+  size?: CustomInputSize;
+  variant?: CustomInputVariant;
   disabled?: boolean;
   readOnly?: boolean;
   autoFocus?: boolean;
   autoComplete?: string;
   error?: string | boolean | null;
-  helperText?: string | null;
+  helperText?: React.ReactNode;
   success?: boolean;
   showSuccessState?: boolean;
-  validate?: (val: string) => string | boolean;
-  validateOn?: 'blur' | 'change' | 'both';
+  validate?: (val: any) => string | boolean | null | undefined;
+  validateOn?: "blur" | "change" | "both";
   autoSanitize?: boolean;
   clearable?: boolean;
+  onClear?: () => void;
+  fullWidth?: boolean;
+  compact?: boolean;
+  containerClassName?: string;
   showPasswordToggle?: boolean;
   showDigitCounter?: boolean;
   showCharCount?: boolean;
@@ -57,7 +77,7 @@ export interface CustomInputProps {
   currencySymbol?: string;
   prefix?: React.ReactNode;
   suffix?: React.ReactNode;
-  unit?: string;
+  unit?: React.ReactNode;
   icon?: React.ComponentType<any> | null;
   startAdornment?: React.ReactNode;
   endAdornment?: React.ReactNode;
@@ -66,15 +86,20 @@ export interface CustomInputProps {
   labelClassName?: string;
   wrapperClassName?: string;
   rows?: number;
+  maxRows?: number;
   autoResize?: boolean;
-  inputMode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   enableTemplates?: boolean;
   templateCategory?: string;
   templateNamespace?: string;
+  templateModule?: string;
+  moduleKey?: string;
+  userScoped?: boolean;
+  templateScope?: TemplateScopeMode;
   category?: string;
   namespace?: string;
-  templateInitialList?: string[];
-  templateMode?: 'append' | 'replace';
+  templateInitialList?: Array<string | Record<string, any>>;
+  templateMode?: "append" | "replace";
   showTemplateClear?: boolean;
   showTemplateSave?: boolean;
   showTemplateSaved?: boolean;
@@ -87,29 +112,25 @@ export interface CustomInputProps {
   templateDeletable?: boolean;
   showTemplateOnFocusOnly?: boolean;
   onManage?: (() => void) | null;
-  manageLabel?: string | null;
+  manageLabel?: string;
   manageTitle?: string | null;
   onActionClick?: (() => void) | null;
-  actionLabel?: string | null;
-  actionTo?: string | null;
+  actionLabel?: React.ReactNode;
   actionTitle?: string | null;
+  actionTo?: string | null;
   headerAction?: React.ReactNode;
   multiLanguage?: boolean;
   requireEnglish?: boolean;
   collapsible?: boolean;
   defaultExpanded?: boolean;
   expanded?: boolean;
-  onToggle?: (expanded: boolean) => void;
+  onToggle?: ((expanded: boolean) => void) | null;
   children?: React.ReactNode;
   expandableContentClassName?: string;
   bodyClassName?: string;
-  dir?: 'ltr' | 'rtl' | 'auto';
+  dir?: "ltr" | "rtl" | "auto";
   style?: React.CSSProperties;
   [key: string]: any;
 }
 
-declare const CustomInput: React.ForwardRefExoticComponent<
-  CustomInputProps & React.RefAttributes<HTMLInputElement | HTMLTextAreaElement>
->;
-
-export default CustomInput;
+export type LocalizedFieldState = LocalizedValue | LocalizedFieldInput | null;

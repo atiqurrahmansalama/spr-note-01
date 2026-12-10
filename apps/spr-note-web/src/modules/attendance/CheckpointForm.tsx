@@ -145,7 +145,9 @@ export default function CheckpointForm({
             )}
             rows={2}
             mode="replace"
-            category="RESIDENTIAL_CHECKPOINT"
+            moduleKey="attendance"
+            userScoped={false}
+            category="residential_checkpoint"
             namespace="residential_checkpoints"
             initialTemplates={[]}
             required={true}

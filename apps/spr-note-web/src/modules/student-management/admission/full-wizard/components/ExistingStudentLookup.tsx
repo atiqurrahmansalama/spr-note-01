@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import { CheckCircleIcon, CloseIcon } from '@/components/ui/Icons';
@@ -92,12 +92,12 @@ export default function ExistingStudentLookup({
                           <span>
                             {t('admissionType.roll', 'Roll')}: {stu.roll_number || '--'}
                           </span>
-                          <span>•</span>
+                          <span>â€¢</span>
                           <span>
                             {t('admissionType.classLabel', 'Class')}:{' '}
                             {stu.education_status || stu.student_class_name || '--'}
                           </span>
-                          <span>•</span>
+                          <span>â€¢</span>
                           <span>
                             {t('admissionType.idLabel', 'ID')}: {stu.uniq_id || '--'}
                           </span>

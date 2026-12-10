@@ -34,6 +34,7 @@ export function CommentSection({
           label="Comments"
           value={comment}
           onChange={setComment}
+          moduleKey="daily_classroom"
           namespace="report_builder_comments"
           initialTemplates={savedComments}
           placeholder="Enter comment..."

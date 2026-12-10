@@ -29,7 +29,7 @@ import {
 } from '../ui/Icons';
 import Modal from '../ui/Modal';
 import CustomButton from '../ui/CustomButton';
-import CustomInput from '../ui/CustomInput';
+import CustomInput from '../ui/custom-input';
 import { useToast } from '../../context/ToastContext';
 
 export interface DocLabQuickDocumentModalProps {
@@ -425,7 +425,7 @@ export default function DocLabQuickDocumentModal({
         </div>
       }
     >
-      {/* ── MODE 1: Upload .docx Template Dropzone ── */}
+      {/* â”€â”€ MODE 1: Upload .docx Template Dropzone â”€â”€ */}
       {isUploadMode ? (
         <div className="space-y-4 animate-fade-in text-left">
           <div
@@ -487,7 +487,7 @@ export default function DocLabQuickDocumentModal({
           </div>
         </div>
       ) : !activeTemplate ? (
-        /* ── Empty State: No Template Found ── */
+        /* â”€â”€ Empty State: No Template Found â”€â”€ */
         <div className="py-12 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl theme-bg-sub border theme-border flex items-center justify-center mx-auto theme-text-secondary">
             <FileIcon className="w-6 h-6" />
@@ -507,15 +507,15 @@ export default function DocLabQuickDocumentModal({
           </CustomButton>
         </div>
       ) : (
-        /* ── MODE 2: Active Document High-Fidelity Canvas Preview ── */
+        /* â”€â”€ MODE 2: Active Document High-Fidelity Canvas Preview â”€â”€ */
         <div className="space-y-3 animate-fade-in text-left">
           {/* Paper Metadata Badge Bar */}
           <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl theme-bg-sub/60 border theme-border text-xs">
             <div className="flex items-center gap-2 font-medium theme-text-secondary">
               <span className="font-bold theme-text-primary">{activeTemplate.name}</span>
-              <span>•</span>
+              <span>â€¢</span>
               <span className="uppercase">{activeTemplate.pageSize || 'A4'}</span>
-              <span>•</span>
+              <span>â€¢</span>
               <span className="capitalize">{(activeTemplate.orientation || 'PORTRAIT').toLowerCase()}</span>
             </div>
             <div className="flex items-center gap-1 text-[11px] theme-accent font-semibold">

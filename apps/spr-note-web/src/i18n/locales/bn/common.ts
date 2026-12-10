@@ -112,4 +112,11 @@ export const common = {
   nextNinetyDays: 'পরের ৯০ দিন',
   prevPeriod: 'আগের সময়কাল',
   nextPeriod: 'পরের সময়কাল',
+  locked: 'লক করা',
+  lockedHint: 'লক করা / শুধুমাত্র পঠনযোগ্য',
+  unsavedChanges: 'অসংরক্ষিত পরিবর্তন',
+  unsavedPending: 'পরিবর্তন সংরক্ষণের অপেক্ষায়...',
+  autoSaved: 'স্বয়ংক্রিয় সংরক্ষিত',
+  autoSavedAt: 'স্বয়ংক্রিয় সংরক্ষিত: {{time}}',
+  autoSavingHint: 'ব্যাকগ্রাউন্ডে স্বয়ংক্রিয় সংরক্ষণ চলছে...',
 };

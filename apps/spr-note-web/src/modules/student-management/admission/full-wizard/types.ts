@@ -34,6 +34,7 @@ export interface FullAdmissionFormData {
   gender: StudentGenderValue;
   dob: string;
   blood_group: string;
+  email?: string;
   birth_certificate_no: string;
   nid_no: string;
   photo?: string;
@@ -67,6 +68,7 @@ export interface FullAdmissionFormData {
   primary_guardian_name: string;
   primary_guardian_name_i18n: LocalizedValue;
   guardian_phone: string;
+  primary_guardian_email?: string;
   guardian_relation: string;
   guardian_relation_i18n: LocalizedValue;
   guardian_nid: string;
@@ -156,6 +158,7 @@ export interface ExistingStudentRecord {
   gender?: StudentGenderValue;
   dob?: string;
   blood_group?: string;
+  email?: string;
   birth_certificate_no?: string;
   nid_no?: string;
   target_status?: ResidentialStatusValue;
@@ -193,6 +196,8 @@ export interface GuardianLookupResponse {
     primary_guardian_name?: string;
     primary_guardian_name_i18n?: LocalizedValue;
     primary_guardian_phone?: string;
+    primary_guardian_email?: string;
+    guardian_email?: string;
     guardian_relation?: string;
     guardian_relation_i18n?: LocalizedValue;
     guardian_nid?: string;

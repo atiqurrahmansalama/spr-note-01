@@ -791,6 +791,8 @@ export function StudentTransferDrawer({
               label="Transfer Reason"
               value={transitionReason}
               onChange={(val: string) => setTransitionReason(val)}
+              moduleKey="student_management"
+              userScoped={false}
               category="student_transfer_reasons"
               templateCategory="student_transfer_reasons"
               templateNamespace="student_transfer_reasons"

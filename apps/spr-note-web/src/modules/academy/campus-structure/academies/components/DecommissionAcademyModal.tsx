@@ -6,7 +6,7 @@ import {
   LockClosedIcon,
   TrashIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { useCampusStructureTranslation } from '../../locales';
 import type { DecommissionAcademyModalProps } from '../types';

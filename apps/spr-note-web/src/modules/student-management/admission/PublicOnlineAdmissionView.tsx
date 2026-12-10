@@ -6,7 +6,7 @@ import { useTenant } from '@/context/TenantContext';
 import { auth as authStore } from '@/utils/localStore';
 import { verifyPublicAdmissionToken } from '@/api/admissions';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import {
@@ -297,7 +297,7 @@ export default function PublicOnlineAdmissionView() {
               }`}
             >
               {isPendingApproval
-                ? t('portal.pendingBadge', 'Application Submitted — Pending Review')
+                ? t('portal.pendingBadge', 'Application Submitted â€” Pending Review')
                 : t('portal.approvedBadge', 'Admission Submitted Successfully')}
             </span>
             <h2 className="text-2xl font-black tracking-tight mt-2">{displayStudentName}</h2>
@@ -463,7 +463,7 @@ export default function PublicOnlineAdmissionView() {
               type="password"
               value={authPassword}
               onChange={(val: string) => setAuthPassword(val)}
-              placeholder="••••••••"
+              placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
               required
             />
 

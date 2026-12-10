@@ -89,6 +89,9 @@ export function useProgressReportsData({
   const reportsListRef = useRef<ReportItem[]>([]);
   const autoRetryCountRef = useRef<number>(0);
   const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadSeqRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const lastScopeKeyRef = useRef<string>("");
 
   useEffect(() => {
     reportsListRef.current = reportsList;
@@ -637,9 +640,32 @@ export function useProgressReportsData({
     [academicData?.students, academicData?.classes, academicData?.sections, academicData?.departments, academicData?.staff, academicData?.teachers]
   );
 
-  // Load Reports from IndexedDB / LocalStorage & API with multi-endpoint fallback
+  const normalizeReportRef = useRef(normalizeReport);
+  normalizeReportRef.current = normalizeReport;
+
+  // Re-normalize existing in-memory reports silently when academic hierarchy hydrates
+  // without triggering redundant IndexedDB or network fetches
+  useEffect(() => {
+    setReportsList((prev) => (prev.length > 0 ? prev.map(normalizeReport) : prev));
+  }, [normalizeReport]);
+
+  // Load Reports from IndexedDB / LocalStorage & API with monotonic request guard
   const loadReports = useCallback(
     async (isSilent = false) => {
+      const seq = ++loadSeqRef.current;
+      if (abortControllerRef.current) {
+        try {
+          abortControllerRef.current.abort();
+        } catch {}
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const { signal } = controller;
+
+      const scopeKey = `${activeTenantId || "ALL"}|${startDate || ""}|${endDate || ""}`;
+      const isScopeChange = lastScopeKeyRef.current !== scopeKey;
+      lastScopeKeyRef.current = scopeKey;
+
       let localReps: any[] = [];
       const canonicalLocalReports = new Map<string, any>();
       const localLookupIndex = new Map<string, any>();
@@ -722,45 +748,49 @@ export function useProgressReportsData({
         });
       };
 
-      // 1. Immediate synchronous local cache ingestion (0ms perceived latency for unsynced records)
+      // 1. Ingest synchronous localStorage cache + asynchronous IndexedDB cache as ONE merged pass
+      //    so UI never flickers down to 1 unsynced row before IndexedDB finishes resolving.
       try {
         ingestLocal(getLocalReports(activeTenantId));
       } catch {}
 
-      localReps = deduplicateReports(filterCachedByActiveRange(Array.from(canonicalLocalReports.values())));
-      if (localReps.length > 0) {
-        setReportsList(localReps.map(normalizeReport));
-        setLoading(false); // Cache hit! Zero loading delay
-      }
-
-      // 2. Asynchronous IndexedDB storage layer (strictly scoped to activeTenantId)
       try {
         const scopedTenant = activeTenantId && activeTenantId !== "ALL" ? activeTenantId : "default";
         const idbReps = await dailyProgressRepository.list(undefined, { tenantId: scopedTenant });
+        if (seq !== loadSeqRef.current || signal.aborted) return;
         ingestLocal(idbReps);
-
-        localReps = deduplicateReports(filterCachedByActiveRange(Array.from(canonicalLocalReports.values())));
-        if (localReps.length > 0) {
-          setReportsList(localReps.map(normalizeReport));
-          setLoading(false);
-        }
       } catch (err) {
         console.warn("[useProgressReportsData] IndexedDB cache read warning:", err);
       }
 
-      // 3. Only show loading if cache is completely empty and no reports on screen
+      if (seq !== loadSeqRef.current || signal.aborted) return;
+
+      localReps = deduplicateReports(filterCachedByActiveRange(Array.from(canonicalLocalReports.values())));
+      const shouldPaintCachePreview =
+        localReps.length > 0 &&
+        ((!isSilent && (reportsListRef.current.length === 0 || isScopeChange)) || !isOnline());
+
+      if (shouldPaintCachePreview) {
+        setReportsList(localReps.map((r) => normalizeReportRef.current(r)));
+        setLoading(false); // Cache hit! Zero loading delay
+      }
+
+      // 2. Only show loading if cache is completely empty and no reports on screen
       if (!isSilent && localReps.length === 0 && reportsListRef.current.length === 0) {
         setLoading(true);
       }
 
       if (!isOnline()) {
+        if (localReps.length === 0 && isScopeChange) {
+          setReportsList([]);
+        }
         setLoading(false);
         return;
       }
 
       try {
         const queryParams = new URLSearchParams();
-        queryParams.set("page_size", "200");
+        queryParams.set("page_size", "500");
         if (startDate) queryParams.set("start_date", startDate);
         if (endDate) queryParams.set("end_date", endDate);
         if (activeTenantId && activeTenantId !== "ALL") {
@@ -775,17 +805,24 @@ export function useProgressReportsData({
         ];
         let res: Response | null = null;
         for (const ep of endpoints) {
+          if (seq !== loadSeqRef.current || signal.aborted) return;
           try {
-            const attempt = await fetchWithAuth(ep);
+            const attempt = await fetchWithAuth(ep, { signal });
             if (attempt && attempt.ok) {
               res = attempt;
               break;
             }
-          } catch {}
+          } catch (fetchErr: any) {
+            if (fetchErr?.name === "AbortError" || signal.aborted) return;
+          }
         }
+
+        if (seq !== loadSeqRef.current || signal.aborted) return;
 
         if (res && res.ok) {
           const raw = await res.json();
+          if (seq !== loadSeqRef.current || signal.aborted) return;
+
           const extractItems = (payload: any): any[] =>
             Array.isArray(payload) ? payload : payload?.results || payload?.data || [];
 
@@ -806,23 +843,28 @@ export function useProgressReportsData({
           const seenPagePaths = new Set<string>();
           let nextPath = extractRelativeNextPath(raw?.next);
           let pageCount = 1;
-          const MAX_REPORT_PAGES = startDate || endDate ? 12 : 4;
+          const MAX_REPORT_PAGES = !startDate && !endDate ? 50 : 20;
 
           while (nextPath && !seenPagePaths.has(nextPath) && pageCount < MAX_REPORT_PAGES) {
+            if (seq !== loadSeqRef.current || signal.aborted) return;
             seenPagePaths.add(nextPath);
             pageCount += 1;
             try {
-              const nextRes = await fetchWithAuth(nextPath);
+              const nextRes = await fetchWithAuth(nextPath, { signal });
+              if (seq !== loadSeqRef.current || signal.aborted) return;
               if (!nextRes || !nextRes.ok) break;
               const nextPayload = await nextRes.json();
               const pageItems = extractItems(nextPayload);
               if (pageItems.length === 0) break;
               rawData.push(...pageItems);
               nextPath = extractRelativeNextPath(nextPayload?.next);
-            } catch {
+            } catch (pageErr: any) {
+              if (pageErr?.name === "AbortError" || signal.aborted) return;
               break;
             }
           }
+
+          if (seq !== loadSeqRef.current || signal.aborted) return;
 
           const apiReports = rawData
             .filter((r: any) => {
@@ -835,7 +877,7 @@ export function useProgressReportsData({
                 (!k3 || !recentlyDeletedIdsRef.current.has(k3))
               );
             })
-            .map(normalizeReport);
+            .map((r: any) => normalizeReportRef.current(r));
 
           const apiDbIds = new Set<string>();
           const apiUniqueIds = new Set<string>();
@@ -948,14 +990,14 @@ export function useProgressReportsData({
               return true;
             })
             .map((r) =>
-              normalizeReport({
+              normalizeReportRef.current({
                 ...r,
                 sync_status: r.sync_status || "PENDING",
               })
             );
 
           const finalMerged = deduplicateReports([...merged, ...localOnly])
-            .map(normalizeReport)
+            .map((r) => normalizeReportRef.current(r))
             .sort((a: any, b: any) => {
             const tA = new Date(a.date || a.client_updated_at || a.created_at || 0).getTime();
             const tB = new Date(b.date || b.client_updated_at || b.created_at || 0).getTime();
@@ -965,6 +1007,7 @@ export function useProgressReportsData({
             if (!isNaN(idA) && !isNaN(idB) && idA !== idB) return idB - idA;
             return 0;
           });
+          if (seq !== loadSeqRef.current || signal.aborted) return;
           setReportsList(finalMerged);
           // Only keep unsynced/pending records in localStorage to prevent ~5MB QuotaExceededError;
           // full report history is stored in multi-GB IndexedDB (`dailyProgressRepository`).
@@ -973,12 +1016,16 @@ export function useProgressReportsData({
           dailyProgressRepository.bulkHydrate(finalMerged, { tenantId: activeTenantId }).catch(() => {});
         }
       } catch (err: any) {
-        console.warn("[useProgressReportsData] Reports fetch failed:", err?.message);
+        if (err?.name !== "AbortError" && !signal.aborted) {
+          console.warn("[useProgressReportsData] Reports fetch failed:", err?.message);
+        }
       } finally {
-        setLoading(false);
+        if (seq === loadSeqRef.current && !signal.aborted) {
+          setLoading(false);
+        }
       }
     },
-    [normalizeReport, activeTenantId, startDate, endDate]
+    [activeTenantId, startDate, endDate]
   );
 
   // Online / Offline & auto-refresh
@@ -1007,7 +1054,7 @@ export function useProgressReportsData({
       }
       const savedData = e?.detail?.data;
       if (savedData) {
-        const normalized = normalizeReport(savedData);
+        const normalized = normalizeReportRef.current(savedData);
         setReportsList((prev) => {
           const uniq = normalized.report_unique_id ? String(normalized.report_unique_id).toLowerCase() : "";
           const idStr = normalized.id !== undefined && normalized.id !== null ? String(normalized.id).toLowerCase() : "";
@@ -1074,7 +1121,7 @@ export function useProgressReportsData({
       setReportsList([]);
     };
     const handleTimezoneOrFormatChanged = () => {
-      setReportsList((prev) => prev.map(normalizeReport));
+      setReportsList((prev) => prev.map((r) => normalizeReportRef.current(r)));
     };
     window.addEventListener("spr_report_saved", handleReportSaved);
     window.addEventListener("spr_report_deleted", handleReportDeleted);
@@ -1096,10 +1143,17 @@ export function useProgressReportsData({
       window.removeEventListener("spr_copy_settings_updated", handleTimezoneOrFormatChanged);
       window.removeEventListener("spr_classroom_date_format_changed", handleTimezoneOrFormatChanged);
     };
-  }, [loadReports, normalizeReport]);
+  }, [loadReports]);
 
   useEffect(() => {
     loadReports(false);
+    return () => {
+      if (abortControllerRef.current) {
+        try {
+          abortControllerRef.current.abort();
+        } catch {}
+      }
+    };
   }, [loadReports]);
 
   // Refresh with DB push

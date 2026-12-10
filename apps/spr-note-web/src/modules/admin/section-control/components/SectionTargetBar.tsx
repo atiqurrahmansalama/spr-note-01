@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import CustomButton from '../../../../components/ui/CustomButton';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import FilterBox, { FilterBoxScopeItem } from '../../../../components/ui/FilterBox';
 import IconButton from '../../../../components/ui/IconButton';

@@ -8,7 +8,7 @@ import {
   DepartmentIcon,
   TrendingUpIcon,
 } from "../../../../components/ui/Icons";
-import CustomInput from "../../../../components/ui/CustomInput";
+import CustomInput from "../../../../components/ui/custom-input";
 import { RadioCard } from "../../../../components/ui";
 import { TeacherSelect } from "../../../../components/selectors";
 import { DrawerContainer, DrawerSection, DrawerFooter } from "../../../../components/layout";

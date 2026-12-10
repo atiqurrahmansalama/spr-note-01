@@ -1,5 +1,5 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TemplateTextarea from '@/components/ui/TemplateTextarea';
@@ -350,6 +350,7 @@ export default function ManualBroadcastTab() {
               <TemplateTextarea
                 ref={messageRef}
                 label={t('broadcast.bodyLabel', 'Announcement Body (Supports DocLab {{tags}})')}
+                moduleKey="notifications"
                 namespace="notification_broadcast_body"
                 rows={6}
                 value={payload.message}
@@ -455,7 +456,7 @@ export default function ManualBroadcastTab() {
                     </span>
                   </div>
                   <p className="text-[11px] theme-text-secondary truncate">
-                    {formatDate(job.scheduled_for)} Â· {(job.channels || []).join(', ')} Â·{' '}
+                    {formatDate(job.scheduled_for)} Ã‚Â· {(job.channels || []).join(', ')} Ã‚Â·{' '}
                     {formatNumber(job.dispatched_count || 0)}/{formatNumber(job.total_recipients || 0)}
                   </p>
                 </div>

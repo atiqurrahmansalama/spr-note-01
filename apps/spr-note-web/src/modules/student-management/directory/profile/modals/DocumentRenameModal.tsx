@@ -1,6 +1,6 @@
 import React from 'react';
 import Modal from '../../../../../components/ui/Modal';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import { EditIcon } from '../../../../../components/ui/Icons';
 import { StudentVaultDocument } from '../types';
 

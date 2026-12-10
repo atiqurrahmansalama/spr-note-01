@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import { useSectionTranslation } from '../hooks/useSectionTranslation';
 
 export interface SectionSearchInputProps {

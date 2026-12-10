@@ -8,7 +8,7 @@ import {
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { students as studentStore } from '@/utils/localStore';
-import { validateBDPhone } from '@/utils/inputValidators';
+import { validateBDPhone, validateEmail } from '@/utils/inputValidators';
 import { useTenant } from '@/context/TenantContext';
 import { readJSON, writeJSON } from '@/stores/coreStore';
 import {
@@ -104,6 +104,7 @@ export function useQuickAdmission({
       editingStudent?.details?.guardian_phone ||
       initialValues?.guardian_phone ||
       '',
+    email: sharedData?.email || editingStudent?.email || initialValues?.email || '',
   }));
 
   const storageKey = `spr_quick_adm_${activeTenantId || 'default'}`;
@@ -143,6 +144,7 @@ export function useQuickAdmission({
           editingStudent.details?.guardian_phone ||
           editingStudent.father_phone ||
           '',
+        email: editingStudent.email || '',
       });
     }
   }, [editingStudent?.id]);
@@ -305,6 +307,16 @@ export function useQuickAdmission({
       }
     }
 
+    if (formData.email && String(formData.email).trim().length > 0) {
+      if (!validateEmail(String(formData.email).trim())) {
+        showToast(
+          t('messages.studentEmailInvalid', 'Please enter a valid student email address'),
+          'warning'
+        );
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     const selectedDeptObj = (departments || []).find(
@@ -320,6 +332,25 @@ export function useQuickAdmission({
     const departmentName = selectedDeptObj?.name || selectedDeptObj?.department_name || '';
     const sectionName = selectedSectionObj?.section_name || selectedSectionObj?.name || '';
     const className = selectedClassObj?.name || selectedClassObj?.class_name || '';
+
+    const validDeptId =
+      departments.length > 0
+        ? selectedDeptObj
+          ? String(selectedDeptObj.id)
+          : null
+        : formData.department || null;
+    const validClassId =
+      classes.length > 0
+        ? selectedClassObj
+          ? String(selectedClassObj.id)
+          : null
+        : formData.student_class || null;
+    const validSectionId =
+      sections.length > 0
+        ? selectedSectionObj
+          ? String(selectedSectionObj.id)
+          : null
+        : formData.student_section || null;
 
     const primaryName = String(
       typeof formData.name === 'object'
@@ -360,6 +391,7 @@ export function useQuickAdmission({
             name_en: primaryName,
             bangla_name: bnName,
             name_i18n: nameI18n,
+            email: String(formData.email || '').trim().toLowerCase() || null,
             student_class: targetClass || null,
             section: targetSection || null,
             student_section: targetSection || null,
@@ -419,8 +451,9 @@ export function useQuickAdmission({
       return;
     }
 
-    const localStudentId = `stu_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const generatedUniqId = `STD-${new Date().getFullYear()}-${localStudentId.slice(-4).toUpperCase()}`;
+    const numericTail = `${String(Date.now()).slice(-3)}${Math.floor(Math.random() * 10)}`;
+    const localStudentId = `stu_${Date.now()}_${numericTail}`;
+    const generatedUniqId = `STD-${new Date().getFullYear()}-${numericTail}`;
 
     const newStudentProfile = {
       id: localStudentId,
@@ -432,22 +465,23 @@ export function useQuickAdmission({
       name_i18n: nameI18n,
       label: primaryName,
       sub: sectionName || className || '',
-      department: formData.department || null,
+      department: validDeptId,
       department_name: departmentName,
-      student_class: formData.student_class || null,
+      student_class: validClassId,
       student_class_name: className,
       class_name: className,
       education_status: className,
-      student_section: formData.student_section || null,
-      section: formData.student_section || null,
-      section_id: formData.student_section || null,
+      student_section: validSectionId,
+      section: validSectionId,
+      section_id: validSectionId,
       section_name: sectionName,
       group_name: '',
       session_year: '2026-2027',
-      admission_date: formData.admission_date,
+      admission_date: formData.admission_date || new Date().toISOString().split('T')[0],
       admission_mode: 'QUICK',
       status: 'ACTIVE',
       guardian_phone: formData.guardian_phone.trim(),
+      email: String(formData.email || '').trim().toLowerCase(),
       _local: true,
     };
 
@@ -458,24 +492,27 @@ export function useQuickAdmission({
 
       const res = await fetchWithAuth('/api/v1/students/admission/', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: primaryName,
           name_en: primaryName,
           bangla_name: bnName,
           name_i18n: nameI18n,
+          email: String(formData.email || '').trim().toLowerCase() || null,
           admission_mode: 'QUICK',
+          admission_date: formData.admission_date || null,
           status: 'ACTIVE',
-          student_class: formData.student_class || null,
-          department: formData.department || null,
-          student_section: formData.student_section || null,
-          section: formData.student_section || null,
+          student_class: validClassId,
+          department: validDeptId,
+          student_section: validSectionId,
+          section: validSectionId,
           education_status: className,
           academic_data: {
-            department: formData.department || null,
-            student_class: formData.student_class || null,
-            student_section: formData.student_section || null,
-            section: formData.student_section || null,
-            admission_date: formData.admission_date,
+            department: validDeptId,
+            student_class: validClassId,
+            student_section: validSectionId,
+            section: validSectionId,
+            admission_date: formData.admission_date || null,
           },
           guardian_data: {
             primary_guardian_phone: formData.guardian_phone.trim(),
@@ -497,6 +534,7 @@ export function useQuickAdmission({
           savedStudent = {
             ...newStudentProfile,
             ...resData,
+            provisioned_accounts: resData.provisioned_accounts || undefined,
             department: formData.department || resData.department || null,
             department_name: resData.department_name || departmentName,
             student_class: formData.student_class || resData.student_class || null,
@@ -517,10 +555,52 @@ export function useQuickAdmission({
             _local: false,
           };
           studentStore.add(savedStudent);
+          showToast(t('messages.enrollSuccess', 'Student admitted successfully'), 'success');
+        } else if (resData && resData.approval_status === 'PENDING') {
+          studentStore.remove(localStudentId);
+          clearDraft();
+          window.dispatchEvent(new CustomEvent('spr_approvals_updated'));
+          window.dispatchEvent(new CustomEvent('spr_admissions_updated'));
+          showToast(
+            t(
+              'messages.pendingApprovalSuccess',
+              'Application submitted for administrative review and approval.'
+            ),
+            'success'
+          );
+          if (returnTo) navigate(returnTo, { replace: true });
+          else if (onCancel) onCancel();
+          return;
+        } else {
+          showToast(t('messages.enrollSuccess', 'Student admitted successfully'), 'success');
         }
-        showToast(t('messages.enrollSuccess', 'Student admitted successfully'), 'success');
       } else {
-        showToast(`"${primaryName}" saved locally. Will sync when online.`, 'info');
+        studentStore.remove(localStudentId);
+        const errorData = await res.json().catch(() => ({}));
+        let errorMsg = t(
+          'messages.enrollFailed',
+          'Failed to admit student. Please review your inputs and permissions.'
+        );
+        if (errorData && typeof errorData === 'object') {
+          if (typeof errorData.detail === 'string') errorMsg = errorData.detail;
+          else if (typeof errorData.message === 'string') errorMsg = errorData.message;
+          else if (typeof errorData.error === 'string') errorMsg = errorData.error;
+          else if (Array.isArray(errorData.non_field_errors) && errorData.non_field_errors.length > 0) {
+            errorMsg = String(errorData.non_field_errors[0]);
+          } else {
+            for (const [k, v] of Object.entries(errorData)) {
+              if (typeof v === 'string') {
+                errorMsg = `${k}: ${v}`;
+                break;
+              } else if (Array.isArray(v) && v.length > 0) {
+                errorMsg = `${k}: ${String(v[0])}`;
+                break;
+              }
+            }
+          }
+        }
+        showToast(errorMsg, 'error');
+        return;
       }
 
       injectIntoAcademicCache(savedStudent, localStudentId);
@@ -533,13 +613,22 @@ export function useQuickAdmission({
       else if (returnTo) navigate(buildRedirectUrl(returnTo, savedStudent), { replace: true });
       else navigate('/groups-students');
     } catch {
-      injectIntoAcademicCache(savedStudent);
-      clearDraft();
-      window.dispatchEvent(new CustomEvent('spr_students_updated'));
-      window.dispatchEvent(new CustomEvent('spr_student_admitted', { detail: savedStudent }));
-      if (onSuccess) onSuccess(savedStudent);
-      else if (returnTo) navigate(buildRedirectUrl(returnTo, savedStudent), { replace: true });
-      else navigate('/groups-students');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        injectIntoAcademicCache(savedStudent);
+        clearDraft();
+        showToast(`"${primaryName}" saved offline. Will sync when online.`, 'info');
+        window.dispatchEvent(new CustomEvent('spr_students_updated'));
+        window.dispatchEvent(new CustomEvent('spr_student_admitted', { detail: savedStudent }));
+        if (onSuccess) onSuccess(savedStudent);
+        else if (returnTo) navigate(buildRedirectUrl(returnTo, savedStudent), { replace: true });
+        else navigate('/groups-students');
+      } else {
+        studentStore.remove(localStudentId);
+        showToast(
+          t('messages.networkError', 'Network connection failed during admission. Please retry.'),
+          'error'
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }

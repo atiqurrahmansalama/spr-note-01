@@ -1,7 +1,7 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import IconButton from '@/components/ui/IconButton';
 import TemplateTextarea from '@/components/ui/TemplateTextarea';
@@ -354,7 +354,7 @@ export default function QuickNotificationModal({
       isOpen={isOpen}
       onClose={onClose}
       title={title || t('quickSend.modalTitle', 'One-Click Smart Notification')}
-      subtitle={`${scopeBlueprint.name} Â· ${t('quickSend.recipientsBadge', '{{count}} Recipient(s)', {
+      subtitle={`${scopeBlueprint.name} Ã‚Â· ${t('quickSend.recipientsBadge', '{{count}} Recipient(s)', {
         count: formatNumber(recipientTotalCount),
       })}`}
       icon={SparklesIcon}
@@ -362,7 +362,7 @@ export default function QuickNotificationModal({
       footer={
         <div className="flex items-center justify-between gap-3 w-full">
           <span className="text-[11px] font-mono theme-text-secondary">
-            {formatNumber(smsStats.charCount)} chars Â· {formatNumber(smsStats.smsSegments)} SMS
+            {formatNumber(smsStats.charCount)} chars Ã‚Â· {formatNumber(smsStats.smsSegments)} SMS
           </span>
 
           <div className="flex items-center gap-2">
@@ -468,6 +468,7 @@ export default function QuickNotificationModal({
                     title={t('templates.keyPalette.title', 'DocLab Variable & Logic Palette')}
                   />
                 }
+                moduleKey="notifications"
                 namespace="quick_notification_messages"
                 rows={6}
                 value={body}
@@ -533,7 +534,7 @@ export default function QuickNotificationModal({
                       {activeServerPreview?.recipient_name || 'Recipient'}
                     </span>
                     <span className="text-[10px] theme-text-secondary block truncate">
-                      {activeServerPreview?.recipient_identifier || 'â€”'}
+                      {activeServerPreview?.recipient_identifier || 'Ã¢â‚¬â€'}
                     </span>
                   </div>
 
@@ -570,7 +571,7 @@ export default function QuickNotificationModal({
                   </div>
                 )}
                 <div className="text-xs theme-text-primary whitespace-pre-wrap leading-relaxed">
-                  {displayedPreviewBody || 'â€”'}
+                  {displayedPreviewBody || 'Ã¢â‚¬â€'}
                 </div>
               </div>
             </div>

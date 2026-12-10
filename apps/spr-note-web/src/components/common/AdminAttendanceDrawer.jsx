@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import CustomInput from '../ui/CustomInput';
+import CustomInput from '../ui/custom-input';
 import CustomSelect from '../ui/CustomSelect';
 import { CustomTimePicker } from '@repo/ui';
 import { DrawerContainer } from '../layout';

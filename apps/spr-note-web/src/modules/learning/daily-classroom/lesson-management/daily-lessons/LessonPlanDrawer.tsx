@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import CustomInput from "@/components/ui/CustomInput";
+import CustomInput from "@/components/ui/custom-input";
 import CustomSelect from "@/components/ui/CustomSelect";
 import ReusableCalendar from "@/components/common/ReusableCalendar";
 import ClassroomContextCard from "../../components/ClassroomContextCard";
@@ -55,7 +55,7 @@ export default function LessonPlanDrawer({
     } catch {}
   }, [tenantId]);
 
-  // ── Form State & Logic ───────────────────────────────────────────────────────
+  // â”€â”€ Form State & Logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const form = useLessonPlanForm({
     lesson,
     date,
@@ -74,7 +74,7 @@ export default function LessonPlanDrawer({
     onSaveSuccess,
   });
 
-  // ── Dropdown Options (reactive to current form state) ────────────────────────
+  // â”€â”€ Dropdown Options (reactive to current form state) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const {
     filteredStudents,
     departmentOptions,

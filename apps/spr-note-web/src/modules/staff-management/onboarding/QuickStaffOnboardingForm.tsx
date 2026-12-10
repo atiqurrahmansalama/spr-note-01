@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import {

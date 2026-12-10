@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from "react";
 import { CloseIcon, RefreshIcon, PlusIcon, DragHandleIcon } from "@/components/ui/Icons";
 import IconButton from "@/components/ui/IconButton";
-import CustomInput from "@/components/ui/CustomInput";
+import CustomInput from "@/components/ui/custom-input";
 import { handleEnterFocusNext } from "@/utils/keyboardUtils";
 import { QURAN_RULES } from "../quranRules";
 
@@ -202,9 +202,9 @@ export function AddMoreSectionButton({
   );
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // REUSABLE ARRAY & NUMBER HELPER UTILITIES
-// ══════════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 export function removeArrayItem<T>(list: T[], index: number): T[] {
   return list.length > 1 ? list.filter((_, idx) => idx !== index) : list;
@@ -291,9 +291,9 @@ export function clampToAllowedOrRange(
   return Math.min(Math.max(num, min), max);
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // UNIFIED CORE NUMBER INPUT COMPONENT & TYPED WRAPPERS
-// ══════════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 export interface ProgressNumberBoxProps {
   id?: string;

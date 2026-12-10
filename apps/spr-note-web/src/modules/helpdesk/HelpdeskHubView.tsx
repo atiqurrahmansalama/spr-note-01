@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PageContainer } from '@/components/layout';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import {

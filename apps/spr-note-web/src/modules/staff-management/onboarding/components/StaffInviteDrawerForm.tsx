@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useToast } from '@/context/ToastContext';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import CustomButton from '@/components/ui/CustomButton';
@@ -267,7 +267,7 @@ export const StaffInviteDrawerForm: React.FC<StaffInviteDrawerFormProps> = ({
             <CustomInput
               label={t('labelName', 'Campaign Title')}
               type="text"
-              placeholder="e.g. Faculty Recruitment — Academic Year 2026-2027"
+              placeholder="e.g. Faculty Recruitment â€” Academic Year 2026-2027"
               value={formData.title}
               onChange={(val) => {
                 if (titleError) setTitleError('');

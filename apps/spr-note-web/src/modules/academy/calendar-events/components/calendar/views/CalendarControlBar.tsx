@@ -1,6 +1,6 @@
 import React from 'react';
 import ActionMenu from '../../../../../../components/ui/ActionMenu';
-import CustomInput from '../../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../../components/ui/custom-input';
 import CustomButton from '../../../../../../components/ui/CustomButton';
 import IconButton from '../../../../../../components/ui/IconButton';
 import {

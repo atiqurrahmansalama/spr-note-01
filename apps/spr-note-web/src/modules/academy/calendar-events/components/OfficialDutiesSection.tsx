@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import EmptyState from '@/components/ui/EmptyState';
@@ -120,7 +120,7 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* ─── 1. Metrics Cards Bar ─── */}
+      {/* â”€â”€â”€ 1. Metrics Cards Bar â”€â”€â”€ */}
       <div className="grid grid-cols-2 @[640px]:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Total Duties */}
         <div className="p-3 sm:p-4 rounded-3xl theme-bg-surface shadow-xs border-0 flex items-center justify-between">
@@ -183,7 +183,7 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
         </div>
       </div>
 
-      {/* ─── 2. Filter & Action Toolbar ─── */}
+      {/* â”€â”€â”€ 2. Filter & Action Toolbar â”€â”€â”€ */}
       <div className="p-3 sm:p-4 rounded-3xl theme-bg-surface shadow-xs border-0 flex flex-col @[720px]:flex-row items-stretch @[720px]:items-center justify-between gap-3">
         {/* Status Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
@@ -251,7 +251,7 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
         </div>
       </div>
 
-      {/* ─── 3. Duties Stream ─── */}
+      {/* â”€â”€â”€ 3. Duties Stream â”€â”€â”€ */}
       {loading ? (
         <div className="p-12 text-center theme-text-secondary text-xs rounded-3xl theme-bg-surface shadow-xs animate-pulse">
           Loading assigned official duties...
@@ -313,7 +313,7 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
                         <span>{formatDisplayDate(duty.due_date)}</span>
                         {duty.due_time && (
                           <>
-                            <span className="opacity-40">•</span>
+                            <span className="opacity-40">â€¢</span>
                             <ClockIcon className="w-3.5 h-3.5 opacity-60" />
                             <span>{duty.due_time}</span>
                           </>

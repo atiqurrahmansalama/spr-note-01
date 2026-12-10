@@ -3,12 +3,38 @@ from core.models.templates import SavedMessage, CustomDocxTemplate
 
 class SavedMessageSerializer(serializers.ModelSerializer):
     """
-    Universal Text Template Serializer.
-    Supports comment/text alias compatibility and strict category isolation.
+    Unified Project Text Template Serializer.
+    Supports comment/text alias compatibility and multi-dimensional isolation
+    (module_key, tenant_key, user_key, category, scope_type).
     """
     class Meta:
         model = SavedMessage
-        fields = '__all__'
+        fields = [
+            'id',
+            'title',
+            'text',
+            'module_key',
+            'category',
+            'institution',
+            'tenant_key',
+            'created_by',
+            'user_key',
+            'scope_type',
+            'usage_count',
+            'last_used_at',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'institution',
+            'tenant_key',
+            'created_by',
+            'user_key',
+            'usage_count',
+            'last_used_at',
+            'created_at',
+            'updated_at',
+        ]
 
     def to_internal_value(self, data):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)

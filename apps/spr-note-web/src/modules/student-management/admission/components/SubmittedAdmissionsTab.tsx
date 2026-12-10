@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataCardGrid from '@/components/ui/DataCardGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
@@ -340,10 +340,10 @@ export default function SubmittedAdmissionsTab({
         render: (item) => (
           <div className="min-w-0 space-y-0.5">
             <div className="text-xs font-semibold theme-text-primary truncate">
-              {[item.class_name, item.section_name].filter(Boolean).join(' • ') || '--'}
+              {[item.class_name, item.section_name].filter(Boolean).join(' â€¢ ') || '--'}
             </div>
             <div className="text-[11px] theme-text-secondary truncate">
-              {[item.session_year, item.branch_name].filter(Boolean).join(' · ') || '--'}
+              {[item.session_year, item.branch_name].filter(Boolean).join(' Â· ') || '--'}
             </div>
           </div>
         ),
@@ -581,7 +581,7 @@ export default function SubmittedAdmissionsTab({
                       {t('step2.enrollingClass', 'Class')}
                     </span>
                     <span className="font-semibold theme-text-primary truncate block">
-                      {[item.class_name, item.section_name].filter(Boolean).join(' • ') || '--'}
+                      {[item.class_name, item.section_name].filter(Boolean).join(' â€¢ ') || '--'}
                     </span>
                   </div>
                   <div className="min-w-0">

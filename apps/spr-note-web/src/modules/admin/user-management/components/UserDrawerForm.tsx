@@ -11,7 +11,7 @@ import {
   ShieldCheckIcon,
   SaveIcon,
 } from '../../../../components/ui/Icons';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import CustomCheckbox from '../../../../components/ui/CustomCheckbox';
 import { RoleSelect } from '../../../../components/selectors';
 import { DrawerContainer, DrawerFooter } from '../../../../components/layout';

@@ -1,6 +1,6 @@
 import React from 'react';
 import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import IconButton from '@/components/ui/IconButton';
 import ViewModeToggle from '@/components/ui/ViewModeToggle';
 import { RefreshIcon } from '@/components/ui/Icons';

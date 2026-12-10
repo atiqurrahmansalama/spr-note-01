@@ -5,7 +5,7 @@ import { useQuickCommandDesk } from './useQuickCommandDesk';
 import IconButton from '../../../../../components/ui/IconButton';
 import Modal from '../../../../../components/ui/Modal';
 import CustomButton from '../../../../../components/ui/CustomButton';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import {
   SparklesIcon,
   BookOpenIcon,
@@ -291,7 +291,7 @@ export default function QuickActionsWidget({
                       {pin.title}
                     </div>
                     <div className="hidden @[480px]:block text-[10px] theme-text-secondary truncate mt-0.5 leading-tight">
-                      {pin.category} {pin.subCategory && `• ${pin.subCategory}`}
+                      {pin.category} {pin.subCategory && `â€¢ ${pin.subCategory}`}
                     </div>
                   </div>
 

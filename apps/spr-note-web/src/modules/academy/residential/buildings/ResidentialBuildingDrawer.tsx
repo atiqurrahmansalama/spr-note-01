@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import BranchSelect from '@/components/selectors/BranchSelect';
 import TeacherSelect from '@/components/selectors/TeacherSelect';
 import { BuildingOfficeIcon } from '@/components/ui/Icons';

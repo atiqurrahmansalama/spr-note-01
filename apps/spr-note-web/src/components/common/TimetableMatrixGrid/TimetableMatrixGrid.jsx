@@ -12,7 +12,7 @@ import {
   SearchIcon,
   SparklesIcon,
 } from '../../ui/Icons';
-import CustomInput from '../../ui/CustomInput';
+import CustomInput from '../../ui/custom-input';
 import CustomButton from '../../ui/CustomButton';
 
 /**
@@ -84,12 +84,12 @@ export default function TimetableMatrixGrid({
   const activeLens = propActiveLens !== undefined ? propActiveLens : internalLens;
   const density = propDensity !== undefined ? propDensity : internalDensity;
 
-  // ─── Drag and Drop Internal State ──────────────────────────────────────────
+  // â”€â”€â”€ Drag and Drop Internal State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [dragContext, setDragContext] = useState(null); // { item, sourceRow, sourceCol }
   const [dragOverTarget, setDragOverTarget] = useState(null); // { rowId, colId, isOccupied, isCopy }
   const [isCtrlHeld, setIsCtrlHeld] = useState(false);
 
-  // ─── Right-Click Context Menu State ────────────────────────────────────────
+  // â”€â”€â”€ Right-Click Context Menu State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [contextMenu, setContextMenu] = useState(null); // { x, y, item, rowItem, colItem }
 
   const handleCellContextMenu = useCallback((e, cellItem, rowItem, colItem) => {
@@ -158,7 +158,7 @@ export default function TimetableMatrixGrid({
     );
   }, [rows, searchQuery]);
 
-  // ─── Central Reusable DND Validator Evaluation ────────────────────────────
+  // â”€â”€â”€ Central Reusable DND Validator Evaluation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const checkDndAllowed = useCallback(
     (targetRow, targetCol, targetItem, isCopy = false) => {
       if (!dragContext) return { allowed: true };
@@ -185,7 +185,7 @@ export default function TimetableMatrixGrid({
     [dragContext, allowCrossRowDnd, allowCrossColDnd, validateDnd, activeLens]
   );
 
-  // ─── Drag & Drop Event Handlers ───────────────────────────────────────────
+  // â”€â”€â”€ Drag & Drop Event Handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleDragStart = useCallback((item, rowItem, colItem) => {
     setDragContext({ item, sourceRow: rowItem, sourceCol: colItem });
   }, []);
@@ -311,7 +311,7 @@ export default function TimetableMatrixGrid({
 
   return (
     <div className="space-y-4 text-left">
-      {/* ─── 1. Optional Built-in Board Control Bar (Hidden when parent provides its own toolbar or on print) ─── */}
+      {/* â”€â”€â”€ 1. Optional Built-in Board Control Bar (Hidden when parent provides its own toolbar or on print) â”€â”€â”€ */}
       {!hideHeader && (
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 p-4 sm:p-5 rounded-2xl border theme-border theme-bg-surface shadow-xs print:hidden">
           <div>
@@ -355,7 +355,7 @@ export default function TimetableMatrixGrid({
       )}
 
 
-      {/* ─── 2. Quick Search & Row Counter (if not hidden by parent) ────────────────── */}
+      {/* â”€â”€â”€ 2. Quick Search & Row Counter (if not hidden by parent) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {!hideHeader && showSearch && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1 print:hidden">
           <div className="w-full max-w-xs">
@@ -370,21 +370,21 @@ export default function TimetableMatrixGrid({
 
           <div className="text-xs theme-text-secondary font-medium flex items-center gap-2">
             <span>
-              Showing <strong className="theme-text-primary">{filteredRows.length}</strong> Classes •{' '}
+              Showing <strong className="theme-text-primary">{filteredRows.length}</strong> Classes â€¢{' '}
               <strong className="theme-text-primary">{columns.length}</strong> Date Slots
             </span>
           </div>
         </div>
       )}
 
-      {/* ─── 3. Printable Header (Shown ONLY on Print) ──────────────────────── */}
+      {/* â”€â”€â”€ 3. Printable Header (Shown ONLY on Print) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="hidden print:block text-center space-y-1 mb-6 border-b pb-4">
         <h1 className="text-2xl font-black theme-text-primary">{title}</h1>
         <p className="text-sm font-semibold theme-text-secondary">{subtitle}</p>
         <p className="text-xs theme-text-muted">Generated on: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
       </div>
 
-      {/* ─── 4. Master 2D Matrix Grid Container ─────────────────────────────── */}
+      {/* â”€â”€â”€ 4. Master 2D Matrix Grid Container â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {rows.length === 0 || columns.length === 0 ? (
         <div className="p-16 text-center border theme-border rounded-2xl theme-bg-surface/50 shadow-xs">
           <CalendarIcon className="w-12 h-12 mx-auto theme-text-secondary/40 mb-3" />
@@ -397,7 +397,7 @@ export default function TimetableMatrixGrid({
         <div className="border theme-border rounded-2xl theme-bg-surface shadow-xs overflow-hidden">
           <div className="overflow-x-auto overflow-y-auto max-h-[750px] relative no-scrollbar">
             <table className="w-full text-left border-collapse min-w-max table-fixed">
-              {/* ─── Column Headers (Sticky Top) ─── */}
+              {/* â”€â”€â”€ Column Headers (Sticky Top) â”€â”€â”€ */}
               <thead className="sticky top-0 z-30 border-b theme-border theme-bg-sub select-none shadow-2xs">
                 {/* Header Row 1: Dates & Days */}
                 <tr>
@@ -431,7 +431,7 @@ export default function TimetableMatrixGrid({
                 </tr>
               </thead>
 
-              {/* ─── Matrix Rows (Classes / Academic Levels) ─── */}
+              {/* â”€â”€â”€ Matrix Rows (Classes / Academic Levels) â”€â”€â”€ */}
               <tbody className="divide-y divide-theme-border theme-border text-xs">
                 {filteredRows.map((rowItem, rIdx) => (
                   <tr
@@ -516,7 +516,7 @@ export default function TimetableMatrixGrid({
         </div>
       )}
 
-      {/* ─── 5. Right-Click Context Menu for Routine Slots ─────────────────── */}
+      {/* â”€â”€â”€ 5. Right-Click Context Menu for Routine Slots â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {contextMenu && (
         <TimetableCellContextMenu
           x={contextMenu.x}

@@ -77,12 +77,20 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                     user_obj = User.objects.get(phone_number=identifier)
                     identifier = user_obj.phone_number
                 except User.DoesNotExist:
-                    try:
-                        user_obj = User.objects.filter(Q(first_name__iexact=identifier) | Q(last_name__iexact=identifier)).first()
-                        if user_obj and user_obj.phone_number:
-                            identifier = user_obj.phone_number
-                    except Exception:
-                        pass
+                    stu_match = Student.objects.filter(
+                        Q(uniq_id__iexact=identifier) | Q(student_id_card_number__iexact=identifier),
+                        is_deleted=False,
+                        user__isnull=False,
+                    ).select_related('user').first()
+                    if stu_match and stu_match.user and stu_match.user.phone_number:
+                        identifier = stu_match.user.phone_number
+                    else:
+                        try:
+                            user_obj = User.objects.filter(Q(first_name__iexact=identifier) | Q(last_name__iexact=identifier)).first()
+                            if user_obj and user_obj.phone_number:
+                                identifier = user_obj.phone_number
+                        except Exception:
+                            pass
 
             mutable[self.username_field] = identifier
             mutable['username'] = identifier
@@ -101,6 +109,14 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                 except User.DoesNotExist:
                     attrs[self.username_field] = phone_clean
             else:
+                if not User.objects.filter(phone_number=phone_clean).exists():
+                    stu_match = Student.objects.filter(
+                        Q(uniq_id__iexact=phone_clean) | Q(student_id_card_number__iexact=phone_clean),
+                        is_deleted=False,
+                        user__isnull=False,
+                    ).select_related('user').first()
+                    if stu_match and stu_match.user and stu_match.user.phone_number:
+                        phone_clean = stu_match.user.phone_number
                 attrs[self.username_field] = phone_clean
 
         data = super().validate(attrs)

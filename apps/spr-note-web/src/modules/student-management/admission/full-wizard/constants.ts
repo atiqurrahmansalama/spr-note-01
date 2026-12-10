@@ -1,17 +1,22 @@
 import {
+  detectScriptLanguage,
   getLocalizedValue,
+  hasAnyLanguageContent,
   normalizeLocalizedValue,
   type LocalizedFieldInput,
   type LocalizedValue,
 } from '@/i18n/localizedEntity';
 import type { AdmissionTokenMeta, FullAdmissionFormData, StudentDocumentItem } from './types';
 
-function cleanLocalizedDict(input?: LocalizedValue | null): LocalizedValue {
+function cleanLocalizedDict(input?: LocalizedValue | null, trimValues = true): LocalizedValue {
   if (!input || typeof input !== 'object') return {};
   const result: LocalizedValue = {};
   for (const [k, v] of Object.entries(input)) {
-    if (typeof v === 'string' && v.trim()) {
-      result[k] = v.trim();
+    if (typeof v !== 'string') continue;
+    if (trimValues) {
+      if (v.trim()) result[k] = v.trim();
+    } else if (v.length > 0) {
+      result[k] = v;
     }
   }
   return result;
@@ -95,13 +100,31 @@ export function hydrateI18nField(
   banglaFallback?: string | null
 ): LocalizedValue {
   const normalized = normalizeLocalizedValue(rawI18n);
-  if (!normalized.en && scalarFallback && scalarFallback.trim()) {
-    normalized.en = scalarFallback.trim();
+  const hasExistingDictContent = hasAnyLanguageContent(normalized);
+  const hasExplicitEnKey =
+    rawI18n !== null &&
+    typeof rawI18n === 'object' &&
+    Object.prototype.hasOwnProperty.call(rawI18n, 'en');
+  const hasExplicitBnKey =
+    rawI18n !== null &&
+    typeof rawI18n === 'object' &&
+    Object.prototype.hasOwnProperty.call(rawI18n, 'bn');
+
+  // Only backfill from legacy scalar strings when the i18n dictionary has no language values yet
+  // and the target key was not intentionally cleared to empty string.
+  if (!hasExistingDictContent && !hasExplicitEnKey && !normalized.en && scalarFallback && scalarFallback.trim()) {
+    const scriptLang = detectScriptLanguage(scalarFallback, 'en');
+    if (
+      !Object.prototype.hasOwnProperty.call(normalized, scriptLang) &&
+      !normalized[scriptLang]
+    ) {
+      normalized[scriptLang] = scalarFallback.trim();
+    }
   }
-  if (!normalized.bn && banglaFallback && banglaFallback.trim()) {
+  if (!hasExplicitBnKey && !normalized.bn && banglaFallback && banglaFallback.trim()) {
     normalized.bn = banglaFallback.trim();
   }
-  return cleanLocalizedDict(normalized);
+  return cleanLocalizedDict(normalized, false);
 }
 
 export function buildLocalizedSubmissionPair(
@@ -109,7 +132,7 @@ export function buildLocalizedSubmissionPair(
   scalarFallback?: string | null,
   banglaFallback?: string | null
 ): { scalar: string; i18n: LocalizedValue } {
-  const i18n = hydrateI18nField(rawI18n, scalarFallback, banglaFallback);
+  const i18n = cleanLocalizedDict(hydrateI18nField(rawI18n, scalarFallback, banglaFallback), true);
   const scalar = extractPrimaryText(i18n, scalarFallback);
   if (scalar && !i18n.en) {
     i18n.en = scalar;
@@ -133,6 +156,7 @@ export function createInitialFullAdmissionData(
     gender: 'MALE',
     dob: '',
     blood_group: '',
+    email: '',
     birth_certificate_no: '',
     nid_no: '',
 
@@ -159,6 +183,7 @@ export function createInitialFullAdmissionData(
     primary_guardian_name: '',
     primary_guardian_name_i18n: {},
     guardian_phone: '',
+    primary_guardian_email: '',
     guardian_relation: 'Father',
     guardian_relation_i18n: {},
     guardian_nid: '',

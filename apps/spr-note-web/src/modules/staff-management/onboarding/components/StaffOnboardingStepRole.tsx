@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { BookOpenIcon, BuildingOffice2Icon } from '@/components/ui/Icons';

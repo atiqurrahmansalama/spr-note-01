@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import { BookOpenIcon, CloseIcon, PlusIcon, RefreshIcon } from '@/components/ui/Icons';
 import { useStudentAdmissionTranslation } from '../../locales';

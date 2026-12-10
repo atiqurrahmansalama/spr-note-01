@@ -352,12 +352,19 @@ class StudentGuardianSerializer(serializers.ModelSerializer):
             'mother_name', 'mother_name_i18n', 'mother_phone',
             'mother_occupation', 'mother_occupation_i18n',
             'primary_guardian_name', 'primary_guardian_name_i18n',
-            'primary_guardian_phone', 'guardian_relation', 'guardian_relation_i18n',
+            'primary_guardian_phone', 'primary_guardian_email',
+            'guardian_relation', 'guardian_relation_i18n',
             'guardian_nid', 'emergency_contact_phone'
         ]
 
     def to_internal_value(self, data):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        if 'primary_guardian_email' in mutable_data:
+            raw_email = str(mutable_data.get('primary_guardian_email') or '').strip().lower()
+            mutable_data['primary_guardian_email'] = raw_email or None
+        elif 'guardian_email' in mutable_data:
+            raw_email = str(mutable_data.get('guardian_email') or '').strip().lower()
+            mutable_data['primary_guardian_email'] = raw_email or None
         normalize_serializer_i18n_pair(mutable_data, 'father_name', 'father_name_i18n', max_length=255)
         normalize_serializer_i18n_pair(mutable_data, 'father_occupation', 'father_occupation_i18n', max_length=128)
         normalize_serializer_i18n_pair(mutable_data, 'mother_name', 'mother_name_i18n', max_length=255)
@@ -437,16 +444,30 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Student
         fields = [
-            'id', 'name', 'name_en', 'bangla_name', 'name_i18n', 'student_id_card_number', 'gender', 'dob',
-            'blood_group', 'birth_certificate_no', 'nid_no', 'photo', 'present_address_data',
+            'id', 'name', 'name_en', 'bangla_name', 'name_i18n', 'email', 'student_id_card_number', 'gender', 'dob',
+            'blood_group', 'admission_date', 'birth_certificate_no', 'nid_no', 'photo', 'present_address_data',
             'permanent_address_data', 'academic_data', 'guardian_data',
             'latitude', 'longitude', 'map_place_id',
             'admission_mode', 'status', 'target_status', 'group_name', 'roll_number', 'education_status',
             'student_class', 'section', 'student_group', 'branch'
         ]
 
+    def validate(self, attrs):
+        stu_email = str(attrs.get('email') or '').strip().lower()
+        guardian_data = attrs.get('guardian_data') or {}
+        grd_email = str(guardian_data.get('primary_guardian_email') or '').strip().lower()
+        if stu_email and grd_email and stu_email == grd_email:
+            raise ValidationError({
+                'guardian_data': {'primary_guardian_email': 'Guardian Email and Student Email must be different.'}
+            })
+        return super().validate(attrs)
+
     def to_internal_value(self, data):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        if 'email' in mutable_data:
+            mutable_data['email'] = str(mutable_data.get('email') or '').strip().lower() or None
+        elif 'student_email' in mutable_data:
+            mutable_data['email'] = str(mutable_data.get('student_email') or '').strip().lower() or None
 
         normalize_serializer_i18n_pair(mutable_data, 'name_en', 'name_i18n', secondary_key='bangla_name', max_length=150)
         if not mutable_data.get('name') and mutable_data.get('name_en'):
@@ -480,9 +501,12 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
             acad = mutable_data['academic_data'].copy()
             for extra in ['department', 'student_class', 'student_section', 'section']:
                 acad.pop(extra, None)
-            if 'admission_date' in acad and (acad['admission_date'] == '' or acad['admission_date'] == 'null'):
-                acad['admission_date'] = None
+            if 'admission_date' in acad and (not acad['admission_date'] or acad['admission_date'] == 'null'):
+                acad.pop('admission_date', None)
             mutable_data['academic_data'] = acad
+
+        if 'admission_date' in mutable_data and (not mutable_data['admission_date'] or mutable_data['admission_date'] == 'null'):
+            mutable_data['admission_date'] = None
 
         return super().to_internal_value(mutable_data)
 
@@ -573,13 +597,26 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
             max_roll = Student.objects.filter(**filter_kwargs).aggregate(Max('roll_number'))['roll_number__max'] or 0
             validated_data['roll_number'] = max_roll + 1
 
+        target_inst_id = validated_data.get('institution_id') or scoped_inst_id
+        session_yr = (academic_data or {}).get('session_year')
+        adm_dt = validated_data.get('admission_date') or (academic_data or {}).get('admission_date')
+        if adm_dt and not validated_data.get('admission_date'):
+            validated_data['admission_date'] = adm_dt
+
+        if not validated_data.get('uniq_id'):
+            from core.services.student_service import generate_next_student_uniq_id
+            validated_data['uniq_id'] = generate_next_student_uniq_id(
+                target_inst_id,
+                session_year=session_yr,
+                admission_date=adm_dt,
+            )
+
         if not validated_data.get('student_id_card_number'):
             from core.services.student_service import generate_next_registration_number
-            target_inst_id = validated_data.get('institution_id') or scoped_inst_id
             validated_data['student_id_card_number'] = generate_next_registration_number(
                 target_inst_id,
-                session_year=(academic_data or {}).get('session_year'),
-                admission_date=validated_data.get('admission_date') or (academic_data or {}).get('admission_date'),
+                session_year=session_yr,
+                admission_date=adm_dt,
             )
 
         student = Student.objects.create(**validated_data)
@@ -618,7 +655,7 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
             token_obj.applied_count = F('applied_count') + 1
             token_obj.save(update_fields=['applied_count'])
 
-        # Link GuardianProfile to user if guardian
+        # Link GuardianProfile to user if guardian (and auto-provision both Student & Guardian accounts)
         if user and not getattr(user, 'is_staff', False):
             try:
                 from core.models import GuardianProfile
@@ -632,6 +669,23 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
                     gp.students.add(student)
             except Exception:
                 pass
+
+        try:
+            from core.services.student_service import provision_admission_user_accounts
+            provisioned = provision_admission_user_accounts(
+                student=student,
+                institution=student.institution,
+                student_email=student.email,
+                guardian_email=guardian_kwargs.get('primary_guardian_email'),
+                guardian_name=guardian_kwargs.get('primary_guardian_name') or guardian_kwargs.get('father_name'),
+                guardian_phone=guardian_kwargs.get('primary_guardian_phone') or guardian_kwargs.get('father_phone'),
+                performed_by=user,
+                include_guardian_account=(str(getattr(student, 'admission_mode', '') or '').upper() != 'QUICK'),
+            )
+            student._provisioned_accounts = provisioned
+        except Exception as acc_err:
+            import logging
+            logging.getLogger('core').warning(f"[Admission Account Provisioning] {acc_err}")
 
         return student
 
@@ -660,6 +714,7 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
     recent_error_average = serializers.SerializerMethodField()
     quran_progress = serializers.SerializerMethodField()
     department_type = serializers.SerializerMethodField()
+    provisioned_accounts = serializers.SerializerMethodField()
 
     present_address_data = AddressSerializer(write_only=True, required=False, allow_null=True)
     permanent_address_data = AddressSerializer(write_only=True, required=False, allow_null=True)
@@ -670,6 +725,7 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
         model = Student
         fields = [
             'id', 'uniq_id', 'roll_number', 'name', 'name_en', 'bangla_name', 'name_i18n',
+            'email', 'user', 'provisioned_accounts',
             'student_id_card_number', 'gender', 'dob', 'blood_group', 'admission_date',
             'birth_certificate_no', 'nid_no', 'photo', 'present_address', 'permanent_address', 
             'latitude', 'longitude', 'map_place_id', 'branch', 'branch_name',
@@ -681,8 +737,56 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
             'completed_juz_count', 'active_juz', 'recent_error_average', 'quran_progress', 'department_type'
         ]
 
+    def get_provisioned_accounts(self, obj):
+        attached = getattr(obj, '_provisioned_accounts', None)
+        if attached:
+            return attached
+        stu_user = getattr(obj, 'user', None)
+        grd_detail = getattr(obj, 'guardian_detail', None)
+        grd_user = getattr(grd_detail, 'user', None) if grd_detail else None
+        if not stu_user and not grd_user:
+            return None
+        return {
+            'student_account': {
+                'user_id': stu_user.id,
+                'name': stu_user.name or obj.name_en or obj.name or '',
+                'login_id': obj.uniq_id or stu_user.phone_number or '',
+                'email': stu_user.email or obj.email or '',
+                'phone_number': stu_user.phone_number or '',
+                'initial_password': None,
+                'role_code': stu_user.user_type or 'STUDENT',
+                'institution_id': str(stu_user.institution_id) if stu_user.institution_id else '',
+                'created': False,
+            } if stu_user else None,
+            'guardian_account': {
+                'user_id': grd_user.id,
+                'name': grd_user.name or (grd_detail.primary_guardian_name if grd_detail else '') or '',
+                'login_id': grd_user.email or grd_user.phone_number or '',
+                'email': grd_user.email or (grd_detail.primary_guardian_email if grd_detail else '') or '',
+                'phone_number': grd_user.phone_number or '',
+                'initial_password': None,
+                'role_code': grd_user.user_type or 'GUARDIAN',
+                'institution_id': str(grd_user.institution_id) if grd_user.institution_id else '',
+                'created': False,
+            } if grd_user else None,
+        }
+
+    def validate(self, attrs):
+        stu_email = str(attrs.get('email') or '').strip().lower()
+        guardian_data = attrs.get('guardian_data') or {}
+        grd_email = str(guardian_data.get('primary_guardian_email') or '').strip().lower()
+        if stu_email and grd_email and stu_email == grd_email:
+            raise ValidationError({
+                'guardian_data': {'primary_guardian_email': 'Guardian Email and Student Email must be different.'}
+            })
+        return super().validate(attrs)
+
     def to_internal_value(self, data):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        if 'email' in mutable_data:
+            mutable_data['email'] = str(mutable_data.get('email') or '').strip().lower() or None
+        elif 'student_email' in mutable_data:
+            mutable_data['email'] = str(mutable_data.get('student_email') or '').strip().lower() or None
 
         normalize_serializer_i18n_pair(mutable_data, 'name_en', 'name_i18n', secondary_key='bangla_name', max_length=150)
 
@@ -752,6 +856,8 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
             'guardian_name': g_detail.get('primary_guardian_name') or g_detail.get('father_name') or details_obj.get('guardian_name'),
             'guardian_name_i18n': g_detail.get('primary_guardian_name_i18n') or g_detail.get('father_name_i18n') or details_obj.get('guardian_name_i18n') or {},
             'guardian_phone': g_detail.get('primary_guardian_phone') or g_detail.get('father_phone') or details_obj.get('guardian_phone'),
+            'guardian_email': g_detail.get('primary_guardian_email') or '',
+            'student_email': instance.email or '',
             'emergency_phone': g_detail.get('emergency_contact_phone') or details_obj.get('emergency_phone'),
             'emergency_contact_phone': g_detail.get('emergency_contact_phone') or details_obj.get('emergency_phone'),
             'guardian_relation': g_detail.get('guardian_relation') or details_obj.get('guardian_relation'),
@@ -862,6 +968,23 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
             if validated_data.get('bangla_name'):
                 detail_obj.name_bn = validated_data['bangla_name']
             detail_obj.save()
+
+        try:
+            from core.services.student_service import provision_admission_user_accounts
+            g_ref = getattr(instance, 'guardian_detail', None)
+            instance._provisioned_accounts = provision_admission_user_accounts(
+                student=instance,
+                institution=instance.institution,
+                student_email=instance.email,
+                guardian_email=(g_ref.primary_guardian_email if g_ref else ''),
+                guardian_name=(g_ref.primary_guardian_name if g_ref else '') or (g_ref.father_name if g_ref else ''),
+                guardian_phone=(g_ref.primary_guardian_phone if g_ref else '') or (g_ref.father_phone if g_ref else ''),
+                performed_by=creator,
+                include_guardian_account=(str(getattr(instance, 'admission_mode', '') or '').upper() != 'QUICK'),
+            )
+        except Exception as acc_err:
+            import logging
+            logging.getLogger('core').warning(f"[Student Profile Account Provisioning] {acc_err}")
 
         return instance
 

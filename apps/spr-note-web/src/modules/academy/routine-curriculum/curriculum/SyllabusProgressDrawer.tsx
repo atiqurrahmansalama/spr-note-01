@@ -5,7 +5,7 @@ import {
   FilledCheckCircleIcon,
   TeacherIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import { DrawerContainer, DrawerFooter, DrawerSection } from '@/components/layout';
 import { useToast } from '@/context/ToastContext';

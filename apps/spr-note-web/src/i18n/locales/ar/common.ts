@@ -112,4 +112,11 @@ export const common = {
   nextNinetyDays: 'الـ 90 يوماً التالية',
   prevPeriod: 'الفترة السابقة',
   nextPeriod: 'الفترة التالية',
+  locked: 'مقفل',
+  lockedHint: 'مقفل / للعرض فقط',
+  unsavedChanges: 'تغييرات غير محفوظة',
+  unsavedPending: 'توجد تغييرات بانتظار الحفظ...',
+  autoSaved: 'تم الحفظ تلقائياً',
+  autoSavedAt: 'تم الحفظ تلقائياً عند {{time}}',
+  autoSavingHint: 'جارٍ الحفظ التلقائي في الخلفية...',
 };

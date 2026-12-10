@@ -3,7 +3,7 @@ import { fetchWithAuth } from '../../../../utils/authService';
 import { useToast } from '../../../../context/ToastContext';
 import { useUserTranslation } from '../hooks/useUserTranslation';
 import { KeyIcon, LockIcon, SaveIcon } from '../../../../components/ui/Icons';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import { DrawerContainer, DrawerFooter } from '../../../../components/layout';
 import { UserRecord } from '../types';
 
@@ -88,7 +88,7 @@ export const UserResetPasswordDrawerForm: React.FC<UserResetPasswordDrawerFormPr
           <div className="min-w-0 flex-1">
             <h4 className="text-sm font-bold theme-text-primary truncate">{displayName}</h4>
             <p className="text-xs theme-text-secondary font-mono truncate">
-              {user?.email || user?.phone_number || '—'}
+              {user?.email || user?.phone_number || 'â€”'}
             </p>
           </div>
         </div>

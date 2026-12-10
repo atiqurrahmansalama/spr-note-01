@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import TemplateActionToolbar from '@/components/ui/TemplateActionToolbar';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 
 export interface RemarksCellProps {
   stId: string;
@@ -57,12 +57,13 @@ export const RemarksCell = React.memo(function RemarksCell({
           <TemplateActionToolbar
             value={remarksVal}
             onChange={(newVal: any) => handleRemarksChange(stId, newVal)}
+            moduleKey="examinations"
             category="exam_mark_entry_remarks"
             namespace="exam_mark_entry_remarks"
+            targetInputId={`cell_${sIdx}_remarks`}
             size="xs"
             dropdownPosition={isNearBottom ? 'top-right' : 'bottom-right'}
             onOpenChange={setIsPopoverOpen}
-            {...({} as any)}
           />
         )}
       </div>

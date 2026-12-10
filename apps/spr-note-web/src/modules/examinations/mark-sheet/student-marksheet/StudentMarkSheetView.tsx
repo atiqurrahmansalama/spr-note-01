@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import DataTable from '@/components/ui/DataTable';
@@ -485,7 +485,7 @@ export default function StudentMarkSheetView({
                             {st.studentName}
                           </span>
                           <span className="text-[11px] theme-text-secondary block">
-                            Roll: {st.rollNumber || '-'} {st.classRank && st.classRank !== '-' ? `• Rank #${st.classRank}` : ''}
+                            Roll: {st.rollNumber || '-'} {st.classRank && st.classRank !== '-' ? `â€¢ Rank #${st.classRank}` : ''}
                           </span>
                         </div>
 
@@ -520,10 +520,10 @@ export default function StudentMarkSheetView({
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-xs sm:text-sm font-bold theme-text-primary truncate">
-                      {currentStudentResult.studentName} — Official Mark Sheet
+                      {currentStudentResult.studentName} â€” Official Mark Sheet
                     </h3>
                     <p className="text-[11px] theme-text-secondary truncate">
-                      Roll: {currentStudentResult.rollNumber || '-'} • GPA: {Number(currentStudentResult.overallGpa || 0).toFixed(2)} ({currentStudentResult.grade || 'P'})
+                      Roll: {currentStudentResult.rollNumber || '-'} â€¢ GPA: {Number(currentStudentResult.overallGpa || 0).toFixed(2)} ({currentStudentResult.grade || 'P'})
                     </p>
                   </div>
                 </div>

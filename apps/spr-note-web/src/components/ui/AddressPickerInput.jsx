@@ -4,7 +4,7 @@ import {
   CompassIcon,
 } from './Icons';
 import CustomSelect from './CustomSelect';
-import CustomInput from './CustomInput';
+import CustomInput from './custom-input';
 import AddressMapModal from '../common/AddressMapModal';
 import { getLocalizedValue, normalizeLocalizedValue } from '../../i18n/localizedEntity';
 import {

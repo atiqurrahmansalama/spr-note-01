@@ -28,7 +28,7 @@ const QuickNotificationModal = lazy(() =>
 import DataTable from "../../../components/ui/DataTable";
 import DataCardGrid from "../../../components/ui/DataCardGrid";
 import CustomSelect from "../../../components/ui/CustomSelect";
-import CustomInput from "../../../components/ui/CustomInput";
+import CustomInput from "../../../components/ui/custom-input";
 import FilterBox from "../../../components/ui/FilterBox";
 import Pagination from "../../../components/ui/Pagination";
 import SelectionActionBar from "../../../components/ui/SelectionActionBar";

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import CustomInput from '../../../../../components/ui/CustomInput';
+import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import CustomCheckbox from '../../../../../components/ui/CustomCheckbox';
 import EmptyState from '../../../../../components/ui/EmptyState';
@@ -128,7 +128,7 @@ export default function ExamEvaluationSection({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* ── Sub-Section 1: Marks Breakdown Template ── */}
+      {/* â”€â”€ Sub-Section 1: Marks Breakdown Template â”€â”€ */}
       <DrawerSection
         title="Marks Breakdown Template"
         icon={BookOpenIcon}
@@ -277,7 +277,7 @@ export default function ExamEvaluationSection({
         )}
       </DrawerSection>
 
-      {/* ── Sub-Section 2: Continuous Assessment (CA) & Weightage ── */}
+      {/* â”€â”€ Sub-Section 2: Continuous Assessment (CA) & Weightage â”€â”€ */}
       <DrawerSection
         title="Continuous Assessment (CA) Weightage"
         icon={SparklesIcon}
@@ -419,7 +419,7 @@ export default function ExamEvaluationSection({
         )}
       </DrawerSection>
 
-      {/* ── Sub-Section 3: Previous Exams Marks Merger ── */}
+      {/* â”€â”€ Sub-Section 3: Previous Exams Marks Merger â”€â”€ */}
       <DrawerSection
         title="Previous Exams Marks Merger"
         subtitle={
@@ -546,7 +546,7 @@ export default function ExamEvaluationSection({
         )}
       </DrawerSection>
 
-      {/* ── Sub-Section 4: Merit Ranking & Promotion Rules ── */}
+      {/* â”€â”€ Sub-Section 4: Merit Ranking & Promotion Rules â”€â”€ */}
       <DrawerSection
         title="Merit Ranking & Promotion Rules"
         icon={TrophyIcon}

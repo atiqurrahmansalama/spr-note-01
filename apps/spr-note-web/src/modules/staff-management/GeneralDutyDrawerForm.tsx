@@ -7,7 +7,7 @@ import {
 import { getStaffDuties, assignGeneralDuty, deleteGeneralDuty } from '../../api/staff';
 import { useToast } from '../../context/ToastContext';
 import CustomSelect from '../../components/ui/CustomSelect';
-import CustomInput from '../../components/ui/CustomInput';
+import CustomInput from '../../components/ui/custom-input';
 import { CustomTimePicker } from '@repo/ui';
 import { DrawerContainer, DrawerBanner, DrawerSection, DrawerFooter } from '../../components/layout';
 import { useFormAutoSave } from '../../hooks';
@@ -178,7 +178,7 @@ export const GeneralDutyDrawerForm: React.FC<GeneralDutyDrawerFormProps> = ({
         <DrawerBanner
           icon={DutyIcon}
           title={staff?.user_name || staff?.employee_id || 'Staff Member'}
-          subtitle={`${staff?.designation || 'Staff'} • ${staff?.department_name || 'Support Dept'}`}
+          subtitle={`${staff?.designation || 'Staff'} â€¢ ${staff?.department_name || 'Support Dept'}`}
         />
 
         {/* Add New Duty Form */}
@@ -291,9 +291,9 @@ export const GeneralDutyDrawerForm: React.FC<GeneralDutyDrawerFormProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] theme-text-secondary mt-0.5">
-                      {duty.assigned_day_of_week ? `${duty.assigned_day_of_week} • ` : 'Daily • '}
+                      {duty.assigned_day_of_week ? `${duty.assigned_day_of_week} â€¢ ` : 'Daily â€¢ '}
                       {duty.start_time ? `${duty.start_time} - ${duty.end_time}` : 'Full Day'}
-                      {duty.location ? ` • ${duty.location}` : ''}
+                      {duty.location ? ` â€¢ ${duty.location}` : ''}
                     </div>
                   </div>
 

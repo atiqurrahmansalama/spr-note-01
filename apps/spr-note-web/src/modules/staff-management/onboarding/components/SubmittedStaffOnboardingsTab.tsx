@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataCardGrid from '@/components/ui/DataCardGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
@@ -312,7 +312,7 @@ export const SubmittedStaffOnboardingsTab: React.FC<SubmittedStaffOnboardingsTab
               {item.designation || '--'}
             </div>
             <div className="text-[11px] theme-text-secondary truncate">
-              {[item.staff_type, item.department_name].filter(Boolean).join(' · ') || '--'}
+              {[item.staff_type, item.department_name].filter(Boolean).join(' Â· ') || '--'}
             </div>
           </div>
         ),

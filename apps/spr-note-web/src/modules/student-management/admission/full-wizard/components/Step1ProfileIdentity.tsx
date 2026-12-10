@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import MediaViewerModal, { type MediaCropSaveResult } from '@/components/ui/MediaViewerModal';
@@ -381,8 +381,8 @@ export default function Step1ProfileIdentity({
           />
         )}
 
-        {/* Demographics Row: Date of Birth & Blood Group */}
-        <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-4 pt-1 items-start">
+        {/* Demographics Row: Date of Birth, Blood Group & Student Email */}
+        <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[760px]:grid-cols-3 gap-4 pt-1 items-start">
           <div>
             <div className="flex justify-between items-center mb-1.5 min-h-[16px]">
               <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider">
@@ -407,6 +407,17 @@ export default function Step1ProfileIdentity({
             value={sharedData.blood_group || ''}
             onChange={(val: any) => onChange('blood_group', val)}
           />
+
+          <div data-field-id="email" className="@[520px]:col-span-2 @[760px]:col-span-1">
+            <CustomInput
+              id="adm-field-email"
+              type="email"
+              label={t('step1.studentEmail', 'Student Email')}
+              value={sharedData.email || ''}
+              onChange={(val: string) => onChange('email', val)}
+              placeholder={t('step1.studentEmailPlaceholder', 'student@example.com')}
+            />
+          </div>
         </div>
       </div>
     </div>

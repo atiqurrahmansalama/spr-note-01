@@ -3,7 +3,7 @@ import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { BuildingOfficeIcon, TeacherIcon } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { TeacherSelect } from '@/components/selectors';
 import AddressPickerInput from '@/components/ui/AddressPickerInput';

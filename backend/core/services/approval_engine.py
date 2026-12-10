@@ -692,6 +692,8 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             "session_year": payload.get("session_year") or (token_obj.session_year if token_obj else ""),
             "guardian_name": payload.get("primary_guardian_name") or payload.get("father_name") or "",
             "guardian_phone": payload.get("primary_guardian_phone") or payload.get("guardian_phone") or payload.get("father_phone") or "",
+            "guardian_email": payload.get("primary_guardian_email") or "",
+            "student_email": payload.get("email") or "",
             "admission_mode": payload.get("admission_mode", "ONLINE"),
         }
 
@@ -777,6 +779,7 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             "name_en": student_name,
             "bangla_name": bangla_name,
             "name_i18n": student_name_i18n,
+            "email": str(data.get("email") or data.get("student_email") or "").strip().lower() or None,
             "student_id_card_number": str(data.get("student_id_card_number") or "").strip() or None,
             "gender": data.get("gender", "MALE"),
             "dob": data.get("dob") or None,
@@ -844,6 +847,12 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             primary_guardian_name=guardian_data.get("primary_guardian_name", "") or guardian_data.get("father_name", ""),
             primary_guardian_name_i18n=clean_i18n_dict(guardian_data.get("primary_guardian_name_i18n")) or clean_i18n_dict(guardian_data.get("father_name_i18n")),
             primary_guardian_phone=guardian_data.get("primary_guardian_phone") or guardian_data.get("guardian_phone", "") or guardian_data.get("father_phone", ""),
+            primary_guardian_email=str(
+                guardian_data.get("primary_guardian_email")
+                or guardian_data.get("guardian_email")
+                or data.get("primary_guardian_email")
+                or ""
+            ).strip().lower() or None,
             guardian_relation=guardian_data.get("guardian_relation", "Father") or "Father",
             guardian_relation_i18n=clean_i18n_dict(guardian_data.get("guardian_relation_i18n")),
             guardian_nid=guardian_data.get("guardian_nid", ""),
@@ -874,7 +883,7 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             except Exception:
                 pass
 
-        # Link submitting guardian user if non-staff
+        # Link submitting guardian user if non-staff AND auto-provision Student + Guardian accounts
         submitter = approval_request.submitted_by
         if submitter and not getattr(submitter, "is_staff", False):
             try:
@@ -889,6 +898,29 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
             except Exception:
                 pass
 
+        provisioned_accounts = None
+        try:
+            from core.services.student_service import provision_admission_user_accounts
+            provisioned_accounts = provision_admission_user_accounts(
+                student=student,
+                institution=inst,
+                student_email=student.email,
+                guardian_email=(
+                    guardian_data.get("primary_guardian_email")
+                    or guardian_data.get("guardian_email")
+                    or data.get("primary_guardian_email")
+                ),
+                guardian_name=guardian_data.get("primary_guardian_name") or guardian_data.get("father_name"),
+                guardian_phone=guardian_data.get("primary_guardian_phone") or guardian_data.get("guardian_phone") or guardian_data.get("father_phone"),
+                performed_by=reviewer or approval_request.submitted_by,
+                include_guardian_account=(
+                    str(student.admission_mode or "").upper() != "QUICK"
+                    and str(approval_request.form_mode or "").upper() != "QUICK"
+                ),
+            )
+        except Exception:
+            pass
+
         return {
             "target_model": "Student",
             "target_object_id": str(student.id),
@@ -899,6 +931,7 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
                 "bangla_name": student.bangla_name,
                 "status": student.status,
                 "admission_date": str(student.admission_date),
+                "provisioned_accounts": provisioned_accounts,
             },
         }
 

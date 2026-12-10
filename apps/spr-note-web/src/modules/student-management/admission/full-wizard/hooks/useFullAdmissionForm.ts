@@ -10,7 +10,7 @@ import {
   getBranchDisplayName,
   students as studentStore,
 } from '@/utils/localStore';
-import { calculateAge, validateBDPhone, validateBRN, validateNID } from '@/utils/inputValidators';
+import { calculateAge, validateBDPhone, validateBRN, validateEmail, validateNID } from '@/utils/inputValidators';
 import { readJSON, writeJSON } from '@/stores/coreStore';
 import { useTenant } from '@/context/TenantContext';
 import { useAcademicSession } from '@/context/AcademicSessionContext';
@@ -339,6 +339,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
         gender: stu.gender || prev.gender,
         dob: stu.dob || stu.details?.date_of_birth || prev.dob,
         blood_group: stu.blood_group || stu.details?.blood_group || prev.blood_group,
+        email: stu.email || prev.email || '',
         birth_certificate_no: stu.birth_certificate_no || prev.birth_certificate_no,
         nid_no: stu.nid_no || prev.nid_no,
         target_status: stu.target_status || prev.target_status || 'NON_RESIDENTIAL',
@@ -366,6 +367,8 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
           g.primary_guardian_name || g.guardian_name || prev.primary_guardian_name
         ),
         guardian_phone: g.primary_guardian_phone || g.guardian_phone || prev.guardian_phone,
+        primary_guardian_email:
+          g.primary_guardian_email || g.guardian_email || prev.primary_guardian_email || '',
         guardian_relation: g.guardian_relation || prev.guardian_relation || 'Father',
         guardian_relation_i18n: hydrateI18nField(
           g.guardian_relation_i18n,
@@ -585,6 +588,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
         g.guardian_relation_i18n,
         g.guardian_relation || prev.guardian_relation
       ),
+      primary_guardian_email: g.primary_guardian_email || g.guardian_email || prev.primary_guardian_email || '',
       guardian_nid: g.guardian_nid || prev.guardian_nid,
       emergency_contact_phone: g.emergency_contact_phone || prev.emergency_contact_phone,
     }));
@@ -798,6 +802,49 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       });
     }
 
+    const trimmedStudentEmail = String(sharedData.email || '').trim().toLowerCase();
+    const trimmedGuardianEmail = String(sharedData.primary_guardian_email || '').trim().toLowerCase();
+
+    if (trimmedStudentEmail && !validateEmail(trimmedStudentEmail)) {
+      issues.push({
+        id: 'student_email_fmt',
+        fieldKey: 'email',
+        step: 1,
+        stepLabel: stepLabels[1],
+        fieldLabel: t('step1.studentEmail', 'Student Email'),
+        message: t('messages.studentEmailInvalid', 'Please enter a valid student email address'),
+      });
+    }
+
+    if (trimmedGuardianEmail && !validateEmail(trimmedGuardianEmail)) {
+      issues.push({
+        id: 'guardian_email_fmt',
+        fieldKey: 'primary_guardian_email',
+        step: 3,
+        stepLabel: stepLabels[3],
+        fieldLabel: t('step3.guardianEmail', 'Primary Guardian Email'),
+        message: t('messages.guardianEmailInvalid', 'Please enter a valid primary guardian email address'),
+      });
+    }
+
+    if (
+      trimmedStudentEmail &&
+      trimmedGuardianEmail &&
+      trimmedStudentEmail === trimmedGuardianEmail
+    ) {
+      issues.push({
+        id: 'duplicate_student_guardian_email',
+        fieldKey: 'primary_guardian_email',
+        step: 3,
+        stepLabel: stepLabels[3],
+        fieldLabel: t('step3.guardianEmail', 'Primary Guardian Email'),
+        message: t(
+          'messages.emailsMustDiffer',
+          'Student email and Guardian email must be different to create separate accounts'
+        ),
+      });
+    }
+
     if (!sharedData.guardian_relation || !String(sharedData.guardian_relation).trim()) {
       issues.push({
         id: 'guardian_relation',
@@ -1004,6 +1051,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       primary_guardian_name: primaryGuardianPair.scalar || 'Guardian',
       primary_guardian_name_i18n: primaryGuardianPair.i18n,
       primary_guardian_phone: sharedData.guardian_phone || '',
+      primary_guardian_email: (sharedData.primary_guardian_email || '').trim().toLowerCase() || null,
       guardian_relation: guardianRelationPair.scalar || 'Father',
       guardian_relation_i18n: guardianRelationPair.i18n,
       guardian_nid: sharedData.guardian_nid || '',
@@ -1019,6 +1067,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       gender: sharedData.gender || 'MALE',
       dob: sharedData.dob || null,
       blood_group: sharedData.blood_group || null,
+      email: (sharedData.email || '').trim().toLowerCase() || null,
       birth_certificate_no: sharedData.birth_certificate_no || '',
       nid_no: sharedData.nid_no || '',
       latitude: sharedData.latitude != null ? sharedData.latitude : null,
@@ -1372,6 +1421,8 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
               baseReceipt.education_status || selectedClassObj?.name || sharedData.education_status,
             class_name:
               baseReceipt.class_name || selectedClassObj?.name || sharedData.education_status,
+            provisioned_accounts:
+              resData.provisioned_accounts || baseReceipt.provisioned_accounts || undefined,
           });
         } else {
           const profileRes = await fetchWithAuth(`/api/v1/students/${studentId}/full-profile/`);
@@ -1384,6 +1435,11 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
               fullData.education_status || selectedClassObj?.name || sharedData.education_status,
             class_name:
               fullData.student_class_name || selectedClassObj?.name || sharedData.education_status,
+            provisioned_accounts:
+              resData.provisioned_accounts ||
+              fullData.provisioned_accounts ||
+              baseReceipt.provisioned_accounts ||
+              undefined,
           });
         }
       }

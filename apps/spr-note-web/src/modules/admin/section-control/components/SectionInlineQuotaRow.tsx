@@ -1,5 +1,5 @@
 import React from 'react';
-import CustomInput from '../../../../components/ui/CustomInput';
+import CustomInput from '../../../../components/ui/custom-input';
 import {
   AcademicCapIcon,
   BuildingOfficeIcon,

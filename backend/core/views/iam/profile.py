@@ -54,7 +54,12 @@ class UserProfileView(APIView):
 
         # Institutional Context, Staff Profile & Linked Student Profile Enrichment
         institution = getattr(user, 'institution', None)
-        staff_profile = getattr(user, 'staff_profile', None)
+        user_type_upper = (getattr(user, 'user_type', '') or '').upper().strip()
+        staff_profile = (
+            None
+            if user_type_upper in ('STUDENT', 'GUARDIAN')
+            else getattr(user, 'staff_profile', None)
+        )
         linked_students_qs = resolve_user_linked_students(user, institution)
         primary_student = linked_students_qs[0] if linked_students_qs else None
 
@@ -125,7 +130,7 @@ class UserProfileView(APIView):
             'student_id': str(primary_student.id) if primary_student else None,
             'linked_students': linked_students_data,
             'is_academy_admin': is_academy_admin,
-            'is_staff': getattr(user, 'is_staff', False) or bool(staff_profile),
+            'is_staff': (getattr(user, 'is_staff', False) or bool(staff_profile)) if user_type_upper not in ('STUDENT', 'GUARDIAN') else False,
             'is_superuser': user.is_superuser,
             'avatar_url': user.avatar_url or "",
             'avatar': user.avatar_url or "",

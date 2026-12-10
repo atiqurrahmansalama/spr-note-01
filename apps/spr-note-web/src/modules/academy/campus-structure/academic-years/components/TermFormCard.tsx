@@ -1,5 +1,5 @@
 /**
- * SPR Note — TermFormCard Component
+ * SPR Note â€” TermFormCard Component
  * ===================================
  * Container-responsive single term editor card inside the Academic Year drawer.
  * Guarantees strict date boundaries against the parent academic year.
@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import CustomInput from '@/components/ui/CustomInput';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { TrashIcon, AlertCircleIcon } from '@/components/ui/Icons';

@@ -11,7 +11,7 @@ import {
   ArrowRightIcon,
   ShieldCheckIcon,
 } from '../../../components/ui/Icons';
-import CustomInput from '../../../components/ui/CustomInput';
+import CustomInput from '../../../components/ui/custom-input';
 import { DrawerContainer, DrawerFooter, DrawerSection } from '../../../components/layout';
 import { useTranslation } from '../../../i18n';
 
