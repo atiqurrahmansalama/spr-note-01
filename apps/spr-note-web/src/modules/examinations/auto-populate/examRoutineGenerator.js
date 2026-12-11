@@ -1,4 +1,4 @@
-/**
+﻿/**
  * examRoutineGenerator.js
  * Domain Generator for Examination Subject Routine Matrix.
  * Generates structured exam routine rows from curriculum syllabus books with:
@@ -14,7 +14,7 @@ import BaseGenerator from '@/utils/auto-populate/BaseGenerator';
 import { resolveConflicts, CONFLICT_MODES } from '@/utils/auto-populate/conflictResolver';
 import { matchSubjectTeacher } from '@/utils/auto-populate/workloadBalancer';
 import { examStore } from '@/stores/examStore';
-import { curriculumStore } from '@/stores/academicStore';
+import { curriculumStore } from '@/stores/academic';
 import { readJSON } from '@/stores/coreStore';
 import { generateDateRange } from '@/modules/examinations/exam-schedules/utils/examScheduleUtils';
 

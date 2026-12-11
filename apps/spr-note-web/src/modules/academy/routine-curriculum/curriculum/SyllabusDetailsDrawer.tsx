@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+﻿import React, { useMemo } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
 import {
   BookOpenIcon,
@@ -12,7 +12,7 @@ import {
   TrashIcon,
 } from '@/components/ui/Icons';
 import { DrawerContainer, DrawerSection } from '@/components/layout';
-import { weeklyHolidaysStore } from '@/stores/calendarStore';
+import { weeklyHolidaysStore } from '@/stores/calendar';
 import {
   computeSyllabusProgressStats,
   getCleanPeriodTitle,

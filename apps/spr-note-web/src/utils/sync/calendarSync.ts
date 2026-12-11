@@ -1,4 +1,4 @@
-/**
+﻿/**
  * SPR Note — Cloud Calendar & Weekly Holiday Synchronization Engine
  * =================================================================
  * Two-way offline-first synchronization between backend `AcademicCalendarEvent`
@@ -21,7 +21,7 @@ import {
   WEEKDAY_OPTIONS,
   type CalendarEventRecord,
   type WeeklyHolidaysConfig,
-} from "../../stores/calendarStore";
+} from "../../stores/calendar";
 import {
   EVENT_COLORS,
   resolveCanonicalEventColor,

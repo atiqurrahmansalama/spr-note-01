@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   TimerIcon,
@@ -23,7 +23,7 @@ import {
   periodCategoriesStore,
   periodSequencesStore,
 } from '@/utils/localStore';
-import { weeklyHolidaysStore } from '@/stores/calendarStore';
+import { weeklyHolidaysStore } from '@/stores/calendar';
 import { PeriodSlotsManagementView, PeriodSlotForm } from './periods';
 import { CurriculumTrackerView, SyllabusDrawerForm } from './curriculum';
 import { ClassRoutinesView } from './routines';

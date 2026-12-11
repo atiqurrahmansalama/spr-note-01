@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   ClockIcon,
   TimerIcon,
@@ -20,7 +20,7 @@ import {
   attendanceTimingPolicyStore,
   DEFAULT_ATTENDANCE_TIMING_POLICY,
   type AttendanceTimingPolicy,
-} from '@/stores/calendarStore';
+} from '@/stores/calendar';
 import { timeStringToMinutes } from '@/utils/attendanceTimingEngine';
 import { useAttendanceSettingsTranslation } from '../locales';
 import TimingWindowTimelineBar from './TimingWindowTimelineBar';

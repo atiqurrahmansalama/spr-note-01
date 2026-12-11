@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+﻿import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { TimerIcon } from '../ui/Icons';
-import { weeklyHolidaysStore } from '@/stores/calendarStore';
+import { weeklyHolidaysStore } from '@/stores/calendar';
 import { useToast } from '../../context/ToastContext';
 import { useTenant } from '../../context/TenantContext';
 

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * SPR Note — Central Stores Index (TypeScript)
  * ==============================================
  * Barrel export uniting all domain-driven stores with clean separation of concerns.
@@ -6,10 +6,10 @@
 
 export * from "./coreStore";
 export * from "./settingsStore";
-export * from "./calendarStore";
+export * from "./calendar";
 export * from "./staffStore";
 export * from "./documentStore";
-export * from "./academicStore";
+export * from "./academic";
 export * from "./admissionStore";
 export * from "./residentialStore";
 export * from "./learningStore";

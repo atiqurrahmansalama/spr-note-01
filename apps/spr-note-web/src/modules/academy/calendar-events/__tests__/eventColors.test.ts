@@ -1,11 +1,11 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import {
   EVENT_COLORS,
   EVENT_COLOR_MAP,
   LEGACY_COLOR_ALIAS_MAP,
   resolveCanonicalEventColor,
 } from '../constants/eventColors';
-import { DEFAULT_EVENT_KINDS } from '../../../../stores/calendarStore';
+import { DEFAULT_EVENT_KINDS } from '../../../../stores/calendar';
 import { en } from '../locales/en';
 import { bn } from '../locales/bn';
 import { ar } from '../locales/ar';

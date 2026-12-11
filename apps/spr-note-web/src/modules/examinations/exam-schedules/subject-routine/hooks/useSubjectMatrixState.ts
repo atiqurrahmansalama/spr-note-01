@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+﻿import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '../../../../../context/ToastContext';
 import { useUndoRedo } from '../../../../../context/useUndoRedo';
 import { fetchWithAuth } from '../../../../../utils/authService';
 import { examStore } from '@/stores/examStore';
-import { curriculumStore } from '@/stores/academicStore';
+import { curriculumStore } from '@/stores/academic';
 import { readJSON } from '@/stores/coreStore';
 import useExamData from '../../../hooks/useExamData';
 import { resolveClassForBook } from '../../../auto-populate/examRoutineGenerator';

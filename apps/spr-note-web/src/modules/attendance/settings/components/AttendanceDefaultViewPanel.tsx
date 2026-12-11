@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   CalendarIcon,
   CheckIcon,
@@ -16,7 +16,7 @@ import {
   attendanceTimingPolicyStore,
   DEFAULT_ATTENDANCE_TIMING_POLICY,
   type AttendanceTimingPolicy,
-} from '@/stores/calendarStore';
+} from '@/stores/calendar';
 import { ATTENDANCE_DATE_RANGE_PRESETS } from '@/utils/attendanceDateRanges';
 import { useAttendanceSettingsTranslation } from '../locales';
 import type { AttendanceDefaultViewPanelProps } from '../types';

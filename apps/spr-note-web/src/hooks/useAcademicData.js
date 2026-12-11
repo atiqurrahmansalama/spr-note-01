@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { fetchWithAuth } from '../utils/authService';
 import { useTenant } from '../context/TenantContext';
-import { academicYearsStore } from '@/stores/academicStore';
+import { academicYearsStore } from '@/stores/academic';
 import { readJSON, writeJSON } from '@/stores/coreStore';
 import { getBranches, getDepartments } from '../api/academy';
 

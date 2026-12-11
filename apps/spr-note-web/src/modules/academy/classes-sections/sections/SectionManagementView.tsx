@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
@@ -23,7 +23,7 @@ import Pagination from '@/components/ui/Pagination';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
 import { PageContainer } from '@/components/layout';
 import { getSections, deleteSection, getDepartments } from '@/api/academy';
-import { getBranchDisplayName } from '@/stores/academicStore';
+import { getBranchDisplayName } from '@/stores/academic';
 import ClassesSectionsToolbar from '../components/ClassesSectionsToolbar';
 import { buildClassesHubKpiCards, useClassesHubMetrics } from '../hooks';
 import { useClassesSectionsTranslation } from '../locales';

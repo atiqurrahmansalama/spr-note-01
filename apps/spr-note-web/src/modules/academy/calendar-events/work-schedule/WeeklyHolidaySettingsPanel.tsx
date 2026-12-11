@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+﻿import React, { useState, useEffect, useMemo } from "react";
 import { useToast } from "../../../../context/ToastContext";
 import { useTenant } from "../../../../context/TenantContext";
 import {
@@ -6,7 +6,7 @@ import {
   WEEKDAY_OPTIONS,
   DEFAULT_WEEKLY_HOLIDAYS_CONFIG,
   type WeeklyHolidaysConfig,
-} from "../../../../stores/calendarStore";
+} from "../../../../stores/calendar";
 import {
   CalendarIcon,
   RefreshIcon,

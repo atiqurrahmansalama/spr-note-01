@@ -1,11 +1,11 @@
-/**
+﻿/**
  * SPR Note — Curriculum & Syllabus Store
  * =======================================
  * Academic books, kitabs, syllabus pacing, metrics, and routine conflict detection.
  */
 
 import { readJSON, writeJSON } from '../coreStore';
-import { weeklyHolidaysStore, WEEKDAY_OPTIONS } from '../calendarStore';
+import { weeklyHolidaysStore, WEEKDAY_OPTIONS } from '../calendar';
 import { DEFAULT_CURRICULUM_ITEMS } from './curriculumData';
 import type { CurriculumItem } from './types';
 

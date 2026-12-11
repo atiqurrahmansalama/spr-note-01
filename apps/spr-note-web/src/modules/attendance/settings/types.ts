@@ -1,5 +1,5 @@
-import type { ComponentType } from 'react';
-import type { AttendanceTimingPolicy } from '@/stores/calendarStore';
+﻿import type { ComponentType } from 'react';
+import type { AttendanceTimingPolicy } from '@/stores/calendar';
 
 export interface AttendanceSettingsViewProps {
   isEmbedded?: boolean;

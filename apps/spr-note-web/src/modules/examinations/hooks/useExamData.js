@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+﻿import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTenant } from '../../../context/TenantContext';
 import { useAcademicData } from '@/hooks/useAcademicData';
 import { examStore } from '@/stores/examStore';
@@ -6,7 +6,7 @@ import {
   academicYearsStore,
   DEFAULT_ACADEMIC_YEARS,
   curriculumStore,
-} from '@/stores/academicStore';
+} from '@/stores/academic';
 
 /**
  * useExamData

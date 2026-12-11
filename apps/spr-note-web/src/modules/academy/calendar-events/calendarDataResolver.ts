@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Enterprise Calendar & Events Domain Data Resolver
  * 
  * Single Source of Truth (SSOT) for data parsing, metric aggregation,
@@ -9,7 +9,7 @@
 
 import type { CalendarEvent } from './types';
 import { getEventColors, getEventDisplayType } from './components/MasterTimeCalendar';
-import { weeklyHolidaysStore } from '../../../stores/calendarStore';
+import { weeklyHolidaysStore } from '../../../stores/calendar';
 
 export interface ActiveShiftInfo {
   id: string;

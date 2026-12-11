@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+﻿import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   BookOpenIcon,
   CalendarIcon,
@@ -24,7 +24,7 @@ import {
   periodCategoriesStore,
   periodSequencesStore,
 } from '@/utils/localStore';
-import { weeklyHolidaysStore } from '@/stores/calendarStore';
+import { weeklyHolidaysStore } from '@/stores/calendar';
 import classTimetableGenerator from '../auto-populate/classTimetableGenerator';
 import {
   buildRoutineCurriculumKpiCards,

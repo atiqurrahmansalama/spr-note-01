@@ -49,9 +49,14 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
   onClose,
   readOnly = false,
 }) => {
-  const { activeTenantId } = useTenant();
+  const { activeTenantId, isAdmin } = useTenant() as any;
   const { t, formatDate } = useCalendarTranslation();
-  const effectiveDate = currentDate || initialDate || event?.startDate || new Date().toISOString().split('T')[0];
+  const rawStartDate = event?.startDate || (event as any)?.start_date || '';
+  const rawEndDate = event?.untilDate || (event as any)?.until_date || event?.endDate || (event as any)?.end_date || '';
+  const isMultiDayRange = Boolean(!event?.repeats && rawStartDate && rawEndDate && rawEndDate !== rawStartDate);
+  const effectiveDate = isMultiDayRange
+    ? rawStartDate
+    : currentDate || initialDate || rawStartDate || new Date().toISOString().split('T')[0];
 
   const [showMoreDetails, setShowMoreDetails] = useState<boolean>(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState<boolean>(false);
@@ -88,12 +93,14 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
     event.repeats || (event.endDate && event.endDate !== event.startDate)
   );
   const formattedEffectiveDate = effectiveDate
-    ? formatDate(effectiveDate, { year: 'numeric', month: 'short', day: 'numeric' })
+    ? formatDate(effectiveDate, { year: 'numeric', month: 'short', day: 'numeric' }) || effectiveDate
     : '';
-  const endDateVal = event.untilDate || event.endDate;
+  const formattedEndDate = rawEndDate
+    ? formatDate(rawEndDate, { year: 'numeric', month: 'short', day: 'numeric' }) || rawEndDate
+    : '';
   const displayDate =
-    !event.repeats && endDateVal && endDateVal !== effectiveDate
-      ? `${formattedEffectiveDate} – ${formatDate(endDateVal, { year: 'numeric', month: 'short', day: 'numeric' })}`
+    isMultiDayRange && formattedEndDate && rawEndDate !== effectiveDate
+      ? `${formattedEffectiveDate} – ${formattedEndDate}`
       : formattedEffectiveDate;
   const displayTime = isAllDay
     ? t('fullDay', 'Full Day')
@@ -132,23 +139,23 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
           )}
 
           {/* Compact Date & Time Row */}
-          <div className="grid grid-cols-1 @[400px]:grid-cols-2 gap-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl theme-bg-app border-0">
+          <div className={`grid grid-cols-1 ${isMultiDayRange ? '' : '@[480px]:grid-cols-2'} gap-2.5 text-xs`}>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl theme-bg-app border-0 min-w-0">
               <span className="theme-text-secondary font-medium flex items-center gap-1.5 shrink-0">
                 <CalendarIcon className="w-3.5 h-3.5 theme-accent" />
                 {t('dateLabel', 'Date')}
               </span>
-              <span className="font-semibold theme-text-primary text-end truncate">
+              <span className="font-semibold theme-text-primary text-end break-words min-w-0">
                 {displayDate || t('notSpecified', 'Not Specified')}
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl theme-bg-app border-0">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl theme-bg-app border-0 min-w-0">
               <span className="theme-text-secondary font-medium flex items-center gap-1.5 shrink-0">
                 <ClockIcon className="w-3.5 h-3.5 theme-accent" />
                 {t('sessionTiming', 'Time')}
               </span>
-              <span className="font-mono font-bold theme-text-primary text-end truncate">
+              <span className="font-mono font-bold theme-text-primary text-end shrink-0">
                 {displayTime}
               </span>
             </div>
@@ -179,7 +186,7 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
           <div className="space-y-3 animate-fade-in">
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5 text-xs">
               {/* Event Type */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs min-w-0">
                 <span className="theme-text-secondary font-medium">{t('eventTypeLabel', 'Event Type')}</span>
                 <span className={`inline-flex px-2.5 py-0.5 text-[11px] font-semibold rounded-lg ${style.bg} ${style.text} border-0`}>
                   {getEventDisplayType(event, activeTenantId)}
@@ -187,58 +194,12 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
               </div>
 
               {/* Audience */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs min-w-0">
                 <span className="theme-text-secondary font-medium">{t('audience', 'Audience')}</span>
-                <span className="inline-flex px-2.5 py-0.5 text-[11px] font-semibold rounded-lg theme-bg-app border-0 theme-text-primary">
+                <span className="inline-flex px-2.5 py-0.5 text-[11px] font-semibold rounded-lg theme-bg-app border-0 theme-text-primary truncate max-w-[160px]">
                   {Array.isArray(event.audience) ? event.audience.join(', ') : event.audience || 'ALL'}
                 </span>
               </div>
-
-              {/* Recurrence Pattern */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs">
-                <span className="theme-text-secondary font-medium">{t('recurrencePattern', 'Recurrence Pattern')}</span>
-                <span className="font-semibold theme-text-primary">
-                  {event.repeats
-                    ? t('weeklyRecurring', 'Weekly Recurring')
-                    : t('singleDate', 'Single Date')}
-                </span>
-              </div>
-
-              {/* Effective Date */}
-              {event.startDate && (
-                <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs">
-                  <span className="theme-text-secondary font-medium">{t('effectiveDate', 'Effective Date')}</span>
-                  <span className="font-mono font-semibold theme-text-primary">
-                    {formatDate(event.startDate, { year: 'numeric', month: 'short', day: 'numeric' })}
-                  </span>
-                </div>
-              )}
-
-              {/* Priority Rank */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs">
-                <span className="theme-text-secondary font-medium">{t('precedencePriority', 'Precedence Priority')}</span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-bold theme-bg-accent-soft theme-accent border-0">
-                  #{event.priorityRank || (event as any).rank || 1}
-                </span>
-              </div>
-
-              {/* Until Date */}
-              {endDateVal && (
-                <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs">
-                  <span className="theme-text-secondary font-medium">{t('untilDateLabel', 'Until Date')}</span>
-                  <span className="font-mono font-semibold theme-text-primary">
-                    {formatDate(endDateVal, { year: 'numeric', month: 'short', day: 'numeric' })}
-                  </span>
-                </div>
-              )}
-
-              {/* Timezone */}
-              {event.timezone && (
-                <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs @[480px]:col-span-2">
-                  <span className="theme-text-secondary font-medium">{t('timezone', 'Timezone')}</span>
-                  <span className="font-mono text-xs theme-text-secondary">{event.timezone}</span>
-                </div>
-              )}
             </div>
 
             {/* Active Days */}
@@ -258,8 +219,8 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
               </div>
             )}
 
-            {/* Active System Impacts */}
-            {Array.isArray(event.impacts) && event.impacts.length > 0 && (
+            {/* Active System Impacts (Admin Only) */}
+            {isAdmin && Array.isArray(event.impacts) && event.impacts.length > 0 && (
               <div className="p-3.5 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-2 text-xs">
                 <span className="theme-text-secondary font-medium block">{t('impacts', 'System Impacts')}</span>
                 <div className="flex flex-wrap gap-1.5">

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * SPR Note — Admission Store
  * ============================
  * Admission policies, branch & gender rules, previous classes taxonomy,
@@ -6,7 +6,7 @@
  */
 
 import { readJSON, writeJSON } from "./coreStore";
-import { academicYearsStore } from "./academicStore";
+import { academicYearsStore } from "./academic";
 
 // ─── Class Admission Document Requirements Store ─────────────────────────────
 

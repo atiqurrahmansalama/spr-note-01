@@ -51,8 +51,19 @@ export function formatLocalizedDate(
   options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }
 ): string {
   if (!date) return '';
-  const d = date instanceof Date ? date : new Date(date);
-  if (isNaN(d.getTime())) return '';
+
+  let d: Date;
+  if (date instanceof Date) {
+    d = date;
+  } else if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+    // Parse ISO date-only strings in local calendar space to prevent UTC off-by-one shifts
+    const [y, m, day] = date.trim().split('-').map(Number);
+    d = new Date(y, m - 1, day);
+  } else {
+    d = new Date(date);
+  }
+
+  if (isNaN(d.getTime())) return typeof date === 'string' ? date : '';
 
   const localeTag = LOCALE_TAG_MAP[lang] || 'en-US';
   try {

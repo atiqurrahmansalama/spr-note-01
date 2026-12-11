@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   BookOpenIcon,
   TrashIcon,
@@ -21,7 +21,7 @@ import { useAcademicData } from '@/hooks/useAcademicData';
 import { useTranslation } from '@/i18n';
 import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import { curriculumStore, academicYearsStore } from '@/utils/localStore';
-import { weeklyHolidaysStore } from '@/stores/calendarStore';
+import { weeklyHolidaysStore } from '@/stores/calendar';
 import { fetchWithAuth } from '@/utils/authService';
 import type { PeriodSlot, SyllabusItem, SyllabusVolume } from '../types';
 

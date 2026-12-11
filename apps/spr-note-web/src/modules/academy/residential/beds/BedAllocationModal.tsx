@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
 import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import TeacherSelect from '@/components/selectors/TeacherSelect';
 import { UserIcon, CheckIcon, TrashIcon } from '@/components/ui/Icons';
 import { residentialStore } from '@/stores/residentialStore';
-import { students as studentStore } from '@/stores/academicStore';
+import { students as studentStore } from '@/stores/academic';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import type { BedAllocation } from '@/types/residential';
