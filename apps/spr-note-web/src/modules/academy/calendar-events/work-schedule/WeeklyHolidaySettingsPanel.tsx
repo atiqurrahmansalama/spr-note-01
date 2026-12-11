@@ -17,6 +17,8 @@ import {
 } from "../../../../components/ui/Icons";
 import CustomButton from "../../../../components/ui/CustomButton";
 import { useCalendarTranslation } from "../locales";
+import apiClient from "../../../../api/axios";
+import { syncWeeklyHolidayToServer } from "../../../../utils/sync/calendarSync";
 
 export type WeeklyHolidayConfig = WeeklyHolidaysConfig;
 
@@ -64,9 +66,35 @@ export const WeeklyHolidaySettingsPanel: React.FC<WeeklyHolidaySettingsPanelProp
     const handleUpdated = (e: any) => syncFromStore(e?.detail);
     const handleTenantChanged = () => syncFromStore();
 
+    // Hydrate weekend configuration from backend AttendancePolicySetting
+    let active = true;
+    if (effectiveTenantId && effectiveTenantId !== "default" && navigator.onLine) {
+      apiClient
+        .get("/api/v1/attendance/policy/")
+        .then((res) => {
+          if (!active || !res?.data) return;
+          const serverDays = Array.isArray(res.data.weekend_days) ? res.data.weekend_days : null;
+          if (serverDays && serverDays.length > 0) {
+            const current = weeklyHolidaysStore.getHolidays(effectiveTenantId);
+            const nextConfig: WeeklyHolidaysConfig = {
+              ...current,
+              weekendDays: serverDays,
+              affectsAttendance:
+                res.data.auto_excuse_holidays !== undefined
+                  ? Boolean(res.data.auto_excuse_holidays)
+                  : current.affectsAttendance,
+            };
+            setSavedConfig(nextConfig);
+            setConfig(nextConfig);
+          }
+        })
+        .catch(() => {});
+    }
+
     window.addEventListener("spr_weekly_holidays_updated", handleUpdated);
     window.addEventListener("spr_tenant_changed", handleTenantChanged);
     return () => {
+      active = false;
       window.removeEventListener("spr_weekly_holidays_updated", handleUpdated);
       window.removeEventListener("spr_tenant_changed", handleTenantChanged);
     };
@@ -117,6 +145,7 @@ export const WeeklyHolidaySettingsPanel: React.FC<WeeklyHolidaySettingsPanelProp
       const saved = weeklyHolidaysStore.saveHolidays(effectiveTenantId, config);
       setSavedConfig(saved);
       setConfig(saved);
+      void syncWeeklyHolidayToServer(effectiveTenantId, saved);
       showToast(
         config.affectsAttendance
           ? t(

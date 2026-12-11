@@ -70,6 +70,7 @@ export const syncTenantTaxonomies = async (
       staff_recruitment_requirements: `spr_staff_recruitment_requirements_${tid}`,
       admission_settings: `spr_admission_settings_${tid}`,
       staff_onboarding_settings: `spr_staff_onboarding_settings_${tid}`,
+      weekly_holidays: `spr_weekly_holidays_${tid}`,
     };
 
     let needsLocalSave = false;

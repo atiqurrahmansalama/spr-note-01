@@ -689,6 +689,19 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
         if not tenant_id:
             raise serializers.ValidationError({"institution": "Active institution scope is required."})
+        client_uid = (serializer.validated_data.get('client_uid') or '').strip()
+        if client_uid:
+            existing = AcademicCalendarEvent.objects.filter(
+                institution_id=tenant_id,
+                client_uid=client_uid,
+                is_deleted=False,
+            ).first()
+            if existing:
+                for attr, val in serializer.validated_data.items():
+                    setattr(existing, attr, val)
+                existing.save()
+                serializer.instance = existing
+                return
         serializer.save(institution_id=tenant_id, created_by=self.request.user)
 
     def destroy(self, request, *args, **kwargs):
@@ -712,19 +725,45 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         if not tenant_id:
             return Response({"is_holiday": False, "reason": ""}, status=status.HTTP_200_OK)
 
-        # 1. Check custom calendar events
-        event = AcademicCalendarEvent.objects.filter(
+        holiday_types = ['PUBLIC_HOLIDAY', 'INSTITUTIONAL_HOLIDAY', 'VACATION']
+        target_iso = target_date.isoformat()
+        js_weekday = (target_date.weekday() + 1) % 7
+
+        # 1. Check custom dated calendar events (excluding overridden exceptions)
+        dated_candidates = AcademicCalendarEvent.objects.filter(
             institution_id=tenant_id,
             is_deleted=False,
             start_date__lte=target_date,
             end_date__gte=target_date,
-            event_type__in=['PUBLIC_HOLIDAY', 'INSTITUTIONAL_HOLIDAY', 'VACATION']
-        ).first()
+            event_type__in=holiday_types,
+        ).order_by('priority_rank', 'start_date')
+        event = next(
+            (ev for ev in dated_candidates if target_iso not in (ev.exceptions or [])),
+            None,
+        )
+
+        # 2. Check recurring weekly holiday events (e.g. Ongoing Sunday holiday)
+        if not event:
+            recurring_candidates = AcademicCalendarEvent.objects.filter(
+                institution_id=tenant_id,
+                is_deleted=False,
+                repeats=True,
+                start_date__lte=target_date,
+                event_type__in=holiday_types,
+            ).order_by('priority_rank', 'start_date')
+            for ev in recurring_candidates:
+                if target_iso in (ev.exceptions or []):
+                    continue
+                if ev.until_mode == 'DATE' and ev.until_date and target_date > ev.until_date:
+                    continue
+                if js_weekday in (ev.repeat_days or []):
+                    event = ev
+                    break
 
         if event:
             return Response({
                 "is_holiday": True,
-                "is_weekend": False,
+                "is_weekend": bool(event.is_weekly_holiday_event),
                 "reason": event.title,
                 "event_type": event.event_type,
                 "event_id": event.id,

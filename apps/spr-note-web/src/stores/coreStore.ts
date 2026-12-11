@@ -95,6 +95,7 @@ export function writeJSON<T = any>(key: string, value: T): void {
           "academic_subjects",
           "admission_settings",
           "staff_onboarding_settings",
+          "weekly_holidays",
         ];
 
         if (monitoredKeys.includes(taxonomyKey)) {

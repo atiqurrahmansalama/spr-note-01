@@ -50,6 +50,9 @@ export interface CalendarEventRecord {
   timezone?: string;
   institution_id?: string;
   tenant_id?: string;
+  clientUid?: string;
+  server_synced?: boolean;
+  pending_sync?: boolean;
   isWeeklyHolidayEvent?: boolean;
   auto_excuse?: boolean;
   createdAt?: string;
@@ -291,12 +294,45 @@ export const getDynamicPriorityRankOptions = (
   return options;
 };
 
+const LEGACY_DEMO_EVENT_TITLES = new Set([
+  "eid-ul-adha vacation",
+  "mid-term evaluation exam",
+  "annual sports & cultural day",
+  "annual sports & prize ceremony",
+  "winter vacation & assembly",
+  "demo academic event",
+]);
+
+const isLegacyDemoEvent = (evt: any): boolean => {
+  if (!evt || typeof evt !== "object") return false;
+  if (evt.server_synced) return false;
+  if (evt.isDemo === true || String(evt.id || "").startsWith("evt_demo_")) return true;
+  const normalizedTitle = String(evt.title || "").trim().toLowerCase();
+  return !evt.pending_sync && LEGACY_DEMO_EVENT_TITLES.has(normalizedTitle);
+};
+
 export const masterCalendarStore = {
   getEvents: (tenantId?: string | null): CalendarEventRecord[] => {
-    const key = `spr_master_calendar_${tenantId || "default"}`;
+    const targetTenant = tenantId || "default";
+    const key = `spr_master_calendar_${targetTenant}`;
     const data = readJSON<CalendarEventRecord[]>(key, DEFAULT_CALENDAR_EVENTS);
     if (!Array.isArray(data)) return [];
-    return data.map((evt, idx) => ({
+
+    // One-time hygiene cleanup: purge un-synced legacy demo leftovers cached in localStorage
+    const purgeFlagKey = `spr_calendar_legacy_purged_v1_${targetTenant}`;
+    let workingData = data;
+    if (typeof window !== "undefined" && !localStorage.getItem(purgeFlagKey)) {
+      const cleaned = data.filter((evt) => !isLegacyDemoEvent(evt));
+      if (cleaned.length !== data.length) {
+        writeJSON(key, cleaned);
+      }
+      try {
+        localStorage.setItem(purgeFlagKey, "true");
+      } catch {}
+      workingData = cleaned;
+    }
+
+    return workingData.map((evt, idx) => ({
       ...evt,
       priorityRank:
         evt.priorityRank !== undefined && evt.priorityRank !== null
@@ -334,6 +370,8 @@ export const masterCalendarStore = {
       tenant_id: tenantId || "default",
       priorityRank: rankVal,
       id: eventData.id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      clientUid: eventData.clientUid || eventData.id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      pending_sync: eventData.server_synced ? false : true,
       createdAt: new Date().toISOString(),
     };
     const updated = [...list, newEvent];

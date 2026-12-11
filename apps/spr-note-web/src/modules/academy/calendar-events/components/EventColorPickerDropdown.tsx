@@ -12,6 +12,7 @@ const COLOR_GROUPS = [
   'Purple & Royal',
   'Rose & Coral',
   'Amber & Earth',
+  'Neutral & Stone',
 ] as const;
 
 export interface EventColorPickerDropdownProps {

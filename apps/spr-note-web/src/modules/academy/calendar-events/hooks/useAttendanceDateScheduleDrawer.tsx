@@ -3,6 +3,10 @@ import { CalendarIcon, TimerIcon } from '@/components/ui/Icons';
 import EmptyState from '@/components/ui/EmptyState';
 import { DrawerContainer } from '@/components/layout';
 import { masterCalendarStore, isEventImpactedForModule } from '@/utils/localStore';
+import {
+  pushCalendarEventToServer,
+  syncCalendarDeleteToServer,
+} from '@/utils/sync/calendarSync';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useToast } from '@/context/ToastContext';
 import { useCalendarTranslation } from '../locales';
@@ -276,6 +280,7 @@ export function useAttendanceDateScheduleDrawer({
                 showToast(t('deleteSuccess', 'Schedule removed successfully.'), 'info');
                 closeDrawer();
                 onCalendarUpdated?.();
+                void syncCalendarDeleteToServer(activeTenantId, id, opts);
               }}
               onClose={closeDrawer}
             />
@@ -309,11 +314,12 @@ export function useAttendanceDateScheduleDrawer({
             defaultCategory={targetCategory}
             defaultImpacts={defaultImpacts}
             onSave={(savedData: any) => {
+              let savedRecord: any = null;
               if (savedData?.id) {
-                masterCalendarStore.updateEvent(activeTenantId, savedData.id, savedData);
+                savedRecord = masterCalendarStore.updateEvent(activeTenantId, savedData.id, savedData);
                 showToast(t('saveSuccess', 'Schedule updated successfully!'), 'success');
               } else {
-                masterCalendarStore.addEvent(activeTenantId, savedData);
+                savedRecord = masterCalendarStore.addEvent(activeTenantId, savedData);
                 showToast(
                   t('createSuccess', 'New schedule / event created successfully!'),
                   'success'
@@ -321,6 +327,7 @@ export function useAttendanceDateScheduleDrawer({
               }
               closeDrawer();
               onCalendarUpdated?.();
+              void pushCalendarEventToServer(activeTenantId, savedRecord);
             }}
             onCancel={closeDrawer}
           />

@@ -38,10 +38,12 @@ const EXPECTED_IDS = [
   'peach',
   'cocoa',
   'sand',
+  'sunbeam',
+  'pebble',
 ];
 
-// 1. Verify curated expanded 26-color palette
-assert.equal(EVENT_COLORS.length, 26, 'EVENT_COLORS must contain all 26 curated colors');
+// 1. Verify curated expanded 28-color palette
+assert.equal(EVENT_COLORS.length, 28, 'EVENT_COLORS must contain all 28 curated colors');
 assert.deepEqual(
   EVENT_COLORS.map((c) => c.id),
   EXPECTED_IDS,

@@ -409,23 +409,42 @@ class AcademicCalendarEventSerializer(serializers.ModelSerializer):
     event_type_display = serializers.CharField(source='get_event_type_display', read_only=True)
     created_by_name = serializers.CharField(source='created_by.name', read_only=True, default='')
     duration_days = serializers.SerializerMethodField()
+    end_date = serializers.DateField(required=False)
 
     class Meta:
         model = AcademicCalendarEvent
         fields = [
             'id',
             'institution',
+            'client_uid',
             'title',
             'description',
+            'category',
             'event_type',
             'event_type_display',
+            'raw_type',
             'start_date',
             'end_date',
             'duration_days',
+            'start_time',
+            'end_time',
+            'is_full_day',
+            'repeats',
+            'frequency',
+            'repeat_days',
+            'until_mode',
+            'until_date',
+            'exceptions',
+            'priority_rank',
+            'audience',
+            'impacts',
+            'timezone_name',
+            'is_weekly_holiday_event',
             'affects_students',
             'affects_staff',
             'is_residential_active',
             'color_code',
+            'color_id',
             'created_by',
             'created_by_name',
             'is_deleted',
@@ -442,10 +461,19 @@ class AcademicCalendarEventSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         start_date = attrs.get('start_date') or (self.instance.start_date if self.instance else None)
-        end_date = attrs.get('end_date') or (self.instance.end_date if self.instance else None)
+        end_date = attrs.get('end_date')
+        if not end_date:
+            if self.instance and self.instance.end_date and (not start_date or self.instance.end_date >= start_date):
+                end_date = self.instance.end_date
+            elif start_date:
+                end_date = start_date
+                attrs['end_date'] = start_date
 
         if start_date and end_date and end_date < start_date:
-            raise serializers.ValidationError({"end_date": "End date cannot be earlier than start date."})
+            if attrs.get('until_mode') == 'ONGOING' or attrs.get('repeats'):
+                attrs['end_date'] = start_date
+            else:
+                raise serializers.ValidationError({"end_date": "End date cannot be earlier than start date."})
 
         return attrs
 

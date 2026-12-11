@@ -23,7 +23,13 @@ export interface EventColorStyle {
 export interface EventColorDefinition {
   id: string;
   label: string;
-  category: 'Emerald & Nature' | 'Ocean & Sky' | 'Purple & Royal' | 'Rose & Coral' | 'Amber & Earth';
+  category:
+    | 'Emerald & Nature'
+    | 'Ocean & Sky'
+    | 'Purple & Royal'
+    | 'Rose & Coral'
+    | 'Amber & Earth'
+    | 'Neutral & Stone';
   hex: string;
   rgb: string;
   style: EventColorStyle;
@@ -36,6 +42,7 @@ export const EVENT_COLOR_CATEGORIES = [
   'Purple & Royal',
   'Rose & Coral',
   'Amber & Earth',
+  'Neutral & Stone',
 ] as const;
 
 export const EVENT_COLORS: EventColorDefinition[] = [
@@ -516,6 +523,44 @@ export const EVENT_COLORS: EventColorDefinition[] = [
       hex: '#8F8474',
     },
   },
+  {
+    id: 'sunbeam',
+    label: 'Sunbeam Yellow',
+    category: 'Amber & Earth',
+    hex: '#E2B714',
+    rgb: 'RGB(226, 183, 20)',
+    style: {
+      bg: 'bg-[#FCF6D6] dark:bg-[#3F3512]',
+      solidBg: 'bg-[#E2B714]',
+      solidText: 'text-slate-950',
+      bannerBg: 'bg-[#FCF6D6] dark:bg-[#3F3512]',
+      bannerText: 'text-[#5C4905] dark:text-[#FCE788]',
+      border: 'border-0',
+      text: 'text-[#5C4905] dark:text-[#FCE788]',
+      dot: 'bg-[#E2B714]',
+      hex: '#E2B714',
+    },
+  },
+
+  // ─── 6. Neutral & Stone ───────────────────────────────────────────────────
+  {
+    id: 'pebble',
+    label: 'Pebble Grey',
+    category: 'Neutral & Stone',
+    hex: '#7C8594',
+    rgb: 'RGB(124, 133, 148)',
+    style: {
+      bg: 'bg-[#ECEEF2] dark:bg-[#272B33]',
+      solidBg: 'bg-[#7C8594]',
+      solidText: 'text-white',
+      bannerBg: 'bg-[#ECEEF2] dark:bg-[#272B33]',
+      bannerText: 'text-[#373E49] dark:text-[#CBD2DD]',
+      border: 'border-0',
+      text: 'text-[#373E49] dark:text-[#CBD2DD]',
+      dot: 'bg-[#7C8594]',
+      hex: '#7C8594',
+    },
+  },
 ];
 
 /** Maps historical color keys to canonical palette IDs */
@@ -541,7 +586,12 @@ export const LEGACY_COLOR_ALIAS_MAP: Record<string, string> = {
   amber: 'marigold',
   orange: 'terracotta',
   cream: 'marigold',
-  slate: 'cocoa',
+  yellow: 'sunbeam',
+  gold: 'marigold',
+  slate: 'pebble',
+  grey: 'pebble',
+  gray: 'pebble',
+  neutral: 'pebble',
   sand: 'sand',
 };
 
@@ -553,8 +603,16 @@ const CANONICAL_STYLE_BY_ID: Record<string, EventColorStyle> = EVENT_COLORS.redu
   {} as Record<string, EventColorStyle>
 );
 
+const CANONICAL_ID_BY_HEX: Record<string, string> = EVENT_COLORS.reduce(
+  (acc, item) => {
+    acc[item.hex.toLowerCase()] = item.id;
+    return acc;
+  },
+  {} as Record<string, string>
+);
+
 /**
- * Normalizes any color identifier (canonical or legacy) to one of the canonical palette IDs.
+ * Normalizes any color identifier (canonical, legacy alias, or hex code) to a canonical palette ID.
  */
 export function resolveCanonicalEventColor(
   colorId?: string | null,
@@ -564,6 +622,9 @@ export function resolveCanonicalEventColor(
     const normalized = String(colorId).trim().toLowerCase();
     if (CANONICAL_STYLE_BY_ID[normalized]) {
       return normalized;
+    }
+    if (CANONICAL_ID_BY_HEX[normalized]) {
+      return CANONICAL_ID_BY_HEX[normalized];
     }
     const aliased = LEGACY_COLOR_ALIAS_MAP[normalized];
     if (aliased && CANONICAL_STYLE_BY_ID[aliased]) {

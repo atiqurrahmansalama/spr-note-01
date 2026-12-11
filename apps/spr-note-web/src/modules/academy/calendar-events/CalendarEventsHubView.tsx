@@ -14,6 +14,11 @@ import {
   MyTasksHubView,
 } from './components';
 import { masterCalendarStore, calendarSettings } from '../../../utils/localStore';
+import {
+  syncCalendarEventsFromServer,
+  pushCalendarEventToServer,
+  syncCalendarDeleteToServer,
+} from '../../../utils/sync/calendarSync';
 import { fetchWithAuth } from '../../../utils/authService';
 import { userTaskStore } from './tasks/userTaskStore';
 import { useTenant } from '../../../context/TenantContext';
@@ -147,6 +152,7 @@ export default function CalendarEventsHubView() {
 
   useEffect(() => {
     loadEvents();
+    void syncCalendarEventsFromServer(activeTenantId);
 
     const handleUpdate = () => loadEvents();
     window.addEventListener('spr_tenant_changed', handleUpdate);
@@ -155,19 +161,21 @@ export default function CalendarEventsHubView() {
       window.removeEventListener('spr_tenant_changed', handleUpdate);
       window.removeEventListener('spr_calendar_events_updated', handleUpdate);
     };
-  }, [loadEvents]);
+  }, [loadEvents, activeTenantId]);
 
   // Handle Save Event
   const handleSaveEvent = useCallback((eventData: any) => {
     try {
+      let savedRecord: any = null;
       if (eventData.id) {
-        masterCalendarStore.updateEvent(activeTenantId, eventData.id, eventData);
+        savedRecord = masterCalendarStore.updateEvent(activeTenantId, eventData.id, eventData);
         showToast(t('saveSuccess', 'Schedule updated successfully!'), 'success');
       } else {
-        masterCalendarStore.addEvent(activeTenantId, eventData);
+        savedRecord = masterCalendarStore.addEvent(activeTenantId, eventData);
         showToast(t('createSuccess', 'New schedule / event created successfully!'), 'success');
       }
       loadEvents();
+      void pushCalendarEventToServer(activeTenantId, savedRecord);
     } catch (err) {
       showToast(t('saveError', 'Failed to save event'), 'error');
     }
@@ -181,6 +189,7 @@ export default function CalendarEventsHubView() {
       masterCalendarStore.deleteEvent(activeTenantId, id, opts);
       showToast(t('deleteSuccess', 'Schedule removed successfully.'), 'info');
       loadEvents();
+      void syncCalendarDeleteToServer(activeTenantId, id, opts);
     } catch (err) {
       showToast(t('deleteError', 'Failed to delete event'), 'error');
     }

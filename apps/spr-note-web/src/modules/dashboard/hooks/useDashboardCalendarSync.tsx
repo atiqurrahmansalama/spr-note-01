@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { masterCalendarStore } from '../../../utils/localStore';
+import {
+  syncCalendarEventsFromServer,
+  pushCalendarEventToServer,
+  syncCalendarDeleteToServer,
+} from '../../../utils/sync/calendarSync';
 import { useTenant } from '../../../context/TenantContext';
 import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSidebarContext';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
@@ -31,26 +36,34 @@ export function useDashboardCalendarSync(defaultCategory: 'WORKING_HOURS' | 'ACA
 
   useEffect(() => {
     loadEvents();
+    void syncCalendarEventsFromServer(activeTenantId);
     window.addEventListener('spr_calendar_events_updated', loadEvents);
     window.addEventListener('spr_tenant_changed', loadEvents);
     return () => {
       window.removeEventListener('spr_calendar_events_updated', loadEvents);
       window.removeEventListener('spr_tenant_changed', loadEvents);
     };
-  }, [loadEvents]);
+  }, [loadEvents, activeTenantId]);
 
   const handleSaveEvent = useCallback((savedEvent: CalendarEvent) => {
+    let savedRecord: any = null;
     if ((savedEvent as any)?.id) {
-      masterCalendarStore.updateEvent(activeTenantId, (savedEvent as any).id, savedEvent);
+      savedRecord = masterCalendarStore.updateEvent(activeTenantId, (savedEvent as any).id, savedEvent);
     } else {
-      masterCalendarStore.addEvent(activeTenantId, savedEvent);
+      savedRecord = masterCalendarStore.addEvent(activeTenantId, savedEvent);
     }
     loadEvents();
+    void pushCalendarEventToServer(activeTenantId, savedRecord);
   }, [activeTenantId, loadEvents]);
 
   const handleDeleteEvent = useCallback((eventIdOrDeleteInfo: any) => {
-    masterCalendarStore.deleteEvent(activeTenantId, eventIdOrDeleteInfo);
+    const id = typeof eventIdOrDeleteInfo === 'object' ? eventIdOrDeleteInfo?.id : eventIdOrDeleteInfo;
+    const opts = typeof eventIdOrDeleteInfo === 'object' ? eventIdOrDeleteInfo : {};
+    masterCalendarStore.deleteEvent(activeTenantId, id, opts);
     loadEvents();
+    if (id) {
+      void syncCalendarDeleteToServer(activeTenantId, id, opts);
+    }
   }, [activeTenantId, loadEvents]);
 
   // Universal Drawer Registration for Calendar/Schedule details and editing
