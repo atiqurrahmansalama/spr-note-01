@@ -134,6 +134,7 @@ def sync_feature_registry_to_db():
         "ACADEMIC": "Academic & Classroom",
         "EXAMINATIONS": "Examination & Results",
         "STUDENTS": "Student",
+        "GUARDIAN": "Guardian Management",
         "RESIDENTIAL": "Hostel & Residential",
         "STAFF": "Staff Management",
         "FINANCE": "Finance & Accounts",

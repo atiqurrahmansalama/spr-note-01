@@ -203,7 +203,8 @@ export function getStickyCellClass(
   col?: Column<any>,
   itemSelected: boolean = false,
   isTransparentBg: boolean = false,
-  isRowHighlight: boolean = false
+  isRowHighlight: boolean = false,
+  isExpanded: boolean = false
 ): string {
   const isRight = isStickyCol(col, 'right');
   const isLeft = isStickyCol(col, 'left');
@@ -211,9 +212,15 @@ export function getStickyCellClass(
 
   const posClass = isRight ? 'sticky right-0 z-10' : 'sticky left-0 z-10';
   const bgClass = isTransparentBg ? 'theme-sticky-cell-app' : 'theme-sticky-cell-surface';
-  const selectedClass = isRowHighlight ? 'is-highlighted' : itemSelected ? 'is-selected' : '';
+  const stateClass = isRowHighlight
+    ? 'is-highlighted'
+    : itemSelected
+    ? 'is-selected'
+    : isExpanded
+    ? 'is-expanded'
+    : '';
 
-  return `${posClass} ${bgClass} ${selectedClass} transition-colors`;
+  return `${posClass} ${bgClass} ${stateClass} transition-colors`;
 }
 
 /**

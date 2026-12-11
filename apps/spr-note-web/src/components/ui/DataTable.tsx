@@ -274,7 +274,7 @@ function DataTable<T = any>({
   onRowClick = null,
   hideHeader = false,
   compact = false,
-  transparent = true,
+  transparent = false,
   isTransparent = undefined,
   cellPaddingClass = '',
   headerPaddingClass = '',
@@ -587,7 +587,7 @@ function DataTable<T = any>({
   }, [footerRow, footerRows, columns, processedData, data]);
 
   // Selection memo & helpers
-  const defaultHeaderPad = headerPaddingClass || (compact ? 'py-1.5 px-2.5' : 'py-2 px-3 sm:px-4');
+  const defaultHeaderPad = headerPaddingClass || (compact ? 'py-1.5 px-2.5' : 'py-2.5 px-3 sm:px-4');
   const defaultCellPad = cellPaddingClass || (compact ? 'py-1.5 px-3' : 'py-3.5 px-4 sm:px-6');
 
   const getItemId = useCallback(
@@ -847,7 +847,8 @@ function DataTable<T = any>({
               col,
               itemSelected,
               isTransparentBg,
-              isRowHighlight
+              isRowHighlight,
+              isExpanded
             );
             const customCellClass =
               typeof col.cellClassName === 'function'
@@ -1384,11 +1385,7 @@ function DataTable<T = any>({
                         }
                         className={`relative ${thPadding} ${alignClass} ${stickyHeaderClass} ${verticalThClass} ${
                           isColSortable
-                            ? `cursor-pointer select-none group/col-header ${
-                                !isStickyCol(col, 'right') && !isStickyCol(col, 'left')
-                                  ? 'hover:theme-bg-elevated/70'
-                                  : ''
-                              } transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-main)]/40`
+                            ? 'cursor-pointer select-none group/col-header hover:theme-bg-elevated/70 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-main)]/40'
                             : ''
                         } ${col.headerClassName || ''}`}
                       >

@@ -121,7 +121,12 @@ export function DetailSection({
     );
 
   return (
-    <div className="@container relative" data-section={listType} id={`section-${listType}`}>
+    <div
+      className="@container relative"
+      data-section={listType}
+      data-sortable-section={showJuz ? listType : `book-${listType}`}
+      id={`section-${listType}`}
+    >
       <SectionHeaderBar
         title={title}
         count={totalCount}

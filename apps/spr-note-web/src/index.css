@@ -378,12 +378,12 @@ body {
 @utility theme-border-neutral { border-color: var(--color-neutral-border); }
 .theme-neutral-badge { background-color: var(--color-neutral-soft); color: var(--color-neutral-text); border: 1px solid var(--color-neutral-border); }
 
-/* Solid Opaque Sticky Cell Background Handlers (100% opaque to prevent background bleed-through during horizontal scroll) */
+/* Solid Opaque Sticky Cell Background Handlers (100% matched to normal table header/row/hover/selected colors) */
 .theme-sticky-header {
   background-color: var(--bg-surface-sub);
 }
 .theme-sticky-header:hover {
-  background-color: color-mix(in srgb, var(--text-primary) 4%, var(--bg-surface-sub));
+  background-color: color-mix(in srgb, var(--bg-elevated) 70%, var(--bg-surface-sub));
 }
 
 .theme-sticky-cell-app {
@@ -391,14 +391,21 @@ body {
 }
 .group\/row:hover .theme-sticky-cell-app,
 tr:hover > .theme-sticky-cell-app {
-  background-color: color-mix(in srgb, var(--text-primary) 3%, var(--bg-app));
+  background-color: color-mix(in srgb, var(--bg-elevated) 40%, var(--bg-app));
+}
+.theme-sticky-cell-app.is-expanded {
+  background-color: color-mix(in srgb, var(--bg-surface-sub) 30%, var(--bg-app));
+}
+.group\/row:hover .theme-sticky-cell-app.is-expanded,
+tr:hover > .theme-sticky-cell-app.is-expanded {
+  background-color: color-mix(in srgb, var(--bg-elevated) 40%, var(--bg-app));
 }
 .theme-sticky-cell-app.is-selected {
-  background-color: color-mix(in srgb, var(--accent-main) 12%, var(--bg-app));
+  background-color: color-mix(in srgb, var(--accent-soft) 10%, var(--bg-app));
 }
 .group\/row:hover .theme-sticky-cell-app.is-selected,
 tr:hover > .theme-sticky-cell-app.is-selected {
-  background-color: color-mix(in srgb, var(--accent-main) 16%, var(--bg-app));
+  background-color: color-mix(in srgb, var(--bg-elevated) 40%, color-mix(in srgb, var(--accent-soft) 10%, var(--bg-app)));
 }
 
 .theme-sticky-cell-surface {
@@ -406,14 +413,21 @@ tr:hover > .theme-sticky-cell-app.is-selected {
 }
 .group\/row:hover .theme-sticky-cell-surface,
 tr:hover > .theme-sticky-cell-surface {
-  background-color: color-mix(in srgb, var(--text-primary) 3%, var(--bg-surface));
+  background-color: color-mix(in srgb, var(--bg-elevated) 40%, var(--bg-surface));
+}
+.theme-sticky-cell-surface.is-expanded {
+  background-color: color-mix(in srgb, var(--bg-surface-sub) 30%, var(--bg-surface));
+}
+.group\/row:hover .theme-sticky-cell-surface.is-expanded,
+tr:hover > .theme-sticky-cell-surface.is-expanded {
+  background-color: color-mix(in srgb, var(--bg-elevated) 40%, var(--bg-surface));
 }
 .theme-sticky-cell-surface.is-selected {
-  background-color: color-mix(in srgb, var(--accent-main) 12%, var(--bg-surface));
+  background-color: color-mix(in srgb, var(--accent-soft) 10%, var(--bg-surface));
 }
 .group\/row:hover .theme-sticky-cell-surface.is-selected,
 tr:hover > .theme-sticky-cell-surface.is-selected {
-  background-color: color-mix(in srgb, var(--accent-main) 16%, var(--bg-surface));
+  background-color: color-mix(in srgb, var(--bg-elevated) 40%, color-mix(in srgb, var(--accent-soft) 10%, var(--bg-surface)));
 }
 
 /* Universal Row & Card Highlight Pulse Animation */

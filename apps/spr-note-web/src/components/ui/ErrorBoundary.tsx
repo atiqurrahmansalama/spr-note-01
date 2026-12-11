@@ -5,23 +5,46 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
-  RefreshIcon,
 } from './Icons';
 import CustomButton from './CustomButton';
+import ErrorBoundaryFallbackView from './error-boundary/ErrorBoundaryFallbackView';
+import ErrorBoundaryFooterActions from './error-boundary/ErrorBoundaryFooterActions';
 import ErrorBoundaryMultiView from './error-boundary/ErrorBoundaryMultiView';
 import ErrorBoundarySingleView from './error-boundary/ErrorBoundarySingleView';
+import { resolveErrorBoundaryLabels } from './error-boundary/errorBoundaryLabels';
 import {
   buildMultiMarkdownReport,
   buildShortErrorSummary,
   parseErrorDetails,
 } from './error-boundary/errorParser';
 import type { CopyStatus, ErrorBoundaryProps, ErrorBoundaryState } from './error-boundary/types';
+import { auth as authStore } from '@/stores/coreStore';
+import { isUserSuperAdmin } from '@/utils/roleUtils';
 
 export type { ErrorBoundaryProps, ErrorDiagnostic } from './error-boundary/types';
 
+const MAX_CAPTURED_ERRORS = 25;
+
 /**
- * Application-wide and widget-scoped ErrorBoundary with structured call-stack parsing,
- * multi-exception aggregation, borderless soft-surface diagnostics, and container queries.
+ * Resolves whether the current authenticated browser session holds Super Admin privileges
+ * without relying on React Context (making ErrorBoundary safe above AuthProvider).
+ */
+function hasActiveSuperAdminSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const token = authStore.getAccessToken();
+    if (!token) return false;
+    const currentUser = authStore.getUserProfile() || authStore.getUser();
+    return Boolean(isUserSuperAdmin(currentUser));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Application-wide and widget-scoped ErrorBoundary.
+ * - Super Admin: renders full interactive diagnostics (stack parser, component tree, environment, markdown export).
+ * - Other roles & public sessions: displays a calm generic recovery screen with 3 safe navigation actions.
  */
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
@@ -60,10 +83,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   addErrorToState = (error: any, errorInfo: React.ErrorInfo | null, errorType: string) => {
     const parsed = parseErrorDetails(error, errorInfo, errorType);
     this.setState((prev) => {
-      const exists = prev.errors.some((e) => e.signature === parsed.signature);
-      if (exists) return null;
-
-      const nextErrors = [...prev.errors, parsed];
+      if (prev.errors.some((e) => e.signature === parsed.signature)) return null;
+      const nextErrors = [...prev.errors, parsed].slice(-MAX_CAPTURED_ERRORS);
       return {
         ...prev,
         hasError: true,
@@ -86,9 +107,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   };
 
   handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-    const reason = event?.reason;
     this.addErrorToState(
-      reason || new Error('Unhandled Promise Rejection'),
+      event?.reason || new Error('Unhandled Promise Rejection'),
       null,
       'Unhandled Promise Rejection'
     );
@@ -157,6 +177,19 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       return this.props.children;
     }
 
+    const labels = resolveErrorBoundaryLabels();
+
+    if (!hasActiveSuperAdminSession()) {
+      return (
+        <ErrorBoundaryFallbackView
+          labels={labels}
+          onNavigateHome={this.handleNavigateHome}
+          onTryAgain={this.handleReset}
+          onReload={this.handleReload}
+        />
+      );
+    }
+
     const errors =
       this.state.errors.length > 0
         ? this.state.errors
@@ -169,9 +202,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     const { componentName } = this.props;
 
     return (
-      <div className="min-h-screen theme-bg-main flex items-center justify-center p-3 sm:p-6 theme-text-primary select-none overflow-y-auto">
+      <div
+        dir={labels.dir}
+        className="min-h-screen theme-bg-main flex items-center justify-center p-3 sm:p-6 theme-text-primary select-none overflow-y-auto"
+      >
         <div className="@container w-full max-w-3xl theme-bg-surface border-0 rounded-3xl p-5 @[540px]:p-8 shadow-2xl space-y-6 animate-fade-in my-auto">
-          {/* Top Header */}
+          {/* Top Diagnostic Header (Super Admin Only) */}
           <div className="flex flex-col @[560px]:flex-row items-start @[560px]:items-center justify-between gap-4 pb-2">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl theme-bg-danger-soft theme-danger border-0 flex items-center justify-center shrink-0">
@@ -180,10 +216,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg @[540px]:text-xl font-black theme-text-primary tracking-tight">
-                    {isMultiError ? 'Application Exceptions Caught' : 'Application Exception Caught'}
+                    {isMultiError ? labels.adminMultiTitle : labels.adminSingleTitle}
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase theme-bg-danger-soft theme-danger border-0">
-                    {isMultiError ? `${errors.length} Errors Caught` : activeError.name}
+                    {isMultiError ? labels.errorsCaughtBadge(errors.length) : activeError.name}
                   </span>
                   {componentName && (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold theme-bg-app theme-text-secondary border-0">
@@ -192,9 +228,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   )}
                 </div>
                 <p className="text-xs theme-text-secondary mt-0.5">
-                  {isMultiError
-                    ? `${errors.length} runtime exceptions occurred during execution. All diagnostic insights are listed below.`
-                    : 'A runtime error interrupted view rendering. File location and diagnostic insights are detailed below.'}
+                  {isMultiError ? labels.adminMultiSubtitle(errors.length) : labels.adminSingleSubtitle}
                 </p>
               </div>
             </div>
@@ -206,9 +240,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 size="xs"
                 icon={this.state.copyStatus === 'summary' ? CheckIcon : undefined}
                 onClick={() => this.handleCopy('summary', shortSummary)}
-                title="Copy short summary of all errors for quick sharing"
+                title={labels.copySummary}
               >
-                {this.state.copyStatus === 'summary' ? 'Summary Copied!' : 'Copy Summary'}
+                {this.state.copyStatus === 'summary' ? labels.summaryCopied : labels.copySummary}
               </CustomButton>
 
               <CustomButton
@@ -217,15 +251,15 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 size="xs"
                 icon={this.state.copyStatus === 'full' ? CheckIcon : CopyIcon}
                 onClick={() => this.handleCopy('full', combinedMarkdown)}
-                title="Copy clean structured markdown report containing all caught exceptions"
+                title={labels.copyReport}
               >
                 {this.state.copyStatus === 'full'
                   ? isMultiError
-                    ? 'All Errors Copied!'
-                    : 'Report Copied!'
+                    ? labels.allErrorsCopied
+                    : labels.reportCopied
                   : isMultiError
-                  ? `Copy All (${errors.length}) Errors`
-                  : 'Copy Clean Report'}
+                  ? labels.copyAllErrors(errors.length)
+                  : labels.copyReport}
               </CustomButton>
             </div>
           </div>
@@ -237,7 +271,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full theme-bg-danger animate-pulse" />
                   <span className="text-[11px] font-extrabold uppercase tracking-wider theme-text-secondary">
-                    Caught Errors ({errors.length})
+                    {labels.caughtErrorsHeader(errors.length)}
                   </span>
                 </div>
 
@@ -257,7 +291,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                     <ChevronLeftIcon className="w-3.5 h-3.5" />
                   </button>
                   <span className="text-[11px] font-mono font-bold px-2 theme-text-secondary">
-                    {selectedIndex + 1} of {errors.length}
+                    {selectedIndex + 1} / {errors.length}
                   </span>
                   <button
                     type="button"
@@ -286,7 +320,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                       : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
                   }`}
                 >
-                  <span>All Errors (Unified View)</span>
+                  <span>{labels.allErrorsUnified}</span>
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black theme-bg-accent-soft theme-accent">
                     {errors.length}
                   </span>
@@ -348,27 +382,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             />
           )}
 
-          {/* Bottom Actions */}
-          <div className="flex flex-col @[500px]:flex-row items-center justify-between gap-3 pt-2">
-            <CustomButton type="button" variant="secondary" size="sm" onClick={this.handleNavigateHome}>
-              Go to Dashboard
-            </CustomButton>
-
-            <div className="flex items-center gap-3 w-full @[500px]:w-auto justify-end">
-              <CustomButton type="button" variant="ghost" size="sm" onClick={this.handleReset}>
-                Try Again
-              </CustomButton>
-              <CustomButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={RefreshIcon}
-                onClick={this.handleReload}
-              >
-                Reload Application
-              </CustomButton>
-            </div>
-          </div>
+          <ErrorBoundaryFooterActions
+            labels={labels}
+            onNavigateHome={this.handleNavigateHome}
+            onTryAgain={this.handleReset}
+            onReload={this.handleReload}
+          />
         </div>
       </div>
     );

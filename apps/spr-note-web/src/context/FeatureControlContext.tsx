@@ -155,6 +155,14 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   calendar_view_official_duties: true,
   calendar_manage_official_duties: true,
 
+  // Guardian Management
+  nav_guardian_management: true,
+  guardian_management: true,
+  guardian_roster: true,
+  guardian_roster_view_profile: true,
+  guardian_credentials: true,
+  guardian_communications: true,
+
   // 8. Finance & Accounts
   nav_finance: true,
   finance_dashboard: true,

@@ -321,10 +321,35 @@ def provision_admission_user_accounts(
             guardian_created = True
 
         # Sync GuardianProfile & StudentGuardian links
+        gp_defaults = {
+            'name_en': clean_grd_name,
+            'institution': inst,
+            'name_i18n': getattr(guardian_detail, 'primary_guardian_name_i18n', None) or {'en': clean_grd_name},
+            'occupation': getattr(guardian_detail, 'father_occupation', None) or '',
+            'nid_no': getattr(guardian_detail, 'guardian_nid', None) or '',
+            'relation_default': getattr(guardian_detail, 'guardian_relation', None) or 'Father',
+            'emergency_contact_phone': getattr(guardian_detail, 'emergency_contact_phone', None) or clean_grd_phone,
+        }
         gp, _ = GuardianProfile.objects.get_or_create(
             user=guardian_user,
-            defaults={'name_en': clean_grd_name},
+            defaults=gp_defaults,
         )
+        gp_fields = []
+        if inst and not gp.institution_id:
+            gp.institution = inst
+            gp_fields.append('institution')
+        if clean_grd_name and not (gp.name_en or '').strip():
+            gp.name_en = clean_grd_name
+            gp_fields.append('name_en')
+        if guardian_detail:
+            if getattr(guardian_detail, 'guardian_nid', None) and not (gp.nid_no or '').strip():
+                gp.nid_no = guardian_detail.guardian_nid
+                gp_fields.append('nid_no')
+            if getattr(guardian_detail, 'emergency_contact_phone', None) and not (gp.emergency_contact_phone or '').strip():
+                gp.emergency_contact_phone = guardian_detail.emergency_contact_phone
+                gp_fields.append('emergency_contact_phone')
+        if gp_fields:
+            gp.save()
         gp.students.add(student)
 
         if guardian_detail:
@@ -465,3 +490,114 @@ def provision_admission_user_accounts(
             else None
         ),
     }
+
+
+def resolve_student_requires_guardian_account(student: Student) -> bool:
+    """
+    Determines whether an existing Student belongs to the Full Institutional admission flow
+    (explicit `admission_mode == 'FULL'` or legacy full-admission record with guardian & documents)
+    vs Quick Admission (student account only).
+    """
+    if str(getattr(student, 'admission_mode', '') or '').upper() == 'FULL':
+        return True
+    gd = getattr(student, 'guardian_detail', None)
+    if gd is not None and student.documents.exists():
+        has_named_guardian = any(
+            str(val or '').strip()
+            for val in (gd.primary_guardian_name, gd.father_name, gd.mother_name)
+        )
+        has_guardian_contact = any(
+            str(val or '').strip()
+            for val in (gd.primary_guardian_phone, gd.father_phone, gd.mother_phone, gd.primary_guardian_email)
+        )
+        if has_named_guardian and has_guardian_contact:
+            return True
+    return False
+
+
+def backfill_all_admission_accounts(
+    institution_id: Optional[Any] = None,
+    dry_run: bool = False,
+    performed_by=None,
+) -> Dict[str, Any]:
+    """
+    Retroactively provisions Student (for ALL prior admissions) and Guardian (ONLY for Full Admissions)
+    user accounts + GuardianProfile linkages across existing records cleanly and idempotently.
+    """
+    qs = (
+        Student.objects
+        .select_related('user', 'institution', 'guardian_detail', 'guardian_detail__user')
+        .prefetch_related('documents')
+        .order_by('id')
+    )
+    if institution_id:
+        qs = qs.filter(institution_id=institution_id)
+
+    summary: Dict[str, Any] = {
+        'total_scanned': 0,
+        'full_admission_count': 0,
+        'quick_admission_count': 0,
+        'student_accounts_created': 0,
+        'student_accounts_existing': 0,
+        'guardian_accounts_created': 0,
+        'guardian_accounts_existing': 0,
+        'upgraded_legacy_full_modes': 0,
+        'credentials': [],
+    }
+
+    for student in qs:
+        summary['total_scanned'] += 1
+        is_full = resolve_student_requires_guardian_account(student)
+        if is_full:
+            summary['full_admission_count'] += 1
+            if str(student.admission_mode or '').upper() != 'FULL':
+                summary['upgraded_legacy_full_modes'] += 1
+                if not dry_run:
+                    student.admission_mode = 'FULL'
+                    student.save(update_fields=['admission_mode'])
+        else:
+            summary['quick_admission_count'] += 1
+
+        if dry_run:
+            if student.user_id:
+                summary['student_accounts_existing'] += 1
+            else:
+                summary['student_accounts_created'] += 1
+            if is_full:
+                gd = getattr(student, 'guardian_detail', None)
+                if gd and gd.user_id:
+                    summary['guardian_accounts_existing'] += 1
+                else:
+                    summary['guardian_accounts_created'] += 1
+            continue
+
+        result = provision_admission_user_accounts(
+            student=student,
+            institution=student.institution,
+            performed_by=performed_by,
+            include_guardian_account=is_full,
+        )
+        stu_acc = result.get('student_account') or {}
+        grd_acc = result.get('guardian_account')
+        if stu_acc.get('created'):
+            summary['student_accounts_created'] += 1
+        else:
+            summary['student_accounts_existing'] += 1
+        if is_full and grd_acc:
+            if grd_acc.get('created'):
+                summary['guardian_accounts_created'] += 1
+            else:
+                summary['guardian_accounts_existing'] += 1
+
+        if stu_acc.get('created') or (grd_acc and grd_acc.get('created')):
+            summary['credentials'].append({
+                'student_id': student.uniq_id or str(student.id),
+                'student_name': student.name_en or student.name or '',
+                'admission_mode': 'FULL' if is_full else 'QUICK',
+                'student_login': stu_acc.get('login_id'),
+                'student_initial_password': stu_acc.get('initial_password'),
+                'guardian_login': grd_acc.get('login_id') if grd_acc else None,
+                'guardian_initial_password': grd_acc.get('initial_password') if grd_acc else None,
+            })
+
+    return summary

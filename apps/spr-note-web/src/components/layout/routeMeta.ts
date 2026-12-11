@@ -136,6 +136,10 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/students": { title: "Student Directory", category: "Student" },
   "/groups-students": { title: "Student Directory", category: "Student" },
   "/student-roster": { title: "Student Directory", category: "Student" },
+  "/guardians": { title: "Guardian Directory", category: "Guardian Management" },
+  "/guardians/roster": { title: "Guardian Directory", category: "Guardian Management" },
+  "/guardians/credentials": { title: "Portal Credentials", category: "Guardian Management" },
+  "/guardians/communications": { title: "PTM & Communications", category: "Guardian Management" },
   "/staff/roster": { title: "Staff Directory", category: "Staff Management" },
   "/staff/teacher-attendance": { title: "Teacher Class Attendance", category: "Staff Management" },
   "/staff/attendance": { title: "Staff Daily Attendance", category: "Staff Management" },
@@ -491,6 +495,8 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
   } else if (!meta) {
     if (/^\/students\/[^/]+/.test(currentPath)) {
       meta = { title: "Student Profile", subCategory: "Student Directory", category: "Student" };
+    } else if (/^\/guardians\/[^/]+/.test(currentPath)) {
+      meta = { title: "Guardian Profile", subCategory: "Guardian Directory", category: "Guardian Management" };
     } else if (/^\/staff\/[^/]+/.test(currentPath)) {
       meta = { title: "Staff Profile", subCategory: "Staff Directory", category: "Staff Management" };
     } else {

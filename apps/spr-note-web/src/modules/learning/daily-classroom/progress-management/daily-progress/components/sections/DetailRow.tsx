@@ -212,7 +212,8 @@ export function DetailRow({
       allowedPages,
       minPage,
       maxPageVal,
-      lastPage
+      lastPage,
+      true
     );
     onChange((prev) => ({ ...prev, page: nextVal }));
     quranTrackingSession.setLastPage(nextVal);
@@ -247,6 +248,37 @@ export function DetailRow({
     });
     if (val !== "" && val !== undefined && val !== null) {
       quranTrackingSession.setLastAyah(val);
+    }
+  };
+
+  const stepAyah = useCallback((ayahIndex: number, direction: number) => {
+    const maxLimit = showJuz ? QURAN_RULES.MAX_AYAH : 9999;
+    const currentAyah = rowData.ayahs?.[ayahIndex]?.value;
+    const nextAyah = stepValueCircular(
+      currentAyah,
+      direction,
+      null,
+      QURAN_RULES.MIN_AYAH,
+      maxLimit,
+      lastAyah,
+      true
+    );
+    handleAyahChange(ayahIndex, nextAyah);
+  }, [rowData.ayahs, showJuz, lastAyah]);
+
+  const handleAyahWheel = (ayahIndex: number, e: React.WheelEvent | WheelEvent) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    stepAyah(ayahIndex, e.deltaY < 0 ? 1 : -1);
+  };
+
+  const handleAyahKeyDown = (ayahIndex: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      stepAyah(ayahIndex, 1);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      stepAyah(ayahIndex, -1);
     }
   };
 
@@ -368,6 +400,8 @@ export function DetailRow({
                 value={ayah.value}
                 onChange={(val) => handleAyahChange(aIdx, val)}
                 onBlur={() => handleAyahBlur(aIdx)}
+                onWheel={(e) => handleAyahWheel(aIdx, e)}
+                onKeyDown={(e) => handleAyahKeyDown(aIdx, e)}
                 onEnter={(e: any) => handleAyahEnter(aIdx, e, isLastAyah)}
                 onShiftEnter={onNextSection}
                 onAdd={addAyah}
@@ -378,6 +412,7 @@ export function DetailRow({
                     removeAyah(aIdx);
                   }
                 }}
+                max={showJuz ? QURAN_RULES.MAX_AYAH : 9999}
                 initialScrollValue={lastAyah !== null ? lastAyah : 1}
               />
               {!isLastAyah && <ItemCommaSeparator />}

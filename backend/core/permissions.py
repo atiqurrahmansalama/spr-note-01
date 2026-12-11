@@ -51,6 +51,14 @@ class HasSectionAccess(BasePermission):
             'staff_leaves',
             *_ACADEMIC_LOOKUP_CONSUMERS,
         ),
+        'guardian_management': (
+            'guardian_management',
+            'guardian_roster',
+            'guardian_credentials',
+            'guardian_communications',
+            'nav_guardian_management',
+            'student_roster',
+        ),
     }
 
     def has_permission(self, request, view):
@@ -114,6 +122,9 @@ class HasSectionAccess(BasePermission):
 
         if section_key in ('staff_management', 'staff_leaves'):
             return flags.get('staff_roster', flags.get('nav_staff_management', False))
+
+        if section_key in ('guardian_management', 'guardian_roster', 'guardian_credentials', 'guardian_communications'):
+            return flags.get('guardian_roster', flags.get('nav_guardian_management', flags.get('student_roster', False)))
 
         if section_key in ('app_role_invites', 'app_role_management'):
             return flags.get('app_role_management', flags.get('app_user_management', False))

@@ -47,6 +47,8 @@ import {
   MessageSquareIcon,
   AdjustmentsHorizontalIcon,
   ShieldCheckIcon,
+  UsersIcon,
+  KeyIcon,
 } from "../ui/Icons";
 
 export interface SidebarContainerProps {
@@ -299,6 +301,19 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       subItems: [
         { id: "Student Directory", name: "Student Directory", i18nKey: "studentDirectory", path: "/students", matchPaths: ["/students", "/student-roster", "/groups-students"], Icon: StudentIcon, key: "student_roster" },
         { id: "Admission", name: "Admission", i18nKey: "admission", path: "/admission", matchPaths: ["/admission", "/short-admission", "/admission/short"], Icon: AdmissionIcon, key: "student_admission" },
+      ]
+    },
+    {
+      id: "Guardian Management",
+      name: "Guardian Management",
+      i18nKey: "guardianManagement",
+      Icon: UsersIcon,
+      hasSub: true,
+      key: "nav_guardian_management",
+      subItems: [
+        { id: "Guardian Directory", name: "Guardian Directory", i18nKey: "guardianDirectory", path: "/guardians/roster", exactMatchPaths: ["/guardians"], matchPaths: ["/guardians/roster"], Icon: UsersIcon, key: "guardian_roster" },
+        { id: "Portal Credentials", name: "Portal Credentials", i18nKey: "guardianCredentials", path: "/guardians/credentials", matchPaths: ["/guardians/credentials"], Icon: KeyIcon, key: "guardian_credentials" },
+        { id: "PTM & Communications", name: "PTM & Communications", i18nKey: "guardianCommunications", path: "/guardians/communications", matchPaths: ["/guardians/communications"], Icon: MessageSquareIcon, key: "guardian_communications" },
       ]
     },
     {

@@ -305,6 +305,7 @@ urlpatterns = [
     path('api/v1/iam/', include('modules.iam.urls')),
     path('api/v1/academic/', include('modules.academic_structure.urls')),
     path('api/v1/students/', include('modules.student_management.urls')),
+    path('api/v1/guardians/', include('modules.guardian_management.urls')),
     path('api/v1/staff/', include('modules.staff_management.urls')),
     path('api/v1/classroom/', include('modules.daily_classroom.urls')),
     path('api/v1/finance/', include('modules.finance.urls')),

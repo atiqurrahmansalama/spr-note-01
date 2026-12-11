@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import type { DraggedItemState } from "./useProgressDragReorder";
 
 export interface UseRowDragDropProps {
   listType: string;
   index: number;
-  draggedItem?: { listType: string; index: number } | null;
+  draggedItem?: DraggedItemState | null;
   onDragStart?: (e: React.DragEvent | React.PointerEvent, listType: string, index: number) => void;
   onDragEnd?: () => void;
   onDragOver?: (e: React.DragEvent) => void;
@@ -71,6 +72,19 @@ export function useRowDragDrop({
     }
   };
 
+  const handlePointerDownInternal = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof window !== "undefined") {
+      try {
+        window.getSelection()?.removeAllRanges();
+      } catch {
+        // Ignore selection clear failures
+      }
+    }
+    if (onDragStart) onDragStart(e, listType, index);
+  };
+
   const handleDragStartInternal = (e: React.DragEvent) => {
     if (onDragStart) onDragStart(e, listType, index);
   };
@@ -80,18 +94,66 @@ export function useRowDragDrop({
     if (onDragEnd) onDragEnd();
   };
 
+  // Compute live GPU transform & transition for smooth animated row shifting while sorting
+  const rowStyle = useMemo<React.CSSProperties | undefined>(() => {
+    const isPointerSortActive = Boolean(draggedItem && draggedItem.draggedHeight !== undefined);
+    if (!isPointerSortActive || !draggedItem) return undefined;
+
+    if (isDragging) {
+      return {
+        transform: `translate3d(${draggedItem.deltaX ?? 0}px, ${draggedItem.deltaY ?? 0}px, 0) scale(1.012)`,
+        zIndex: 40,
+        position: "relative",
+        transition: "box-shadow 180ms ease",
+        pointerEvents: "none",
+      };
+    }
+
+    const sList = draggedItem.listType;
+    const sIdx = draggedItem.index;
+    const tList = draggedItem.targetListType ?? sList;
+    const tIdx = draggedItem.targetIndex ?? sIdx;
+    const h = draggedItem.draggedHeight || 0;
+
+    let shiftY = 0;
+    if (sList === tList && listType === sList) {
+      if (sIdx < tIdx && index > sIdx && index <= tIdx) {
+        shiftY = -h;
+      } else if (sIdx > tIdx && index >= tIdx && index < sIdx) {
+        shiftY = h;
+      }
+    } else if (sList !== tList) {
+      if (listType === sList && index > sIdx) {
+        shiftY = -h;
+      } else if (listType === tList && index >= tIdx) {
+        shiftY = h;
+      }
+    }
+
+    return {
+      transform: `translate3d(0, ${shiftY}px, 0)`,
+      transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+      zIndex: shiftY !== 0 ? 10 : undefined,
+      position: "relative",
+    };
+  }, [draggedItem, isDragging, listType, index]);
+
   return {
     dropPosition,
     isDragging,
     rowContainerProps: {
       "data-row-index": index,
       "data-list-type": listType,
+      "data-sortable-list": listType,
+      "data-sortable-index": index,
+      style: rowStyle,
       onDragOver: handleDragOver,
       onDragLeave: handleDragLeave,
       onDrop: handleDrop,
     },
     dragHandleProps: {
-      draggable: true,
+      draggable: false,
+      onPointerDown: handlePointerDownInternal,
       onDragStart: handleDragStartInternal,
       onDragEnd: handleDragEndInternal,
     },

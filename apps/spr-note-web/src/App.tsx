@@ -37,6 +37,12 @@ const StaffOfficialDutiesView = lazy(() => import("./modules/staff-management/du
 const StaffOnboardingView = lazy(() => import("./modules/staff-management/onboarding/StaffOnboardingView"));
 const StaffProfileDetailView = lazy(() => import("./modules/staff-management/StaffProfileDetailView"));
 
+// ─── Protected Guardian Management Views (TypeScript Views) ───────────────────
+const GuardianDirectoryView = lazy(() => import("./modules/guardian-management/directory/GuardianDirectoryView"));
+const GuardianCredentialsView = lazy(() => import("./modules/guardian-management/credentials/GuardianCredentialsView"));
+const GuardianCommunicationsView = lazy(() => import("./modules/guardian-management/communications/GuardianCommunicationsView"));
+const GuardianProfileHubView = lazy(() => import("./modules/guardian-management/profile/GuardianProfileHubView"));
+
 // ─── Protected Print Studio Views (TypeScript Views) ─────────────────────────
 const PrintStudioHubView = lazy(() => import("./components/print/PrintStudioHubView"));
 
@@ -212,6 +218,13 @@ export default function App(): React.ReactElement {
                 <Route path="/staff" element={<Navigate to="/staff/roster" replace />} />
                 <Route path="/staff/:id" element={<FeatureGuard sectionKey={["staff_roster", "staff_roster_view_profile"]} matchMode="any"><StaffProfileDetailView /></FeatureGuard>} />
                 <Route path="/staff/:id/profile" element={<FeatureGuard sectionKey={["staff_roster", "staff_roster_view_profile"]} matchMode="any"><StaffProfileDetailView /></FeatureGuard>} />
+
+                {/* Guardian Management Routes */}
+                <Route path="/guardians" element={<Navigate to="/guardians/roster" replace />} />
+                <Route path="/guardians/roster" element={<FeatureGuard sectionKey="guardian_roster"><GuardianDirectoryView /></FeatureGuard>} />
+                <Route path="/guardians/credentials" element={<FeatureGuard sectionKey="guardian_credentials"><GuardianCredentialsView /></FeatureGuard>} />
+                <Route path="/guardians/communications" element={<FeatureGuard sectionKey="guardian_communications"><GuardianCommunicationsView /></FeatureGuard>} />
+                <Route path="/guardians/:id" element={<FeatureGuard sectionKey={["guardian_roster", "guardian_roster_view_profile"]} matchMode="any"><GuardianProfileHubView /></FeatureGuard>} />
                 <Route path="/print-studio" element={<FeatureGuard sectionKey="nav_print_studio"><Suspense fallback={<RouteLoadingFallback title="Loading DocLab Studio..." subtitle="Preparing workspace and layout engine..." />}><PrintStudioHubView /></Suspense></FeatureGuard>} />
                 
                 {/* Student Attendance Multi-Dimensional Routes */}

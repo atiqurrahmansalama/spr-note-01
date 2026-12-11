@@ -4,6 +4,7 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.utils import timezone
 import uuid
 import json
+from core.i18n_utils import sync_model_i18n_pair
 
 class CustomUserManager(BaseUserManager):
     def create_user(self, phone_number, password=None, **extra_fields):
@@ -355,16 +356,103 @@ class GuardianProfile(models.Model):
         on_delete=models.CASCADE,
         related_name='guardian_profile'
     )
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='guardian_profiles',
+        db_index=True,
+    )
+    guardian_code = models.CharField(max_length=40, null=True, blank=True, db_index=True)
     name_bn = models.CharField(max_length=100, null=True, blank=True)
     name_en = models.CharField(max_length=100, null=True, blank=True)
+    name_i18n = models.JSONField(default=dict, blank=True, null=True)
+    occupation = models.CharField(max_length=128, null=True, blank=True)
+    occupation_i18n = models.JSONField(default=dict, blank=True, null=True)
+    nid_no = models.CharField(max_length=64, null=True, blank=True)
+    relation_default = models.CharField(max_length=64, blank=True, default='Father')
+    alternate_phone = models.CharField(max_length=32, null=True, blank=True)
+    emergency_contact_phone = models.CharField(max_length=32, null=True, blank=True)
+    address = models.TextField(null=True, blank=True)
+    address_i18n = models.JSONField(default=dict, blank=True, null=True)
+    notes = models.TextField(null=True, blank=True)
+    portal_enabled = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
     students = models.ManyToManyField(
         'Student',
         related_name='guardians',
         blank=True
     )
 
+    def save(self, *args, **kwargs):
+        if not self.institution_id and getattr(self.user, 'institution_id', None):
+            self.institution_id = self.user.institution_id
+        sync_model_i18n_pair(self, 'name_en', 'name_i18n', max_length=100)
+        sync_model_i18n_pair(self, 'occupation', 'occupation_i18n', max_length=128)
+        sync_model_i18n_pair(self, 'address', 'address_i18n')
+        if self.name_i18n and isinstance(self.name_i18n, dict) and self.name_i18n.get('bn') and not self.name_bn:
+            self.name_bn = str(self.name_i18n.get('bn'))[:100]
+        if not self.guardian_code:
+            year_str = str(timezone.now().year)
+            short_hex = uuid.uuid4().hex[:5].upper()
+            self.guardian_code = f"GRD-{year_str}-{short_hex}"
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Guardian: {self.name_en or self.user.phone_number}"
+
+
+class GuardianCommunicationLog(models.Model):
+    CHANNEL_CHOICES = (
+        ('CALL', 'Phone Call'),
+        ('PTM', 'Parent-Teacher Meeting'),
+        ('NOTICE', 'Notice'),
+        ('SMS', 'SMS'),
+        ('EMAIL', 'Email'),
+        ('VISIT', 'Campus Visit'),
+    )
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        related_name='guardian_communications',
+        db_index=True,
+    )
+    guardian = models.ForeignKey(
+        'core.GuardianProfile',
+        on_delete=models.CASCADE,
+        related_name='communications',
+        db_index=True,
+    )
+    student = models.ForeignKey(
+        'core.Student',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='guardian_communications',
+    )
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default='CALL')
+    subject = models.CharField(max_length=255)
+    notes = models.TextField(blank=True, default='')
+    outcome = models.CharField(max_length=120, blank=True, default='')
+    follow_up_date = models.DateField(null=True, blank=True)
+    logged_by = models.ForeignKey(
+        'core.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='logged_guardian_communications',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"[{self.channel}] {self.subject} ({self.guardian_id})"
 
 
 class UserDevice(models.Model):

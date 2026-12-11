@@ -250,12 +250,9 @@ export default function GradingRulesView() {
               keyExtractor={(rule: GradingTierRule, idx: number) => `${rule.grade}-${rule.minMark}-${idx}`}
               tableTitle={`Grade Divisions (${system.rules?.length || 0} Tiers)`}
               compact={true}
-              transparent={true}
               sortable={true}
               emptyTitle="No Tier Rules Configured"
               emptySubMessage="Edit this grading system scale to configure grade boundaries and thresholds."
-              wrapperClassName="border theme-border rounded-xl overflow-hidden"
-              theadClassName="theme-bg-sub/60 text-[11px] font-bold theme-text-secondary uppercase"
             />
           </div>
         ))}

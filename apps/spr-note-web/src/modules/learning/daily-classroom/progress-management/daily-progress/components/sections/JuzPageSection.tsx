@@ -118,7 +118,7 @@ export function JuzPageSection({
   const sectionTitle = title || (showJuz ? "JUZ / PAGE DETAILS" : "PAGE DETAILS");
 
   return (
-    <div className="@container relative">
+    <div className="@container relative" data-sortable-section={showJuz ? "juz" : "page"}>
       <SectionHeaderBar
         title={sectionTitle}
         count={totalPages}

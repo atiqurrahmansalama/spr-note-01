@@ -1,5 +1,65 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import type { JuzRowData, DetailRowData } from "../types";
+
+export interface DraggedItemState {
+  listType: string;
+  index: number;
+  targetListType?: string;
+  targetIndex?: number;
+  deltaX?: number;
+  deltaY?: number;
+  draggedHeight?: number;
+}
+
+interface RowRectSnapshot {
+  index: number;
+  top: number;
+  bottom: number;
+  height: number;
+  midY: number;
+}
+
+function getCompatibleSortableLists(listType: string): string[] {
+  if (listType === "mistake" || listType === "stuck") return ["mistake", "stuck"];
+  if (listType === "book-mistake" || listType === "book-stuck") return ["book-mistake", "book-stuck"];
+  return [listType];
+}
+
+function measureSortableSnapshots(listTypes: string[]) {
+  const snapshots: Record<string, RowRectSnapshot[]> = {};
+  const listBounds: Record<string, { top: number; bottom: number }> = {};
+
+  for (const lt of listTypes) {
+    const els = Array.from(
+      document.querySelectorAll<HTMLElement>(`[data-sortable-list="${lt}"]`)
+    ).sort((a, b) => Number(a.dataset.sortableIndex || 0) - Number(b.dataset.sortableIndex || 0));
+
+    const rowRects = els.map((el, idx) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        index: Number(el.dataset.sortableIndex ?? idx),
+        top: rect.top,
+        bottom: rect.bottom,
+        height: rect.height,
+        midY: rect.top + rect.height / 2,
+      };
+    });
+    snapshots[lt] = rowRects;
+
+    const sectionEl = document.querySelector<HTMLElement>(`[data-sortable-section="${lt}"]`);
+    if (sectionEl) {
+      const sRect = sectionEl.getBoundingClientRect();
+      listBounds[lt] = { top: sRect.top, bottom: sRect.bottom };
+    } else if (rowRects.length > 0) {
+      listBounds[lt] = {
+        top: rowRects[0].top - 16,
+        bottom: rowRects[rowRects.length - 1].bottom + 16,
+      };
+    }
+  }
+
+  return { snapshots, listBounds };
+}
 
 export interface UseProgressDragReorderParams {
   juzPageData: JuzRowData[];
@@ -38,12 +98,225 @@ export function useProgressDragReorder({
   }),
 }: UseProgressDragReorderParams) {
   const activeDragRef = useRef<{ listType: string; index: number } | null>(null);
-  const [draggedItem, setDraggedItem] = useState<{ listType: string; index: number } | null>(null);
+  const [draggedItem, setDraggedItem] = useState<DraggedItemState | null>(null);
+
+  const pointerSessionRef = useRef<{
+    sourceListType: string;
+    sourceIndex: number;
+    startX: number;
+    startY: number;
+    latestX: number;
+    latestY: number;
+    started: boolean;
+    draggedHeight: number;
+    targetListType: string;
+    targetIndex: number;
+    compatibleLists: string[];
+    snapshots: Record<string, RowRectSnapshot[]>;
+    listBounds: Record<string, { top: number; bottom: number }>;
+    rafId: number | null;
+  } | null>(null);
+
+  const handleReorderRowsRef = useRef<typeof handleReorderRows>(() => {});
+
+  const cleanupPointerSession = () => {
+    const sess = pointerSessionRef.current;
+    if (sess?.rafId !== null && sess?.rafId !== undefined) {
+      cancelAnimationFrame(sess.rafId);
+    }
+    pointerSessionRef.current = null;
+    if (typeof document !== "undefined") {
+      document.body.style.userSelect = "";
+      (document.body.style as any).webkitUserSelect = "";
+      document.documentElement.style.userSelect = "";
+      document.body.style.cursor = "";
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointermove", onWindowPointerMove);
+      window.removeEventListener("pointerup", onWindowPointerUp);
+      window.removeEventListener("pointercancel", onWindowPointerUp);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      cleanupPointerSession();
+    };
+  }, []);
+
+  const computeDragFrame = () => {
+    const sess = pointerSessionRef.current;
+    if (!sess) return;
+    sess.rafId = null;
+
+    const dx = sess.latestX - sess.startX;
+    const dy = sess.latestY - sess.startY;
+    if (!sess.started) {
+      if (Math.hypot(dx, dy) < 4) return;
+      sess.started = true;
+      document.body.style.cursor = "grabbing";
+      try {
+        window.getSelection()?.removeAllRanges();
+      } catch {
+        // Ignore
+      }
+    }
+
+    const { sourceListType, sourceIndex, snapshots, listBounds, compatibleLists } = sess;
+    const sourceRects = snapshots[sourceListType] || [];
+    const sourceRect = sourceRects[sourceIndex];
+    if (!sourceRect) return;
+
+    // Resolve target section when dragging across compatible lists (e.g. mistake <-> stuck)
+    let nextTargetList = sourceListType;
+    if (compatibleLists.length > 1) {
+      for (const lt of compatibleLists) {
+        const b = listBounds[lt];
+        if (b && sess.latestY >= b.top && sess.latestY <= b.bottom) {
+          nextTargetList = lt;
+          break;
+        }
+      }
+    }
+
+    // Compute smooth destination slot with ~28% early-trigger & hysteresis deadband
+    let nextTargetIndex = sess.targetListType === nextTargetList ? sess.targetIndex : sourceIndex;
+    const dragCenterY = sourceRect.midY + dy;
+
+    if (nextTargetList === sourceListType) {
+      let slot = sess.targetListType === sourceListType ? sess.targetIndex : sourceIndex;
+      while (slot < sourceRects.length - 1) {
+        const stepDist = sourceRects[slot + 1].midY - sourceRects[slot].midY;
+        const advanceAt =
+          slot >= sourceIndex
+            ? sourceRects[slot].midY + stepDist * 0.28
+            : sourceRects[slot + 1].midY - stepDist * 0.16;
+        if (dragCenterY >= advanceAt) slot++;
+        else break;
+      }
+      while (slot > 0) {
+        const stepDist = sourceRects[slot].midY - sourceRects[slot - 1].midY;
+        const retreatAt =
+          slot <= sourceIndex
+            ? sourceRects[slot].midY - stepDist * 0.28
+            : sourceRects[slot - 1].midY + stepDist * 0.16;
+        if (dragCenterY <= retreatAt) slot--;
+        else break;
+      }
+      nextTargetIndex = slot;
+    } else {
+      const targetRects = snapshots[nextTargetList] || [];
+      let insertIdx = 0;
+      for (let i = 0; i < targetRects.length; i++) {
+        if (sess.latestY > targetRects[i].midY) {
+          insertIdx = i + 1;
+        }
+      }
+      nextTargetIndex = Math.max(0, Math.min(targetRects.length, insertIdx));
+    }
+
+    sess.targetListType = nextTargetList;
+    sess.targetIndex = nextTargetIndex;
+
+    const clampedDx = Math.max(-18, Math.min(18, dx * 0.35));
+    setDraggedItem({
+      listType: sourceListType,
+      index: sourceIndex,
+      targetListType: nextTargetList,
+      targetIndex: nextTargetIndex,
+      deltaX: clampedDx,
+      deltaY: dy,
+      draggedHeight: sess.draggedHeight,
+    });
+  };
+
+  function onWindowPointerMove(ev: PointerEvent) {
+    const sess = pointerSessionRef.current;
+    if (!sess) return;
+    sess.latestX = ev.clientX;
+    sess.latestY = ev.clientY;
+    if (sess.rafId === null) {
+      sess.rafId = requestAnimationFrame(computeDragFrame);
+    }
+  }
+
+  function onWindowPointerUp(ev: PointerEvent) {
+    const sess = pointerSessionRef.current;
+    if (!sess) return;
+    const { started, sourceListType, sourceIndex, targetListType, targetIndex } = sess;
+    cleanupPointerSession();
+
+    if (started && (targetListType !== sourceListType || targetIndex !== sourceIndex)) {
+      const commitIdx =
+        sourceListType === targetListType
+          ? sourceIndex < targetIndex
+            ? targetIndex + 1
+            : targetIndex
+          : targetIndex;
+      handleReorderRowsRef.current(
+        sourceListType,
+        sourceIndex,
+        targetListType,
+        commitIdx,
+        Boolean(ev.ctrlKey || ev.altKey)
+      );
+    } else {
+      activeDragRef.current = null;
+      (window as any).__spr_active_drag_item = null;
+      setDraggedItem(null);
+    }
+  }
 
   const handleDragStart = (e: React.DragEvent | React.PointerEvent, listType: string, index: number) => {
     const payload = { listType, index };
     activeDragRef.current = payload;
     (window as any).__spr_active_drag_item = payload;
+
+    // Pointer-based smooth animated drag (Mouse, Pen & Touch)
+    if ("pointerId" in e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      cleanupPointerSession();
+
+      const compatibleLists = getCompatibleSortableLists(listType);
+      const { snapshots, listBounds } = measureSortableSnapshots(compatibleLists);
+      const rects = snapshots[listType] || [];
+      const rowRect = rects[index];
+      const draggedHeight =
+        rects.length > index + 1 && rowRect
+          ? rects[index + 1].top - rowRect.top
+          : index > 0 && rowRect
+          ? rowRect.top - rects[index - 1].top
+          : (rowRect?.height || 48) + 6;
+
+      pointerSessionRef.current = {
+        sourceListType: listType,
+        sourceIndex: index,
+        startX: e.clientX,
+        startY: e.clientY,
+        latestX: e.clientX,
+        latestY: e.clientY,
+        started: false,
+        draggedHeight,
+        targetListType: listType,
+        targetIndex: index,
+        compatibleLists,
+        snapshots,
+        listBounds,
+        rafId: null,
+      };
+
+      if (typeof document !== "undefined") {
+        document.body.style.userSelect = "none";
+        (document.body.style as any).webkitUserSelect = "none";
+        document.documentElement.style.userSelect = "none";
+      }
+
+      window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
+      window.addEventListener("pointerup", onWindowPointerUp);
+      window.addEventListener("pointercancel", onWindowPointerUp);
+      return;
+    }
+
     setDraggedItem(payload);
     if ("dataTransfer" in e && e.dataTransfer) {
       e.dataTransfer.effectAllowed = "copyMove";
@@ -81,7 +354,7 @@ export function useProgressDragReorder({
     targetIndex?: number,
     isCopy: boolean = false
   ) => {
-    if (sourceListType === "juz" && targetListType === "juz") {
+    if ((sourceListType === "juz" || sourceListType === "page") && sourceListType === targetListType) {
       let newJuz = [...juzPageData];
       if (isCopy) {
         const sourceItem = newJuz[sourceIndex];
@@ -298,6 +571,8 @@ export function useProgressDragReorder({
     (window as any).__spr_active_drag_item = null;
     setDraggedItem(null);
   };
+
+  handleReorderRowsRef.current = handleReorderRows;
 
   const handleDrop = (e: React.DragEvent, targetListType: string, targetIndex?: number) => {
     e.preventDefault();

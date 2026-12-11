@@ -6,13 +6,15 @@ import { handleEnterFocusNext } from "@/utils/keyboardUtils";
 import { QURAN_RULES } from "../quranRules";
 
 export function RowDragHandle({
-  draggable = true,
+  draggable = false,
+  onPointerDown,
   onDragStart,
   onDragEnd,
   title = "Drag to reorder",
   className = "",
 }: {
   draggable?: boolean;
+  onPointerDown?: (e: React.PointerEvent) => void;
   onDragStart?: (e: React.DragEvent) => void;
   onDragEnd?: () => void;
   title?: string;
@@ -21,9 +23,10 @@ export function RowDragHandle({
   return (
     <div
       draggable={draggable}
+      onPointerDown={onPointerDown}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      className={`w-5 h-10 flex items-center justify-center cursor-grab active:cursor-grabbing theme-text-secondary hover:theme-text-primary shrink-0 opacity-40 group-hover:opacity-100 transition-opacity ${className}`}
+      className={`w-5 h-10 flex items-center justify-center cursor-grab active:cursor-grabbing theme-text-secondary hover:theme-text-primary shrink-0 opacity-45 group-hover:opacity-100 transition-opacity touch-none ${className}`}
       title={title}
     >
       <DragHandleIcon className="w-3.5 h-3.5" />
@@ -66,6 +69,7 @@ export function DraggableRowWrapper({
   dropPosition?: "before" | "after" | null;
   dragHandleProps?: {
     draggable?: boolean;
+    onPointerDown?: (e: React.PointerEvent) => void;
     onDragStart?: (e: React.DragEvent) => void;
     onDragEnd?: () => void;
   };
@@ -78,8 +82,8 @@ export function DraggableRowWrapper({
   return (
     <div
       {...rowContainerProps}
-      className={`flex items-start gap-2 sm:gap-3 w-full py-1.5 px-2 sm:px-3 -mx-2 sm:-mx-3 rounded-xl relative group transition-all duration-150 select-none ${
-        isDragging ? "opacity-35 scale-[0.98] border border-dashed theme-border theme-bg-sub" : "hover:theme-bg-elevated"
+      className={`flex items-start gap-2 sm:gap-3 w-full py-1.5 px-2 sm:px-3 -mx-2 sm:-mx-3 rounded-xl relative group transition-colors duration-150 select-none ${
+        isDragging ? "theme-bg-surface shadow-xl border-0 opacity-95" : "hover:theme-bg-elevated"
       } ${className}`}
     >
       <DropIndicatorLine position={dropPosition || null} />
@@ -229,6 +233,8 @@ export function updateArrayItem<T extends { id?: string }>(
 
 /**
  * Steps a number circularly through an explicit allowed list (if provided) or min-max range.
+ * When `stepFromFallback` is true and the input is empty, steps `direction` directly from
+ * `defaultFallback` (so previous values increment uniformly on first scroll).
  */
 export function stepValueCircular(
   currentVal: string | number | undefined | null,
@@ -236,13 +242,27 @@ export function stepValueCircular(
   allowedList: number[] | null | undefined,
   min: number,
   max: number,
-  defaultFallback?: number | null
+  defaultFallback?: number | null,
+  stepFromFallback: boolean = false
 ): number {
   const num = parseInt(String(currentVal), 10);
   if (allowedList && allowedList.length > 0) {
     if (isNaN(num) || !allowedList.includes(num)) {
-      if (defaultFallback !== undefined && defaultFallback !== null && allowedList.includes(defaultFallback)) {
-        return defaultFallback;
+      if (defaultFallback !== undefined && defaultFallback !== null) {
+        const baseIdx = allowedList.includes(defaultFallback)
+          ? allowedList.indexOf(defaultFallback)
+          : allowedList.reduce(
+              (bestIdx, curr, idx) =>
+                Math.abs(curr - defaultFallback) < Math.abs(allowedList[bestIdx] - defaultFallback) ? idx : bestIdx,
+              0
+            );
+        if (!stepFromFallback) {
+          return allowedList[baseIdx];
+        }
+        let nextIdx = baseIdx + direction;
+        if (nextIdx >= allowedList.length) nextIdx = 0;
+        if (nextIdx < 0) nextIdx = allowedList.length - 1;
+        return allowedList[nextIdx];
       }
       return direction > 0 ? allowedList[0] : allowedList[allowedList.length - 1];
     }
@@ -255,7 +275,13 @@ export function stepValueCircular(
 
   if (isNaN(num)) {
     if (defaultFallback !== undefined && defaultFallback !== null && defaultFallback >= min && defaultFallback <= max) {
-      return defaultFallback;
+      if (!stepFromFallback) {
+        return defaultFallback;
+      }
+      let next = defaultFallback + direction;
+      if (next > max) next = min;
+      if (next < min) next = max;
+      return next;
     }
     return direction > 0 ? min : max;
   }
