@@ -6,7 +6,7 @@ import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSi
 import PageContainer from '../../../components/layout/PageContainer';
 import PageHeader from '../../../components/ui/PageHeader';
 import DataViewToolbar from '../../../components/ui/DataViewToolbar';
-import DataViewFooter from '../../../components/ui/DataViewFooter';
+import Pagination from '../../../components/ui/Pagination';
 import CustomSelect from '../../../components/ui/CustomSelect';
 import Modal from '../../../components/ui/Modal';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
@@ -41,17 +41,26 @@ import {
   UserRecord,
   UserStatusFilter,
   UserAuthProviderFilter,
+  UserScopeFilter,
   RoleInviteRecord,
   RoleInviteStatusFilter,
 } from './types';
 
-export const UserManagementView: React.FC = () => {
+export interface UserManagementViewProps {
+  embedded?: boolean;
+  forcedTab?: 'users' | 'invites';
+}
+
+export const UserManagementView: React.FC<UserManagementViewProps> = ({
+  embedded = false,
+  forcedTab,
+}) => {
   const { t, formatNumber } = useUserTranslation();
   const { openDrawer, closeDrawer } = useRightSidebar();
 
   // Tab State Synchronized with URL Search Params
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'users';
+  const activeTab = forcedTab || searchParams.get('tab') || 'users';
 
   const handleTabChange = (tabId: string) => {
     setSearchParams((prev) => {
@@ -70,10 +79,16 @@ export const UserManagementView: React.FC = () => {
     users,
     roles,
     loading: usersLoading,
+    isSuperAdmin,
     viewMode: userViewMode,
     filters: userFilters,
     selectedIds,
     filteredUsers,
+    paginatedUsers,
+    currentPage,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
     metrics: userMetrics,
     hasActiveFilters: userHasActiveFilters,
     updateFilters: updateUserFilters,
@@ -120,6 +135,13 @@ export const UserManagementView: React.FC = () => {
   const [sessionModalUser, setSessionModalUser] = useState<UserRecord | null>(null);
   const [qrModalInvite, setQrModalInvite] = useState<RoleInviteRecord | null>(null);
   const [deleteConfirmInvite, setDeleteConfirmInvite] = useState<RoleInviteRecord | null>(null);
+  const [invitePage, setInvitePage] = useState<number>(1);
+  const [invitePageSize, setInvitePageSize] = useState<number>(10);
+
+  const paginatedInvites = useMemo(() => {
+    const start = (invitePage - 1) * invitePageSize;
+    return filteredInvites.slice(start, start + invitePageSize);
+  }, [filteredInvites, invitePage, invitePageSize]);
 
   // Filter Dropdown Options
   const userStatusOptions = useMemo(
@@ -133,9 +155,20 @@ export const UserManagementView: React.FC = () => {
 
   const providerOptions = useMemo(
     () => [
-      { value: 'ALL', label: t('allProviders', 'All Providers') },
+      { value: 'ALL', label: t('allProviders', 'All Auth Providers') },
       { value: 'GOOGLE', label: t('providerGoogle', 'Google') },
+      { value: 'ID', label: t('providerId', 'ID & Password') },
+      { value: 'PHONE', label: t('providerPhone', 'Phone & Password') },
       { value: 'EMAIL', label: t('providerEmail', 'Email & Password') },
+    ],
+    [t]
+  );
+
+  const scopeOptions = useMemo(
+    () => [
+      { value: 'ALL', label: t('scopeAll', 'All Platform Users') },
+      { value: 'CURRENT', label: t('scopeCurrentAcademy', 'Current Academy') },
+      { value: 'UNASSIGNED', label: t('scopeUnassigned', 'General Google / Unassigned') },
     ],
     [t]
   );
@@ -217,10 +250,8 @@ export const UserManagementView: React.FC = () => {
           <UserResetPasswordDrawerForm
             key={`user-pwd-${userId}`}
             user={foundUser}
-            onSaved={() => {
-              loadUsersAndRoles();
-              closeDrawer();
-            }}
+            onResetSuccess={() => loadUsersAndRoles()}
+            onSaved={closeDrawer}
             onCancel={closeDrawer}
           />
         ),
@@ -311,36 +342,40 @@ export const UserManagementView: React.FC = () => {
     [roles, loadInvites, closeDrawer, t]
   );
 
-  return (
-    <PageContainer maxWidth="7xl">
-      {/* 1. Page Header Overview & Actions */}
-      <PageHeader
-        icon={UsersIcon}
-        title={t('title', 'User Management')}
-        subtitle={t(
-          'subtitle',
-          'Manage user accounts, authority roles, authentication credentials, and institutions'
-        )}
-      />
+  const innerContent = (
+    <>
+      {!embedded && (
+        <>
+          {/* 1. Page Header Overview & Actions */}
+          <PageHeader
+            icon={UsersIcon}
+            title={t('title', 'User Management')}
+            subtitle={t(
+              'subtitle',
+              'Manage user accounts, authority roles, authentication credentials, and institutions'
+            )}
+          />
 
-      {/* 2. Unified TabSwitcher Navigation with Right-Aligned Action */}
-      <TabSwitcher
-        tabs={tabs}
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        rightContent={
-          activeTab === 'invites' ? (
-            <button
-              type="button"
-              onClick={() => openDrawer('invite')}
-              className="px-3 py-1.5 rounded-xl font-bold text-xs theme-bg-accent theme-accent-text hover:opacity-95 transition flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
-            >
-              <PlusIcon className="w-3.5 h-3.5" />
-              <span>{t('invites.generateInvite', 'Generate Invite')}</span>
-            </button>
-          ) : undefined
-        }
-      />
+          {/* 2. Unified TabSwitcher Navigation with Right-Aligned Action */}
+          <TabSwitcher
+            tabs={tabs}
+            activeTab={activeTab}
+            onChange={handleTabChange}
+            rightContent={
+              activeTab === 'invites' ? (
+                <button
+                  type="button"
+                  onClick={() => openDrawer('invite')}
+                  className="px-3 py-1.5 rounded-xl font-bold text-xs theme-bg-accent theme-accent-text hover:opacity-95 transition flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" />
+                  <span>{t('invites.generateInvite', 'Generate Invite')}</span>
+                </button>
+              ) : undefined
+            }
+          />
+        </>
+      )}
 
       {/* 3. Conditional Tab Views */}
       {activeTab === 'users' ? (
@@ -355,10 +390,26 @@ export const UserManagementView: React.FC = () => {
             onSearchChange={(val) => updateUserFilters({ search: val })}
             searchPlaceholder={t('searchPlaceholder', 'Search users by name, email, or phone...')}
             stackedSwitcher={true}
-            filterGridClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-4 @[640px]:grid-cols-2 @[900px]:grid-cols-4"
+            filterGridClassName={
+              isSuperAdmin
+                ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-5 @[640px]:grid-cols-2 @[900px]:grid-cols-5'
+                : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4 @[640px]:grid-cols-2 @[900px]:grid-cols-4'
+            }
             searchSpanClassName="col-span-1 min-w-0"
             filterElement={
               <>
+                {/* Scope Filter (Super Admin Global & General Google Visibility) */}
+                {isSuperAdmin && (
+                  <CustomSelect
+                    label={t('accountScope', 'Account Scope')}
+                    value={userFilters.scope}
+                    onChange={(val: any) => updateUserFilters({ scope: val as UserScopeFilter })}
+                    options={scopeOptions}
+                    placeholder={t('scopeAll', 'All Platform Users')}
+                    size="md"
+                  />
+                )}
+
                 {/* Role Filter */}
                 <RoleSelect
                   value={userFilters.role === 'ALL' ? '' : userFilters.role}
@@ -436,7 +487,7 @@ export const UserManagementView: React.FC = () => {
           <div className="space-y-4">
             {userViewMode === 'grid' ? (
               <UserCardGrid
-                users={filteredUsers}
+                users={paginatedUsers}
                 roles={roles}
                 loading={usersLoading}
                 selectedIds={selectedIds}
@@ -453,7 +504,7 @@ export const UserManagementView: React.FC = () => {
               />
             ) : (
               <UserTable
-                users={filteredUsers}
+                users={paginatedUsers}
                 roles={roles}
                 loading={usersLoading}
                 selectedIds={selectedIds}
@@ -468,15 +519,24 @@ export const UserManagementView: React.FC = () => {
                 onToggleStatus={(u) => toggleUserStatus(u)}
                 searchQuery={userFilters.search}
                 hasActiveFilters={userHasActiveFilters}
+                showInstitutionScope={isSuperAdmin && userFilters.scope !== 'CURRENT'}
               />
             )}
 
-            {/* DataViewFooter with Counter */}
-            {!usersLoading && users.length > 0 && (
-              <DataViewFooter
-                filteredCount={filteredUsers.length}
-                totalCount={users.length}
-                itemLabel="user accounts"
+            {/* Reusable Enterprise Pagination */}
+            {!usersLoading && filteredUsers.length > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalItems={filteredUsers.length}
+                pageSize={pageSize}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={(newSize) => {
+                  setPageSize(newSize);
+                  setCurrentPage(1);
+                }}
+                pageSizeOptions={[10, 25, 50, 100]}
+                itemLabel={t('usersItemLabel', 'users')}
+                className="mt-4"
               />
             )}
           </div>
@@ -553,7 +613,7 @@ export const UserManagementView: React.FC = () => {
           <div className="space-y-4">
             {inviteViewMode === 'grid' ? (
               <RoleInviteCardGrid
-                invites={filteredInvites}
+                invites={paginatedInvites}
                 loading={invitesLoading}
                 onViewQR={(inv) => setQrModalInvite(inv)}
                 onCopyLink={copyInviteLink}
@@ -564,7 +624,7 @@ export const UserManagementView: React.FC = () => {
               />
             ) : (
               <RoleInviteTable
-                invites={filteredInvites}
+                invites={paginatedInvites}
                 loading={invitesLoading}
                 onViewQR={(inv) => setQrModalInvite(inv)}
                 onCopyLink={copyInviteLink}
@@ -575,12 +635,20 @@ export const UserManagementView: React.FC = () => {
               />
             )}
 
-            {/* DataViewFooter with Counter */}
-            {!invitesLoading && invites.length > 0 && (
-              <DataViewFooter
-                filteredCount={filteredInvites.length}
-                totalCount={invites.length}
-                itemLabel="invite tokens"
+            {/* Invites Pagination Footer */}
+            {!invitesLoading && filteredInvites.length > 0 && (
+              <Pagination
+                currentPage={invitePage}
+                totalItems={filteredInvites.length}
+                pageSize={invitePageSize}
+                onPageChange={setInvitePage}
+                onPageSizeChange={(newSize) => {
+                  setInvitePageSize(newSize);
+                  setInvitePage(1);
+                }}
+                pageSizeOptions={[10, 25, 50]}
+                itemLabel={t('invitesItemLabel', 'invites')}
+                className="mt-4"
               />
             )}
           </div>
@@ -666,8 +734,14 @@ export const UserManagementView: React.FC = () => {
         }}
         onClose={() => setDeleteConfirmInvite(null)}
       />
-    </PageContainer>
+    </>
   );
+
+  if (embedded) {
+    return <div className="space-y-4">{innerContent}</div>;
+  }
+
+  return <PageContainer maxWidth="7xl">{innerContent}</PageContainer>;
 };
 
 export default UserManagementView;

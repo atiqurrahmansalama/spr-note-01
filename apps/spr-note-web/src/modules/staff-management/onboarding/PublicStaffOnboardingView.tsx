@@ -1072,6 +1072,7 @@ export const PublicStaffOnboardingView: React.FC = () => {
 
           {/* Shared Reusable Google Social Sign-In */}
           <GoogleSignInButton
+            portalContext="staff_onboarding"
             label={tp('continueWithGoogle', 'Continue with Google')}
             connectingLabel={tp('connectingToGoogle', 'Connecting to Google...')}
             dividerLabel={tp('orContinueWithEmail', 'OR CONTINUE WITH EMAIL')}

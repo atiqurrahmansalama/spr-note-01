@@ -17,6 +17,7 @@ export const en = {
   editProfile: 'Edit Profile',
   assignClasses: 'Assign Classes',
   assignDuties: 'Assign Duties',
+  resetPassword: 'Reset Password',
   whatsappMessage: 'WhatsApp Message',
   deleteRecord: 'Delete Record',
   deleteConfirm: 'Are you sure you want to delete staff member "{{name}}"? All active duties and assignments will be deactivated.',

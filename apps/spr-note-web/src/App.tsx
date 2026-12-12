@@ -8,6 +8,7 @@ import { UndoRedoProvider } from "./context/UndoRedoContext";
 import { I18nProvider } from "./i18n";
 import { lazyWithRetry as lazy } from "./utils/lazyWithRetry";
 import { getLastActiveRoute } from "./utils/navigationHistory";
+import { hasInstitutionalWorkspaceAccess } from "./utils/roleUtils";
 
 // ─── Public & Auth Views (Lazy Loaded with Auto-Retry) ────────────────────────
 const LandingPageView = lazy(() => import("./modules/landing/LandingPageView"));
@@ -72,13 +73,6 @@ const DailyClassroomHubView = lazy(() => import("./modules/learning/daily-classr
 // ─── Protected Examination & Result Management Views (Lazy Loaded) ───────────
 const ExaminationsHubView = lazy(() => import("./modules/examinations/ExaminationsHubView"));
 
-// ─── Protected Admin & Role Views (Lazy Loaded) ─────────────────────────────
-const UserManagementModule = lazy(() => import("./modules/admin/user-management"));
-const OnboardingHubView = lazy(() => import("./modules/admin/onboarding"));
-const RoleManagementView = lazy(() => import("./modules/admin/role-management"));
-const ActivityAnalyticsView = lazy(() => import("./modules/admin/activity-analytics"));
-const TrashRestorationView = lazy(() => import("./modules/admin/TrashRestorationView"));
-
 // ─── Protected Settings & Personalization Views (Lazy Loaded) ───────────────
 const ProfileSettingsView = lazy(() => import("./modules/profile/ProfileSettingsView"));
 const MyAcademicProfileView = lazy(() => import("./modules/profile/MyAcademicProfileView"));
@@ -88,13 +82,14 @@ const ClassroomReportFormatView = lazy(() => import("./modules/learning/daily-cl
 const ClassroomTimezoneConfigView = lazy(() => import("./modules/learning/daily-classroom/settings/ClassroomTimezoneConfigView"));
 const ClassroomConfigurationView = ClassroomReportFormatView;
 const ReportSettingsView = ClassroomReportFormatView;
-const DataBackupView = lazy(() => import("./modules/settings/backup"));
 const ShortcutsGuide = lazy(() => import("./modules/settings/components/ShortcutsGuide"));
 const AppGuideView = lazy(() => import("./modules/settings/components/AppGuideView"));
 const AboutAppView = lazy(() => import("./modules/about"));
-const SectionControlView = lazy(() => import("./modules/admin/section-control"));
 
 // ─── Protected Developer & App Management Views (Lazy Loaded) ───────────────
+const AccessUsersHubView = lazy(() => import("./modules/app-management/hubs/AccessUsersHubView"));
+const TenantsFeaturesHubView = lazy(() => import("./modules/app-management/hubs/TenantsFeaturesHubView"));
+const MonitoringSystemHubView = lazy(() => import("./modules/app-management/hubs/MonitoringSystemHubView"));
 const NotificationManagementView = lazy(() => import("./modules/notifications/admin/NotificationManagementView"));
 const InstitutionListView = lazy(() => import("./modules/academy/campus-structure/academies/InstitutionListView"));
 const InstitutionSettingsHubView = lazy(() => import("./modules/settings/institution-settings/InstitutionSettingsHubView"));
@@ -102,7 +97,6 @@ const DeveloperToolsHubView = InstitutionSettingsHubView;
 const DashboardHubView = lazy(() => import("./modules/dashboard/DashboardHubView"));
 const FinanceHubView = lazy(() => import("./modules/finance/FinanceHubView"));
 const PublicVerifyReceiptView = lazy(() => import("./modules/finance/components/public-verification/PublicVerifyReceiptView"));
-const ReleaseManagementView = lazy(() => import("./modules/version-control/views/ReleaseManagementView"));
 const ApprovalsHubView = lazy(() => import("./modules/approvals/ApprovalsHubView"));
 const HelpdeskHubView = lazy(() => import("./modules/helpdesk/HelpdeskHubView"));
 const CommunicationsHubView = lazy(() => import("./modules/communications/CommunicationsHubView"));
@@ -119,17 +113,7 @@ function ProtectedRoute({ children }: ProtectedRouteProps): React.ReactElement {
 
   if (!authStore.isLoggedIn()) {
     if (isGoogleCallback) {
-      return (
-        <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center text-sky-400 font-sans p-4">
-          <div className="flex items-center gap-3 bg-zinc-900 border border-zinc-800 px-6 py-4 rounded-2xl shadow-2xl">
-            <svg className="animate-spin w-5 h-5 text-sky-400" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-            </svg>
-            <span className="text-sm font-medium text-zinc-200">Completing Google Authentication...</span>
-          </div>
-        </div>
-      );
+      return <Navigate to="/landing" replace />;
     }
     const currentPath = location.pathname + location.search;
     const returnParam =
@@ -138,11 +122,18 @@ function ProtectedRoute({ children }: ProtectedRouteProps): React.ReactElement {
         : "";
     return <Navigate to={`/login${returnParam}`} replace />;
   }
+
+  // Standalone Google / unaffiliated accounts without institutional membership cannot enter the ERP workspace
+  const currentUser = authStore.getUserProfile();
+  if (!hasInstitutionalWorkspaceAccess(currentUser)) {
+    return <Navigate to="/landing" replace />;
+  }
+
   return children;
 }
 
 function RootRoute(): React.ReactElement {
-  if (authStore.isLoggedIn()) {
+  if (authStore.isLoggedIn() && hasInstitutionalWorkspaceAccess(authStore.getUserProfile())) {
     const destination = getLastActiveRoute("/dashboard");
     return <Navigate to={destination} replace />;
   }
@@ -250,12 +241,15 @@ export default function App(): React.ReactElement {
                 <Route path="/sessions-comments" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
                 <Route path="/report-sessions" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
                 <Route path="/study-sessions" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
-                <Route path="/user-management" element={<FeatureGuard sectionKey="app_user_management"><UserManagementModule /></FeatureGuard>} />
-                <Route path="/app-management/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><OnboardingHubView /></FeatureGuard>} />
-                <Route path="/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><OnboardingHubView /></FeatureGuard>} />
-                <Route path="/role-management" element={<FeatureGuard sectionKey="app_role_management"><RoleManagementView showHeaderCard={true} /></FeatureGuard>} />
-                <Route path="/activity-analytics" element={<FeatureGuard sectionKey="app_activity_analytics"><ActivityAnalyticsView /></FeatureGuard>} />
-                <Route path="/trash-restoration" element={<FeatureGuard sectionKey="nav_trash"><TrashRestorationView /></FeatureGuard>} />
+                <Route path="/app-management/access" element={<FeatureGuard sectionKey={["app_user_management", "app_role_management"]} matchMode="any"><AccessUsersHubView defaultTab="users" /></FeatureGuard>} />
+                <Route path="/app-management/tenants-features" element={<FeatureGuard sectionKey={["app_onboarding", "app_section_control"]} matchMode="any"><TenantsFeaturesHubView defaultTab="onboarding" /></FeatureGuard>} />
+                <Route path="/app-management/monitoring-system" element={<FeatureGuard sectionKey={["app_activity_analytics", "settings_backup", "nav_trash"]} matchMode="any"><MonitoringSystemHubView defaultTab="analytics" /></FeatureGuard>} />
+                <Route path="/user-management" element={<FeatureGuard sectionKey="app_user_management"><AccessUsersHubView defaultTab="users" /></FeatureGuard>} />
+                <Route path="/app-management/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><TenantsFeaturesHubView defaultTab="onboarding" /></FeatureGuard>} />
+                <Route path="/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><TenantsFeaturesHubView defaultTab="onboarding" /></FeatureGuard>} />
+                <Route path="/role-management" element={<FeatureGuard sectionKey="app_role_management"><AccessUsersHubView defaultTab="roles" /></FeatureGuard>} />
+                <Route path="/activity-analytics" element={<FeatureGuard sectionKey="app_activity_analytics"><MonitoringSystemHubView defaultTab="analytics" /></FeatureGuard>} />
+                <Route path="/trash-restoration" element={<FeatureGuard sectionKey="nav_trash"><MonitoringSystemHubView defaultTab="trash" /></FeatureGuard>} />
                 <Route path="/profile-settings" element={<FeatureGuard sectionKey="settings_profile"><ProfileSettingsView /></FeatureGuard>} />
                 <Route path="/my-profile" element={<FeatureGuard sectionKey="settings_profile"><MyAcademicProfileView /></FeatureGuard>} />
                 
@@ -382,11 +376,11 @@ export default function App(): React.ReactElement {
                 <Route path="/classroom-date-format" element={<FeatureGuard sectionKey="report_copy_settings"><ClassroomReportFormatView /></FeatureGuard>} />
                 <Route path="/copy-report" element={<FeatureGuard sectionKey="report_copy_settings"><ClassroomReportFormatView /></FeatureGuard>} />
                 <Route path="/report-settings" element={<FeatureGuard sectionKey="report_copy_settings"><ClassroomReportFormatView /></FeatureGuard>} />
-                <Route path="/data-backup" element={<FeatureGuard sectionKey="settings_backup"><DataBackupView /></FeatureGuard>} />
+                <Route path="/data-backup" element={<FeatureGuard sectionKey="settings_backup"><MonitoringSystemHubView defaultTab="backup" /></FeatureGuard>} />
                 <Route path="/shortcuts" element={<FeatureGuard sectionKey="nav_shortcuts"><ShortcutsGuide /></FeatureGuard>} />
                 <Route path="/guide" element={<FeatureGuard sectionKey="nav_app_guide"><AppGuideView /></FeatureGuard>} />
                 <Route path="/about" element={<FeatureGuard sectionKey="nav_about"><AboutAppView /></FeatureGuard>} />
-                <Route path="/section-control" element={<FeatureGuard sectionKey="app_section_control"><SectionControlView /></FeatureGuard>} />
+                <Route path="/section-control" element={<FeatureGuard sectionKey="app_section_control"><TenantsFeaturesHubView defaultTab="features" /></FeatureGuard>} />
                 <Route path="/app-management/institutions" element={<FeatureGuard sectionKey="app_institutions"><InstitutionListView /></FeatureGuard>} />
                 <Route path="/institutions" element={<FeatureGuard sectionKey="app_institutions"><InstitutionListView /></FeatureGuard>} />
                 <Route path="/admin-tools" element={<DeveloperToolsHubView />} />
@@ -399,11 +393,11 @@ export default function App(): React.ReactElement {
                 <Route path="/developer-tools/:sectionId" element={<DeveloperToolsHubView />} />
                 <Route path="/sp-management" element={<DeveloperToolsHubView />} />
                 <Route path="/sp-management/:sectionId" element={<DeveloperToolsHubView />} />
-                <Route path="/app-management/role-invites" element={<Navigate to="/user-management?tab=invites" replace />} />
+                <Route path="/app-management/role-invites" element={<Navigate to="/app-management/access?tab=invites" replace />} />
                 <Route path="/app-management/notifications" element={<NotificationManagementView />} />
                 <Route path="/notifications" element={<NotificationManagementView />} />
-                <Route path="/version-control" element={<ReleaseManagementView />} />
-                <Route path="/releases" element={<ReleaseManagementView />} />
+                <Route path="/version-control" element={<MonitoringSystemHubView defaultTab="system-releases" />} />
+                <Route path="/releases" element={<MonitoringSystemHubView defaultTab="system-releases" />} />
                 {/* Enterprise Finance, Accounts, Billing & Payroll Hub Routes */}
                 <Route path="/finance" element={<FeatureGuard sectionKey="nav_finance"><FinanceHubView /></FeatureGuard>} />
                 <Route path="/finance/:tab" element={<FeatureGuard sectionKey="nav_finance"><FinanceHubView /></FeatureGuard>} />

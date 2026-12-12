@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import apiClient from '../api/axios';
 import { auth as authStore, multiAccount } from '../utils/localStore';
+import { hasInstitutionalWorkspaceAccess } from '../utils/roleUtils';
 
 const AuthContext = createContext(null);
 
@@ -40,6 +41,20 @@ export function AuthProvider({ children }) {
 
     // 1. IF RETURNING FROM GOOGLE VIA DIRECT SAME-WINDOW REDIRECT:
     if ((googleCode || googleAccess || googleId) && !isProcessingCode.current) {
+      const returnUrl = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('spr_auth_return_url') : null;
+      const isPublicOnboardingReturn = Boolean(
+        returnUrl && (returnUrl.includes('/staff-onboard') || returnUrl.includes('/staff-apply'))
+      );
+
+      // Direct app entry via Google is disabled; route general Google callbacks directly to the landing page
+      if (!isPublicOnboardingReturn) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        if (!window.location.pathname.startsWith('/landing')) {
+          window.location.href = '/landing';
+        }
+        return;
+      }
+
       const codeKey = googleCode || googleAccess || googleId;
       const alreadyHandled = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(`spr_code_handled_${codeKey}`);
       if (alreadyHandled) {
@@ -57,22 +72,17 @@ export function AuthProvider({ children }) {
       window.history.replaceState({}, document.title, window.location.pathname);
 
       const payload = googleCode
-        ? { code: googleCode, redirect_uri: window.location.origin }
-        : { access_token: googleAccess, id_token: googleId };
+        ? { code: googleCode, redirect_uri: window.location.origin, portal_context: 'staff_onboarding' }
+        : { access_token: googleAccess, id_token: googleId, portal_context: 'staff_onboarding' };
 
       apiClient.post('/api/v1/auth/google/', payload)
         .then(res => {
           saveTokens(res.data);
           try {
             sessionStorage.removeItem('spr_auth_error');
+            sessionStorage.removeItem('spr_auth_return_url');
           } catch {}
-          const returnUrl = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('spr_auth_return_url') : null;
-          if (returnUrl) {
-            try { sessionStorage.removeItem('spr_auth_return_url'); } catch {}
-            window.location.href = returnUrl;
-          } else {
-            window.location.href = '/dashboard';
-          }
+          window.location.href = returnUrl;
         })
         .catch(err => {
           console.error('[AuthProvider] Direct Google Exchange Error:', err?.response?.data || err?.message);
@@ -80,11 +90,10 @@ export function AuthProvider({ children }) {
           try {
             sessionStorage.setItem('spr_auth_error', errorMsg);
           } catch {}
-          const returnUrl = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('spr_auth_return_url') : null;
           if (returnUrl) {
             window.location.href = returnUrl;
-          } else if (!window.location.pathname.startsWith('/login')) {
-            window.location.href = '/login';
+          } else {
+            window.location.href = '/landing';
           }
         })
         .finally(() => {
@@ -262,22 +271,27 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Google OAuth2 Token Exchange
-  const loginWithGoogle = async (googlePayload) => {
+  // Google OAuth2 Token Exchange (scoped for authorized onboarding portals)
+  const loginWithGoogle = async (googlePayload, options = {}) => {
     setIsLoading(true);
     try {
       const payload = typeof googlePayload === 'string'
-        ? { id_token: googlePayload }
+        ? { id_token: googlePayload, portal_context: options?.portalContext }
         : {
             id_token: googlePayload.id_token || googlePayload.credential,
             access_token: googlePayload.access_token,
             credential: googlePayload.credential,
+            portal_context: options?.portalContext,
           };
 
       const res = await apiClient.post('/api/v1/auth/google/', payload);
       if (res.data && res.data.access) {
         saveTokens(res.data);
-        return { success: true, user: res.data.user };
+        return {
+          success: true,
+          user: res.data.user,
+          hasWorkspaceAccess: hasInstitutionalWorkspaceAccess(res.data.user),
+        };
       }
       return { success: false, error: 'Google OAuth exchange failed' };
     } catch (err) {
@@ -290,7 +304,11 @@ export function AuthProvider({ children }) {
           : err.message === 'Network Error'
           ? 'Cannot connect to backend API. Please verify server status and network.'
           : 'Google sign-in was cancelled or failed.');
-      return { success: false, error: errorMsg };
+      return {
+        success: false,
+        error: errorMsg,
+        redirectTo: err.response?.data?.redirect_to || '/landing',
+      };
     } finally {
       setIsLoading(false);
     }
@@ -334,13 +352,27 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Request Password Reset Link
-  const requestPasswordReset = async (email) => {
+  // Request Password Reset Link (supports Email or Institutional ID / Phone lookup)
+  const requestPasswordReset = async (identifierOrEmail) => {
     try {
-      const res = await apiClient.post('/api/v1/auth/password-reset/', { email });
-      return { success: true, message: res.data.message };
+      const trimmed = String(identifierOrEmail || '').trim();
+      const res = await apiClient.post('/api/v1/auth/password-reset/', {
+        identifier: trimmed,
+        email: trimmed,
+      });
+      return {
+        success: true,
+        message: res.data.message,
+        mode: res.data.mode || 'email_sent',
+        maskedEmail: res.data.masked_email || '',
+      };
     } catch (err) {
-      const errorMsg = err.response?.data?.error || 'Failed to send reset link.';
+      const errorMsg =
+        err.response?.data?.error ||
+        err.response?.data?.detail ||
+        err.response?.data?.identifier?.[0] ||
+        err.response?.data?.email?.[0] ||
+        'Failed to process password reset request.';
       return { success: false, error: errorMsg };
     }
   };

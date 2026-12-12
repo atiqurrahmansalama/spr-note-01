@@ -21,9 +21,19 @@ class UserViewSet(viewsets.ModelViewSet):
         
         if is_super:
             qs = User.objects.all().select_related('role', 'institution').order_by('-date_joined')
-            tenant_id = get_scoped_tenant_id(self.request)
-            if tenant_id:
-                qs = qs.filter(institution_id=tenant_id)
+            scope = (self.request.query_params.get('scope') or '').strip().lower()
+            raw_tenant = (self.request.query_params.get('tenant_id') or '').strip()
+
+            # Allow Super Admin full global visibility (and detail access across tenants/public Google users)
+            if self.action == 'list':
+                if scope == 'all' or raw_tenant.upper() == 'ALL':
+                    pass
+                elif scope in ('unassigned', 'general', 'google_public', 'no_institution'):
+                    qs = qs.filter(institution__isnull=True)
+                else:
+                    tenant_id = get_scoped_tenant_id(self.request)
+                    if tenant_id:
+                        qs = qs.filter(institution_id=tenant_id)
         elif is_admin:
             if user.institution_id:
                 qs = User.objects.filter(institution_id=user.institution_id).select_related('role', 'institution').order_by('-date_joined')
@@ -38,14 +48,23 @@ class UserViewSet(viewsets.ModelViewSet):
         role_code = self.request.query_params.get('role_code') or self.request.query_params.get('user_type') or self.request.query_params.get('role')
         if role_code and role_code.upper() != 'ALL':
             qs = qs.filter(Q(role__code__iexact=role_code) | Q(user_type__iexact=role_code))
-        
+
+        provider_param = (self.request.query_params.get('auth_provider') or '').strip().lower()
+        if provider_param and provider_param != 'all':
+            if provider_param == 'google':
+                qs = qs.filter(Q(auth_provider='google') | (Q(google_sub_id__isnull=False) & ~Q(google_sub_id='')))
+            elif provider_param == 'email':
+                qs = qs.exclude(auth_provider='google').exclude(email__isnull=True).exclude(email='')
+
         search = self.request.query_params.get('search')
         if search:
             qs = qs.filter(
                 Q(first_name__icontains=search) |
+                Q(last_name__icontains=search) |
                 Q(name__icontains=search) |
                 Q(phone_number__icontains=search) |
-                Q(email__icontains=search)
+                Q(email__icontains=search) |
+                Q(institution__name__icontains=search)
             )
         return qs
 
@@ -91,12 +110,36 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='reset-password')
     def reset_password(self, request, pk=None):
         user = self.get_object()
+        requester = request.user
+        is_admin_actor = (
+            requester.is_superuser
+            or requester.is_staff
+            or getattr(requester, 'user_type', '').upper() in ['SUPER_ADMIN', 'ADMIN']
+        )
+        if not is_admin_actor and user.id != requester.id:
+            return Response({'error': 'You do not have permission to reset this password.'}, status=status.HTTP_403_FORBIDDEN)
+
+        from core.services.password_service import reset_user_account_password
+
         new_password = request.data.get('new_password') or request.data.get('password')
-        if not new_password or len(str(new_password).strip()) < 8:
-            return Response({'error': 'Password must be at least 8 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
-        user.set_password(str(new_password).strip())
-        user.save()
-        return Response({'success': True, 'message': 'Password has been reset successfully.'}, status=status.HTTP_200_OK)
+        auto_generate = bool(request.data.get('auto_generate', False))
+        try:
+            payload = reset_user_account_password(
+                user,
+                new_password=new_password,
+                auto_generate=auto_generate,
+                performed_by=requester,
+                ip_address=get_client_ip(request),
+            )
+            return Response(payload, status=status.HTTP_200_OK)
+        except Exception as exc:
+            detail = getattr(exc, 'detail', None) or str(exc)
+            if isinstance(detail, dict):
+                msg = next((v[0] if isinstance(v, list) else str(v) for v in detail.values()), 'Failed to reset password.')
+            else:
+                msg = str(detail)
+            status_code = status.HTTP_403_FORBIDDEN if exc.__class__.__name__ == 'PermissionDenied' else status.HTTP_400_BAD_REQUEST
+            return Response({'error': msg, 'detail': msg}, status=status_code)
 
     @action(detail=False, methods=['post'], url_path='bulk-actions')
     def bulk_actions(self, request):

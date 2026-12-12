@@ -1047,8 +1047,10 @@ class ApprovalService:
         if auto_approve:
             return cls.approve_request(
                 approval_request_id=req.id,
-                reviewer=req.submitted_by,
+                reviewer=None,
                 admin_remarks="Auto-approved by system policy",
+                bypass_stage_auth=True,
+                complete_all_stages=True,
             )
 
         notify_stage_approvers(req, normalized_chain[0] if normalized_chain else None)
@@ -1188,6 +1190,8 @@ class ApprovalService:
         overrides: Optional[Dict[str, Any]] = None,
         admin_remarks: str = "",
         effective_date: Optional[Any] = None,
+        bypass_stage_auth: bool = False,
+        complete_all_stages: bool = False,
     ) -> Dict[str, Any]:
         req = ApprovalRequest.objects.select_for_update().filter(id=approval_request_id).first()
         if not req:
@@ -1205,7 +1209,7 @@ class ApprovalService:
         stage_idx = current_stage - 1
         active_stage = chain[stage_idx] if stage_idx < len(chain) else None
 
-        if reviewer and not is_user_authorized_for_stage(reviewer, req.institution, active_stage):
+        if reviewer and not bypass_stage_auth and not is_user_authorized_for_stage(reviewer, req.institution, active_stage):
             target_label = (
                 (active_stage.get("approver_user_name") or active_stage.get("approver_role_name") or "Assigned Reviewer")
                 if active_stage else "Assigned Reviewer"
@@ -1222,7 +1226,17 @@ class ApprovalService:
             or "Administrator"
         ) if reviewer_obj else "System"
 
-        if active_stage is not None:
+        if complete_all_stages:
+            for idx in range(stage_idx, len(chain)):
+                stage_entry = dict(chain[idx]) if isinstance(chain[idx], dict) else {}
+                stage_entry["status"] = "APPROVED"
+                stage_entry["reviewed_by_id"] = str(reviewer_obj.id) if reviewer_obj else None
+                stage_entry["reviewed_by_name"] = reviewer_name
+                stage_entry["reviewed_at"] = timezone.now().isoformat()
+                stage_entry["remarks"] = admin_remarks or "Auto-approved by system policy"
+                chain[idx] = stage_entry
+            current_stage = total_stages
+        elif active_stage is not None:
             active_stage["status"] = "APPROVED"
             active_stage["reviewed_by_id"] = str(reviewer_obj.id) if reviewer_obj else None
             active_stage["reviewed_by_name"] = reviewer_name

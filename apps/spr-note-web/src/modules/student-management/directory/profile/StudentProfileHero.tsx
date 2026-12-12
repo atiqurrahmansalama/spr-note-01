@@ -9,6 +9,7 @@ import {
   QrCodeIcon,
   EditIcon,
   CopyIcon,
+  KeyIcon,
 } from '../../../../components/ui/Icons';
 import ActionMenu from '../../../../components/ui/ActionMenu';
 import StatusBadge from '../../../../components/ui/StatusBadge';
@@ -22,6 +23,7 @@ export interface StudentProfileHeroProps {
   canTransferStudent?: boolean;
   onOpenQrModal?: () => void;
   onOpenTransferModal?: () => void;
+  onOpenResetPassword?: () => void;
 }
 
 export const StudentProfileHero: React.FC<StudentProfileHeroProps> = ({
@@ -30,6 +32,7 @@ export const StudentProfileHero: React.FC<StudentProfileHeroProps> = ({
   canTransferStudent = true,
   onOpenQrModal,
   onOpenTransferModal,
+  onOpenResetPassword,
 }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -69,6 +72,15 @@ export const StudentProfileHero: React.FC<StudentProfileHeroProps> = ({
             label: 'Transfer Class / Group',
             icon: TransferIcon,
             onClick: () => onOpenTransferModal?.(),
+          },
+        ]
+      : []),
+    ...(canEditStudent && onOpenResetPassword
+      ? [
+          {
+            label: 'Reset Password',
+            icon: KeyIcon,
+            onClick: () => onOpenResetPassword(),
           },
         ]
       : []),

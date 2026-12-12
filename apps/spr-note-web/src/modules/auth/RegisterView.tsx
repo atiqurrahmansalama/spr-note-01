@@ -5,7 +5,6 @@ import { useToast } from "../../context/ToastContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import PublicPortalShell from "../../components/layout/PublicPortalShell";
 import PortalInputField from "../../components/auth/PortalInputField";
-import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import {
   UserIcon,
   MailIcon,
@@ -303,16 +302,6 @@ export default function RegisterView(): React.JSX.Element {
     }
   };
 
-  const handleGoogleSuccess = () => {
-    showToast(t("googleSuccess", "Signed in with Google successfully!"), "success");
-    navigate("/dashboard");
-  };
-
-  const handleGoogleError = (errMsg: string) => {
-    setFormError(errMsg);
-    showToast(errMsg, "error");
-  };
-
   return (
     <PublicPortalShell
       maxWidth="lg"
@@ -340,15 +329,6 @@ export default function RegisterView(): React.JSX.Element {
               </p>
             </div>
           </div>
-
-          {/* Google OAuth Onboarding CTA */}
-          <GoogleSignInButton
-            label={t("signUpWithGoogle", "Sign up with Google")}
-            dividerLabel={t("orCreateWithEmail", "OR REGISTER WITH EMAIL")}
-            disabled={loading}
-            onSuccess={handleGoogleSuccess}
-            onError={handleGoogleError}
-          />
 
           {/* Alert Banner */}
           {formError && (

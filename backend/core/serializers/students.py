@@ -159,6 +159,20 @@ class StudentSerializer(serializers.ModelSerializer):
     unique_id = serializers.CharField(source='uniq_id', required=False, allow_blank=True, allow_null=True)
     group = serializers.CharField(source='group_name', required=False, allow_blank=True, allow_null=True)
     is_active = serializers.BooleanField(read_only=True)
+    user_id = serializers.IntegerField(source='user.id', read_only=True, allow_null=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True, allow_null=True)
+    user_phone = serializers.CharField(source='user.phone_number', read_only=True, allow_null=True)
+    has_user_account = serializers.SerializerMethodField()
+    login_id = serializers.SerializerMethodField()
+
+    def get_has_user_account(self, obj):
+        return bool(obj.user_id)
+
+    def get_login_id(self, obj):
+        if obj.user_id and obj.user:
+            from core.services.password_service import resolve_user_login_handle
+            return resolve_user_login_handle(obj.user, fallback_code=obj.uniq_id or '')
+        return obj.student_id_card_number or obj.uniq_id or ''
 
     def get_academic_year(self, obj):
         if hasattr(obj, 'academic_detail') and obj.academic_detail and obj.academic_detail.session_year:
@@ -193,6 +207,7 @@ class StudentSerializer(serializers.ModelSerializer):
             'group_name', 'group', 'sub',
             'academic_year', 'session_year',
             'admission_date', 'status', 'is_active', 'is_deleted',
+            'user_id', 'user_email', 'user_phone', 'has_user_account', 'login_id',
             'education_status', 'target_status',
             'details',
             'created_at', 'updated_at',

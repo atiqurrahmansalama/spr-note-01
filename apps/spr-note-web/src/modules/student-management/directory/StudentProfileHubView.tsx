@@ -6,6 +6,7 @@ import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSidebarContext';
 import { PageContainer } from '../../../components/layout';
 import AccessDeniedView from '../../../components/common/AccessDeniedView';
+import { usePasswordResetDrawer } from '../../../components/common/password-reset';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import {
   StudentIcon,
@@ -59,6 +60,7 @@ export const StudentProfileHubView: React.FC<StudentProfileHubViewProps> = ({
 
   // Modals state
   const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false);
+  const openPasswordResetDrawer = usePasswordResetDrawer();
   const [previewDoc, setPreviewDoc] = useState<StudentVaultDocument | null>(null);
   const [renameDocTarget, setRenameDocTarget] = useState<StudentVaultDocument | null>(null);
   const [newDocTitle, setNewDocTitle] = useState<string>('');
@@ -369,6 +371,20 @@ export const StudentProfileHubView: React.FC<StudentProfileHubViewProps> = ({
           canTransferStudent={canTransferStudent}
           onOpenQrModal={() => setIsQrModalOpen(true)}
           onOpenTransferModal={() => openDrawer('student-transfer', { studentId: student.id, student })}
+          onOpenResetPassword={() =>
+            openPasswordResetDrawer(
+              {
+                id: student.id,
+                name: student.name_en || student.name || 'Student',
+                code: student.student_id_card_number || student.uniq_id || String(student.id),
+                loginId: student.student_id_card_number || student.uniq_id || String(student.id),
+                email: (student as any).email || null,
+                roleLabel: 'Student',
+                endpoint: `/api/v1/students/${student.id}/reset-password/`,
+              },
+              { onResetSuccess: () => loadStudentProfile(false) }
+            )
+          }
         />
 
         {/* 2. Reusable Enterprise Tab Switcher & Panels */}

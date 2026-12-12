@@ -3,6 +3,7 @@ import { fetchWithAuth } from '../../../../utils/authService';
 import { useToast } from '../../../../context/ToastContext';
 import { useUserTranslation } from './useUserTranslation';
 import { UserRecord, UserSessionRecord } from '../types';
+import { getAuthProviderCsvLabel } from '../utils/authProvider';
 
 export function useUserActions(onRefresh?: () => void) {
   const { showToast } = useToast();
@@ -237,7 +238,7 @@ export function useUserActions(onRefresh?: () => void) {
           const email = `"${u.email || ''}"`;
           const phone = `"${u.phone_number || ''}"`;
           const role = `"${u.role?.name || u.role_info?.name || u.user_type || 'User'}"`;
-          const provider = u.auth_provider === 'google' ? 'Google' : 'Email/Password';
+          const provider = getAuthProviderCsvLabel(u);
           const status = u.is_active !== false && !u.is_deactivated ? 'Active' : 'Inactive';
           const joined = `"${u.date_joined || u.formatted_created_at || ''}"`;
 

@@ -194,6 +194,30 @@ class StaffProfileViewSet(viewsets.ModelViewSet):
             "details": result
         }, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['post'], url_path='reset-password', permission_classes=[IsAuthenticated, IsInstitutionAdmin])
+    def reset_password(self, request, pk=None):
+        from core.services.password_service import reset_user_account_password
+
+        staff = self.get_object()
+        new_password = request.data.get('new_password') or request.data.get('password')
+        auto_generate = bool(request.data.get('auto_generate', False)) or not str(new_password or '').strip()
+        payload = reset_user_account_password(
+            staff.user,
+            new_password=new_password,
+            auto_generate=auto_generate,
+            performed_by=request.user,
+            account_code=staff.employee_id or '',
+            display_name=(
+                getattr(staff.user, 'name', '')
+                or f"{getattr(staff.user, 'first_name', '') or ''} {getattr(staff.user, 'last_name', '') or ''}".strip()
+                or staff.employee_id
+                or 'Staff Member'
+            ),
+            role_label=staff.designation or staff.staff_type or 'STAFF',
+        )
+        payload['staff_id'] = str(staff.id)
+        return Response(payload, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=['post'], url_path='invite', permission_classes=[IsAuthenticated, IsInstitutionAdmin])
     def invite(self, request):
         from core.services import StaffOnboardingService

@@ -217,6 +217,7 @@ class GoogleOAuthSerializer(serializers.Serializer):
     credential = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     code = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     redirect_uri = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    portal_context = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
     def validate(self, attrs):
         id_token = (attrs.get('id_token') or '').strip()
@@ -268,7 +269,16 @@ class ResendVerificationSerializer(serializers.Serializer):
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
-    email = serializers.EmailField(required=True)
+    email = serializers.CharField(required=False, allow_blank=True)
+    identifier = serializers.CharField(required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        raw = (attrs.get('identifier') or attrs.get('email') or '').strip()
+        if not raw:
+            raise serializers.ValidationError({'identifier': 'Please enter your ID, email address, or phone number.'})
+        attrs['identifier'] = raw
+        attrs['email'] = raw
+        return attrs
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
@@ -320,6 +330,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
     formatted_created_at = serializers.SerializerMethodField()
     is_online = serializers.SerializerMethodField()
     last_activity = serializers.SerializerMethodField()
+    resolved_auth_provider = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
@@ -338,6 +349,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
             'role',
             'role_info',
             'auth_provider',
+            'resolved_auth_provider',
             'is_email_verified',
             'avatar_url',
             'assigned_group',
@@ -383,6 +395,22 @@ class UserAdminSerializer(serializers.ModelSerializer):
         if hasattr(obj, 'date_joined') and obj.date_joined:
             return obj.date_joined.strftime("%b %d, %Y")
         return "--"
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_resolved_auth_provider(self, obj):
+        if getattr(obj, 'auth_provider', '') == 'google' or getattr(obj, 'google_sub_id', None):
+            return 'google'
+        email_val = (getattr(obj, 'email', '') or '').strip()
+        if email_val:
+            return 'email'
+        phone_val = (getattr(obj, 'phone_number', '') or '').strip()
+        upper_phone = phone_val.upper()
+        user_type = (getattr(obj, 'user_type', '') or '').upper()
+        if upper_phone.startswith(('STU-', 'STD-', 'EMP-', 'GRD-')) or user_type == 'STUDENT':
+            return 'id'
+        if phone_val and phone_val.lstrip('+').replace('-', '').replace(' ', '').isdigit():
+            return 'phone'
+        return 'id' if user_type in ('STUDENT', 'GUARDIAN') else 'email'
 
 
     def create(self, validated_data):

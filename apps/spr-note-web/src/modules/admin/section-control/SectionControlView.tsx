@@ -26,7 +26,11 @@ import {
  * Enterprise orchestrator for Feature & Module Control (Multi-Tier Feature Toggles).
  * Supports Global, Role, Group, and User scopes with real-time inheritance evaluation and audit logs.
  */
-export const SectionControlView: React.FC = () => {
+export interface SectionControlViewProps {
+  embedded?: boolean;
+}
+
+export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded = false }) => {
   const { t, formatNumber } = useSectionTranslation();
   const {
     activeScope,
@@ -186,8 +190,8 @@ export const SectionControlView: React.FC = () => {
     };
   }, [categories, modifiedFlags]);
 
-  return (
-    <PageContainer maxWidth="7xl" className="space-y-4 sm:space-y-6 pb-32 sm:pb-36">
+  const innerContent = (
+    <>
       {/* 1. Scope Tabs */}
       <TabSwitcher
         tabs={tabs}
@@ -311,6 +315,16 @@ export const SectionControlView: React.FC = () => {
         isPrimaryLoading={saving}
         primaryLoadingText={t('actions.saving', 'Saving...')}
       />
+    </>
+  );
+
+  if (embedded) {
+    return <div className="space-y-4 sm:space-y-6 pb-28">{innerContent}</div>;
+  }
+
+  return (
+    <PageContainer maxWidth="7xl" className="space-y-4 sm:space-y-6 pb-32 sm:pb-36">
+      {innerContent}
     </PageContainer>
   );
 };

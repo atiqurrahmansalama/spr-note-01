@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '@/components/ui/PageHeader';
 import TabSwitcher from '@/components/ui/TabSwitcher';
@@ -8,14 +8,19 @@ import DeleteImpactModal from '@/components/common/DeleteImpactModal';
 import {
   RadioTowerIcon,
   SignalIcon,
+  MailIcon,
   SparklesIcon,
   TemplateIcon,
   SendIcon,
   MessageSquareIcon,
   PlusIcon,
 } from '@/components/ui/Icons';
+import { useAuth } from '@/context/AuthContext';
+import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { isUserSuperAdmin } from '@/utils/roleUtils';
+import { EmailTemplatesPreviewPanel } from '@/modules/settings/institution-settings/EmailTemplatesPreviewPanel';
 import { useNotificationsAdminTranslation } from '../locales';
 import {
   GatewaysTab,
@@ -67,6 +72,9 @@ interface DeletingItem {
  * automated trigger rules, broadcast desk, quick notifications, and delivery audit logs.
  */
 export default function NotificationManagementView() {
+  const { user } = useAuth();
+  const { isMultiTenantAdmin } = useTenant();
+  const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
   const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const { t } = useNotificationsAdminTranslation();
@@ -74,16 +82,20 @@ export default function NotificationManagementView() {
 
   const tabs = useMemo(
     () => [
-      { id: 'gateways', label: t('hub.tabs.gateways', 'Gateways'), icon: SignalIcon },
+      { id: 'gateways', label: t('hub.tabs.pushSmsGateways', 'Push & SMS Gateways'), icon: SignalIcon },
+      ...(isSuperAdmin
+        ? [{ id: 'email-mailer', label: t('hub.tabs.emailMailer', 'Email Templates & Mailer'), icon: MailIcon }]
+        : []),
       { id: 'triggers', label: t('hub.tabs.triggers', 'Trigger Rules'), icon: SparklesIcon },
       { id: 'templates', label: t('hub.tabs.templates', 'Template Studio'), icon: TemplateIcon },
-      { id: 'broadcast', label: t('hub.tabs.broadcast', 'Manual Broadcast'), icon: SendIcon },
+      { id: 'broadcast', label: t('hub.tabs.broadcast', 'Broadcast'), icon: SendIcon },
       { id: 'logs', label: t('hub.tabs.logs', 'Delivery Logs'), icon: MessageSquareIcon },
     ],
-    [t]
+    [isSuperAdmin, t]
   );
 
-  const activeTab = searchParams.get('tab') || 'gateways';
+  const rawTab = searchParams.get('tab') || 'gateways';
+  const activeTab = tabs.some((tab) => tab.id === rawTab) ? rawTab : 'gateways';
 
   const setActiveTab = (tabId: string) => {
     setSearchParams(
@@ -282,7 +294,7 @@ export default function NotificationManagementView() {
       <div className="print:hidden">
         <PageHeader
           icon={RadioTowerIcon}
-          title={t('hub.title', 'Notification Ecosystem & Control Hub')}
+          title={t('hub.consoleTitle', 'Messaging Console')}
           subtitle={t(
             'hub.subtitle',
             'Enterprise console for multi-channel gateways, DocLab-powered smart templates, automated trigger rules, broadcasts, and delivery audit logs.'
@@ -341,6 +353,8 @@ export default function NotificationManagementView() {
           onRefreshData={loadData}
         />
       )}
+
+      {activeTab === 'email-mailer' && isSuperAdmin && <EmailTemplatesPreviewPanel />}
 
       {activeTab === 'triggers' && <TriggerRulesTab />}
 

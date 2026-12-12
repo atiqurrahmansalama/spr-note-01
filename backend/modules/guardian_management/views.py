@@ -422,25 +422,31 @@ class GuardianProfileViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='reset-credentials')
     @transaction.atomic
     def reset_credentials(self, request, pk=None):
+        from core.services.password_service import reset_user_account_password
+
         self._require_admin_mutation()
         gp = self.get_object()
         if not gp.user:
             raise ValidationError({'detail': 'No login user attached to this guardian.'})
-        new_password = _generate_initial_login_password()
-        gp.user.set_password(new_password)
-        gp.user.is_active = True
-        gp.user.save(update_fields=['password', 'is_active'])
+
+        new_password = request.data.get('new_password') or request.data.get('password')
+        auto_generate = bool(request.data.get('auto_generate', False)) or not str(new_password or '').strip()
+        payload = reset_user_account_password(
+            gp.user,
+            new_password=new_password,
+            auto_generate=auto_generate,
+            performed_by=request.user,
+            account_code=gp.guardian_code or '',
+            display_name=gp.name_en or gp.name_bn or gp.user.name or '',
+            role_label='GUARDIAN',
+        )
         if not gp.portal_enabled:
             gp.portal_enabled = True
             gp.save(update_fields=['portal_enabled'])
         return Response({
+            **payload,
             'guardian_id': gp.id,
             'guardian_code': gp.guardian_code,
-            'name': gp.name_en or gp.name_bn or gp.user.name or '',
-            'login_id': gp.user.email or gp.user.phone_number,
-            'phone_number': gp.user.phone_number,
-            'email': gp.user.email or '',
-            'new_password': new_password,
         })
 
     @action(detail=False, methods=['post'], url_path='backfill-accounts', permission_classes=[IsAuthenticated, IsAdminUserRole])

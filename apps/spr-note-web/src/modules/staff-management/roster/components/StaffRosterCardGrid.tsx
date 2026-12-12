@@ -2,18 +2,14 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TeacherIcon,
-  SearchIcon,
-  EditIcon,
-  TrashIcon,
   WhatsAppIcon,
   PhoneIcon,
-  ClassIcon,
-  DutyIcon,
 } from '@/components/ui/Icons';
 import DataCardGrid from '@/components/ui/DataCardGrid';
 import ActionMenu from '@/components/ui/ActionMenu';
 import { useStaffTranslation } from '../../locales';
 import { formatEnglishDesignation } from '../utils/designationUtils';
+import { buildStaffActionMenuItems, getStaffProfileUrl } from './staffActionMenu';
 import type { StaffMember, StaffRankItem } from '../../types';
 
 interface StaffRosterCardGridProps {
@@ -22,6 +18,7 @@ interface StaffRosterCardGridProps {
   isLoading: boolean;
   onOpenClassesModal: (staff: StaffMember) => void;
   onOpenDutiesModal: (staff: StaffMember) => void;
+  onResetPassword?: (staff: StaffMember) => void;
   onDeleteStaff: (staff: StaffMember) => void;
 }
 
@@ -31,46 +28,22 @@ export const StaffRosterCardGrid: React.FC<StaffRosterCardGridProps> = ({
   isLoading,
   onOpenClassesModal,
   onOpenDutiesModal,
+  onResetPassword,
   onDeleteStaff,
 }) => {
   const navigate = useNavigate();
   const { t } = useStaffTranslation();
 
-  const getStaffProfileUrl = (s: StaffMember) => `/staff/${s.employee_id ? s.employee_id.toLowerCase() : s.id}`;
-
-  const getActionMenuItems = (s: StaffMember) => [
-    {
-      label: t('viewProfile', 'View Profile'),
-      icon: SearchIcon,
-      onClick: () => navigate(getStaffProfileUrl(s)),
-    },
-    {
-      label: t('editProfile', 'Edit Profile'),
-      icon: EditIcon,
-      onClick: () => navigate(getStaffProfileUrl(s)),
-    },
-    ...(s.staff_type === 'TEACHING'
-      ? [
-          {
-            label: t('assignClasses', 'Assign Classes'),
-            icon: ClassIcon,
-            onClick: () => onOpenClassesModal(s),
-          },
-        ]
-      : []),
-    {
-      label: t('assignDuties', 'Assign Duties'),
-      icon: DutyIcon,
-      onClick: () => onOpenDutiesModal(s),
-    },
-    { divider: true },
-    {
-      label: t('deleteRecord', 'Delete Record'),
-      icon: TrashIcon,
-      danger: true,
-      onClick: () => onDeleteStaff(s),
-    },
-  ];
+  const getActionMenuItems = (s: StaffMember) =>
+    buildStaffActionMenuItems({
+      staff: s,
+      t,
+      onNavigateProfile: (url) => navigate(url),
+      onOpenClassesModal,
+      onOpenDutiesModal,
+      onResetPassword,
+      onDeleteStaff,
+    });
 
   return (
     <DataCardGrid

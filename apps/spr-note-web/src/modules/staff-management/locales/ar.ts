@@ -17,6 +17,7 @@ export const ar = {
   editProfile: 'تعديل الملف',
   assignClasses: 'تكليف الفصول',
   assignDuties: 'تكليف الواجبات',
+  resetPassword: 'إعادة تعيين كلمة المرور',
   whatsappMessage: 'رسالة واتساب',
   deleteRecord: 'حذف السجل',
   deleteConfirm: 'هل أنت متأكد من حذف الموظف "{{name}}"؟',

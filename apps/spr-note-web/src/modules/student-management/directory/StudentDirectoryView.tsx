@@ -38,6 +38,7 @@ import ViewModeToggle from "../../../components/ui/ViewModeToggle";
 import IconButton from "../../../components/ui/IconButton";
 import { PageContainer } from "../../../components/layout";
 import AccessDeniedView from "../../../components/common/AccessDeniedView";
+import { usePasswordResetDrawer } from "../../../components/common/password-reset";
 import {
   StudentCard,
   StudentBulkModal,
@@ -89,6 +90,7 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
   const [bulkActionType, setBulkActionType] = useState<BulkActionType>("change_status");
   const [bulkStatusInput, setBulkStatusInput] = useState<string>("Active");
   const [showBulkModal, setShowBulkModal] = useState<boolean>(false);
+  const openPasswordResetDrawer = usePasswordResetDrawer();
 
   // 1. Data hook
   const {
@@ -394,6 +396,24 @@ export default function StudentDirectoryView({}: StudentDirectoryViewProps) {
       openDrawer("student-transfer", { studentId: student.id, student, isBulk: false, studentIds: [student.id] }),
     onUpdateStatus: (student) =>
       openDrawer("student-status", { studentId: student.id, student }),
+    onResetPassword: (student) =>
+      openPasswordResetDrawer(
+        {
+          id: student.id,
+          name: student.name_en || student.name || "Student",
+          code: student.student_id_card_number || student.uniq_id || String(student.id),
+          loginId:
+            (student as any).login_id ||
+            student.student_id_card_number ||
+            student.uniq_id ||
+            String(student.id),
+          email: (student as any).user_email || null,
+          phone: (student as any).user_phone || null,
+          roleLabel: "Student",
+          endpoint: `/api/v1/students/${student.id}/reset-password/`,
+        },
+        { onResetSuccess: () => refreshData() }
+      ),
   });
 
   // Synchronize active highlight from URL param and automatically clear after 2.4 seconds

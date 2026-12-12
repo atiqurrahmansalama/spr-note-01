@@ -19,6 +19,9 @@ export interface UserLike {
   id?: number | string;
   is_superuser?: boolean;
   is_academy_admin?: boolean;
+  institution_id?: string | number | null;
+  institution?: string | number | { id?: string | number | null } | null;
+  institution_details?: { id?: string | number | null } | null;
   user_type?: string | null;
   role?: string | RoleRecordLike | null;
   role_info?: string | RoleRecordLike | null;
@@ -27,6 +30,7 @@ export interface UserLike {
   role_name?: string | null;
   staff_profile?: {
     staff_type?: string | null;
+    institution_id?: string | number | null;
   } | null;
 }
 
@@ -169,6 +173,24 @@ export function isUserAcademyAdmin(
   if (user.is_academy_admin) return true;
   if (user.staff_profile?.staff_type === 'ADMIN') return true;
   return ADMIN_ARCHETYPE_CODES.has(extractRoleCode(user));
+}
+
+/**
+ * Checks whether an authenticated user belongs to an institutional ERP workspace
+ * (linked academy, staff profile, or platform Super Admin). Standalone general users
+ * without an academy binding are kept on the public landing page rather than entering the app.
+ */
+export function hasInstitutionalWorkspaceAccess(user?: UserLike | null): boolean {
+  if (!user || typeof user !== 'object') return false;
+  if (isUserSuperAdmin(user)) return true;
+
+  const instId =
+    user.institution_id ??
+    (typeof user.institution === 'object' ? user.institution?.id : user.institution) ??
+    user.institution_details?.id ??
+    user.staff_profile?.institution_id;
+
+  return Boolean(instId !== null && instId !== undefined && String(instId).trim() !== '');
 }
 
 export interface EffectiveDashboardRoleParams {

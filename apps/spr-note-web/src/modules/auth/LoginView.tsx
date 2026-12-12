@@ -5,12 +5,12 @@ import { useToast } from "../../context/ToastContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { PublicPortalShell } from "../../components/layout";
 import {
-  GoogleSignInButton,
   PortalInputField,
   isValidLoginIdentifier,
 } from "../../components/auth";
 import ForgotPasswordModal from "./ForgotPasswordModal";
 import { getLastActiveRoute } from "../../utils/navigationHistory";
+import { hasInstitutionalWorkspaceAccess } from "../../utils/roleUtils";
 import { preloadRouteChunk } from "../../utils/routePreloader";
 import {
   AcademicCapIcon,
@@ -48,7 +48,10 @@ export default function LoginView(): React.JSX.Element {
     preloadRouteChunk(target);
   }, []);
 
-  const resolvePostLoginTarget = useCallback(() => {
+  const resolvePostLoginTarget = useCallback((loggedInUser?: any) => {
+    if (loggedInUser && !hasInstitutionalWorkspaceAccess(loggedInUser)) {
+      return "/landing";
+    }
     if (returnToRef.current) {
       return returnToRef.current;
     }
@@ -169,7 +172,7 @@ export default function LoginView(): React.JSX.Element {
 
     if (result.success) {
       showToast(t("loginSuccess", "Signed in successfully!"), "success");
-      navigate(resolvePostLoginTarget(), { replace: true });
+      navigate(resolvePostLoginTarget((result as any).user), { replace: true });
     } else {
       const errMsg = result.error || t("authFailed", "Authentication failed.");
       setAuthErrorBanner(errMsg);
@@ -178,22 +181,14 @@ export default function LoginView(): React.JSX.Element {
   };
 
   const urlParams = new URLSearchParams(window.location.search);
-  const isExchangingCode = urlParams.has("code") || urlParams.has("access_token");
+  const hasOAuthRedirect =
+    urlParams.has("code") || urlParams.has("access_token") || urlParams.has("id_token");
 
-  if (isExchangingCode) {
-    return (
-      <PublicPortalShell maxWidth="md">
-        <div className="flex items-center justify-center">
-          <div className="flex items-center gap-3 theme-bg-surface border-0 ring-0 px-6 py-4 rounded-3xl shadow-2xl">
-            <SpinnerIcon className="w-5 h-5 theme-accent shrink-0" />
-            <span className="text-sm font-medium theme-text-primary">
-              {t("completingGoogleAuth", "Completing Google Authentication...")}
-            </span>
-          </div>
-        </div>
-      </PublicPortalShell>
-    );
-  }
+  useEffect(() => {
+    if (hasOAuthRedirect) {
+      navigate("/landing", { replace: true });
+    }
+  }, [hasOAuthRedirect, navigate]);
 
   return (
     <PublicPortalShell maxWidth="md">
@@ -229,20 +224,6 @@ export default function LoginView(): React.JSX.Element {
             </button>
           </div>
         )}
-
-        {/* Shared Reusable Google Social Sign-In */}
-        <GoogleSignInButton
-          disabled={loading}
-          onSuccess={() => {
-            setAuthErrorBanner(null);
-            showToast(t("googleSuccess", "Signed in with Google successfully!"), "success");
-            navigate(resolvePostLoginTarget(), { replace: true });
-          }}
-          onError={(errMsg) => {
-            setAuthErrorBanner(errMsg);
-            showToast(errMsg, "error");
-          }}
-        />
 
         {/* Credentials Form */}
         <form method="POST" noValidate onSubmit={handleSubmit} className="space-y-4">

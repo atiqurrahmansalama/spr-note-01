@@ -28,3 +28,4 @@ export type { FloatingUndoRedoDockProps } from './FloatingUndoRedoDock';
 export { default as QuickAccessDock, QuickAccessDock as NamedQuickAccessDock } from './QuickAccessDock';
 export type { QuickAccessDockProps } from './QuickAccessDock';
 export * from './TimetableMatrixGrid';
+export * from './password-reset';

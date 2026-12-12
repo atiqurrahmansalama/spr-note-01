@@ -16,6 +16,11 @@ import {
 import { useUserTranslation } from '../hooks/useUserTranslation';
 import { UserRecord, UserRole } from '../types';
 import { isUserOnline } from '../utils/presence';
+import {
+  resolveUserAuthProvider,
+  getAuthProviderLabel,
+  isInstitutionalIdentifier,
+} from '../utils/authProvider';
 
 
 export interface UserTableProps {
@@ -34,6 +39,7 @@ export interface UserTableProps {
   onToggleStatus: (user: UserRecord) => void;
   searchQuery?: string;
   hasActiveFilters?: boolean;
+  showInstitutionScope?: boolean;
 }
 
 export const UserTable: React.FC<UserTableProps> = ({
@@ -52,6 +58,7 @@ export const UserTable: React.FC<UserTableProps> = ({
   onToggleStatus,
   searchQuery = '',
   hasActiveFilters = false,
+  showInstitutionScope = false,
 }) => {
   const { t, formatDate } = useUserTranslation();
 
@@ -143,7 +150,11 @@ export const UserTable: React.FC<UserTableProps> = ({
                 <span>{u.email || '—'}</span>
               </div>
               <div className="font-mono text-xs theme-accent truncate flex items-center gap-1">
-                <PhoneIcon className="w-3 h-3 shrink-0 opacity-70" />
+                {isInstitutionalIdentifier(u.phone_number) ? (
+                  <KeyIcon className="w-3 h-3 shrink-0 opacity-70" />
+                ) : (
+                  <PhoneIcon className="w-3 h-3 shrink-0 opacity-70" />
+                )}
                 <span>{u.phone_number || '—'}</span>
               </div>
             </div>
@@ -158,27 +169,56 @@ export const UserTable: React.FC<UserTableProps> = ({
         const roleObj = u.role || roles.find((r) => r.code === u.user_type);
         const roleName = roleObj?.name || u.user_type || 'User';
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium font-mono theme-bg-accent-soft theme-accent border theme-border">
-            {roleName}
-          </span>
+          <div className="space-y-1">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium font-mono theme-bg-accent-soft theme-accent border-0">
+              {roleName}
+            </span>
+            {showInstitutionScope && (
+              <div className="text-[11px] theme-text-secondary truncate max-w-[180px]">
+                {u.institution_name || t('unassignedGeneral', 'General / No Academy')}
+              </div>
+            )}
+          </div>
         );
       },
     },
     {
       key: 'auth_provider',
       header: t('authProvider', 'Auth Provider'),
-      render: (u) =>
-        u.auth_provider === 'google' ? (
-          <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-primary border theme-border text-xs px-2.5 py-1 rounded-lg font-medium">
-            <ShieldCheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-            <span>{t('providerGoogle', 'Google')}</span>
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-secondary border theme-border text-xs px-2.5 py-1 rounded-lg font-medium">
+      render: (u) => {
+        const provider = resolveUserAuthProvider(u);
+        const label = getAuthProviderLabel(provider, t);
+        if (provider === 'google') {
+          return (
+            <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-primary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
+              <ShieldCheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span>{label}</span>
+            </span>
+          );
+        }
+        if (provider === 'id') {
+          return (
+            <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-primary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
+              <KeyIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span>{label}</span>
+            </span>
+          );
+        }
+        if (provider === 'phone') {
+          return (
+            <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-secondary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
+              <PhoneIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{label}</span>
+            </span>
+          );
+        }
+        return (
+          <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-secondary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
             <MailIcon className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('providerEmail', 'Email')}</span>
+            <span>{label}</span>
           </span>
-        ),
+        );
+      },
     },
     {
       key: 'is_active',

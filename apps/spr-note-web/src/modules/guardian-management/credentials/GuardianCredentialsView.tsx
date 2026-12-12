@@ -21,8 +21,8 @@ import {
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useGuardianTranslation } from '../locales';
 import { useGuardianDirectory } from '../hooks/useGuardianDirectory';
-import { CredentialSlipModal } from '../directory/CredentialSlipModal';
-import type { GuardianCredentialResetPayload, GuardianRecord } from '../types';
+import { usePasswordResetDrawer } from '@/components/common/password-reset';
+import type { GuardianRecord } from '../types';
 
 /**
  * Centralized Guardian Portal Credentials & Access Readiness Center.
@@ -43,13 +43,12 @@ export const GuardianCredentialsView: React.FC = () => {
     activeFilterCount,
     reload,
     handleTogglePortal,
-    handleResetCredentials,
     handleSyncAdmissionAccounts,
   } = useGuardianDirectory();
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [slipPayload, setSlipPayload] = useState<GuardianCredentialResetPayload | null>(null);
+  const openPasswordResetDrawer = usePasswordResetDrawer();
 
   const paginated = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -110,12 +109,23 @@ export const GuardianCredentialsView: React.FC = () => {
               variant="secondary"
               size="xs"
               icon={KeyIcon}
-              onClick={async () => {
-                const creds = await handleResetCredentials(g);
-                if (creds) setSlipPayload(creds);
-              }}
+              onClick={() =>
+                openPasswordResetDrawer(
+                  {
+                    id: g.id,
+                    name: getLocalizedValue(g.name_i18n, language) || g.name_en || g.name_bn || 'Guardian',
+                    code: g.guardian_code || String(g.id),
+                    loginId: g.phone_number || g.email || g.guardian_code || String(g.id),
+                    email: g.email || null,
+                    phone: g.phone_number || null,
+                    roleLabel: 'Guardian',
+                    endpoint: `/api/v1/guardians/${g.id}/reset-credentials/`,
+                  },
+                  { onResetSuccess: () => reload(true) }
+                )
+              }
             >
-              {t('resetPassword', 'Reset Credentials')}
+              {t('resetPassword', 'Reset Password')}
             </CustomButton>
             <CustomButton
               type="button"
@@ -241,12 +251,6 @@ export const GuardianCredentialsView: React.FC = () => {
           }}
         />
       )}
-
-      <CredentialSlipModal
-        isOpen={Boolean(slipPayload)}
-        credentials={slipPayload}
-        onClose={() => setSlipPayload(null)}
-      />
     </PageContainer>
   );
 };

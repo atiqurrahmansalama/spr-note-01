@@ -23,7 +23,11 @@ import {
 import type { BackupTabType, BackupArchiveItem } from "./types";
 import "./locales";
 
-export function DataBackupView(): React.ReactElement {
+export interface DataBackupViewProps {
+  embedded?: boolean;
+}
+
+export function DataBackupView({ embedded = false }: DataBackupViewProps = {}): React.ReactElement {
   const { t } = useTranslation("backup");
   const [activeTab, setActiveTab] = useState<BackupTabType>("vault");
 
@@ -112,7 +116,13 @@ export function DataBackupView(): React.ReactElement {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-6 theme-text-primary animate-fade-in flex flex-col items-center justify-start py-4 px-3 sm:px-6">
+    <div
+      className={
+        embedded
+          ? "w-full space-y-6 theme-text-primary animate-fade-in flex flex-col items-center justify-start"
+          : "w-full max-w-5xl mx-auto space-y-6 theme-text-primary animate-fade-in flex flex-col items-center justify-start py-4 px-3 sm:px-6"
+      }
+    >
       {/* Top Header & Tab Navigation Banner */}
       <div className="w-full theme-bg-surface border theme-border rounded-2xl p-6 shadow-2xl space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-4">

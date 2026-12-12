@@ -21,7 +21,11 @@ import {
 } from './components';
 import { DeviceTypeFilter } from './types';
 
-export const ActivityAnalyticsView: React.FC = () => {
+export interface ActivityAnalyticsViewProps {
+  embedded?: boolean;
+}
+
+export const ActivityAnalyticsView: React.FC<ActivityAnalyticsViewProps> = ({ embedded = false }) => {
   const { t, formatNumber } = useActivityTranslation();
   const { openDrawer, closeDrawer } = useRightSidebar();
 
@@ -98,38 +102,40 @@ export const ActivityAnalyticsView: React.FC = () => {
     [analyticsData, closeDrawer, t]
   );
 
-  return (
-    <PageContainer maxWidth="7xl">
+  const innerContent = (
+    <>
       {/* 1. Page Header */}
-      <PageHeader
-        icon={DashboardIcon}
-        title={t('title', 'Activity & Session Analytics')}
-        subtitle={t(
-          'subtitle',
-          'Monitor user engagement, device sessions, active time windows, and security audit logs'
-        )}
-        badge={
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-sub border theme-border theme-text-secondary tracking-wide">
-            {t('totalTrackedBadge', `${formatNumber(metrics.totalUsersTracked)} Tracked Accounts`, {
-              count: formatNumber(metrics.totalUsersTracked),
-            })}
-          </span>
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            <IconButton
-              icon={RefreshIcon}
-              size="md"
-              variant="sub"
-              loading={loading}
-              disabled={loading}
-              onClick={loadAnalytics}
-              title={t('refresh', 'Refresh Metrics')}
-              ariaLabel={t('refresh', 'Refresh Metrics')}
-            />
-          </div>
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          icon={DashboardIcon}
+          title={t('title', 'Activity & Session Analytics')}
+          subtitle={t(
+            'subtitle',
+            'Monitor user engagement, device sessions, active time windows, and security audit logs'
+          )}
+          badge={
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-sub border theme-border theme-text-secondary tracking-wide">
+              {t('totalTrackedBadge', `${formatNumber(metrics.totalUsersTracked)} Tracked Accounts`, {
+                count: formatNumber(metrics.totalUsersTracked),
+              })}
+            </span>
+          }
+          actions={
+            <div className="flex items-center gap-2">
+              <IconButton
+                icon={RefreshIcon}
+                size="md"
+                variant="sub"
+                loading={loading}
+                disabled={loading}
+                onClick={loadAnalytics}
+                title={t('refresh', 'Refresh Metrics')}
+                ariaLabel={t('refresh', 'Refresh Metrics')}
+              />
+            </div>
+          }
+        />
+      )}
 
       {/* 2. Top Statistics Metrics Grid */}
       <ActivityMetricsGrid metrics={metrics} />
@@ -239,8 +245,14 @@ export const ActivityAnalyticsView: React.FC = () => {
           />
         )}
       </div>
-    </PageContainer>
+    </>
   );
+
+  if (embedded) {
+    return <div className="space-y-4">{innerContent}</div>;
+  }
+
+  return <PageContainer maxWidth="7xl">{innerContent}</PageContainer>;
 };
 
 export default ActivityAnalyticsView;

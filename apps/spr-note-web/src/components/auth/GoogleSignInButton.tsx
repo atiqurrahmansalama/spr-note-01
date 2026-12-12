@@ -10,6 +10,7 @@ export interface GoogleSignInButtonProps {
   dividerLabel?: string;
   showDivider?: boolean;
   disabled?: boolean;
+  portalContext?: string;
   onSuccess?: (user: any) => void;
   onError?: (errorMessage: string) => void;
 }
@@ -17,7 +18,7 @@ export interface GoogleSignInButtonProps {
 /**
  * Reusable Borderless Google OAuth 2.0 Sign-In Component.
  * Encapsulates @react-oauth/google popup flow and AuthContext token exchange
- * so Login, Register, and Public Onboarding portals share identical security and UX.
+ * for verified candidate onboarding portals.
  */
 export default function GoogleSignInButton({
   label,
@@ -25,11 +26,15 @@ export default function GoogleSignInButton({
   dividerLabel,
   showDivider = true,
   disabled = false,
+  portalContext,
   onSuccess,
   onError,
 }: GoogleSignInButtonProps): React.JSX.Element {
   const { loginWithGoogle } = useAuth() as {
-    loginWithGoogle: (payload: TokenResponse) => Promise<{ success: boolean; user?: any; error?: string }>;
+    loginWithGoogle: (
+      payload: TokenResponse,
+      options?: { portalContext?: string }
+    ) => Promise<{ success: boolean; user?: any; error?: string }>;
   };
   const { t } = useTranslation("auth");
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -40,7 +45,7 @@ export default function GoogleSignInButton({
     onSuccess: async (tokenResponse: TokenResponse) => {
       setGoogleLoading(true);
       try {
-        const result = await loginWithGoogle(tokenResponse);
+        const result = await loginWithGoogle(tokenResponse, { portalContext });
         if (result.success) {
           onSuccess?.(result.user);
         } else {

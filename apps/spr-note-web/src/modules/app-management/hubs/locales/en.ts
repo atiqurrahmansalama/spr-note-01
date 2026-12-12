@@ -1,0 +1,32 @@
+export const en = {
+  accessUsers: {
+    title: 'Access & Users',
+    subtitle: 'Manage platform user accounts, invitation tokens, and institutional permission roles',
+    tabUsers: 'Users Directory',
+    tabInvites: 'Role Invites',
+    tabRoles: 'Roles & Permissions',
+    addUser: 'Add User',
+    generateInvite: 'Generate Invite',
+    createRole: 'Create Role',
+  },
+  tenantsFeatures: {
+    title: 'Tenants & Features',
+    subtitle: 'Provision academies, configure feature gates and quotas, and manage institutional categories',
+    tabOnboarding: 'Academy Onboarding',
+    tabFeatures: 'Feature & Module Control',
+    tabCategories: 'Academy Categories',
+  },
+  monitoringSystem: {
+    title: 'Monitoring, Data & System',
+    subtitle: 'Track activity logs, execute disaster recovery backups, restore trashed items, and oversee releases',
+    tabAnalytics: 'Activity Analytics',
+    tabBackup: 'Data & Backup',
+    tabTrash: 'Trash & Restoration',
+    tabSystemReleases: 'System & Releases',
+    releasesSection: 'Releases & Changelogs',
+    environmentSection: 'Server Diagnostics & Cache',
+    cacheCleared: 'Local application cache cleared cleanly.',
+  },
+  noAccessTitle: 'Access Restricted',
+  noAccessDesc: 'No enabled modules are available for your account in this workspace.',
+};

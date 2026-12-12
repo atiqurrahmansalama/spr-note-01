@@ -196,7 +196,7 @@ class StudentViewSet(viewsets.ModelViewSet):
 
         show_trash = self.request.query_params.get('trash') == 'true'
         base_qs = Student.objects.filter(is_deleted=True) if show_trash else Student.objects.filter(is_deleted=False)
-        base_qs = base_qs.select_related('details', 'student_class', 'section', 'student_group', 'institution').distinct()
+        base_qs = base_qs.select_related('user', 'details', 'student_class', 'section', 'student_group', 'institution').distinct()
 
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
         if tenant_id:
@@ -651,6 +651,37 @@ class StudentViewSet(viewsets.ModelViewSet):
             performed_by=request.user
         )
         return Response(result, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='reset-password', permission_classes=[IsAuthenticated, IsInstitutionAdmin])
+    @transaction.atomic
+    def reset_password(self, request, pk=None):
+        from core.services.password_service import reset_user_account_password
+        from core.services.student_service import provision_admission_user_accounts
+
+        student = self.get_object()
+        if not student.user:
+            provision_admission_user_accounts(
+                student=student,
+                institution=student.institution,
+                student_email=student.email,
+                performed_by=request.user,
+                include_guardian_account=False,
+            )
+            student.refresh_from_db()
+
+        new_password = request.data.get('new_password') or request.data.get('password')
+        auto_generate = bool(request.data.get('auto_generate', False)) or not str(new_password or '').strip()
+        payload = reset_user_account_password(
+            student.user,
+            new_password=new_password,
+            auto_generate=auto_generate,
+            performed_by=request.user,
+            account_code=student.student_id_card_number or student.uniq_id or '',
+            display_name=student.name_en or student.name or '',
+            role_label='STUDENT',
+        )
+        payload['student_id'] = student.id
+        return Response(payload, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], url_path='academic-history')
     def academic_history(self, request, pk=None):

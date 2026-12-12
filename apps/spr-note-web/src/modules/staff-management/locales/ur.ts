@@ -17,6 +17,7 @@ export const ur = {
   editProfile: 'پروفائل تبدیل کریں',
   assignClasses: 'کلاسز تفویض کریں',
   assignDuties: 'فرائض تفویض کریں',
+  resetPassword: 'پاس ورڈ ری سیٹ کریں',
   whatsappMessage: 'واٹس ایپ پیغام',
   deleteRecord: 'ریکارڈ حذف کریں',
   deleteConfirm: 'کیا آپ واقعی عملہ "{{name}}" کو حذف کرنا چاہتے ہیں؟',

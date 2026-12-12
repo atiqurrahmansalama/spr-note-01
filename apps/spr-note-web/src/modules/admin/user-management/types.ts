@@ -27,6 +27,7 @@ export interface UserRecord {
   role?: UserRole | null;
   role_info?: UserRole | null;
   auth_provider?: 'email' | 'google' | string;
+  resolved_auth_provider?: 'google' | 'id' | 'phone' | 'email' | string;
   is_email_verified?: boolean;
   avatar_url?: string | null;
   assigned_group?: string | null;
@@ -53,12 +54,14 @@ export interface UserSessionRecord {
 }
 
 export type UserStatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
-export type UserAuthProviderFilter = 'ALL' | 'GOOGLE' | 'EMAIL';
+export type UserAuthProviderFilter = 'ALL' | 'GOOGLE' | 'EMAIL' | 'ID' | 'PHONE';
+export type UserScopeFilter = 'ALL' | 'CURRENT' | 'UNASSIGNED';
 
 export interface UserFilterState {
   role: string;
   status: UserStatusFilter;
   provider: UserAuthProviderFilter;
+  scope: UserScopeFilter;
   search: string;
 }
 

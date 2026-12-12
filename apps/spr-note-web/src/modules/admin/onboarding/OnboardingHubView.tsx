@@ -13,7 +13,11 @@ import './locales';
  * =================
  * Clean, Admission-style view for Academy Onboarding & Institutional Provisioning.
  */
-export const OnboardingHubView: React.FC = () => {
+export interface OnboardingHubViewProps {
+  embedded?: boolean;
+}
+
+export const OnboardingHubView: React.FC<OnboardingHubViewProps> = ({ embedded = false }) => {
   const { t } = useTranslation('onboarding');
   const { isSectionEnabled } = useFeatureControl();
   const { refreshInstitutions } = useTenant();
@@ -22,35 +26,37 @@ export const OnboardingHubView: React.FC = () => {
 
   const canOnboardAcademy = isSectionEnabled('app_onboarding');
 
-  return (
-    <PageContainer className="pb-12">
-      {canOnboardAcademy ? (
-        <div className="@container max-w-5xl mx-auto w-full text-left rtl:text-right">
-          <InstitutionOnboardingForm
-            key={`onboarding-academy-${academyResetKey}`}
-            isEmbedded={false}
-            onSuccess={() => {
-              refreshInstitutions();
-            }}
-            onCancel={() => setAcademyResetKey((prev) => prev + 1)}
-          />
-        </div>
-      ) : (
-        <EmptyState
-          variant="flat"
-          size="lg"
-          icon={ShieldCheckIcon}
-          iconVariant="accent"
-          title={t('noTabsTitle', 'Academy Onboarding Disabled')}
-          description={t(
-            'noTabsDescription',
-            'Academy Onboarding is currently disabled in Feature & Module Control.'
-          )}
-          className="theme-bg-surface rounded-3xl shadow-xs border-0"
-        />
+  const body = canOnboardAcademy ? (
+    <div className="@container max-w-5xl mx-auto w-full text-left rtl:text-right">
+      <InstitutionOnboardingForm
+        key={`onboarding-academy-${academyResetKey}`}
+        isEmbedded={false}
+        onSuccess={() => {
+          refreshInstitutions();
+        }}
+        onCancel={() => setAcademyResetKey((prev) => prev + 1)}
+      />
+    </div>
+  ) : (
+    <EmptyState
+      variant="flat"
+      size="lg"
+      icon={ShieldCheckIcon}
+      iconVariant="accent"
+      title={t('noTabsTitle', 'Academy Onboarding Disabled')}
+      description={t(
+        'noTabsDescription',
+        'Academy Onboarding is currently disabled in Feature & Module Control.'
       )}
-    </PageContainer>
+      className="theme-bg-surface rounded-3xl shadow-xs border-0"
+    />
   );
+
+  if (embedded) {
+    return <div className="pb-12">{body}</div>;
+  }
+
+  return <PageContainer className="pb-12">{body}</PageContainer>;
 };
 
 export default OnboardingHubView;

@@ -29,12 +29,14 @@ import { RoleRecord, RoleTypeFilter } from './types';
 
 export interface RoleManagementViewProps {
   showHeaderCard?: boolean;
+  embedded?: boolean;
   onBack?: () => void;
   onRoleUpdated?: () => void;
 }
 
 export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
   showHeaderCard = true,
+  embedded = false,
   onBack,
   onRoleUpdated,
 }) => {
@@ -140,10 +142,10 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
     [roles, cloneRole, openDrawer, closeDrawer, t]
   );
 
-  return (
-    <PageContainer maxWidth="7xl">
+  const contentBody = (
+    <>
       {/* 1. Page Header Overview & Actions */}
-      {showHeaderCard && (
+      {showHeaderCard && !embedded && (
         <PageHeader
           icon={KeyIcon}
           title={t('title', 'Role & Access Control')}
@@ -208,15 +210,27 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
           />
         }
         actions={
-          <button
-            type="button"
-            onClick={() => exportRolesCsv(filteredRoles)}
-            className="px-3 py-2 text-xs font-semibold theme-text-secondary hover:theme-text-primary theme-bg-sub hover:theme-bg-elevated border theme-border rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-            title={t('exportCsv', 'Export CSV')}
-          >
-            <DownloadIcon className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t('exportCsv', 'Export')}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {embedded && (
+              <button
+                type="button"
+                onClick={() => openDrawer('role', { mode: 'add' })}
+                className="theme-bg-accent theme-accent-text px-3 py-2 rounded-xl font-bold text-xs shadow-xs hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5 border-0"
+              >
+                <PlusIcon className="w-3.5 h-3.5" />
+                <span>{t('createRole', 'Create Role')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => exportRolesCsv(filteredRoles)}
+              className="px-3 py-2 text-xs font-semibold theme-text-secondary hover:theme-text-primary theme-bg-sub hover:theme-bg-elevated border theme-border rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+              title={t('exportCsv', 'Export CSV')}
+            >
+              <DownloadIcon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t('exportCsv', 'Export')}</span>
+            </button>
+          </div>
         }
       />
 
@@ -277,8 +291,14 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
+
+  if (embedded) {
+    return <div className="space-y-4">{contentBody}</div>;
+  }
+
+  return <PageContainer maxWidth="7xl">{contentBody}</PageContainer>;
 };
 
 export default RoleManagementView;

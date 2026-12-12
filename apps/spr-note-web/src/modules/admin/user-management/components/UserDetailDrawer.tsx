@@ -18,6 +18,7 @@ import {
 import { DrawerContainer } from '../../../../components/layout';
 import { UserRecord, UserRole } from '../types';
 import { isUserOnline } from '../utils/presence';
+import { resolveUserAuthProvider, getAuthProviderLabel } from '../utils/authProvider';
 
 
 export interface UserDetailDrawerProps {
@@ -203,7 +204,16 @@ export const UserDetailDrawer: React.FC<UserDetailDrawerProps> = ({
                 {t('authProvider', 'Auth Provider')}
               </span>
               <span className="theme-text-primary mt-1 block">
-                {user.auth_provider === 'google' ? t('providerGoogle', 'Google') : t('providerEmail', 'Email & Password')}
+                {getAuthProviderLabel(resolveUserAuthProvider(user), t)}
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl theme-bg-sub/50 border theme-border sm:col-span-2">
+              <span className="text-[10px] uppercase font-mono theme-text-secondary block">
+                {t('accountScope', 'Account Scope')}
+              </span>
+              <span className="theme-text-primary mt-1 block truncate">
+                {user.institution_name || t('unassignedGeneral', 'General / No Academy')}
               </span>
             </div>
 

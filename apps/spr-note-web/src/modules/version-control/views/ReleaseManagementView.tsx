@@ -21,7 +21,11 @@ import {
 } from '../../../components/ui/Icons';
 import type { AppRelease, CreateReleasePayload, ReleaseChannel } from '../types';
 
-export const ReleaseManagementView: React.FC = () => {
+export interface ReleaseManagementViewProps {
+  embedded?: boolean;
+}
+
+export const ReleaseManagementView: React.FC<ReleaseManagementViewProps> = ({ embedded = false }) => {
   const { t, formatDate } = useTranslation('version_control');
   const { showToast } = useToast() as any;
   const { openRightSidebar, closeRightSidebar } = useRightSidebar();
@@ -180,7 +184,13 @@ export const ReleaseManagementView: React.FC = () => {
   const activeRelease = releases.find((r) => r.is_published);
 
   return (
-    <div className="w-full min-h-screen p-4 sm:p-6 lg:p-8 space-y-6 theme-bg-main font-sans">
+    <div
+      className={
+        embedded
+          ? 'w-full space-y-6 font-sans'
+          : 'w-full min-h-screen p-4 sm:p-6 lg:p-8 space-y-6 theme-bg-main font-sans'
+      }
+    >
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b theme-border">
         <div>

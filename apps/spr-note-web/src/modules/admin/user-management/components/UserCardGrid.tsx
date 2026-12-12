@@ -17,6 +17,7 @@ import {
 import { useUserTranslation } from '../hooks/useUserTranslation';
 import { UserRecord, UserRole } from '../types';
 import { isUserOnline } from '../utils/presence';
+import { resolveUserAuthProvider, getAuthProviderLabel } from '../utils/authProvider';
 
 
 export interface UserCardGridProps {
@@ -142,9 +143,12 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
               >
                 {displayName}
               </button>
-              <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-mono theme-bg-accent-soft theme-accent border theme-border">
+              <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-mono theme-bg-accent-soft theme-accent border-0">
                 {roleName}
               </span>
+              <div className="text-[11px] theme-text-secondary truncate mt-1">
+                {u.institution_name || t('unassignedGeneral', 'General / No Academy')}
+              </div>
             </div>
           </div>
 
@@ -176,7 +180,7 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
 
           <div className="col-span-2 mt-1 flex items-center justify-between text-[11px]">
             <span className="theme-text-secondary">
-              {u.auth_provider === 'google' ? t('providerGoogle', 'Google') : t('providerEmail', 'Email & Password')}
+              {getAuthProviderLabel(resolveUserAuthProvider(u), t)}
             </span>
             <span className="font-mono theme-text-secondary">
               {u.date_joined ? formatDate(u.date_joined) : u.formatted_created_at || '—'}

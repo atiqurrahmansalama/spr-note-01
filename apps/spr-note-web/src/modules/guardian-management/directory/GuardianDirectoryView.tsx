@@ -37,6 +37,7 @@ import { useGuardianDirectory } from '../hooks/useGuardianDirectory';
 import { GuardianDrawerForm } from './GuardianDrawerForm';
 import { FamilyMergeModal } from './FamilyMergeModal';
 import { CredentialSlipModal } from './CredentialSlipModal';
+import { usePasswordResetDrawer } from '@/components/common/password-reset';
 import type { GuardianCredentialResetPayload, GuardianRecord } from '../types';
 
 /**
@@ -90,7 +91,6 @@ export const GuardianDirectoryView: React.FC = () => {
     activeFilterCount,
     reload,
     handleTogglePortal,
-    handleResetCredentials,
     handleDeleteGuardian,
     handleSyncAdmissionAccounts,
   } = useGuardianDirectory();
@@ -100,6 +100,7 @@ export const GuardianDirectoryView: React.FC = () => {
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
   const [credentialPayload, setCredentialPayload] = useState<GuardianCredentialResetPayload | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<GuardianRecord | null>(null);
+  const openPasswordResetDrawer = usePasswordResetDrawer();
 
   useEffect(() => {
     setCurrentPage(1);
@@ -311,12 +312,22 @@ export const GuardianDirectoryView: React.FC = () => {
                 },
                 {
                   id: 'reset-password',
-                  label: t('resetPassword', 'Reset Credentials'),
+                  label: t('resetPassword', 'Reset Password'),
                   icon: KeyIcon,
-                  onClick: async () => {
-                    const creds = await handleResetCredentials(g);
-                    if (creds) setCredentialPayload(creds);
-                  },
+                  onClick: () =>
+                    openPasswordResetDrawer(
+                      {
+                        id: g.id,
+                        name: getLocalizedValue(g.name_i18n, language) || g.name_en || g.name_bn || 'Guardian',
+                        code: g.guardian_code || String(g.id),
+                        loginId: g.phone_number || g.email || g.guardian_code || String(g.id),
+                        email: g.email || null,
+                        phone: g.phone_number || null,
+                        roleLabel: 'Guardian',
+                        endpoint: `/api/v1/guardians/${g.id}/reset-credentials/`,
+                      },
+                      { onResetSuccess: () => reload(true) }
+                    ),
                 },
                 {
                   id: 'toggle-portal',

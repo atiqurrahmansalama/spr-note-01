@@ -6,6 +6,7 @@ import {
   TransferIcon,
   ShieldIcon,
   WhatsAppIcon,
+  KeyIcon,
 } from "../../../../components/ui/Icons";
 import { StudentRecord } from "../types";
 
@@ -177,6 +178,7 @@ interface UseStudentTableColumnsOptions {
   onEditStudent?: (student: StudentRecord) => void;
   onTransferStudent: (student: StudentRecord) => void;
   onUpdateStatus: (student: StudentRecord) => void;
+  onResetPassword?: (student: StudentRecord) => void;
 }
 
 export function useStudentTableColumns({
@@ -190,6 +192,7 @@ export function useStudentTableColumns({
   onEditStudent,
   onTransferStudent,
   onUpdateStatus,
+  onResetPassword,
 }: UseStudentTableColumnsOptions) {
   // Build fast indexed maps for classes, sections, and groups
   const classesMap = useMemo(() => {
@@ -268,6 +271,14 @@ export function useStudentTableColumns({
           items.push({ divider: true });
         }
 
+        if (onResetPassword) {
+          items.push({
+            label: "Reset Password",
+            icon: KeyIcon,
+            onClick: () => onResetPassword(s),
+          });
+        }
+
         items.push({
           label: "Update Status",
           icon: ShieldIcon,
@@ -285,6 +296,7 @@ export function useStudentTableColumns({
       onEditStudent,
       onTransferStudent,
       onUpdateStatus,
+      onResetPassword,
     ]
   );
 

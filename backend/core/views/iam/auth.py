@@ -89,6 +89,21 @@ class GoogleOAuthExchangeView(APIView):
             if not serializer.is_valid():
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+            portal_context = (
+                serializer.validated_data.get('portal_context')
+                or request.data.get('portal_context')
+                or ''
+            ).strip().lower()
+
+            # Direct app sign-in via Google is disabled; only scoped candidate onboarding portals may use Google verification
+            if portal_context != 'staff_onboarding':
+                return Response({
+                    'error': 'Direct Google App Entry Disabled',
+                    'code': 'GOOGLE_APP_ENTRY_DISABLED',
+                    'redirect_to': '/landing',
+                    'detail': 'Direct app entry via Google is disabled. Please sign in with your institutional credentials.',
+                }, status=status.HTTP_403_FORBIDDEN)
+
             id_token_input = serializer.validated_data.get('id_token') or serializer.validated_data.get('credential')
             access_token_input = serializer.validated_data.get('access_token')
             code_input = serializer.validated_data.get('code')
@@ -508,6 +523,18 @@ class VerifyEmailCodeView(APIView):
         }, status=status.HTTP_200_OK)
 
 
+def _mask_email_address(email_value: str) -> str:
+    clean = str(email_value or '').strip()
+    if '@' not in clean:
+        return ''
+    local, domain = clean.split('@', 1)
+    if len(local) <= 2:
+        masked_local = f"{local[:1]}***"
+    else:
+        masked_local = f"{local[:2]}***"
+    return f"{masked_local}@{domain}"
+
+
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
 
@@ -516,16 +543,32 @@ class PasswordResetRequestView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        email = serializer.validated_data['email']
-        user = User.objects.filter(email__iexact=email).first()
-        if user:
+        identifier = serializer.validated_data['identifier'].strip()
+        is_email_input = '@' in identifier
+
+        if is_email_input:
+            user = User.objects.filter(email__iexact=identifier).first()
+        else:
+            user = (
+                User.objects.filter(
+                    Q(phone_number__iexact=identifier)
+                    | Q(student_profile__uniq_id__iexact=identifier)
+                    | Q(student_profile__student_id_card_number__iexact=identifier)
+                    | Q(staff_profiles__employee_id__iexact=identifier)
+                    | Q(guardian_profile__guardian_code__iexact=identifier)
+                )
+                .distinct()
+                .first()
+            )
+
+        if user and user.email:
             PasswordResetToken.objects.filter(user=user, is_used=False).delete()
             reset_token = PasswordResetToken.objects.create(user=user)
             reset_url = f"{settings.FRONTEND_URL}/reset-password/{reset_token.token}"
 
             inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
             context = {
-                'user_name': f"{user.first_name} {user.last_name}".strip() or user.email,
+                'user_name': user.name or f"{user.first_name} {user.last_name}".strip() or user.email,
                 'reset_url': reset_url,
                 'institution_name': inst_name,
             }
@@ -535,8 +578,30 @@ class PasswordResetRequestView(APIView):
                 f'Reset Your Password - {inst_name}',
                 [user.email]
             )
+            masked = _mask_email_address(user.email)
+            return Response({
+                'mode': 'email_sent',
+                'masked_email': masked if not is_email_input else '',
+                'message': (
+                    f'A password reset link has been sent to your registered email ({masked}).'
+                    if not is_email_input and masked
+                    else 'If an account exists with this email, a password reset link has been sent.'
+                ),
+            }, status=status.HTTP_200_OK)
 
-        return Response({'message': 'If an account exists with this email, a password reset link has been sent.'}, status=status.HTTP_200_OK)
+        if not is_email_input:
+            return Response({
+                'mode': 'admin_reset_required',
+                'message': (
+                    'This ID-based account does not have a registered email address. '
+                    'Please contact your Academy Administrator or Academic Office to reset your password and receive a new credential slip.'
+                ),
+            }, status=status.HTTP_200_OK)
+
+        return Response({
+            'mode': 'email_sent',
+            'message': 'If an account exists with this email, a password reset link has been sent.',
+        }, status=status.HTTP_200_OK)
 
 
 class PasswordResetConfirmView(APIView):

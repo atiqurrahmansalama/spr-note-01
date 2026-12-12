@@ -814,5 +814,299 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
         self.second_admin.institution = self.inst_alpha
         self.second_admin.save(update_fields=["institution"])
 
+    def test_public_staff_onboarding_auto_approve_succeeds_even_when_authenticated_as_non_admin(self):
+        from core.models.approvals import ApprovalRequest
+
+        token = StaffOnboardingToken.objects.create(
+            institution=self.inst_alpha,
+            token="stf_test_auto_approve_non_admin",
+            title="Public Faculty Intake",
+            onboarding_mode="FULL",
+            staff_type="TEACHING",
+            designation="Hifz Teacher",
+            auto_approve=True,
+            is_active=True,
+            created_by=self.second_admin,
+        )
+
+        # Even if an authenticated non-admin user opens the public onboarding link,
+        # auto_approve=True must be evaluated as a system policy (never gated on submitted_by).
+        self.client.force_authenticate(user=self.teacher)
+        res = self.client.post(
+            "/api/v1/public/staff-onboard/apply/",
+            {
+                "invite_token": token.token,
+                "name": "Hafez Mahmud",
+                "phone_number": "01799998888",
+                "email": "mahmud.hifz@example.com",
+                "staff_type": "TEACHING",
+                "designation": "Hifz Teacher",
+                "joining_date": "2026-12-01",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertTrue(
+            ApprovalRequest.objects.filter(
+                institution=self.inst_alpha,
+                domain="STAFF_ONBOARDING",
+                phone_number="01799998888",
+                status="APPROVED",
+            ).exists()
+        )
+        self.assertTrue(
+            StaffProfile.objects.filter(
+                institution=self.inst_alpha,
+                user__phone_number="01799998888",
+                is_deleted=False,
+            ).exists()
+        )
+
+    def test_user_management_super_admin_scope_and_resolved_auth_provider(self):
+        role_student, _ = UserRole.objects.get_or_create(
+            code="STUDENT",
+            defaults={"name": "Student", "hierarchy_level": 8, "is_system_role": True},
+        )
+        google_guest = User.objects.create(
+            email="guest.google@example.com",
+            phone_number=None,
+            name="Google Explorer",
+            auth_provider="google",
+            institution=None,
+            role=None,
+            user_type="STAFF",
+        )
+        student_id_user = User.objects.create_user(
+            phone_number="STU-2026-0001",
+            password="Password123!",
+            email=None,
+            name="Student ID Account",
+            auth_provider="email",
+            institution=self.inst_alpha,
+            role=role_student,
+            user_type="STUDENT",
+        )
+        beta_user = User.objects.create_user(
+            phone_number="01812345678",
+            password="Password123!",
+            email=None,
+            name="Beta Phone User",
+            auth_provider="email",
+            institution=self.inst_beta,
+            role=self.role_teacher,
+            user_type="TEACHER",
+        )
+
+        # 1. Super Admin with scope=all sees standalone Google users + cross-tenant users
+        self.client.force_authenticate(user=self.super_admin)
+        all_res = self.client.get(
+            "/api/v1/users/?scope=all",
+            HTTP_X_TENANT_ID=str(self.inst_alpha.id),
+        )
+        self.assertEqual(all_res.status_code, status.HTTP_200_OK)
+        all_rows = all_res.data if isinstance(all_res.data, list) else all_res.data.get("results", [])
+        providers_by_id = {row["id"]: row.get("resolved_auth_provider") for row in all_rows}
+        self.assertIn(google_guest.id, providers_by_id)
+        self.assertIn(student_id_user.id, providers_by_id)
+        self.assertIn(beta_user.id, providers_by_id)
+        self.assertEqual(providers_by_id[google_guest.id], "google")
+        self.assertEqual(providers_by_id[student_id_user.id], "id")
+        self.assertEqual(providers_by_id[beta_user.id], "phone")
+
+        # 2. Super Admin with scope=unassigned sees ONLY standalone/unassigned users
+        unassigned_res = self.client.get("/api/v1/users/?scope=unassigned")
+        self.assertEqual(unassigned_res.status_code, status.HTTP_200_OK)
+        unassigned_rows = (
+            unassigned_res.data if isinstance(unassigned_res.data, list) else unassigned_res.data.get("results", [])
+        )
+        unassigned_ids = {row["id"] for row in unassigned_rows}
+        self.assertIn(google_guest.id, unassigned_ids)
+        self.assertNotIn(student_id_user.id, unassigned_ids)
+        self.assertNotIn(beta_user.id, unassigned_ids)
+
+        # 3. Non-superadmin attempting ?scope=all stays strictly scoped to their academy
+        self.client.force_authenticate(user=self.second_admin)
+        admin_res = self.client.get("/api/v1/users/?scope=all")
+        self.assertEqual(admin_res.status_code, status.HTTP_200_OK)
+        admin_rows = admin_res.data if isinstance(admin_res.data, list) else admin_res.data.get("results", [])
+        admin_ids = {row["id"] for row in admin_rows}
+        self.assertIn(student_id_user.id, admin_ids)
+        self.assertNotIn(google_guest.id, admin_ids)
+        self.assertNotIn(beta_user.id, admin_ids)
+
+    def test_google_direct_app_login_disabled_redirects_to_landing(self):
+        self.client.force_authenticate(user=None)
+        res = self.client.post(
+            "/api/v1/auth/google/",
+            {"access_token": "fake-google-token"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.data.get("code"), "GOOGLE_APP_ENTRY_DISABLED")
+        self.assertEqual(res.data.get("redirect_to"), "/landing")
+
+    def test_forgot_password_supports_id_only_account_guidance_and_id_with_email(self):
+        from core.models import Student
+
+        id_only_user = User.objects.create_user(
+            phone_number="STD-2026-0991",
+            password="OldPassword1!",
+            email=None,
+            name="ID Only Learner",
+            institution=self.inst_alpha,
+            user_type="STUDENT",
+        )
+        Student.objects.create(
+            institution=self.inst_alpha,
+            uniq_id="STD-2026-0991",
+            name="ID Only Learner",
+            user=id_only_user,
+        )
+
+        # 1. ID-only user without email receives admin_reset_required guidance
+        self.client.force_authenticate(user=None)
+        res_id = self.client.post(
+            "/api/v1/auth/password-reset/",
+            {"identifier": "STD-2026-0991"},
+            format="json",
+        )
+        self.assertEqual(res_id.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_id.data.get("mode"), "admin_reset_required")
+
+        # 2. User with email looked up by ID receives email_sent + masked_email
+        id_with_email_user = User.objects.create_user(
+            phone_number="STD-2026-0992",
+            password="OldPassword1!",
+            email="learner.email@example.com",
+            name="Email Learner",
+            institution=self.inst_alpha,
+            user_type="STUDENT",
+        )
+        res_with_email = self.client.post(
+            "/api/v1/auth/password-reset/",
+            {"identifier": "STD-2026-0992"},
+            format="json",
+        )
+        self.assertEqual(res_with_email.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_with_email.data.get("mode"), "email_sent")
+        self.assertTrue(res_with_email.data.get("masked_email"))
+
+    def test_unified_password_reset_across_user_student_staff_and_guardian_directories(self):
+        from core.models import GuardianProfile, Student
+
+        # Provision Student, Staff, and Guardian targets under Alpha
+        student_user = User.objects.create_user(
+            phone_number="STD-2026-0555",
+            password="OldPassword1!",
+            email=None,
+            name="Target Student",
+            institution=self.inst_alpha,
+            user_type="STUDENT",
+        )
+        student = Student.objects.create(
+            institution=self.inst_alpha,
+            uniq_id="STD-2026-0555",
+            name="Target Student",
+            user=student_user,
+        )
+
+        staff_user = User.objects.create_user(
+            phone_number="01755550001",
+            password="OldPassword1!",
+            email="staff.target@example.com",
+            name="Target Ustadh",
+            institution=self.inst_alpha,
+            user_type="TEACHER",
+        )
+        staff = StaffProfile.objects.create(
+            institution=self.inst_alpha,
+            user=staff_user,
+            staff_type="TEACHING",
+            designation="Qari",
+        )
+
+        guardian_user = User.objects.create_user(
+            phone_number="01755550002",
+            password="OldPassword1!",
+            email=None,
+            name="Target Guardian",
+            institution=self.inst_alpha,
+            user_type="GUARDIAN",
+        )
+        guardian = GuardianProfile.objects.create(
+            institution=self.inst_alpha,
+            user=guardian_user,
+            name_en="Target Guardian",
+        )
+
+        # 1. Non-admin teacher is blocked from resetting Student or Staff passwords
+        self.client.force_authenticate(user=self.teacher)
+        denied_stu = self.client.post(
+            f"/api/v1/students/{student.id}/reset-password/",
+            {"new_password": "NewPassword99!"},
+            format="json",
+        )
+        self.assertEqual(denied_stu.status_code, status.HTTP_403_FORBIDDEN)
+        denied_stf = self.client.post(
+            f"/api/v1/staff/{staff.id}/reset-password/",
+            {"new_password": "NewPassword99!"},
+            format="json",
+        )
+        self.assertEqual(denied_stf.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 2. Academy Admin resets across all 4 endpoints cleanly
+        self.client.force_authenticate(user=self.second_admin)
+
+        # 2a. User Management (auto-generate)
+        res_user = self.client.post(
+            f"/api/v1/users/{student_user.id}/reset-password/",
+            {"auto_generate": True},
+            format="json",
+        )
+        self.assertEqual(res_user.status_code, status.HTTP_200_OK, res_user.data)
+        self.assertEqual(res_user.data.get("login_id"), "STD-2026-0555")
+        student_user.refresh_from_db()
+        self.assertTrue(student_user.check_password(res_user.data["new_password"]))
+
+        # 2b. Student Directory (custom password)
+        res_stu = self.client.post(
+            f"/api/v1/students/{student.id}/reset-password/",
+            {"new_password": "StudentPass2026!"},
+            format="json",
+        )
+        self.assertEqual(res_stu.status_code, status.HTTP_200_OK, res_stu.data)
+        self.assertEqual(res_stu.data.get("login_id"), "STD-2026-0555")
+        student_user.refresh_from_db()
+        self.assertTrue(student_user.check_password("StudentPass2026!"))
+
+        # 2c. Staff Directory (custom password)
+        res_stf = self.client.post(
+            f"/api/v1/staff/{staff.id}/reset-password/",
+            {"new_password": "StaffPass2026!"},
+            format="json",
+        )
+        self.assertEqual(res_stf.status_code, status.HTTP_200_OK, res_stf.data)
+        staff_user.refresh_from_db()
+        self.assertTrue(staff_user.check_password("StaffPass2026!"))
+
+        # 2d. Guardian Directory (custom password + auto fallback)
+        res_grd = self.client.post(
+            f"/api/v1/guardians/{guardian.id}/reset-credentials/",
+            {"new_password": "GuardianPass2026!"},
+            format="json",
+        )
+        self.assertEqual(res_grd.status_code, status.HTTP_200_OK, res_grd.data)
+        guardian_user.refresh_from_db()
+        self.assertTrue(guardian_user.check_password("GuardianPass2026!"))
+
+        # 3. Non-superuser admin cannot reset Super Admin password
+        denied_super = self.client.post(
+            f"/api/v1/users/{self.super_admin.id}/reset-password/",
+            {"new_password": "AttemptTakeover1!"},
+            format="json",
+        )
+        self.assertIn(denied_super.status_code, [status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND])
+
+
 
 

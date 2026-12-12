@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth as authStore } from '../../utils/localStore';
+import { hasInstitutionalWorkspaceAccess } from '../../utils/roleUtils';
 import { useTheme } from '../../context/useTheme';
 import { LanguageSelector } from '../../i18n';
 import LandingHero from './LandingHero';
@@ -25,7 +26,7 @@ import {
 
 export default function LandingPageView() {
   const navigate = useNavigate();
-  const isLoggedIn = authStore.isLoggedIn();
+  const isLoggedIn = authStore.isLoggedIn() && hasInstitutionalWorkspaceAccess(authStore.getUserProfile());
   const themeContext = useTheme();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

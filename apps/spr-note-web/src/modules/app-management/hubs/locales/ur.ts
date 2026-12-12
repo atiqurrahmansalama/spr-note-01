@@ -1,0 +1,32 @@
+export const ur = {
+  accessUsers: {
+    title: 'رسائی اور صارفین',
+    subtitle: 'صارف اکاؤنٹس، دعوتی ٹوکنز، اور ادارہ جاتی کردار و اجازتوں کا انتظام کریں',
+    tabUsers: 'صارفین ڈائریکٹری',
+    tabInvites: 'رول دعوت نامے',
+    tabRoles: 'کردار اور اجازتیں',
+    addUser: 'نیا صارف',
+    generateInvite: 'دعوت نامہ بنائیں',
+    createRole: 'نیا کردار',
+  },
+  tenantsFeatures: {
+    title: 'ادارے اور فیچر کنٹرول',
+    subtitle: 'نئی اکیڈمی آن بورڈنگ، فیچر کنٹرول و کوٹہ، اور اکیڈمی کیٹیگریز منظم کریں',
+    tabOnboarding: 'اکیڈمی آن بورڈنگ',
+    tabFeatures: 'فیچر اور ماڈیول کنٹرول',
+    tabCategories: 'اکیڈمی کیٹیگریز',
+  },
+  monitoringSystem: {
+    title: 'مانیٹرنگ، ڈیٹا اور سسٹم',
+    subtitle: 'سرگرمی لاگز، ڈیٹا بیک اپ، ٹریش بحالی اور ریلیز مینجمنٹ کی نگرانی کریں',
+    tabAnalytics: 'سرگرمی تجزیات',
+    tabBackup: 'ڈیٹا اور بیک اپ',
+    tabTrash: 'ٹریش اور بحالی',
+    tabSystemReleases: 'سسٹم اور ریلیزز',
+    releasesSection: 'ریلیزز اور تبدیلی لاگ',
+    environmentSection: 'سرور تشخیص اور کیش مینجمنٹ',
+    cacheCleared: 'مقامی ایپلیکیشن کیش صاف کر دیا گیا ہے۔',
+  },
+  noAccessTitle: 'رسائی محدود ہے',
+  noAccessDesc: 'اس ورک اسپیس میں آپ کے اکاؤنٹ کے لیے کوئی فعال ماڈیول دستیاب نہیں ہے۔',
+};

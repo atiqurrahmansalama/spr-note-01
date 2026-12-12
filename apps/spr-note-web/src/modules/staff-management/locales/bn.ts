@@ -17,6 +17,7 @@ export const bn = {
   editProfile: 'প্রোফাইল সম্পাদনা',
   assignClasses: 'ক্লাস নির্ধারণ',
   assignDuties: 'দায়িত্ব অর্পণ',
+  resetPassword: 'পাসওয়ার্ড রিসেট',
   whatsappMessage: 'হোয়াটসঅ্যাপ বার্তা',
   deleteRecord: 'রেকর্ড মুছুন',
   deleteConfirm: 'আপনি কি নিশ্চিত যে স্টাফ "{{name}}"-কে নিষ্ক্রিয় করতে চান?',

@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { PageContainer } from '@/components/layout';
 import Pagination from '@/components/ui/Pagination';
+import { usePasswordResetDrawer } from '@/components/common/password-reset';
+import { useAuth } from '@/context/AuthContext';
+import { useTenant } from '@/context/TenantContext';
+import { isUserAcademyAdmin } from '@/utils/roleUtils';
 import {
   StaffRosterHeader,
   StaffRosterToolbar,
@@ -62,8 +66,13 @@ export const TeacherStaffRosterView: React.FC = () => {
   }, [filteredStaff, currentPage, pageSize]);
 
   // Modals for In-Page Class & Duty Assignments (Zero Right Sidebar Required)
+  const { user } = useAuth();
+  const { isMultiTenantAdmin } = useTenant();
+  const isAdminActor = isUserAcademyAdmin(user, isMultiTenantAdmin);
+
   const [selectedTeacherForClasses, setSelectedTeacherForClasses] = useState<StaffMember | null>(null);
   const [selectedStaffForDuties, setSelectedStaffForDuties] = useState<StaffMember | null>(null);
+  const openPasswordResetDrawer = usePasswordResetDrawer();
 
   return (
     <PageContainer>
@@ -107,6 +116,24 @@ export const TeacherStaffRosterView: React.FC = () => {
           isLoading={loading}
           onOpenClassesModal={(teacher) => setSelectedTeacherForClasses(teacher)}
           onOpenDutiesModal={(staff) => setSelectedStaffForDuties(staff)}
+          onResetPassword={
+            isAdminActor
+              ? (staff) =>
+                  openPasswordResetDrawer(
+                    {
+                      id: staff.id,
+                      name: staff.user_name || staff.name_en || staff.employee_id || 'Staff Member',
+                      code: staff.employee_id || String(staff.id),
+                      loginId: staff.phone_number || staff.user_email || staff.employee_id || String(staff.id),
+                      email: staff.user_email || null,
+                      phone: staff.phone_number || null,
+                      roleLabel: staff.designation || staff.staff_type || 'Staff',
+                      endpoint: `/api/v1/staff/${staff.id}/reset-password/`,
+                    },
+                    { onResetSuccess: () => loadData(true) }
+                  )
+              : undefined
+          }
           onDeleteStaff={handleDeleteStaff}
         />
       ) : (
@@ -116,6 +143,24 @@ export const TeacherStaffRosterView: React.FC = () => {
           isLoading={loading}
           onOpenClassesModal={(teacher) => setSelectedTeacherForClasses(teacher)}
           onOpenDutiesModal={(staff) => setSelectedStaffForDuties(staff)}
+          onResetPassword={
+            isAdminActor
+              ? (staff) =>
+                  openPasswordResetDrawer(
+                    {
+                      id: staff.id,
+                      name: staff.user_name || staff.name_en || staff.employee_id || 'Staff Member',
+                      code: staff.employee_id || String(staff.id),
+                      loginId: staff.phone_number || staff.user_email || staff.employee_id || String(staff.id),
+                      email: staff.user_email || null,
+                      phone: staff.phone_number || null,
+                      roleLabel: staff.designation || staff.staff_type || 'Staff',
+                      endpoint: `/api/v1/staff/${staff.id}/reset-password/`,
+                    },
+                    { onResetSuccess: () => loadData(true) }
+                  )
+              : undefined
+          }
           onDeleteStaff={handleDeleteStaff}
         />
       )}
