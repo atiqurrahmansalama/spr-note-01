@@ -125,18 +125,18 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
 
   return (
     <div
-      className={`@container rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 theme-bg-surface shadow-2xs border-0 transition-all duration-150 ${
+      className={`@container rounded-xl px-3.5 py-2.5 @[480px]:px-4 @[480px]:py-3 theme-bg-surface shadow-2xs border-0 transition-all duration-150 ${
         isDisabled ? 'opacity-65' : ''
       }`}
     >
       <div className="flex flex-col @[480px]:flex-row @[480px]:items-center justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+        <div className="flex items-start @[480px]:items-center gap-2.5 min-w-0 flex-1">
           <div className="w-8 h-8 rounded-xl theme-bg-app flex items-center justify-center theme-accent shrink-0 shadow-2xs">
             <Icon className="w-4 h-4" />
           </div>
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-xs sm:text-[13px] theme-text-primary truncate">
+              <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary truncate">
                 {t(meta.titleKey, meta.titleDefault)}
               </span>
               {hasLocalMod && (

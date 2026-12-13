@@ -6,13 +6,15 @@ import PageContainer from '../../../components/layout/PageContainer';
 import PageHeader from '../../../components/ui/PageHeader';
 import DataViewToolbar from '../../../components/ui/DataViewToolbar';
 import DataViewFooter from '../../../components/ui/DataViewFooter';
-import CustomSelect from '../../../components/ui/CustomSelect';
+import SelectionActionBar from '../../../components/ui/SelectionActionBar';
+import ActionMenu from '../../../components/ui/ActionMenu';
 import IconButton from '../../../components/ui/IconButton';
 import {
   KeyIcon,
   PlusIcon,
   DownloadIcon,
   ArrowLeftIcon,
+  TrashIcon,
 } from '../../../components/ui/Icons';
 
 // Submodule Hooks & Components
@@ -25,7 +27,7 @@ import {
   RoleDetailDrawer,
   RoleDeleteModal,
 } from './components';
-import { RoleRecord, RoleTypeFilter } from './types';
+import { RoleRecord } from './types';
 
 export interface RoleManagementViewProps {
   showHeaderCard?: boolean;
@@ -48,12 +50,16 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
     loading,
     viewMode,
     filters,
+    selectedIds,
     filteredRoles,
     metrics,
     hasActiveFilters,
     updateFilters,
     resetFilters,
     handleToggleViewMode,
+    handleSelectRow,
+    handleSelectAll,
+    handleClearSelection,
     loadRoles,
   } = useRoleManagement();
 
@@ -66,22 +72,13 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
     submitting,
     cloneRole,
     deleteRole,
+    bulkDeleteRoles,
     setGoogleDefault,
     exportRolesCsv,
   } = useRoleActions(handleRefreshAll);
 
   // Local Modal States
   const [deleteConfirmRole, setDeleteConfirmRole] = useState<RoleRecord | null>(null);
-
-  // Filter Dropdown Options using project translations
-  const typeOptions = useMemo(
-    () => [
-      { value: 'ALL', label: t('allTypes', 'All Role Types') },
-      { value: 'SYSTEM', label: t('typeSystem', 'System Protected') },
-      { value: 'CUSTOM', label: t('typeCustom', 'Custom Roles') },
-    ],
-    [t]
-  );
 
   // Universal Drawer Registrations
   useDrawerRegistration(
@@ -196,43 +193,68 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
         onSearchChange={(val) => updateFilters({ searchQuery: val })}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
+        filteredCount={filteredRoles.length}
+        totalCount={roles.length}
+        itemLabel={t('rolesItemLabel', 'roles')}
         viewMode={viewMode}
         onViewModeChange={handleToggleViewMode}
         onRefresh={handleRefreshAll}
         loading={loading}
-        filterElement={
-          <CustomSelect
-            value={filters.typeFilter}
-            options={typeOptions}
-            onChange={(val) => updateFilters({ typeFilter: val as RoleTypeFilter })}
-            size="md"
-            className="w-full sm:w-44"
+        actions={
+          <ActionMenu
+            align="right"
+            items={[
+              {
+                label: t('exportCsv', 'Export CSV'),
+                icon: DownloadIcon,
+                onClick: () => exportRolesCsv(filteredRoles),
+              },
+            ]}
           />
         }
-        actions={
-          <div className="flex items-center gap-2">
-            {embedded && (
-              <button
-                type="button"
-                onClick={() => openDrawer('role', { mode: 'add' })}
-                className="theme-bg-accent theme-accent-text px-3 py-2 rounded-xl font-bold text-xs shadow-xs hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5 border-0"
-              >
-                <PlusIcon className="w-3.5 h-3.5" />
-                <span>{t('createRole', 'Create Role')}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => exportRolesCsv(filteredRoles)}
-              className="px-3 py-2 text-xs font-semibold theme-text-secondary hover:theme-text-primary theme-bg-sub hover:theme-bg-elevated border theme-border rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-              title={t('exportCsv', 'Export CSV')}
-            >
-              <DownloadIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t('exportCsv', 'Export')}</span>
-            </button>
-          </div>
-        }
       />
+
+      {/* Selection Action Bar */}
+      {selectedIds.length > 0 && (
+        <SelectionActionBar
+          fullWidth={true}
+          bordered={false}
+          selectedCount={selectedIds.length}
+          totalCount={filteredRoles.length}
+          selectedLabel={selectedIds.length === 1 ? t('roleSingular', 'role') : t('rolesItemLabel', 'roles')}
+          onToggleSelectAll={() =>
+            handleSelectAll(
+              selectedIds.length >= filteredRoles.length
+                ? []
+                : filteredRoles.map((r) => r.id)
+            )
+          }
+          onClearSelection={handleClearSelection}
+          actions={[
+            {
+              id: 'export',
+              label: t('exportSelected', 'Export Selected'),
+              icon: DownloadIcon,
+              onClick: () => {
+                const selectedRoles = roles.filter((r) => selectedIds.includes(r.id));
+                exportRolesCsv(selectedRoles);
+              },
+            },
+            {
+              id: 'delete',
+              label: t('deleteSelected', 'Delete Selected'),
+              icon: TrashIcon,
+              variant: 'danger',
+              loading: submitting,
+              onClick: async () => {
+                const selectedRoles = roles.filter((r) => selectedIds.includes(r.id));
+                const ok = await bulkDeleteRoles(selectedRoles);
+                if (ok) handleClearSelection();
+              },
+            },
+          ]}
+        />
+      )}
 
       {/* 4. Main Data Container (Table / Grid) */}
       <div className="w-full">
@@ -240,6 +262,9 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
           <RoleTable
             roles={filteredRoles}
             loading={loading}
+            selectedIds={selectedIds}
+            onSelectRow={handleSelectRow}
+            onSelectAll={handleSelectAll}
             searchQuery={filters.searchQuery}
             hasActiveFilters={hasActiveFilters}
             onViewDetails={(r) => openDrawer('role-details', { id: String(r.id) })}
@@ -254,6 +279,8 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
           <RoleCardGrid
             roles={filteredRoles}
             loading={loading}
+            selectedIds={selectedIds}
+            onSelectRow={handleSelectRow}
             searchQuery={filters.searchQuery}
             hasActiveFilters={hasActiveFilters}
             onViewDetails={(r) => openDrawer('role-details', { id: String(r.id) })}
@@ -295,10 +322,14 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
   );
 
   if (embedded) {
-    return <div className="space-y-4">{contentBody}</div>;
+    return <div className="@container space-y-4">{contentBody}</div>;
   }
 
-  return <PageContainer maxWidth="7xl">{contentBody}</PageContainer>;
+  return (
+    <PageContainer maxWidth="7xl" className="@container">
+      {contentBody}
+    </PageContainer>
+  );
 };
 
 export default RoleManagementView;

@@ -180,50 +180,52 @@ export const UserDetailDrawer: React.FC<UserDetailDrawerProps> = ({
             </h4>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-xl theme-bg-sub/50 border theme-border">
-              <span className="text-[10px] uppercase font-mono theme-text-secondary block">
-                {t('fields.email', 'Email Address')}
-              </span>
-              <span className="font-mono theme-text-primary mt-1 block truncate">
-                {user.email || '—'}
-              </span>
-            </div>
+          <div className="@container">
+            <div className="grid grid-cols-1 @[440px]:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl theme-bg-app border-0">
+                <span className="text-[10px] uppercase font-mono theme-text-secondary block">
+                  {t('fields.email', 'Email Address')}
+                </span>
+                <span className="font-mono theme-text-primary mt-1 block truncate">
+                  {user.email || '—'}
+                </span>
+              </div>
 
-            <div className="p-3 rounded-xl theme-bg-sub/50 border theme-border">
-              <span className="text-[10px] uppercase font-mono theme-text-secondary block">
-                {t('fields.phoneNumber', 'Phone Number')}
-              </span>
-              <span className="font-mono theme-accent mt-1 block truncate">
-                {user.phone_number || '—'}
-              </span>
-            </div>
+              <div className="p-3 rounded-xl theme-bg-app border-0">
+                <span className="text-[10px] uppercase font-mono theme-text-secondary block">
+                  {t('fields.phoneNumber', 'Phone Number')}
+                </span>
+                <span className="font-mono theme-accent mt-1 block truncate">
+                  {user.phone_number || '—'}
+                </span>
+              </div>
 
-            <div className="p-3 rounded-xl theme-bg-sub/50 border theme-border">
-              <span className="text-[10px] uppercase font-mono theme-text-secondary block">
-                {t('authProvider', 'Auth Provider')}
-              </span>
-              <span className="theme-text-primary mt-1 block">
-                {getAuthProviderLabel(resolveUserAuthProvider(user), t)}
-              </span>
-            </div>
+              <div className="p-3 rounded-xl theme-bg-app border-0">
+                <span className="text-[10px] uppercase font-mono theme-text-secondary block">
+                  {t('authProvider', 'Auth Provider')}
+                </span>
+                <span className="theme-text-primary mt-1 block">
+                  {getAuthProviderLabel(resolveUserAuthProvider(user), t)}
+                </span>
+              </div>
 
-            <div className="p-3 rounded-xl theme-bg-sub/50 border theme-border sm:col-span-2">
-              <span className="text-[10px] uppercase font-mono theme-text-secondary block">
-                {t('accountScope', 'Account Scope')}
-              </span>
-              <span className="theme-text-primary mt-1 block truncate">
-                {user.institution_name || t('unassignedGeneral', 'General / No Academy')}
-              </span>
-            </div>
+              <div className="p-3 rounded-xl theme-bg-app border-0 @[440px]:col-span-2">
+                <span className="text-[10px] uppercase font-mono theme-text-secondary block">
+                  {t('accountScope', 'Account Scope')}
+                </span>
+                <span className="theme-text-primary mt-1 block truncate">
+                  {user.institution_name || t('unassignedGeneral', 'General / No Academy')}
+                </span>
+              </div>
 
-            <div className="p-3 rounded-xl theme-bg-sub/50 border theme-border">
-              <span className="text-[10px] uppercase font-mono theme-text-secondary block">
-                {t('joinedDate', 'Joined Date')}
-              </span>
-              <span className="font-mono theme-text-secondary mt-1 block">
-                {user.date_joined ? formatDate(user.date_joined) : user.formatted_created_at || '—'}
-              </span>
+              <div className="p-3 rounded-xl theme-bg-app border-0">
+                <span className="text-[10px] uppercase font-mono theme-text-secondary block">
+                  {t('joinedDate', 'Joined Date')}
+                </span>
+                <span className="font-mono theme-text-secondary mt-1 block">
+                  {user.date_joined ? formatDate(user.date_joined) : user.formatted_created_at || '—'}
+                </span>
+              </div>
             </div>
           </div>
         </div>

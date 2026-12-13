@@ -15,6 +15,9 @@ import { RoleRecord } from '../types';
 export interface RoleTableProps {
   roles: RoleRecord[];
   loading?: boolean;
+  selectedIds?: (number | string)[];
+  onSelectRow?: (id: number | string) => void;
+  onSelectAll?: (selectedList: (number | string)[] | boolean) => void;
   searchQuery?: string;
   hasActiveFilters?: boolean;
   onViewDetails: (role: RoleRecord) => void;
@@ -29,6 +32,9 @@ export interface RoleTableProps {
 export const RoleTable: React.FC<RoleTableProps> = ({
   roles,
   loading = false,
+  selectedIds = [],
+  onSelectRow,
+  onSelectAll,
   searchQuery = '',
   hasActiveFilters = false,
   onViewDetails,
@@ -146,12 +152,12 @@ export const RoleTable: React.FC<RoleTableProps> = ({
         return (
           <div className="text-center">
             {isProtected ? (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span>{t('protected', 'Protected')}</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-lg theme-bg-sub theme-text-secondary border theme-border">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-lg theme-bg-app theme-text-secondary border-0">
                 {t('configurable', 'Configurable')}
               </span>
             )}
@@ -176,6 +182,11 @@ export const RoleTable: React.FC<RoleTableProps> = ({
       data={roles}
       columns={columns}
       isLoading={loading}
+      selectable={Boolean(onSelectRow)}
+      selectedIds={selectedIds}
+      onSelectRow={onSelectRow}
+      onSelectAll={onSelectAll}
+      idField="id"
       loadingMessage="Loading roles list..."
       emptyIcon={KeyIcon}
       emptyTitle={t('empty.title', 'No Roles Found')}

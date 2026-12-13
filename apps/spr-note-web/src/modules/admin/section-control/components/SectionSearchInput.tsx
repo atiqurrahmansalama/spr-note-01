@@ -18,7 +18,7 @@ export const SectionSearchInput: React.FC<SectionSearchInputProps> = ({
   const { t } = useSectionTranslation();
 
   return (
-    <div className={`w-full sm:w-80 shrink-0 ${className}`}>
+    <div className={`w-full @[520px]:w-80 shrink-0 ${className}`}>
       <CustomInput
         type="search"
         size="sm"

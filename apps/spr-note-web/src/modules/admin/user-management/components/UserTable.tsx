@@ -121,10 +121,10 @@ export const UserTable: React.FC<UserTableProps> = ({
                 <img
                   src={u.avatar_url}
                   alt={displayName}
-                  className="w-10 h-10 rounded-full object-cover border theme-border shrink-0"
+                  className="w-10 h-10 rounded-full object-cover border-0 shrink-0"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full theme-bg-elevated border theme-border theme-accent font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full theme-bg-app border-0 theme-accent font-bold text-xs flex items-center justify-center shrink-0">
                   {initial}
                 </div>
               )}
@@ -170,7 +170,7 @@ export const UserTable: React.FC<UserTableProps> = ({
         const roleName = roleObj?.name || u.user_type || 'User';
         return (
           <div className="space-y-1">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium font-mono theme-bg-accent-soft theme-accent border-0">
+            <span className="text-xs font-semibold theme-text-primary block">
               {roleName}
             </span>
             {showInstitutionScope && (

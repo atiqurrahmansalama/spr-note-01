@@ -53,10 +53,10 @@ export const OnboardingHubView: React.FC<OnboardingHubViewProps> = ({ embedded =
   );
 
   if (embedded) {
-    return <div className="pb-12">{body}</div>;
+    return <div className="@container pb-12">{body}</div>;
   }
 
-  return <PageContainer className="pb-12">{body}</PageContainer>;
+  return <PageContainer className="@container pb-12">{body}</PageContainer>;
 };
 
 export default OnboardingHubView;

@@ -204,7 +204,7 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
 
       {/* 2. Floating Metacard Popover (Rule 14: Borderless, soft-surface, Apple/Linear minimalist, reusable theme shadow) */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 p-4 rounded-3xl theme-bg-surface theme-shadow-popover border-0 ring-0 animate-in fade-in zoom-in-95 duration-150 select-none space-y-3.5">
+        <div className="absolute right-0 top-full mt-2 z-50 w-80 @[520px]:w-96 p-4 rounded-3xl theme-bg-surface theme-shadow-popover border-0 ring-0 animate-in fade-in zoom-in-95 duration-150 select-none space-y-3.5">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b theme-border">
             <div className="flex items-center gap-2.5 min-w-0">

@@ -27,17 +27,17 @@ export const RoleInviteDeleteModal: React.FC<RoleInviteDeleteModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={t('invites.deleteWarningTitle', 'Delete Invite Token')}
+      title={t('invites.deleteWarningTitle', 'Delete User Invite')}
       size="sm"
     >
       <div className="space-y-4 text-left p-1">
-        <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-3">
+        <div className="p-3.5 rounded-2xl bg-rose-500/10 border-0 flex items-start gap-3">
           <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500 shrink-0">
             <AlertTriangleIcon className="w-5 h-5" />
           </div>
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-rose-500">
-              {t('invites.deleteWarningTitle', 'Delete Invite Token')}
+              {t('invites.deleteWarningTitle', 'Delete User Invite')}
             </h4>
             <p className="text-xs text-rose-400 leading-relaxed">
               {t(

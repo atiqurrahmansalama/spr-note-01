@@ -193,7 +193,7 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
           </div>
 
           <div className="@container">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-2 gap-3">
               <CustomInput
                 label={t('fields.firstName', 'First Name')}
                 placeholder={t('fields.firstNamePlaceholder', 'e.g. Abdullah')}
@@ -273,12 +273,13 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
               onChange={(val: string) => setFormData({ ...formData, user_type: val })}
               valueKey="code"
               allowAll={false}
+              searchable={false}
               required={true}
               placeholder={t('fields.selectRolePlaceholder', 'Select Role...')}
             />
 
             <div className="pt-2">
-              <div className="flex items-start gap-3 p-3 rounded-xl theme-bg-sub border theme-border">
+              <div className="flex items-start gap-3 p-3 rounded-xl theme-bg-app border-0">
                 <CustomCheckbox
                   checked={formData.is_active}
                   onChange={(checked) => setFormData({ ...formData, is_active: checked })}

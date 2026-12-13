@@ -71,6 +71,25 @@ export const useRoleManagement = () => {
     searchQuery: '',
     typeFilter: 'ALL',
   });
+  const [selectedIds, setSelectedIds] = useState<(number | string)[]>([]);
+
+  const handleSelectRow = useCallback((id: number | string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }, []);
+
+  const handleSelectAll = useCallback((selectedList: (number | string)[] | boolean) => {
+    if (Array.isArray(selectedList)) {
+      setSelectedIds(selectedList);
+    } else {
+      setSelectedIds([]);
+    }
+  }, []);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedIds([]);
+  }, []);
 
   // Candidate API fetcher for resilience
   const loadRoles = useCallback(async () => {
@@ -195,12 +214,16 @@ export const useRoleManagement = () => {
     loading,
     viewMode,
     filters,
+    selectedIds,
     filteredRoles,
     metrics,
     hasActiveFilters,
     updateFilters,
     resetFilters,
     handleToggleViewMode,
+    handleSelectRow,
+    handleSelectAll,
+    handleClearSelection,
     loadRoles,
   };
 };

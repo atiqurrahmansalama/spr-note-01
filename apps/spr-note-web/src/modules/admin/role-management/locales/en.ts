@@ -39,6 +39,10 @@ export const en = {
   viewDetails: 'View Details',
   setGoogleDefault: 'Set as Google Default',
   exportCsv: 'Export CSV',
+  rolesItemLabel: 'roles',
+  roleSingular: 'role',
+  exportSelected: 'Export Selected',
+  deleteSelected: 'Delete Selected',
 
   // Drawers & Form
   drawers: {
@@ -83,6 +87,8 @@ export const en = {
     roleUpdated: 'Role "{{name}}" updated successfully!',
     roleCloned: 'Role cloned as "{{name}}" successfully!',
     roleDeleted: 'Role "{{name}}" deleted successfully!',
+    bulkDeleted: '{{count}} roles deleted successfully.',
+    cannotBulkDeleteProtected: 'Protected or assigned roles were skipped.',
     cannotDeleteSystem: 'System protected roles cannot be deleted.',
     cannotDeleteAssigned: 'Cannot delete role assigned to active users.',
     googleDefaultUpdated: 'Default Google role updated to "{{name}}".',

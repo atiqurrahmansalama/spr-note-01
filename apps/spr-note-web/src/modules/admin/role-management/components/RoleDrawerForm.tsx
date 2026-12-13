@@ -6,7 +6,7 @@ import {
   SaveIcon,
 } from '../../../../components/ui/Icons';
 import CustomInput from '../../../../components/ui/custom-input';
-import { DrawerContainer, DrawerSection, DrawerFooter } from '../../../../components/layout';
+import { DrawerSection, DrawerFooter } from '../../../../components/layout';
 import { useRoleActions } from '../hooks/useRoleActions';
 import { RoleRecord, RoleFormData } from '../types';
 
@@ -104,63 +104,59 @@ export const RoleDrawerForm: React.FC<RoleDrawerFormProps> = ({
 
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col h-full">
-      <DrawerContainer padding="none" spacing="normal">
-        <div className="@container space-y-6 pt-2 text-left">
-          <DrawerSection
-            title={t('drawers.basicInfoSection', 'Basic Information')}
-            icon={KeyIcon}
-          >
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-              <CustomInput
-                label={t('fields.name', 'Role Display Name')}
-                required
-                value={formData.name}
-                onChange={(val) => handleNameChange(getInputValue(val))}
-                placeholder={t('fields.namePlaceholder', 'e.g. Senior Ustadh')}
-              />
+    <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
+      <DrawerSection
+        title={t('drawers.basicInfoSection', 'Basic Information')}
+        icon={KeyIcon}
+      >
+        <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-4">
+          <CustomInput
+            label={t('fields.name', 'Role Display Name')}
+            required
+            value={formData.name}
+            onChange={(val) => handleNameChange(getInputValue(val))}
+            placeholder={t('fields.namePlaceholder', 'e.g. Senior Ustadh')}
+          />
 
-              <CustomInput
-                label={t('fields.code', 'Role Unique Code')}
-                required
-                disabled={isSuperAdmin}
-                value={formData.code}
-                onChange={(val) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    code: getInputValue(val).toUpperCase().replace(/[^A-Z0-9]/g, '_'),
-                  }))
-                }
-                placeholder={t('fields.codePlaceholder', 'e.g. SENIOR_USTADH')}
-                className="font-mono"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium theme-text-secondary">
-                {t('fields.description', 'Role Description')}
-              </label>
-              <textarea
-                rows={3}
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    description: getInputValue(e),
-                  }))
-                }
-                placeholder={t('fields.descriptionPlaceholder', 'Briefly describe the operational scope for this role...')}
-                className="w-full theme-bg-surface border theme-border theme-text-primary px-3.5 py-2.5 rounded-xl text-xs focus:outline-none focus:theme-border resize-none transition-colors"
-              />
-            </div>
-          </DrawerSection>
-
+          <CustomInput
+            label={t('fields.code', 'Role Unique Code')}
+            required
+            disabled={isSuperAdmin}
+            value={formData.code}
+            onChange={(val) =>
+              setFormData((prev) => ({
+                ...prev,
+                code: getInputValue(val).toUpperCase().replace(/[^A-Z0-9]/g, '_'),
+              }))
+            }
+            placeholder={t('fields.codePlaceholder', 'e.g. SENIOR_USTADH')}
+            className="font-mono"
+          />
         </div>
-      </DrawerContainer>
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium theme-text-secondary">
+            {t('fields.description', 'Role Description')}
+          </label>
+          <textarea
+            rows={3}
+            value={formData.description}
+            onChange={(e) =>
+              setFormData((prev) => ({
+                ...prev,
+                description: getInputValue(e),
+              }))
+            }
+            placeholder={t('fields.descriptionPlaceholder', 'Briefly describe the operational scope for this role...')}
+            className="w-full theme-bg-surface border-0 theme-text-primary px-3.5 py-2.5 rounded-xl text-xs focus:outline-none focus:ring-0 resize-none transition-colors shadow-2xs"
+          />
+        </div>
+      </DrawerSection>
 
       <DrawerFooter
         onCancel={onCancel}
         onSubmit={handleSubmit}
+        className="!border-t-0 pt-2"
         cancelLabel={t('actions.cancel', 'Cancel')}
         saveLabel={
           submitting

@@ -225,7 +225,61 @@ export function useRoleActions(onRefresh?: () => void) {
     [showToast, t, onRefresh]
   );
 
-  // 6. Export CSV
+  // 6. Bulk Delete Configurable Roles
+  const bulkDeleteRoles = useCallback(
+    async (rolesToDelete: RoleRecord[]): Promise<boolean> => {
+      const deletable = rolesToDelete.filter(
+        (r) => r.code !== 'SUPER_ADMIN' && (!r.user_count || r.user_count === 0)
+      );
+      const skippedCount = rolesToDelete.length - deletable.length;
+
+      if (deletable.length === 0) {
+        showToast(
+          t('toasts.cannotBulkDeleteProtected', 'Protected or assigned roles were skipped.'),
+          'warning'
+        );
+        return false;
+      }
+
+      setSubmitting(true);
+      try {
+        const results = await Promise.allSettled(
+          deletable.map((r) =>
+            apiCallCandidate([`/api/v1/roles/${r.id}/`, `/api/roles/${r.id}/`, `/roles/${r.id}/`], {
+              method: 'DELETE',
+            })
+          )
+        );
+        const deletedCount = results.filter((res) => res.status === 'fulfilled').length;
+
+        if (deletedCount > 0) {
+          showToast(
+            t('toasts.bulkDeleted', '{{count}} roles deleted successfully.', {
+              count: deletedCount,
+            }),
+            'success'
+          );
+          if (skippedCount > 0) {
+            showToast(
+              t('toasts.cannotBulkDeleteProtected', 'Protected or assigned roles were skipped.'),
+              'warning'
+            );
+          }
+          onRefresh?.();
+          return true;
+        }
+        return false;
+      } catch (err: any) {
+        showToast(err.message || 'Error deleting selected roles', 'error');
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [showToast, t, onRefresh]
+  );
+
+  // 7. Export CSV
   const exportRolesCsv = useCallback(
     (rolesToExport: RoleRecord[]) => {
       try {
@@ -262,6 +316,7 @@ export function useRoleActions(onRefresh?: () => void) {
     updateRole,
     cloneRole,
     deleteRole,
+    bulkDeleteRoles,
     setGoogleDefault,
     exportRolesCsv,
   };

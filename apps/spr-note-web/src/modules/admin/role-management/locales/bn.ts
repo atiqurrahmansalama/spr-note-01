@@ -39,6 +39,10 @@ export const bn = {
   viewDetails: 'বিস্তারিত দেখুন',
   setGoogleDefault: 'গুগল ডিফল্ট নির্ধারণ করুন',
   exportCsv: 'সিএসভি এক্সপোর্ট',
+  rolesItemLabel: 'টি রোল',
+  roleSingular: 'টি রোল',
+  exportSelected: 'নির্বাচিত এক্সপোর্ট',
+  deleteSelected: 'নির্বাচিত মুছুন',
 
   // Drawers & Form
   drawers: {
@@ -83,6 +87,8 @@ export const bn = {
     roleUpdated: '"{{name}}" ভূমিকা সফলভাবে হালনাগাদ হয়েছে!',
     roleCloned: '"{{name}}" নামে ভূমিকা সফলভাবে ক্লোন হয়েছে!',
     roleDeleted: '"{{name}}" ভূমিকা সফলভাবে মুছে ফেলা হয়েছে!',
+    bulkDeleted: '{{count}}টি ভূমিকা সফলভাবে মুছে ফেলা হয়েছে।',
+    cannotBulkDeleteProtected: 'সুরক্ষিত বা ব্যবহৃত ভূমিকাগুলো বাদ দেওয়া হয়েছে।',
     cannotDeleteSystem: 'সিস্টেম সুরক্ষিত ভূমিকা মুছে ফেলা যাবে না।',
     cannotDeleteAssigned: 'সক্রিয় ব্যবহারকারী যুক্ত থাকা ভূমিকা মুছে ফেলা যাবে না।',
     googleDefaultUpdated: 'ডিফল্ট গুগল ভূমিকা "{{name}}" হিসেবে হালনাগাদ হয়েছে।',

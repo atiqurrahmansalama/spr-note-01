@@ -107,8 +107,8 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
 
     return (
       <div
-        className={`theme-bg-surface border theme-border rounded-2xl p-4 sm:p-5 shadow-xs transition-all space-y-4 hover:shadow-md text-left ${
-          isSelected ? 'theme-bg-accent-soft/40 ring-1 ring-[var(--accent-main)]' : ''
+        className={`theme-bg-surface border-0 rounded-2xl p-4 @[480px]:p-5 shadow-xs transition-all space-y-4 hover:shadow-md text-left ${
+          isSelected ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25' : ''
         }`}
       >
         {/* Card Top: Avatar, Name, Role & Action Menu */}
@@ -119,10 +119,10 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
                 <img
                   src={u.avatar_url}
                   alt={displayName}
-                  className="w-11 h-11 rounded-full object-cover border theme-border"
+                  className="w-11 h-11 rounded-full object-cover border-0"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full theme-bg-elevated border theme-border theme-accent font-bold text-sm flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full theme-bg-app border-0 theme-accent font-bold text-sm flex items-center justify-center">
                   {initial}
                 </div>
               )}
@@ -143,7 +143,7 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
               >
                 {displayName}
               </button>
-              <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-mono theme-bg-accent-soft theme-accent border-0">
+              <span className="inline-block mt-0.5 text-xs font-semibold theme-text-secondary">
                 {roleName}
               </span>
               <div className="text-[11px] theme-text-secondary truncate mt-1">
@@ -159,7 +159,7 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
         </div>
 
         {/* Card Middle Details Grid */}
-        <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t theme-border">
+        <div className="grid grid-cols-2 gap-2 text-xs pt-2 theme-bg-app/60 rounded-xl p-2.5 border-0">
           <div>
             <span className="text-[10px] font-mono uppercase tracking-wider theme-text-secondary block">
               {t('fields.email', 'Email')}

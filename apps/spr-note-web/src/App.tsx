@@ -88,7 +88,8 @@ const AboutAppView = lazy(() => import("./modules/about"));
 
 // ─── Protected Developer & App Management Views (Lazy Loaded) ───────────────
 const AccessUsersHubView = lazy(() => import("./modules/app-management/hubs/AccessUsersHubView"));
-const TenantsFeaturesHubView = lazy(() => import("./modules/app-management/hubs/TenantsFeaturesHubView"));
+const OnboardingHubView = lazy(() => import("./modules/admin/onboarding/OnboardingHubView"));
+const SectionControlView = lazy(() => import("./modules/admin/section-control/SectionControlView"));
 const MonitoringSystemHubView = lazy(() => import("./modules/app-management/hubs/MonitoringSystemHubView"));
 const NotificationManagementView = lazy(() => import("./modules/notifications/admin/NotificationManagementView"));
 const InstitutionListView = lazy(() => import("./modules/academy/campus-structure/academies/InstitutionListView"));
@@ -242,11 +243,11 @@ export default function App(): React.ReactElement {
                 <Route path="/report-sessions" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
                 <Route path="/study-sessions" element={<FeatureGuard sectionKey="report_sessions_comments"><SessionManager /></FeatureGuard>} />
                 <Route path="/app-management/access" element={<FeatureGuard sectionKey={["app_user_management", "app_role_management"]} matchMode="any"><AccessUsersHubView defaultTab="users" /></FeatureGuard>} />
-                <Route path="/app-management/tenants-features" element={<FeatureGuard sectionKey={["app_onboarding", "app_section_control"]} matchMode="any"><TenantsFeaturesHubView defaultTab="onboarding" /></FeatureGuard>} />
+                <Route path="/app-management/tenants-features" element={<Navigate to="/app-management/onboarding" replace />} />
                 <Route path="/app-management/monitoring-system" element={<FeatureGuard sectionKey={["app_activity_analytics", "settings_backup", "nav_trash"]} matchMode="any"><MonitoringSystemHubView defaultTab="analytics" /></FeatureGuard>} />
                 <Route path="/user-management" element={<FeatureGuard sectionKey="app_user_management"><AccessUsersHubView defaultTab="users" /></FeatureGuard>} />
-                <Route path="/app-management/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><TenantsFeaturesHubView defaultTab="onboarding" /></FeatureGuard>} />
-                <Route path="/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><TenantsFeaturesHubView defaultTab="onboarding" /></FeatureGuard>} />
+                <Route path="/app-management/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><OnboardingHubView /></FeatureGuard>} />
+                <Route path="/onboarding" element={<FeatureGuard sectionKey="app_onboarding"><OnboardingHubView /></FeatureGuard>} />
                 <Route path="/role-management" element={<FeatureGuard sectionKey="app_role_management"><AccessUsersHubView defaultTab="roles" /></FeatureGuard>} />
                 <Route path="/activity-analytics" element={<FeatureGuard sectionKey="app_activity_analytics"><MonitoringSystemHubView defaultTab="analytics" /></FeatureGuard>} />
                 <Route path="/trash-restoration" element={<FeatureGuard sectionKey="nav_trash"><MonitoringSystemHubView defaultTab="trash" /></FeatureGuard>} />
@@ -380,7 +381,8 @@ export default function App(): React.ReactElement {
                 <Route path="/shortcuts" element={<FeatureGuard sectionKey="nav_shortcuts"><ShortcutsGuide /></FeatureGuard>} />
                 <Route path="/guide" element={<FeatureGuard sectionKey="nav_app_guide"><AppGuideView /></FeatureGuard>} />
                 <Route path="/about" element={<FeatureGuard sectionKey="nav_about"><AboutAppView /></FeatureGuard>} />
-                <Route path="/section-control" element={<FeatureGuard sectionKey="app_section_control"><TenantsFeaturesHubView defaultTab="features" /></FeatureGuard>} />
+                <Route path="/section-control" element={<FeatureGuard sectionKey="app_section_control"><SectionControlView /></FeatureGuard>} />
+                <Route path="/app-management/feature-control" element={<FeatureGuard sectionKey="app_section_control"><SectionControlView /></FeatureGuard>} />
                 <Route path="/app-management/institutions" element={<FeatureGuard sectionKey="app_institutions"><InstitutionListView /></FeatureGuard>} />
                 <Route path="/institutions" element={<FeatureGuard sectionKey="app_institutions"><InstitutionListView /></FeatureGuard>} />
                 <Route path="/admin-tools" element={<DeveloperToolsHubView />} />

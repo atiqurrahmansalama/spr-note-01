@@ -217,7 +217,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
       {/* Render subordinate children recursively */}
       {hasChildren && isExpanded && (
         <div
-          className={`pl-3 sm:pl-4 border-l-2 ${borderClass} space-y-2 mt-1.5 ml-3 animate-in fade-in slide-in-from-top-1 duration-200`}
+          className={`pl-3 @[480px]:pl-4 border-l-2 ${borderClass} space-y-2 mt-1.5 ml-3 animate-in fade-in slide-in-from-top-1 duration-200`}
         >
           {hasGroupedWidgets ? (
             <div className="space-y-3 pt-1">
@@ -348,7 +348,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
   if (filteredSections.length === 0) return null;
 
   return (
-    <div className="space-y-2 sm:space-y-2.5">
+    <div className="space-y-2 @[480px]:space-y-2.5">
       {/* Category Header Row */}
       <div className="pb-1 px-1">
         <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-2">
@@ -357,7 +357,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
       </div>
 
       {/* Sections List rendered via recursive tree nodes */}
-      <div className="space-y-2 sm:space-y-2.5">
+      <div className="space-y-2 @[480px]:space-y-2.5">
         {filteredSections.map((sec) => (
           <SectionTreeNode
             key={sec.id || sec.section_key}

@@ -4,7 +4,6 @@ import {
   UsersIcon,
   CheckCircleIcon,
   ShieldCheckIcon,
-  KeyIcon,
   AlertTriangleIcon,
 } from '../../../../components/ui/Icons';
 import { useUserTranslation } from '../hooks/useUserTranslation';
@@ -20,38 +19,36 @@ export const UserMetricsGrid: React.FC<UserMetricsGridProps> = ({ metrics, class
 
   const items: MetricItem[] = [
     {
+      id: 'totalUsers',
       label: t('metrics.totalRegistered', 'Total Registered'),
       value: formatNumber(metrics.totalUsers),
       icon: UsersIcon,
       color: 'default',
     },
     {
+      id: 'activeUsers',
       label: t('metrics.activeUsers', 'Active Users'),
       value: formatNumber(metrics.activeUsers),
       icon: CheckCircleIcon,
       color: 'accent',
     },
     {
+      id: 'inactiveUsers',
       label: t('metrics.inactiveUsers', 'Inactive Accounts'),
       value: formatNumber(metrics.inactiveUsers),
       icon: AlertTriangleIcon,
       color: 'rose',
     },
     {
+      id: 'googleUsers',
       label: t('metrics.googleAuth', 'Google Auth'),
       value: formatNumber(metrics.googleUsers),
       icon: ShieldCheckIcon,
       color: 'default',
     },
-    {
-      label: t('metrics.systemRoles', 'System Roles'),
-      value: formatNumber(metrics.systemRoles),
-      icon: KeyIcon,
-      color: 'accent',
-    },
   ];
 
-  return <MetricsGrid items={items} className={className} />;
+  return <MetricsGrid items={items} cols={4} className={className} />;
 };
 
 export default UserMetricsGrid;

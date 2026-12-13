@@ -242,7 +242,7 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
           {[1, 2, 3].map((skeletonIdx) => (
             <div
               key={skeletonIdx}
-              className="p-5 rounded-2xl theme-bg-surface border theme-border shadow-xs animate-pulse space-y-3"
+              className="p-5 rounded-2xl theme-bg-surface border-0 shadow-xs animate-pulse space-y-3"
             >
               <div className="h-4 w-44 rounded-md theme-bg-sub" />
               <div className="space-y-2">
@@ -259,14 +259,14 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
           }`}
         >
           {categories.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl theme-bg-surface border theme-border shadow-xs">
-              <p className="text-xs sm:text-sm theme-text-secondary">
+            <div className="p-8 text-center rounded-2xl theme-bg-surface border-0 shadow-xs">
+              <p className="text-xs @[480px]:text-sm theme-text-secondary">
                 {t('empty.noSections', 'No configuration sections found.')}
               </p>
             </div>
           ) : searchFilter && !hasMatchingSections ? (
-            <div className="p-8 text-center rounded-2xl theme-bg-surface border theme-border shadow-xs space-y-3">
-              <p className="text-xs sm:text-sm theme-text-secondary">
+            <div className="p-8 text-center rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3">
+              <p className="text-xs @[480px]:text-sm theme-text-secondary">
                 {t(
                   'empty.noSearchResults',
                   `No features matched "${searchFilter}". Try a different search term.`,
@@ -276,7 +276,7 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
               <button
                 type="button"
                 onClick={() => setSearchFilter('')}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border theme-border theme-text-primary hover:theme-bg-elevated cursor-pointer transition shadow-2xs"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-app border-0 theme-text-primary hover:theme-bg-elevated cursor-pointer transition shadow-2xs"
               >
                 {t('empty.clearSearch', 'Clear Search')}
               </button>
@@ -319,11 +319,11 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
   );
 
   if (embedded) {
-    return <div className="space-y-4 sm:space-y-6 pb-28">{innerContent}</div>;
+    return <div className="@container space-y-4 @[520px]:space-y-6 pb-28">{innerContent}</div>;
   }
 
   return (
-    <PageContainer maxWidth="7xl" className="space-y-4 sm:space-y-6 pb-32 sm:pb-36">
+    <PageContainer maxWidth="7xl" className="@container space-y-4 @[520px]:space-y-6 pb-32 @[520px]:pb-36">
       {innerContent}
     </PageContainer>
   );

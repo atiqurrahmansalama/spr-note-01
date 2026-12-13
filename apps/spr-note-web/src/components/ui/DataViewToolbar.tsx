@@ -126,10 +126,10 @@ export default function DataViewToolbar({
   if (stackedSwitcher) {
     return (
       <div
-        className={`@container p-3 sm:p-4 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-3 w-full min-w-0 ${className}`}
+        className={`@container p-3 @[480px]:p-4 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-3 w-full min-w-0 ${className}`}
       >
         {/* Top Row: Search Input + All Filters in a Single Responsive Grid Row */}
-        <div className={`grid ${filterGridClassName || 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 @[900px]:grid-cols-6'} gap-2.5 w-full items-end`}>
+        <div className={`grid ${filterGridClassName || 'grid-cols-1 @[480px]:grid-cols-2 @[760px]:grid-cols-3 @[960px]:grid-cols-6'} gap-2.5 w-full items-end`}>
           {onSearchChange && (
             <div className={searchSpanClassName}>
               <CustomInput
@@ -228,12 +228,12 @@ export default function DataViewToolbar({
   // 2. Inline Single-Row Mode (Default for standard views with 0-2 filters)
   return (
     <div
-      className={`@container p-3 sm:p-3.5 rounded-3xl theme-bg-surface border-0 shadow-xs flex flex-col @[900px]:flex-row @[900px]:items-end justify-between gap-2.5 sm:gap-3 w-full min-w-0 ${className}`}
+      className={`@container p-3 @[480px]:p-3.5 rounded-3xl theme-bg-surface border-0 shadow-xs flex flex-col @[780px]:flex-row @[780px]:items-end justify-between gap-2.5 @[480px]:gap-3 w-full min-w-0 ${className}`}
     >
       {/* Left & Middle: Search Bar + Side-by-Side Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-2.5 flex-1 min-w-0">
+      <div className="flex flex-col @[540px]:flex-row @[540px]:items-end gap-2 @[480px]:gap-2.5 flex-1 min-w-0">
         {onSearchChange && (
-          <div className="w-full sm:w-56 md:w-64 lg:w-64 xl:w-72 shrink-0">
+          <div className="w-full @[540px]:w-56 @[760px]:w-64 @[1024px]:w-72 shrink-0">
             <CustomInput
               label={searchLabel}
               type="search"
@@ -248,7 +248,7 @@ export default function DataViewToolbar({
         )}
 
         {activeFilters && (
-          <div className="flex flex-wrap sm:flex-nowrap items-end gap-2 min-w-0 flex-1">
+          <div className="flex flex-wrap @[540px]:flex-nowrap items-end gap-2 min-w-0 flex-1">
             {activeFilters}
           </div>
         )}
@@ -256,7 +256,7 @@ export default function DataViewToolbar({
 
       {/* Center (Desktop) or Next Line (Mobile): Selection Cluster in Inline Mode */}
       {isSelected && (
-        <div className="order-last sm:order-2 @[720px]:order-2 w-full sm:w-auto @[720px]:w-auto flex items-center justify-center animate-fade-in pt-1.5 sm:pt-0 @[720px]:pt-0 border-0">
+        <div className="order-last @[720px]:order-2 w-full @[720px]:w-auto flex items-center justify-center animate-fade-in pt-1.5 @[720px]:pt-0 border-0">
           <div className="flex items-center gap-2.5 px-3 py-1 rounded-2xl theme-bg-tile border-0 shadow-xs">
             {/* Selected Count Indicator */}
             <div className="flex items-center gap-1.5 shrink-0">
@@ -289,7 +289,7 @@ export default function DataViewToolbar({
       )}
 
       {/* Right Side: Refresh + View Switcher + Action Buttons */}
-      <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto pt-1 sm:pt-0 border-0 pb-0.5">
+      <div className="flex items-center justify-between @[540px]:justify-end gap-2 shrink-0 w-full @[540px]:w-auto pt-1 @[540px]:pt-0 border-0 pb-0.5">
         {renderControls()}
       </div>
     </div>

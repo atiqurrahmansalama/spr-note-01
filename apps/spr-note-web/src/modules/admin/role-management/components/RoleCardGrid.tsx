@@ -1,6 +1,7 @@
 import React from 'react';
 import DataCardGrid from '../../../../components/ui/DataCardGrid';
 import ActionMenu, { ActionMenuItem } from '../../../../components/ui/ActionMenu';
+import CustomCheckbox from '../../../../components/ui/CustomCheckbox';
 import {
   KeyIcon,
   EditIcon,
@@ -16,6 +17,8 @@ import { RoleRecord } from '../types';
 export interface RoleCardGridProps {
   roles: RoleRecord[];
   loading?: boolean;
+  selectedIds?: (number | string)[];
+  onSelectRow?: (id: number | string) => void;
   searchQuery?: string;
   hasActiveFilters?: boolean;
   onViewDetails: (role: RoleRecord) => void;
@@ -30,6 +33,8 @@ export interface RoleCardGridProps {
 export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
   roles,
   loading = false,
+  selectedIds = [],
+  onSelectRow,
   searchQuery = '',
   hasActiveFilters = false,
   onViewDetails,
@@ -86,9 +91,14 @@ export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
 
   const renderCard = (role: RoleRecord) => {
     const isProtected = role.code === 'SUPER_ADMIN';
+    const isSelected = selectedIds.includes(role.id);
 
     return (
-      <div className="theme-bg-surface border-0 rounded-2xl p-4 sm:p-5 shadow-xs transition-all space-y-4 hover:shadow-md text-left">
+      <div
+        className={`theme-bg-surface border-0 rounded-2xl p-4 @[480px]:p-5 shadow-xs transition-all space-y-4 hover:shadow-md text-left ${
+          isSelected ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25' : ''
+        }`}
+      >
         {/* Card Top: Title & Action Menu */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -114,7 +124,10 @@ export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            {onSelectRow && (
+              <CustomCheckbox checked={isSelected} onChange={() => onSelectRow(role.id)} />
+            )}
             <ActionMenu items={getActionMenuItems(role)} align="right" />
           </div>
         </div>

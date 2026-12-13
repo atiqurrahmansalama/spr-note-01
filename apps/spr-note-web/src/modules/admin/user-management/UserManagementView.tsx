@@ -8,6 +8,8 @@ import PageHeader from '../../../components/ui/PageHeader';
 import DataViewToolbar from '../../../components/ui/DataViewToolbar';
 import Pagination from '../../../components/ui/Pagination';
 import CustomSelect from '../../../components/ui/CustomSelect';
+import SelectionActionBar from '../../../components/ui/SelectionActionBar';
+import ActionMenu from '../../../components/ui/ActionMenu';
 import Modal from '../../../components/ui/Modal';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import { RoleSelect } from '../../../components/selectors';
@@ -16,6 +18,10 @@ import {
   PlusIcon,
   AlertTriangleIcon,
   QrCodeIcon,
+  CheckCircleIcon,
+  BanIcon,
+  DownloadIcon,
+  TrashIcon,
 } from '../../../components/ui/Icons';
 
 // Submodule Hooks & Components
@@ -24,7 +30,6 @@ import {
   UserMetricsGrid,
   UserTable,
   UserCardGrid,
-  UserBulkActionBar,
   UserDrawerForm,
   UserResetPasswordDrawerForm,
   UserDetailDrawer,
@@ -110,23 +115,29 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     exportUsersCsv,
   } = useUserActions(loadUsersAndRoles);
 
-  // 2. Role Invites Workspace Hook
+  // 2. User Invites Workspace Hook
   const {
     invites,
     loading: invitesLoading,
     submitting: inviteSubmitting,
     viewMode: inviteViewMode,
     filters: inviteFilters,
+    selectedIds: selectedInviteIds,
     filteredInvites,
     metrics: inviteMetrics,
     hasActiveFilters: inviteHasActiveFilters,
     updateFilters: updateInviteFilters,
     resetFilters: resetInviteFilters,
     handleToggleViewMode: handleToggleInviteViewMode,
+    handleSelectRow: handleSelectInviteRow,
+    handleSelectAll: handleSelectAllInvites,
+    handleClearSelection: handleClearInviteSelection,
     loadInvites,
     copyInviteLink,
     revokeInvite,
+    bulkRevokeInvites,
     deleteInvite,
+    bulkDeleteInvites,
     exportInvitesCsv,
   } = useRoleInvites();
 
@@ -324,8 +335,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   useDrawerRegistration(
     'invite',
     () => ({
-      title: t('invites.drawerTitle', 'Generate Role Invite Token'),
-      category: t('invites.drawerCategory', 'User Access & Onboarding'),
+      title: t('invites.drawerTitle', 'Generate User Invite'),
+      category: t('invites.drawerCategory', 'Access & Users'),
       size: 'sm',
       content: (
         <RoleInviteDrawerForm
@@ -392,8 +403,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             stackedSwitcher={true}
             filterGridClassName={
               isSuperAdmin
-                ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-5 @[640px]:grid-cols-2 @[900px]:grid-cols-5'
-                : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4 @[640px]:grid-cols-2 @[900px]:grid-cols-4'
+                ? 'grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-5'
+                : 'grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-4'
             }
             searchSpanClassName="col-span-1 min-w-0"
             filterElement={
@@ -421,6 +432,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   placeholder={t('allRoles', 'All Roles')}
                   label={t('role', 'Role')}
                   size="md"
+                  searchable={false}
                   compactMode={false}
                 />
 
@@ -455,33 +467,67 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             hasActiveFilters={userHasActiveFilters}
             onResetFilters={resetUserFilters}
             actions={
-              <button
-                type="button"
-                onClick={() => exportUsersCsv(filteredUsers)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border theme-border hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 select-none"
-                title={t('exportCsv', 'Export CSV')}
-              >
-                <span>{t('exportCsv', 'Export')}</span>
-              </button>
+              <ActionMenu
+                align="right"
+                items={[
+                  {
+                    label: t('exportCsv', 'Export CSV'),
+                    icon: DownloadIcon,
+                    onClick: () => exportUsersCsv(filteredUsers),
+                  },
+                ]}
+              />
             }
           />
 
-          {/* Bulk Action Bar */}
-          <UserBulkActionBar
-            selectedCount={selectedIds.length}
-            roles={roles}
-            onClearSelection={handleClearSelection}
-            onBulkActivate={() => performBulkAction('activate', selectedIds)}
-            onBulkDeactivate={() => performBulkAction('deactivate', selectedIds)}
-            onBulkAssignRole={(roleCode) =>
-              performBulkAction('assign_role', selectedIds, { role_code: roleCode })
-            }
-            onExportSelected={() => {
-              const selectedUsers = users.filter((u) => selectedIds.includes(u.id));
-              exportUsersCsv(selectedUsers);
-            }}
-            isSubmitting={userSubmitting}
-          />
+          {/* Enterprise Selection Action Bar */}
+          {selectedIds.length > 0 && (
+            <SelectionActionBar
+              fullWidth={true}
+              bordered={false}
+              selectedCount={selectedIds.length}
+              totalCount={paginatedUsers.length}
+              selectedLabel={
+                selectedIds.length === 1
+                  ? t('userSingular', 'user')
+                  : t('usersItemLabel', 'users')
+              }
+              onToggleSelectAll={() =>
+                handleSelectAll(
+                  selectedIds.length >= paginatedUsers.length
+                    ? []
+                    : paginatedUsers.map((u) => u.id)
+                )
+              }
+              onClearSelection={handleClearSelection}
+              actions={[
+                {
+                  id: 'activate',
+                  label: t('bulkActions.bulkActivate', 'Activate Selected'),
+                  icon: CheckCircleIcon,
+                  loading: userSubmitting,
+                  onClick: () => performBulkAction('activate', selectedIds),
+                },
+                {
+                  id: 'deactivate',
+                  label: t('bulkActions.bulkDeactivate', 'Deactivate Selected'),
+                  icon: BanIcon,
+                  variant: 'danger',
+                  loading: userSubmitting,
+                  onClick: () => performBulkAction('deactivate', selectedIds),
+                },
+                {
+                  id: 'export',
+                  label: t('bulkActions.exportSelected', 'Export Selected'),
+                  icon: DownloadIcon,
+                  onClick: () => {
+                    const selectedUsers = users.filter((u) => selectedIds.includes(u.id));
+                    exportUsersCsv(selectedUsers);
+                  },
+                },
+              ]}
+            />
+          )}
 
           {/* Users Display: DataTable or DataCardGrid */}
           <div className="space-y-4">
@@ -553,8 +599,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             onSearchChange={(val) => updateInviteFilters({ search: val })}
             searchPlaceholder={t('invites.searchPlaceholder', 'Search invites by title, role, or token...')}
             stackedSwitcher={true}
-            filterGridClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-4 @[640px]:grid-cols-2 @[900px]:grid-cols-4"
-            searchSpanClassName="col-span-1 sm:col-span-2 md:col-span-2 @[640px]:col-span-2 @[900px]:col-span-2 min-w-0"
+            filterGridClassName="grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-4"
+            searchSpanClassName="col-span-1 @[520px]:col-span-2 min-w-0"
             filterElement={
               <>
                 {/* Role Filter */}
@@ -569,6 +615,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     placeholder={t('allRoles', 'All Roles')}
                     label={t('role', 'Role')}
                     size="md"
+                    searchable={false}
                     compactMode={false}
                   />
                 </div>
@@ -594,20 +641,78 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             loading={invitesLoading}
             filteredCount={filteredInvites.length}
             totalCount={invites.length}
-            itemLabel="invites"
+            itemLabel={t('invitesItemLabel', 'invites')}
             hasActiveFilters={inviteHasActiveFilters}
             onResetFilters={resetInviteFilters}
             actions={
-              <button
-                type="button"
-                onClick={exportInvitesCsv}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border theme-border hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 select-none"
-                title={t('exportCsv', 'Export CSV')}
-              >
-                <span>{t('exportCsv', 'Export')}</span>
-              </button>
+              <ActionMenu
+                align="right"
+                items={[
+                  {
+                    label: t('exportCsv', 'Export CSV'),
+                    icon: DownloadIcon,
+                    onClick: () => exportInvitesCsv(filteredInvites),
+                  },
+                ]}
+              />
             }
           />
+
+          {/* Selection Action Bar for User Invites */}
+          {selectedInviteIds.length > 0 && (
+            <SelectionActionBar
+              fullWidth={true}
+              bordered={false}
+              selectedCount={selectedInviteIds.length}
+              totalCount={paginatedInvites.length}
+              selectedLabel={
+                selectedInviteIds.length === 1
+                  ? t('inviteSingular', 'invite')
+                  : t('invitesItemLabel', 'invites')
+              }
+              onToggleSelectAll={() =>
+                handleSelectAllInvites(
+                  selectedInviteIds.length >= paginatedInvites.length
+                    ? []
+                    : paginatedInvites.map((inv) => inv.id)
+                )
+              }
+              onClearSelection={handleClearInviteSelection}
+              actions={[
+                {
+                  id: 'export',
+                  label: t('bulkActions.exportSelected', 'Export Selected'),
+                  icon: DownloadIcon,
+                  onClick: () => {
+                    const selected = invites.filter((inv) => selectedInviteIds.includes(inv.id));
+                    exportInvitesCsv(selected);
+                  },
+                },
+                {
+                  id: 'revoke',
+                  label: t('invites.revokeSelected', 'Revoke Selected'),
+                  icon: BanIcon,
+                  variant: 'sub',
+                  loading: inviteSubmitting,
+                  onClick: async () => {
+                    const ok = await bulkRevokeInvites(selectedInviteIds);
+                    if (ok) handleClearInviteSelection();
+                  },
+                },
+                {
+                  id: 'delete',
+                  label: t('invites.deleteSelected', 'Delete Selected'),
+                  icon: TrashIcon,
+                  variant: 'danger',
+                  loading: inviteSubmitting,
+                  onClick: async () => {
+                    const ok = await bulkDeleteInvites(selectedInviteIds);
+                    if (ok) handleClearInviteSelection();
+                  },
+                },
+              ]}
+            />
+          )}
 
           {/* Invites Display: DataTable or DataCardGrid */}
           <div className="space-y-4">
@@ -615,6 +720,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               <RoleInviteCardGrid
                 invites={paginatedInvites}
                 loading={invitesLoading}
+                selectedIds={selectedInviteIds}
+                onSelectRow={handleSelectInviteRow}
                 onViewQR={(inv) => setQrModalInvite(inv)}
                 onCopyLink={copyInviteLink}
                 onRevoke={revokeInvite}
@@ -626,6 +733,9 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               <RoleInviteTable
                 invites={paginatedInvites}
                 loading={invitesLoading}
+                selectedIds={selectedInviteIds}
+                onSelectRow={handleSelectInviteRow}
+                onSelectAll={handleSelectAllInvites}
                 onViewQR={(inv) => setQrModalInvite(inv)}
                 onCopyLink={copyInviteLink}
                 onRevoke={revokeInvite}
@@ -738,10 +848,14 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   );
 
   if (embedded) {
-    return <div className="space-y-4">{innerContent}</div>;
+    return <div className="@container space-y-4">{innerContent}</div>;
   }
 
-  return <PageContainer maxWidth="7xl">{innerContent}</PageContainer>;
+  return (
+    <PageContainer maxWidth="7xl" className="@container">
+      {innerContent}
+    </PageContainer>
+  );
 };
 
 export default UserManagementView;

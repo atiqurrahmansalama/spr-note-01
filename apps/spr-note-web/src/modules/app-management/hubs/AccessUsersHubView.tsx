@@ -1,7 +1,6 @@
 import React, { useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageContainer } from '@/components/layout';
-import PageHeader from '@/components/ui/PageHeader';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -13,7 +12,7 @@ import { UserManagementView } from '@/modules/admin/user-management';
 import { RoleManagementView } from '@/modules/admin/role-management';
 import './locales';
 
-export type AccessUsersTab = 'users' | 'invites' | 'roles';
+export type AccessUsersTab = 'users' | 'roles' | 'invites';
 
 export interface AccessUsersHubViewProps {
   defaultTab?: AccessUsersTab;
@@ -22,7 +21,7 @@ export interface AccessUsersHubViewProps {
 /**
  * AccessUsersHubView
  * ==================
- * App Management Hub 1: Unified console for Users Directory, Role Invites, and Roles & Permissions.
+ * App Management Hub 1: Unified console for Users Directory, Roles & Permissions, and User Invites.
  */
 export const AccessUsersHubView: React.FC<AccessUsersHubViewProps> = ({
   defaultTab = 'users',
@@ -44,11 +43,6 @@ export const AccessUsersHubView: React.FC<AccessUsersHubViewProps> = ({
               label: t('accessUsers.tabUsers', 'Users Directory'),
               icon: UsersIcon,
             },
-            {
-              id: 'invites',
-              label: t('accessUsers.tabInvites', 'Role Invites'),
-              icon: QrCodeIcon,
-            },
           ]
         : []),
       ...(canManageRoles
@@ -57,6 +51,15 @@ export const AccessUsersHubView: React.FC<AccessUsersHubViewProps> = ({
               id: 'roles',
               label: t('accessUsers.tabRoles', 'Roles & Permissions'),
               icon: KeyIcon,
+            },
+          ]
+        : []),
+      ...(canManageUsers
+        ? [
+            {
+              id: 'invites',
+              label: t('accessUsers.tabInvites', 'User Invites'),
+              icon: QrCodeIcon,
             },
           ]
         : []),
@@ -141,16 +144,7 @@ export const AccessUsersHubView: React.FC<AccessUsersHubViewProps> = ({
   }, [activeTab, openDrawer, t]);
 
   return (
-    <PageContainer maxWidth="7xl" className="space-y-4">
-      <PageHeader
-        icon={UsersIcon}
-        title={t('accessUsers.title', 'Access & Users')}
-        subtitle={t(
-          'accessUsers.subtitle',
-          'Manage platform user accounts, invitation tokens, and institutional permission roles'
-        )}
-      />
-
+    <PageContainer maxWidth="7xl" className="@container space-y-4">
       {tabs.length === 0 ? (
         <EmptyState
           variant="flat"
@@ -174,8 +168,8 @@ export const AccessUsersHubView: React.FC<AccessUsersHubViewProps> = ({
           />
 
           {activeTab === 'users' && <UserManagementView embedded={true} forcedTab="users" />}
-          {activeTab === 'invites' && <UserManagementView embedded={true} forcedTab="invites" />}
           {activeTab === 'roles' && <RoleManagementView embedded={true} />}
+          {activeTab === 'invites' && <UserManagementView embedded={true} forcedTab="invites" />}
         </>
       )}
     </PageContainer>

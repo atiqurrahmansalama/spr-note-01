@@ -39,6 +39,10 @@ export const ar = {
   viewDetails: 'عرض التفاصيل',
   setGoogleDefault: 'تعيين كافتراضي لجوجل',
   exportCsv: 'تصدير CSV',
+  rolesItemLabel: 'أدوار',
+  roleSingular: 'دور',
+  exportSelected: 'تصدير المحدد',
+  deleteSelected: 'حذف المحدد',
 
   // Drawers & Form
   drawers: {
@@ -83,6 +87,8 @@ export const ar = {
     roleUpdated: 'تم تحديث الدور "{{name}}" بنجاح!',
     roleCloned: 'تم استنساخ الدور باسم "{{name}}" بنجاح!',
     roleDeleted: 'تم حذف الدور "{{name}}" بنجاح!',
+    bulkDeleted: 'تم حذف {{count}} من الأدوار بنجاح.',
+    cannotBulkDeleteProtected: 'تم تخطي الأدوار المحمية أو المعينة لمستخدمين.',
     cannotDeleteSystem: 'لا يمكن حذف الأدوار المحمية بواسطة النظام.',
     cannotDeleteAssigned: 'لا يمكن حذف دور معين لمستخدمين نشطين.',
     googleDefaultUpdated: 'تم تحديث دور جوجل الافتراضي إلى "{{name}}".',

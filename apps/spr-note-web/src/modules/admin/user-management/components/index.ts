@@ -1,7 +1,6 @@
 export * from './UserMetricsGrid';
 export * from './UserTable';
 export * from './UserCardGrid';
-export * from './UserBulkActionBar';
 export * from './UserDrawerForm';
 export * from './UserResetPasswordDrawerForm';
 export * from './UserDetailDrawer';

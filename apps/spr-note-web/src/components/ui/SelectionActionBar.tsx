@@ -89,14 +89,14 @@ export default function SelectionActionBar({
       <div
         role="toolbar"
         aria-label="Selection Actions"
-        className={`w-full flex flex-wrap items-center justify-between gap-2 p-1.5 px-3 rounded-xl theme-bg-sub/90 ${borderClass} animate-fade-in select-none ${className}`}
+        className={`@container w-full flex flex-wrap items-center justify-between gap-2 p-2 px-3 rounded-2xl theme-bg-surface ${borderClass} animate-fade-in select-none shadow-xs ${className}`}
       >
         {/* Left: Selected Count Indicator & Active View Context */}
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onToggleSelectAll || onClearSelection}
-            className="flex items-center gap-1.5 py-1 px-2.5 rounded-lg theme-bg-sub/80 border theme-border hover:theme-bg-elevated transition cursor-pointer text-xs font-semibold shrink-0"
+            className="flex items-center gap-1.5 py-1 px-2.5 rounded-lg theme-bg-app border-0 hover:theme-bg-elevated transition cursor-pointer text-xs font-semibold shrink-0"
             title={
               onToggleSelectAll
                 ? isAllSelected
@@ -107,14 +107,14 @@ export default function SelectionActionBar({
                 : 'Clear Selection'
             }
           >
-            <CheckIcon className="w-3.5 h-3.5 theme-text-primary shrink-0" />
+            <CheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
             <span className="theme-text-primary font-bold whitespace-nowrap">
               {selectedCount} {selectedLabel}
             </span>
           </button>
 
           {totalCount ? (
-            <span className="text-[11px] font-semibold theme-text-secondary truncate hidden xs:inline sm:inline">
+            <span className="text-[11px] font-semibold theme-text-secondary truncate hidden @[640px]:inline">
               (Total {totalCount} records in active view)
             </span>
           ) : null}
@@ -143,7 +143,7 @@ export default function SelectionActionBar({
                   <IconComp className="w-3.5 h-3.5 shrink-0" />
                 )}
                 {showLabelsOnDesktop && (
-                  <span className="hidden sm:inline whitespace-nowrap">
+                  <span className="hidden @[520px]:inline whitespace-nowrap">
                     {act.shortLabel || act.label}
                   </span>
                 )}
@@ -162,7 +162,7 @@ export default function SelectionActionBar({
                 className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold theme-text-secondary hover:theme-text-primary hover:bg-current/[0.08] transition cursor-pointer"
               >
                 <CloseIcon className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Clear</span>
+                <span className="hidden @[520px]:inline">Clear</span>
               </button>
             </>
           )}

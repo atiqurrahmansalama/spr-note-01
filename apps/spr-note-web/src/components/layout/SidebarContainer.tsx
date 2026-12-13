@@ -44,6 +44,7 @@ import {
   MessageSquareIcon,
   AdjustmentsHorizontalIcon,
   ShieldCheckIcon,
+  SectionControlIcon,
   UsersIcon,
   KeyIcon,
 } from "../ui/Icons";
@@ -289,6 +290,48 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       ]
     },
     {
+      id: "Hostel & Residential",
+      name: "Hostel & Residential",
+      i18nKey: "hostelResidential",
+      Icon: HomeIcon,
+      hasSub: true,
+      key: "nav_residential",
+      subItems: [
+        { id: "Residential Attendance", name: "Residential Attendance", i18nKey: "residentialAttendance", path: "/attendance/students/residential", matchPaths: ["/attendance/students/residential"], Icon: TimerIcon, key: "residential_attendance" },
+        { id: "Residential & Quarters", name: "Residential & Quarters", i18nKey: "residentialDormitory", path: "/academy/residential-quarters", matchPaths: ["/academy/residential-quarters", "/academy/residential", "/academy/dormitory", "/residential-quarters"], Icon: HomeIcon, key: "residential_quarters" },
+      ]
+    },
+    {
+      id: "Finance & Accounts",
+      name: "Finance & Accounts",
+      i18nKey: "finance",
+      Icon: BanknotesIcon,
+      hasSub: true,
+      key: "nav_finance",
+      subItems: [
+        { id: "Finance Overview", name: "Overview", i18nKey: "financeOverview", path: "/finance", matchPaths: ["/finance", "/finance/overview"], Icon: BanknotesIcon, key: "finance_dashboard" },
+        { id: "Student Billing & Fees", name: "Student Billing & Fees", i18nKey: "financeStudentBilling", path: "/finance/student-billing", matchPaths: ["/finance/student-billing", "/student-billing"], Icon: InvoiceIcon, key: "finance_student_billing" },
+        { id: "Staff Payroll", name: "Staff Payroll", i18nKey: "financeStaffPayroll", path: "/finance/staff-payroll", matchPaths: ["/finance/staff-payroll", "/staff-payroll"], Icon: CalculatorIcon, key: "finance_staff_payroll" },
+        { id: "General Ledger", name: "General Ledger & Vouchers", i18nKey: "financeGeneralLedger", path: "/finance/general-ledger", matchPaths: ["/finance/general-ledger", "/general-ledger"], Icon: ScaleIcon, key: "finance_general_ledger" },
+        { id: "Financial Statements", name: "Financial Statements", i18nKey: "financeReports", path: "/finance/reports", matchPaths: ["/finance/reports"], Icon: ChartBarIcon, key: "finance_reports" },
+      ]
+    },
+    {
+      id: "Staff Management",
+      name: "Staff Management",
+      i18nKey: "staffManagement",
+      Icon: TeacherIcon,
+      hasSub: true,
+      key: "nav_staff_management",
+      subItems: [
+        { id: "Staff Directory", name: "Staff Directory", i18nKey: "staffRoster", path: "/staff/roster", exactMatchPaths: ["/staff"], matchPaths: ["/staff/roster"], Icon: TeacherIcon, key: "staff_roster" },
+        { id: "Teacher Class Attendance", name: "Teacher Class Attendance", i18nKey: "teacherAttendance", path: "/staff/teacher-attendance", matchPaths: ["/staff/teacher-attendance"], Icon: ClassIcon, key: "teacher_class_attendance" },
+        { id: "Staff Daily Attendance", name: "Staff Daily Attendance", i18nKey: "staffDailyAttendance", path: "/staff/attendance", matchPaths: ["/staff/attendance"], Icon: DutyIcon, key: "staff_daily_attendance" },
+        { id: "Official Duties", name: "Official Duties", i18nKey: "officialDuties", path: "/staff/official-duties", matchPaths: ["/staff/official-duties"], Icon: ChecklistIcon, key: "staff_official_duties" },
+        { id: "Staff Onboarding", name: "Staff Onboarding", i18nKey: "staffOnboarding", path: "/staff/onboarding", matchPaths: ["/staff/onboarding"], Icon: AdmissionIcon, key: "staff_onboarding" },
+      ]
+    },
+    {
       id: "Student",
       name: "Student",
       i18nKey: "students",
@@ -314,48 +357,6 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       ]
     },
     {
-      id: "Hostel & Residential",
-      name: "Hostel & Residential",
-      i18nKey: "hostelResidential",
-      Icon: HomeIcon,
-      hasSub: true,
-      key: "nav_residential",
-      subItems: [
-        { id: "Residential Attendance", name: "Residential Attendance", i18nKey: "residentialAttendance", path: "/attendance/students/residential", matchPaths: ["/attendance/students/residential"], Icon: TimerIcon, key: "residential_attendance" },
-        { id: "Residential & Quarters", name: "Residential & Quarters", i18nKey: "residentialDormitory", path: "/academy/residential-quarters", matchPaths: ["/academy/residential-quarters", "/academy/residential", "/academy/dormitory", "/residential-quarters"], Icon: HomeIcon, key: "residential_quarters" },
-      ]
-    },
-    {
-      id: "Staff Management",
-      name: "Staff Management",
-      i18nKey: "staffManagement",
-      Icon: TeacherIcon,
-      hasSub: true,
-      key: "nav_staff_management",
-      subItems: [
-        { id: "Staff Directory", name: "Staff Directory", i18nKey: "staffRoster", path: "/staff/roster", exactMatchPaths: ["/staff"], matchPaths: ["/staff/roster"], Icon: TeacherIcon, key: "staff_roster" },
-        { id: "Teacher Class Attendance", name: "Teacher Class Attendance", i18nKey: "teacherAttendance", path: "/staff/teacher-attendance", matchPaths: ["/staff/teacher-attendance"], Icon: ClassIcon, key: "teacher_class_attendance" },
-        { id: "Staff Daily Attendance", name: "Staff Daily Attendance", i18nKey: "staffDailyAttendance", path: "/staff/attendance", matchPaths: ["/staff/attendance"], Icon: DutyIcon, key: "staff_daily_attendance" },
-        { id: "Official Duties", name: "Official Duties", i18nKey: "officialDuties", path: "/staff/official-duties", matchPaths: ["/staff/official-duties"], Icon: ChecklistIcon, key: "staff_official_duties" },
-        { id: "Staff Onboarding", name: "Staff Onboarding", i18nKey: "staffOnboarding", path: "/staff/onboarding", matchPaths: ["/staff/onboarding"], Icon: AdmissionIcon, key: "staff_onboarding" },
-      ]
-    },
-    {
-      id: "Finance & Accounts",
-      name: "Finance & Accounts",
-      i18nKey: "finance",
-      Icon: BanknotesIcon,
-      hasSub: true,
-      key: "nav_finance",
-      subItems: [
-        { id: "Finance Overview", name: "Overview", i18nKey: "financeOverview", path: "/finance", matchPaths: ["/finance", "/finance/overview"], Icon: BanknotesIcon, key: "finance_dashboard" },
-        { id: "Student Billing & Fees", name: "Student Billing & Fees", i18nKey: "financeStudentBilling", path: "/finance/student-billing", matchPaths: ["/finance/student-billing", "/student-billing"], Icon: InvoiceIcon, key: "finance_student_billing" },
-        { id: "Staff Payroll", name: "Staff Payroll", i18nKey: "financeStaffPayroll", path: "/finance/staff-payroll", matchPaths: ["/finance/staff-payroll", "/staff-payroll"], Icon: CalculatorIcon, key: "finance_staff_payroll" },
-        { id: "General Ledger", name: "General Ledger & Vouchers", i18nKey: "financeGeneralLedger", path: "/finance/general-ledger", matchPaths: ["/finance/general-ledger", "/general-ledger"], Icon: ScaleIcon, key: "finance_general_ledger" },
-        { id: "Financial Statements", name: "Financial Statements", i18nKey: "financeReports", path: "/finance/reports", matchPaths: ["/finance/reports"], Icon: ChartBarIcon, key: "finance_reports" },
-      ]
-    },
-    {
       id: "App Management",
       name: "App Management",
       i18nKey: "appManagement",
@@ -375,14 +376,25 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
           adminOnly: true,
         },
         {
-          id: "Tenants & Features",
-          name: "Tenants & Features",
-          i18nKey: "tenantsFeatures",
-          path: "/app-management/tenants-features",
-          matchPaths: ["/app-management/tenants-features", "/app-management/onboarding", "/onboarding", "/section-control"],
-          Icon: BuildingOfficeIcon,
+          id: "Academy Onboarding",
+          name: "Academy Onboarding",
+          i18nKey: "onboardingHub",
+          path: "/app-management/onboarding",
+          matchPaths: ["/app-management/onboarding", "/onboarding"],
+          Icon: AdmissionIcon,
           key: "app_onboarding",
           adminOnly: true,
+        },
+        {
+          id: "Feature & Module Control",
+          name: "Feature & Module Control",
+          i18nKey: "sectionControl",
+          path: "/section-control",
+          matchPaths: ["/section-control", "/app-management/feature-control"],
+          Icon: SectionControlIcon,
+          key: "app_section_control",
+          adminOnly: true,
+          superAdminOnly: true,
         },
         {
           id: "Messaging Console",

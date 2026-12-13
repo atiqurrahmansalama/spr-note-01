@@ -106,22 +106,22 @@ export const RoleInviteQRModal: React.FC<RoleInviteQRModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={t('invites.qrModalTitle', 'Role Onboarding QR Card')}
+      title={t('invites.qrModalTitle', 'User Invitation QR Code')}
       size="md"
     >
       <div className="space-y-6 text-center p-2">
         {/* QR Card Container */}
-        <div className="p-6 rounded-3xl theme-bg-sub border theme-border flex flex-col items-center space-y-4 shadow-inner max-w-sm mx-auto">
+        <div className="p-6 rounded-3xl theme-bg-app border-0 flex flex-col items-center space-y-4 shadow-xs max-w-sm mx-auto">
           <div className="space-y-1">
             <h3 className="font-bold text-base theme-text-primary">{invite.title}</h3>
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold theme-bg-surface theme-text-primary border theme-border">
-              {invite.target_role_name} ({invite.target_role_code})
+            <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold theme-bg-surface theme-text-primary border-0">
+              {invite.target_role_name}
             </span>
           </div>
 
           <div
             ref={qrRef}
-            className="p-4 bg-white rounded-2xl shadow-md border border-neutral-200 inline-block"
+            className="p-4 bg-white rounded-2xl shadow-md border-0 inline-block"
           >
             <QRCodeSVG
               id="invite-qr-svg"

@@ -39,6 +39,10 @@ export const ur = {
   viewDetails: 'تفصیلات دیکھیں',
   setGoogleDefault: 'گوگل ڈیفالٹ مقرر کریں',
   exportCsv: 'سی ایس وی برآمد کریں',
+  rolesItemLabel: 'کردار',
+  roleSingular: 'کردار',
+  exportSelected: 'منتخب برآمد کریں',
+  deleteSelected: 'منتخب حذف کریں',
 
   // Drawers & Form
   drawers: {
@@ -83,6 +87,8 @@ export const ur = {
     roleUpdated: 'کردار "{{name}}" کامیابی سے اپ ڈیٹ ہو گیا!',
     roleCloned: 'کردار "{{name}}" کے طور پر نقل تیار ہو گئی!',
     roleDeleted: 'کردار "{{name}}" کامیابی سے حذف ہو گیا!',
+    bulkDeleted: '{{count}} کردار کامیابی سے حذف کر دیے گئے۔',
+    cannotBulkDeleteProtected: 'محفوظ یا فعال صارفین والے کردار چھوڑ دیے گئے۔',
     cannotDeleteSystem: 'سسٹم سے محفوظ کردار حذف نہیں کیے جا سکتے۔',
     cannotDeleteAssigned: 'فعال صارفین سے وابستہ کردار حذف نہیں کیا جا سکتا۔',
     googleDefaultUpdated: 'ڈیفالٹ گوگل کردار "{{name}}" پر سیٹ کر دیا گیا۔',

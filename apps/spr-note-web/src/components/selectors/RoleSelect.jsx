@@ -44,7 +44,7 @@ export default function RoleSelect({
   allLabel = 'All Roles',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   showBadge = false,
   size = 'md',
   compactMode = false,

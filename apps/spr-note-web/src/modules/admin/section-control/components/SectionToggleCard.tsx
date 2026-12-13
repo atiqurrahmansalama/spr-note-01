@@ -117,7 +117,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           ? t('actions.disable', 'Click to disable')
           : t('actions.enable', 'Click to enable')
       }
-      className={`group rounded-xl transition-all duration-150 select-none flex items-center justify-between gap-3 sm:gap-4 px-3.5 py-2.5 sm:px-4 sm:py-3 cursor-pointer theme-bg-surface hover:theme-bg-elevated shadow-2xs border-0 ring-0 ${
+      className={`group rounded-xl transition-all duration-150 select-none flex items-center justify-between gap-3 @[480px]:gap-4 px-3.5 py-2.5 @[480px]:px-4 @[480px]:py-3 cursor-pointer theme-bg-surface hover:theme-bg-elevated shadow-2xs border-0 ring-0 ${
         isBlockedBySource ? 'opacity-70' : ''
       }`}
     >
@@ -140,7 +140,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
             </button>
           )}
 
-          <span className="font-semibold text-xs sm:text-[13px] theme-text-primary truncate">
+          <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary truncate">
             {section.title}
           </span>
 
@@ -187,7 +187,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
       {/* Right: Dedicated Switch Toggle Zone (or Expand Button if switch-less parent) */}
       {hasSwitch ? (
         <div
-          className="shrink-0 flex items-center pl-2 sm:pl-3"
+          className="shrink-0 flex items-center pl-2 @[480px]:pl-3"
           onClick={handleSwitchToggle}
           title={
             isBlockedBySource
@@ -215,7 +215,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
                 ? 'opacity-40 cursor-not-allowed'
                 : 'cursor-pointer hover:ring-2 hover:ring-[var(--accent-main)]/35'
             } ${
-              isChild ? 'w-9 h-5 p-0.5' : 'w-11 h-6 p-0.5 sm:p-1'
+              isChild ? 'w-9 h-5 p-0.5' : 'w-11 h-6 p-0.5 @[480px]:p-1'
             } ${
               isEffectivelyEnabled
                 ? 'theme-bg-accent shadow-xs'
@@ -223,9 +223,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
             }`}
           >
             <span
-              className={`inline-block rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out shrink-0 ${
-                isChild ? 'w-4 h-4' : 'w-4 h-4 sm:w-4 sm:h-4'
-              } ${
+              className={`inline-block rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out shrink-0 w-4 h-4 ${
                 isEffectivelyEnabled
                   ? isChild
                     ? 'translate-x-4'
@@ -236,7 +234,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           </div>
         </div>
       ) : hasChildren ? (
-        <div className="shrink-0 flex items-center pl-2 sm:pl-3">
+        <div className="shrink-0 flex items-center pl-2 @[480px]:pl-3">
           <button
             type="button"
             onClick={(e) => {

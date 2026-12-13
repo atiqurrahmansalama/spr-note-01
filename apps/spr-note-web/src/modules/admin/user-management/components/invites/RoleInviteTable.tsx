@@ -13,6 +13,9 @@ import { useUserTranslation } from '../../hooks/useUserTranslation';
 export interface RoleInviteTableProps {
   invites: RoleInviteRecord[];
   loading?: boolean;
+  selectedIds?: string[];
+  onSelectRow?: (id: string) => void;
+  onSelectAll?: (selectedList: string[] | boolean) => void;
   onViewQR: (invite: RoleInviteRecord) => void;
   onCopyLink: (token: string) => void;
   onRevoke: (id: string) => void;
@@ -24,6 +27,9 @@ export interface RoleInviteTableProps {
 export const RoleInviteTable: React.FC<RoleInviteTableProps> = ({
   invites,
   loading = false,
+  selectedIds = [],
+  onSelectRow,
+  onSelectAll,
   onViewQR,
   onCopyLink,
   onRevoke,
@@ -96,11 +102,8 @@ export const RoleInviteTable: React.FC<RoleInviteTableProps> = ({
       headerClassName: 'min-w-[160px]',
       render: (invite) => (
         <div className="text-left space-y-0.5">
-          <span className="inline-block px-2.5 py-1 rounded-full text-xs font-semibold theme-bg-sub theme-text-primary border theme-border">
+          <span className="text-xs font-semibold theme-text-primary block">
             {invite.target_role_name}
-          </span>
-          <span className="font-mono text-[10px] theme-text-secondary block">
-            {invite.target_role_code}
           </span>
         </div>
       ),
@@ -149,7 +152,7 @@ export const RoleInviteTable: React.FC<RoleInviteTableProps> = ({
         if (isActive) {
           return (
             <div className="text-center">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span>{t('invites.active', 'Active')}</span>
               </span>
@@ -160,7 +163,7 @@ export const RoleInviteTable: React.FC<RoleInviteTableProps> = ({
         if (isRevoked) {
           return (
             <div className="text-center">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-rose-500/10 text-rose-500 dark:text-rose-400 border-0">
                 {t('invites.revoked', 'Revoked')}
               </span>
             </div>
@@ -169,7 +172,7 @@ export const RoleInviteTable: React.FC<RoleInviteTableProps> = ({
 
         return (
           <div className="text-center">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-amber-500/10 text-amber-500 dark:text-amber-400 border-0">
               {t('invites.expired', 'Expired')}
             </span>
           </div>
@@ -193,12 +196,17 @@ export const RoleInviteTable: React.FC<RoleInviteTableProps> = ({
       data={invites}
       columns={columns}
       isLoading={loading}
-      loadingMessage="Loading role invites..."
+      selectable={Boolean(onSelectRow)}
+      selectedIds={selectedIds}
+      onSelectRow={onSelectRow}
+      onSelectAll={onSelectAll}
+      idField="id"
+      loadingMessage="Loading user invites..."
       emptyIcon={QrCodeIcon}
       emptyTitle={t('invites.emptyTitle', 'No Invites Found')}
       emptySubMessage={t(
         'invites.emptyDefault',
-        'Generate your first role invite token or QR code to onboard users seamlessly.'
+        'Generate your first user invite token or QR code to onboard users seamlessly.'
       )}
     />
   );

@@ -211,21 +211,21 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
   );
 
   return (
-    <div className="p-3 sm:p-4 theme-bg-surface border-0 rounded-2xl shadow-xs transition-all w-full">
+    <div className="@container p-3 @[480px]:p-4 theme-bg-surface border-0 rounded-2xl shadow-xs transition-all w-full">
       {/* 1. Global Scope: Global Defaults Label (Left) + Search & Stats More Button (Right) */}
       {activeScope === 'global' && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+        <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 w-full">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider">
               {t('tabs.global', 'Global Defaults')}
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold theme-bg-sub theme-text-secondary shrink-0">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold theme-bg-app theme-text-secondary shrink-0">
               {formatNumber(enabledSectionsCount)} / {formatNumber(totalSectionsCount)} {t('stats.enabled', 'Active')}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <div className="w-full sm:w-80">
+          <div className="flex items-center gap-2 w-full @[640px]:w-auto shrink-0">
+            <div className="flex-1 @[640px]:flex-none @[640px]:w-80 min-w-0">
               <SectionSearchInput value={searchFilter} onChange={onSearchFilterChange} />
             </div>
             <SectionStatsMetaCard
@@ -244,8 +244,8 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
 
       {/* 2. Target Role Scope: Scrollable Role Pills (Left) + Search & Stats More Button (Right) */}
       {activeScope === 'role' && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 w-full">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+        <div className="flex flex-col @[760px]:flex-row @[760px]:items-center justify-between gap-3 w-full">
+          <div className="flex flex-col @[520px]:flex-row @[520px]:items-center gap-2.5 @[520px]:gap-3 min-w-0 flex-1">
             <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider shrink-0">
               {t('targets.targetRole', 'Target Role:')}
             </span>
@@ -278,8 +278,8 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <div className="w-full sm:w-80">
+          <div className="flex items-center gap-2 w-full @[760px]:w-auto shrink-0">
+            <div className="flex-1 @[760px]:flex-none @[760px]:w-80 min-w-0">
               <SectionSearchInput value={searchFilter} onChange={onSearchFilterChange} />
             </div>
             <SectionStatsMetaCard
@@ -305,7 +305,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
           collapsible={false}
           className="w-full !p-0"
           primaryRow={
-            <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[960px]:grid-cols-4 gap-2.5 sm:gap-3 w-full items-end">
+            <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[960px]:grid-cols-4 gap-2.5 @[480px]:gap-3 w-full items-end">
               {/* Slot 1: Target Academy */}
               <div className="col-span-1">
                 <CustomSelect
@@ -401,13 +401,13 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
 
       {/* 4. Target User Scope: User Dropdown (Left) + Search & Stats More Button (Right) */}
       {activeScope === 'user' && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 w-full">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+        <div className="flex flex-col @[760px]:flex-row @[760px]:items-center justify-between gap-3 w-full">
+          <div className="flex flex-col @[520px]:flex-row @[520px]:items-center gap-2.5 @[520px]:gap-3 min-w-0 flex-1">
             <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider shrink-0 whitespace-nowrap">
               {t('targets.targetUser', 'Target User:')}
             </span>
 
-            <div className="w-full sm:w-72 md:w-80">
+            <div className="w-full @[520px]:w-72 @[760px]:w-80">
               <CustomSelect
                 options={userOptions}
                 value={selectedUser}
@@ -420,7 +420,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
 
             {selectedUser && (
               <div className="flex items-center gap-2 shrink-0">
-                <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shadow-2xs">
+                <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold theme-bg-accent-soft theme-accent border-0 shadow-2xs">
                   {t('targets.selectedUserId', `Selected User ID: #${selectedUser}`, { id: selectedUser })}
                 </span>
                 <button
@@ -434,8 +434,8 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <div className="w-full sm:w-80">
+          <div className="flex items-center gap-2 w-full @[760px]:w-auto shrink-0">
+            <div className="flex-1 @[760px]:flex-none @[760px]:w-80 min-w-0">
               <SectionSearchInput value={searchFilter} onChange={onSearchFilterChange} />
             </div>
             <SectionStatsMetaCard
@@ -454,15 +454,15 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
         </div>
       )}
 
-      {/* 4. Target Audit Scope: Scope Filter Dropdown + Refresh Button (Left) + Reused SectionSearchInput (Right) */}
+      {/* 5. Target Audit Scope: Scope Filter Dropdown + Refresh Button (Left) + Reused SectionSearchInput (Right) */}
       {activeScope === 'audit' && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 w-full">
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+        <div className="flex flex-col @[720px]:flex-row @[720px]:items-center justify-between gap-3 w-full">
+          <div className="flex flex-wrap items-center gap-2.5 @[480px]:gap-3 min-w-0 flex-1">
             <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider shrink-0">
               {t('audit.scope', 'Scope:')}
             </span>
 
-            <div className="w-full sm:w-44">
+            <div className="w-full @[480px]:w-44">
               <CustomSelect
                 size="sm"
                 value={auditScopeFilter || 'ALL'}
@@ -487,7 +487,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
             )}
           </div>
 
-          <div className="w-full sm:w-80 shrink-0">
+          <div className="w-full @[720px]:w-80 shrink-0">
             <SectionSearchInput
               value={searchFilter}
               onChange={onSearchFilterChange}
