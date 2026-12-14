@@ -323,7 +323,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
 
   return (
     <TrendChart
-      title={title || "Daily Recitation Progress & Trends"}
+      title={title || "Daily Recitation Progress"}
       subtitle={subtitle ?? ""}
       emptyMessage="No recitation reports found matching the selected date criteria."
       emptyIcon={BookOpenIcon}
@@ -339,7 +339,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       kpiItems={kpiItems as any}
       footerFields={footerFields as any}
       exportFilename="recitation_trends"
-      exportTitle={title || "Daily Recitation Progress & Trends"}
+      exportTitle={title || "Daily Recitation Progress"}
       extraMenuItems={extraMenuItems}
       className={className}
     />

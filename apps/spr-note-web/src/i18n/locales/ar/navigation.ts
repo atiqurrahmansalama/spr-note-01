@@ -15,6 +15,7 @@ export const navigation = {
   guardianCommunications: 'التواصل والاجتماعات',
   attendance: 'الحضور والغياب',
   classAttendance: 'حضور الفصل',
+  qrAttendance: 'محطة الحضور QR',
   monthlyRegister: 'السجل الشهري',
   residentialAttendance: 'حضور السكن الداخلي',
   adhocHeadcount: 'الإحصاء الميداني',

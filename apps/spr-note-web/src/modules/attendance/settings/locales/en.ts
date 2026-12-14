@@ -120,4 +120,12 @@ export const attendanceSettingsEn = {
   adminWindowHelper: 'Enter 30 for a 30-day historical grace period, or 0 for unlimited historical editing.',
   unlimitedWindowBadge: 'Unlimited History',
   limitedWindowBadge: '{{days}} Days Grace',
+  qrPolicySectionTitle: 'QR & Hardware Scanner Policies',
+  qrPolicySectionDesc: 'Configure anti-bounce cooldowns, plain ID fallback, dynamic badge expiry, and gate direction behavior',
+  qrCooldownLabel: 'Duplicate Scan Cooldown (Seconds)',
+  qrDynamicTtlLabel: 'Dynamic Rotating QR Validity (Seconds)',
+  qrAllowPlainIdLabel: 'Allow Plain ID / Barcode Card Fallback',
+  qrAllowPlainIdDesc: 'Accept standard printed roll/ID barcodes alongside HMAC-signed QR badges.',
+  qrAutoToggleDirectionLabel: 'Auto-Toggle Campus Gate Entry / Exit',
+  qrAutoToggleDirectionDesc: 'Automatically alternate campus ENTRY and EXIT based on last recorded punch.',
 };

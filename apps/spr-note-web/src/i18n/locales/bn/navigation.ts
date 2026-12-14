@@ -15,6 +15,7 @@ export const navigation = {
   guardianCommunications: 'যোগাযোগ ও পিটিএম',
   attendance: 'উপস্থিতি ও হাজিরা',
   classAttendance: 'শ্রেণি উপস্থিতি',
+  qrAttendance: 'QR অ্যাটেন্ডেন্স টার্মিনাল',
   monthlyRegister: 'মাসিক রেজিস্টার',
   residentialAttendance: 'আবাসিক উপস্থিতি',
   adhocHeadcount: 'এডহক হেডকাউন্ট',

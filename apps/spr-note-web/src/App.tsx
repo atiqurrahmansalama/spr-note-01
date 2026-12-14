@@ -52,6 +52,7 @@ const ClassAttendanceView = lazy(() => import("./modules/learning/class-attendan
 const AttendanceSettingsView = lazy(() => import("./modules/attendance/AttendanceSettingsView"));
 const ResidentialAttendanceView = lazy(() => import("./modules/attendance/ResidentialAttendanceView"));
 const AdHocHeadcountView = lazy(() => import("./modules/attendance/AdHocHeadcountView"));
+const QrAttendanceHubView = lazy(() => import("./modules/attendance/qr-scanner/QrAttendanceHubView"));
 
 // ─── Protected Academy & Campus Structure Views (Lazy Loaded with Auto-Retry) ─
 const DepartmentManagementView = lazy(() => import("./modules/academy/classes-sections/departments/DepartmentManagementView"));
@@ -226,6 +227,7 @@ export default function App(): React.ReactElement {
                 <Route path="/attendance/students/residential" element={<FeatureGuard sectionKey="residential_attendance"><ResidentialAttendanceView /></FeatureGuard>} />
                 <Route path="/attendance/student" element={<Navigate to="/attendance/students/monthly-matrix" replace />} />
                 <Route path="/attendance/monthly-register" element={<FeatureGuard sectionKey="monthly_attendance_matrix"><ClassAttendanceView /></FeatureGuard>} />
+                <Route path="/attendance/qr-scanner" element={<FeatureGuard sectionKey={["monthly_attendance_matrix", "residential_attendance", "staff_daily_attendance", "student_adhoc_headcount"]} matchMode="any"><QrAttendanceHubView /></FeatureGuard>} />
 
                 {/* Attendance Settings Route */}
                 <Route path="/attendance/settings" element={<FeatureGuard sectionKey="attendance_policies_slots"><AttendanceSettingsView /></FeatureGuard>} />

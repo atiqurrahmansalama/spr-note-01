@@ -8,6 +8,7 @@ from .students import *
 from .reports import *
 from .staff import *
 from .attendance import *
+from .qr_attendance import *
 from .notifications import *
 from .templates import *
 from .system import *

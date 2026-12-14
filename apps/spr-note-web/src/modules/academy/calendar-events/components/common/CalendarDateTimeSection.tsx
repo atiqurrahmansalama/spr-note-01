@@ -220,7 +220,7 @@ const FREQUENCY_OPTIONS = [
   { value: 'WEEKLY', label: 'Every Week' },
   { value: 'BIWEEKLY', label: 'Every 2 Weeks' },
   { value: 'MONTHLY', label: 'Every Month' },
-  { value: 'YEARLY', label: 'Annually (Every Year)' },
+  { value: 'YEARLY', label: 'Annually' },
 ];
 
 const WEEKDAY_INITIALS = [
@@ -324,13 +324,45 @@ export function CalendarDateTimeSection({
       icon={ClockIcon}
       variant="streamlined"
     >
-      {/* 1. Date Selection Row */}
+      {/* 1. Unified Single Calendar Range Picker (1st click = Start Date, 2nd click = End Date) */}
       <div>
         <ReusableCalendar
-          label={dateLabel || t('dateLabel', 'Date')}
-          selectedDate={startDate}
-          onSelectDate={(newDate) => {
-            onChangeStartDate(newDate);
+          isRange={true}
+          disablePresetSummary={true}
+          singleEndLabel={showUntilPicker ? t('ongoing', 'Ongoing') : undefined}
+          label={dateLabel || (showUntilPicker ? t('dateAndDuration', 'Date & Duration') : t('dateLabel', 'Date'))}
+          startDate={startDate}
+          endDate={showUntilPicker ? (until === 'DATE' ? endDate : '') : (endDate || startDate)}
+          showHijri={true}
+          showTimezone={true}
+          headerAction={
+            showUntilPicker && until === 'DATE' && endDate ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChangeUntil?.('ONGOING');
+                  onChangeEndDate?.('');
+                }}
+                className="text-[11px] font-semibold theme-accent hover:underline cursor-pointer border-0 bg-transparent"
+              >
+                {t('resetToOngoing', 'Reset')}
+              </button>
+            ) : undefined
+          }
+          onRangeSelect={(newStart, newEnd) => {
+            onChangeStartDate(newStart);
+            if (!showUntilPicker) {
+              onChangeEndDate?.(newEnd || newStart);
+              return;
+            }
+            if (newEnd) {
+              onChangeUntil?.('DATE');
+              onChangeEndDate?.(newEnd);
+            } else {
+              onChangeUntil?.('ONGOING');
+              onChangeEndDate?.('');
+            }
           }}
         />
         {validationErrors.startDate && (
@@ -338,72 +370,26 @@ export function CalendarDateTimeSection({
         )}
       </div>
 
-      {/* 2. Until when? & All day Row (Strictly 2 columns on all screen sizes when UntilPicker is enabled) */}
-      {showUntilPicker ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 items-end">
-          <div className="min-w-0">
-            <UntilWhenPicker
-              until={until}
-              untilDate={endDate}
-              startDate={startDate}
-              onChangeUntil={(val) => onChangeUntil && onChangeUntil(val)}
-              onChangeUntilDate={(val) => {
-                if (onChangeEndDate) onChangeEndDate(val);
-              }}
-            />
-          </div>
-
-          {showAllDayToggle && (
-            <div className="min-w-0 flex flex-col justify-end">
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold uppercase tracking-wider theme-text-secondary truncate">
-                  {t('allDay', 'All day')}
-                </label>
-              </div>
-              <div className="h-[46px] min-h-[46px] flex items-center justify-between px-3 sm:px-3.5 py-2.5 rounded-2xl border-0 theme-bg-surface shadow-xs">
-                <span className="text-xs font-semibold theme-text-primary select-none truncate">
-                  {isFullDay ? t('yes', 'Yes') : t('no', 'No')}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(isFullDay)}
-                  onClick={() => onChangeIsFullDay && onChangeIsFullDay(!isFullDay)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 transition-colors duration-200 ease-in-out focus:outline-none ${
-                    isFullDay ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      isFullDay ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : (
-        showAllDayToggle && (
-          <div className="flex items-center justify-between px-4 py-3 rounded-2xl border-0 theme-bg-surface shadow-xs">
-            <span className="text-xs font-bold theme-text-primary">{t('allDay', 'All day')}</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(isFullDay)}
-              onClick={() => onChangeIsFullDay && onChangeIsFullDay(!isFullDay)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 transition-colors duration-200 ease-in-out focus:outline-none ${
-                isFullDay ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
+      {/* 2. All Day Toggle Row */}
+      {showAllDayToggle && (
+        <div className="flex items-center justify-between px-4 py-3 rounded-2xl border-0 theme-bg-surface shadow-xs">
+          <span className="text-xs font-bold theme-text-primary">{t('allDay', 'All day')}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(isFullDay)}
+            onClick={() => onChangeIsFullDay && onChangeIsFullDay(!isFullDay)}
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 transition-colors duration-200 ease-in-out focus:outline-none ${
+              isFullDay ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                isFullDay ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
               }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                  isFullDay ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-        )
+            />
+          </button>
+        </div>
       )}
 
       {/* 3. Time Pickers (Visible when NOT All Day) */}
@@ -438,57 +424,45 @@ export function CalendarDateTimeSection({
 
       {/* 4. Repeats / Recurrence Toggle & Options */}
       {showRecurrence && (
-        <>
-          <div className="flex items-center justify-between px-4 py-3 rounded-2xl border-0 theme-bg-surface shadow-xs">
-            <span className="text-xs font-bold theme-text-primary">{t('repeats', 'Repeats')}</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(repeats)}
-              onClick={() => onChangeRepeats && onChangeRepeats(!repeats)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 transition-colors duration-200 ease-in-out focus:outline-none ${
-                repeats ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                  repeats ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-
-          {repeats && (
-            <div className="space-y-3.5 pt-1 animate-fade-in">
-              {/* Days of Week Selection */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider theme-text-secondary mb-2">
-                  {t('recurrenceDays', 'Days')}
+        <div className="space-y-3.5">
+          {!repeats ? (
+            <div className="flex items-center justify-between px-4 py-3 rounded-2xl border-0 theme-bg-surface shadow-xs">
+              <span className="text-xs font-bold theme-text-primary">{t('repeats', 'Repeats')}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={false}
+                onClick={() => onChangeRepeats && onChangeRepeats(true)}
+                className="relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 transition-colors duration-200 ease-in-out focus:outline-none bg-black/15 dark:bg-white/15"
+              >
+                <span className="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out translate-x-0" />
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3 items-end animate-fade-in">
+              {/* Repeats Toggle paired on 1 line with Repeat dropdown */}
+              <div className="min-w-0 flex flex-col justify-end">
+                <label className="block text-xs font-bold uppercase tracking-wider theme-text-secondary mb-2 truncate">
+                  {t('repeats', 'Repeats')}
                 </label>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {WEEKDAY_INITIALS.map((item) => {
-                    const isSelected = repeatDays.includes(item.day);
-                    return (
-                      <button
-                        key={item.day}
-                        type="button"
-                        onClick={() => toggleRepeatDay(item.day)}
-                        className={`h-9 rounded-2xl text-xs font-bold flex items-center justify-center transition cursor-pointer select-none border-0 ring-0 ${
-                          isSelected
-                            ? 'theme-bg-accent theme-accent-text shadow-xs'
-                            : 'theme-bg-surface theme-text-secondary hover:theme-bg-elevated/40 hover:theme-text-primary shadow-xs'
-                        }`}
-                        title={item.name}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
+                <div className="h-[46px] min-h-[46px] flex items-center justify-between px-3 sm:px-3.5 py-2.5 rounded-2xl border-0 theme-bg-surface shadow-xs">
+                  <span className="text-xs font-semibold theme-text-primary select-none truncate">
+                    {t('yes', 'Yes')}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={true}
+                    onClick={() => onChangeRepeats && onChangeRepeats(false)}
+                    className="relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 transition-colors duration-200 ease-in-out focus:outline-none theme-bg-accent"
+                  >
+                    <span className="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out translate-x-5 rtl:-translate-x-5" />
+                  </button>
                 </div>
               </div>
 
               {/* Repeat Frequency */}
-              <div>
+              <div className="min-w-0">
                 <CustomSelect
                   label={t('repeatFrequency', 'Repeat')}
                   value={frequency}
@@ -499,7 +473,36 @@ export function CalendarDateTimeSection({
               </div>
             </div>
           )}
-        </>
+
+          {/* Days of Week Selection: visible ONLY for Weekly or Biweekly recurrence */}
+          {repeats && (!frequency || frequency === 'WEEKLY' || frequency === 'BIWEEKLY') && (
+            <div className="pt-0.5 animate-fade-in">
+              <label className="block text-xs font-bold uppercase tracking-wider theme-text-secondary mb-2">
+                {t('recurrenceDays', 'Days')}
+              </label>
+              <div className="grid grid-cols-7 gap-1.5">
+                {WEEKDAY_INITIALS.map((item) => {
+                  const isSelected = repeatDays.includes(item.day);
+                  return (
+                    <button
+                      key={item.day}
+                      type="button"
+                      onClick={() => toggleRepeatDay(item.day)}
+                      className={`h-9 rounded-2xl text-xs font-bold flex items-center justify-center transition cursor-pointer select-none border-0 ring-0 ${
+                        isSelected
+                          ? 'theme-bg-accent theme-accent-text shadow-xs'
+                          : 'theme-bg-surface theme-text-secondary hover:theme-bg-elevated/40 hover:theme-text-primary shadow-xs'
+                      }`}
+                      title={item.name}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </DrawerSection>
   );

@@ -120,4 +120,12 @@ export const attendanceSettingsAr = {
   adminWindowHelper: 'أدخل 30 لفترة سماح 30 يوماً، أو 0 للتعديل التاريخي غير المحدود.',
   unlimitedWindowBadge: 'سجل غير محدود',
   limitedWindowBadge: 'سماح {{days}} يوماً',
+  qrPolicySectionTitle: 'سياسات QR وماسح الحضور',
+  qrPolicySectionDesc: 'تخصيص فترة منع التكرار، البحث بالمعرف العادي، صلاحية الرمز المتغير وتبديل البوابة',
+  qrCooldownLabel: 'فترة منع تكرار المسح (ثانية)',
+  qrDynamicTtlLabel: 'صلاحية رمز QR المتغير (ثانية)',
+  qrAllowPlainIdLabel: 'السماح بالتحقق عبر المعرف العادي',
+  qrAllowPlainIdDesc: 'قبول أرقام التعريف المطبوعة والباركود بجانب رموز QR الموقعة رقمياً.',
+  qrAutoToggleDirectionLabel: 'تبديل تلقائي بين الدخول والخروج في البوابة',
+  qrAutoToggleDirectionDesc: 'التبديل التلقائي بين الدخول والخروج بناءً على آخر عملية مسح.',
 };

@@ -11,7 +11,7 @@ export const ur = {
   welcomeSubtitle: 'آج آپ کے ادارہ جاتی ورک اسپیس کا مکمل اور براہ راست جائزہ۔',
   activeSession: 'فعال تعلیمی سال',
   viewingAs: 'ڈیش بورڈ منظر:',
-  switchView: 'رول کا منظر تبدیل کریں (سپر ایڈمن)',
+  switchView: 'رول کا منظر تبدیل کریں',
   customizeDashboard: 'ڈیش بورڈ کو ترتیب دیں',
   exitCustomize: 'مکمل ہو گیا',
   resetLayout: 'طے شدہ پر بحال کریں',

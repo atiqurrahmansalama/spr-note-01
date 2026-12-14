@@ -1,10 +1,15 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   FONT_OPTIONS,
   FONT_SIZES,
   DEFAULT_LANGUAGE_FONT_IDS,
 } from "../constants/fontConstants";
-import { FontContext } from "./FontContextObject";
+import {
+  FontContext,
+  type FontContextValue,
+  type FontOption,
+  type FontSizeOption,
+} from "./FontContextObject";
 import { appearanceSettings as appStore } from "../utils/localStore";
 import { useI18n } from "../i18n";
 import {
@@ -13,17 +18,23 @@ import {
   deleteStoredCustomFont,
 } from "../utils/customFontStore";
 
-export function FontProvider({ children }) {
+export interface FontProviderProps {
+  children: React.ReactNode;
+}
+
+export function FontProvider({ children }: FontProviderProps): React.JSX.Element {
   const { language } = useI18n();
-  const [fontId, setFontId] = useState(() => appStore.getFontId());
-  const [fontSizeId, setFontSizeId] = useState(() => appStore.getFontSize());
-  const [languageFonts, setLanguageFonts] = useState(() => appStore.getLanguageFonts() || {});
-  const [customFonts, setCustomFonts] = useState([]);
+  const [fontId, setFontId] = useState<string>(() => appStore.getFontId());
+  const [fontSizeId, setFontSizeId] = useState<string>(() => appStore.getFontSize());
+  const [languageFonts, setLanguageFonts] = useState<Record<string, string>>(
+    () => (appStore.getLanguageFonts() || {}) as Record<string, string>
+  );
+  const [customFonts, setCustomFonts] = useState<FontOption[]>([]);
 
   // Load persisted custom fonts once on mount and when user/tenant auth updates
   const refreshCustomFonts = useCallback(async () => {
     try {
-      const list = await loadStoredCustomFonts();
+      const list = (await loadStoredCustomFonts()) as FontOption[];
       setCustomFonts(list);
     } catch {
       setCustomFonts([]);
@@ -32,7 +43,9 @@ export function FontProvider({ children }) {
 
   useEffect(() => {
     refreshCustomFonts();
-    const handleAuthOrTenant = () => refreshCustomFonts();
+    const handleAuthOrTenant = () => {
+      refreshCustomFonts();
+    };
     window.addEventListener("spr_auth_updated", handleAuthOrTenant);
     window.addEventListener("spr_tenant_changed", handleAuthOrTenant);
     return () => {
@@ -41,18 +54,18 @@ export function FontProvider({ children }) {
     };
   }, [refreshCustomFonts]);
 
-  const allFontOptions = useMemo(
-    () => [...customFonts, ...FONT_OPTIONS],
+  const allFontOptions = useMemo<FontOption[]>(
+    () => [...customFonts, ...(FONT_OPTIONS as FontOption[])],
     [customFonts]
   );
 
   const resolveFontById = useCallback(
-    (targetId, fallbackId = "Outfit") => {
+    (targetId: string, fallbackId = "Outfit"): FontOption => {
       return (
         allFontOptions.find((f) => f.id === targetId) ||
         allFontOptions.find((f) => f.id === fallbackId) ||
-        FONT_OPTIONS[2] ||
-        FONT_OPTIONS[0]
+        (FONT_OPTIONS as FontOption[])[2] ||
+        (FONT_OPTIONS as FontOption[])[0]
       );
     },
     [allFontOptions]
@@ -67,7 +80,7 @@ export function FontProvider({ children }) {
     if (language === "en") {
       return fontId;
     }
-    return DEFAULT_LANGUAGE_FONT_IDS[language] || fontId;
+    return (DEFAULT_LANGUAGE_FONT_IDS as Record<string, string>)[language] || fontId;
   }, [languageFonts, language, fontId]);
 
   const activeFont = useMemo(
@@ -75,16 +88,13 @@ export function FontProvider({ children }) {
     [resolveFontById, effectiveFontIdForLanguage, fontId]
   );
 
-  const globalFont = useMemo(
-    () => resolveFontById(fontId, "Outfit"),
-    [resolveFontById, fontId]
-  );
+  const globalFont = useMemo(() => resolveFontById(fontId, "Outfit"), [resolveFontById, fontId]);
 
-  const activeFontSize = useMemo(
+  const activeFontSize = useMemo<FontSizeOption>(
     () =>
-      FONT_SIZES.find((s) => s.id === fontSizeId) ||
-      FONT_SIZES.find((s) => s.id === "normal") ||
-      FONT_SIZES[2],
+      (FONT_SIZES as FontSizeOption[]).find((s) => s.id === fontSizeId) ||
+      (FONT_SIZES as FontSizeOption[]).find((s) => s.id === "normal") ||
+      (FONT_SIZES as FontSizeOption[])[2],
     [fontSizeId]
   );
 
@@ -104,7 +114,7 @@ export function FontProvider({ children }) {
           ? specificId
           : langCode === "en"
           ? fontId
-          : DEFAULT_LANGUAGE_FONT_IDS[langCode] || fontId;
+          : (DEFAULT_LANGUAGE_FONT_IDS as Record<string, string>)[langCode] || fontId;
       const fontObj = resolveFontById(resolvedId, fontId);
       root.style.setProperty(`--font-${langCode}`, fontObj.css);
     });
@@ -120,7 +130,7 @@ export function FontProvider({ children }) {
     }
   }, [fontSizeId, activeFontSize]);
 
-  const setLanguageFont = useCallback((langCode, nextFontId) => {
+  const setLanguageFont = useCallback((langCode: string, nextFontId: string) => {
     setLanguageFonts((prev) => {
       const updated = { ...(prev || {}) };
       if (!nextFontId || nextFontId === "auto") {
@@ -133,9 +143,9 @@ export function FontProvider({ children }) {
   }, []);
 
   const uploadCustomFont = useCallback(
-    async (file, options = {}) => {
+    async (file: File, options: { name?: string; targetLanguage?: string } = {}) => {
       const { name, targetLanguage } = options || {};
-      const record = await saveCustomFontFile(file, name);
+      const record = (await saveCustomFontFile(file, name)) as FontOption;
       setCustomFonts((prev) => [...prev.filter((f) => f.id !== record.id), record]);
 
       if (targetLanguage && targetLanguage !== "global") {
@@ -148,25 +158,22 @@ export function FontProvider({ children }) {
     [setLanguageFont]
   );
 
-  const removeCustomFont = useCallback(
-    async (targetId) => {
-      await deleteStoredCustomFont(targetId);
-      setCustomFonts((prev) => prev.filter((f) => f.id !== targetId));
-      setFontId((prev) => (prev === targetId ? "Outfit" : prev));
-      setLanguageFonts((prev) => {
-        const next = { ...(prev || {}) };
-        let changed = false;
-        Object.keys(next).forEach((k) => {
-          if (next[k] === targetId) {
-            delete next[k];
-            changed = true;
-          }
-        });
-        return changed ? next : prev;
+  const removeCustomFont = useCallback(async (targetId: string) => {
+    await deleteStoredCustomFont(targetId);
+    setCustomFonts((prev) => prev.filter((f) => f.id !== targetId));
+    setFontId((prev) => (prev === targetId ? "Outfit" : prev));
+    setLanguageFonts((prev) => {
+      const next = { ...(prev || {}) };
+      let changed = false;
+      Object.keys(next).forEach((k) => {
+        if (next[k] === targetId) {
+          delete next[k];
+          changed = true;
+        }
       });
-    },
-    []
-  );
+      return changed ? next : prev;
+    });
+  }, []);
 
   const resetDefaults = useCallback(() => {
     setFontId("Outfit");
@@ -174,7 +181,7 @@ export function FontProvider({ children }) {
     setLanguageFonts({});
   }, []);
 
-  const value = useMemo(
+  const value = useMemo<FontContextValue>(
     () => ({
       fontId,
       setFontId,
@@ -184,23 +191,23 @@ export function FontProvider({ children }) {
       globalFont,
       activeFontSize,
       fontOptions: allFontOptions,
-      builtInFonts: FONT_OPTIONS,
+      builtInFonts: FONT_OPTIONS as FontOption[],
       customFonts,
       languageFonts,
       setLanguageFont,
-      getFontForLanguage: (langCode) => {
+      getFontForLanguage: (langCode: string) => {
         const specificId = languageFonts?.[langCode];
         const targetId =
           specificId && specificId !== "auto"
             ? specificId
             : langCode === "en"
             ? fontId
-            : DEFAULT_LANGUAGE_FONT_IDS[langCode] || fontId;
+            : (DEFAULT_LANGUAGE_FONT_IDS as Record<string, string>)[langCode] || fontId;
         return resolveFontById(targetId, fontId);
       },
       uploadCustomFont,
       removeCustomFont,
-      fontSizes: FONT_SIZES,
+      fontSizes: FONT_SIZES as FontSizeOption[],
       resetDefaults,
     }),
     [

@@ -1,4 +1,5 @@
 import os
+import hmac
 import io
 import re
 import csv
@@ -1688,10 +1689,13 @@ class GateLogViewSet(viewsets.ModelViewSet):
             ).first()
 
         if staff_id:
-            staff = TeacherProfile.objects.filter(id=staff_id).first()
+            staff = TeacherProfile.objects.filter(
+                id=staff_id, user__staff_profiles__institution_id=tenant_id
+            ).first()
         elif barcode and not student:
             staff = TeacherProfile.objects.filter(
-                Q(user__phone_number__iexact=barcode) | Q(user__username__iexact=barcode)
+                Q(user__phone_number__iexact=barcode) | Q(user__staff_profiles__employee_id__iexact=barcode),
+                user__staff_profiles__institution_id=tenant_id,
             ).first()
 
         name = student.name if student else (staff.name_en if staff else person_name or barcode)
@@ -1788,6 +1792,10 @@ class BiometricGatewayViewSet(viewsets.ViewSet):
         if not device:
             return Response({"error": "Unregistered or inactive biometric device."}, status=status.HTTP_403_FORBIDDEN)
 
+        if device.api_key_or_token:
+            if not device_token or not hmac.compare_digest(str(device.api_key_or_token), str(device_token)):
+                return Response({"error": "Invalid biometric device authentication token."}, status=status.HTTP_403_FORBIDDEN)
+
         punches = request.data.get('punches', [])
         if not punches and 'user_pin' in request.data:
             punches = [request.data]
@@ -1795,10 +1803,13 @@ class BiometricGatewayViewSet(viewsets.ViewSet):
         device.last_heartbeat = timezone.now()
         device.save(update_fields=['last_heartbeat'])
 
+        from core.services.qr_attendance_service import process_qr_attendance_scan
+
         processed_count = 0
+        results = []
         with transaction.atomic():
             for p in punches:
-                pin = str(p.get('user_pin') or p.get('PIN') or p.get('card_no', '')).strip()
+                pin = str(p.get('user_pin') or p.get('PIN') or p.get('card_no') or p.get('qr_payload', '')).strip()
                 punch_time_raw = p.get('timestamp') or p.get('time')
                 try:
                     punch_dt = datetime.fromisoformat(punch_time_raw) if punch_time_raw else timezone.now()
@@ -1806,49 +1817,32 @@ class BiometricGatewayViewSet(viewsets.ViewSet):
                     punch_dt = timezone.now()
 
                 p_type = p.get('punch_type', 'CHECK_IN')
-                raw_log = RawAttendancePunchLog.objects.create(
+                scan_mode = str(p.get('mode') or ('GATE' if device.device_type in ('QR_KIOSK', 'USB_HID_SCANNER', 'RFID_GATE') else 'GATE')).upper()
+                direction = 'EXIT' if p_type in ('CHECK_OUT', 'BREAK_OUT') else ('ENTRY' if p_type in ('CHECK_IN', 'BREAK_IN') else 'AUTO')
+
+                outcome = process_qr_attendance_scan(
+                    institution_id=device.institution_id,
+                    raw_payload=pin,
+                    mode=scan_mode,
+                    scan_channel='HARDWARE_GATEWAY',
+                    direction=direction,
+                    device_name=device.device_name,
                     device=device,
-                    user_pin_or_card=pin,
-                    punch_timestamp=punch_dt,
-                    punch_type=p_type,
-                    raw_payload=p,
-                    is_processed=False
+                    period_slot_id=p.get('period_slot_id'),
+                    session_slot_id=p.get('session_slot_id'),
+                    headcount_session_id=p.get('headcount_session_id'),
+                    client_scan_id=str(p.get('client_scan_id') or '').strip(),
+                    scanned_at=punch_dt,
                 )
-
-                # Auto-match with student or staff
-                student = Student.objects.filter(
-                    Q(roll_number__iexact=pin) | Q(student_id_card_number__iexact=pin) | Q(uniq_id__iexact=pin)
-                ).first()
-                if student:
-                    raw_log.matched_student = student
-                    raw_log.is_processed = True
-                    raw_log.processing_notes = f"Matched Student {student.name}"
-                    raw_log.save()
-
-                    if device and device.institution_id:
-                        GateEntryExitLog.objects.create(
-                            institution_id=device.institution_id,
-                            student=student,
-                            person_name=student.name,
-                            barcode_or_rfid=pin,
-                            punch_time=punch_dt,
-                            direction='ENTRY' if p_type in ['CHECK_IN', 'BREAK_IN'] else 'EXIT',
-                            device_name=device.device_name
-                        )
+                results.append(outcome)
+                if outcome.get('success') and outcome.get('status') in ('MARKED', 'IDEMPOTENT_REPLAY'):
                     processed_count += 1
-                else:
-                    teacher = TeacherProfile.objects.filter(Q(user__phone_number__iexact=pin) | Q(user__username__iexact=pin)).first()
-                    if teacher:
-                        raw_log.matched_teacher = teacher
-                        raw_log.is_processed = True
-                        raw_log.processing_notes = f"Matched Teacher {teacher.name_en}"
-                        raw_log.save()
-                        processed_count += 1
 
         return Response({
             "status": "success",
             "received_punches": len(punches),
-            "auto_processed": processed_count
+            "auto_processed": processed_count,
+            "results": results,
         }, status=status.HTTP_200_OK)
 
 

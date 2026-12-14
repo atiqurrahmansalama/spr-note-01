@@ -103,6 +103,7 @@ class StaffProfile(models.Model):
     bank_account_no = models.CharField(max_length=64, blank=True, default='')
     bank_name = models.CharField(max_length=100, blank=True, default='')
     mobile_banking_no = models.CharField(max_length=32, blank=True, default='')
+    qr_token_version = models.PositiveIntegerField(default=1)
 
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False, db_index=True)

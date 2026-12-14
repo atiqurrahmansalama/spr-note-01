@@ -69,6 +69,7 @@ class Student(models.Model):
         related_name='student_profile'
     )
     student_id_card_number = models.CharField(max_length=64, blank=True, null=True)
+    qr_token_version = models.PositiveIntegerField(default=1)
     gender = models.CharField(max_length=20, choices=[('MALE', 'Male'), ('FEMALE', 'Female'), ('OTHER', 'Other')], default='MALE')
     dob = models.DateField(null=True, blank=True)
     blood_group = models.CharField(max_length=10, choices=[

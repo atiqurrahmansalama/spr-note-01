@@ -120,4 +120,12 @@ export const attendanceSettingsBn = {
   adminWindowHelper: '৩০ দিন অনুমোদনের জন্য ৩০ লিখুন, অথবা সীমাহীন পূর্ববর্তী সম্পাদনার জন্য ০ লিখুন।',
   unlimitedWindowBadge: 'সীমাহীন ইতিহাস',
   limitedWindowBadge: '{{days}} দিনের সীমা',
+  qrPolicySectionTitle: 'QR ও হার্ডওয়্যার স্ক্যানার পলিসি',
+  qrPolicySectionDesc: 'ডুপ্লিকেট স্ক্যান বিরতি, সাধারণ আইডি ফলব্যাক, ডাইনামিক টোকেন মেয়াদ ও গেট ডিরেকশন নিয়ন্ত্রণ করুন',
+  qrCooldownLabel: 'ডুপ্লিকেট স্ক্যান কুলডাউন (সেকেন্ড)',
+  qrDynamicTtlLabel: 'ডাইনামিক রোটেটিং QR মেয়াদ (সেকেন্ড)',
+  qrAllowPlainIdLabel: 'সাধারণ আইডি / বারকোড ফলব্যাক অনুমোদন',
+  qrAllowPlainIdDesc: 'স্বাক্ষরিত QR ব্যাজের পাশাপাশি প্রিন্ট করা সাধারণ রোল বা আইডি বারকোড গ্রহণ করুন।',
+  qrAutoToggleDirectionLabel: 'স্বয়ংক্রিয়ভাবে গেট এন্ট্রি ও এক্সিট পরিবর্তন',
+  qrAutoToggleDirectionDesc: 'সর্বশেষ পাঞ্চ অনুযায়ী গেট প্রবেশ (ENTRY) ও প্রস্থান (EXIT) অটো টগল করুন।',
 };

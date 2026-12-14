@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGoogleLogin, type TokenResponse } from '@react-oauth/google';
 import { useToast } from '../../../context/ToastContext';
 import { useAuth } from '../../../context/AuthContext';
 import { multiAccount, auth as authStore, resolveAccountKey } from '../../../utils/localStore';
@@ -30,7 +31,7 @@ interface AccountSwitcherDrawerProps {
 
 export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ onClose }) => {
   const { showToast } = useToast();
-  const { saveTokens } = useAuth() as any;
+  const { saveTokens, setUser: setAuthUser } = useAuth();
   const { t } = useTranslation('profile');
   const navigate = useNavigate();
 
@@ -240,38 +241,63 @@ export const AccountSwitcherDrawer: React.FC<AccountSwitcherDrawerProps> = ({ on
     ];
   }, [isGoogleLinked, activeUser?.email, t]);
 
-  const handleLinkGoogle = async () => {
-    setLinkingGoogle(true);
-    try {
-      const res = await fetchWithAuth('/api/v1/auth/google/link/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          google_sub_id: activeUser?.email || `google_${activeUser?.id || 'linked'}`,
-        }),
-      });
+  const isGoogleConfigured = Boolean((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID);
 
-      const data = await res.json();
-      if (res.ok) {
-        showToast(t('googleAccountLinkedSuccess', 'Google account linked successfully!'), 'success');
-        if (activeUser) {
-          const updatedUser: UserProfile = {
-            ...activeUser,
-            has_google_linked: true,
-            google_sub_id: data.google_sub_id || 'linked',
-          };
-          setActiveUser(updatedUser);
-          authStore.saveUser(updatedUser);
+  const startGoogleOAuthLink = useGoogleLogin({
+    onSuccess: async (tokenResponse: TokenResponse) => {
+      setLinkingGoogle(true);
+      try {
+        const res = await fetchWithAuth('/api/v1/auth/google/link/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_token: tokenResponse.access_token,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(t('googleAccountLinkedSuccess', 'Google account linked successfully!'), 'success');
+          if (activeUser) {
+            const updatedUser: UserProfile = {
+              ...activeUser,
+              has_google_linked: true,
+              google_sub_id: data.google_sub_id || 'linked',
+              email: data.email ?? activeUser.email,
+              is_email_verified: data.is_email_verified ?? activeUser.is_email_verified,
+              avatar_url: data.avatar_url || activeUser.avatar_url,
+            };
+            setActiveUser(updatedUser);
+            setAuthUser(updatedUser);
+            authStore.saveUser(updatedUser);
+            authStore.saveUserProfile(updatedUser);
+          }
+          window.dispatchEvent(new CustomEvent('spr_auth_updated'));
+        } else {
+          showToast(data.error || data.detail || t('googleLinkFailed', 'Failed to link Google account.'), 'error');
         }
-        window.dispatchEvent(new CustomEvent('spr_auth_updated'));
-      } else {
-        showToast(data.error || 'Failed to link Google account.', 'error');
+      } catch {
+        showToast(t('serverOffline', 'Server connection error.'), 'error');
+      } finally {
+        setLinkingGoogle(false);
       }
-    } catch {
-      showToast(t('serverOffline', 'Server connection error.'), 'error');
-    } finally {
+    },
+    onError: (err) => {
       setLinkingGoogle(false);
+      if ((err as any)?.error === 'popup_closed_by_user') return;
+      showToast(err?.error_description || t('googleLinkFailed', 'Failed to verify Google account.'), 'error');
+    },
+  });
+
+  const handleLinkGoogle = () => {
+    if (!isGoogleConfigured) {
+      showToast(
+        t('googleOAuthUnavailableNotice', 'Google OAuth Client ID is not configured in this environment.'),
+        'warning'
+      );
+      return;
     }
+    startGoogleOAuthLink();
   };
 
   const handleUnlinkGoogle = async () => {

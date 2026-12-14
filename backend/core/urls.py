@@ -153,6 +153,7 @@ from .views import (
     AdHocHeadcountViewSet,
     BiometricDeviceViewSet,
     BiometricGatewayViewSet,
+    QrAttendanceViewSet,
     DocumentTemplateViewSet,
     InAppNotificationViewSet,
     NotificationGatewayViewSet,
@@ -245,6 +246,7 @@ router.register(r'attendance/gate-logs', GateLogViewSet, basename='attendance-ga
 router.register(r'attendance/adhoc-headcounts', AdHocHeadcountViewSet, basename='attendance-adhoc-headcounts')
 router.register(r'attendance/devices', BiometricDeviceViewSet, basename='attendance-devices')
 router.register(r'attendance/biometric', BiometricGatewayViewSet, basename='attendance-biometric')
+router.register(r'attendance/qr', QrAttendanceViewSet, basename='attendance-qr')
 router.register(r'attendance/students', StudentAttendanceViewSet, basename='attendance-students')
 router.register(r'attendance/policy', AttendancePolicyViewSet, basename='attendance-policy')
 

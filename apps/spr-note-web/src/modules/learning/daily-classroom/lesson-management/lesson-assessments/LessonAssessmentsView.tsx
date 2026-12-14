@@ -232,11 +232,13 @@ export default function LessonAssessmentsView({
         defaultViewMode="table"
         stackedSwitcher={true}
         metrics={assessmentMetrics}
-        filterGridClassName="grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4 gap-2.5"
+        filterGridClassName="grid-cols-1"
         filters={
           <DailyClassroomFilterControls
+            showCardWrapper={false}
             dateLabel="Evaluation Date"
             filterProps={filterProps}
+            hasTeachers={false}
             getSlotCount={getSlotAssessmentCount || filterProps?.getSlotCount}
             {...restFilterProps}
           />

@@ -159,7 +159,7 @@ export const DayAgendaDrawer: React.FC<DayAgendaDrawerProps> = ({
   if (selectedEvent) {
     return (
       <div className="space-y-4 text-start animate-fade-in">
-        {!readOnly && (
+        {sortedEvents.length > 1 && (
           <CustomButton
             type="button"
             variant="ghost"
@@ -168,7 +168,7 @@ export const DayAgendaDrawer: React.FC<DayAgendaDrawerProps> = ({
             onClick={() => setSelectedEventId(null)}
             className="theme-accent"
           >
-            {t('backToAllTasks', 'Back to all day tasks')} ({sortedEvents.length})
+            {t('backToAllEvents', 'Back to day events')} ({sortedEvents.length})
           </CustomButton>
         )}
         <TimeScheduleDetailDrawer

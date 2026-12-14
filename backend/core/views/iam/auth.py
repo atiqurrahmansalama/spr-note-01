@@ -76,12 +76,187 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class GoogleOAuthExchangeView(APIView):
+    """
+    Production-ready Google OAuth2 Token/Code Verification & Exchange Endpoint.
+    Supports two secure flows:
+    1. Scoped staff onboarding portal (`portal_context='staff_onboarding'`).
+    2. Pre-registered institutional portal sign-in (`portal_context='portal_login'` / default):
+       - Rejects unknown external visitors with `NO_ACADEMY_MEMBERSHIP` (never creates orphan users).
+       - Signs in directly when 1 active institutional/admin account matches `google_sub_id` or `email`.
+       - Returns a multi-academy selection list + short-lived `selection_token` when 2+ accounts match.
+    """
     permission_classes = [AllowAny]
+
+    @staticmethod
+    def _bind_google_identity_safely(user, sub, email, picture=''):
+        """Safely bind google_sub_id to the chosen user inside a transaction."""
+        with transaction.atomic():
+            if sub and user.google_sub_id != sub:
+                User.objects.filter(google_sub_id=sub).exclude(id=user.id).update(google_sub_id=None)
+                user.google_sub_id = sub
+            if email and not user.email:
+                same_inst_conflict = User.objects.filter(
+                    institution=user.institution,
+                    email__iexact=email,
+                ).exclude(id=user.id).exists()
+                if not same_inst_conflict:
+                    user.email = email
+            if email and user.email and user.email.lower() == email.lower():
+                user.is_email_verified = True
+            if picture and not user.avatar_url:
+                user.avatar_url = picture
+            user.save()
+
+    @staticmethod
+    def _build_academy_selection_item(user):
+        """Serialize concise institutional membership metadata for the academy picker."""
+        inst = getattr(user, 'institution', None)
+        from core.services import build_user_role_payload
+        role_data = build_user_role_payload(user)
+        resolved_name = user.name or f"{user.first_name or ''} {user.last_name or ''}".strip() or user.phone_number
+        return {
+            'user_id': user.id,
+            'full_name': resolved_name,
+            'login_id': user.phone_number or user.email or '',
+            'user_type': user.user_type,
+            'role_name': role_data.get('name') or user.user_type,
+            'role_code': role_data.get('code') or user.user_type,
+            'is_superuser': bool(user.is_superuser),
+            'institution_id': str(inst.id) if inst else None,
+            'institution_name': inst.name if inst else 'System Governance',
+            'institution_code': getattr(inst, 'code', '') or '' if inst else 'GLOBAL',
+            'institution_logo': getattr(inst, 'logo_url', '') or '' if inst else '',
+        }
+
+    def _issue_google_login_response(self, request, user):
+        """Issue JWT tokens, track session, sync roles, and return authenticated user payload."""
+        refresh = RefreshToken.for_user(user)
+        access_token = str(refresh.access_token)
+        refresh_token = str(refresh)
+        jti = refresh.payload.get('jti', f"jti_{uuid.uuid4().hex}")
+
+        ip = get_client_ip(request)
+        user_agent = request.META.get('HTTP_USER_AGENT', '')
+        dev_type = detect_device_type(request)
+
+        try:
+            dev_info = detect_device_info(request)
+            dev_id = str(request.headers.get('X-Device-ID') or request.data.get('device_id') or '').strip()[:128]
+            UserSession.objects.filter(
+                user=user,
+                ip_address=ip,
+                user_agent=user_agent,
+                is_active=True
+            ).update(is_active=False, logout_at=timezone.now())
+
+            if dev_id:
+                UserSession.objects.filter(
+                    user=user,
+                    device_id=dev_id,
+                    dismissed_in_switcher=True,
+                ).update(dismissed_in_switcher=False)
+
+            UserSession.objects.create(
+                user=user,
+                refresh_token_jti=jti,
+                device_id=dev_id,
+                ip_address=ip,
+                device_type=dev_type,
+                device_info=dev_info,
+                user_agent=user_agent,
+                is_active=True,
+                dismissed_in_switcher=False,
+            )
+        except Exception as sess_ex:
+            import logging
+            logging.getLogger('core').warning(f"UserSession creation warning: {sess_ex}")
+
+        try:
+            from core.services import sync_user_and_staff_roles
+            sync_user_and_staff_roles(user)
+            user.refresh_from_db()
+        except Exception as sync_ex:
+            import logging
+            logging.getLogger('core').warning(f"Google auth role sync warning: {sync_ex}")
+
+        from core.services import build_user_role_payload, is_user_academy_admin
+        role_data = build_user_role_payload(user)
+
+        resolved_name = user.name or f"{user.first_name or ''} {user.last_name or ''}".strip() or user.phone_number
+
+        inst = getattr(user, 'institution', None)
+        staff_prof = getattr(user, 'staff_profile', None)
+
+        is_academy_admin = is_user_academy_admin(user)
+
+        institution_details = None
+        if inst:
+            institution_details = {
+                'id': str(inst.id),
+                'name': inst.name,
+                'bangla_name': getattr(inst, 'bangla_name', '') or '',
+                'code': getattr(inst, 'code', '') or '',
+                'slug': getattr(inst, 'slug', '') or '',
+                'logo_url': getattr(inst, 'logo_url', '') or '',
+                'institution_type': getattr(inst, 'institution_type', '') or '',
+                'address': getattr(inst, 'address', '') or '',
+                'district': getattr(inst, 'district', '') or '',
+                'is_verified': getattr(inst, 'is_verified', True),
+            }
+
+        staff_data = None
+        if staff_prof:
+            staff_data = {
+                'id': str(staff_prof.id),
+                'employee_id': staff_prof.employee_id,
+                'staff_type': staff_prof.staff_type,
+                'designation': staff_prof.designation,
+                'rank_order': staff_prof.rank_order,
+                'employment_status': staff_prof.employment_status,
+                'institution_id': str(staff_prof.institution_id) if staff_prof.institution_id else None,
+                'department_id': staff_prof.department_id,
+            }
+
+        user_data = {
+            'id': user.id,
+            'name': resolved_name,
+            'full_name': resolved_name,
+            'phone_number': user.phone_number,
+            'email': user.email,
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'user_type': user.user_type,
+            'is_staff': getattr(user, 'is_staff', False) or bool(staff_prof),
+            'institution_id': str(inst.id) if inst else None,
+            'institution_name': inst.name if inst else "",
+            'institution_details': institution_details,
+            'staff_profile': staff_data,
+            'staff_id': str(staff_prof.id) if staff_prof else None,
+            'is_academy_admin': is_academy_admin,
+            'is_superuser': user.is_superuser,
+            'role': role_data,
+            'role_info': role_data,
+            'role_id': role_data.get('id'),
+            'role_code': role_data.get('code'),
+            'role_name': role_data.get('name'),
+            'avatar_url': user.avatar_url,
+            'is_email_verified': user.is_email_verified,
+            'has_google_linked': bool(user.google_sub_id),
+            'has_usable_password': user.has_usable_password(),
+            'auth_provider': user.auth_provider,
+            'is_active': user.is_active,
+        }
+
+        return Response({
+            'access': access_token,
+            'refresh': refresh_token,
+            'user': user_data
+        }, status=status.HTTP_200_OK)
 
     @extend_schema(
         summary="Google OAuth2 Token Exchange",
         request=GoogleOAuthSerializer,
-        responses={200: OpenApiResponse(description="Token exchange successful")}
+        responses={200: OpenApiResponse(description="Token exchange or multi-academy selection successful")}
     )
     def post(self, request):
         try:
@@ -95,21 +270,56 @@ class GoogleOAuthExchangeView(APIView):
                 or ''
             ).strip().lower()
 
-            # Direct app sign-in via Google is disabled; only scoped candidate onboarding portals may use Google verification
-            if portal_context != 'staff_onboarding':
-                return Response({
-                    'error': 'Direct Google App Entry Disabled',
-                    'code': 'GOOGLE_APP_ENTRY_DISABLED',
-                    'redirect_to': '/landing',
-                    'detail': 'Direct app entry via Google is disabled. Please sign in with your institutional credentials.',
-                }, status=status.HTTP_403_FORBIDDEN)
+            selection_token = (serializer.validated_data.get('selection_token') or '').strip()
+            selected_user_id = serializer.validated_data.get('user_id')
+
+            from core.services import verify_google_token_or_code, get_or_create_google_user
+
+            # Phase B: Complete multi-academy selection after Google verification
+            if selection_token and selected_user_id is not None:
+                if portal_context == 'staff_onboarding':
+                    return Response({
+                        'error': 'Invalid Selection Context',
+                        'detail': 'Academy selection is only available for portal login.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                cache_key = f'google_login_pick_{selection_token}'
+                cached_pick = cache.get(cache_key)
+                if not cached_pick:
+                    return Response({
+                        'error': 'Selection Expired',
+                        'code': 'SELECTION_EXPIRED',
+                        'detail': 'Your academy selection session expired. Please sign in with Google again.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                allowed_ids = set(cached_pick.get('allowed_user_ids') or [])
+                if int(selected_user_id) not in allowed_ids:
+                    return Response({
+                        'error': 'Invalid Academy Selection',
+                        'detail': 'The selected academy account does not match your verified Google identity.'
+                    }, status=status.HTTP_403_FORBIDDEN)
+
+                chosen_user = (
+                    User.objects.select_related('institution', 'role')
+                    .filter(id=int(selected_user_id))
+                    .first()
+                )
+                if not chosen_user or not chosen_user.is_active or getattr(chosen_user, 'is_deactivated', False):
+                    raise PermissionError("Your account has been deactivated. Please contact support.")
+
+                self._bind_google_identity_safely(
+                    chosen_user,
+                    cached_pick.get('sub'),
+                    cached_pick.get('email'),
+                    cached_pick.get('picture', ''),
+                )
+                cache.delete(cache_key)
+                return self._issue_google_login_response(request, chosen_user)
 
             id_token_input = serializer.validated_data.get('id_token') or serializer.validated_data.get('credential')
             access_token_input = serializer.validated_data.get('access_token')
             code_input = serializer.validated_data.get('code')
             redirect_uri_input = serializer.validated_data.get('redirect_uri') or request.META.get('HTTP_ORIGIN') or getattr(settings, 'FRONTEND_URL', 'http://localhost:5174')
-
-            from core.services import verify_google_token_or_code, get_or_create_google_user
 
             profile_data = verify_google_token_or_code(
                 id_token_input=id_token_input,
@@ -118,127 +328,89 @@ class GoogleOAuthExchangeView(APIView):
                 redirect_uri_input=redirect_uri_input
             )
 
-            user, created = get_or_create_google_user(profile_data)
+            # Scoped candidate self-onboarding keeps isolated candidate user provisioning
+            if portal_context == 'staff_onboarding':
+                user, _created = get_or_create_google_user(profile_data)
+                return self._issue_google_login_response(request, user)
 
-            refresh = RefreshToken.for_user(user)
-            access_token = str(refresh.access_token)
-            refresh_token = str(refresh)
-            jti = refresh.payload.get('jti', f"jti_{uuid.uuid4().hex}")
+            # Method 1: Institutional Pre-Registered Identity + Multi-Academy Picker
+            sub = (profile_data.get('sub') or '').strip()
+            email = (profile_data.get('email') or '').strip()
+            picture = (profile_data.get('picture') or '').strip()
 
-            ip = get_client_ip(request)
-            user_agent = request.META.get('HTTP_USER_AGENT', '')
-            dev_type = detect_device_type(request)
+            identity_filter = Q()
+            if sub:
+                identity_filter |= Q(google_sub_id=sub)
+            if email:
+                identity_filter |= Q(email__iexact=email)
 
-            try:
-                dev_info = detect_device_info(request)
-                dev_id = str(request.headers.get('X-Device-ID') or request.data.get('device_id') or '').strip()[:128]
-                UserSession.objects.filter(
-                    user=user,
-                    ip_address=ip,
-                    user_agent=user_agent,
-                    is_active=True
-                ).update(is_active=False, logout_at=timezone.now())
+            if not identity_filter:
+                return Response({
+                    'error': 'Google Authentication Failed',
+                    'detail': 'No verified identity or email was returned by Google.'
+                }, status=status.HTTP_400_BAD_REQUEST)
 
-                if dev_id:
-                    UserSession.objects.filter(
-                        user=user,
-                        device_id=dev_id,
-                        dismissed_in_switcher=True,
-                    ).update(dismissed_in_switcher=False)
+            institutional_scope = (
+                Q(institution__isnull=False)
+                | Q(is_superuser=True)
+                | Q(user_type='SUPER_ADMIN')
+                | Q(role__code='SUPER_ADMIN')
+            )
 
-                UserSession.objects.create(
-                    user=user,
-                    refresh_token_jti=jti,
-                    device_id=dev_id,
-                    ip_address=ip,
-                    device_type=dev_type,
-                    device_info=dev_info,
-                    user_agent=user_agent,
-                    is_active=True,
-                    dismissed_in_switcher=False,
-                )
-            except Exception as sess_ex:
-                import logging
-                logging.getLogger('core').warning(f"UserSession creation warning: {sess_ex}")
+            matched_users = list(
+                User.objects.select_related('institution', 'role')
+                .filter(identity_filter)
+                .filter(institutional_scope)
+                .distinct()
+                .order_by('-is_superuser', 'institution__name', 'id')
+            )
 
-            try:
-                from core.services import sync_user_and_staff_roles
-                sync_user_and_staff_roles(user)
-                user.refresh_from_db()
-            except Exception as sync_ex:
-                import logging
-                logging.getLogger('core').warning(f"Google auth role sync warning: {sync_ex}")
+            # Preserve deactivated account signal if user exists but is disabled
+            if not matched_users:
+                deactivated_orphan = User.objects.filter(identity_filter).filter(
+                    Q(is_active=False) | Q(is_deactivated=True)
+                ).exists()
+                if deactivated_orphan:
+                    raise PermissionError("Your account has been deactivated. Please contact support.")
 
-            from core.services import build_user_role_payload, is_user_academy_admin
-            role_data = build_user_role_payload(user)
+                return Response({
+                    'error': 'No Academy Membership Found',
+                    'code': 'NO_ACADEMY_MEMBERSHIP',
+                    'redirect_to': '/landing',
+                    'detail': 'No active academy account is registered with this Google email. Sign in with your institutional ID and password or link Google inside Profile Settings first.',
+                }, status=status.HTTP_403_FORBIDDEN)
 
-            resolved_name = user.name or f"{user.first_name or ''} {user.last_name or ''}".strip() or user.phone_number
+            active_matches = [
+                u for u in matched_users
+                if u.is_active and not getattr(u, 'is_deactivated', False)
+            ]
 
-            inst = getattr(user, 'institution', None)
-            staff_prof = getattr(user, 'staff_profile', None)
+            if not active_matches:
+                raise PermissionError("Your account has been deactivated. Please contact support.")
 
-            is_academy_admin = is_user_academy_admin(user)
+            if len(active_matches) == 1:
+                chosen_user = active_matches[0]
+                self._bind_google_identity_safely(chosen_user, sub, email, picture)
+                return self._issue_google_login_response(request, chosen_user)
 
-            institution_details = None
-            if inst:
-                institution_details = {
-                    'id': str(inst.id),
-                    'name': inst.name,
-                    'bangla_name': getattr(inst, 'bangla_name', '') or '',
-                    'code': getattr(inst, 'code', '') or '',
-                    'slug': getattr(inst, 'slug', '') or '',
-                    'logo_url': getattr(inst, 'logo_url', '') or '',
-                    'institution_type': getattr(inst, 'institution_type', '') or '',
-                    'address': getattr(inst, 'address', '') or '',
-                    'district': getattr(inst, 'district', '') or '',
-                    'is_verified': getattr(inst, 'is_verified', True),
-                }
-
-            staff_data = None
-            if staff_prof:
-                staff_data = {
-                    'id': str(staff_prof.id),
-                    'employee_id': staff_prof.employee_id,
-                    'staff_type': staff_prof.staff_type,
-                    'designation': staff_prof.designation,
-                    'rank_order': staff_prof.rank_order,
-                    'employment_status': staff_prof.employment_status,
-                    'institution_id': str(staff_prof.institution_id) if staff_prof.institution_id else None,
-                    'department_id': staff_prof.department_id,
-                }
-
-            user_data = {
-                'id': user.id,
-                'name': resolved_name,
-                'full_name': resolved_name,
-                'phone_number': user.phone_number,
-                'email': user.email,
-                'first_name': user.first_name,
-                'last_name': user.last_name,
-                'user_type': user.user_type,
-                'is_staff': getattr(user, 'is_staff', False) or bool(staff_prof),
-                'institution_id': str(inst.id) if inst else None,
-                'institution_name': inst.name if inst else "",
-                'institution_details': institution_details,
-                'staff_profile': staff_data,
-                'staff_id': str(staff_prof.id) if staff_prof else None,
-                'is_academy_admin': is_academy_admin,
-                'is_superuser': user.is_superuser,
-                'role': role_data,
-                'role_info': role_data,
-                'role_id': role_data.get('id'),
-                'role_code': role_data.get('code'),
-                'role_name': role_data.get('name'),
-                'avatar_url': user.avatar_url,
-                'is_email_verified': user.is_email_verified,
-                'auth_provider': user.auth_provider,
-                'is_active': user.is_active,
-            }
+            # Multiple academies / institutional accounts linked to the same email
+            selection_token = f"gpick_{secrets.token_urlsafe(24)}"
+            cache.set(
+                f'google_login_pick_{selection_token}',
+                {
+                    'sub': sub,
+                    'email': email,
+                    'picture': picture,
+                    'allowed_user_ids': [u.id for u in active_matches],
+                },
+                timeout=300,
+            )
 
             return Response({
-                'access': access_token,
-                'refresh': refresh_token,
-                'user': user_data
+                'status': 'select_academy',
+                'selection_token': selection_token,
+                'email': email,
+                'accounts': [self._build_academy_selection_item(u) for u in active_matches],
             }, status=status.HTTP_200_OK)
 
         except PermissionError as pe:

@@ -120,4 +120,12 @@ export const attendanceSettingsUr = {
   adminWindowHelper: '30 دن کی رعایت کے لیے 30 درج کریں، یا لامحدود گزشتہ ترمیم کے لیے 0 درج کریں۔',
   unlimitedWindowBadge: 'لامحدود تاریخ',
   limitedWindowBadge: '{{days}} دن کی رعایت',
+  qrPolicySectionTitle: 'QR اور ہارڈویئر سکینر پالیسیاں',
+  qrPolicySectionDesc: 'ڈپلیکیٹ سکین وقفہ، سادہ آئی ڈی فال بیک، متغیر ٹوکن مدت اور گیٹ سمت ترتیب دیں',
+  qrCooldownLabel: 'ڈپلیکیٹ سکین وقفہ (سیکنڈ)',
+  qrDynamicTtlLabel: 'متغیر QR کی میعاد (سیکنڈ)',
+  qrAllowPlainIdLabel: 'سادہ آئی ڈی / بارکوڈ فال بیک کی اجازت',
+  qrAllowPlainIdDesc: 'دستخط شدہ QR کارڈز کے ساتھ عام پرنٹ شدہ رول یا آئی ڈی بارکوڈ قبول کریں۔',
+  qrAutoToggleDirectionLabel: 'گیٹ پر آمد اور روانگی خودکار تبدیل کریں',
+  qrAutoToggleDirectionDesc: 'آخری حاضری کے مطابق کیمپس میں آمد (ENTRY) اور روانگی (EXIT) خودکار تبدیل کریں۔',
 };

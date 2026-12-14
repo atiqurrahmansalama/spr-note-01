@@ -251,6 +251,8 @@ class BiometricDevice(models.Model):
         ('HIKVISION', 'Hikvision ISAPI / Face Terminal'),
         ('ANVIZ', 'Anviz Biometric / Cloud'),
         ('RFID_GATE', 'RFID Gate Scanner'),
+        ('QR_KIOSK', 'QR Kiosk Terminal'),
+        ('USB_HID_SCANNER', 'USB / Bluetooth QR Scanner'),
         ('GENERIC_REST', 'Generic REST Webhook Device'),
     )
 
@@ -289,12 +291,24 @@ class RawAttendancePunchLog(models.Model):
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='raw_attendance_punches',
+        db_index=True,
+    )
     device = models.ForeignKey('core.BiometricDevice',
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
         related_name='raw_punches'
     )
+    client_scan_id = models.CharField(max_length=80, blank=True, default='', db_index=True)
+    scan_channel = models.CharField(max_length=24, default='BIOMETRIC_GATEWAY', db_index=True)
+    verification_method = models.CharField(max_length=32, default='PLAIN_ID')
+    cooldown_suppressed = models.BooleanField(default=False)
     user_pin_or_card = models.CharField(max_length=100, db_index=True)
     punch_timestamp = models.DateTimeField(db_index=True)
     punch_type = models.CharField(max_length=20, choices=PUNCH_TYPE_CHOICES, default='CHECK_IN')
@@ -312,6 +326,13 @@ class RawAttendancePunchLog(models.Model):
         on_delete=models.SET_NULL,
         related_name='raw_biometric_punches'
     )
+    matched_staff = models.ForeignKey(
+        'core.StaffProfile',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='raw_qr_punches'
+    )
     processing_notes = models.CharField(max_length=255, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -319,6 +340,17 @@ class RawAttendancePunchLog(models.Model):
         ordering = ['-punch_timestamp']
         verbose_name = "Raw Attendance Punch Log"
         verbose_name_plural = "Raw Attendance Punch Logs"
+        indexes = [
+            models.Index(fields=['institution', 'punch_timestamp'], name='idx_raw_punch_inst_time'),
+            models.Index(fields=['institution', 'user_pin_or_card', 'punch_timestamp'], name='idx_raw_punch_inst_pin_time'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['institution', 'client_scan_id'],
+                condition=models.Q(institution__isnull=False) & ~models.Q(client_scan_id=''),
+                name='uniq_raw_punch_inst_client_scan'
+            )
+        ]
 
     def __str__(self):
         return f"Punch: PIN {self.user_pin_or_card} at {self.punch_timestamp} (Processed: {self.is_processed})"
@@ -396,6 +428,12 @@ class AttendancePolicySetting(models.Model):
 
     # Universal Admin Override Policy
     admin_edit_window_days = models.IntegerField(default=30, help_text="Days after attendance date that an Admin can edit any record")
+
+    # Enterprise QR Attendance Policy Controls
+    qr_cooldown_seconds = models.IntegerField(default=60, help_text="Duplicate QR punch suppression window in seconds")
+    qr_allow_plain_id_fallback = models.BooleanField(default=True, help_text="Allow plain student/employee IDs alongside signed QR payloads")
+    qr_dynamic_ttl_seconds = models.IntegerField(default=60, help_text="Validity duration for rotating dynamic TOTP QR badges")
+    qr_gate_auto_toggle_direction = models.BooleanField(default=True, help_text="Automatically toggle campus ENTRY and EXIT on consecutive gate punches")
 
     # Temporal Policy Versioning & Evolution
     effective_from = models.DateField(default=timezone.localdate, null=True, blank=True, help_text="Date this policy version took active effect")

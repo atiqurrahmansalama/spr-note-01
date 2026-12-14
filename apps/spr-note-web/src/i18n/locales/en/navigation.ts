@@ -15,6 +15,7 @@ export const navigation = {
   guardianCommunications: 'PTM & Communications',
   attendance: 'Attendance',
   classAttendance: 'Class Attendance',
+  qrAttendance: 'QR Attendance Terminal',
   monthlyRegister: 'Monthly Register',
   residentialAttendance: 'Residential Attendance',
   adhocHeadcount: 'Ad-hoc Headcount',

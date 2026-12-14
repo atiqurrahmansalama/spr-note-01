@@ -1,13 +1,21 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense, lazy } from "react";
 import { fetchWithAuth } from "../../utils/authService";
 import { useToast } from "../../context/ToastContext";
 import { useAcademicSession } from "../../context/AcademicSessionContext";
-import { ChecklistIcon, RefreshIcon, SaveIcon, CloseIcon } from "../../components/ui/Icons";
+import { useRightSidebar } from "../../context/RightSidebarContext";
+import { ChecklistIcon, RefreshIcon, SaveIcon, CloseIcon, QrCodeIcon } from "../../components/ui/Icons";
 import { ClassSelect, GroupSelect } from "../../components/selectors";
+
+const QrQuickScanDrawer = lazy(() =>
+  import("./qr-scanner").then((m) => ({
+    default: m.QrQuickScanDrawer,
+  }))
+);
 
 export default function AdHocHeadcountView() {
   const { showToast } = useToast();
   const { activeYear, activeSemester } = useAcademicSession();
+  const { openRightSidebar } = useRightSidebar();
 
   const [sessions, setSessions] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -249,6 +257,41 @@ export default function AdHocHeadcountView() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openRightSidebar({
+                        title: "QR Headcount Scanner",
+                        subtitle: activeSession.title,
+                        size: "md",
+                        content: (
+                          <Suspense fallback={null}>
+                            <QrQuickScanDrawer
+                              mode="HEADCOUNT"
+                              headcountSessionId={String(activeSession.id)}
+                              onScanProcessed={(outcome) => {
+                                if (outcome?.success && outcome?.person?.id) {
+                                  const sid = Number(outcome.person.id);
+                                  if (!Number.isNaN(sid)) {
+                                    setVerifiedIds((prev) => {
+                                      const next = new Set(prev);
+                                      next.add(sid);
+                                      return next;
+                                    });
+                                    fetchSessions();
+                                  }
+                                }
+                              }}
+                            />
+                          </Suspense>
+                        ),
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg border-0 theme-bg-accent-soft theme-accent font-semibold text-xs hover:opacity-85 flex items-center gap-1 transition cursor-pointer"
+                  >
+                    <QrCodeIcon className="w-3.5 h-3.5" />
+                    <span>QR Scan</span>
+                  </button>
                   <button
                     type="button"
                     onClick={handleVerifyAll}

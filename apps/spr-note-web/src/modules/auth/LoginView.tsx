@@ -5,8 +5,10 @@ import { useToast } from "../../context/ToastContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { PublicPortalShell } from "../../components/layout";
 import {
+  GoogleSignInButton,
   PortalInputField,
   isValidLoginIdentifier,
+  type GoogleAcademySelectionPayload,
 } from "../../components/auth";
 import ForgotPasswordModal from "./ForgotPasswordModal";
 import { getLastActiveRoute } from "../../utils/navigationHistory";
@@ -14,7 +16,10 @@ import { hasInstitutionalWorkspaceAccess } from "../../utils/roleUtils";
 import { preloadRouteChunk } from "../../utils/routePreloader";
 import {
   AcademicCapIcon,
+  ArrowLeftIcon,
+  BuildingOfficeIcon,
   CheckIcon,
+  ChevronRightIcon,
   CloseIcon,
   LockClosedIcon,
   MailIcon,
@@ -26,7 +31,7 @@ import apiClient from "../../api/axios";
 import "./locales"; // Ensure auth locales are registered
 
 export default function LoginView(): React.JSX.Element {
-  const { login, saveTokens } = useAuth();
+  const { login, saveTokens, completeGoogleAcademySelection } = useAuth() as any;
   const { showToast } = useToast();
   const { t } = useTranslation("auth");
   const navigate = useNavigate();
@@ -77,6 +82,8 @@ export default function LoginView(): React.JSX.Element {
     password: false,
   });
   const [submitAttempted, setSubmitAttempted] = useState<boolean>(false);
+  const [academySelection, setAcademySelection] = useState<GoogleAcademySelectionPayload | null>(null);
+  const [selectingUserId, setSelectingUserId] = useState<number | null>(null);
 
   // Cross-Device QR Sign-In Claim Handler
   useEffect(() => {
@@ -180,30 +187,73 @@ export default function LoginView(): React.JSX.Element {
     }
   };
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const hasOAuthRedirect =
-    urlParams.has("code") || urlParams.has("access_token") || urlParams.has("id_token");
-
   useEffect(() => {
-    if (hasOAuthRedirect) {
-      navigate("/landing", { replace: true });
+    try {
+      const savedPick = sessionStorage.getItem("spr_google_academy_pick");
+      if (savedPick) {
+        const parsed = JSON.parse(savedPick);
+        sessionStorage.removeItem("spr_google_academy_pick");
+        if (parsed?.selectionToken && Array.isArray(parsed?.accounts) && parsed.accounts.length > 0) {
+          setAcademySelection(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
     }
-  }, [hasOAuthRedirect, navigate]);
+  }, []);
+
+  const handleSelectAcademyAccount = async (userId: number): Promise<void> => {
+    if (!academySelection?.selectionToken || selectingUserId !== null) return;
+    setSelectingUserId(userId);
+    setAuthErrorBanner(null);
+
+    try {
+      const result = await completeGoogleAcademySelection({
+        selectionToken: academySelection.selectionToken,
+        userId,
+        portalContext: "portal_login",
+      });
+      if (result?.success) {
+        showToast(t("googleSuccess", "Signed in with Google successfully!"), "success");
+        navigate(resolvePostLoginTarget(result.user), { replace: true });
+      } else {
+        const errMsg = result?.error || t("googleFailed", "Google authentication failed.");
+        setAuthErrorBanner(errMsg);
+        showToast(errMsg, "error");
+        if (result?.code === "SELECTION_EXPIRED") {
+          setAcademySelection(null);
+        }
+      }
+    } finally {
+      setSelectingUserId(null);
+    }
+  };
 
   return (
     <PublicPortalShell maxWidth="md">
       {/* Main Borderless Enterprise Login Card */}
-      <div className="theme-bg-surface border-0 ring-0 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 transition-all duration-200 backdrop-blur-md">
+      <div className="@container theme-bg-surface border-0 ring-0 rounded-3xl p-6 @[480px]:p-8 shadow-2xl space-y-6 transition-all duration-200 backdrop-blur-md">
         {/* Header Stack */}
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl theme-bg-accent-soft border-0 shadow-xs mx-auto">
-            <AcademicCapIcon className="w-6 h-6 theme-accent" />
+            {academySelection ? (
+              <BuildingOfficeIcon className="w-6 h-6 theme-accent" />
+            ) : (
+              <AcademicCapIcon className="w-6 h-6 theme-accent" />
+            )}
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight theme-text-primary">
-            {t("signInTitle", "Sign in to your account")}
+          <h1 className="text-xl @[480px]:text-2xl font-bold tracking-tight theme-text-primary">
+            {academySelection
+              ? t("selectAcademyTitle", "Select your academy")
+              : t("signInTitle", "Sign in to your account")}
           </h1>
-          <p className="text-xs sm:text-sm theme-text-secondary max-w-xs mx-auto">
-            {t("signInSubtitle", "Enter your institutional credentials to access your workspace")}
+          <p className="text-xs @[480px]:text-sm theme-text-secondary max-w-xs mx-auto">
+            {academySelection
+              ? t(
+                  "selectAcademySubtitle",
+                  "Choose the academy workspace you want to open with your verified Google account"
+                )
+              : t("signInSubtitle", "Enter your institutional credentials to access your workspace")}
           </p>
         </div>
 
@@ -225,8 +275,95 @@ export default function LoginView(): React.JSX.Element {
           </div>
         )}
 
-        {/* Credentials Form */}
-        <form method="POST" noValidate onSubmit={handleSubmit} className="space-y-4">
+        {academySelection ? (
+          <div className="space-y-4">
+            {academySelection.email && (
+              <div className="px-3.5 py-2.5 rounded-2xl theme-bg-app border-0 text-xs theme-text-secondary flex items-center justify-center gap-2">
+                <MailIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+                <span className="truncate font-medium theme-text-primary">{academySelection.email}</span>
+              </div>
+            )}
+
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+              {academySelection.accounts.map((acc) => {
+                const isPickingThis = selectingUserId === acc.user_id;
+                return (
+                  <button
+                    key={acc.user_id}
+                    type="button"
+                    disabled={selectingUserId !== null}
+                    onClick={() => handleSelectAcademyAccount(acc.user_id)}
+                    className="w-full text-start p-3.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 border-0 ring-0 transition-all duration-150 flex items-center justify-between gap-3 cursor-pointer disabled:opacity-60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl theme-bg-surface border-0 shadow-xs flex items-center justify-center shrink-0 overflow-hidden">
+                        {acc.institution_logo ? (
+                          <img
+                            src={acc.institution_logo}
+                            alt={acc.institution_name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <BuildingOfficeIcon className="w-5 h-5 theme-accent" />
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-semibold theme-text-primary truncate">
+                          {acc.institution_name}
+                        </div>
+                        <div className="text-xs theme-text-secondary truncate">
+                          {acc.full_name} • {acc.role_name}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center gap-1.5 theme-accent">
+                      {isPickingThis ? (
+                        <SpinnerIcon className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <ChevronRightIcon className="w-4 h-4 rtl:rotate-180" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAcademySelection(null);
+                setAuthErrorBanner(null);
+              }}
+              className="w-full py-2.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 theme-text-secondary text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer border-0"
+            >
+              <ArrowLeftIcon className="w-3.5 h-3.5 rtl:rotate-180" />
+              <span>{t("backToSignInOptions", "Use a different account")}</span>
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Method 1: Institutional Google Sign-In */}
+            <GoogleSignInButton
+              portalContext="portal_login"
+              disabled={loading}
+              showDivider={true}
+              onSuccess={(loggedUser) => {
+                showToast(t("googleSuccess", "Signed in with Google successfully!"), "success");
+                navigate(resolvePostLoginTarget(loggedUser), { replace: true });
+              }}
+              onSelectionRequired={(selectionPayload) => {
+                setAuthErrorBanner(null);
+                setAcademySelection(selectionPayload);
+              }}
+              onError={(errMsg) => {
+                setAuthErrorBanner(errMsg);
+                showToast(errMsg, "error");
+              }}
+            />
+
+            {/* Credentials Form */}
+            <form method="POST" noValidate onSubmit={handleSubmit} className="space-y-4">
           <PortalInputField
             name="usernameOrEmail"
             type="text"
@@ -320,6 +457,8 @@ export default function LoginView(): React.JSX.Element {
             </span>
           </button>
         </form>
+          </>
+        )}
 
         {/* Switcher Footer */}
         <div className="pt-1 text-center text-xs theme-text-secondary">

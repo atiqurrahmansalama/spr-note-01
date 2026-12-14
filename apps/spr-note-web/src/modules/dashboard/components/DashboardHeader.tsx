@@ -181,7 +181,7 @@ export default function DashboardHeader({
             items={roleMenuItems}
             variant="surface"
             align="right"
-            header={t('switchView', 'Switch Role View (Super Admin)')}
+            header={t('switchView', 'Switch Role View')}
             showChevron={true}
             buttonClassName="px-3 py-1.5 rounded-xl theme-bg-surface hover:theme-bg-sub shadow-xs text-xs font-semibold cursor-pointer border-0"
           />

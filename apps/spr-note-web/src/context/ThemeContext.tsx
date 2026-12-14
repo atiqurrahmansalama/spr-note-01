@@ -1,43 +1,54 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { THEME_PALETTES, THEME_MODES } from "../constants/themeConstants";
-import { ThemeContext } from "./ThemeContextObject";
+import {
+  ThemeContext,
+  type ThemeContextValue,
+  type ResolvedThemeMode,
+} from "./ThemeContextObject";
 import { appearanceSettings as appStore } from "../utils/localStore";
 
 // Helper to determine system/OS dark mode preference
-function getSystemThemePreference() {
+function getSystemThemePreference(): ResolvedThemeMode {
   if (typeof window !== "undefined" && window.matchMedia) {
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   return "dark";
 }
 
-export function ThemeProvider({ children }) {
-  const [themeId, setThemeId] = useState(() => appStore.getTheme());
-  const [modeId, setModeId] = useState(() => appStore.getMode()); // 'light' | 'dark' | 'system'
-  const [systemMode, setSystemMode] = useState(getSystemThemePreference);
+export interface ThemeProviderProps {
+  children: React.ReactNode;
+}
+
+export function ThemeProvider({ children }: ThemeProviderProps): React.JSX.Element {
+  const [themeId, setThemeId] = useState<string>(() => appStore.getTheme());
+  const [modeId, setModeId] = useState<string>(() => appStore.getMode()); // 'light' | 'dark' | 'system'
+  const [systemMode, setSystemMode] = useState<ResolvedThemeMode>(getSystemThemePreference);
 
   // Listen to OS system color scheme changes
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = (e) => {
+    const handleChange = (e: MediaQueryListEvent) => {
       setSystemMode(e.matches ? "dark" : "light");
     };
 
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener("change", handleChange);
       return () => mediaQuery.removeEventListener("change", handleChange);
-    } else if (mediaQuery.addListener) {
+    }
+    if (mediaQuery.addListener) {
       mediaQuery.addListener(handleChange);
       return () => mediaQuery.removeListener(handleChange);
     }
+    return undefined;
   }, []);
 
-  const activeTheme = THEME_PALETTES.find((t) => t.id === themeId) || THEME_PALETTES[0];
-  const activeMode = THEME_MODES.find((m) => m.id === modeId) || THEME_MODES[0];
+  const activeTheme = THEME_PALETTES.find((t: any) => t.id === themeId) || THEME_PALETTES[0];
+  const activeMode = THEME_MODES.find((m: any) => m.id === modeId) || THEME_MODES[0];
 
   // Resolved effective mode ('dark' or 'light')
-  const effectiveMode = modeId === "system" ? systemMode : (modeId === "light" ? "light" : "dark");
+  const effectiveMode: ResolvedThemeMode =
+    modeId === "system" ? systemMode : modeId === "light" ? "light" : "dark";
 
   useEffect(() => {
     appStore.saveTheme(themeId);
@@ -77,7 +88,7 @@ export function ThemeProvider({ children }) {
     setModeId("dark");
   }, []);
 
-  const value = useMemo(
+  const value = useMemo<ThemeContextValue>(
     () => ({
       themeId,
       setThemeId,
@@ -95,9 +106,5 @@ export function ThemeProvider({ children }) {
     [themeId, modeId, cycleMode, effectiveMode, systemMode, activeTheme, activeMode, resetTheme]
   );
 
-  return (
-    <ThemeContext.Provider value={value}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -98,41 +98,6 @@ declare module '@/components/ui/DataCardGrid' {
   export default DataCardGrid;
 }
 
-
-
-declare module '@/context/RightSidebarContext' {
-  export interface RightSidebarConfig {
-    title?: React.ReactNode;
-    subtitle?: React.ReactNode;
-    category?: string;
-    content?: React.ReactNode;
-    size?: 'sm' | 'md' | 'lg' | 'xl' | string;
-    width?: number | string;
-    onClose?: () => void;
-    ownerId?: string | null;
-    drawerKey?: string | null;
-    [key: string]: any;
-  }
-  export interface RightSidebarContextValue {
-    isRightSidebarOpen: boolean;
-    rightSidebarConfig: RightSidebarConfig | null;
-    drawerWidth: number;
-    setDrawerWidth: (width: number | ((prev: number) => number)) => void;
-    openRightSidebar: (config: RightSidebarConfig) => void;
-    closeRightSidebar: (skipUrlClean?: boolean) => void;
-    openDrawer: (drawerKeyOrConfig: string | RightSidebarConfig, queryParams?: Record<string, any>) => void;
-    closeDrawer: () => void;
-  }
-  export function RightSidebarProvider(props: { children: React.ReactNode }): React.ReactElement;
-  export function useRightSidebar(): RightSidebarContextValue;
-  export function useScopedRightSidebar(): RightSidebarContextValue;
-  export function useDrawerRegistration(
-    drawerKey: string,
-    rendererFn: (params: URLSearchParams) => RightSidebarConfig | null,
-    dependencies?: any[]
-  ): void;
-}
-
 declare module '@/components/common/DeleteImpactModal' {
   export interface DeleteImpactModalProps {
     isOpen: boolean;

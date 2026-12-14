@@ -336,51 +336,73 @@ export default function DailyClassroomFilterControls({
   const effectiveStudent = studentControl || searchControl;
   const effectiveSession = sessionControl || extraFields;
 
-  // Primary Row Controls (Always Visible)
+  const hasDateControl = Boolean(customDateComponent || showDate);
+  const primaryActiveCount = [hasDateControl, Boolean(effectiveStudent), Boolean(effectiveSession)].filter(Boolean).length;
+
+  const primaryGridClass =
+    primaryActiveCount >= 3
+      ? 'grid-cols-1 @[640px]:grid-cols-3'
+      : primaryActiveCount === 2
+      ? 'grid-cols-1 @[640px]:grid-cols-2'
+      : 'grid-cols-1';
+
+  const secondaryFieldCount = [true, true, true, Boolean(teacherControl || hasTeachers)].filter(Boolean).length;
+  const secondaryGridClass =
+    secondaryFieldCount <= 3
+      ? 'grid-cols-1 @[480px]:grid-cols-3'
+      : 'grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4';
+
+  // Primary Row Controls (Always Visible — dynamically adapts to populated slots with zero blank columns)
   const primaryRow = (
-    <div className="grid grid-cols-1 @[640px]:grid-cols-3 gap-2.5 sm:gap-3 w-full items-end">
+    <div className={`grid ${primaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
       {/* Slot 1: Date */}
-      <div className="col-span-1">
-        {customDateComponent ? (
-          typeof customDateComponent === 'function'
-            ? customDateComponent({ isTimezoneEnabled, effectiveTimezone, timezoneLink })
-            : customDateComponent
-        ) : showDate ? (
-          <ReusableCalendar
-            label={dateLabel}
-            showTimezone={isTimezoneEnabled}
-            timezoneLink={timezoneLink}
-            dateFormat={dateFormat}
-            timeZone={effectiveTimezone}
-            showHijri={false}
-            selectedDate={selectedDate}
-            onSelectDate={onDateChange}
-            placeholder={datePlaceholder}
-            actionLabel={dateActionLabel}
-            actionTo={dateActionTo}
-            actionTitle={dateActionTitle}
-            onActionClick={onDateActionClick}
-            headerAction={dateHeaderAction}
-            size="md"
-          />
-        ) : null}
-      </div>
+      {hasDateControl && (
+        <div className="col-span-1">
+          {customDateComponent ? (
+            typeof customDateComponent === 'function'
+              ? customDateComponent({ isTimezoneEnabled, effectiveTimezone, timezoneLink })
+              : customDateComponent
+          ) : showDate ? (
+            <ReusableCalendar
+              label={dateLabel}
+              showTimezone={isTimezoneEnabled}
+              timezoneLink={timezoneLink}
+              dateFormat={dateFormat}
+              timeZone={effectiveTimezone}
+              showHijri={false}
+              selectedDate={selectedDate}
+              onSelectDate={onDateChange}
+              placeholder={datePlaceholder}
+              actionLabel={dateActionLabel}
+              actionTo={dateActionTo}
+              actionTitle={dateActionTitle}
+              onActionClick={onDateActionClick}
+              headerAction={dateHeaderAction}
+              size="md"
+            />
+          ) : null}
+        </div>
+      )}
 
       {/* Slot 2: Student */}
-      <div className="col-span-1">
-        {effectiveStudent}
-      </div>
+      {effectiveStudent && (
+        <div className="col-span-1">
+          {effectiveStudent}
+        </div>
+      )}
 
       {/* Slot 3: Session */}
-      <div className="col-span-1">
-        {effectiveSession}
-      </div>
+      {effectiveSession && (
+        <div className="col-span-1">
+          {effectiveSession}
+        </div>
+      )}
     </div>
   );
 
   // Secondary Row Controls (Collapsible)
   const secondaryRow = (
-    <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4 gap-2.5 sm:gap-3 w-full items-end">
+    <div className={`grid ${secondaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
       {/* Slot 1: Department */}
       <div className="col-span-1">
         <CustomSelect
@@ -419,12 +441,12 @@ export default function DailyClassroomFilterControls({
         />
       </div>
 
-      {/* Slot 4: Teacher */}
-      <div className="col-span-1">
-        {teacherControl ? (
-          teacherControl
-        ) : hasTeachers ? (
-          effectiveTeacherOptions.length > 0 ? (
+      {/* Slot 4: Teacher (Only rendered when teacher filters are active) */}
+      {(teacherControl || hasTeachers) && (
+        <div className="col-span-1">
+          {teacherControl ? (
+            teacherControl
+          ) : effectiveTeacherOptions.length > 0 ? (
             <CustomSelect
               label={teacherLabel}
               placeholder={teacherPlaceholder}
@@ -447,9 +469,9 @@ export default function DailyClassroomFilterControls({
               hideDesignation={true}
               size="md"
             />
-          )
-        ) : null}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 

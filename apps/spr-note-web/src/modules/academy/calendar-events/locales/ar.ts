@@ -49,6 +49,7 @@ export const ar = {
   descriptionPlaceholder: 'أضف تفاصيل الجدول أو جدول الأعمال أو التعليمات أو الملاحظات...',
   dateAndTiming: 'التاريخ والتوقيت',
   dateLabel: 'التاريخ',
+  dateAndDuration: 'التاريخ والمدة',
   untilWhen: 'حتى متى؟',
   ongoing: 'مستمر',
   specifyDate: 'تحديد تاريخ',

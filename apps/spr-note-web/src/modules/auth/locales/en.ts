@@ -101,4 +101,7 @@ export default {
   adminResetRequiredTitle: "Administrator Password Reset Required",
   adminResetRequiredDesc: "This ID-based account does not have a registered email address. Please contact your Academy Administrator or Academic Office to generate a new password slip.",
   googleDirectDisabled: "Direct app entry via Google is disabled. Redirecting to the landing page.",
+  selectAcademyTitle: "Select your academy",
+  selectAcademySubtitle: "Choose the academy workspace you want to open with your verified Google account",
+  backToSignInOptions: "Use a different account",
 };

@@ -44,7 +44,7 @@ export const UserResetPasswordDrawerForm: React.FC<UserResetPasswordDrawerFormPr
             : null
         }
         variant="drawer"
-        defaultMode="manual"
+        defaultMode="auto"
         onResetSuccess={() => onResetSuccess?.()}
         onDone={() => {
           onSaved?.();

@@ -275,7 +275,11 @@ export default function QuickActionsWidget({
               return (
                 <div
                   key={pin.id}
-                  onClick={() => navigate(pin.path)}
+                  onClick={() => {
+                    if (!isEditingItems) {
+                      navigate(pin.path);
+                    }
+                  }}
                   className="flex items-center gap-2.5 p-2.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/70 transition-all cursor-pointer group relative min-w-0 border-0 shadow-2xs"
                 >
                   {/* Menu Icon */}
@@ -291,27 +295,25 @@ export default function QuickActionsWidget({
                       {pin.title}
                     </div>
                     <div className="hidden @[480px]:block text-[10px] theme-text-secondary truncate mt-0.5 leading-tight">
-                      {pin.category} {pin.subCategory && `â€¢ ${pin.subCategory}`}
+                      {pin.category} {pin.subCategory && `• ${pin.subCategory}`}
                     </div>
                   </div>
 
-                  {/* Unpin Action (Always visible in Edit mode, hover-revealed otherwise) */}
-                  <IconButton
-                    icon={CloseIcon}
-                    variant="ghost"
-                    size="xs"
-                    title="Unpin page"
-                    ariaLabel="Unpin page"
-                    className={`${
-                      isEditingItems
-                        ? 'opacity-100 theme-bg-surface text-rose-500 shadow-2xs'
-                        : 'opacity-0 group-hover:opacity-100'
-                    } hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removePin(pin.id);
-                    }}
-                  />
+                  {/* Unpin Action (Strictly visible ONLY in 3-dot Edit mode) */}
+                  {isEditingItems && (
+                    <IconButton
+                      icon={CloseIcon}
+                      variant="ghost"
+                      size="xs"
+                      title="Unpin page"
+                      ariaLabel="Unpin page"
+                      className="opacity-100 theme-bg-surface text-rose-500 shadow-2xs hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removePin(pin.id);
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -343,7 +345,11 @@ export default function QuickActionsWidget({
               return (
                 <div
                   key={recent.path}
-                  onClick={() => navigate(recent.path)}
+                  onClick={() => {
+                    if (!isEditingItems) {
+                      navigate(recent.path);
+                    }
+                  }}
                   className="flex items-center gap-2.5 p-2.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/70 transition-all cursor-pointer group relative min-w-0 border-0 shadow-2xs"
                 >
                   {/* Menu Icon */}
@@ -364,47 +370,41 @@ export default function QuickActionsWidget({
                     </div>
                   </div>
 
-                  {/* Actions: Save/Pin & Close (Always visible in Edit mode, hover-revealed otherwise) */}
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <IconButton
-                      icon={PinIcon}
-                      variant="ghost"
-                      size="xs"
-                      title="Pin to desk"
-                      ariaLabel="Pin to desk"
-                      className={`${
-                        isEditingItems
-                          ? 'opacity-100 theme-bg-surface theme-accent shadow-2xs'
-                          : 'opacity-0 group-hover:opacity-100'
-                      } hover:theme-accent hover:theme-bg-surface transition-all shrink-0`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addPin({
-                          path: recent.path,
-                          title: recent.title,
-                          category: recent.category,
-                          subCategory: recent.subCategory,
-                        });
-                      }}
-                    />
+                  {/* Actions: Pin & Remove (Strictly visible ONLY in 3-dot Edit mode) */}
+                  {isEditingItems && (
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <IconButton
+                        icon={PinIcon}
+                        variant="ghost"
+                        size="xs"
+                        title="Pin to desk"
+                        ariaLabel="Pin to desk"
+                        className="opacity-100 theme-bg-surface theme-accent shadow-2xs hover:theme-accent hover:theme-bg-surface transition-all shrink-0"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addPin({
+                            path: recent.path,
+                            title: recent.title,
+                            category: recent.category,
+                            subCategory: recent.subCategory,
+                          });
+                        }}
+                      />
 
-                    <IconButton
-                      icon={CloseIcon}
-                      variant="ghost"
-                      size="xs"
-                      title="Remove from recents"
-                      ariaLabel="Remove from recents"
-                      className={`${
-                        isEditingItems
-                          ? 'opacity-100 theme-bg-surface text-rose-500 shadow-2xs'
-                          : 'opacity-0 group-hover:opacity-100'
-                      } hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeRecent(recent.path);
-                      }}
-                    />
-                  </div>
+                      <IconButton
+                        icon={CloseIcon}
+                        variant="ghost"
+                        size="xs"
+                        title="Remove from recents"
+                        ariaLabel="Remove from recents"
+                        className="opacity-100 theme-bg-surface text-rose-500 shadow-2xs hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeRecent(recent.path);
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}

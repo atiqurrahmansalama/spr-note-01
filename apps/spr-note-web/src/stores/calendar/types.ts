@@ -134,6 +134,10 @@ export interface AttendanceTimingPolicy {
   staff_teacher_edit_window_hours: number;
   staff_auto_absent_on_expiry: boolean;
   admin_edit_window_days: number;
+  qr_cooldown_seconds: number;
+  qr_allow_plain_id_fallback: boolean;
+  qr_dynamic_ttl_seconds: number;
+  qr_gate_auto_toggle_direction: boolean;
   effective_from: string;
   history_log: Array<{
     id: string;

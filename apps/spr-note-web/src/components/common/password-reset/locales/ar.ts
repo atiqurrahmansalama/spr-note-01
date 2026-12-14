@@ -14,6 +14,7 @@ export const ar = {
   passwordMinLength: 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.',
   passwordsDoNotMatch: 'كلمتا المرور غير متطابقتين.',
   generateButton: 'إنشاء كلمة مرور جديدة',
+  regeneratePreview: 'رمز جديد',
   saveButton: 'تحديث كلمة المرور',
   resetting: 'جارٍ التحديث...',
   cancel: 'إلغاء',

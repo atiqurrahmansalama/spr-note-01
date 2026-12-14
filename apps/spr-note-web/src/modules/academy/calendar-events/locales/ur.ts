@@ -49,6 +49,7 @@ export const ur = {
   descriptionPlaceholder: 'شیڈول کی تفصیلات، ایجنڈا، ہدایات یا ملاحظات درج کریں...',
   dateAndTiming: 'تاریخ اور اوقات کار',
   dateLabel: 'تاریخ',
+  dateAndDuration: 'تاریخ اور مدت',
   untilWhen: 'کب تک؟',
   ongoing: 'جاری ہے',
   specifyDate: 'تاریخ مقرر کریں',

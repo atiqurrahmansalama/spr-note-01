@@ -7,6 +7,7 @@ Verifies:
    enforces multi-tenant isolation, and blocks non-admin writes.
 """
 
+from unittest.mock import patch
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -934,16 +935,24 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
         self.assertNotIn(google_guest.id, admin_ids)
         self.assertNotIn(beta_user.id, admin_ids)
 
-    def test_google_direct_app_login_disabled_redirects_to_landing(self):
+    @patch("google.oauth2.id_token.verify_oauth2_token")
+    def test_google_direct_app_login_disabled_redirects_to_landing(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "unregistered-stranger-sub",
+            "email": "stranger@example.com",
+            "given_name": "Guest",
+            "family_name": "Visitor",
+        }
         self.client.force_authenticate(user=None)
         res = self.client.post(
             "/api/v1/auth/google/",
-            {"access_token": "fake-google-token"},
+            {"id_token": "fake-google-id-token", "portal_context": "portal_login"},
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(res.data.get("code"), "GOOGLE_APP_ENTRY_DISABLED")
+        self.assertEqual(res.data.get("code"), "NO_ACADEMY_MEMBERSHIP")
         self.assertEqual(res.data.get("redirect_to"), "/landing")
+        self.assertFalse(User.objects.filter(email__iexact="stranger@example.com").exists())
 
     def test_forgot_password_supports_id_only_account_guidance_and_id_with_email(self):
         from core.models import Student
@@ -1106,6 +1115,165 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
             format="json",
         )
         self.assertIn(denied_super.status_code, [status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND])
+
+    @patch("google.oauth2.id_token.verify_oauth2_token")
+    def test_google_portal_login_single_academy_and_multi_academy_picker(self, mock_verify):
+        inst_beta = self.inst_beta
+
+        # Single academy user logs in directly via pre-registered institutional email
+        single_user = User.objects.create_user(
+            phone_number="EMP-ALPHA-101",
+            password="InitialPassword1!",
+            email="ustadh.single@example.com",
+            name="Ustadh Single",
+            institution=self.inst_alpha,
+            user_type="TEACHER",
+        )
+        mock_verify.return_value = {
+            "sub": "google-single-sub-101",
+            "email": "ustadh.single@example.com",
+            "given_name": "Ustadh",
+            "family_name": "Single",
+        }
+        self.client.force_authenticate(user=None)
+        single_res = self.client.post(
+            "/api/v1/auth/google/",
+            {"id_token": "fake-single-token", "portal_context": "portal_login"},
+            format="json",
+        )
+        self.assertEqual(single_res.status_code, status.HTTP_200_OK, single_res.data)
+        self.assertIn("access", single_res.data)
+        self.assertEqual(single_res.data["user"]["id"], single_user.id)
+        single_user.refresh_from_db()
+        self.assertEqual(single_user.google_sub_id, "google-single-sub-101")
+        self.assertTrue(single_user.is_email_verified)
+
+        # Multi-academy email returns academy picker, then completes chosen account login
+        acc_alpha = User.objects.create_user(
+            phone_number="EMP-MULTI-A",
+            password="InitialPassword1!",
+            email="shared.teacher@example.com",
+            name="Shared Teacher Alpha",
+            institution=self.inst_alpha,
+            user_type="TEACHER",
+        )
+        acc_beta = User.objects.create_user(
+            phone_number="EMP-MULTI-B",
+            password="InitialPassword1!",
+            email="shared.teacher@example.com",
+            name="Shared Teacher Beta",
+            institution=inst_beta,
+            user_type="INSTITUTION_ADMIN",
+        )
+        mock_verify.return_value = {
+            "sub": "google-multi-sub-202",
+            "email": "shared.teacher@example.com",
+            "given_name": "Shared",
+            "family_name": "Teacher",
+        }
+        pick_res = self.client.post(
+            "/api/v1/auth/google/",
+            {"id_token": "fake-multi-token", "portal_context": "portal_login"},
+            format="json",
+        )
+        self.assertEqual(pick_res.status_code, status.HTTP_200_OK, pick_res.data)
+        self.assertEqual(pick_res.data.get("status"), "select_academy")
+        selection_token = pick_res.data.get("selection_token")
+        self.assertTrue(selection_token)
+        returned_ids = {item["user_id"] for item in pick_res.data.get("accounts", [])}
+        self.assertEqual(returned_ids, {acc_alpha.id, acc_beta.id})
+
+        # Tampered user_id outside allowed set is blocked
+        tamper_res = self.client.post(
+            "/api/v1/auth/google/",
+            {
+                "selection_token": selection_token,
+                "user_id": single_user.id,
+                "portal_context": "portal_login",
+            },
+            format="json",
+        )
+        self.assertEqual(tamper_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Completing selection for Beta logs into Beta academy cleanly
+        complete_res = self.client.post(
+            "/api/v1/auth/google/",
+            {
+                "selection_token": selection_token,
+                "user_id": acc_beta.id,
+                "portal_context": "portal_login",
+            },
+            format="json",
+        )
+        self.assertEqual(complete_res.status_code, status.HTTP_200_OK, complete_res.data)
+        self.assertIn("access", complete_res.data)
+        self.assertEqual(complete_res.data["user"]["id"], acc_beta.id)
+        self.assertEqual(complete_res.data["user"]["institution_id"], str(inst_beta.id))
+
+    @patch("google.oauth2.id_token.verify_oauth2_token")
+    def test_google_profile_link_and_unlink_method3(self, mock_verify):
+        student_id_user = User.objects.create_user(
+            phone_number="STD-2026-8888",
+            password="StudentPass88!",
+            email=None,
+            name="ID Student Linker",
+            institution=self.inst_alpha,
+            user_type="STUDENT",
+        )
+        self.client.force_authenticate(user=student_id_user)
+
+        mock_verify.return_value = {
+            "sub": "google-linked-student-88",
+            "email": "student.personal@example.com",
+            "given_name": "ID",
+            "family_name": "Student",
+        }
+        link_res = self.client.post(
+            "/api/v1/auth/google/link/",
+            {"id_token": "fake-student-link-token"},
+            format="json",
+        )
+        self.assertEqual(link_res.status_code, status.HTTP_200_OK, link_res.data)
+        student_id_user.refresh_from_db()
+        self.assertEqual(student_id_user.google_sub_id, "google-linked-student-88")
+        self.assertEqual(student_id_user.email, "student.personal@example.com")
+        self.assertTrue(student_id_user.is_email_verified)
+
+        # Duplicate link onto a different user in same academy is blocked
+        other_user = User.objects.create_user(
+            phone_number="STD-2026-8889",
+            password="OtherPass88!",
+            email=None,
+            name="Other Student",
+            institution=self.inst_alpha,
+            user_type="STUDENT",
+        )
+        self.client.force_authenticate(user=other_user)
+        dup_res = self.client.post(
+            "/api/v1/auth/google/link/",
+            {"id_token": "fake-student-link-token"},
+            format="json",
+        )
+        self.assertEqual(dup_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Unlink with password verification succeeds
+        self.client.force_authenticate(user=student_id_user)
+        bad_unlink = self.client.post(
+            "/api/v1/auth/google/unlink/",
+            {"password": "WrongPassword!"},
+            format="json",
+        )
+        self.assertEqual(bad_unlink.status_code, status.HTTP_400_BAD_REQUEST)
+
+        unlink_res = self.client.post(
+            "/api/v1/auth/google/unlink/",
+            {"password": "StudentPass88!"},
+            format="json",
+        )
+        self.assertEqual(unlink_res.status_code, status.HTTP_200_OK, unlink_res.data)
+        student_id_user.refresh_from_db()
+        self.assertIsNone(student_id_user.google_sub_id)
+
 
 
 

@@ -47,6 +47,7 @@ import {
   SectionControlIcon,
   UsersIcon,
   KeyIcon,
+  QrCodeIcon,
 } from "../ui/Icons";
 
 export interface SidebarContainerProps {
@@ -172,6 +173,15 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
             "/attendance/monthly-register"
           ],
           Icon: MatrixIcon,
+          key: "monthly_attendance_matrix"
+        },
+        {
+          id: "QR Attendance Terminal",
+          name: "QR Attendance Terminal",
+          i18nKey: "qrAttendance",
+          path: "/attendance/qr-scanner",
+          matchPaths: ["/attendance/qr-scanner"],
+          Icon: QrCodeIcon,
           key: "monthly_attendance_matrix"
         },
         {

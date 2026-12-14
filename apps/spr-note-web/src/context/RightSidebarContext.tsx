@@ -1,12 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 
-/**
- * Standard drawer width presets:
- * - sm (Small): 420px -> Quick filters, lightweight forms, confirmation screens
- * - md (Medium): 560px -> Standard forms, event/schedule creation, entity profiles
- * - lg (Big / Large): 760px -> Multi-column forms, detailed logs, complex matrices
- */
-export const DRAWER_SIZES = {
+export const DRAWER_SIZES: Record<string, number> = {
   sm: 440,
   small: 440,
   md: 580,
@@ -17,7 +11,45 @@ export const DRAWER_SIZES = {
   xl: 960,
 };
 
-export function resolveDrawerWidth(sizeOrWidth) {
+export interface DrawerConfig {
+  title?: string | any;
+  category?: string | any;
+  subtitle?: string | any;
+  content?: React.ReactNode;
+  size?: string;
+  width?: number | string;
+  onClose?: () => void;
+  ownerId?: string | null;
+  drawerKey?: string | null;
+  syncUrl?: boolean;
+  _renderKey?: string;
+  [key: string]: any;
+}
+
+export interface DrawerRendererParams {
+  get: (key: string) => string | null;
+  has: (key: string) => boolean;
+  [key: string]: any;
+}
+
+export type DrawerRendererFn<TParams = any> = (params: TParams) => DrawerConfig | null | any;
+
+export interface RightSidebarContextValue {
+  isRightSidebarOpen: boolean;
+  rightSidebarConfig: DrawerConfig | null;
+  drawerWidth: number;
+  setDrawerWidth: React.Dispatch<React.SetStateAction<number>>;
+  openRightSidebar: (config: DrawerConfig | null) => void;
+  closeRightSidebar: (optionsOrSkip?: boolean | any) => void;
+  openDrawer: (
+    drawerKeyOrConfig: string | DrawerConfig,
+    queryParams?: Record<string, any>,
+    options?: { syncUrl?: boolean }
+  ) => void;
+  closeDrawer: () => void;
+}
+
+export function resolveDrawerWidth(sizeOrWidth?: number | string): number {
   if (typeof sizeOrWidth === 'number' && sizeOrWidth > 0) return sizeOrWidth;
   if (typeof sizeOrWidth === 'string') {
     const key = sizeOrWidth.toLowerCase();
@@ -28,10 +60,7 @@ export function resolveDrawerWidth(sizeOrWidth) {
   return DRAWER_SIZES.md;
 }
 
-/**
- * Retrieves per-drawer customized width from localStorage with graceful fallback
- */
-export function getSavedDrawerWidth(drawerKey, defaultSizeOrWidth = 'md') {
+export function getSavedDrawerWidth(drawerKey?: string | null, defaultSizeOrWidth: number | string = 'md'): number {
   if (typeof window === 'undefined') return resolveDrawerWidth(defaultSizeOrWidth);
   try {
     if (drawerKey) {
@@ -43,14 +72,13 @@ export function getSavedDrawerWidth(drawerKey, defaultSizeOrWidth = 'md') {
         }
       }
     }
-  } catch {}
+  } catch {
+    // ignore
+  }
   return resolveDrawerWidth(defaultSizeOrWidth);
 }
 
-/**
- * Saves per-drawer customized width to localStorage
- */
-export function saveDrawerWidthToStorage(drawerKey, width) {
+export function saveDrawerWidthToStorage(drawerKey: string | null | undefined, width: number | string): void {
   if (typeof window === 'undefined' || !width) return;
   try {
     const num = typeof width === 'number' ? width : parseInt(String(width), 10);
@@ -60,30 +88,28 @@ export function saveDrawerWidthToStorage(drawerKey, width) {
       }
       localStorage.setItem('spr_right_drawer_width', String(num));
     }
-  } catch {}
+  } catch {
+    // ignore
+  }
 }
 
 // Global registry for drawer renderers
-const drawerRegistry = new Map();
+const drawerRegistry = new Map<string, DrawerRendererFn>();
 
 // Global active drawer ref accessible synchronously across hooks
-const activeDrawerRef = { current: null };
+const activeDrawerRef: { current: string | null } = { current: null };
 
-/**
- * Helper to update URL search parameters without triggering a hard page refresh
- */
-function updateUrlParams(updater, notifyRouter = false) {
+function updateUrlParams(updater: (params: URLSearchParams) => void, notifyRouter = false): void {
   if (typeof window === 'undefined') return;
   try {
     const prevHref = window.location.href;
     const url = new URL(prevHref);
     updater(url.searchParams);
-    
-    // Construct clean URL: if no search parameters remain, strip the '?' entirely
+
     const searchStr = url.searchParams.toString();
     const cleanSearch = searchStr ? `?${searchStr}` : '';
     const nextHref = `${url.origin}${url.pathname}${cleanSearch}${url.hash || ''}`;
-    
+
     window.history.replaceState(window.history.state || {}, '', nextHref);
     if (notifyRouter && nextHref !== prevHref) {
       window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
@@ -93,10 +119,7 @@ function updateUrlParams(updater, notifyRouter = false) {
   }
 }
 
-/**
- * Helper to push new history entry for drawer so physical back button dismisses drawer
- */
-function pushUrlParams(updater, state = {}) {
+function pushUrlParams(updater: (params: URLSearchParams) => void, state: Record<string, any> = {}): void {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
@@ -107,22 +130,17 @@ function pushUrlParams(updater, state = {}) {
   }
 }
 
-/**
- * Helper to get current URL search parameters
- */
-function getUrlParams() {
+function getUrlParams(): URLSearchParams {
   if (typeof window === 'undefined') return new URLSearchParams();
   return new URLSearchParams(window.location.search);
 }
 
-/**
- * Helper to build an enriched parameters object combining URL search params with in-memory parameters.
- * Provides both direct property access (e.g. params.student, params.studentId, params.isBulk)
- * and URLSearchParams interface (.get(), .has()) for backward compatibility.
- */
-function createEnrichedDrawerParams(urlParams, inMemoryParams = {}) {
-  const safeInMemory = (typeof inMemoryParams === 'object' && inMemoryParams !== null) ? inMemoryParams : {};
-  const enriched = { ...safeInMemory };
+function createEnrichedDrawerParams(
+  urlParams: URLSearchParams,
+  inMemoryParams: Record<string, any> = {}
+): DrawerRendererParams {
+  const safeInMemory = typeof inMemoryParams === 'object' && inMemoryParams !== null ? inMemoryParams : {};
+  const enriched: Record<string, any> = { ...safeInMemory };
 
   if (urlParams && typeof urlParams.forEach === 'function') {
     urlParams.forEach((value, key) => {
@@ -132,22 +150,22 @@ function createEnrichedDrawerParams(urlParams, inMemoryParams = {}) {
     });
   }
 
-  enriched.get = (key) => {
+  enriched.get = (key: string) => {
     if (safeInMemory[key] !== undefined && safeInMemory[key] !== null) {
       return typeof safeInMemory[key] === 'object' ? JSON.stringify(safeInMemory[key]) : String(safeInMemory[key]);
     }
     return urlParams ? urlParams.get(key) : null;
   };
 
-  enriched.has = (key) => {
+  enriched.has = (key: string) => {
     if (safeInMemory[key] !== undefined) return true;
     return urlParams ? urlParams.has(key) : false;
   };
 
-  return enriched;
+  return enriched as DrawerRendererParams;
 }
 
-const RightSidebarContext = createContext({
+const RightSidebarContext = createContext<RightSidebarContextValue>({
   isRightSidebarOpen: false,
   rightSidebarConfig: null,
   drawerWidth: 580,
@@ -158,32 +176,37 @@ const RightSidebarContext = createContext({
   closeDrawer: () => {},
 });
 
-export function RightSidebarProvider({ children }) {
-  const [rightSidebarConfig, setRightSidebarConfig] = useState(null);
-  const [drawerWidth, setDrawerWidthState] = useState(() => {
+export interface RightSidebarProviderProps {
+  children: React.ReactNode;
+}
+
+export function RightSidebarProvider({ children }: RightSidebarProviderProps): React.JSX.Element {
+  const [rightSidebarConfig, setRightSidebarConfig] = useState<DrawerConfig | null>(null);
+  const [drawerWidth, setDrawerWidthState] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('spr_right_drawer_width');
       if (saved) {
         const parsed = parseInt(saved, 10);
         if (!isNaN(parsed) && parsed >= 360 && parsed <= 1200) return parsed;
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
     return 580;
   });
 
-  const setDrawerWidth = useCallback((widthOrFn) => {
+  const setDrawerWidth = useCallback<React.Dispatch<React.SetStateAction<number>>>((widthOrFn) => {
     setDrawerWidthState((prev) => {
       const nextVal = typeof widthOrFn === 'function' ? widthOrFn(prev) : widthOrFn;
       return nextVal;
     });
   }, []);
 
-  const configRef = useRef(null);
+  const configRef = useRef<DrawerConfig | null>(null);
   configRef.current = rightSidebarConfig;
 
-  const closeRightSidebar = useCallback((optionsOrSkip = false) => {
+  const closeRightSidebar = useCallback((optionsOrSkip: boolean | any = false) => {
     const prevConfig = configRef.current;
-    // Strictly require boolean true to skip URL cleaning; ignore React synthetic mouse events or non-boolean truthy values
     const skipUrlClean = optionsOrSkip === true;
 
     activeDrawerRef.current = null;
@@ -196,7 +219,9 @@ export function RightSidebarProvider({ children }) {
           const nextState = { ...(window.history.state || {}) };
           delete nextState.sprDrawer;
           window.history.replaceState(nextState, '', window.location.href);
-        } catch {}
+        } catch {
+          // ignore
+        }
       }
 
       updateUrlParams((params) => {
@@ -244,101 +269,125 @@ export function RightSidebarProvider({ children }) {
     }
   }, []);
 
-  const openRightSidebar = useCallback((config) => {
-    if (!config) {
-      closeRightSidebar();
-      return;
-    }
-    const { title, content, size = 'md', width, onClose, ownerId, drawerKey, syncUrl = true, ...restConfig } = config;
+  const openRightSidebar = useCallback(
+    (config: DrawerConfig | null) => {
+      if (!config) {
+        closeRightSidebar();
+        return;
+      }
+      const { title, content, size = 'md', width, onClose, ownerId, drawerKey, syncUrl = true, ...restConfig } = config;
 
-    activeDrawerRef.current = drawerKey || 'open';
+      activeDrawerRef.current = drawerKey || 'open';
 
-    // Retrieve per-drawer customized saved width from localStorage if available
-    const resolvedWidth = getSavedDrawerWidth(drawerKey, width || size || 'md');
-    setDrawerWidth(resolvedWidth);
+      const resolvedWidth = getSavedDrawerWidth(drawerKey, width || size || 'md');
+      setDrawerWidth(resolvedWidth);
 
-    if (drawerKey && syncUrl) {
-      updateUrlParams((params) => {
-        params.set('drawer', drawerKey);
-      });
-    }
-
-    setRightSidebarConfig((prev) => ({
-      title: title || 'Action Panel',
-      content: content || null,
-      size: size || 'md',
-      width: resolvedWidth,
-      drawerKey: drawerKey || null,
-      onClose: onClose || null,
-      ownerId: ownerId || null,
-      syncUrl,
-      _renderKey: (prev && drawerKey && prev.drawerKey === drawerKey && prev._renderKey)
-        ? prev._renderKey
-        : `${drawerKey || 'panel'}-${Date.now()}`,
-      ...restConfig,
-    }));
-  }, [setDrawerWidth, closeRightSidebar]);
-
-  /**
-   * openDrawer
-   * Industry-standard: opens a registered drawer by key and syncs query params to the URL
-   */
-  const openDrawer = useCallback((drawerKeyOrConfig, queryParams = {}, options = {}) => {
-    if (!drawerKeyOrConfig) return;
-
-    if (typeof drawerKeyOrConfig === 'object' && drawerKeyOrConfig !== null) {
-      openRightSidebar(drawerKeyOrConfig);
-      return;
-    }
-
-    const drawerKey = drawerKeyOrConfig;
-    const syncUrl = options?.syncUrl !== undefined ? options.syncUrl : true;
-
-    if (syncUrl) {
-      pushUrlParams((params) => {
-        // Clear previous drawer-specific params
-        const drawerParamKeys = [
-          'id', 'mode', 'tokenId', 'studentId', 'bookId', 'bookName', 'subjectName',
-          'lessonTitle', 'startUnit', 'endUnit', 'slotId', 'fromCenter', 'category', 'eventId', 'date',
-          'isBulk', 'bulk', 'studentIds', 'ids', 'selectedIds'
-        ];
-        drawerParamKeys.forEach((k) => params.delete(k));
-
-        params.set('drawer', drawerKey);
-        Object.entries(queryParams).forEach(([k, v]) => {
-          if (v !== undefined && v !== null && v !== '') {
-            if (typeof v !== 'object' && typeof v !== 'function') {
-              params.set(k, String(v));
-            } else if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) {
-              params.set(k, v.join(','));
-            }
-          } else {
-            params.delete(k);
-          }
-        });
-      }, { sprDrawer: drawerKey });
-    }
-
-    const renderer = drawerRegistry.get(drawerKey);
-    if (renderer) {
-      const currentParams = getUrlParams();
-      const paramsToPass = createEnrichedDrawerParams(currentParams, queryParams);
-      const config = renderer(paramsToPass);
-      if (config) {
-        openRightSidebar({
-          ...config,
-          drawerKey,
-          syncUrl,
+      if (drawerKey && syncUrl) {
+        updateUrlParams((params) => {
+          params.set('drawer', drawerKey);
         });
       }
-    }
-  }, [openRightSidebar]);
+
+      setRightSidebarConfig((prev) => ({
+        title: title || 'Action Panel',
+        content: content || null,
+        size: size || 'md',
+        width: resolvedWidth,
+        drawerKey: drawerKey || null,
+        onClose: onClose || undefined,
+        ownerId: ownerId || null,
+        syncUrl,
+        _renderKey:
+          prev && drawerKey && prev.drawerKey === drawerKey && prev._renderKey
+            ? prev._renderKey
+            : `${drawerKey || 'panel'}-${Date.now()}`,
+        ...restConfig,
+      }));
+    },
+    [setDrawerWidth, closeRightSidebar]
+  );
+
+  const openDrawer = useCallback(
+    (
+      drawerKeyOrConfig: string | DrawerConfig,
+      queryParams: Record<string, any> = {},
+      options: { syncUrl?: boolean } = {}
+    ) => {
+      if (!drawerKeyOrConfig) return;
+
+      if (typeof drawerKeyOrConfig === 'object' && drawerKeyOrConfig !== null) {
+        openRightSidebar(drawerKeyOrConfig);
+        return;
+      }
+
+      const drawerKey = drawerKeyOrConfig as string;
+      const syncUrl = options?.syncUrl !== undefined ? options.syncUrl : true;
+
+      if (syncUrl) {
+        pushUrlParams(
+          (params) => {
+            const drawerParamKeys = [
+              'id',
+              'mode',
+              'tokenId',
+              'studentId',
+              'bookId',
+              'bookName',
+              'subjectName',
+              'lessonTitle',
+              'startUnit',
+              'endUnit',
+              'slotId',
+              'fromCenter',
+              'category',
+              'eventId',
+              'date',
+              'isBulk',
+              'bulk',
+              'studentIds',
+              'ids',
+              'selectedIds',
+            ];
+            drawerParamKeys.forEach((k) => params.delete(k));
+
+            params.set('drawer', drawerKey);
+            Object.entries(queryParams).forEach(([k, v]) => {
+              if (v !== undefined && v !== null && v !== '') {
+                if (typeof v !== 'object' && typeof v !== 'function') {
+                  params.set(k, String(v));
+                } else if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) {
+                  params.set(k, v.join(','));
+                }
+              } else {
+                params.delete(k);
+              }
+            });
+          },
+          { sprDrawer: drawerKey }
+        );
+      }
+
+      const renderer = drawerRegistry.get(drawerKey);
+      if (renderer) {
+        const currentParams = getUrlParams();
+        const paramsToPass = createEnrichedDrawerParams(currentParams, queryParams);
+        const config = renderer(paramsToPass);
+        if (config) {
+          openRightSidebar({
+            ...config,
+            drawerKey,
+            syncUrl,
+          });
+        }
+      }
+    },
+    [openRightSidebar]
+  );
 
   const closeDrawer = useCallback(() => {
     closeRightSidebar(false);
   }, [closeRightSidebar]);
 
-  // Listen to browser Back/Forward popstate to close drawer naturally
   useEffect(() => {
     const handlePopState = () => {
       const currentDrawer = getUrlParams().get('drawer');
@@ -346,12 +395,14 @@ export function RightSidebarProvider({ children }) {
         closeRightSidebar(true);
       } else if (currentDrawer && drawerRegistry.has(currentDrawer)) {
         const renderer = drawerRegistry.get(currentDrawer);
-        const config = renderer(getUrlParams());
-        if (config) {
-          openRightSidebar({
-            ...config,
-            drawerKey: currentDrawer,
-          });
+        if (renderer) {
+          const config = renderer(createEnrichedDrawerParams(getUrlParams()));
+          if (config) {
+            openRightSidebar({
+              ...config,
+              drawerKey: currentDrawer,
+            });
+          }
         }
       }
     };
@@ -362,7 +413,7 @@ export function RightSidebarProvider({ children }) {
 
   const isRightSidebarOpen = Boolean(rightSidebarConfig);
 
-  const contextValue = React.useMemo(
+  const contextValue = React.useMemo<RightSidebarContextValue>(
     () => ({
       isRightSidebarOpen,
       rightSidebarConfig,
@@ -385,14 +436,10 @@ export function RightSidebarProvider({ children }) {
     ]
   );
 
-  return (
-    <RightSidebarContext.Provider value={contextValue}>
-      {children}
-    </RightSidebarContext.Provider>
-  );
+  return <RightSidebarContext.Provider value={contextValue}>{children}</RightSidebarContext.Provider>;
 }
 
-export function useRightSidebar() {
+export function useRightSidebar(): RightSidebarContextValue {
   const context = useContext(RightSidebarContext);
   if (!context) {
     return {
@@ -409,17 +456,12 @@ export function useRightSidebar() {
   return context;
 }
 
-/**
- * useScopedRightSidebar
- * A hook for components that open the right sidebar and want it to automatically
- * close whenever the parent component unmounts.
- */
 export function useScopedRightSidebar() {
   const { openRightSidebar, closeRightSidebar, isRightSidebarOpen, ...rest } = useRightSidebar();
-  const isOwnerRef = useRef(false);
+  const isOwnerRef = useRef<boolean>(false);
 
   const openScopedRightSidebar = useCallback(
-    (config) => {
+    (config: DrawerConfig) => {
       isOwnerRef.current = true;
       openRightSidebar({
         ...config,
@@ -453,16 +495,19 @@ export function useScopedRightSidebar() {
   };
 }
 
-export function useDrawerRegistration(drawerKey, rendererFn, dependencies = []) {
-  const { openRightSidebar, rightSidebarConfig } = useRightSidebar();
-  const rendererRef = useRef(rendererFn);
+export function useDrawerRegistration<TParams = any>(
+  drawerKey: string,
+  rendererFn: DrawerRendererFn<TParams>,
+  dependencies: React.DependencyList = []
+): void {
+  const { openRightSidebar } = useRightSidebar();
+  const rendererRef = useRef<DrawerRendererFn>(rendererFn);
   rendererRef.current = rendererFn;
-  const initialCheckedRef = useRef(false);
+  const initialCheckedRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!drawerKey) return;
 
-    // Register renderer in global map
     drawerRegistry.set(drawerKey, (params) => {
       if (rendererRef.current) {
         return rendererRef.current(params);
@@ -470,7 +515,6 @@ export function useDrawerRegistration(drawerKey, rendererFn, dependencies = []) 
       return null;
     });
 
-    // Check if the current URL has this drawer requested on initial mount
     if (!initialCheckedRef.current) {
       initialCheckedRef.current = true;
       const currentParams = getUrlParams();
@@ -491,13 +535,10 @@ export function useDrawerRegistration(drawerKey, rendererFn, dependencies = []) 
     };
   }, [drawerKey, openRightSidebar]);
 
-  // Update open drawer content when asynchronous dependencies (e.g. classes/teachers) resolve
-  // ONLY if this specific drawer is actively open right now
-  const isUpdatingRef = useRef(false);
+  const isUpdatingRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!drawerKey) return;
-    // Guard: Only update if this drawer is actively open right now
     if (activeDrawerRef.current !== drawerKey) return;
     if (isUpdatingRef.current) return;
     const currentParams = getUrlParams();
@@ -515,6 +556,7 @@ export function useDrawerRegistration(drawerKey, rendererFn, dependencies = []) 
       }, 100);
       return () => clearTimeout(timer);
     }
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, dependencies);
 }

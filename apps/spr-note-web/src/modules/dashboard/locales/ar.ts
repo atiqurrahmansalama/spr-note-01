@@ -11,7 +11,7 @@ export const ar = {
   welcomeSubtitle: 'إليك نظرة عامة في الوقت الفعلي على مساحة العمل المؤسسية الخاصة بك اليوم.',
   activeSession: 'العام الدراسي النشط',
   viewingAs: 'عرض لوحة التحكم:',
-  switchView: 'تبديل عرض الدور (المشرف العام)',
+  switchView: 'تبديل عرض الدور',
   customizeDashboard: 'تخصيص لوحة التحكم',
   exitCustomize: 'تم التخصيص',
   resetLayout: 'استعادة الافتراضي',

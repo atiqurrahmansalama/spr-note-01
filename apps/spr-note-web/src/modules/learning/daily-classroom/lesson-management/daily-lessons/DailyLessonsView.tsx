@@ -289,11 +289,13 @@ export default function DailyLessonsView({
         defaultViewMode="table"
         stackedSwitcher={true}
         metrics={lessonMetrics}
-        filterGridClassName="grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4 gap-2.5"
+        filterGridClassName="grid-cols-1"
         filters={
           <DailyClassroomFilterControls
+            showCardWrapper={false}
             dateLabel="Delivery Date"
             filterProps={filterProps}
+            hasTeachers={false}
             getSlotCount={getSlotLessonsCount || filterProps?.getSlotCount}
             {...restFilterProps}
           />

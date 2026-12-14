@@ -4,6 +4,26 @@ import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { GoogleIcon, SpinnerIcon } from "../ui/Icons";
 
+export interface GoogleAcademyAccountOption {
+  user_id: number;
+  full_name: string;
+  login_id: string;
+  user_type: string;
+  role_name: string;
+  role_code: string;
+  is_superuser?: boolean;
+  institution_id?: string | null;
+  institution_name: string;
+  institution_code?: string;
+  institution_logo?: string;
+}
+
+export interface GoogleAcademySelectionPayload {
+  selectionToken: string;
+  email: string;
+  accounts: GoogleAcademyAccountOption[];
+}
+
 export interface GoogleSignInButtonProps {
   label?: string;
   connectingLabel?: string;
@@ -12,13 +32,14 @@ export interface GoogleSignInButtonProps {
   disabled?: boolean;
   portalContext?: string;
   onSuccess?: (user: any) => void;
-  onError?: (errorMessage: string) => void;
+  onSelectionRequired?: (selection: GoogleAcademySelectionPayload) => void;
+  onError?: (errorMessage: string, meta?: { code?: string; redirectTo?: string }) => void;
 }
 
 /**
  * Reusable Borderless Google OAuth 2.0 Sign-In Component.
  * Encapsulates @react-oauth/google popup flow and AuthContext token exchange
- * for verified candidate onboarding portals.
+ * for institutional portal sign-in and verified candidate onboarding portals.
  */
 export default function GoogleSignInButton({
   label,
@@ -28,13 +49,24 @@ export default function GoogleSignInButton({
   disabled = false,
   portalContext,
   onSuccess,
+  onSelectionRequired,
   onError,
 }: GoogleSignInButtonProps): React.JSX.Element {
   const { loginWithGoogle } = useAuth() as {
     loginWithGoogle: (
       payload: TokenResponse,
       options?: { portalContext?: string }
-    ) => Promise<{ success: boolean; user?: any; error?: string }>;
+    ) => Promise<{
+      success: boolean;
+      user?: any;
+      error?: string;
+      code?: string;
+      redirectTo?: string;
+      requiresAcademySelection?: boolean;
+      selectionToken?: string;
+      email?: string;
+      accounts?: GoogleAcademyAccountOption[];
+    }>;
   };
   const { t } = useTranslation("auth");
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -48,8 +80,17 @@ export default function GoogleSignInButton({
         const result = await loginWithGoogle(tokenResponse, { portalContext });
         if (result.success) {
           onSuccess?.(result.user);
+        } else if (result.requiresAcademySelection && result.selectionToken) {
+          onSelectionRequired?.({
+            selectionToken: result.selectionToken,
+            email: result.email || "",
+            accounts: result.accounts || [],
+          });
         } else {
-          onError?.(result.error || t("googleFailed", "Google authentication failed."));
+          onError?.(result.error || t("googleFailed", "Google authentication failed."), {
+            code: result.code,
+            redirectTo: result.redirectTo,
+          });
         }
       } catch (err: any) {
         onError?.(

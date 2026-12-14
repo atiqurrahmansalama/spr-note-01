@@ -9,11 +9,18 @@ import {
   TimelineIcon,
   CloudIcon,
   BellIcon,
+  QrCodeIcon,
 } from '@/components/ui/Icons';
 
 const QuickNotificationModal = lazy(() =>
   import('@/modules/notifications').then((m) => ({
     default: m.QuickNotificationModal,
+  }))
+);
+
+const QrQuickScanDrawer = lazy(() =>
+  import('@/modules/attendance/qr-scanner').then((m) => ({
+    default: m.QrQuickScanDrawer,
   }))
 );
 import PageHeader from '@/components/ui/PageHeader';
@@ -689,8 +696,41 @@ export default function StudentAttendanceRegister({
     loadMatrix();
   }, [showToast, t, refreshPendingOutbox, onReloadSlots, loadMatrix]);
 
+  const handleOpenQrCheckIn = useCallback(() => {
+    openRightSidebar({
+      title: t('openQrTerminal', 'QR Check-In'),
+      subtitle:
+        mode === 'residential'
+          ? t('residentialQrSubtitle', 'Scan student QR IDs for residential roll call')
+          : t('classQrSubtitle', 'Scan student QR IDs for class register check-in'),
+      size: 'md',
+      content: (
+        <Suspense fallback={null}>
+          <QrQuickScanDrawer
+            mode={mode === 'residential' ? 'RESIDENTIAL' : 'CLASS'}
+            periodSlotId={mode === 'class' && selectedSlotId !== 'ALL' ? selectedSlotId : null}
+            sessionSlotId={
+              mode === 'residential' && selectedSlotId !== 'ALL' ? selectedSlotId : null
+            }
+            classId={selectedClassId !== 'ALL' ? selectedClassId : null}
+            onScanProcessed={(outcome) => {
+              if (outcome.success && outcome.status === 'MARKED') {
+                loadMatrix();
+              }
+            }}
+          />
+        </Suspense>
+      ),
+    });
+  }, [openRightSidebar, t, mode, selectedSlotId, selectedClassId, loadMatrix]);
+
   const headerActionMenuItems = useMemo(
     () => [
+      {
+        label: t('openQrTerminal', 'QR Check-In'),
+        icon: QrCodeIcon,
+        onClick: handleOpenQrCheckIn,
+      },
       ...(pendingSyncCount > 0
         ? [
             {
@@ -746,6 +786,7 @@ export default function StudentAttendanceRegister({
     [
       pendingSyncCount,
       handleSyncOutbox,
+      handleOpenQrCheckIn,
       isFullscreen,
       setIsFullscreen,
       extraActionMenuItems,

@@ -49,6 +49,7 @@ export const en = {
   descriptionPlaceholder: 'Add schedule details, agenda, instructions or remarks...',
   dateAndTiming: 'Date & Timing',
   dateLabel: 'Date',
+  dateAndDuration: 'Date & Duration',
   untilWhen: 'Until when?',
   ongoing: 'Ongoing',
   specifyDate: 'Specify date',

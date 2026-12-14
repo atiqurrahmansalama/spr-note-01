@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { useRightSidebar } from '../../context/RightSidebarContext';
@@ -29,11 +29,19 @@ import {
   CheckIcon,
   ClockIcon,
   TimelineIcon,
+  QrCodeIcon,
 } from '../../components/ui/Icons';
+import CustomButton from '../../components/ui/CustomButton';
 import CustomSelect from '../../components/ui/CustomSelect';
 import { DateRangePicker, TeacherSelect } from '../../components/selectors';
 import PageHeader from '../../components/ui/PageHeader';
 import { PageContainer } from '../../components/layout';
+
+const QrQuickScanDrawer = lazy(() =>
+  import('../attendance/qr-scanner').then((m) => ({
+    default: m.QrQuickScanDrawer,
+  }))
+);
 
 /**
  * Staff Daily Attendance View (Institutional Employee Attendance Register)
@@ -453,6 +461,34 @@ export default function StaffDailyAttendanceView() {
     openDateScheduleDetail(fullDate);
   };
 
+  const handleOpenStaffQrCheckIn = useCallback(() => {
+    openRightSidebar({
+      title: 'Staff QR Check-In',
+      subtitle: 'Scan employee QR cards via camera or USB scanner to record daily check-in/out',
+      size: 'md',
+      content: (
+        <Suspense fallback={null}>
+          <QrQuickScanDrawer
+            mode="STAFF"
+            onScanProcessed={(outcome) => {
+              if (outcome?.success && outcome?.person?.id) {
+                const punchDate = (outcome.punch_time || new Date().toISOString()).slice(0, 10);
+                setStaffRecords((prev) => ({
+                  ...prev,
+                  [`${outcome.person.id}_${punchDate}`]: {
+                    status: outcome.attendance_status || 'PRESENT',
+                    source: 'QR_TERMINAL',
+                    updated_at: new Date().toISOString(),
+                  },
+                }));
+              }
+            }}
+          />
+        </Suspense>
+      ),
+    });
+  }, [openRightSidebar]);
+
   return (
     <PageContainer isFullscreen={isFullscreen} className="space-y-4">
       {/* 1. Header with Breadcrumb */}
@@ -461,12 +497,22 @@ export default function StaffDailyAttendanceView() {
         subtitle={`Daily attendance register for all institutional employees & staff (${gregorianTitle}${isHijriEnabled ? ` • ${hijriTitle}` : ''})`}
         icon={DutyIcon}
         actions={
-          <TakeAttendanceButton
-            isEditing={isEditing}
-            onClick={handleToggleTakeAttendance}
-            activeLabel="Marking Mode"
-            inactiveLabel="Take Attendance"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={QrCodeIcon}
+              onClick={handleOpenStaffQrCheckIn}
+            >
+              QR Check-In
+            </CustomButton>
+            <TakeAttendanceButton
+              isEditing={isEditing}
+              onClick={handleToggleTakeAttendance}
+              activeLabel="Marking Mode"
+              inactiveLabel="Take Attendance"
+            />
+          </div>
         }
       />
 

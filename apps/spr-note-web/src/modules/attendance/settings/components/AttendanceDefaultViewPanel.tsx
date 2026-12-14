@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   CalendarIcon,
   CheckIcon,
@@ -6,6 +6,7 @@ import {
   SaveIcon,
   ChecklistIcon,
   ShieldCheckIcon,
+  QrCodeIcon,
 } from '@/components/ui/Icons';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
@@ -97,7 +98,11 @@ export const AttendanceDefaultViewPanel: React.FC<AttendanceDefaultViewPanelProp
       draft.default_date_range_view !== savedPolicy.default_date_range_view ||
       draft.default_mode !== savedPolicy.default_mode ||
       Boolean(draft.auto_excuse_holidays) !== Boolean(savedPolicy.auto_excuse_holidays) ||
-      Boolean(draft.auto_notify_absent) !== Boolean(savedPolicy.auto_notify_absent)
+      Boolean(draft.auto_notify_absent) !== Boolean(savedPolicy.auto_notify_absent) ||
+      Number(draft.qr_cooldown_seconds ?? 60) !== Number(savedPolicy.qr_cooldown_seconds ?? 60) ||
+      Number(draft.qr_dynamic_ttl_seconds ?? 60) !== Number(savedPolicy.qr_dynamic_ttl_seconds ?? 60) ||
+      Boolean(draft.qr_allow_plain_id_fallback ?? true) !== Boolean(savedPolicy.qr_allow_plain_id_fallback ?? true) ||
+      Boolean(draft.qr_gate_auto_toggle_direction ?? true) !== Boolean(savedPolicy.qr_gate_auto_toggle_direction ?? true)
     );
   }, [draft, savedPolicy]);
 
@@ -109,7 +114,11 @@ export const AttendanceDefaultViewPanel: React.FC<AttendanceDefaultViewPanelProp
       Boolean(draft.auto_excuse_holidays) ===
         Boolean(DEFAULT_ATTENDANCE_TIMING_POLICY.auto_excuse_holidays) &&
       Boolean(draft.auto_notify_absent) ===
-        Boolean(DEFAULT_ATTENDANCE_TIMING_POLICY.auto_notify_absent)
+        Boolean(DEFAULT_ATTENDANCE_TIMING_POLICY.auto_notify_absent) &&
+      Number(draft.qr_cooldown_seconds ?? 60) === DEFAULT_ATTENDANCE_TIMING_POLICY.qr_cooldown_seconds &&
+      Number(draft.qr_dynamic_ttl_seconds ?? 60) === DEFAULT_ATTENDANCE_TIMING_POLICY.qr_dynamic_ttl_seconds &&
+      Boolean(draft.qr_allow_plain_id_fallback ?? true) === DEFAULT_ATTENDANCE_TIMING_POLICY.qr_allow_plain_id_fallback &&
+      Boolean(draft.qr_gate_auto_toggle_direction ?? true) === DEFAULT_ATTENDANCE_TIMING_POLICY.qr_gate_auto_toggle_direction
     );
   }, [draft]);
 
@@ -128,6 +137,10 @@ export const AttendanceDefaultViewPanel: React.FC<AttendanceDefaultViewPanelProp
       default_mode: DEFAULT_ATTENDANCE_TIMING_POLICY.default_mode,
       auto_excuse_holidays: DEFAULT_ATTENDANCE_TIMING_POLICY.auto_excuse_holidays,
       auto_notify_absent: DEFAULT_ATTENDANCE_TIMING_POLICY.auto_notify_absent,
+      qr_cooldown_seconds: DEFAULT_ATTENDANCE_TIMING_POLICY.qr_cooldown_seconds,
+      qr_dynamic_ttl_seconds: DEFAULT_ATTENDANCE_TIMING_POLICY.qr_dynamic_ttl_seconds,
+      qr_allow_plain_id_fallback: DEFAULT_ATTENDANCE_TIMING_POLICY.qr_allow_plain_id_fallback,
+      qr_gate_auto_toggle_direction: DEFAULT_ATTENDANCE_TIMING_POLICY.qr_gate_auto_toggle_direction,
     }));
   };
 
@@ -139,6 +152,10 @@ export const AttendanceDefaultViewPanel: React.FC<AttendanceDefaultViewPanelProp
         default_mode: draft.default_mode,
         auto_excuse_holidays: Boolean(draft.auto_excuse_holidays),
         auto_notify_absent: Boolean(draft.auto_notify_absent),
+        qr_cooldown_seconds: Math.max(0, Number(draft.qr_cooldown_seconds ?? 60)),
+        qr_dynamic_ttl_seconds: Math.max(15, Number(draft.qr_dynamic_ttl_seconds ?? 60)),
+        qr_allow_plain_id_fallback: Boolean(draft.qr_allow_plain_id_fallback ?? true),
+        qr_gate_auto_toggle_direction: Boolean(draft.qr_gate_auto_toggle_direction ?? true),
       });
       setSavedPolicy(updated);
       setDraft(updated);
@@ -372,6 +389,102 @@ export const AttendanceDefaultViewPanel: React.FC<AttendanceDefaultViewPanelProp
               checked={Boolean(draft.auto_notify_absent)}
               onChange={(checked) =>
                 setDraft((prev) => ({ ...prev, auto_notify_absent: checked }))
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Enterprise QR & Hardware Scanner Policies */}
+      <div className="p-4 @[520px]:p-5 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-4">
+        <div className="space-y-1">
+          <h4 className="text-xs @[520px]:text-sm font-bold theme-text-primary flex items-center gap-2">
+            <QrCodeIcon className="w-4 h-4 theme-accent shrink-0" />
+            <span>{t('qrPolicySectionTitle', 'QR & Hardware Scanner Policies')}</span>
+          </h4>
+          <p className="text-[11px] theme-text-secondary">
+            {t(
+              'qrPolicySectionDesc',
+              'Configure anti-bounce cooldowns, plain ID fallback, dynamic badge expiry, and gate direction behavior'
+            )}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-2xl theme-bg-sub border-0 space-y-2">
+            <label className="block text-xs font-bold theme-text-primary">
+              {t('qrCooldownLabel', 'Duplicate Scan Cooldown (Seconds)')}
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={3600}
+              value={draft.qr_cooldown_seconds ?? 60}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  qr_cooldown_seconds: Math.max(0, Number(e.target.value || 0)),
+                }))
+              }
+              className="w-full h-10 px-3 rounded-xl theme-bg-surface border-0 text-xs sm:text-sm font-mono theme-text-primary focus:outline-none"
+            />
+          </div>
+
+          <div className="p-3.5 rounded-2xl theme-bg-sub border-0 space-y-2">
+            <label className="block text-xs font-bold theme-text-primary">
+              {t('qrDynamicTtlLabel', 'Dynamic Rotating QR Validity (Seconds)')}
+            </label>
+            <input
+              type="number"
+              min={15}
+              max={600}
+              value={draft.qr_dynamic_ttl_seconds ?? 60}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  qr_dynamic_ttl_seconds: Math.max(15, Number(e.target.value || 60)),
+                }))
+              }
+              className="w-full h-10 px-3 rounded-xl theme-bg-surface border-0 text-xs sm:text-sm font-mono theme-text-primary focus:outline-none"
+            />
+          </div>
+
+          <div className="p-3.5 rounded-2xl theme-bg-sub border-0 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="text-xs font-bold theme-text-primary">
+                {t('qrAllowPlainIdLabel', 'Allow Plain ID / Barcode Card Fallback')}
+              </div>
+              <p className="text-[11px] theme-text-secondary">
+                {t(
+                  'qrAllowPlainIdDesc',
+                  'Accept standard printed roll/ID barcodes alongside HMAC-signed QR badges.'
+                )}
+              </p>
+            </div>
+            <CustomCheckbox
+              checked={Boolean(draft.qr_allow_plain_id_fallback ?? true)}
+              onChange={(checked) =>
+                setDraft((prev) => ({ ...prev, qr_allow_plain_id_fallback: checked }))
+              }
+            />
+          </div>
+
+          <div className="p-3.5 rounded-2xl theme-bg-sub border-0 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="text-xs font-bold theme-text-primary">
+                {t('qrAutoToggleDirectionLabel', 'Auto-Toggle Campus Gate Entry / Exit')}
+              </div>
+              <p className="text-[11px] theme-text-secondary">
+                {t(
+                  'qrAutoToggleDirectionDesc',
+                  'Automatically alternate campus ENTRY and EXIT based on last recorded punch.'
+                )}
+              </p>
+            </div>
+            <CustomCheckbox
+              checked={Boolean(draft.qr_gate_auto_toggle_direction ?? true)}
+              onChange={(checked) =>
+                setDraft((prev) => ({ ...prev, qr_gate_auto_toggle_direction: checked }))
               }
             />
           </div>

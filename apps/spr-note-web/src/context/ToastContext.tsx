@@ -3,15 +3,27 @@ import { createPortal } from 'react-dom';
 import { CheckIcon, CloseIcon, InfoIcon, AlertCircleIcon } from '../components/ui/Icons';
 import IconButton from '../components/ui/IconButton';
 
-const ToastContext = createContext(null);
+export type ToastType = 'info' | 'success' | 'warning' | 'error' | string;
+
+export interface ToastItem {
+  id: number;
+  message: string;
+  type: ToastType;
+}
+
+export interface ToastContextValue {
+  showToast: (message: any, type?: ToastType) => void;
+}
+
+const ToastContext = createContext<ToastContextValue | null>(null);
 
 // Helper to format nested error objects into clean strings
-const formatErrorMessage = (err) => {
-  if (!err) return "Action completed successfully";
-  if (typeof err === 'string') return err.trim() || "An issue occurred";
+const formatErrorMessage = (err: any): string => {
+  if (!err) return 'Action completed successfully';
+  if (typeof err === 'string') return err.trim() || 'An issue occurred';
   if (Array.isArray(err)) {
     const list = err.map(formatErrorMessage).filter(Boolean);
-    return list.join(', ') || "An issue occurred";
+    return list.join(', ') || 'An issue occurred';
   }
   if (typeof err === 'object') {
     if (err.detail) return formatErrorMessage(err.detail);
@@ -23,22 +35,30 @@ const formatErrorMessage = (err) => {
       })
       .filter(Boolean)
       .join(' | ');
-    return formatted || "An unexpected error occurred";
+    return formatted || 'An unexpected error occurred';
   }
-  return String(err) || "An issue occurred";
+  return String(err) || 'An issue occurred';
 };
 
-export function ToastProvider({ children }) {
-  const [toasts, setToasts] = useState([]);
-  const [copiedId, setCopiedId] = useState(null);
-  const [mounted, setMounted] = useState(false);
-  const lastToastRef = useRef({ message: '', type: '', timestamp: 0 });
+export interface ToastProviderProps {
+  children: React.ReactNode;
+}
+
+export function ToastProvider({ children }: ToastProviderProps): React.JSX.Element {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [mounted, setMounted] = useState<boolean>(false);
+  const lastToastRef = useRef<{ message: string; type: ToastType; timestamp: number }>({
+    message: '',
+    type: '',
+    timestamp: 0,
+  });
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const showToast = useCallback((message, type = 'info') => {
+  const showToast = useCallback((message: any, type: ToastType = 'info') => {
     const formattedMsg = formatErrorMessage(message);
     const now = Date.now();
 
@@ -63,12 +83,12 @@ export function ToastProvider({ children }) {
     }, 3800);
   }, []);
 
-  const removeToast = useCallback((id) => {
+  const removeToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
-  const handleCopyToast = useCallback(async (e, toast) => {
-    if (e.target.closest('[data-toast-close="true"]')) {
+  const handleCopyToast = useCallback(async (e: React.MouseEvent<HTMLDivElement>, toast: ToastItem) => {
+    if ((e.target as HTMLElement)?.closest?.('[data-toast-close="true"]')) {
       return;
     }
 
@@ -96,9 +116,10 @@ export function ToastProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const handleGlobalToast = (e) => {
-      if (e?.detail?.message) {
-        showToast(e.detail.message, e.detail.type || 'info');
+    const handleGlobalToast = (e: Event) => {
+      const customEvent = e as CustomEvent<{ message?: any; type?: ToastType }>;
+      if (customEvent?.detail?.message) {
+        showToast(customEvent.detail.message, customEvent.detail.type || 'info');
       }
     };
     window.addEventListener('spr_toast', handleGlobalToast);
@@ -121,7 +142,7 @@ export function ToastProvider({ children }) {
             role="alert"
             onClick={(e) => handleCopyToast(e, toast)}
             title="Click to copy message"
-            className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl theme-bg-surface border theme-border theme-text-primary shadow-2xl relative overflow-hidden backdrop-blur-xl transition-all duration-200 w-full sm:w-auto animate-fade-in cursor-pointer select-none active:scale-[0.98] ring-1 ring-white/10 dark:ring-white/5"
+            className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl theme-bg-surface border-0 ring-0 theme-text-primary shadow-2xl relative overflow-hidden backdrop-blur-xl transition-all duration-200 w-full sm:w-auto animate-fade-in cursor-pointer select-none active:scale-[0.98]"
           >
             {/* Left Status Bar / Accent */}
             <div
@@ -161,7 +182,7 @@ export function ToastProvider({ children }) {
               size="xs"
               variant="ghost"
               data-toast-close="true"
-              onClick={(e) => {
+              onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 removeToast(toast.id);
               }}
@@ -175,7 +196,7 @@ export function ToastProvider({ children }) {
     </aside>
   );
 
-  const value = useMemo(() => ({ showToast }), [showToast]);
+  const value = useMemo<ToastContextValue>(() => ({ showToast }), [showToast]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -186,11 +207,11 @@ export function ToastProvider({ children }) {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useToast = () => {
+export const useToast = (): ToastContextValue => {
   const context = useContext(ToastContext);
   if (!context) {
     return {
-      showToast: (message, type = 'info') => {
+      showToast: (message: any, type: ToastType = 'info') => {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
             new CustomEvent('spr_toast', {

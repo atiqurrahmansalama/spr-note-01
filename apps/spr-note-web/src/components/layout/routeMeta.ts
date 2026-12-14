@@ -123,6 +123,7 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/attendance/students/monthly-matrix": { title: "Class Attendance", category: "Academic & Classroom" },
   "/attendance/students/residential": { title: "Residential Attendance", category: "Hostel & Residential" },
   "/attendance/monthly-register": { title: "Class Attendance", category: "Academic & Classroom" },
+  "/attendance/qr-scanner": { title: "QR Attendance Terminal", category: "Academic & Classroom" },
 
   "/attendance/settings": { title: "Attendance Policies & Slots", category: "Settings" },
   "/institution-settings": { title: "Institution Settings", category: "Settings" },

@@ -207,6 +207,11 @@ export const DEFAULT_ATTENDANCE_TIMING_POLICY: AttendanceTimingPolicy = {
 
   admin_edit_window_days: 30,
 
+  qr_cooldown_seconds: 60,
+  qr_allow_plain_id_fallback: true,
+  qr_dynamic_ttl_seconds: 60,
+  qr_gate_auto_toggle_direction: true,
+
   effective_from: "2026-01-01",
   history_log: [],
 };
@@ -255,6 +260,10 @@ export const attendanceTimingPolicyStore = {
       "staff_teacher_edit_window_hours",
       "staff_auto_absent_on_expiry",
       "admin_edit_window_days",
+      "qr_cooldown_seconds",
+      "qr_allow_plain_id_fallback",
+      "qr_dynamic_ttl_seconds",
+      "qr_gate_auto_toggle_direction",
     ];
 
     const hasChanged = coreKeys.some(

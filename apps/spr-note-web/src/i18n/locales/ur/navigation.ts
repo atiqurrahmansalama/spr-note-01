@@ -15,6 +15,7 @@ export const navigation = {
   guardianCommunications: 'رابطہ اور پی ٹی ایم',
   attendance: 'حاضری',
   classAttendance: 'کلاس حاضری',
+  qrAttendance: 'QR حاضری ٹرمینل',
   monthlyRegister: 'ماہانہ رجسٹر',
   residentialAttendance: 'اقامتی حاضری',
   adhocHeadcount: 'ہنگامی گنتی',

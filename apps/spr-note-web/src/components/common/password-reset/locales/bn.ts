@@ -14,6 +14,7 @@ export const bn = {
   passwordMinLength: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।',
   passwordsDoNotMatch: 'পাসওয়ার্ড দুটি মিলছে না।',
   generateButton: 'নতুন পাসওয়ার্ড তৈরি করুন',
+  regeneratePreview: 'নতুন কোড',
   saveButton: 'পাসওয়ার্ড আপডেট করুন',
   resetting: 'রিসেট হচ্ছে...',
   cancel: 'বাতিল',

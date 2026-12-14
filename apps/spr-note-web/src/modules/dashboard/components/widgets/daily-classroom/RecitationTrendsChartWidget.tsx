@@ -25,7 +25,7 @@ export interface RecitationTrendsChartWidgetProps {
 export default function RecitationTrendsChartWidget({
   reports: propReports,
   defaultMetric = 'combined',
-  title = 'Daily Recitation Progress & Trends',
+  title = 'Daily Recitation Progress',
   subtitle = '',
   className = '',
 }: RecitationTrendsChartWidgetProps) {

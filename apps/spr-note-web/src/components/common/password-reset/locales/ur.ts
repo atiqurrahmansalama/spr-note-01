@@ -14,6 +14,7 @@ export const ur = {
   passwordMinLength: 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔',
   passwordsDoNotMatch: 'دونوں پاس ورڈ آپس میں میل نہیں کھاتے۔',
   generateButton: 'نیا پاس ورڈ بنائیں',
+  regeneratePreview: 'نیا کوڈ',
   saveButton: 'پاس ورڈ اپ ڈیٹ کریں',
   resetting: 'ری سیٹ ہو رہا ہے...',
   cancel: 'منسوخ کریں',

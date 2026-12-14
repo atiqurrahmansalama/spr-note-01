@@ -109,8 +109,8 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
   return (
     <DrawerContainer padding="none" spacing="normal">
       <div className="space-y-4 pt-2 pb-6 @container">
-        {/* Primary Summary: Name, Description, Date & Time */}
-        <div className="p-4 @[440px]:p-5 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-4">
+        {/* Primary Header & Summary (Plain inline Date/Time + Active Days, zero boxed cards) */}
+        <div className="p-4 @[440px]:p-5 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-3.5">
           <div className="flex items-start gap-3.5">
             <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${style.bg} border-0 shadow-xs`}>
               {isWorkingHours ? (
@@ -119,7 +119,7 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
                 <CalendarIcon className={`w-5 h-5 ${style.text}`} />
               )}
             </div>
-            <div className="min-w-0 flex-1 pt-0.5">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-base font-bold theme-text-primary leading-snug break-words">
                   {event.title}
@@ -129,118 +129,101 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
                   style={{ backgroundColor: style.hex }}
                 />
               </div>
+
+              {/* Line 2: Date & Session Timing as clean inline text */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs theme-text-secondary">
+                <span className="inline-flex items-center gap-1.5 font-medium theme-text-primary">
+                  <CalendarIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+                  <span>{displayDate || t('notSpecified', 'Not Specified')}</span>
+                </span>
+                <span className="opacity-40 select-none">•</span>
+                <span className="inline-flex items-center gap-1.5 font-mono font-semibold theme-text-primary">
+                  <ClockIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+                  <span>{displayTime}</span>
+                </span>
+              </div>
             </div>
           </div>
 
           {event.description && (
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0 text-xs theme-text-secondary leading-relaxed break-words">
+            <p className="text-xs theme-text-secondary leading-relaxed break-words pt-0.5">
               {event.description}
-            </div>
+            </p>
           )}
 
-          {/* Compact Date & Time Row */}
-          <div className={`grid grid-cols-1 ${isMultiDayRange ? '' : '@[480px]:grid-cols-2'} gap-2.5 text-xs`}>
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl theme-bg-app border-0 min-w-0">
-              <span className="theme-text-secondary font-medium flex items-center gap-1.5 shrink-0">
-                <CalendarIcon className="w-3.5 h-3.5 theme-accent" />
-                {t('dateLabel', 'Date')}
+          {/* Active Days brought directly into main header summary */}
+          {event.repeats && Array.isArray(event.repeatDays) && event.repeatDays.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs pt-0.5">
+              <span className="theme-text-secondary font-medium shrink-0">
+                {t('activeDays', 'Active Days')}:
               </span>
-              <span className="font-semibold theme-text-primary text-end break-words min-w-0">
-                {displayDate || t('notSpecified', 'Not Specified')}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl theme-bg-app border-0 min-w-0">
-              <span className="theme-text-secondary font-medium flex items-center gap-1.5 shrink-0">
-                <ClockIcon className="w-3.5 h-3.5 theme-accent" />
-                {t('sessionTiming', 'Time')}
-              </span>
-              <span className="font-mono font-bold theme-text-primary text-end shrink-0">
-                {displayTime}
+              <span className="font-semibold theme-accent">
+                {event.repeatDays
+                  .map((d: number) => WEEKDAY_NAMES[d] || `Day ${d}`)
+                  .join(', ')}
               </span>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* More / Details Expand Toggle Button */}
-        <button
-          type="button"
-          onClick={() => setShowMoreDetails((prev) => !prev)}
-          aria-expanded={showMoreDetails}
-          className="w-full px-4 py-3 rounded-2xl theme-bg-surface hover:theme-bg-app transition flex items-center justify-between gap-3 border-0 shadow-xs cursor-pointer select-none"
-        >
-          <span className="text-xs font-semibold theme-text-primary flex items-center gap-2">
-            <ClockIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-            {showMoreDetails
-              ? t('hideDetails', 'Hide Details')
-              : t('moreDetails', 'More Details')}
-          </span>
-          <ChevronIcon
-            isOpen={showMoreDetails}
-            className="w-4 h-4 theme-text-secondary shrink-0 transition-transform"
-          />
-        </button>
+        {/* Plain Text More / Hide Details Toggle (Zero background card) */}
+        <div className="px-1">
+          <button
+            type="button"
+            onClick={() => setShowMoreDetails((prev) => !prev)}
+            aria-expanded={showMoreDetails}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold theme-accent hover:opacity-80 transition cursor-pointer select-none border-0 bg-transparent p-0"
+          >
+            <span>
+              {showMoreDetails
+                ? t('hideDetails', 'Hide Details')
+                : t('moreDetails', 'More Details')}
+            </span>
+            <ChevronIcon
+              isOpen={showMoreDetails}
+              className="w-3.5 h-3.5 shrink-0 transition-transform"
+            />
+          </button>
 
-        {/* Expandable Extended Schedule Metadata */}
-        {showMoreDetails && (
-          <div className="space-y-3 animate-fade-in">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5 text-xs">
-              {/* Event Type */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs min-w-0">
-                <span className="theme-text-secondary font-medium">{t('eventTypeLabel', 'Event Type')}</span>
-                <span className={`inline-flex px-2.5 py-0.5 text-[11px] font-semibold rounded-lg ${style.bg} ${style.text} border-0`}>
+          {/* Expandable Extended Schedule Metadata (Clean plain text rows, zero bg cards) */}
+          {showMoreDetails && (
+            <div className="mt-3 space-y-2 text-xs animate-fade-in">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="theme-text-secondary font-medium shrink-0">
+                  {t('eventTypeLabel', 'Event Type')}
+                </span>
+                <span className="font-semibold theme-text-primary text-end">
                   {getEventDisplayType(event, activeTenantId)}
                 </span>
               </div>
 
-              {/* Audience */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl theme-bg-surface border-0 shadow-xs min-w-0">
-                <span className="theme-text-secondary font-medium">{t('audience', 'Audience')}</span>
-                <span className="inline-flex px-2.5 py-0.5 text-[11px] font-semibold rounded-lg theme-bg-app border-0 theme-text-primary truncate max-w-[160px]">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="theme-text-secondary font-medium shrink-0">
+                  {t('audience', 'Audience')}
+                </span>
+                <span className="font-semibold theme-text-primary text-end break-words">
                   {Array.isArray(event.audience) ? event.audience.join(', ') : event.audience || 'ALL'}
                 </span>
               </div>
+
+              {isAdmin && Array.isArray(event.impacts) && event.impacts.length > 0 && (
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="theme-text-secondary font-medium shrink-0">
+                    {t('impacts', 'System Impacts')}
+                  </span>
+                  <span className="font-semibold theme-text-primary text-end break-words">
+                    {event.impacts
+                      .map((impactId: string) => {
+                        const matched = allScopes.find((i: any) => i.id === impactId || i.code === impactId);
+                        return matched?.name || matched?.badge || impactId;
+                      })
+                      .join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
-
-            {/* Active Days */}
-            {event.repeats && Array.isArray(event.repeatDays) && event.repeatDays.length > 0 && (
-              <div className="p-3.5 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-2 text-xs">
-                <span className="theme-text-secondary font-medium block">{t('activeDays', 'Active Days')}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {event.repeatDays.map((d: number) => (
-                    <span
-                      key={d}
-                      className="px-2.5 py-1 rounded-xl text-[11px] font-semibold theme-bg-accent-soft theme-accent border-0"
-                    >
-                      {WEEKDAY_NAMES[d] || `Day ${d}`}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Active System Impacts (Admin Only) */}
-            {isAdmin && Array.isArray(event.impacts) && event.impacts.length > 0 && (
-              <div className="p-3.5 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-2 text-xs">
-                <span className="theme-text-secondary font-medium block">{t('impacts', 'System Impacts')}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {event.impacts.map((impactId: string) => {
-                    const matched = allScopes.find((i: any) => i.id === impactId || i.code === impactId);
-                    return (
-                      <span
-                        key={impactId}
-                        className="px-2.5 py-1 rounded-xl text-[11px] font-semibold theme-bg-app border-0 theme-text-primary flex items-center gap-1.5"
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full theme-bg-accent shrink-0" />
-                        <span>{matched?.name || matched?.badge || impactId}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Inline Delete Confirmation Block with CustomSelect Scope */}
         {!readOnly && isConfirmingDelete ? (

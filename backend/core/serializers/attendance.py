@@ -169,6 +169,10 @@ class AttendancePolicySettingSerializer(serializers.ModelSerializer):
             'staff_teacher_edit_window_hours',
             'staff_auto_absent_on_expiry',
             'admin_edit_window_days',
+            'qr_cooldown_seconds',
+            'qr_allow_plain_id_fallback',
+            'qr_dynamic_ttl_seconds',
+            'qr_gate_auto_toggle_direction',
             'effective_from',
             'history_log',
             'created_at',
@@ -283,14 +287,20 @@ class RawAttendancePunchLogSerializer(serializers.ModelSerializer):
     device_name = serializers.CharField(source='device.device_name', read_only=True, default='')
     matched_student_name = serializers.CharField(source='matched_student.name', read_only=True, default='')
     matched_teacher_name = serializers.CharField(source='matched_teacher.name_en', read_only=True, default='')
+    matched_staff_name = serializers.SerializerMethodField()
     punch_type_display = serializers.CharField(source='get_punch_type_display', read_only=True)
 
     class Meta:
         model = RawAttendancePunchLog
         fields = [
             'id',
+            'institution',
             'device',
             'device_name',
+            'client_scan_id',
+            'scan_channel',
+            'verification_method',
+            'cooldown_suppressed',
             'user_pin_or_card',
             'punch_timestamp',
             'punch_type',
@@ -301,10 +311,28 @@ class RawAttendancePunchLogSerializer(serializers.ModelSerializer):
             'matched_student_name',
             'matched_teacher',
             'matched_teacher_name',
+            'matched_staff',
+            'matched_staff_name',
             'processing_notes',
             'created_at',
         ]
-        read_only_fields = ['id', 'device_name', 'matched_student_name', 'matched_teacher_name', 'punch_type_display', 'created_at']
+        read_only_fields = [
+            'id',
+            'institution',
+            'device_name',
+            'matched_student_name',
+            'matched_teacher_name',
+            'matched_staff_name',
+            'punch_type_display',
+            'created_at',
+        ]
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_matched_staff_name(self, obj):
+        if not obj.matched_staff or not obj.matched_staff.user:
+            return ''
+        u = obj.matched_staff.user
+        return getattr(u, 'name', '') or f"{u.first_name or ''} {u.last_name or ''}".strip() or u.phone_number or obj.matched_staff.employee_id
 
 
 class StudentPeriodRollCallItemSerializer(serializers.Serializer):

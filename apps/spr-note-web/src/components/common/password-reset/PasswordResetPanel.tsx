@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useTranslation } from '@/i18n';
@@ -11,13 +11,39 @@ import {
   CopyIcon,
   KeyIcon,
   LockIcon,
-  PrinterIcon,
+  RefreshIcon,
   SaveIcon,
   ShieldCheckIcon,
   SparklesIcon,
 } from '@/components/ui/Icons';
 import './locales';
 import type { PasswordResetResult, PasswordResetTarget } from './types';
+
+function generateReadableTemporaryPassword(length = 8): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const digits = '23456789';
+  const chars: string[] = [];
+  const randomVals = new Uint32Array(length);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(randomVals);
+  } else {
+    for (let i = 0; i < length; i += 1) {
+      randomVals[i] = Math.floor(Math.random() * 100000);
+    }
+  }
+  chars.push(digits[randomVals[0] % digits.length]);
+  chars.push(digits[randomVals[1] % digits.length]);
+  for (let i = 2; i < length; i += 1) {
+    chars.push(alphabet[randomVals[i] % alphabet.length]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = randomVals[i] % (i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
 
 export interface PasswordResetPanelProps {
   target: PasswordResetTarget | null;
@@ -48,19 +74,32 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
   const { t } = useTranslation('passwordReset');
 
   const [mode, setMode] = useState<'auto' | 'manual'>(defaultMode);
+  const [autoPreviewPassword, setAutoPreviewPassword] = useState<string>(() =>
+    generateReadableTemporaryPassword(8)
+  );
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [resultSlip, setResultSlip] = useState<PasswordResetResult | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const targetIdentityKey = `${target?.id ?? ''}:${target?.endpoint ?? ''}`;
+  const prevTargetKeyRef = useRef<string>(targetIdentityKey);
 
   useEffect(() => {
-    setMode(defaultMode);
-    setNewPassword('');
-    setConfirmPassword('');
-    setResultSlip(null);
-    setCopied(false);
-  }, [target?.id, target?.endpoint, defaultMode]);
+    if (prevTargetKeyRef.current !== targetIdentityKey) {
+      prevTargetKeyRef.current = targetIdentityKey;
+      setMode(defaultMode);
+      setAutoPreviewPassword(generateReadableTemporaryPassword(8));
+      setNewPassword('');
+      setConfirmPassword('');
+      setResultSlip(null);
+      setCopied(false);
+    }
+  }, [targetIdentityKey, defaultMode]);
+
+  const handleRegeneratePreview = useCallback(() => {
+    setAutoPreviewPassword(generateReadableTemporaryPassword(8));
+  }, []);
 
   if (!target) return null;
 
@@ -70,6 +109,7 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
+    if (submitting) return;
 
     if (mode === 'manual') {
       if (!newPassword || newPassword.trim().length < 8) {
@@ -86,7 +126,10 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
     try {
       const requestBody =
         mode === 'auto'
-          ? { auto_generate: true }
+          ? {
+              auto_generate: true,
+              ...(autoPreviewPassword.length >= 8 ? { new_password: autoPreviewPassword } : {}),
+            }
           : { new_password: newPassword.trim(), password: newPassword.trim() };
 
       const res = await fetchWithAuth(target.endpoint, {
@@ -182,30 +225,23 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col @[360px]:flex-row items-stretch @[360px]:items-center justify-end gap-2.5 pt-1">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <CustomButton
             type="button"
             variant="secondary"
             size="sm"
             icon={copied ? CheckIcon : CopyIcon}
             onClick={handleCopy}
+            className="w-full justify-center"
           >
             {copied ? t('copied', 'Copied') : t('copyCredentials', 'Copy Credentials')}
-          </CustomButton>
-          <CustomButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon={PrinterIcon}
-            onClick={() => window.print()}
-          >
-            {t('printSlip', 'Print Slip')}
           </CustomButton>
           <CustomButton
             type="button"
             variant="primary"
             size="sm"
             onClick={() => (onDone ? onDone() : onCancel?.())}
+            className="w-full justify-center"
           >
             {t('done', 'Done')}
           </CustomButton>
@@ -254,11 +290,30 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
       />
 
       {mode === 'auto' ? (
-        <div className="p-4 rounded-2xl theme-bg-sub border-0 text-xs theme-text-secondary leading-relaxed">
-          {t(
-            'autoDescription',
-            'Generate a strong temporary password immediately and view a ready-to-share login slip.'
-          )}
+        <div className="p-4 rounded-2xl theme-bg-sub border-0 space-y-3">
+          <p className="text-xs theme-text-secondary leading-relaxed">
+            {t(
+              'autoDescription',
+              'Generate a strong temporary password immediately and view a ready-to-share login slip.'
+            )}
+          </p>
+          <div className="flex items-center justify-between gap-2 p-3 rounded-xl theme-bg-surface border-0 shadow-2xs">
+            <div className="min-w-0 flex items-center gap-2">
+              <KeyIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span className="font-mono font-bold text-sm theme-text-primary tracking-wider select-all truncate">
+                {autoPreviewPassword}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRegeneratePreview}
+              title={t('regeneratePreview', 'Generate Another')}
+              className="px-2.5 py-1.5 rounded-lg theme-bg-app hover:theme-bg-elevated text-xs font-semibold theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shrink-0 border-0"
+            >
+              <RefreshIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span>{t('regeneratePreview', 'New Code')}</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -294,16 +349,17 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
         <DrawerFooter
           onCancel={onCancel}
           cancelLabel={t('cancel', 'Cancel')}
-          submitLabel={
+          saveLabel={
             submitting
               ? t('resetting', 'Resetting...')
               : mode === 'auto'
               ? t('generateButton', 'Generate New Password')
               : t('saveButton', 'Update Password')
           }
-          submitIcon={mode === 'auto' ? SparklesIcon : SaveIcon}
+          saveIcon={mode === 'auto' ? SparklesIcon : SaveIcon}
           isSubmitting={submitting}
-          onSubmit={handleSubmit}
+          onSave={handleSubmit}
+          className="!border-t-0 pt-2"
         />
       ) : (
         <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -315,7 +371,7 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({
             variant="primary"
             size="sm"
             icon={mode === 'auto' ? SparklesIcon : SaveIcon}
-            isLoading={submitting}
+            loading={submitting}
           >
             {submitting
               ? t('resetting', 'Resetting...')

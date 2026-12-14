@@ -52,8 +52,6 @@ export const getDynamicPriorityRankOptions = (
     const isBottom = i === totalRanks && totalRanks > 1;
 
     let label = `Rank ${i}`;
-    if (isTop) label += " (Highest Priority)";
-    else if (isBottom) label += " (Lowest Priority)";
 
     const description = existingAtRank
       ? `Currently assigned to: ${existingAtRank.title}`

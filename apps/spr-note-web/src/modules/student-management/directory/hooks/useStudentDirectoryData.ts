@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { fetchWithAuth } from "../../../../utils/authService";
 import { useToast } from "../../../../context/ToastContext";
 import { useTenant } from "../../../../context/TenantContext";
@@ -108,7 +108,7 @@ function normalizeStudentRecord(s: any): StudentRecord {
 
 export function useStudentDirectoryData(onTenantReset?: () => void) {
   const { showToast } = useToast() as any;
-  const tenantCtx = useTenant?.() || {};
+  const tenantCtx = useTenant();
   const activeTenantId =
     tenantCtx.activeTenantId ||
     (typeof localStorage !== "undefined" ? localStorage.getItem("active_tenant_id") || "default" : "default");

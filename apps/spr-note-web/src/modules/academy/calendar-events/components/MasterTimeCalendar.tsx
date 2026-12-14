@@ -4,6 +4,7 @@ import { useTenant } from '../../../../context/TenantContext';
 import { useFeatureControl } from '../../../../context/FeatureControlContext';
 import { calendarSettings } from '../../../../utils/localStore';
 import { useUserTasks } from '../tasks/useUserTasks';
+import DayAgendaDrawer from './DayAgendaDrawer';
 import { EVENT_COLOR_MAP, type EventColorStyle } from '../constants/eventColors';
 import type { CalendarEvent, CalendarDisplayMode, UserPersonalTask } from '../types';
 
@@ -25,6 +26,7 @@ export { getEventColors, getEventDisplayType, EVENT_COLOR_MAP, type EventColorSt
 
 export default function MasterTimeCalendar({
   events = [],
+  onDeleteEvent,
   readOnly = false,
   selectedCategory = 'WORKING_HOURS',
   viewMode: propViewMode,
@@ -45,7 +47,7 @@ export default function MasterTimeCalendar({
   canAddWorkingHours: propCanAddWorkingHours,
   canAddEvents: propCanAddEvents,
 }: MasterTimeCalendarProps) {
-  const { openDrawer } = useRightSidebar();
+  const { openDrawer, openRightSidebar, closeDrawer } = useRightSidebar() as any;
   const { activeTenantId } = useTenant();
   const { tasks: userTasks, toggleTaskStatus } = useUserTasks();
   const { isSectionEnabled } = useFeatureControl();
@@ -242,6 +244,67 @@ export default function MasterTimeCalendar({
     });
   }, [openDrawer]);
 
+  const handleOpenDayEvents = useCallback(
+    (dateStr: string, dayEvents: CalendarEvent[]) => {
+      if (!dayEvents || dayEvents.length === 0) return;
+      if (dayEvents.length === 1) {
+        handleOpenEventDetail(dayEvents[0], dateStr);
+        return;
+      }
+      if (typeof openRightSidebar === 'function') {
+        openRightSidebar({
+          title: dateStr,
+          category: 'Schedule & Calendar',
+          size: 'md',
+          drawerKey: 'day-events',
+          syncUrl: false,
+          content: (
+            <DayAgendaDrawer
+              key={`day-events-${dateStr}-${dayEvents.length}`}
+              dateStr={dateStr}
+              activeTenantId={activeTenantId}
+              events={dayEvents}
+              readOnly={readOnly || !canAddForActiveCategory}
+              onEditEvent={(evt) =>
+                openDrawer('schedule', {
+                  mode: 'edit',
+                  eventId: evt.id,
+                  category: evt.category,
+                  date: dateStr,
+                })
+              }
+              onDeleteEvent={
+                onDeleteEvent
+                  ? (deleteInfo: any) => {
+                      onDeleteEvent(deleteInfo);
+                      closeDrawer?.();
+                    }
+                  : undefined
+              }
+              onAddEvent={
+                canAddForActiveCategory && !readOnly
+                  ? (d) => handleOpenAddDrawer(d)
+                  : undefined
+              }
+              onClose={closeDrawer}
+            />
+          ),
+        });
+      }
+    },
+    [
+      activeTenantId,
+      canAddForActiveCategory,
+      closeDrawer,
+      handleOpenAddDrawer,
+      handleOpenEventDetail,
+      onDeleteEvent,
+      openDrawer,
+      openRightSidebar,
+      readOnly,
+    ]
+  );
+
   const selectedDayTasks = useMemo(() => {
     return getTasksForDate(selectedDateStr);
   }, [getTasksForDate, selectedDateStr]);
@@ -304,6 +367,7 @@ export default function MasterTimeCalendar({
             onSetDisplayMode={handleSetDisplayMode}
             onOpenAddDrawer={handleOpenAddDrawer}
             onOpenEventDetail={handleOpenEventDetail}
+            onOpenDayEvents={handleOpenDayEvents}
             onOpenTaskDetail={handleOpenTaskDetail}
             onOpenDayTasks={handleOpenDayTasks}
           />

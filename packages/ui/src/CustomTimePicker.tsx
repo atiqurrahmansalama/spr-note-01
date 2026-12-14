@@ -54,6 +54,9 @@ const HOURS_LIST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const MINUTES_LIST = Array.from({ length: 60 }, (_, i) => i);
 const REPEATED_HOURS = [...HOURS_LIST, ...HOURS_LIST, ...HOURS_LIST];
 const REPEATED_MINUTES = [...MINUTES_LIST, ...MINUTES_LIST, ...MINUTES_LIST];
+const WHEEL_ITEM_HEIGHT = 34;
+const WHEEL_CONTAINER_HEIGHT = 170; // 5 visible rows -> center spacer = (170 - 34) / 2 = 68px
+const WHEEL_SPACER_PADDING = (WHEEL_CONTAINER_HEIGHT - WHEEL_ITEM_HEIGHT) / 2;
 
 /**
  * Canonical Enterprise Time Picker (Calendar & Events Cyclic Scroll Standard).
@@ -82,6 +85,8 @@ export default function CustomTimePicker({
   const popoverRef = useRef<HTMLDivElement>(null);
   const hoursScrollRef = useRef<HTMLDivElement>(null);
   const minutesScrollRef = useRef<HTMLDivElement>(null);
+  const clickScrollTimerRef = useRef<number | null>(null);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
 
   const parsed = useMemo(() => {
@@ -107,10 +112,10 @@ export default function CustomTimePicker({
   }, [parsed]);
 
   const updatePosition = useCallback(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || typeof window === 'undefined') return;
     const rect = containerRef.current.getBoundingClientRect();
-    const popoverWidth = 230;
-    const popoverHeight = 250;
+    const popoverWidth = Math.min(180, Math.max(164, window.innerWidth - 24));
+    const popoverHeight = popoverRef.current?.offsetHeight || 256;
 
     let left = rect.left;
     if (left + popoverWidth > window.innerWidth - 12) {
@@ -141,30 +146,29 @@ export default function CustomTimePicker({
     window.addEventListener('scroll', handleScrollOrResize, true);
 
     const timer = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = true;
       const hEl = hoursScrollRef.current;
       if (hEl) {
-        const singleSetHeight = hEl.scrollHeight / 3;
-        const targetIndex = HOURS_LIST.indexOf(selHour);
-        const itemHeight = singleSetHeight / 12;
-        hEl.scrollTop =
-          singleSetHeight + targetIndex * itemHeight - hEl.clientHeight / 2 + itemHeight / 2;
+        const targetIndex = Math.max(0, HOURS_LIST.indexOf(selHour));
+        hEl.scrollTop = (HOURS_LIST.length + targetIndex) * WHEEL_ITEM_HEIGHT;
       }
       const mEl = minutesScrollRef.current;
       if (mEl) {
-        const singleSetHeight = mEl.scrollHeight / 3;
-        const targetIndex = MINUTES_LIST.indexOf(selMinute);
-        const itemHeight = singleSetHeight / 60;
-        mEl.scrollTop =
-          singleSetHeight + targetIndex * itemHeight - mEl.clientHeight / 2 + itemHeight / 2;
+        const targetIndex = Math.max(0, MINUTES_LIST.indexOf(selMinute));
+        mEl.scrollTop = (MINUTES_LIST.length + targetIndex) * WHEEL_ITEM_HEIGHT;
       }
-    }, 50);
+      window.requestAnimationFrame(() => {
+        isProgrammaticScrollRef.current = false;
+      });
+    }, 16);
 
     return () => {
       window.clearTimeout(timer);
+      if (clickScrollTimerRef.current) window.clearTimeout(clickScrollTimerRef.current);
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
-  }, [isOpen, updatePosition, selHour, selMinute]);
+  }, [isOpen, updatePosition]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -190,14 +194,55 @@ export default function CustomTimePicker({
     };
   }, [isOpen]);
 
-  const handleInfiniteScroll = (el: HTMLDivElement | null) => {
-    if (!el) return;
-    const singleSetHeight = el.scrollHeight / 3;
-    if (el.scrollTop < singleSetHeight * 0.25) {
-      el.scrollTop += singleSetHeight;
-    } else if (el.scrollTop > singleSetHeight * 1.75) {
-      el.scrollTop -= singleSetHeight;
+  const handleWheelScroll = (kind: 'hour' | 'minute') => {
+    const el = kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
+    if (!el || isProgrammaticScrollRef.current) return;
+
+    const baseLen = kind === 'hour' ? HOURS_LIST.length : MINUTES_LIST.length;
+    const singleSetHeight = baseLen * WHEEL_ITEM_HEIGHT;
+
+    if (el.scrollTop < singleSetHeight * 0.4 || el.scrollTop > singleSetHeight * 1.6) {
+      isProgrammaticScrollRef.current = true;
+      const prevSnap = el.style.scrollSnapType;
+      el.style.scrollSnapType = 'none';
+      if (el.scrollTop < singleSetHeight * 0.4) {
+        el.scrollTop += singleSetHeight;
+      } else {
+        el.scrollTop -= singleSetHeight;
+      }
+      window.requestAnimationFrame(() => {
+        el.style.scrollSnapType = prevSnap;
+        isProgrammaticScrollRef.current = false;
+      });
     }
+
+    const rawIndex = Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT);
+    const wrappedIndex = ((rawIndex % baseLen) + baseLen) % baseLen;
+
+    if (kind === 'hour') {
+      const nextHour = HOURS_LIST[wrappedIndex];
+      if (nextHour !== selHour) {
+        setSelHour(nextHour);
+        commitTime(nextHour, selMinute, selPeriod);
+      }
+    } else {
+      const nextMin = MINUTES_LIST[wrappedIndex];
+      if (nextMin !== selMinute) {
+        setSelMinute(nextMin);
+        commitTime(selHour, nextMin, selPeriod);
+      }
+    }
+  };
+
+  const scrollColumnToIndex = (kind: 'hour' | 'minute', index: number) => {
+    const el = kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
+    if (!el) return;
+    isProgrammaticScrollRef.current = true;
+    el.scrollTo({ top: index * WHEEL_ITEM_HEIGHT, behavior: 'smooth' });
+    if (clickScrollTimerRef.current) window.clearTimeout(clickScrollTimerRef.current);
+    clickScrollTimerRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, 320);
   };
 
   const commitTime = (h: number, m: number, p: string) => {
@@ -243,7 +288,7 @@ export default function CustomTimePicker({
           setIsOpen((prev) => !prev);
         }}
         className={`w-full ${heightClass} flex items-center justify-between font-semibold rounded-2xl border-0 shadow-xs transition focus:outline-none ${
-          error ? 'theme-bg-danger-soft' : 'theme-bg-surface hover:theme-bg-elevated/50'
+          error ? 'theme-bg-danger-soft' : 'theme-bg-surface hover:theme-bg-elevated/40'
         } ${disabled || readOnly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -278,22 +323,47 @@ export default function CustomTimePicker({
             top: coords.top,
             left: coords.left,
             zIndex: 99999,
-            width: 230,
+            width: Math.min(180, typeof window !== 'undefined' ? Math.max(164, window.innerWidth - 24) : 180),
           }}
-          className="p-2.5 rounded-2xl theme-bg-surface border-0 shadow-2xl animate-fade-in flex flex-col gap-1.5 select-none"
+          className="p-2.5 rounded-2xl theme-bg-surface border-0 shadow-2xl animate-fade-in flex flex-col gap-2 select-none"
         >
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider theme-text-secondary px-1 pb-1 border-b theme-border">
-            <span className="flex-1 text-center">Hour</span>
-            <span className="flex-1 text-center">Min</span>
-            <span className="w-12 text-center">Period</span>
+          {/* 2 Columns Only: Hour & Min */}
+          <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold uppercase tracking-wider theme-text-secondary px-1">
+            <span className="text-center">Hour</span>
+            <span className="text-center">Min</span>
           </div>
 
-          <div className="flex gap-1.5 h-44">
-            {/* Hours Column */}
+          {/* Wheel Drum Container: Fixed Center Accent Band while only numbers scroll cleanly */}
+          <div
+            className="relative grid grid-cols-2 gap-1.5 overflow-hidden"
+            style={{ height: WHEEL_CONTAINER_HEIGHT }}
+          >
+            {/* Fixed Centered Selection Highlight Band (Stays stationary while numbers scroll) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 grid grid-cols-2 gap-1.5 z-0"
+              style={{ height: WHEEL_ITEM_HEIGHT }}
+            >
+              <div className="rounded-xl theme-bg-accent shadow-xs" />
+              <div className="rounded-xl theme-bg-accent shadow-xs" />
+            </div>
+
+            {/* Subtle Top & Bottom Edge Fade Masks */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-[var(--bg-surface)] to-transparent z-20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[var(--bg-surface)] to-transparent z-20"
+            />
+
+            {/* Hours Scroll Wheel */}
             <div
               ref={hoursScrollRef}
-              onScroll={() => handleInfiniteScroll(hoursScrollRef.current)}
-              className="flex-1 overflow-y-auto scrollbar-none space-y-0.5"
+              onScroll={() => handleWheelScroll('hour')}
+              style={{ paddingTop: WHEEL_SPACER_PADDING, paddingBottom: WHEEL_SPACER_PADDING }}
+              className="relative z-10 h-full overflow-y-auto scrollbar-none snap-y snap-proximity"
             >
               {REPEATED_HOURS.map((h, idx) => {
                 const isSel = selHour === h;
@@ -301,14 +371,16 @@ export default function CustomTimePicker({
                   <button
                     key={`hr-${h}-${idx}`}
                     type="button"
+                    style={{ height: WHEEL_ITEM_HEIGHT }}
                     onClick={() => {
                       setSelHour(h);
                       commitTime(h, selMinute, selPeriod);
+                      scrollColumnToIndex('hour', idx);
                     }}
-                    className={`w-full py-1 text-xs rounded-xl font-mono transition text-center cursor-pointer border-0 ${
+                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-pointer border-0 bg-transparent ${
                       isSel
-                        ? 'theme-bg-accent theme-accent-text font-bold shadow-xs'
-                        : 'hover:theme-bg-elevated theme-text-primary'
+                        ? 'theme-accent-text font-bold scale-105'
+                        : 'theme-text-secondary hover:theme-text-primary opacity-75'
                     }`}
                   >
                     {String(h).padStart(2, '0')}
@@ -317,11 +389,12 @@ export default function CustomTimePicker({
               })}
             </div>
 
-            {/* Minutes Column */}
+            {/* Minutes Scroll Wheel */}
             <div
               ref={minutesScrollRef}
-              onScroll={() => handleInfiniteScroll(minutesScrollRef.current)}
-              className="flex-1 overflow-y-auto scrollbar-none px-0.5 space-y-0.5 border-0"
+              onScroll={() => handleWheelScroll('minute')}
+              style={{ paddingTop: WHEEL_SPACER_PADDING, paddingBottom: WHEEL_SPACER_PADDING }}
+              className="relative z-10 h-full overflow-y-auto scrollbar-none snap-y snap-proximity"
             >
               {REPEATED_MINUTES.map((m, idx) => {
                 const isSel = selMinute === m;
@@ -329,14 +402,16 @@ export default function CustomTimePicker({
                   <button
                     key={`min-${m}-${idx}`}
                     type="button"
+                    style={{ height: WHEEL_ITEM_HEIGHT }}
                     onClick={() => {
                       setSelMinute(m);
                       commitTime(selHour, m, selPeriod);
+                      scrollColumnToIndex('minute', idx);
                     }}
-                    className={`w-full py-1 text-xs rounded-xl font-mono transition text-center cursor-pointer border-0 ${
+                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-pointer border-0 bg-transparent ${
                       isSel
-                        ? 'theme-bg-accent theme-accent-text font-bold shadow-xs'
-                        : 'hover:theme-bg-elevated theme-text-primary'
+                        ? 'theme-accent-text font-bold scale-105'
+                        : 'theme-text-secondary hover:theme-text-primary opacity-75'
                     }`}
                   >
                     {String(m).padStart(2, '0')}
@@ -344,9 +419,17 @@ export default function CustomTimePicker({
                 );
               })}
             </div>
+          </div>
 
-            {/* AM / PM Column */}
-            <div className="w-12 flex flex-col justify-center space-y-1">
+          {/* Refined Bottom Bar: Animated AM/PM Segmented Pill on one side, Compact Live Preview on the other */}
+          <div className="px-2 py-1.5 rounded-xl theme-bg-sub flex items-center justify-between gap-2 text-xs">
+            <div className="relative inline-grid grid-cols-2 items-center p-0.5 rounded-lg theme-bg-surface shadow-xs">
+              <span
+                aria-hidden="true"
+                className={`absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md theme-bg-accent shadow-xs transition-all duration-200 ease-out ${
+                  selPeriod === 'pm' ? 'left-[calc(50%+1px)]' : 'left-0.5'
+                }`}
+              />
               {['am', 'pm'].map((p) => {
                 const isSel = selPeriod === p;
                 return (
@@ -357,10 +440,8 @@ export default function CustomTimePicker({
                       setSelPeriod(p);
                       commitTime(selHour, selMinute, p);
                     }}
-                    className={`w-full py-2 text-xs rounded-xl font-bold uppercase transition text-center cursor-pointer border-0 ${
-                      isSel
-                        ? 'theme-bg-accent theme-accent-text shadow-xs'
-                        : 'theme-bg-tile hover:theme-bg-elevated theme-text-primary'
+                    className={`relative z-10 px-2 py-1 text-[10px] rounded-md font-bold uppercase tracking-wide transition-colors duration-150 text-center cursor-pointer border-0 bg-transparent ${
+                      isSel ? 'theme-accent-text' : 'theme-text-secondary hover:theme-text-primary'
                     }`}
                   >
                     {p}
@@ -368,19 +449,14 @@ export default function CustomTimePicker({
                 );
               })}
             </div>
-          </div>
 
-          <div className="pt-1.5 border-t theme-border flex items-center justify-between text-xs">
-            <span className="font-mono text-[11px] font-bold theme-text-primary">
-              {value ? formatTime12(value) : formatTime12(`${selPeriod === 'pm' ? (selHour % 12) + 12 : selHour % 12}:${selMinute}`)}
+            <span className="font-mono text-[11px] font-bold theme-accent tabular-nums tracking-tight pe-0.5 transition-all duration-150">
+              {value
+                ? formatTime12(value)
+                : formatTime12(
+                    `${selPeriod === 'pm' ? (selHour % 12) + 12 : selHour % 12}:${selMinute}`
+                  )}
             </span>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold theme-bg-elevated hover:theme-bg-elevated/80 theme-text-primary cursor-pointer border-0"
-            >
-              Done
-            </button>
           </div>
         </div>,
         document.body

@@ -218,15 +218,22 @@ class GoogleOAuthSerializer(serializers.Serializer):
     code = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     redirect_uri = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     portal_context = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    selection_token = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    user_id = serializers.IntegerField(required=False, allow_null=True)
 
     def validate(self, attrs):
         id_token = (attrs.get('id_token') or '').strip()
         access_token = (attrs.get('access_token') or '').strip()
         credential = (attrs.get('credential') or '').strip()
         code = (attrs.get('code') or '').strip()
+        selection_token = (attrs.get('selection_token') or '').strip()
+        user_id = attrs.get('user_id')
 
-        if not id_token and not access_token and not credential and not code:
-            raise serializers.ValidationError("Either code, id_token, access_token, or credential must be provided.")
+        has_oauth_credential = bool(id_token or access_token or credential or code)
+        has_selection = bool(selection_token and user_id is not None)
+
+        if not has_oauth_credential and not has_selection:
+            raise serializers.ValidationError("Either code, id_token, access_token, credential, or a valid academy selection must be provided.")
         return attrs
 
 

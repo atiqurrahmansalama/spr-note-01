@@ -1,14 +1,11 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ClockIcon,
   TimerIcon,
   EditIcon,
   RefreshIcon,
-  UndoIcon,
   SaveIcon,
-  HistoryIcon,
   ShieldCheckIcon,
-  ChevronIcon,
 } from '@/components/ui/Icons';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomInput from '@/components/ui/custom-input';
@@ -23,13 +20,12 @@ import {
 } from '@/stores/calendar';
 import { timeStringToMinutes } from '@/utils/attendanceTimingEngine';
 import { useAttendanceSettingsTranslation } from '../locales';
-import TimingWindowTimelineBar from './TimingWindowTimelineBar';
-import type { AttendanceTimingPoliciesPanelProps, TimingWindowSegment } from '../types';
+import type { AttendanceTimingPoliciesPanelProps } from '../types';
 
 /**
  * Attendance Timing Policies Panel
- * Container-responsive, zero-border design with live window visualizers,
- * chronological validation, 4-language RTL support, and historical version viewer.
+ * Container-responsive, zero-border design with chronological validation
+ * and 4-language RTL support.
  */
 export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPanelProps> = ({
   activeTenantId: propTenantId,
@@ -40,7 +36,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
   const { t, formatNumber, formatDate } = useAttendanceSettingsTranslation();
 
   const [isEditingTiming, setIsEditingTiming] = useState<boolean>(false);
-  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [savedTimingPolicy, setSavedTimingPolicy] = useState<AttendanceTimingPolicy>(() =>
     attendanceTimingPolicyStore.getPolicy(activeTenantId)
   );
@@ -83,131 +78,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
   const hasTimingChanges = useMemo(() => {
     return JSON.stringify(timingPolicy) !== JSON.stringify(savedTimingPolicy);
   }, [timingPolicy, savedTimingPolicy]);
-
-  const historyList = useMemo(() => {
-    const raw = Array.isArray(timingPolicy.history_log) ? timingPolicy.history_log : [];
-    return [...raw].reverse();
-  }, [timingPolicy.history_log]);
-
-  const classSegments: TimingWindowSegment[] = useMemo(() => {
-    const lateStart = Math.max(1, Number(timingPolicy.class_late_start_minutes) || 10);
-    const lateEnd = Math.max(lateStart + 1, Number(timingPolicy.class_late_end_minutes) || 25);
-    const buffer = Math.max(0, Number(timingPolicy.class_end_buffer_minutes) || 15);
-    const editHours = Math.max(1, Number(timingPolicy.class_teacher_edit_window_hours) || 4);
-
-    return [
-      {
-        key: 'on_time',
-        label: t('timelineOnTime', 'On-Time (Present)'),
-        timeSpanLabel: `0â€“${formatNumber(lateStart)} ${t('unitMins', 'Mins')}`,
-        tone: 'accent',
-        flexWeight: Math.max(1, lateStart),
-      },
-      {
-        key: 'late',
-        label: t('timelineLateGrace', 'Late Grace Window'),
-        timeSpanLabel: `${formatNumber(lateStart)}â€“${formatNumber(lateEnd)} ${t('unitMins', 'Mins')}`,
-        tone: 'warning',
-        flexWeight: Math.max(1, lateEnd - lateStart),
-      },
-      {
-        key: 'buffer',
-        label: t('timelineEndBuffer', 'Period End Buffer'),
-        timeSpanLabel: `+${formatNumber(buffer)} ${t('unitMins', 'Mins')}`,
-        tone: 'muted',
-        flexWeight: Math.max(1, buffer),
-      },
-      {
-        key: 'edit',
-        label: t('timelineTeacherEdit', 'Teacher Edit Window'),
-        timeSpanLabel: `+${formatNumber(editHours)} ${t('unitHours', 'Hours')}`,
-        tone: 'neutral',
-        flexWeight: Math.max(2, editHours * 4),
-      },
-    ];
-  }, [timingPolicy, t, formatNumber]);
-
-  const residentialSegments: TimingWindowSegment[] = useMemo(() => {
-    const lateStart = Math.max(1, Number(timingPolicy.residential_late_start_minutes) || 15);
-    const lateEnd = Math.max(lateStart + 1, Number(timingPolicy.residential_late_end_minutes) || 35);
-    const buffer = Math.max(0, Number(timingPolicy.residential_end_buffer_minutes) || 45);
-    const editHours = Math.max(1, Number(timingPolicy.residential_teacher_edit_window_hours) || 4);
-
-    return [
-      {
-        key: 'on_time',
-        label: t('timelineOnTime', 'On-Time (Present)'),
-        timeSpanLabel: `0â€“${formatNumber(lateStart)} ${t('unitMins', 'Mins')}`,
-        tone: 'accent',
-        flexWeight: Math.max(1, lateStart),
-      },
-      {
-        key: 'late',
-        label: t('timelineLateGrace', 'Late Grace Window'),
-        timeSpanLabel: `${formatNumber(lateStart)}â€“${formatNumber(lateEnd)} ${t('unitMins', 'Mins')}`,
-        tone: 'warning',
-        flexWeight: Math.max(1, lateEnd - lateStart),
-      },
-      {
-        key: 'buffer',
-        label: t('timelineEndBuffer', 'Period End Buffer'),
-        timeSpanLabel: `${formatNumber(buffer)} ${t('unitMins', 'Mins')}`,
-        tone: 'muted',
-        flexWeight: Math.max(1, buffer),
-      },
-      {
-        key: 'edit',
-        label: t('timelineTeacherEdit', 'Teacher Edit Window'),
-        timeSpanLabel: `+${formatNumber(editHours)} ${t('unitHours', 'Hours')}`,
-        tone: 'neutral',
-        flexWeight: Math.max(2, editHours * 4),
-      },
-    ];
-  }, [timingPolicy, t, formatNumber]);
-
-  const staffSegments: TimingWindowSegment[] = useMemo(() => {
-    const startStr = timingPolicy.staff_start_time || '07:30';
-    const lateStartStr = timingPolicy.staff_late_start_time || '08:15';
-    const lateEndStr = timingPolicy.staff_late_end_time || '09:00';
-    const endStr = timingPolicy.staff_end_time || '10:00';
-    const editHours = Math.max(1, Number(timingPolicy.staff_teacher_edit_window_hours) || 2);
-
-    const sMin = timeStringToMinutes(startStr);
-    const lsMin = timeStringToMinutes(lateStartStr);
-    const leMin = timeStringToMinutes(lateEndStr);
-    const eMin = timeStringToMinutes(endStr);
-
-    return [
-      {
-        key: 'on_time',
-        label: t('timelineOnTime', 'On-Time (Present)'),
-        timeSpanLabel: `${startStr}â€“${lateStartStr}`,
-        tone: 'accent',
-        flexWeight: Math.max(10, lsMin - sMin),
-      },
-      {
-        key: 'late',
-        label: t('timelineLateGrace', 'Late Grace Window'),
-        timeSpanLabel: `${lateStartStr}â€“${lateEndStr}`,
-        tone: 'warning',
-        flexWeight: Math.max(10, leMin - lsMin),
-      },
-      {
-        key: 'buffer',
-        label: t('timelineEndBuffer', 'Period End Buffer'),
-        timeSpanLabel: `${lateEndStr}â€“${endStr}`,
-        tone: 'muted',
-        flexWeight: Math.max(10, eMin - leMin),
-      },
-      {
-        key: 'edit',
-        label: t('timelineTeacherEdit', 'Teacher Edit Window'),
-        timeSpanLabel: `+${formatNumber(editHours)} ${t('unitHours', 'Hours')}`,
-        tone: 'neutral',
-        flexWeight: Math.max(15, editHours * 20),
-      },
-    ];
-  }, [timingPolicy, t, formatNumber]);
 
   const validatePolicy = (): string | null => {
     const cLateStart = Number(timingPolicy.class_late_start_minutes) || 0;
@@ -261,11 +131,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
     } finally {
       setIsSavingPolicy(false);
     }
-  };
-
-  const handleCancelTimingEdit = () => {
-    setTimingPolicy(savedTimingPolicy);
-    setIsEditingTiming(false);
   };
 
   const handleResetTimingDefaults = () => {
@@ -341,26 +206,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowHistory((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl theme-bg-app hover:theme-bg-elevated/40 theme-text-secondary hover:theme-text-primary text-xs font-semibold border-0 transition cursor-pointer"
-            >
-              <HistoryIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {showHistory
-                  ? t('hideHistory', 'Hide History')
-                  : historyList.length > 0
-                  ? t(
-                      historyList.length === 1 ? 'archivedVersions' : 'archivedVersionsPlural',
-                      `${historyList.length} Archived Versions`,
-                      { count: formatNumber(historyList.length) }
-                    )
-                  : t('versionHistory', 'Version History')}
-              </span>
-              <ChevronIcon isOpen={showHistory} className="w-3 h-3 shrink-0" />
-            </button>
-
             {!isEditingTiming ? (
               <CustomButton
                 type="button"
@@ -384,15 +229,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
                 </CustomButton>
                 <CustomButton
                   type="button"
-                  variant="sub"
-                  size="sm"
-                  icon={UndoIcon}
-                  onClick={handleCancelTimingEdit}
-                >
-                  {t('cancel', 'Cancel')}
-                </CustomButton>
-                <CustomButton
-                  type="button"
                   variant="primary"
                   size="sm"
                   icon={SaveIcon}
@@ -410,57 +246,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
             )}
           </div>
         </div>
-
-        {/* Expandable Historical Snapshots */}
-        {showHistory && (
-          <div className="pt-2 border-0 animate-fade-in">
-            {historyList.length === 0 ? (
-              <div className="p-4 rounded-2xl theme-bg-app/75 text-xs theme-text-secondary">
-                {t(
-                  'noHistoryYet',
-                  'No archived policy changes yet. Modifying and saving rules on a new day creates a historical snapshot automatically.'
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-2.5">
-                {historyList.map((entry, idx) => (
-                  <div
-                    key={entry.id || idx}
-                    className="p-3.5 rounded-2xl theme-bg-app/80 border-0 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold theme-text-primary font-mono">
-                        {t('snapshotActivePeriod', '{{from}} to {{to}}', {
-                          from: entry.effective_from,
-                          to: entry.effective_to,
-                        })}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold theme-bg-surface theme-text-secondary">
-                        #{formatNumber(historyList.length - idx)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap text-[11px] theme-text-secondary font-mono">
-                      <span>
-                        Class: {entry.policy?.class_late_start_minutes ?? 10}/
-                        {entry.policy?.class_late_end_minutes ?? 25}m
-                      </span>
-                      <span>â€¢</span>
-                      <span>
-                        Res: {entry.policy?.residential_late_start_minutes ?? 15}/
-                        {entry.policy?.residential_late_end_minutes ?? 35}m
-                      </span>
-                      <span>â€¢</span>
-                      <span>
-                        Staff: {entry.policy?.staff_start_time || '07:30'}â€“
-                        {entry.policy?.staff_end_time || '10:00'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Group 1: Class Period Timing Rules */}
@@ -474,20 +259,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
             {t('classTimingBadge', 'Period Slot Schedule')}
           </span>
         </div>
-
-        <TimingWindowTimelineBar
-          segments={classSegments}
-          summaryText={t(
-            'classTimingSummary',
-            'On-time Present is allowed for the first {{lateStart}} mins from period start, followed by Late-only up to {{lateEnd}} mins, then {{buffer}} mins closing buffer and {{editHours}} hrs teacher edit grace.',
-            {
-              lateStart: formatNumber(Number(timingPolicy.class_late_start_minutes) || 10),
-              lateEnd: formatNumber(Number(timingPolicy.class_late_end_minutes) || 25),
-              buffer: formatNumber(Number(timingPolicy.class_end_buffer_minutes) || 15),
-              editHours: formatNumber(Number(timingPolicy.class_teacher_edit_window_hours) || 4),
-            }
-          )}
-        />
 
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-4 gap-3.5">
           <CustomInput
@@ -580,20 +351,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
             {t('residentialTimingBadge', 'Dormitory Roll Call')}
           </span>
         </div>
-
-        <TimingWindowTimelineBar
-          segments={residentialSegments}
-          summaryText={t(
-            'residentialTimingSummary',
-            'Checkpoints allow on-time marking until {{lateStart}} mins after start, accept Late until {{lateEnd}} mins, keep active for {{buffer}} mins, and allow warden edits for {{editHours}} hrs.',
-            {
-              lateStart: formatNumber(Number(timingPolicy.residential_late_start_minutes) || 15),
-              lateEnd: formatNumber(Number(timingPolicy.residential_late_end_minutes) || 35),
-              buffer: formatNumber(Number(timingPolicy.residential_end_buffer_minutes) || 45),
-              editHours: formatNumber(Number(timingPolicy.residential_teacher_edit_window_hours) || 4),
-            }
-          )}
-        />
 
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-4 gap-3.5">
           <CustomInput
@@ -689,8 +446,6 @@ export const AttendanceTimingPoliciesPanel: React.FC<AttendanceTimingPoliciesPan
             {t('staffTimingBadge', 'Daily Employee Check-In')}
           </span>
         </div>
-
-        <TimingWindowTimelineBar segments={staffSegments} />
 
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-4 gap-3.5">
           <CustomTimePicker

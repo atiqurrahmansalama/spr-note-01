@@ -23,6 +23,7 @@ interface CalendarMonthGridViewProps {
   canAdd?: boolean;
   onOpenAddDrawer: (dateStr: string) => void;
   onOpenEventDetail: (evt: CalendarEvent, dateStr?: string) => void;
+  onOpenDayEvents?: (dateStr: string, events: CalendarEvent[]) => void;
   onOpenTaskDetail?: (task: UserPersonalTask, dateStr: string) => void;
   onOpenDayTasks?: (dateStr: string, tasks: UserPersonalTask[]) => void;
 }
@@ -46,6 +47,7 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
   onSetDisplayMode,
   onOpenAddDrawer,
   onOpenEventDetail,
+  onOpenDayEvents,
   onOpenTaskDetail,
   onOpenDayTasks,
 }) => {
@@ -115,8 +117,14 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           const targetDate = new Date(cell.dateStr);
                           onSetCurrentDate(new Date(targetDate.getFullYear(), targetDate.getMonth(), cell.dayNum));
                         }
-                        if (dayEvents.length > 0) {
-                          onSetDisplayMode('timeline');
+                        if (dayEvents.length === 1) {
+                          onOpenEventDetail(dayEvents[0], cell.dateStr);
+                        } else if (dayEvents.length > 1) {
+                          if (onOpenDayEvents) {
+                            onOpenDayEvents(cell.dateStr, dayEvents);
+                          } else {
+                            onSetDisplayMode('timeline');
+                          }
                         } else if (!readOnly && canAdd) {
                           onOpenAddDrawer(cell.dateStr);
                         } else {
@@ -200,6 +208,8 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                                 onSelectDay(cell.dayNum);
                                 if (dayEvents.length === 1 && onOpenEventDetail) {
                                   onOpenEventDetail(dayEvents[0], cell.dateStr);
+                                } else if (dayEvents.length > 1 && onOpenDayEvents) {
+                                  onOpenDayEvents(cell.dateStr, dayEvents);
                                 } else {
                                   onSetDisplayMode('timeline');
                                 }
@@ -293,7 +303,13 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectDay(cell.dayNum);
-                          onSetDisplayMode('timeline');
+                          if (dayEvts.length === 1) {
+                            onOpenEventDetail(dayEvts[0], cell.dateStr);
+                          } else if (onOpenDayEvents) {
+                            onOpenDayEvents(cell.dateStr, dayEvts);
+                          } else {
+                            onSetDisplayMode('timeline');
+                          }
                         }}
                         style={{
                           gridColumn: `${col} / span 1`,

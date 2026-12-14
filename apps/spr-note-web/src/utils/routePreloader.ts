@@ -35,6 +35,7 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
 
   // Daily Classroom
   "/attendance/students/monthly-matrix": () => import("../modules/learning/class-attendance/ClassAttendanceView"),
+  "/attendance/qr-scanner": () => import("../modules/attendance/qr-scanner/QrAttendanceHubView"),
   "/studies/lesson-management": () => import("../modules/learning/daily-classroom/DailyClassroomHubView"),
   "/studies/progress-management": () => import("../modules/learning/daily-classroom/DailyClassroomHubView"),
 

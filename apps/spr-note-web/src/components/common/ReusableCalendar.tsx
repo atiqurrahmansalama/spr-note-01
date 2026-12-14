@@ -106,6 +106,8 @@ export interface ReusableCalendarProps {
   onSelectDate?: (dateStr: string) => void;
   onRangeSelect?: (startDate: string, endDate: string) => void;
   isRange?: boolean;
+  singleEndLabel?: string;
+  disablePresetSummary?: boolean;
   minDate?: string;
   maxDate?: string;
   disabledRanges?: DisabledRangeItem[];
@@ -165,6 +167,8 @@ export default function ReusableCalendar({
   onSelectDate,
   onRangeSelect,
   isRange = false,
+  singleEndLabel = '',
+  disablePresetSummary = false,
   minDate = '',
   maxDate = '',
   disabledRanges = [],
@@ -414,11 +418,13 @@ export default function ReusableCalendar({
     top: number;
     left: number;
     width: number;
+    maxHeight: number;
     openUpward: boolean;
   }>({
     top: 0,
     left: 0,
     width: 280,
+    maxHeight: 380,
     openUpward: false,
   });
 
@@ -446,42 +452,53 @@ export default function ReusableCalendar({
     }
   }, [selectedDate, startDate, endDate]);
 
-  // Viewport-aware position calculator
+  // Viewport-aware position calculator (measures real popup bounds so it never overflows drawer/screen edges)
   const updatePosition = useCallback(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || typeof window === 'undefined') return;
     const rect = containerRef.current.getBoundingClientRect();
     if (!rect.width) return;
 
     // Auto-close if trigger is scrolled out of viewport or beneath header
-    if (rect.bottom < 50 || rect.top > window.innerHeight - 20) {
+    if (rect.bottom < 40 || rect.top > window.innerHeight - 16) {
       setIsOpen(false);
       return;
     }
 
-    const popupWidth = 280;
-    const popupHeight = 310;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
+    const margin = 12;
+    const popupWidth = Math.min(280, Math.max(220, window.innerWidth - margin * 2));
+    const measuredHeight = popupRef.current?.offsetHeight || 365;
+    const maxViewportHeight = Math.max(220, window.innerHeight - margin * 2);
 
-    const shouldOpenUpward = spaceBelow < popupHeight && spaceAbove > spaceBelow;
+    const spaceBelow = window.innerHeight - rect.bottom - margin - 6;
+    const spaceAbove = rect.top - margin - 6;
 
-    let targetLeft = alignRight ? rect.right - popupWidth : rect.left;
-    if (typeof window !== 'undefined') {
-      if (targetLeft + popupWidth > window.innerWidth - 12) {
-        targetLeft = window.innerWidth - popupWidth - 12;
-      }
-      if (targetLeft < 12) {
-        targetLeft = 12;
-      }
+    const shouldOpenUpward = spaceBelow < measuredHeight && spaceAbove > spaceBelow;
+    const maxHeight = Math.min(
+      maxViewportHeight,
+      Math.max(220, shouldOpenUpward ? spaceAbove : spaceBelow)
+    );
+
+    let targetLeft = alignRight || isRTL ? rect.right - popupWidth : rect.left;
+    if (targetLeft + popupWidth > window.innerWidth - margin) {
+      targetLeft = window.innerWidth - popupWidth - margin;
     }
+    if (targetLeft < margin) {
+      targetLeft = margin;
+    }
+
+    const rawTop = shouldOpenUpward ? rect.top - 6 : rect.bottom + 6;
+    const clampedTop = shouldOpenUpward
+      ? Math.max(margin + Math.min(measuredHeight, maxHeight), rawTop)
+      : Math.max(margin, Math.min(rawTop, window.innerHeight - Math.min(measuredHeight, maxHeight) - margin));
 
     setCoords({
       left: targetLeft,
-      top: shouldOpenUpward ? rect.top - 6 : rect.bottom + 6,
+      top: clampedTop,
       openUpward: shouldOpenUpward,
       width: popupWidth,
+      maxHeight,
     });
-  }, [alignRight]);
+  }, [alignRight, isRTL]);
 
   const handleToggle = () => {
     if (disabled) return;
@@ -498,7 +515,7 @@ export default function ReusableCalendar({
     if (isOpen && !isInline) {
       updatePosition();
     }
-  }, [isOpen, isInline, updatePosition]);
+  }, [isOpen, isInline, viewMode, updatePosition]);
 
   useEffect(() => {
     if (isOpen && !isInline) {
@@ -677,39 +694,48 @@ export default function ReusableCalendar({
     if (isRange) {
       if (!startDate && !endDate) return placeholder;
 
-      const today = new Date();
-      const formatLocalDate = (d: Date) => {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-      };
-      const todayStr = formatLocalDate(today);
+      if (!disablePresetSummary) {
+        const today = new Date();
+        const formatLocalDate = (d: Date) => {
+          const year = d.getFullYear();
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${year}-${month}-${day}`;
+        };
+        const currentTodayStr = formatLocalDate(today);
 
-      const yest = new Date(today);
-      yest.setDate(yest.getDate() - 1);
-      const yestStr = formatLocalDate(yest);
+        const yest = new Date(today);
+        yest.setDate(yest.getDate() - 1);
+        const yestStr = formatLocalDate(yest);
 
-      const weekAgo = new Date(today);
-      weekAgo.setDate(weekAgo.getDate() - 6);
-      const weekStr = formatLocalDate(weekAgo);
+        const weekAgo = new Date(today);
+        weekAgo.setDate(weekAgo.getDate() - 6);
+        const weekStr = formatLocalDate(weekAgo);
 
-      const monthAgo = new Date(today);
-      monthAgo.setDate(monthAgo.getDate() - 29);
-      const monthStr = formatLocalDate(monthAgo);
+        const monthAgo = new Date(today);
+        monthAgo.setDate(monthAgo.getDate() - 29);
+        const monthStr = formatLocalDate(monthAgo);
 
-      const startOfMonth = formatLocalDate(new Date(today.getFullYear(), today.getMonth(), 1));
+        const startOfMonth = formatLocalDate(new Date(today.getFullYear(), today.getMonth(), 1));
 
-      if (startDate === todayStr && endDate === todayStr) return t('today', 'Today');
-      if (startDate === yestStr && endDate === yestStr) return t('yesterday', 'Yesterday');
-      if (startDate === weekStr && endDate === todayStr) return t('thisWeek', 'This Week');
-      if (startDate === startOfMonth && endDate === todayStr) return t('thisMonth', 'This Month');
-      if (startDate === monthStr && endDate === todayStr) return t('pastMonth', 'Past 1 Month');
-
-      if (startDate && endDate) {
-        return `${formatDateDisplay(startDate)} - ${formatDateDisplay(endDate)}`;
+        if (startDate === currentTodayStr && endDate === currentTodayStr) return t('today', 'Today');
+        if (startDate === yestStr && endDate === yestStr) return t('yesterday', 'Yesterday');
+        if (startDate === weekStr && endDate === currentTodayStr) return t('thisWeek', 'This Week');
+        if (startDate === startOfMonth && endDate === currentTodayStr) return t('thisMonth', 'This Month');
+        if (startDate === monthStr && endDate === currentTodayStr) return t('pastMonth', 'Past 1 Month');
       }
-      if (startDate) return `${formatDateDisplay(startDate)} - ...`;
+
+      if (startDate && endDate && endDate !== startDate) {
+        return `${formatDateDisplay(startDate)} — ${formatDateDisplay(endDate)}`;
+      }
+      if (startDate && endDate === startDate) {
+        return formatDateDisplay(startDate);
+      }
+      if (startDate) {
+        return singleEndLabel
+          ? `${formatDateDisplay(startDate)} • ${singleEndLabel}`
+          : `${formatDateDisplay(startDate)} - ...`;
+      }
       return placeholder;
     }
     if (selectedDate) return formatDateDisplay(selectedDate);
@@ -719,7 +745,7 @@ export default function ReusableCalendar({
   // 12-Year Grid range computation
   const yearsGrid = Array.from({ length: 12 }, (_, i) => decadeStart + i);
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ CALENDAR DROPDOWN COMPONENT â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ────────────────── CALENDAR DROPDOWN COMPONENT ──────────────────
   const calendarDropdown = (
     <div
       ref={popupRef}
@@ -733,13 +759,15 @@ export default function ReusableCalendar({
               top: coords.openUpward ? 'auto' : `${coords.top}px`,
               bottom: coords.openUpward ? `${window.innerHeight - coords.top}px` : 'auto',
               width: `${coords.width}px`,
+              maxWidth: 'calc(100vw - 24px)',
+              maxHeight: `${coords.maxHeight}px`,
               zIndex: 99999,
             }
       }
       className={
         isInline
           ? 'w-full max-w-[280px] p-2 space-y-2 select-none mx-auto'
-          : `w-[280px] p-3 theme-bg-surface border theme-border rounded-2xl shadow-xl space-y-2.5 animate-fade-in select-none backdrop-blur-md ${popupClassName}`
+          : `w-[280px] max-w-[calc(100vw-24px)] p-3 theme-bg-surface border-0 ring-0 rounded-2xl shadow-2xl space-y-2.5 animate-fade-in select-none backdrop-blur-md overflow-y-auto ${popupClassName}`
       }
     >
       {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 1. MONTH SELECTOR (3x4 Grid) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
@@ -1019,22 +1047,39 @@ export default function ReusableCalendar({
         </>
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ BOTTOM ACTION BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="pt-2 border-t theme-border flex items-center justify-between">
-        {(() => {
-          const isTodayDisabled = Boolean((minDate && todayStr < minDate) || (maxDate && todayStr > maxDate));
-          return (
+      {/* BOTTOM ACTION BAR */}
+      <div className="pt-2 border-0 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {(() => {
+            const isTodayDisabled = Boolean((minDate && todayStr < minDate) || (maxDate && todayStr > maxDate));
+            return (
+              <button
+                type="button"
+                disabled={isTodayDisabled}
+                onClick={handleSelectToday}
+                className="text-xs font-semibold theme-text-secondary hover:theme-text-primary px-2 py-0.5 rounded-md hover:theme-bg-elevated transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                title={isTodayDisabled ? 'Today is outside valid date range' : 'Select Today'}
+              >
+                {t('today', 'Today')}
+              </button>
+            );
+          })()}
+
+          {isRange && singleEndLabel && tempStart && !tempEnd && (
             <button
               type="button"
-              disabled={isTodayDisabled}
-              onClick={handleSelectToday}
-              className="text-xs font-semibold theme-text-secondary hover:theme-text-primary px-2 py-0.5 rounded-md hover:theme-bg-elevated transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-              title={isTodayDisabled ? 'Today is outside valid date range' : 'Select Today'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRangeSelect?.(tempStart, '');
+                setIsOpen(false);
+              }}
+              className="text-xs font-semibold theme-accent hover:opacity-85 px-2 py-0.5 rounded-md bg-[var(--accent-main)]/10 transition cursor-pointer"
+              title="Apply start date as ongoing"
             >
-              {t('today', 'Today')}
+              {singleEndLabel}
             </button>
-          );
-        })()}
+          )}
+        </div>
 
         {(selectedDate || startDate) && (
           <button
@@ -1055,7 +1100,14 @@ export default function ReusableCalendar({
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
       {!isInline && (
-        <div className="w-full">
+        <div
+          className="w-full"
+          onClick={() => {
+            if (!disabled && isRange) {
+              handleToggle();
+            }
+          }}
+        >
           <CustomInput
             ref={inputRef}
             id={id}

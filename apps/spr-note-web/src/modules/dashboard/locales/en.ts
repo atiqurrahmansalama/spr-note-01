@@ -11,7 +11,7 @@ export const en = {
   welcomeSubtitle: 'Here is what is happening across your institutional workspace today.',
   activeSession: 'Active Session',
   viewingAs: 'Dashboard View:',
-  switchView: 'Switch Role View (Super Admin)',
+  switchView: 'Switch Role View',
   customizeDashboard: 'Customize Dashboard',
   exitCustomize: 'Done Customizing',
   resetLayout: 'Reset to Default',

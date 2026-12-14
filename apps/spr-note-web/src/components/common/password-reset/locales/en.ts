@@ -14,6 +14,7 @@ export const en = {
   passwordMinLength: 'Password must be at least 8 characters long.',
   passwordsDoNotMatch: 'Passwords do not match.',
   generateButton: 'Generate New Password',
+  regeneratePreview: 'New Code',
   saveButton: 'Update Password',
   resetting: 'Resetting...',
   cancel: 'Cancel',

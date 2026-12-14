@@ -11,7 +11,7 @@ export const bn = {
   welcomeSubtitle: 'আজ আপনার শিক্ষাপ্রতিষ্ঠানের সামগ্রিক কার্যক্রমের রিয়েল-টাইম ওভারভিউ।',
   activeSession: 'সক্রিয় শিক্ষাবর্ষ',
   viewingAs: 'ড্যাশবোর্ড ভিউ:',
-  switchView: 'রোল ভিউ পরিবর্তন (সুপার অ্যাডমিন)',
+  switchView: 'রোল ভিউ পরিবর্তন',
   customizeDashboard: 'ড্যাশবোর্ড কাস্টমাইজ করুন',
   exitCustomize: 'সম্পন্ন',
   resetLayout: 'ডিফল্টে ফিরুন',

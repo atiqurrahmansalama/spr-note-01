@@ -49,6 +49,7 @@ export const bn = {
   descriptionPlaceholder: 'শিডিউলের বিস্তারিত, এজেন্ডা, নির্দেশনা বা মন্তব্য লিখুন...',
   dateAndTiming: 'তারিখ ও সময়সীমা',
   dateLabel: 'তারিখ',
+  dateAndDuration: 'তারিখ ও মেয়াদ',
   untilWhen: 'কত তারিখ পর্যন্ত?',
   ongoing: 'চলমান',
   specifyDate: 'তারিখ নির্ধারণ করুন',

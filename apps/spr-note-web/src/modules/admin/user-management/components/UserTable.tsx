@@ -170,7 +170,7 @@ export const UserTable: React.FC<UserTableProps> = ({
         const roleName = roleObj?.name || u.user_type || 'User';
         return (
           <div className="space-y-1">
-            <span className="text-xs font-semibold theme-text-primary block">
+            <span className="text-xs font-semibold theme-accent block">
               {roleName}
             </span>
             {showInstitutionScope && (
@@ -188,33 +188,17 @@ export const UserTable: React.FC<UserTableProps> = ({
       render: (u) => {
         const provider = resolveUserAuthProvider(u);
         const label = getAuthProviderLabel(provider, t);
-        if (provider === 'google') {
-          return (
-            <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-primary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
-              <ShieldCheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-              <span>{label}</span>
-            </span>
-          );
-        }
-        if (provider === 'id') {
-          return (
-            <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-primary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
-              <KeyIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-              <span>{label}</span>
-            </span>
-          );
-        }
-        if (provider === 'phone') {
-          return (
-            <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-secondary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
-              <PhoneIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>{label}</span>
-            </span>
-          );
-        }
+        const ProviderIcon =
+          provider === 'google'
+            ? ShieldCheckIcon
+            : provider === 'id'
+            ? KeyIcon
+            : provider === 'phone'
+            ? PhoneIcon
+            : MailIcon;
         return (
-          <span className="inline-flex items-center gap-1.5 theme-bg-sub theme-text-secondary border-0 text-xs px-2.5 py-1 rounded-lg font-medium">
-            <MailIcon className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex items-center gap-1.5 theme-accent text-xs font-medium">
+            <ProviderIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
             <span>{label}</span>
           </span>
         );

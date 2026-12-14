@@ -393,7 +393,8 @@ class GoogleOAuthAPITestCase(APITestCase):
         }
 
         response = self.client.post("/api/v1/auth/google/", {
-            "id_token": "fake-google-id-token"
+            "id_token": "fake-google-id-token",
+            "portal_context": "staff_onboarding",
         }, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)

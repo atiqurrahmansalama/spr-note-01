@@ -10,7 +10,6 @@ import {
   CalendarIcon,
   CheckIcon,
   ClockIcon,
-  ShapesIcon,
   UsersIcon,
 } from "../../../../components/ui/Icons";
 import ReusableCalendar from "../../../../components/common/ReusableCalendar";
@@ -764,9 +763,9 @@ export default function TimeScheduleDrawerForm({
             )}
           </div>
 
-          {/* Target Audience & System Impact Multi-Select */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
-            <div>
+          {/* Audience & Priority (Paired on 1 line even on narrow mobile drawers) */}
+          <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3">
+            <div className="min-w-0">
               <CustomSelect
                 label={t("targetAudience", "Audience")}
                 multiple={true}
@@ -779,31 +778,31 @@ export default function TimeScheduleDrawerForm({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <CustomSelect
-                label={t("impacts", "System Impacts")}
-                multiple={true}
-                value={formData.impacts}
-                onChange={(val) => setFormData({ ...formData, impacts: val })}
-                options={impactOptions}
-                placeholder={t("impacts", "Select Impacted Modules...")}
+                label={t("priority", "Priority")}
+                value={formData.priorityRank || 1}
+                onChange={(val) => setFormData({ ...formData, priorityRank: Number(val) })}
+                options={priorityRankOptions}
+                placeholder={t("priority", "Select Priority Rank...")}
                 showBadge={false}
                 showDescription={false}
+                direction="auto"
               />
             </div>
           </div>
 
-          {/* Priority & Precedence Rank */}
+          {/* System Impact Multi-Select */}
           <div>
             <CustomSelect
-              label={t("priority", "Priority")}
-              value={formData.priorityRank || 1}
-              onChange={(val) => setFormData({ ...formData, priorityRank: Number(val) })}
-              options={priorityRankOptions}
-              placeholder={t("priority", "Select Priority Rank...")}
+              label={t("impacts", "System Impacts")}
+              multiple={true}
+              value={formData.impacts}
+              onChange={(val) => setFormData({ ...formData, impacts: val })}
+              options={impactOptions}
+              placeholder={t("impacts", "Select Impacted Modules...")}
               showBadge={false}
               showDescription={false}
-              direction="auto"
             />
           </div>
 
@@ -867,12 +866,8 @@ export default function TimeScheduleDrawerForm({
           validationErrors={validationErrors}
         />
 
-        {/* â”€â”€â”€ 3. Visual Styling Section â”€â”€â”€ */}
-        <DrawerSection
-          title={t("visualAppearance", "Visual Appearance")}
-          icon={ShapesIcon}
-          variant="streamlined"
-        >
+        {/* Event Color Swatch & Recurring Update Scope (No redundant separate Visual Appearance section) */}
+        <div className="space-y-4">
           <EventColorPickerDropdown
             value={formData.color}
             onChange={(val) => setFormData({ ...formData, color: resolveCanonicalEventColor(val) })}
@@ -880,7 +875,7 @@ export default function TimeScheduleDrawerForm({
 
           {/* Apply Changes To Dropdown */}
           {isRecurringOrMultiDay && (
-            <div className="pt-2 animate-fade-in">
+            <div className="pt-1 animate-fade-in">
               <CustomSelect
                 label={t("applyChangesTo", "Apply Changes To")}
                 value={editScope}
@@ -892,7 +887,7 @@ export default function TimeScheduleDrawerForm({
               />
             </div>
           )}
-        </DrawerSection>
+        </div>
 
         {/* Reusable Drawer Footer */}
         <DrawerFooter
