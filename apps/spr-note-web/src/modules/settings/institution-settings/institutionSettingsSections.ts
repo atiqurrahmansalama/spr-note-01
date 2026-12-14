@@ -141,15 +141,6 @@ export const eventTypesSectionConfig: InstitutionSettingsSectionItem = {
 
 export const scheduleAndEventTypesSectionConfig: InstitutionSettingsSectionItem = workingSchedulesSectionConfig;
 
-export const impactScopesSectionConfig: InstitutionSettingsSectionItem = {
-  id: "impact-scopes",
-  group: "Calendar & Schedules",
-  title: "System Impact Scopes",
-  description: "Configure system modules affected by calendar events (Attendance, Notifications, etc.)",
-  icon: ChecklistIcon,
-  featureKey: ["nav_institution", "academy_calendar_events"],
-};
-
 // ─── Group 4: Attendance Policies ────────────────────────────────────────────
 
 export const attendanceDefaultViewSectionConfig: InstitutionSettingsSectionItem = {
@@ -309,7 +300,6 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   weeklyHolidaysSectionConfig,
   workingSchedulesSectionConfig,
   eventTypesSectionConfig,
-  impactScopesSectionConfig,
 
   // Group 4: Attendance Policies
   attendanceDefaultViewSectionConfig,

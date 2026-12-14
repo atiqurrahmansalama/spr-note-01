@@ -130,14 +130,6 @@ export const eventTypesSectionConfig: DeveloperToolsSectionItem = {
 
 export const scheduleAndEventTypesSectionConfig: DeveloperToolsSectionItem = workingSchedulesSectionConfig;
 
-export const impactScopesSectionConfig: DeveloperToolsSectionItem = {
-  id: "impact-scopes",
-  group: "Calendar & Schedules",
-  title: "System Impact Scopes",
-  description: "Configure system modules affected by calendar events (Attendance, Notifications, etc.)",
-  icon: ChecklistIcon,
-};
-
 // ─── Group 4: Attendance Policies ────────────────────────────────────────────
 
 export const attendanceDefaultViewSectionConfig: DeveloperToolsSectionItem = {
@@ -288,7 +280,6 @@ export const DEVELOPER_TOOLS_SECTIONS: DeveloperToolsSectionItem[] = [
   weeklyHolidaysSectionConfig,
   workingSchedulesSectionConfig,
   eventTypesSectionConfig,
-  impactScopesSectionConfig,
 
   // Group 4: Attendance Policies
   attendanceDefaultViewSectionConfig,

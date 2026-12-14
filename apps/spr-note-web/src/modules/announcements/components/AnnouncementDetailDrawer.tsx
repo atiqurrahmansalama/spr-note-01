@@ -2,7 +2,6 @@ import React from 'react';
 import { DrawerContainer } from '@/components/layout';
 import CustomButton from '@/components/ui/CustomButton';
 import {
-  ClassIcon,
   ClockIcon,
   EditIcon,
   HistoryIcon,
@@ -14,7 +13,6 @@ import {
 } from '@/components/ui/Icons';
 import { useTranslation } from '@/i18n';
 import {
-  ANNOUNCEMENT_AUDIENCES,
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_PRIORITIES,
   type AcademyAnnouncement,
@@ -47,8 +45,13 @@ export const AnnouncementDetailDrawer: React.FC<AnnouncementDetailDrawerProps> =
     ANNOUNCEMENT_CATEGORIES[item.category] || ANNOUNCEMENT_CATEGORIES.GENERAL;
   const priorityMeta =
     ANNOUNCEMENT_PRIORITIES[item.priority] || ANNOUNCEMENT_PRIORITIES.NORMAL;
-  const audienceMeta =
-    ANNOUNCEMENT_AUDIENCES[item.audience] || ANNOUNCEMENT_AUDIENCES.ALL;
+  const resolvedTargetLabel =
+    item.target_role_name ||
+    item.target_department_name ||
+    item.target_section_name ||
+    item.target_class_name ||
+    item.audience_label ||
+    t('audienceAll', 'All Members');
 
   return (
     <DrawerContainer
@@ -129,16 +132,23 @@ export const AnnouncementDetailDrawer: React.FC<AnnouncementDetailDrawerProps> =
           >
             {t(priorityMeta.i18nKey, priorityMeta.defaultLabel)}
           </span>
-          <span
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${audienceMeta.badgeClass}`}
-          >
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold theme-bg-app theme-text-primary">
             <UsersIcon className="w-3 h-3" />
-            <span>{t(audienceMeta.i18nKey, audienceMeta.defaultLabel)}</span>
+            <span>{resolvedTargetLabel}</span>
           </span>
-          {item.target_class_name && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold theme-bg-app theme-text-secondary">
-              <ClassIcon className="w-3 h-3" />
-              <span>{item.target_class_name}</span>
+          {item.is_scheduled && item.scheduled_publish_at && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/12 text-amber-600 dark:text-amber-400">
+              <ClockIcon className="w-3 h-3" />
+              <span>
+                {t('scheduledLabel', 'Scheduled for')}{' '}
+                {formatDate(item.scheduled_publish_at, {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
             </span>
           )}
         </div>

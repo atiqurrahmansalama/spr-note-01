@@ -131,13 +131,7 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           onSetDisplayMode('timeline');
                         }
                       }}
-                      className={`border-0 w-full p-1 @sm:p-1.5 @xl:p-2 flex flex-col justify-start transition-colors cursor-pointer group select-none rounded-md relative overflow-hidden ${
-                        hasWeekSpanningEvents
-                          ? hasWeekTasks
-                            ? 'aspect-square @[480px]:aspect-auto @[480px]:min-h-[116px] @[480px]:@sm:min-h-[124px] @[480px]:@xl:min-h-[134px]'
-                            : 'aspect-square @[480px]:aspect-auto @[480px]:min-h-[92px] @[480px]:@sm:min-h-[98px] @[480px]:@xl:min-h-[104px]'
-                          : 'aspect-square'
-                      } ${
+                      className={`border-0 w-full p-1 @sm:p-1.5 @xl:p-2 flex flex-col justify-start transition-colors cursor-pointer group select-none rounded-md relative overflow-hidden aspect-square @[480px]:min-h-[120px] @[480px]:@xl:min-h-[128px] ${
                         isToday
                           ? 'bg-transparent @[480px]:bg-[var(--accent-main)]/15 @[480px]:dark:bg-[var(--accent-main)]/25 @[480px]:hover:bg-[var(--accent-main)]/30'
                           : cell.isCurrentMonth

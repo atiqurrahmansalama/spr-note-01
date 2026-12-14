@@ -4,12 +4,12 @@ import {
   deleteAnnouncement,
   getAnnouncements,
   getAnnouncementSummary,
+  getAnnouncementTargetingMetadata,
   toggleArchiveAnnouncement,
   togglePinAnnouncement,
   togglePublishAnnouncement,
   updateAnnouncement,
 } from '@/api/announcements';
-import { fetchWithAuth } from '@/utils/authService';
 import { auth as authStore } from '@/utils/localStore';
 import { isUserAcademyAdmin, isUserSuperAdmin } from '@/utils/roleUtils';
 import { useTenant } from '@/context/TenantContext';
@@ -20,6 +20,7 @@ import type {
   AnnouncementFormPayload,
   AnnouncementStatusFilter,
   AnnouncementSummary,
+  TargetingOptionItem,
 } from '../types';
 
 const DEFAULT_SUMMARY: AnnouncementSummary = {
@@ -37,7 +38,12 @@ export function useAnnouncements() {
 
   const [announcements, setAnnouncements] = useState<AcademyAnnouncement[]>([]);
   const [summary, setSummary] = useState<AnnouncementSummary>(DEFAULT_SUMMARY);
-  const [classOptions, setClassOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [targetCategoryOptions, setTargetCategoryOptions] = useState<TargetingOptionItem[]>([]);
+  const [audienceGroupOptions, setAudienceGroupOptions] = useState<TargetingOptionItem[]>([]);
+  const [roleOptions, setRoleOptions] = useState<TargetingOptionItem[]>([]);
+  const [departmentOptions, setDepartmentOptions] = useState<TargetingOptionItem[]>([]);
+  const [classOptions, setClassOptions] = useState<TargetingOptionItem[]>([]);
+  const [sectionOptions, setSectionOptions] = useState<TargetingOptionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   // Filters
@@ -54,24 +60,29 @@ export function useAnnouncements() {
     return Boolean(user?.is_staff) || roleType === 'TEACHER' || roleType === 'STAFF';
   }, [activeTenantId]);
 
-  const loadClasses = useCallback(async () => {
+  const loadTargetingOptions = useCallback(async () => {
     try {
-      const res = await fetchWithAuth('/api/v1/classes/?page_size=500&all=true');
-      if (!res.ok) return;
-      const raw = await res.json();
-      const list = Array.isArray(raw) ? raw : raw?.results || [];
-      setClassOptions(
-        list
-          .filter((cls: any) => !cls?.is_deleted)
-          .map((cls: any) => ({
-            value: String(cls.id),
-            label: cls.name || `Class #${cls.id}`,
-          }))
+      const meta = await getAnnouncementTargetingMetadata();
+      setTargetCategoryOptions(
+        (meta.target_categories || []).map((tc) => ({
+          ...tc,
+          label: tc.i18n_key ? t(tc.i18n_key, tc.label) : tc.label,
+        }))
       );
+      setAudienceGroupOptions(
+        (meta.audience_groups || []).map((ag) => ({
+          ...ag,
+          label: ag.i18n_key ? t(ag.i18n_key, ag.label) : ag.label,
+        }))
+      );
+      setRoleOptions(meta.roles || []);
+      setDepartmentOptions(meta.departments || []);
+      setClassOptions(meta.classes || []);
+      setSectionOptions(meta.sections || []);
     } catch {
-      // ignore optional class load error
+      // ignore metadata fallback error
     }
-  }, [activeTenantId]);
+  }, [activeTenantId, t]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -104,8 +115,8 @@ export function useAnnouncements() {
   }, [loadAll]);
 
   useEffect(() => {
-    loadClasses();
-  }, [loadClasses]);
+    loadTargetingOptions();
+  }, [loadTargetingOptions]);
 
   const handleSaveAnnouncement = useCallback(
     async (payload: AnnouncementFormPayload, existingId?: string) => {
@@ -185,16 +196,22 @@ export function useAnnouncements() {
     setSearchQuery('');
   }, []);
 
-  const hasActiveFilters =
-    statusFilter !== 'ACTIVE' ||
-    categoryFilter !== 'ALL' ||
-    audienceFilter !== 'ALL' ||
-    Boolean(searchQuery.trim());
+  const activeFilterCount =
+    (categoryFilter !== 'ALL' ? 1 : 0) +
+    (audienceFilter !== 'ALL' ? 1 : 0) +
+    (searchQuery.trim() ? 1 : 0);
+
+  const hasActiveFilters = statusFilter !== 'ACTIVE' || activeFilterCount > 0;
 
   return {
     announcements,
     summary,
+    targetCategoryOptions,
+    audienceGroupOptions,
+    roleOptions,
+    departmentOptions,
     classOptions,
+    sectionOptions,
     loading,
     canManage,
     statusFilter,
@@ -206,6 +223,7 @@ export function useAnnouncements() {
     searchQuery,
     setSearchQuery,
     hasActiveFilters,
+    activeFilterCount,
     resetFilters,
     refreshAnnouncements: loadAll,
     handleSaveAnnouncement,

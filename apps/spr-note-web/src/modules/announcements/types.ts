@@ -8,12 +8,26 @@ export type AnnouncementCategory =
 
 export type AnnouncementPriority = 'NORMAL' | 'IMPORTANT' | 'URGENT';
 
-export type AnnouncementAudience =
-  | 'ALL'
-  | 'TEACHERS'
-  | 'STAFF'
-  | 'STUDENTS'
-  | 'ADMINS';
+export type AnnouncementAudience = string;
+
+export type AnnouncementTargetCategory = string;
+
+export interface TargetingOptionItem {
+  value: string;
+  label: string;
+  code?: string;
+  i18n_key?: string;
+  badge_class?: string;
+}
+
+export interface AnnouncementTargetingMetadata {
+  target_categories: TargetingOptionItem[];
+  audience_groups: TargetingOptionItem[];
+  roles: TargetingOptionItem[];
+  departments: TargetingOptionItem[];
+  classes: TargetingOptionItem[];
+  sections: TargetingOptionItem[];
+}
 
 export type AnnouncementStatusFilter = 'ACTIVE' | 'PINNED' | 'DRAFT' | 'ARCHIVED';
 
@@ -26,14 +40,24 @@ export interface AcademyAnnouncement {
   category_label?: string;
   priority: AnnouncementPriority;
   priority_label?: string;
+  target_category?: AnnouncementTargetCategory;
+  target_category_label?: string;
   audience: AnnouncementAudience;
   audience_label?: string;
+  target_role?: string | number | null;
+  target_role_name?: string;
+  target_department?: string | number | null;
+  target_department_name?: string;
   target_class?: string | number | null;
   target_class_name?: string;
+  target_section?: string | number | null;
+  target_section_name?: string;
   is_pinned: boolean;
   is_published: boolean;
   is_archived: boolean;
   notify_in_app: boolean;
+  scheduled_publish_at?: string | null;
+  is_scheduled?: boolean;
   expires_at?: string | null;
   is_expired?: boolean;
   sender?: string | number | null;
@@ -49,6 +73,7 @@ export interface AnnouncementSummary {
   pinned_count: number;
   urgent_count: number;
   draft_count: number;
+  scheduled_count?: number;
   archived_count: number;
 }
 
@@ -57,11 +82,16 @@ export interface AnnouncementFormPayload {
   body: string;
   category: AnnouncementCategory;
   priority: AnnouncementPriority;
+  target_category: AnnouncementTargetCategory;
   audience: AnnouncementAudience;
+  target_role?: string | number | null;
+  target_department?: string | number | null;
   target_class?: string | number | null;
+  target_section?: string | number | null;
   is_pinned: boolean;
   is_published: boolean;
   notify_in_app: boolean;
+  scheduled_publish_at?: string | null;
   expires_at?: string | null;
 }
 
@@ -129,38 +159,5 @@ export const ANNOUNCEMENT_PRIORITIES: Record<AnnouncementPriority, TaxonomyMeta>
     i18nKey: 'priorityUrgent',
     defaultLabel: 'Urgent',
     badgeClass: 'bg-rose-500/12 text-rose-600 dark:text-rose-400',
-  },
-};
-
-export const ANNOUNCEMENT_AUDIENCES: Record<AnnouncementAudience, TaxonomyMeta> = {
-  ALL: {
-    value: 'ALL',
-    i18nKey: 'audienceAll',
-    defaultLabel: 'All Members',
-    badgeClass: 'theme-bg-app theme-text-primary',
-  },
-  TEACHERS: {
-    value: 'TEACHERS',
-    i18nKey: 'audienceTeachers',
-    defaultLabel: 'Teachers Only',
-    badgeClass: 'bg-[var(--accent-main)]/10 text-[var(--accent-main)]',
-  },
-  STAFF: {
-    value: 'STAFF',
-    i18nKey: 'audienceStaff',
-    defaultLabel: 'All Staff & Faculty',
-    badgeClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
-  },
-  STUDENTS: {
-    value: 'STUDENTS',
-    i18nKey: 'audienceStudents',
-    defaultLabel: 'Students & Guardians',
-    badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  },
-  ADMINS: {
-    value: 'ADMINS',
-    i18nKey: 'audienceAdmins',
-    defaultLabel: 'Leadership',
-    badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
   },
 };

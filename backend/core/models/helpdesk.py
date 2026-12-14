@@ -110,14 +110,6 @@ class InstitutionalCommunication(models.Model):
     Internal notices, administrative memos, and official campus announcements.
     """
 
-    AUDIENCE_CHOICES = (
-        ('ALL', 'All Institutional Members'),
-        ('TEACHERS', 'Teaching Faculty Only'),
-        ('STAFF', 'All Staff & Faculty'),
-        ('STUDENTS', 'Students & Guardians'),
-        ('ADMINS', 'Administrative Leadership'),
-    )
-
     CATEGORY_CHOICES = (
         ('GENERAL', 'General Notice'),
         ('ACADEMIC', 'Academic & Exams'),
@@ -144,9 +136,31 @@ class InstitutionalCommunication(models.Model):
     body = models.TextField()
     category = models.CharField(max_length=32, choices=CATEGORY_CHOICES, default='GENERAL', db_index=True)
     priority = models.CharField(max_length=16, choices=PRIORITY_CHOICES, default='NORMAL', db_index=True)
-    audience = models.CharField(max_length=32, choices=AUDIENCE_CHOICES, default='ALL')
+    target_category = models.CharField(max_length=32, default='ALL', db_index=True)
+    audience = models.CharField(max_length=64, default='ALL')
+    target_role = models.ForeignKey(
+        'core.UserRole',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='targeted_announcements'
+    )
+    target_department = models.ForeignKey(
+        'core.AcademicDepartment',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='targeted_announcements'
+    )
     target_class = models.ForeignKey(
         'core.StudentClass',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='targeted_announcements'
+    )
+    target_section = models.ForeignKey(
+        'core.ClassSection',
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
@@ -156,6 +170,7 @@ class InstitutionalCommunication(models.Model):
     is_published = models.BooleanField(default=True)
     is_archived = models.BooleanField(default=False, db_index=True)
     notify_in_app = models.BooleanField(default=False)
+    scheduled_publish_at = models.DateTimeField(null=True, blank=True, db_index=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -174,7 +189,7 @@ class InstitutionalCommunication(models.Model):
         verbose_name_plural = "Institutional Communications"
 
     def __str__(self):
-        return f"{self.title} ({self.get_audience_display()})"
+        return f"{self.title} ({self.target_category or self.audience or 'ALL'})"
 
 
 class SystemBugReport(models.Model):

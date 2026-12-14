@@ -10,7 +10,7 @@ import {
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import CustomButton from '../../../../components/ui/CustomButton';
 import { getEventColors, getEventDisplayType } from './MasterTimeCalendar';
-import { calendarImpactScopesStore } from '../../../../utils/localStore';
+import { DEFAULT_SYSTEM_IMPACT_SCOPES } from '../../../../utils/localStore';
 import { useTenant } from '../../../../context/TenantContext';
 import { DrawerContainer } from '../../../../components/layout';
 import { useCalendarTranslation } from '../locales';
@@ -79,10 +79,6 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
       description: 'Delete the entire recurring schedule series completely.',
     },
   ], [effectiveDate]);
-
-  const allScopes = useMemo(() => {
-    return calendarImpactScopesStore.getScopes(activeTenantId);
-  }, [activeTenantId]);
 
   if (!event) return null;
 
@@ -214,7 +210,9 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
                   <span className="font-semibold theme-text-primary text-end break-words">
                     {event.impacts
                       .map((impactId: string) => {
-                        const matched = allScopes.find((i: any) => i.id === impactId || i.code === impactId);
+                        const matched = DEFAULT_SYSTEM_IMPACT_SCOPES.find(
+                          (i) => i.id === impactId || i.code === impactId
+                        );
                         return matched?.name || matched?.badge || impactId;
                       })
                       .join(', ')}

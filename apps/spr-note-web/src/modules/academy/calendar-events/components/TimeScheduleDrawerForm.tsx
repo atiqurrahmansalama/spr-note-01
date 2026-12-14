@@ -16,8 +16,8 @@ import ReusableCalendar from "../../../../components/common/ReusableCalendar";
 import {
   calendarEventTypesStore,
   calendarEventKindsStore,
-  calendarImpactScopesStore,
   calendarWorkingSchedulesStore,
+  DEFAULT_SYSTEM_IMPACT_SCOPES,
   masterCalendarStore,
   calendarSettings,
   getDynamicPriorityRankOptions,
@@ -143,7 +143,6 @@ export default function TimeScheduleDrawerForm({
   const [eventTypes, setEventTypes] = useState(() => calendarEventTypesStore.getEventTypes(activeTenantId));
   const [eventKinds, setEventKinds] = useState(() => calendarEventKindsStore.getKinds(activeTenantId));
   const [workingSchedules, setWorkingSchedules] = useState(() => calendarWorkingSchedulesStore.getSchedules(activeTenantId));
-  const [impactScopes, setImpactScopes] = useState(() => calendarImpactScopesStore.getScopes(activeTenantId));
   const [availableRoles, setAvailableRoles] = useState(() => {
     try {
       const key = activeTenantId ? `spr_local_roles_${activeTenantId}_v1` : "spr_local_roles_v1";
@@ -170,18 +169,16 @@ export default function TimeScheduleDrawerForm({
     ];
   });
 
-  // Fetch dynamic types, kinds, working schedules, impact scopes, and user roles from backend API / active institution
+  // Fetch dynamic types, kinds, working schedules, and user roles from backend API / active institution
   useEffect(() => {
     let isMounted = true;
     const loadTypes = () => {
       const types = calendarEventTypesStore.getEventTypes(activeTenantId);
       const kinds = calendarEventKindsStore.getKinds(activeTenantId);
-      const scopes = calendarImpactScopesStore.getScopes(activeTenantId);
       const schedules = calendarWorkingSchedulesStore.getSchedules(activeTenantId);
       if (isMounted) {
         setEventTypes(types || []);
         setEventKinds(kinds || []);
-        setImpactScopes(scopes || []);
         setWorkingSchedules(schedules || []);
       }
     };
@@ -226,19 +223,13 @@ export default function TimeScheduleDrawerForm({
     window.addEventListener("spr_calendar_event_types_updated", loadTypes);
     window.addEventListener("spr_calendar_event_kinds_updated", loadTypes);
     window.addEventListener("spr_calendar_working_schedules_updated", loadTypes);
-    window.addEventListener("spr_calendar_impact_scopes_updated", loadTypes);
     return () => {
       isMounted = false;
       window.removeEventListener("spr_calendar_event_types_updated", loadTypes);
       window.removeEventListener("spr_calendar_event_kinds_updated", loadTypes);
       window.removeEventListener("spr_calendar_working_schedules_updated", loadTypes);
-      window.removeEventListener("spr_calendar_impact_scopes_updated", loadTypes);
     };
   }, [activeTenantId]);
-
-  const activeScopes = useMemo(() => {
-    return (impactScopes || []).filter((s) => s.is_active !== false);
-  }, [impactScopes]);
 
   // Dynamic Audience Options based strictly on the active academy's roles (Zero Super Admin)
   const audienceOptions = useMemo(() => {
@@ -268,15 +259,14 @@ export default function TimeScheduleDrawerForm({
     return opts;
   }, [availableRoles]);
 
-  // Dynamic Impact Options based on Developer Tools System Impact Scopes
+  // System Impact Options (fixed system module integrations)
   const impactOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string; badge: string; description?: string }> = [
       { value: "ALL", label: "All Integrations (Entire System)", badge: "ALL", description: "" },
     ];
-    const active = (impactScopes || []).filter((s: any) => s.is_active !== false);
-    active.forEach((s: any) => {
+    DEFAULT_SYSTEM_IMPACT_SCOPES.forEach((s) => {
       const code = s.id || s.code;
-      const label = s.name || s.label || s.code;
+      const label = s.name || s.code;
       const badge = s.badge || s.code || s.name;
       if (code && !opts.some((o) => o.value === code)) {
         opts.push({
@@ -288,7 +278,7 @@ export default function TimeScheduleDrawerForm({
       }
     });
     return opts;
-  }, [impactScopes]);
+  }, []);
 
   const normalizeImpacts = (rawList, scopes = []) => {
     if (!Array.isArray(rawList)) return ["ALL"];
@@ -323,7 +313,7 @@ export default function TimeScheduleDrawerForm({
         }
       }
 
-      const initialImpacts = normalizeImpacts(rawImpacts, impactScopes);
+      const initialImpacts = normalizeImpacts(rawImpacts, DEFAULT_SYSTEM_IMPACT_SCOPES);
       const initialColor = resolveEventFormColor(event, event.category || defaultCategory, eventKinds, eventTypes);
 
       return {
@@ -357,7 +347,7 @@ export default function TimeScheduleDrawerForm({
     const initialColor = resolveEventFormColor({ title: initialTitle }, defaultCategory, eventKinds, eventTypes);
     const initialImpacts =
       Array.isArray(defaultImpacts) && defaultImpacts.length > 0
-        ? normalizeImpacts(defaultImpacts, impactScopes)
+        ? normalizeImpacts(defaultImpacts, DEFAULT_SYSTEM_IMPACT_SCOPES)
         : ["ALL"];
 
     return {
@@ -413,7 +403,7 @@ export default function TimeScheduleDrawerForm({
           }
         }
 
-        const initialImpacts = normalizeImpacts(rawImpacts, impactScopes);
+        const initialImpacts = normalizeImpacts(rawImpacts, DEFAULT_SYSTEM_IMPACT_SCOPES);
         const initialColor = resolveEventFormColor(event, event.category || defaultCategory, eventKinds, eventTypes);
 
         setFormData({
@@ -449,7 +439,7 @@ export default function TimeScheduleDrawerForm({
         }));
       }
     }
-  }, [event, initialDate, defaultCategory, impactScopes, eventKinds, eventTypes]);
+  }, [event, initialDate, defaultCategory, eventKinds, eventTypes]);
 
   const eventTitleOptions = useMemo<EventTitleOption[]>(() => {
     const isWorkingHoursCategory = formData.category === "WORKING_HOURS";

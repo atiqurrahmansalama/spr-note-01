@@ -23,7 +23,12 @@ export const AnnouncementsHubView: React.FC = () => {
   const {
     announcements,
     summary,
+    targetCategoryOptions,
+    audienceGroupOptions,
+    roleOptions,
+    departmentOptions,
     classOptions,
+    sectionOptions,
     loading,
     canManage,
     statusFilter,
@@ -35,6 +40,7 @@ export const AnnouncementsHubView: React.FC = () => {
     searchQuery,
     setSearchQuery,
     hasActiveFilters,
+    activeFilterCount,
     resetFilters,
     handleSaveAnnouncement,
     handleTogglePin,
@@ -57,7 +63,12 @@ export const AnnouncementsHubView: React.FC = () => {
       content: (
         <AnnouncementFormDrawer
           key="announcement-create-new"
+          targetCategoryOptions={targetCategoryOptions}
+          audienceGroupOptions={audienceGroupOptions}
+          roleOptions={roleOptions}
+          departmentOptions={departmentOptions}
           classOptions={classOptions}
+          sectionOptions={sectionOptions}
           onSave={handleSaveAnnouncement}
           onClose={closeRightSidebar}
         />
@@ -78,7 +89,12 @@ export const AnnouncementsHubView: React.FC = () => {
         <AnnouncementFormDrawer
           key={`announcement-edit-${item.id}-${item.updated_at}`}
           initialItem={item}
+          targetCategoryOptions={targetCategoryOptions}
+          audienceGroupOptions={audienceGroupOptions}
+          roleOptions={roleOptions}
+          departmentOptions={departmentOptions}
           classOptions={classOptions}
+          sectionOptions={sectionOptions}
           onSave={handleSaveAnnouncement}
           onClose={closeRightSidebar}
         />
@@ -134,8 +150,12 @@ export const AnnouncementsHubView: React.FC = () => {
           onCategoryChange={setCategoryFilter}
           audienceFilter={audienceFilter}
           onAudienceChange={setAudienceFilter}
+          audienceGroupOptions={audienceGroupOptions}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          hasActiveFilters={hasActiveFilters}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={resetFilters}
           summary={summary}
           canManage={canManage}
           onCreateNew={openCreateDrawer}

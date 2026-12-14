@@ -36,7 +36,6 @@ export {
   workingSchedulesSectionConfig,
   weeklyHolidaysSectionConfig,
   eventTypesSectionConfig,
-  impactScopesSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
   admissionSettingsSectionConfig,

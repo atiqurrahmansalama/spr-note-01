@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ClassIcon,
   ClockIcon,
   EditIcon,
   HistoryIcon,
@@ -12,7 +11,6 @@ import {
 } from '@/components/ui/Icons';
 import { useTranslation } from '@/i18n';
 import {
-  ANNOUNCEMENT_AUDIENCES,
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_PRIORITIES,
   type AcademyAnnouncement,
@@ -45,8 +43,13 @@ export const AnnouncementCard: React.FC<AnnouncementCardProps> = ({
     ANNOUNCEMENT_CATEGORIES[item.category] || ANNOUNCEMENT_CATEGORIES.GENERAL;
   const priorityMeta =
     ANNOUNCEMENT_PRIORITIES[item.priority] || ANNOUNCEMENT_PRIORITIES.NORMAL;
-  const audienceMeta =
-    ANNOUNCEMENT_AUDIENCES[item.audience] || ANNOUNCEMENT_AUDIENCES.ALL;
+  const resolvedTargetLabel =
+    item.target_role_name ||
+    item.target_department_name ||
+    item.target_section_name ||
+    item.target_class_name ||
+    item.audience_label ||
+    t('audienceAll', 'All Members');
 
   const stop = (e: React.MouseEvent, fn: () => void) => {
     e.stopPropagation();
@@ -87,7 +90,13 @@ export const AnnouncementCard: React.FC<AnnouncementCardProps> = ({
               </span>
             )}
 
-            {!item.is_published && (
+            {!item.is_published && item.is_scheduled && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/12 text-amber-600 dark:text-amber-400">
+                {t('scheduledBadge', 'Scheduled')}
+              </span>
+            )}
+
+            {!item.is_published && !item.is_scheduled && (
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold theme-bg-app theme-text-secondary">
                 {t('draftBadge', 'Draft')}
               </span>
@@ -122,17 +131,22 @@ export const AnnouncementCard: React.FC<AnnouncementCardProps> = ({
       {/* Bottom Audience, Author & Quick Action Footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold ${audienceMeta.badgeClass}`}
-          >
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold theme-bg-app theme-text-primary">
             <UsersIcon className="w-3 h-3" />
-            <span>{t(audienceMeta.i18nKey, audienceMeta.defaultLabel)}</span>
+            <span>{resolvedTargetLabel}</span>
           </span>
 
-          {item.target_class_name && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold theme-bg-app theme-text-secondary">
-              <ClassIcon className="w-3 h-3" />
-              <span>{item.target_class_name}</span>
+          {item.is_scheduled && item.scheduled_publish_at && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <ClockIcon className="w-3 h-3" />
+              <span>
+                {formatDate(item.scheduled_publish_at, {
+                  day: '2-digit',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
             </span>
           )}
 

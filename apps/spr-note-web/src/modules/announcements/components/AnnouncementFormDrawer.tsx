@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
-import { DrawerContainer } from '@/components/layout';
+import React, { useMemo, useState } from 'react';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
+import { DrawerContainer, DrawerSection } from '@/components/layout';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
+import TemplateTextarea from '@/components/ui/TemplateTextarea';
+import { InlineTimePicker } from '@repo/ui';
 import {
   BellIcon,
   FileTextIcon,
@@ -13,7 +16,6 @@ import {
 import { useToast } from '@/context/ToastContext';
 import { useTranslation } from '@/i18n';
 import {
-  ANNOUNCEMENT_AUDIENCES,
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_PRIORITIES,
   type AcademyAnnouncement,
@@ -21,18 +23,69 @@ import {
   type AnnouncementCategory,
   type AnnouncementFormPayload,
   type AnnouncementPriority,
+  type AnnouncementTargetCategory,
+  type TargetingOptionItem,
 } from '../types';
+
+export type SelectOptionItem = TargetingOptionItem;
 
 export interface AnnouncementFormDrawerProps {
   initialItem?: AcademyAnnouncement | null;
-  classOptions: Array<{ value: string; label: string }>;
+  targetCategoryOptions?: SelectOptionItem[];
+  audienceGroupOptions?: SelectOptionItem[];
+  roleOptions?: SelectOptionItem[];
+  departmentOptions?: SelectOptionItem[];
+  classOptions: SelectOptionItem[];
+  sectionOptions?: SelectOptionItem[];
   onSave: (payload: AnnouncementFormPayload, existingId?: string) => Promise<void>;
   onClose: () => void;
 }
 
+function getTodayLocalISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function extractLocalDateISO(isoStr?: string | null): string {
+  if (!isoStr) return '';
+  const parsed = new Date(isoStr);
+  if (Number.isNaN(parsed.getTime())) return String(isoStr).slice(0, 10);
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function extractLocalTime24(isoStr?: string | null): string {
+  if (!isoStr) return '09:00';
+  const parsed = new Date(isoStr);
+  if (Number.isNaN(parsed.getTime())) return '09:00';
+  const h = String(parsed.getHours()).padStart(2, '0');
+  const min = String(parsed.getMinutes()).padStart(2, '0');
+  return `${h}:${min}`;
+}
+
+function inferInitialTargetCategory(item?: AcademyAnnouncement | null): AnnouncementTargetCategory {
+  if (item?.target_category) return item.target_category;
+  if (item?.target_role) return 'ROLE';
+  if (item?.target_department) return 'DEPARTMENT';
+  if (item?.target_section) return 'SECTION';
+  if (item?.target_class) return 'CLASS';
+  if (item?.audience && item.audience !== 'ALL') return 'AUDIENCE';
+  return 'ALL';
+}
+
 export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
   initialItem,
+  targetCategoryOptions = [],
+  audienceGroupOptions = [],
+  roleOptions = [],
+  departmentOptions = [],
   classOptions,
+  sectionOptions = [],
   onSave,
   onClose,
 }) => {
@@ -40,50 +93,151 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
   const { t } = useTranslation('announcements');
 
   const isEditing = Boolean(initialItem?.id);
+  const todayISO = useMemo(() => getTodayLocalISO(), []);
 
   const [title, setTitle] = useState<string>(initialItem?.title || '');
   const [body, setBody] = useState<string>(initialItem?.body || '');
-  const [category, setCategory] = useState<AnnouncementCategory>(
-    initialItem?.category || 'GENERAL'
-  );
   const [priority, setPriority] = useState<AnnouncementPriority>(
     initialItem?.priority || 'NORMAL'
   );
-  const [audience, setAudience] = useState<AnnouncementAudience>(
-    initialItem?.audience || 'ALL'
+  const [category, setCategory] = useState<AnnouncementCategory>(
+    initialItem?.category || 'GENERAL'
+  );
+  const [targetCategory, setTargetCategory] = useState<AnnouncementTargetCategory>(
+    () => inferInitialTargetCategory(initialItem)
+  );
+  const [audience, setAudience] = useState<AnnouncementAudience>(() =>
+    initialItem?.audience && initialItem.audience !== 'ALL'
+      ? initialItem.audience
+      : audienceGroupOptions[0]?.value || ''
+  );
+  const [targetRole, setTargetRole] = useState<string>(
+    initialItem?.target_role ? String(initialItem.target_role) : ''
+  );
+  const [targetDepartment, setTargetDepartment] = useState<string>(
+    initialItem?.target_department ? String(initialItem.target_department) : ''
   );
   const [targetClass, setTargetClass] = useState<string>(
     initialItem?.target_class ? String(initialItem.target_class) : ''
+  );
+  const [targetSection, setTargetSection] = useState<string>(
+    initialItem?.target_section ? String(initialItem.target_section) : ''
   );
   const [expiresAt, setExpiresAt] = useState<string>(
     initialItem?.expires_at ? initialItem.expires_at.slice(0, 10) : ''
   );
   const [isPinned, setIsPinned] = useState<boolean>(initialItem?.is_pinned ?? false);
   const [isPublished, setIsPublished] = useState<boolean>(initialItem?.is_published ?? true);
+  const [scheduleDate, setScheduleDate] = useState<string>(() =>
+    extractLocalDateISO(initialItem?.scheduled_publish_at)
+  );
+  const [scheduleTime, setScheduleTime] = useState<string>(() =>
+    extractLocalTime24(initialItem?.scheduled_publish_at)
+  );
   const [notifyInApp, setNotifyInApp] = useState<boolean>(
     initialItem?.notify_in_app ?? !isEditing
   );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
-  const categoryOptions = Object.values(ANNOUNCEMENT_CATEGORIES).map((c) => ({
-    value: c.value,
-    label: t(c.i18nKey, c.defaultLabel),
-  }));
 
   const priorityOptions = Object.values(ANNOUNCEMENT_PRIORITIES).map((p) => ({
     value: p.value,
     label: t(p.i18nKey, p.defaultLabel),
   }));
 
-  const audienceOptions = Object.values(ANNOUNCEMENT_AUDIENCES).map((a) => ({
-    value: a.value,
-    label: t(a.i18nKey, a.defaultLabel),
+  const categoryOptions = Object.values(ANNOUNCEMENT_CATEGORIES).map((c) => ({
+    value: c.value,
+    label: t(c.i18nKey, c.defaultLabel),
   }));
 
-  const fullClassOptions = [
-    { value: '', label: t('allClasses', 'All Classes (Campus-wide)') },
-    ...classOptions,
-  ];
+  const resolvedTargetCategoryOptions = useMemo(() => {
+    if (targetCategoryOptions.length > 0) {
+      return targetCategoryOptions.map((tc) => ({
+        value: tc.value,
+        label: tc.i18n_key ? t(tc.i18n_key, tc.label) : tc.label,
+      }));
+    }
+    return [{ value: 'ALL', label: t('targetCatAll', 'All Campus (Everyone)') }];
+  }, [targetCategoryOptions, t]);
+
+  const resolvedAudienceGroupOptions = useMemo(
+    () =>
+      audienceGroupOptions
+        .filter((a) => a.value !== 'ALL')
+        .map((a) => ({
+          value: a.value,
+          label: a.i18n_key ? t(a.i18n_key, a.label) : a.label,
+        })),
+    [audienceGroupOptions, t]
+  );
+
+  const handleTargetCategoryChange = (nextCategory: AnnouncementTargetCategory) => {
+    const resolved = nextCategory || 'ALL';
+    setTargetCategory(resolved);
+    if (resolved === 'AUDIENCE' && (!audience || audience === 'ALL')) {
+      setAudience(resolvedAudienceGroupOptions[0]?.value || '');
+    }
+  };
+
+  const renderDynamicTargetControl = () => {
+    switch (targetCategory) {
+      case 'AUDIENCE':
+        return (
+          <CustomSelect
+            label={t('fieldAudience', 'Target Group')}
+            value={audience}
+            onChange={(val: AnnouncementAudience) => setAudience(val || '')}
+            options={resolvedAudienceGroupOptions}
+            searchable={false}
+          />
+        );
+      case 'ROLE':
+        return (
+          <CustomSelect
+            label={t('fieldTargetRole', 'Target Role')}
+            value={targetRole}
+            onChange={(val: string) => setTargetRole(val || '')}
+            options={roleOptions}
+            placeholder={t('selectRolePlaceholder', 'Select role')}
+            searchable
+          />
+        );
+      case 'DEPARTMENT':
+        return (
+          <CustomSelect
+            label={t('fieldTargetDepartment', 'Target Department')}
+            value={targetDepartment}
+            onChange={(val: string) => setTargetDepartment(val || '')}
+            options={departmentOptions}
+            placeholder={t('selectDepartmentPlaceholder', 'Select department')}
+            searchable
+          />
+        );
+      case 'CLASS':
+        return (
+          <CustomSelect
+            label={t('fieldTargetClass', 'Target Class')}
+            value={targetClass}
+            onChange={(val: string) => setTargetClass(val || '')}
+            options={classOptions}
+            placeholder={t('selectClassPlaceholder', 'Select class')}
+            searchable
+          />
+        );
+      case 'SECTION':
+        return (
+          <CustomSelect
+            label={t('fieldTargetSection', 'Target Section')}
+            value={targetSection}
+            onChange={(val: string) => setTargetSection(val || '')}
+            options={sectionOptions}
+            placeholder={t('selectSectionPlaceholder', 'Select section')}
+            searchable
+          />
+        );
+      default:
+        return null;
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +249,39 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
       return;
     }
 
+    if (
+      (targetCategory === 'ROLE' && !targetRole) ||
+      (targetCategory === 'DEPARTMENT' && !targetDepartment) ||
+      (targetCategory === 'CLASS' && !targetClass) ||
+      (targetCategory === 'SECTION' && !targetSection)
+    ) {
+      showToast(
+        t(
+          'validationTargetRequired',
+          'Please select a target entry for the selected target category.'
+        ),
+        'warning'
+      );
+      return;
+    }
+
+    let scheduledPublishISO: string | null = null;
+    if (!isPublished && scheduleDate) {
+      const timePart = scheduleTime || '09:00';
+      const combined = new Date(`${scheduleDate}T${timePart}:00`);
+      if (Number.isNaN(combined.getTime()) || combined.getTime() <= Date.now()) {
+        showToast(
+          t(
+            'validationSchedulePast',
+            'Scheduled publish date and time must be in the future.'
+          ),
+          'warning'
+        );
+        return;
+      }
+      scheduledPublishISO = combined.toISOString();
+    }
+
     setIsSubmitting(true);
     try {
       await onSave(
@@ -103,11 +290,23 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
           body: body.trim(),
           category,
           priority,
-          audience,
-          target_class: targetClass || null,
+          target_category: targetCategory,
+          audience:
+            targetCategory === 'ALL'
+              ? 'ALL'
+              : targetCategory === 'AUDIENCE'
+              ? audience
+              : targetCategory === 'CLASS' || targetCategory === 'SECTION'
+              ? 'STUDENTS'
+              : 'ALL',
+          target_role: targetCategory === 'ROLE' ? targetRole || null : null,
+          target_department: targetCategory === 'DEPARTMENT' ? targetDepartment || null : null,
+          target_class: targetCategory === 'CLASS' ? targetClass || null : null,
+          target_section: targetCategory === 'SECTION' ? targetSection || null : null,
           is_pinned: isPinned,
           is_published: isPublished,
           notify_in_app: notifyInApp,
+          scheduled_publish_at: scheduledPublishISO,
           expires_at: expiresAt ? `${expiresAt}T23:59:59Z` : null,
         },
         initialItem?.id
@@ -117,6 +316,14 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  const submitLabel = isEditing
+    ? t('updateSubmit', 'Update Announcement')
+    : isPublished
+    ? t('publishSubmit', 'Publish Announcement')
+    : scheduleDate
+    ? t('scheduleSubmit', 'Schedule Announcement')
+    : t('saveDraftSubmit', 'Save Draft');
 
   return (
     <DrawerContainer
@@ -135,11 +342,7 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
             loading={isSubmitting}
             loadingText={t('saving', 'Saving...')}
           >
-            {isEditing
-              ? t('updateSubmit', 'Update Announcement')
-              : isPublished
-              ? t('publishSubmit', 'Publish Announcement')
-              : t('saveDraftSubmit', 'Save Draft')}
+            {submitLabel}
           </CustomButton>
         </div>
       }
@@ -150,14 +353,11 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
         className="@container space-y-6 pt-2"
       >
         {/* Section 1: Content */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 pb-2">
-            <FileTextIcon className="w-4 h-4 theme-accent" />
-            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
-              {t('sectionContentHeading', 'Announcement Content')}
-            </h4>
-          </div>
-
+        <DrawerSection
+          title={t('sectionContentHeading', 'Announcement Content')}
+          icon={FileTextIcon}
+          variant="streamlined"
+        >
           <CustomInput
             label={t('fieldTitle', 'Announcement Headline')}
             required
@@ -169,34 +369,29 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
             )}
           />
 
-          <CustomInput
+          <TemplateTextarea
             label={t('fieldBody', 'Notice Details')}
             required
-            rows={6}
-            autoResize
+            rows={9}
+            moduleKey="announcements"
+            namespace="announcements"
+            category="general"
+            scopeMode="tenant"
+            textareaClassName="min-h-[190px]"
             value={body}
             onChange={(val: string) => setBody(String(val || ''))}
             placeholder={t('fieldBodyPlaceholder', 'Write the full announcement details clearly...')}
           />
-        </div>
+        </DrawerSection>
 
         {/* Section 2: Targeting & Classification */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 pb-2">
-            <UsersIcon className="w-4 h-4 theme-accent" />
-            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
-              {t('sectionTargetingHeading', 'Targeting & Classification')}
-            </h4>
-          </div>
-
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <CustomSelect
-              label={t('fieldCategory', 'Category')}
-              value={category}
-              onChange={(val: AnnouncementCategory) => setCategory(val || 'GENERAL')}
-              options={categoryOptions}
-              searchable={false}
-            />
+        <DrawerSection
+          title={t('sectionTargetingHeading', 'Targeting & Classification')}
+          icon={UsersIcon}
+          variant="streamlined"
+        >
+          {/* Priority Level & Category always on 1 line even on small screens */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <CustomSelect
               label={t('fieldPriority', 'Priority Level')}
               value={priority}
@@ -205,77 +400,114 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
               searchable={false}
             />
             <CustomSelect
-              label={t('fieldAudience', 'Target Audience')}
-              value={audience}
-              onChange={(val: AnnouncementAudience) => setAudience(val || 'ALL')}
-              options={audienceOptions}
+              label={t('fieldCategory', 'Category')}
+              value={category}
+              onChange={(val: AnnouncementCategory) => setCategory(val || 'GENERAL')}
+              options={categoryOptions}
               searchable={false}
             />
+          </div>
+
+          {/* Target Category + dynamic sibling dropdown on the same 1 line */}
+          <div
+            className={
+              targetCategory === 'ALL'
+                ? 'grid grid-cols-1'
+                : 'grid grid-cols-2 gap-2.5 sm:gap-3'
+            }
+          >
             <CustomSelect
-              label={t('fieldTargetClass', 'Target Class')}
-              value={targetClass}
-              onChange={(val: string) => setTargetClass(val || '')}
-              options={fullClassOptions}
-              searchable
+              label={t('fieldTargetCategory', 'Target Category')}
+              value={targetCategory}
+              onChange={(val: AnnouncementTargetCategory) => handleTargetCategoryChange(val)}
+              options={resolvedTargetCategoryOptions}
+              searchable={false}
+            />
+            {renderDynamicTargetControl()}
+          </div>
+
+          {/* Expiry Date reusing project calendar picker */}
+          <ReusableCalendar
+            label={t('fieldExpiresAt', 'Expiry Date (Optional)')}
+            optional
+            clearable
+            selectedDate={expiresAt}
+            onSelectDate={(val: string) => setExpiresAt(val || '')}
+            minDate={todayISO}
+            placeholder={t('selectExpiryDate', 'Select expiry date')}
+          />
+        </DrawerSection>
+
+        {/* Section 3: Publishing Options */}
+        <DrawerSection
+          title={t('sectionPublishingHeading', 'Delivery & Visibility')}
+          icon={BellIcon}
+          variant="streamlined"
+          bodyClassName="space-y-2.5"
+        >
+          <div className="p-3.5 rounded-2xl theme-bg-app border-0">
+            <CustomCheckbox
+              checked={isPinned}
+              onChange={(checked: boolean) => setIsPinned(checked)}
+              label={t('optionPinTop', 'Pin to top of notice board')}
+              description={t(
+                'optionPinTopDesc',
+                'Keep highlighted above standard announcements and on dashboards'
+              )}
             />
           </div>
 
-          <CustomInput
-            type="date"
-            label={t('fieldExpiresAt', 'Expiry Date (Optional)')}
-            optional
-            value={expiresAt}
-            onChange={(val: string) => setExpiresAt(String(val || ''))}
-          />
-        </div>
+          <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-3">
+            <CustomCheckbox
+              checked={isPublished}
+              onChange={(checked: boolean) => setIsPublished(checked)}
+              label={t('optionPublishNow', 'Publish immediately')}
+              description={t(
+                'optionPublishNowDesc',
+                'Visible immediately to recipients (uncheck to schedule or save draft)'
+              )}
+            />
 
-        {/* Section 3: Publishing Options */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 pb-1">
-            <BellIcon className="w-4 h-4 theme-accent" />
-            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
-              {t('sectionPublishingHeading', 'Delivery & Visibility')}
-            </h4>
+            {!isPublished && (
+              <div className="pt-2 space-y-2 animate-fade-in">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <ReusableCalendar
+                    label={t('fieldPublishDate', 'Publish Date')}
+                    clearable
+                    selectedDate={scheduleDate}
+                    onSelectDate={(val: string) => setScheduleDate(val || '')}
+                    minDate={todayISO}
+                    placeholder={t('selectPublishDate', 'Select publish date')}
+                  />
+                  <InlineTimePicker
+                    label={t('fieldPublishTime', 'Publish Time')}
+                    value={scheduleTime}
+                    onChange={(val: string) => setScheduleTime(val || '09:00')}
+                    size="md"
+                  />
+                </div>
+                <p className="text-[11px] theme-text-secondary">
+                  {t(
+                    'schedulePublishHint',
+                    'Pick a date and time to schedule auto-publish, or leave empty to save as draft.'
+                  )}
+                </p>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2.5">
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0">
-              <CustomCheckbox
-                checked={isPinned}
-                onChange={(checked: boolean) => setIsPinned(checked)}
-                label={t('optionPinTop', 'Pin to top of notice board')}
-                description={t(
-                  'optionPinTopDesc',
-                  'Keep highlighted above standard announcements and on dashboards'
-                )}
-              />
-            </div>
-
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0">
-              <CustomCheckbox
-                checked={isPublished}
-                onChange={(checked: boolean) => setIsPublished(checked)}
-                label={t('optionPublishNow', 'Publish immediately')}
-                description={t(
-                  'optionPublishNowDesc',
-                  'Visible to selected target audience right away (uncheck to save as draft)'
-                )}
-              />
-            </div>
-
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0">
-              <CustomCheckbox
-                checked={notifyInApp}
-                onChange={(checked: boolean) => setNotifyInApp(checked)}
-                label={t('optionNotifyInApp', 'Send in-app notification alert')}
-                description={t(
-                  'optionNotifyInAppDesc',
-                  'Deliver instant in-app bell notification to matching members'
-                )}
-              />
-            </div>
+          <div className="p-3.5 rounded-2xl theme-bg-app border-0">
+            <CustomCheckbox
+              checked={notifyInApp}
+              onChange={(checked: boolean) => setNotifyInApp(checked)}
+              label={t('optionNotifyInApp', 'Send in-app notification alert')}
+              description={t(
+                'optionNotifyInAppDesc',
+                'Deliver instant in-app bell notification to matching members'
+              )}
+            />
           </div>
-        </div>
+        </DrawerSection>
       </form>
     </DrawerContainer>
   );

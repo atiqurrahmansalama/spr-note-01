@@ -3,6 +3,7 @@ import type {
   AcademyAnnouncement,
   AnnouncementFormPayload,
   AnnouncementSummary,
+  AnnouncementTargetingMetadata,
 } from '@/modules/announcements/types';
 
 export interface GetAnnouncementsParams {
@@ -104,6 +105,21 @@ export async function toggleArchiveAnnouncement(id: string): Promise<AcademyAnno
   });
   if (!response.ok) {
     throw new Error('Failed to update archive status');
+  }
+  return response.json();
+}
+
+export async function getAnnouncementTargetingMetadata(): Promise<AnnouncementTargetingMetadata> {
+  const response = await fetchWithAuth(`${BASE_ENDPOINT}targeting-metadata/`);
+  if (!response.ok) {
+    return {
+      target_categories: [{ value: 'ALL', label: 'All Campus (Everyone)', i18n_key: 'targetCatAll' }],
+      audience_groups: [],
+      roles: [],
+      departments: [],
+      classes: [],
+      sections: [],
+    };
   }
   return response.json();
 }

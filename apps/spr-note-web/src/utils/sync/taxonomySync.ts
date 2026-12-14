@@ -65,7 +65,6 @@ export const syncTenantTaxonomies = async (
       calendar_event_types: `spr_calendar_event_types_${tid}`,
       document_types: `spr_document_types_${tid}`,
       working_schedules: `spr_working_schedules_${tid}`,
-      impact_scopes: `spr_impact_scopes_${tid}`,
       admission_doc_requirements: `spr_admission_doc_requirements_${tid}`,
       staff_recruitment_requirements: `spr_staff_recruitment_requirements_${tid}`,
       admission_settings: `spr_admission_settings_${tid}`,

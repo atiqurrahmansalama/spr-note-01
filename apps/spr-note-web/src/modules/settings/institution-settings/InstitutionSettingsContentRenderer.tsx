@@ -13,7 +13,6 @@ import {
 import {
   WorkingSchedulesPanel,
   EventTypesPanel,
-  ImpactScopesPanel,
 } from "@/modules/academy/calendar-events/CalendarSchedulesTaxonomyPanels";
 import WeeklyHolidaySettingsPanel from "@/modules/academy/calendar-events/WeeklyHolidaySettingsPanel";
 import {
@@ -163,13 +162,6 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
       {(currentRenderSection === "event-restrictions" || currentRenderSection === "attendance-off-events") && (
         <div className="w-full animate-fade-in">
           <AttendanceSettingsView isEmbedded={true} activeSectionOverride="event-restrictions" />
-        </div>
-      )}
-
-      {/* Section 3.5: System Impact Scopes */}
-      {currentRenderSection === "impact-scopes" && (
-        <div className="w-full animate-fade-in">
-          <ImpactScopesPanel activeTenantId={activeTenantId} />
         </div>
       )}
 

@@ -88,7 +88,6 @@ export function writeJSON<T = any>(key: string, value: T): void {
           "calendar_event_types",
           "document_types",
           "working_schedules",
-          "impact_scopes",
           "admission_doc_requirements",
           "staff_recruitment_requirements",
           "period_categories",

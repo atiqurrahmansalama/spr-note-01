@@ -344,8 +344,14 @@ export default function CustomTimePicker({
               className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 grid grid-cols-2 gap-1.5 z-0"
               style={{ height: WHEEL_ITEM_HEIGHT }}
             >
-              <div className="rounded-xl theme-bg-accent shadow-xs" />
-              <div className="rounded-xl theme-bg-accent shadow-xs" />
+              <div
+                className="h-full rounded-xl theme-bg-accent shadow-xs"
+                style={{ backgroundColor: 'var(--accent-main)' }}
+              />
+              <div
+                className="h-full rounded-xl theme-bg-accent shadow-xs"
+                style={{ backgroundColor: 'var(--accent-main)' }}
+              />
             </div>
 
             {/* Subtle Top & Bottom Edge Fade Masks */}
@@ -426,9 +432,12 @@ export default function CustomTimePicker({
             <div className="relative inline-grid grid-cols-2 items-center p-0.5 rounded-lg theme-bg-surface shadow-xs">
               <span
                 aria-hidden="true"
-                className={`absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md theme-bg-accent shadow-xs transition-all duration-200 ease-out ${
-                  selPeriod === 'pm' ? 'left-[calc(50%+1px)]' : 'left-0.5'
-                }`}
+                className="absolute top-0.5 bottom-0.5 rounded-md theme-bg-accent shadow-xs transition-all duration-200 ease-out"
+                style={{
+                  width: 'calc(50% - 2px)',
+                  left: selPeriod === 'pm' ? 'calc(50% + 1px)' : '2px',
+                  backgroundColor: 'var(--accent-main)',
+                }}
               />
               {['am', 'pm'].map((p) => {
                 const isSel = selPeriod === p;
