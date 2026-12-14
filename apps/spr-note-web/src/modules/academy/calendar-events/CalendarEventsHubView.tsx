@@ -13,7 +13,7 @@ import {
   DayTasksDrawerContent,
   MyTasksHubView,
 } from './components';
-import { masterCalendarStore, calendarSettings } from '../../../utils/localStore';
+import { masterCalendarStore, calendarSettings, calendarEventTypesStore } from '../../../utils/localStore';
 import {
   syncCalendarEventsFromServer,
   pushCalendarEventToServer,
@@ -175,6 +175,7 @@ export default function CalendarEventsHubView() {
         showToast(t('createSuccess', 'New schedule / event created successfully!'), 'success');
       }
       loadEvents();
+      calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(activeTenantId);
       void pushCalendarEventToServer(activeTenantId, savedRecord);
     } catch (err) {
       showToast(t('saveError', 'Failed to save event'), 'error');

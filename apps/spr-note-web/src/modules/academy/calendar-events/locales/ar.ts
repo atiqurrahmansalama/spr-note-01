@@ -225,5 +225,6 @@ export const ar = {
   weekday_WEDNESDAY: 'الأربعاء',
   weekday_THURSDAY: 'الخميس',
   weekday_FRIDAY: 'الجمعة',
+  audienceAndImpact: 'الفئة المستهدفة وتأثير النظام',
 };
 

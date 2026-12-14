@@ -225,5 +225,6 @@ export const en = {
   weekday_WEDNESDAY: 'Wednesday',
   weekday_THURSDAY: 'Thursday',
   weekday_FRIDAY: 'Friday',
+  audienceAndImpact: 'Audience & System Impact',
 };
 

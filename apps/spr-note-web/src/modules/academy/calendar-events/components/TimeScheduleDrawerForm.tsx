@@ -763,50 +763,7 @@ export default function TimeScheduleDrawerForm({
             )}
           </div>
 
-          {/* Audience & Priority (Paired on 1 line even on narrow mobile drawers) */}
-          <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3">
-            <div className="min-w-0">
-              <CustomSelect
-                label={t("targetAudience", "Audience")}
-                multiple={true}
-                value={formData.audience}
-                onChange={(val) => setFormData({ ...formData, audience: val })}
-                options={audienceOptions}
-                placeholder={t("targetAudience", "Select Target Roles...")}
-                showBadge={false}
-                showDescription={false}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <CustomSelect
-                label={t("priority", "Priority")}
-                value={formData.priorityRank || 1}
-                onChange={(val) => setFormData({ ...formData, priorityRank: Number(val) })}
-                options={priorityRankOptions}
-                placeholder={t("priority", "Select Priority Rank...")}
-                showBadge={false}
-                showDescription={false}
-                direction="auto"
-              />
-            </div>
-          </div>
-
-          {/* System Impact Multi-Select */}
-          <div>
-            <CustomSelect
-              label={t("impacts", "System Impacts")}
-              multiple={true}
-              value={formData.impacts}
-              onChange={(val) => setFormData({ ...formData, impacts: val })}
-              options={impactOptions}
-              placeholder={t("impacts", "Select Impacted Modules...")}
-              showBadge={false}
-              showDescription={false}
-            />
-          </div>
-
-          {/* Description / Notes */}
+          {/* Description / Notes directly below Schedule / Event Title */}
           <div>
             <CustomInput
               type="textarea"
@@ -866,8 +823,56 @@ export default function TimeScheduleDrawerForm({
           validationErrors={validationErrors}
         />
 
-        {/* Event Color Swatch & Recurring Update Scope (No redundant separate Visual Appearance section) */}
-        <div className="space-y-4">
+        {/* Separate Section: Audience, Priority, System Impacts & Event Color */}
+        <DrawerSection
+          title={t("audienceAndImpact", "Audience & System Impact")}
+          icon={CalendarIcon}
+          variant="streamlined"
+        >
+          {/* Audience & Priority (Paired on 1 line even on narrow mobile drawers) */}
+          <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3">
+            <div className="min-w-0">
+              <CustomSelect
+                label={t("targetAudience", "Audience")}
+                multiple={true}
+                value={formData.audience}
+                onChange={(val) => setFormData({ ...formData, audience: val })}
+                options={audienceOptions}
+                placeholder={t("targetAudience", "Select Target Roles...")}
+                showBadge={false}
+                showDescription={false}
+              />
+            </div>
+
+            <div className="min-w-0">
+              <CustomSelect
+                label={t("priority", "Priority")}
+                value={formData.priorityRank || 1}
+                onChange={(val) => setFormData({ ...formData, priorityRank: Number(val) })}
+                options={priorityRankOptions}
+                placeholder={t("priority", "Select Priority Rank...")}
+                showBadge={false}
+                showDescription={false}
+                direction="auto"
+              />
+            </div>
+          </div>
+
+          {/* System Impact Multi-Select */}
+          <div>
+            <CustomSelect
+              label={t("impacts", "System Impacts")}
+              multiple={true}
+              value={formData.impacts}
+              onChange={(val) => setFormData({ ...formData, impacts: val })}
+              options={impactOptions}
+              placeholder={t("impacts", "Select Impacted Modules...")}
+              showBadge={false}
+              showDescription={false}
+            />
+          </div>
+
+          {/* Event Color Swatch */}
           <EventColorPickerDropdown
             value={formData.color}
             onChange={(val) => setFormData({ ...formData, color: resolveCanonicalEventColor(val) })}
@@ -887,7 +892,7 @@ export default function TimeScheduleDrawerForm({
               />
             </div>
           )}
-        </div>
+        </DrawerSection>
 
         {/* Reusable Drawer Footer */}
         <DrawerFooter

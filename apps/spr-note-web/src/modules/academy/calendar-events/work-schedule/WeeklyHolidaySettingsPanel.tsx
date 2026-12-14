@@ -1,10 +1,9 @@
-﻿import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useToast } from "../../../../context/ToastContext";
 import { useTenant } from "../../../../context/TenantContext";
 import {
   weeklyHolidaysStore,
   WEEKDAY_OPTIONS,
-  DEFAULT_WEEKLY_HOLIDAYS_CONFIG,
   type WeeklyHolidaysConfig,
 } from "../../../../stores/calendar";
 import {
@@ -104,14 +103,6 @@ export const WeeklyHolidaySettingsPanel: React.FC<WeeklyHolidaySettingsPanelProp
     return JSON.stringify(config) !== JSON.stringify(savedConfig);
   }, [config, savedConfig]);
 
-  const isDefaultConfig = useMemo(() => {
-    return (
-      JSON.stringify(config.weekendDays) === JSON.stringify(DEFAULT_WEEKLY_HOLIDAYS_CONFIG.weekendDays) &&
-      Boolean(config.affectsTimetable) === Boolean(DEFAULT_WEEKLY_HOLIDAYS_CONFIG.affectsTimetable) &&
-      Boolean(config.affectsAttendance) === Boolean(DEFAULT_WEEKLY_HOLIDAYS_CONFIG.affectsAttendance)
-    );
-  }, [config]);
-
   const handleToggleDay = (dayCode: string) => {
     setConfig((prev) => {
       const exists = prev.weekendDays.includes(dayCode);
@@ -165,10 +156,6 @@ export const WeeklyHolidaySettingsPanel: React.FC<WeeklyHolidaySettingsPanelProp
     }
   };
 
-  const handleReset = () => {
-    setConfig(DEFAULT_WEEKLY_HOLIDAYS_CONFIG);
-  };
-
   const workingDays = useMemo(() => {
     return WEEKDAY_OPTIONS.filter((w) => !config.weekendDays.includes(w.code));
   }, [config.weekendDays]);
@@ -212,16 +199,6 @@ export const WeeklyHolidaySettingsPanel: React.FC<WeeklyHolidaySettingsPanelProp
         </div>
 
         <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
-          {!isDefaultConfig && (
-            <CustomButton
-              type="button"
-              variant="sub"
-              size="sm"
-              onClick={handleReset}
-            >
-              {t("resetDefault", "Reset")}
-            </CustomButton>
-          )}
           {hasChanges && (
             <CustomButton
               type="button"

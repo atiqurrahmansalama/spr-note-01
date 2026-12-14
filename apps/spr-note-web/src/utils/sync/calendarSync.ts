@@ -1,4 +1,4 @@
-﻿/**
+/**
  * SPR Note — Cloud Calendar & Weekly Holiday Synchronization Engine
  * =================================================================
  * Two-way offline-first synchronization between backend `AcademicCalendarEvent`
@@ -18,6 +18,7 @@ import apiClient from "../../api/axios";
 import {
   masterCalendarStore,
   weeklyHolidaysStore,
+  calendarEventTypesStore,
   WEEKDAY_OPTIONS,
   type CalendarEventRecord,
   type WeeklyHolidaysConfig,
@@ -242,6 +243,7 @@ export async function syncCalendarEventsFromServer(
 
       const reconciled = [...serverEvents, ...pendingLocals];
       masterCalendarStore.saveEvents(tenantId, reconciled);
+      calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId, reconciled);
 
       // Keep local weekly holiday config aligned if server holds an active weekly holiday event
       const weeklyEvent = serverEvents.find((e) => e.isWeeklyHolidayEvent);
@@ -321,6 +323,7 @@ export async function pushCalendarEventToServer(
             : item
         );
         masterCalendarStore.saveEvents(tenantId, replaced);
+        calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId, replaced);
       }
     } catch (err) {
       console.warn("[CalendarSync] Failed to push event to server, flagged offline:", err);
@@ -430,6 +433,7 @@ export async function syncWeeklyHolidayToServer(
     };
 
     await pushCalendarEventToServer(tenantId, eventPayload);
+    calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId);
   } else if (existing && isUuid(existing.id)) {
     await syncCalendarDeleteToServer(tenantId, existing.id, { deleteScope: "ALL_EVENTS" });
   }

@@ -225,5 +225,6 @@ export const bn = {
   weekday_WEDNESDAY: 'বুধবার',
   weekday_THURSDAY: 'বৃহস্পতিবার',
   weekday_FRIDAY: 'শুক্রবার',
+  audienceAndImpact: 'অডিয়েন্স ও সিস্টেম প্রভাব',
 };
 

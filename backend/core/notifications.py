@@ -977,40 +977,212 @@ def notify_staff_leave_action(leave_request, action_status):
         logger.error(f"Error in notify_staff_leave_action: {str(e)}")
 
 
+def _collect_daily_report_recipients(institution, report, student):
+    """
+    Resolve unique recipient accounts for Student, Class Teacher(s), and Guardian(s)
+    associated with a Daily Progress Report.
+    """
+    from core.models import TeacherAssignment
+    from django.db.models import Q
+
+    student_user = getattr(student, "user", None) if student else None
+    if student_user and not getattr(student_user, "is_active", True):
+        student_user = None
+
+    teacher_users = []
+    seen_teacher_ids = set()
+
+    def _add_teacher(u):
+        if u and getattr(u, "is_active", True) and u.id not in seen_teacher_ids:
+            seen_teacher_ids.add(u.id)
+            teacher_users.append(u)
+
+    target_class = getattr(report, "student_class", None) or (
+        getattr(student, "student_class", None) if student else None
+    )
+    target_section = getattr(report, "section", None) or (
+        getattr(student, "section", None) if student else None
+    )
+    target_group = getattr(student, "student_group", None) if student else None
+
+    if target_class:
+        _add_teacher(getattr(target_class, "class_teacher", None))
+        assign_qs = TeacherAssignment.objects.select_related("teacher__user").filter(
+            teacher__institution=institution,
+            assigned_class=target_class,
+            is_active=True,
+        )
+        if target_group:
+            assign_qs = assign_qs.filter(
+                Q(assigned_group=target_group) | Q(assigned_group__isnull=True)
+            )
+        for assignment in assign_qs:
+            staff_prof = getattr(assignment, "teacher", None)
+            _add_teacher(getattr(staff_prof, "user", None) if staff_prof else None)
+
+    if target_section:
+        sec_staff = getattr(target_section, "class_teacher", None)
+        _add_teacher(getattr(sec_staff, "user", None) if sec_staff else None)
+
+    if target_group:
+        _add_teacher(getattr(target_group, "mentor_teacher", None))
+
+    guardian_recipients = []
+    seen_guardian_user_ids = set()
+    primary_name, primary_phone, primary_user = get_student_guardian_info(student)
+
+    if primary_user or primary_phone:
+        if primary_user:
+            seen_guardian_user_ids.add(primary_user.id)
+        guardian_recipients.append({
+            "user": primary_user,
+            "phone": primary_phone,
+            "name": primary_name or "Guardian",
+        })
+
+    if student and hasattr(student, "guardians"):
+        extra_guardians = student.guardians.select_related("user").filter(
+            is_active=True, is_deleted=False
+        )
+        for gp in extra_guardians:
+            gu = getattr(gp, "user", None)
+            if gu and getattr(gu, "is_active", True) and gu.id not in seen_guardian_user_ids:
+                seen_guardian_user_ids.add(gu.id)
+                g_name = getattr(gp, "name_en", None) or gu.get_full_name() or primary_name or "Guardian"
+                g_phone = getattr(gu, "phone_number", None) or primary_phone
+                guardian_recipients.append({
+                    "user": gu,
+                    "phone": g_phone,
+                    "name": g_name,
+                })
+
+    return student_user, teacher_users, guardian_recipients
+
+
 def notify_report_saved(report, action="CREATED"):
     """
-    Triggered when a StudentDailyReport is created or updated.
-    Dispatches through the centralized notification dispatcher.
+    Triggered when a StudentDailyReport is created or updated ("Add to Record").
+    Automatically dispatches notifications to:
+      1. The Student account ID (`student.user`)
+      2. The Student's Class Teacher account ID(s)
+      3. Linked Guardian account ID(s) & contact channels
     """
     try:
-        student = report.student
-        institution = getattr(student, 'institution', None) or getattr(report, 'institution', None)
-        if not institution and student:
-            institution = student.institution
+        from core.models import NotificationTriggerRule
+
+        student = getattr(report, "student", None)
+        institution = getattr(student, "institution", None) or getattr(report, "institution", None)
+        if not institution:
+            dept = getattr(report, "department", None)
+            cls = getattr(report, "student_class", None)
+            institution = (
+                getattr(dept, "institution", None)
+                or (getattr(getattr(cls, "department", None), "institution", None) if cls else None)
+            )
 
         if not institution:
             return
 
-        guardian_name, guardian_phone, guardian_user = get_student_guardian_info(student)
+        notif_type = "SUCCESS" if action == "CREATED" else "INFO"
+        action_verb = "recorded" if action == "CREATED" else "updated"
+        base_context = build_erp_notification_context(
+            institution=institution,
+            student=student,
+            report=report,
+            extra_context={
+                "action": action,
+                "action_url": f"/student-reports?student_id={student.id}" if student else "/studies/progress-reports",
+            },
+        )
+        student_display = base_context.get("student_name") or getattr(report, "student_name", "Student")
+        session_display = base_context.get("session_name") or "Daily Progress"
+        date_display = base_context.get("date") or ""
+        pages_display = base_context.get("total_page", "0")
+        mistakes_display = base_context.get("total_mistake", "0")
+        stucks_display = base_context.get("total_stuck", "0")
+        action_url = base_context["action_url"]
 
-        score_val = getattr(report, 'score', None)
-        context = {
-            "student_name": report.student_name,
-            "date": str(report.date),
-            "status": str(report.status),
-            "score": str(score_val if score_val is not None else '--'),
-            "institution_name": getattr(institution, 'name', 'SPR Note'),
-            "guardian_name": guardian_name,
-            "action_url": f"/student-reports?student_id={student.id if student else ''}",
-        }
+        student_user, teacher_users, guardian_recipients = _collect_daily_report_recipients(
+            institution, report, student
+        )
 
-        dispatch_notification(
+        # Resolve configured channels for guardians while guaranteeing IN_APP delivery
+        trigger_rule = NotificationTriggerRule.objects.filter(
             institution=institution,
             event_type="DAILY_REPORT_SAVED",
-            recipient_user=guardian_user,
-            recipient_identifier=guardian_phone,
-            dynamic_context=context,
-            notification_type="SUCCESS" if action == "CREATED" else "INFO"
-        )
+            is_enabled=True,
+        ).first()
+        configured_channels = list(trigger_rule.channels) if (trigger_rule and trigger_rule.channels) else ["IN_APP"]
+
+        dispatched_user_ids = set()
+
+        # 1. Notify Student Account ID
+        if student_user and student_user.id not in dispatched_user_ids:
+            dispatched_user_ids.add(student_user.id)
+            dispatch_notification(
+                institution=institution,
+                event_type="DAILY_REPORT_SAVED",
+                recipient_user=student_user,
+                dynamic_context=base_context,
+                forced_channels=["IN_APP"],
+                custom_title=f"Daily Progress {action_verb.title()} ({session_display})",
+                custom_message=(
+                    f"Assalamu Alaikum {student_display}, your {session_display} progress on {date_display} "
+                    f"has been {action_verb} (Pages: {pages_display}, Mistakes: {mistakes_display}, Stuck: {stucks_display})."
+                ),
+                notification_type=notif_type,
+                action_url=action_url,
+            )
+
+        # 2. Notify Class Teacher Account ID(s)
+        for t_user in teacher_users:
+            if t_user.id in dispatched_user_ids:
+                continue
+            dispatched_user_ids.add(t_user.id)
+            t_name = getattr(t_user, "name", None) or t_user.get_full_name() or "Class Teacher"
+            dispatch_notification(
+                institution=institution,
+                event_type="DAILY_REPORT_SAVED",
+                recipient_user=t_user,
+                dynamic_context={**base_context, "teacher_name": t_name},
+                forced_channels=["IN_APP"],
+                custom_title=f"Class Progress Update: {student_display}",
+                custom_message=(
+                    f"{student_display}'s {session_display} report for {date_display} was {action_verb} "
+                    f"(Pages: {pages_display}, Mistakes: {mistakes_display}, Stuck: {stucks_display})."
+                ),
+                notification_type=notif_type,
+                action_url=action_url,
+            )
+
+        # 3. Notify Linked Guardian ID(s) across In-App & configured alert channels
+        for g_item in guardian_recipients:
+            g_user = g_item.get("user")
+            g_phone = g_item.get("phone")
+            if g_user and g_user.id in dispatched_user_ids:
+                continue
+            if g_user:
+                dispatched_user_ids.add(g_user.id)
+
+            guardian_channels = list(configured_channels)
+            if g_user and "IN_APP" not in guardian_channels:
+                guardian_channels.insert(0, "IN_APP")
+
+            g_context = {
+                **base_context,
+                "guardian_name": g_item.get("name") or base_context.get("guardian_name", "Guardian"),
+                "guardian_phone": g_phone or base_context.get("guardian_phone", ""),
+                "guardian_email": getattr(g_user, "email", "") if g_user else base_context.get("guardian_email", ""),
+            }
+            dispatch_notification(
+                institution=institution,
+                event_type="DAILY_REPORT_SAVED",
+                recipient_user=g_user,
+                recipient_identifier=g_phone,
+                dynamic_context=g_context,
+                forced_channels=guardian_channels,
+                notification_type=notif_type,
+                action_url=action_url,
+            )
     except Exception as e:
         logger.error(f"Error in notify_report_saved: {str(e)}")

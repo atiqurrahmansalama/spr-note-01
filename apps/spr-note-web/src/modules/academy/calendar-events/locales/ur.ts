@@ -225,5 +225,6 @@ export const ur = {
   weekday_WEDNESDAY: 'بدھ',
   weekday_THURSDAY: 'جمعرات',
   weekday_FRIDAY: 'جمعہ',
+  audienceAndImpact: 'متعلقہ افراد اور سسٹم اثر',
 };
 

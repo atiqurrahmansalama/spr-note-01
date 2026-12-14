@@ -97,6 +97,99 @@ export const calendarEventTypesStore = {
     }
     return types;
   },
+  reconcileCalendarEventsIntoEventTypes: (
+    tenantId: string | null | undefined,
+    calendarEvents?: any[]
+  ): CalendarEventTypeRecord[] => {
+    const sourceEvents = Array.isArray(calendarEvents)
+      ? calendarEvents
+      : masterCalendarStore.getEvents(tenantId);
+    const list = calendarEventTypesStore.getEventTypes(tenantId);
+    const nextList = [...list];
+    let mutated = false;
+
+    const nonWorkingEvents = (sourceEvents || []).filter(
+      (evt) => evt && evt.category !== "WORKING_HOURS" && String(evt.title || "").trim()
+    );
+
+    for (const evt of nonWorkingEvents) {
+      const cleanTitle = String(evt.title || "").trim();
+      const lowerTitle = cleanTitle.toLowerCase();
+      const evtTypeCode = String(
+        evt.rawType || evt.type || evt.event_type || (evt.isWeeklyHolidayEvent ? "HOLIDAY" : "ACADEMIC")
+      ).toUpperCase();
+      const normalizedKind =
+        evtTypeCode === "INSTITUTIONAL_HOLIDAY" || evtTypeCode === "PUBLIC_HOLIDAY"
+          ? "HOLIDAY"
+          : evtTypeCode === "EXAM_PERIOD"
+          ? "EXAM"
+          : evtTypeCode;
+
+      const weeklyMatch =
+        evt.isWeeklyHolidayEvent
+          ? nextList.findIndex(
+              (item: any) =>
+                item.isWeeklyHolidayEvent ||
+                (evt.clientUid && item.sourceClientUid === evt.clientUid)
+            )
+          : -1;
+
+      const existingIndex =
+        weeklyMatch >= 0
+          ? weeklyMatch
+          : nextList.findIndex(
+              (item: any) =>
+                (evt.eventTypeId && String(item.id) === String(evt.eventTypeId)) ||
+                (evt.id && item.sourceEventId && String(item.sourceEventId) === String(evt.id)) ||
+                String(item.name || "").trim().toLowerCase() === lowerTitle
+            );
+
+      if (existingIndex >= 0) {
+        const current = nextList[existingIndex] as any;
+        const needsSync =
+          (evt.isWeeklyHolidayEvent && current.name !== cleanTitle) ||
+          (evt.id && !current.sourceEventId);
+        if (needsSync) {
+          nextList[existingIndex] = {
+            ...current,
+            name: cleanTitle,
+            type: current.type || normalizedKind,
+            color: current.color || evt.color || "eucalyptus",
+            description: evt.description || current.description || "",
+            repeats: current.repeats !== undefined ? current.repeats : Boolean(evt.repeats),
+            isWeeklyHolidayEvent: Boolean(evt.isWeeklyHolidayEvent || current.isWeeklyHolidayEvent),
+            sourceEventId: evt.id ? String(evt.id) : current.sourceEventId,
+            sourceClientUid: evt.clientUid || current.sourceClientUid,
+            updatedAt: new Date().toISOString(),
+          };
+          mutated = true;
+        }
+        continue;
+      }
+
+      nextList.push({
+        id: evt.eventTypeId || `et_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        name: cleanTitle,
+        type: normalizedKind,
+        category: evt.category || "ACADEMIC_EVENT",
+        color: evt.color || (evt.isWeeklyHolidayEvent ? "radicchio" : "eucalyptus"),
+        description: evt.description || "",
+        repeats: Boolean(evt.repeats),
+        isWeeklyHolidayEvent: Boolean(evt.isWeeklyHolidayEvent),
+        sourceEventId: evt.id ? String(evt.id) : undefined,
+        sourceClientUid: evt.clientUid || undefined,
+        order: nextList.length + 1,
+        is_active: true,
+        createdAt: evt.createdAt || new Date().toISOString(),
+      } as any);
+      mutated = true;
+    }
+
+    if (mutated) {
+      calendarEventTypesStore.saveEventTypes(tenantId, nextList);
+    }
+    return nextList;
+  },
   addEventType: (
     tenantId: string | null | undefined,
     typeData: Partial<CalendarEventTypeRecord>
@@ -120,7 +213,7 @@ export const calendarEventTypesStore = {
     updatedData: Partial<CalendarEventTypeRecord>
   ) => {
     const list = calendarEventTypesStore.getEventTypes(tenantId);
-    const existing = list.find((t) => t.id === id || t.code === id);
+    const existing: any = list.find((t) => t.id === id || t.code === id);
     const oldName = existing?.name;
     const newName = updatedData.name || oldName;
     const oldType = existing?.type;
@@ -139,16 +232,28 @@ export const calendarEventTypesStore = {
     );
     calendarEventTypesStore.saveEventTypes(tenantId, updated);
 
-    if (oldName) {
+    if (oldName || existing?.sourceEventId) {
       const calEvents = masterCalendarStore.getEvents(tenantId);
       let changed = false;
       const syncedEvents = calEvents.map((evt) => {
-        if (evt.title === oldName || evt.eventTypeId === id || String(evt.id) === String(id)) {
+        const isMatch =
+          evt.title === oldName ||
+          evt.eventTypeId === id ||
+          (existing?.sourceEventId && String(evt.id) === String(existing.sourceEventId)) ||
+          (existing?.sourceClientUid && evt.clientUid === existing.sourceClientUid) ||
+          String(evt.id) === String(id);
+        if (isMatch) {
           changed = true;
           return {
             ...evt,
             title: newName || evt.title,
             type: newType || evt.type,
+            rawType: newType || evt.rawType,
+            color: (updatedData as any).color || evt.color,
+            repeats:
+              (updatedData as any).repeats !== undefined
+                ? Boolean((updatedData as any).repeats)
+                : evt.repeats,
             description:
               updatedData.description !== undefined ? updatedData.description : evt.description,
             updatedAt: new Date().toISOString(),
@@ -164,15 +269,18 @@ export const calendarEventTypesStore = {
   },
   deleteEventType: (tenantId: string | null | undefined, id: string) => {
     const list = calendarEventTypesStore.getEventTypes(tenantId);
-    const existing = list.find((t) => t.id === id);
+    const existing: any = list.find((t) => t.id === id);
     const oldName = existing?.name;
     const updated = list.filter((t) => t.id !== id);
     calendarEventTypesStore.saveEventTypes(tenantId, updated);
 
-    if (oldName) {
+    if (oldName || existing?.sourceEventId) {
       const calEvents = masterCalendarStore.getEvents(tenantId);
       const syncedEvents = calEvents.filter(
-        (evt) => evt.title !== oldName && evt.eventTypeId !== id
+        (evt) =>
+          evt.title !== oldName &&
+          evt.eventTypeId !== id &&
+          !(existing?.sourceEventId && String(evt.id) === String(existing.sourceEventId))
       );
       if (syncedEvents.length !== calEvents.length) {
         masterCalendarStore.saveEvents(tenantId, syncedEvents);
