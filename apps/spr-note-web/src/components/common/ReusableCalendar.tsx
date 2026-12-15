@@ -717,11 +717,12 @@ export default function ReusableCalendar({
         const monthStr = formatLocalDate(monthAgo);
 
         const startOfMonth = formatLocalDate(new Date(today.getFullYear(), today.getMonth(), 1));
+        const endOfMonth = formatLocalDate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
 
         if (startDate === currentTodayStr && endDate === currentTodayStr) return t('today', 'Today');
         if (startDate === yestStr && endDate === yestStr) return t('yesterday', 'Yesterday');
         if (startDate === weekStr && endDate === currentTodayStr) return t('thisWeek', 'This Week');
-        if (startDate === startOfMonth && endDate === currentTodayStr) return t('thisMonth', 'This Month');
+        if (startDate === startOfMonth && (endDate === endOfMonth || endDate === currentTodayStr)) return t('thisMonth', 'This Month');
         if (startDate === monthStr && endDate === currentTodayStr) return t('pastMonth', 'Past 1 Month');
       }
 

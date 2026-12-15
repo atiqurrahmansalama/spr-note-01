@@ -1863,6 +1863,92 @@ class AdmissionDualAccountProvisioningTestCase(APITestCase):
         self.assertTrue(res.data["provisioned_accounts"]["student_account"]["created"])
         self.assertIsNone(res.data["provisioned_accounts"]["guardian_account"])
 
+    def test_quick_admission_and_quick_staff_respect_require_quick_approval_toggle(self):
+        from core.models import AcademicDepartment, TenantTaxonomySetting
+
+        TenantTaxonomySetting.objects.create(
+            institution=self.inst,
+            taxonomy_key="admission_settings",
+            data={
+                "approval_enabled": True,
+                "require_quick_approval": True,
+                "approval_stages": [
+                    {
+                        "stage": 1,
+                        "title": "Admin Review",
+                        "approver_type": "ROLE",
+                        "approver_role": "ADMIN",
+                    }
+                ],
+            },
+        )
+        res_stu = self.client.post(
+            "/api/v1/students/admission/",
+            {
+                "name": "Quick Gated Student",
+                "name_en": "Quick Gated Student",
+                "name_i18n": {"en": "Quick Gated Student"},
+                "admission_mode": "QUICK",
+                "admission_date": "",
+                "academic_data": {"admission_date": ""},
+                "guardian_data": {"primary_guardian_phone": ""},
+            },
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res_stu.status_code, status.HTTP_201_CREATED, res_stu.data)
+        self.assertEqual(res_stu.data.get("approval_status"), "PENDING")
+        self.assertIn("approval_request_id", res_stu.data)
+
+        dept = AcademicDepartment.objects.create(institution=self.inst, name="Hifz Dept")
+        TenantTaxonomySetting.objects.create(
+            institution=self.inst,
+            taxonomy_key="staff_onboarding_settings",
+            data={
+                "approval_enabled": True,
+                "require_quick_approval": False,
+                "approval_stages": [],
+            },
+        )
+        res_staff_direct = self.client.post(
+            "/api/v1/staff-onboarding/apply/",
+            {
+                "name": "Quick Direct Teacher",
+                "email": "quick.direct@noor.edu",
+                "phone_number": "01711110001",
+                "department": str(dept.id),
+                "designation": "Teacher",
+                "staff_type": "TEACHER",
+                "onboarding_mode": "QUICK",
+            },
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res_staff_direct.status_code, status.HTTP_201_CREATED, res_staff_direct.data)
+        self.assertNotEqual(res_staff_direct.data.get("approval_status"), "PENDING")
+
+        TenantTaxonomySetting.objects.filter(
+            institution=self.inst,
+            taxonomy_key="staff_onboarding_settings",
+        ).update(data={"approval_enabled": True, "require_quick_approval": True, "approval_stages": []})
+        res_staff_pending = self.client.post(
+            "/api/v1/staff-onboarding/apply/",
+            {
+                "name": "Quick Gated Teacher",
+                "email": "quick.gated@noor.edu",
+                "phone_number": "01711110002",
+                "department": str(dept.id),
+                "designation": "Teacher",
+                "staff_type": "TEACHER",
+                "onboarding_mode": "QUICK",
+            },
+            HTTP_X_TENANT_ID=str(self.inst.id),
+            format="json",
+        )
+        self.assertEqual(res_staff_pending.status_code, status.HTTP_201_CREATED, res_staff_pending.data)
+        self.assertEqual(res_staff_pending.data.get("approval_status"), "PENDING")
+
+
 
 
 

@@ -9,7 +9,6 @@ import {
   BellIcon,
   QrCodeIcon,
 } from '@/components/ui/Icons';
-import PageHeader from '@/components/ui/PageHeader';
 import CustomButton from '@/components/ui/CustomButton';
 import { PageContainer } from '@/components/layout';
 import ActionMenu from '@/components/ui/ActionMenu';
@@ -389,6 +388,49 @@ export default function StudentAttendanceRegister({
     );
   }, [rows]);
 
+  const entityRollMap = useMemo<Record<string, string | number>>(() => {
+    const map: Record<string, string | number> = {};
+    (rows || []).forEach((r: any) => {
+      const sid = String(r.student_id || r.id || '');
+      const roll = r.serial_number ?? r.roll_number;
+      if (sid && roll !== undefined && roll !== null && roll !== '' && map[sid] === undefined) {
+        map[sid] = roll;
+      }
+    });
+    return map;
+  }, [rows]);
+
+  const qrScopeLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (selectedDepartmentId && selectedDepartmentId !== 'ALL') {
+      const d = departments.find((x: any) => String(x.id) === String(selectedDepartmentId));
+      if (d?.name || d?.department_name) parts.push(d.name || d.department_name);
+    }
+    if (selectedClassId && selectedClassId !== 'ALL') {
+      const c = classes.find((x: any) => String(x.id) === String(selectedClassId));
+      if (c?.name || c?.class_name) parts.push(c.name || c.class_name);
+    }
+    if (selectedSectionId && selectedSectionId !== 'ALL') {
+      const s = sections.find((x: any) => String(x.id) === String(selectedSectionId));
+      if (s?.section_name || s?.name) parts.push(s.section_name || s.name);
+    }
+    if (selectedSlotId && selectedSlotId !== 'ALL') {
+      const sl = activeSlots.find((x: any) => String(x.id) === String(selectedSlotId));
+      if (sl?.name) parts.push(sl.name);
+    }
+    return parts.length > 0 ? parts.join(' • ') : title;
+  }, [
+    selectedDepartmentId,
+    selectedClassId,
+    selectedSectionId,
+    selectedSlotId,
+    departments,
+    classes,
+    sections,
+    activeSlots,
+    title,
+  ]);
+
   const {
     handleOpenQrCheckIn,
     handleAdminEditCell,
@@ -407,6 +449,8 @@ export default function StudentAttendanceRegister({
     selectedSlotId,
     selectedClassId,
     filteredAllowedStudentIds,
+    entityRollMap,
+    qrScopeLabel,
     resolveDefaultTargetDate,
     persistCellMark,
     handleBulkMarkSlot,
@@ -601,51 +645,54 @@ export default function StudentAttendanceRegister({
     emptySlotsConfig && externalSlotsLoaded && !isLoading && activeSlots.length === 0
   );
 
+  const registerFooterActions = useMemo(
+    () => (
+      <div className="flex items-center gap-2 flex-wrap">
+        {pendingSyncCount > 0 && (
+          <CustomButton
+            variant="secondary"
+            size="sm"
+            icon={CloudIcon}
+            onClick={handleSyncOutbox}
+          >
+            {`${t('syncToDb', 'Sync to DB')} (${pendingSyncCount})`}
+          </CustomButton>
+        )}
+        <CustomButton
+          variant="secondary"
+          size="sm"
+          icon={QrCodeIcon}
+          onClick={handleOpenQrCheckIn}
+          disabled={mode === 'residential' && activeSlots.length === 0}
+        >
+          {t('openQrTerminal', 'QR Check-In')}
+        </CustomButton>
+        <TakeAttendanceButton
+          isEditing={isEditing}
+          onToggle={handleToggleTakeAttendance}
+          activeLabel={t('doneMarking', 'Done Marking')}
+          inactiveLabel={t('takeAttendance', 'Take Attendance')}
+          size="sm"
+          disabled={mode === 'residential' && activeSlots.length === 0}
+        />
+        <ActionMenu items={headerActionMenuItems} size="sm" />
+      </div>
+    ),
+    [
+      pendingSyncCount,
+      handleSyncOutbox,
+      t,
+      handleOpenQrCheckIn,
+      mode,
+      activeSlots.length,
+      isEditing,
+      handleToggleTakeAttendance,
+      headerActionMenuItems,
+    ]
+  );
+
   return (
     <PageContainer isEmbedded={hideHeader} isFullscreen={isFullscreen} className="space-y-4">
-      {!isFullscreen && !hideHeader && (
-        <div className="print:hidden">
-          <PageHeader
-            icon={HeaderIcon}
-            title={title}
-            subtitle={subtitle}
-            actions={
-              <div className="flex items-center gap-2">
-                {pendingSyncCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSyncOutbox}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl theme-bg-elevated border-0 text-xs font-semibold theme-accent hover:opacity-80 transition cursor-pointer shadow-2xs"
-                  >
-                    <CloudIcon className="w-3.5 h-3.5" />
-                    <span>
-                      {t('syncToDb', 'Sync to DB')} ({pendingSyncCount})
-                    </span>
-                  </button>
-                )}
-                <CustomButton
-                  variant="secondary"
-                  size="sm"
-                  icon={QrCodeIcon}
-                  onClick={handleOpenQrCheckIn}
-                  disabled={mode === 'residential' && activeSlots.length === 0}
-                >
-                  {t('openQrTerminal', 'QR Check-In')}
-                </CustomButton>
-                <TakeAttendanceButton
-                  isEditing={isEditing}
-                  onToggle={handleToggleTakeAttendance}
-                  activeLabel={t('doneMarking', 'Done Marking')}
-                  inactiveLabel={t('takeAttendance', 'Take Attendance')}
-                  disabled={mode === 'residential' && activeSlots.length === 0}
-                />
-                <ActionMenu items={headerActionMenuItems} />
-              </div>
-            }
-          />
-        </div>
-      )}
-
       {isFullscreen && (
         <div className="shrink-0 px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl theme-bg-surface border-0 flex items-center justify-between gap-3 shadow-xs print:hidden">
           <div className="flex items-center gap-2.5">
@@ -735,6 +782,12 @@ export default function StudentAttendanceRegister({
             handleResetDate();
           }}
           onResetAllFilters={handleResetAllFilters}
+          onRefresh={() => {
+            onReloadSlots?.();
+            loadMatrix();
+          }}
+          isRefreshing={isLoading}
+          footerActions={registerFooterActions}
         />
       )}
 

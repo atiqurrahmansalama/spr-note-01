@@ -197,8 +197,9 @@ export function resolveDateRangePreset(
     start = formatAttendanceLocalDate(d);
     end = todayStr;
   } else if (key === 'this_month') {
+    const lastDay = new Date(baseYear, baseMonth, 0).getDate();
     start = `${baseYear}-${String(baseMonth).padStart(2, '0')}-01`;
-    end = todayStr;
+    end = `${baseYear}-${String(baseMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
   } else if (key === 'full_hijri_month') {
     const hijriRange = getCurrentHijriMonthRange(baseDate);
     start = hijriRange.start;

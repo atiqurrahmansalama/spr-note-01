@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronIcon, CloseIcon } from './Icons';
+import { ChevronIcon, CloseIcon, RefreshIcon } from './Icons';
+import IconButton from './IconButton';
 
 export interface FilterBoxScopeItem {
   label: string;
@@ -54,6 +55,11 @@ export interface FilterBoxProps {
   activeCount?: number;
   resetLabel?: string;
 
+  /** Optional Refresh Action button */
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+  refreshLabel?: string;
+
   /** Custom actions rendered beside the More toggle button in the footer bar */
   footerActions?: React.ReactNode;
 
@@ -90,6 +96,9 @@ export default function FilterBox({
   activeFilterCount,
   activeCount,
   resetLabel = 'Reset',
+  onRefresh,
+  isRefreshing = false,
+  refreshLabel = 'Refresh',
   footerActions,
   children,
 }: FilterBoxProps) {
@@ -133,6 +142,17 @@ export default function FilterBox({
               </span>
             )}
           </button>
+        )}
+        {onRefresh && (
+          <IconButton
+            icon={RefreshIcon}
+            loading={isRefreshing}
+            onClick={onRefresh}
+            size="sm"
+            variant="sub"
+            title={refreshLabel}
+            ariaLabel={refreshLabel}
+          />
         )}
       </div>
     );
@@ -246,9 +266,20 @@ export default function FilterBox({
             )}
           </div>
 
-          {/* Right: Actions, Reset & More Button (seated directly on this line) */}
-          <div className="flex items-center gap-2 ml-auto shrink-0">
+          {/* Right: Actions, Refresh, Reset & More Button (seated directly on this line) */}
+          <div className="flex items-center justify-end gap-2 flex-wrap ml-auto">
             {footerActions}
+            {onRefresh && (
+              <IconButton
+                icon={RefreshIcon}
+                loading={isRefreshing}
+                onClick={onRefresh}
+                size="sm"
+                variant="sub"
+                title={refreshLabel}
+                ariaLabel={refreshLabel}
+              />
+            )}
             {renderResetButton()}
             {renderMoreButton()}
           </div>
@@ -258,10 +289,21 @@ export default function FilterBox({
       {/* 4. Bottom Content / Children (Toolbars, Metrics, Routine Periods, etc.) */}
       {renderedChildren}
 
-      {/* 5. Fallback Next Line for More/Reset Button if collapsed with no scope items and no children */}
-      {!hasVisibleScope && (collapsible && hasSecondary) && !children && (
-        <div className="pt-1 flex items-center justify-end gap-2 text-xs select-none animate-fade-in">
+      {/* 5. Fallback Next Line for Refresh/More/Reset Button if collapsed with no scope items and no children */}
+      {!hasVisibleScope && ((collapsible && hasSecondary) || onRefresh || footerActions) && !children && (
+        <div className="pt-1 flex items-center justify-end gap-2 flex-wrap text-xs select-none animate-fade-in">
           {footerActions}
+          {onRefresh && (
+            <IconButton
+              icon={RefreshIcon}
+              loading={isRefreshing}
+              onClick={onRefresh}
+              size="sm"
+              variant="sub"
+              title={refreshLabel}
+              ariaLabel={refreshLabel}
+            />
+          )}
           {renderResetButton()}
           {renderMoreButton()}
         </div>

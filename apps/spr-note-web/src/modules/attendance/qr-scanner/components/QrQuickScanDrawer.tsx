@@ -30,6 +30,8 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   classId = null,
   entityScope,
   allowedEntityIds = null,
+  entityRollMap = null,
+  scopeLabel = '',
   onScanProcessed,
 }) => {
   const { activeTenantId } = useTenant() as any;
@@ -194,6 +196,8 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
             defaultTab={resolvedScope === 'STAFF' ? 'STAFF' : 'STUDENT'}
             entityScope={resolvedScope}
             allowedEntityIds={allowedEntityIds}
+            entityRollMap={entityRollMap}
+            scopeLabel={scopeLabel}
             embedded={true}
           />
         )}

@@ -40,6 +40,11 @@ export const StaffApprovalWorkflowPanel: React.FC<StaffApprovalWorkflowPanelProp
         'approvalWorkflow.disabledHint',
         'Direct onboarding is active for admin entries (unless an invite link disables auto-approve). Turn this on to enforce sequential staff approval across all onboarding requests.'
       )}
+      quickApprovalTitle={t('approvalWorkflow.quickOnboardingTitle', 'Require Approval for Quick Onboarding')}
+      quickApprovalDescription={t(
+        'approvalWorkflow.quickOnboardingDesc',
+        'When enabled, Quick Staff Onboarding submissions also pass through the sequential review chain instead of immediate provisioning.'
+      )}
       finalStepLabel={t('approvalWorkflow.finalStep', 'Staff Provisioned')}
     />
   );

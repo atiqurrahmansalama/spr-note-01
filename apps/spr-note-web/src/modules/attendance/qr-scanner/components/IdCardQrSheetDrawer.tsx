@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import QRCode from 'qrcode';
 import { QRCodeSVG } from 'qrcode.react';
 import { DrawerContainer } from '@repo/ui';
 import CustomButton from '@/components/ui/CustomButton';
@@ -12,7 +13,6 @@ import { useTranslation } from '@/i18n';
 import {
   QrCodeIcon,
   RefreshIcon,
-  PrinterIcon,
   SearchIcon,
   DownloadIcon,
   CopyIcon,
@@ -26,164 +26,92 @@ export interface IdCardQrSheetDrawerProps {
   defaultTab?: 'STUDENT' | 'STAFF';
   entityScope?: 'STUDENT' | 'STAFF' | 'ALL';
   allowedEntityIds?: string[] | null;
+  entityRollMap?: Record<string, string | number> | null;
+  scopeLabel?: string;
   embedded?: boolean;
 }
 
 /**
  * Generates and downloads a high-resolution (640x820) digital QR ID card PNG
- * containing the QR matrix, full name, institutional ID, and class/designation metadata.
+ * directly via qrcode.toCanvas (immune to SVG Image serialization blanks).
  */
-function downloadQrCardAsPng(
-  cardEl: HTMLElement | null,
+async function downloadQrCardAsPng(
+  signedQr: string,
   displayName: string,
   identifier: string,
   subtitle: string,
   filename: string
 ) {
-  if (!cardEl) return false;
-  const svgEl = cardEl.querySelector('svg');
-  if (!svgEl) return false;
+  if (!signedQr || typeof document === 'undefined') return false;
 
-  const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
-  clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  clonedSvg.setAttribute('width', '420');
-  clonedSvg.setAttribute('height', '420');
+  const qrCanvas = document.createElement('canvas');
+  await QRCode.toCanvas(qrCanvas, signedQr, {
+    width: 420,
+    margin: 1,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#0F172A', light: '#FFFFFF' },
+  });
 
-  const serializer = new XMLSerializer();
-  const svgStr = serializer.serializeToString(clonedSvg);
-  const svgBase64 = `data:image/svg+xml;base64,${window.btoa(
-    unescape(encodeURIComponent(svgStr))
-  )}`;
+  const width = 640;
+  const height = 820;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
 
-  const img = new Image();
-  img.onload = () => {
-    const width = 640;
-    const height = 820;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      // Crisp white card background
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, width, height);
+  // Crisp white card background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
 
-      // Subtle top accent band
-      ctx.fillStyle = '#0F172A';
-      ctx.fillRect(0, 0, width, 16);
+  // Top dark accent band
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(0, 0, width, 16);
 
-      // Soft inner QR frame
-      ctx.fillStyle = '#F8FAFC';
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(70, 68, 500, 500, 32);
-      } else {
-        ctx.rect(70, 68, 500, 500);
-      }
-      ctx.fill();
+  // Soft inner QR frame
+  ctx.fillStyle = '#F8FAFC';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(70, 68, 500, 500, 32);
+  } else {
+    ctx.rect(70, 68, 500, 500);
+  }
+  ctx.fill();
 
-      // Draw crisp QR vector centered
-      ctx.drawImage(img, 110, 108, 420, 420);
+  // Draw crisp generated QR canvas directly (synchronous, 100% reliable)
+  ctx.drawImage(qrCanvas, 110, 108, 420, 420);
 
-      // Draw Person Name
-      ctx.fillStyle = '#0F172A';
-      ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(displayName.slice(0, 32), width / 2, 642);
+  // Draw Person Name
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(displayName.slice(0, 32), width / 2, 642);
 
-      // Draw Institutional Identifier
-      ctx.fillStyle = '#2563EB';
-      ctx.font = 'bold 26px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillText(identifier.slice(0, 32), width / 2, 692);
+  // Draw Institutional Identifier
+  ctx.fillStyle = '#2563EB';
+  ctx.font = 'bold 26px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(identifier.slice(0, 32), width / 2, 692);
 
-      // Draw Class / Roll / Designation Subtitle
-      if (subtitle) {
-        ctx.fillStyle = '#64748B';
-        ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-        ctx.fillText(subtitle.slice(0, 40), width / 2, 740);
-      }
+  // Draw Attendance Roll & Class / Designation Subtitle
+  if (subtitle) {
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText(subtitle.slice(0, 44), width / 2, 740);
+  }
 
-      const pngUrl = canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = pngUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-  };
-  img.src = svgBase64;
+  const pngUrl = canvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = pngUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   return true;
 }
 
 /**
- * Prints a single QR ID card badge cleanly via an isolated hidden iframe.
- */
-function printSingleQrBadge(
-  cardEl: HTMLElement | null,
-  displayName: string,
-  identifier: string,
-  subtitle: string
-) {
-  if (!cardEl || typeof document === 'undefined') return;
-  const svgEl = cardEl.querySelector('svg');
-  if (!svgEl) return;
-
-  const svgMarkup = new XMLSerializer().serializeToString(svgEl);
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  document.body.appendChild(iframe);
-
-  const doc = iframe.contentWindow?.document;
-  if (!doc) {
-    document.body.removeChild(iframe);
-    return;
-  }
-
-  doc.open();
-  doc.write(`<!DOCTYPE html>
-<html>
-<head>
-<title>${identifier}</title>
-<style>
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #fff; }
-  .badge { width: 260px; padding: 24px; border-radius: 20px; border: 1px solid #e2e8f0; text-align: center; }
-  .qr { display: inline-flex; padding: 12px; background: #fff; border-radius: 12px; }
-  .name { margin-top: 12px; font-size: 16px; font-weight: 700; color: #0f172a; }
-  .id { margin-top: 4px; font-size: 13px; font-family: monospace; color: #2563eb; font-weight: 600; }
-  .sub { margin-top: 4px; font-size: 12px; color: #64748b; }
-</style>
-</head>
-<body>
-  <div class="badge">
-    <div class="qr">${svgMarkup}</div>
-    <div class="name">${displayName.replace(/</g, '&lt;')}</div>
-    <div class="id">${identifier.replace(/</g, '&lt;')}</div>
-    <div class="sub">${subtitle.replace(/</g, '&lt;')}</div>
-  </div>
-</body>
-</html>`);
-  doc.close();
-
-  window.setTimeout(() => {
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    window.setTimeout(() => {
-      if (document.body.contains(iframe)) {
-        document.body.removeChild(iframe);
-      }
-    }, 800);
-  }, 150);
-}
-
-/**
  * Displays institution-isolated cryptographically signed Student or Staff QR ID Card Badges
- * scoped automatically to the active Attendance sheet & FilterBox criteria.
+ * sorted strictly by Attendance Roll with scope headline and filter synchronization.
  */
 export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
   roster,
@@ -192,6 +120,8 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
   defaultTab = 'STUDENT',
   entityScope = 'ALL',
   allowedEntityIds = null,
+  entityRollMap = null,
+  scopeLabel = '',
   embedded = false,
 }) => {
   const { showToast } = useToast() as any;
@@ -219,23 +149,46 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
     return new Set(allowedEntityIds.map((id) => String(id)));
   }, [allowedEntityIds]);
 
+  const resolveEntityRoll = useMemo(() => {
+    return (item: any): number => {
+      const raw =
+        entityRollMap?.[String(item.id)] ??
+        entityRollMap?.[String(item.identifier)] ??
+        item.roll_number;
+      if (raw === undefined || raw === null || raw === '') return Number.MAX_SAFE_INTEGER;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : Number.MAX_SAFE_INTEGER;
+    };
+  }, [entityRollMap]);
+
   const scopedList = useMemo(() => {
     const rawList =
       effectiveTab === 'STUDENT' ? roster?.students || [] : roster?.staff || [];
 
-    if (!allowedSet) return rawList;
-    return rawList.filter((item) => {
-      const idStr = String(item.id || '');
-      const identStr = String(item.identifier || '').toLowerCase();
-      const cardStr = String((item as any).student_id_card_number || '').toLowerCase();
-      return (
-        (idStr && allowedSet.has(idStr)) ||
-        (identStr && allowedSet.has(identStr)) ||
-        (cardStr && allowedSet.has(cardStr)) ||
-        (item.identifier && allowedSet.has(String(item.identifier)))
-      );
+    const filtered = !allowedSet
+      ? [...rawList]
+      : rawList.filter((item) => {
+          const idStr = String(item.id || '');
+          const identStr = String(item.identifier || '').toLowerCase();
+          const cardStr = String((item as any).student_id_card_number || '').toLowerCase();
+          return (
+            (idStr && allowedSet.has(idStr)) ||
+            (identStr && allowedSet.has(identStr)) ||
+            (cardStr && allowedSet.has(cardStr)) ||
+            (item.identifier && allowedSet.has(String(item.identifier)))
+          );
+        });
+
+    // Sort badges strictly ascending by Attendance Roll number, then alphabetically
+    return filtered.sort((a, b) => {
+      const rollA = resolveEntityRoll(a);
+      const rollB = resolveEntityRoll(b);
+      if (rollA !== rollB) return rollA - rollB;
+      const nameA = String(a.name_i18n?.[language] || a.name_i18n?.en || a.name || '');
+      const nameB = String(b.name_i18n?.[language] || b.name_i18n?.en || b.name || '');
+      return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
     });
-  }, [effectiveTab, roster, allowedSet]);
+  }, [effectiveTab, roster, allowedSet, resolveEntityRoll, language]);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -284,8 +237,31 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
     }
   };
 
+  const audienceHeadline =
+    effectiveTab === 'STUDENT'
+      ? t('badgesHeadlineStudents', 'Student QR ID Badges')
+      : effectiveTab === 'STAFF'
+      ? t('badgesHeadlineStaff', 'Staff QR ID Badges')
+      : t('badgesHeadlineAll', 'Institutional QR ID Badges');
+
   const body = (
     <div className="@container space-y-4">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold theme-text-primary truncate">
+            {audienceHeadline}
+          </h3>
+          {scopeLabel && (
+            <p className="text-[11px] font-medium theme-text-secondary truncate mt-0.5">
+              {scopeLabel}
+            </p>
+          )}
+        </div>
+        <span className="px-2.5 py-0.5 rounded-full theme-bg-surface text-[11px] font-bold theme-accent tabular-nums shrink-0 shadow-2xs">
+          {items.length}
+        </span>
+      </div>
+
       {!lockedTab && (
         <SegmentedSwitch<'STUDENT' | 'STAFF'>
           size="sm"
@@ -340,10 +316,19 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
             const displayName =
               item.name_i18n?.[language] || item.name_i18n?.en || item.name;
             const rotateKey = `${item.entity_type}-${item.id}`;
-            const subLine =
+            const resolvedRoll =
+              entityRollMap?.[String(item.id)] ??
+              entityRollMap?.[String(item.identifier)] ??
+              (item as any).roll_number;
+            const rollText =
+              resolvedRoll !== undefined && resolvedRoll !== null && String(resolvedRoll) !== ''
+                ? `${t('rollNumberLabel', 'Roll')} ${resolvedRoll}`
+                : '';
+            const primarySub =
               item.entity_type === 'STUDENT'
                 ? String((item as any).class_name || '').trim()
                 : String((item as any).designation || '').trim();
+            const exportSubtitle = [rollText, primarySub].filter(Boolean).join(' • ');
             const cardDomId = `qr-badge-card-${rotateKey}`;
 
             return (
@@ -362,22 +347,11 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
                         icon: DownloadIcon,
                         onClick: () =>
                           downloadQrCardAsPng(
-                            document.getElementById(cardDomId),
+                            item.signed_qr,
                             displayName,
                             item.identifier,
-                            subLine,
+                            exportSubtitle,
                             `${item.identifier || rotateKey}-qr-card.png`
-                          ),
-                      },
-                      {
-                        label: t('printSingleBadge', 'Print Card'),
-                        icon: PrinterIcon,
-                        onClick: () =>
-                          printSingleQrBadge(
-                            document.getElementById(cardDomId),
-                            displayName,
-                            item.identifier,
-                            subLine
                           ),
                       },
                       {
@@ -421,9 +395,18 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
                   <div className="text-[11px] font-mono font-semibold theme-accent truncate">
                     {item.identifier}
                   </div>
-                  {subLine && (
-                    <div className="text-[10px] theme-text-secondary truncate">
-                      {subLine}
+                  {(rollText || primarySub) && (
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap pt-0.5">
+                      {rollText && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full theme-bg-app text-[10px] font-bold theme-text-primary tabular-nums">
+                          {rollText}
+                        </span>
+                      )}
+                      {primarySub && (
+                        <span className="text-[10px] theme-text-secondary truncate max-w-full">
+                          {primarySub}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

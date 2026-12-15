@@ -30,5 +30,7 @@ export interface ApprovalWorkflowConfiguratorProps {
   submissionStepLabel?: string;
   finalStepLabel: string;
   defaultStagePrefix?: string;
+  quickApprovalTitle?: string;
+  quickApprovalDescription?: string;
   icon?: React.ComponentType<{ className?: string }>;
 }

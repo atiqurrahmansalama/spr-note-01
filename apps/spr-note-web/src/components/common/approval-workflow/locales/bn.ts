@@ -22,4 +22,8 @@ export const approvalWorkflowBn = {
   defaultStageTitle: 'রিভিউ ধাপ {{num}}',
   savedToast: 'অনুমোদন ওয়ার্কফ্লো সফলভাবে সংরক্ষিত হয়েছে',
   unassignedStaff: 'স্টাফ নির্বাচন করুন',
+  quickApprovalTitle: 'কুইক মোডে অনুমোদন বাধ্যতামূলক করুন',
+  quickApprovalDesc: 'সক্রিয় করলে কুইক এন্ট্রি সরাসরি যুক্ত না হয়ে একই অনুমোদন ধাপ অতিক্রম করবে।',
+  quickBypassBadge: 'কুইক সরাসরি সম্পন্ন',
+  quickGatedBadge: 'কুইক অনুমোদন সক্রিয়',
 };

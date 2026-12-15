@@ -68,4 +68,8 @@ export const qrAttendanceEn = {
   copiedToast: 'Copied to clipboard.',
   scopeMismatchError: 'Outside active FilterBox scope. Switch FilterBox filters to mark this person.',
   badgeCardEmptyFilter: 'No ID badges match the active FilterBox selection.',
+  rollNumberLabel: 'Roll',
+  badgesHeadlineStudents: 'Student QR ID Badges',
+  badgesHeadlineStaff: 'Staff QR ID Badges',
+  badgesHeadlineAll: 'Institutional QR ID Badges',
 };

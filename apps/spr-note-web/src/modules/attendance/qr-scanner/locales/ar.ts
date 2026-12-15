@@ -68,4 +68,8 @@ export const qrAttendanceAr = {
   copiedToast: 'تم النسخ إلى الحافظة.',
   scopeMismatchError: 'خارج نطاق التصفية النشط. حدد الفئة الصحيحة في الفلتر ثم أعد المحاولة.',
   badgeCardEmptyFilter: 'لا توجد بطاقات هوية تطابق عوامل التصفية المحددة.',
+  rollNumberLabel: 'الرقم',
+  badgesHeadlineStudents: 'بطاقات QR للطلاب',
+  badgesHeadlineStaff: 'بطاقات QR للموظفين',
+  badgesHeadlineAll: 'بطاقات QR للمؤسسة',
 };

@@ -438,6 +438,8 @@ const bn = {
     approvalToggleLabel: 'ভর্তি অনুমোদন বাধ্যতামূলক করুন',
     approvalEnabledBadge: 'অনুমোদন চালু',
     approvalDisabledBadge: 'সরাসরি এনরোলমেন্ট',
+    quickAdmissionApprovalTitle: 'কুইক এডমিশনে অনুমোদন বাধ্যতামূলক করুন',
+    quickAdmissionApprovalDesc: 'চালু করলে কুইক এডমিশনের আবেদনও সরাসরি এনরোল না হয়ে ধারাবাহিক অনুমোদন ধাপে যাবে।',
     approvalDisabledHint: 'সরাসরি এনরোলমেন্ট চালু আছে। আবেদন জমা দেওয়ার সাথে সাথেই অনুমোদন কিউ ছাড়া শিক্ষার্থী যুক্ত হবে।',
     approvalChainTitle: 'ধারাবাহিক অনুমোদন ধাপসমূহ',
     approvalChainHint: 'প্রতিটি ধাপ অনুমোদিত হলে আবেদন স্বয়ংক্রিয়ভাবে পরবর্তী অনুমোদনকারীর কাছে চলে যাবে।',

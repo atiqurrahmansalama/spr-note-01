@@ -249,8 +249,9 @@ export default function DateRangePicker({
       end = todayStr;
     } else if (presetKey === "this_month") {
       const startOfMonth = formatLocalDate(new Date(baseYear, baseMonth, 1, 12, 0, 0));
+      const endOfMonth = formatLocalDate(new Date(baseYear, baseMonth + 1, 0, 12, 0, 0));
       start = startOfMonth;
-      end = todayStr;
+      end = endOfMonth;
     } else if (presetKey === "full_hijri_month") {
       const hijriRange = getCurrentHijriMonthRange(todayDate);
       start = hijriRange.start;
@@ -346,12 +347,13 @@ export default function DateRangePicker({
     const threeMonthStr = formatLocalDate(threeMonthsAgo);
 
     const startOfMonth = formatLocalDate(new Date(baseYear, baseMonth, 1, 12, 0, 0));
+    const endOfMonth = formatLocalDate(new Date(baseYear, baseMonth + 1, 0, 12, 0, 0));
 
     if (startDate === todayStr && endDate === todayStr) return "today";
     if (startDate === yestStr && endDate === yestStr) return "yesterday";
     if (startDate === weekStr && endDate === todayStr) return "past_week";
     if (startDate === twoWeeksStr && endDate === todayStr) return "past_2weeks";
-    if (startDate === startOfMonth && endDate === todayStr) return "this_month";
+    if (startDate === startOfMonth && (endDate === endOfMonth || endDate === todayStr)) return "this_month";
 
     const hijriRange = getCurrentHijriMonthRange(todayDate);
     if (startDate === hijriRange.start && endDate === hijriRange.end) return "full_hijri_month";

@@ -496,6 +496,10 @@ export default function StaffDailyAttendanceView() {
       const allowedIds = Array.from(
         new Set((filteredStaff || []).map((s) => String(s.id)).filter(Boolean))
       );
+      const staffRollMap = {};
+      (filteredStaff || []).forEach((s, idx) => {
+        if (s?.id) staffRollMap[String(s.id)] = idx + 1;
+      });
       return {
         title: 'Staff QR Check-In',
         subtitle: 'Scan employee QR cards via camera or USB scanner to record daily check-in/out',
@@ -509,6 +513,7 @@ export default function StaffDailyAttendanceView() {
               mode="STAFF"
               entityScope="STAFF"
               allowedEntityIds={allowedIds}
+              entityRollMap={staffRollMap}
               onScanProcessed={(outcome) => {
                 if (
                   outcome?.success &&
@@ -579,7 +584,7 @@ export default function StaffDailyAttendanceView() {
               </p>
             ) : isHijriEnabled ? (
               <p className="text-xs theme-accent font-medium pl-6">
-                Islamic Hijri: <span className="font-semibold">{hijriTitle}</span>
+                <span className="font-semibold">{hijriTitle}</span>
               </p>
             ) : null}
 

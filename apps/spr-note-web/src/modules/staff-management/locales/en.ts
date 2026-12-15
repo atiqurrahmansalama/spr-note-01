@@ -319,6 +319,8 @@ export const en = {
     disabledBadge: 'Direct Onboarding',
     disabledHint: 'Direct onboarding is active for admin entries (unless an invite link disables auto-approve). Turn this on to enforce sequential staff approval across all onboarding requests.',
     finalStep: 'Staff Provisioned',
+    quickOnboardingTitle: 'Require Approval for Quick Onboarding',
+    quickOnboardingDesc: 'When enabled, Quick Staff Onboarding submissions also pass through the sequential review chain instead of immediate provisioning.',
   },
   submittedFormsTab: 'Submitted Forms',
   employeeIdLabel: 'Employee ID',

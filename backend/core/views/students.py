@@ -566,7 +566,10 @@ class StudentViewSet(viewsets.ModelViewSet):
                 if str(request.data.get('admission_mode') or '').upper().strip() == 'QUICK'
                 else 'FULL'
             )
-            if inst and approval_cfg.get('approval_enabled', False) and req_form_mode != 'QUICK':
+            requires_approval_for_mode = bool(approval_cfg.get('approval_enabled', False)) and (
+                req_form_mode != 'QUICK' or bool(approval_cfg.get('require_quick_approval', False))
+            )
+            if inst and requires_approval_for_mode:
                 req_source_mode = 'ADMIN_WIZARD'
                 admission_payload = _build_admission_approval_payload(
                     request.data,

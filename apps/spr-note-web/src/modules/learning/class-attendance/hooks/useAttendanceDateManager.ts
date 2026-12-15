@@ -344,6 +344,15 @@ export function useAttendanceDateManager({
       const isSingleDay = startDate === endDate;
       const isFullHijri = detectedPeriod.isFullHijriMonth;
 
+      if (detectedPeriod.periodMode === 'full_month') {
+        const parsedStart = parseLocalDate(startDate);
+        if (parsedStart) {
+          const gregorianTitle = `${MONTH_NAMES[parsedStart.getMonth()]} ${parsedStart.getFullYear()}`;
+          const hijriTitle = getHijriDateString(startDate);
+          return { gregorianTitle, hijriTitle, isSingleDay: false, isFullHijriMonth: false };
+        }
+      }
+
       const gregorianTitle = isSingleDay ? startDate : `${startDate} to ${endDate}`;
       const hijriTitle = isSingleDay
         ? getHijriDateString(startDate)
@@ -355,7 +364,7 @@ export function useAttendanceDateManager({
     const firstDayStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
     const hijriTitle = getHijriDateString(firstDayStr);
     return { gregorianTitle, hijriTitle, isSingleDay: false, isFullHijriMonth: false };
-  }, [startDate, endDate, selectedYear, selectedMonth, detectedPeriod.isFullHijriMonth]);
+  }, [startDate, endDate, selectedYear, selectedMonth, detectedPeriod.isFullHijriMonth, detectedPeriod.periodMode]);
 
   const { gregorianTitle, hijriTitle, isSingleDay, isFullHijriMonth } = getHeaderDateDetails();
 

@@ -1,9 +1,11 @@
 import React from 'react';
+import CustomButton from '@/components/ui/CustomButton';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import IconButton from '@/components/ui/IconButton';
 import {
   ArrowRightIcon,
+  BoltIcon,
   CheckCircleIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -15,6 +17,33 @@ import {
 import { useApprovalWorkflowTranslation } from './locales';
 import { useApprovalWorkflowConfig } from './useApprovalWorkflowConfig';
 import type { ApprovalWorkflowConfiguratorProps } from './types';
+
+interface WorkflowSwitchControlProps {
+  checked: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}
+
+function WorkflowSwitchControl({ checked, label, onChange }: WorkflowSwitchControlProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6.5 w-12 shrink-0 cursor-pointer items-center rounded-full border-0 ring-0 transition-colors focus:outline-none ${
+        checked ? 'theme-bg-accent' : 'theme-bg-elevated'
+      }`}
+    >
+      <span
+        className={`pointer-events-none inline-block h-4.5 w-4.5 rounded-full theme-bg-surface shadow-xs transition-transform ${
+          checked ? 'translate-x-6.5 rtl:-translate-x-6.5' : 'translate-x-1 rtl:-translate-x-1'
+        }`}
+      />
+    </button>
+  );
+}
 
 /**
  * Reusable Staff-Only Multi-Stage Approval Workflow Configurator.
@@ -31,15 +60,19 @@ export const ApprovalWorkflowConfigurator: React.FC<ApprovalWorkflowConfigurator
   disabledHintText,
   submissionStepLabel,
   finalStepLabel,
+  quickApprovalTitle,
+  quickApprovalDescription,
   icon: HeaderIcon = ShieldCheckIcon,
 }) => {
   const { t, formatNumber, isRTL } = useApprovalWorkflowTranslation();
   const {
     approvalEnabled,
+    requireQuickApproval,
     approvalStages,
     staffOptions,
     loadingStaff,
     handleToggleApproval,
+    handleToggleQuickApproval,
     handleAddStage,
     handleUpdateStage,
     handleRemoveStage,
@@ -87,22 +120,11 @@ export const ApprovalWorkflowConfigurator: React.FC<ApprovalWorkflowConfigurator
           <span className="text-[11px] font-semibold theme-text-secondary">
             {t('toggleLabel', 'Require Sequential Approval')}
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={approvalEnabled}
-            aria-label={t('toggleLabel', 'Require Sequential Approval')}
-            onClick={() => handleToggleApproval(!approvalEnabled)}
-            className={`relative inline-flex h-6.5 w-12 shrink-0 cursor-pointer items-center rounded-full border-0 ring-0 transition-colors focus:outline-none ${
-              approvalEnabled ? 'theme-bg-accent' : 'theme-bg-elevated'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4.5 w-4.5 rounded-full theme-bg-surface shadow-xs transition-transform ${
-                approvalEnabled ? 'translate-x-6.5 rtl:-translate-x-6.5' : 'translate-x-1 rtl:-translate-x-1'
-              }`}
-            />
-          </button>
+          <WorkflowSwitchControl
+            checked={approvalEnabled}
+            label={t('toggleLabel', 'Require Sequential Approval')}
+            onChange={handleToggleApproval}
+          />
         </div>
       </div>
 
@@ -117,6 +139,48 @@ export const ApprovalWorkflowConfigurator: React.FC<ApprovalWorkflowConfigurator
           </div>
         ) : (
           <div className="space-y-5">
+            {/* Quick Mode Approval Policy Toggle Row */}
+            <div className="p-4 rounded-2xl theme-bg-app border-0 ring-0 flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl theme-bg-surface shadow-2xs theme-accent flex items-center justify-center shrink-0">
+                  <BoltIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs @[520px]:text-[13px] font-bold theme-text-primary">
+                      {quickApprovalTitle || t('quickApprovalTitle', 'Require Approval for Quick Mode')}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                        requireQuickApproval
+                          ? 'theme-bg-accent-soft theme-accent'
+                          : 'theme-bg-surface theme-text-secondary'
+                      }`}
+                    >
+                      {requireQuickApproval
+                        ? t('quickGatedBadge', 'Quick Gated')
+                        : t('quickBypassBadge', 'Direct Quick Bypass')}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] theme-text-secondary leading-relaxed">
+                    {quickApprovalDescription ||
+                      t(
+                        'quickApprovalDesc',
+                        'Route fast-track quick entries through the same approval chain instead of immediate provisioning.'
+                      )}
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0 self-end @[520px]:self-center">
+                <WorkflowSwitchControl
+                  checked={requireQuickApproval}
+                  label={
+                    quickApprovalTitle || t('quickApprovalTitle', 'Require Approval for Quick Mode')
+                  }
+                  onChange={handleToggleQuickApproval}
+                />
+              </div>
+            </div>
             {/* Approval Path Preview Strip */}
             <div className="p-4 rounded-2xl theme-bg-app border-0 ring-0 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -176,14 +240,15 @@ export const ApprovalWorkflowConfigurator: React.FC<ApprovalWorkflowConfigurator
                   )}
                 </p>
               </div>
-              <button
+              <CustomButton
                 type="button"
+                variant="primary"
+                size="sm"
+                icon={PlusIcon}
                 onClick={handleAddStage}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold theme-bg-accent theme-accent-text hover:opacity-90 transition-opacity border-0 ring-0 cursor-pointer shrink-0 shadow-xs"
               >
-                <PlusIcon className="w-3.5 h-3.5" />
-                <span>{t('addStageBtn', 'Add Approval Stage')}</span>
-              </button>
+                {t('addStageBtn', 'Add Approval Stage')}
+              </CustomButton>
             </div>
 
             {/* Sequential Stage Cards */}
@@ -212,7 +277,7 @@ export const ApprovalWorkflowConfigurator: React.FC<ApprovalWorkflowConfigurator
                         </span>
                         {stage.title && (
                           <span className="text-[11px] font-medium theme-text-secondary truncate hidden @[480px]:inline">
-                            â€” {stage.title}
+                            • {stage.title}
                           </span>
                         )}
                       </div>

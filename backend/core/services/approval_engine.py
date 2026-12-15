@@ -103,7 +103,11 @@ def get_workflow_approval_config(
     multi-stage approval is active and which approver stages are configured.
     """
     if not institution:
-        return {"approval_enabled": False, "approval_stages": []}
+        return {
+            "approval_enabled": False,
+            "require_quick_approval": False,
+            "approval_stages": [],
+        }
 
     setting = TenantTaxonomySetting.objects.filter(
         institution=institution,
@@ -116,10 +120,12 @@ def get_workflow_approval_config(
         or data.get("require_admission_approval")
         or data.get("require_staff_approval")
     )
+    require_quick_approval = bool(data.get("require_quick_approval", False))
     raw_stages = data.get("approval_stages")
     stages = normalize_approval_stages(raw_stages) if approval_enabled else []
     return {
         "approval_enabled": approval_enabled,
+        "require_quick_approval": require_quick_approval,
         "approval_stages": stages,
     }
 

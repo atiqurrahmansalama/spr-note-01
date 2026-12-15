@@ -438,6 +438,8 @@ const ar = {
     approvalToggleLabel: 'تفعيل اعتماد القبول',
     approvalEnabledBadge: 'الاعتماد مفعل',
     approvalDisabledBadge: 'تسجيل مباشر',
+    quickAdmissionApprovalTitle: 'إلزام الاعتماد للتسجيل السريع',
+    quickAdmissionApprovalDesc: 'عند التفعيل، تمر طلبات التسجيل السريع عبر مراحل الاعتماد المتسلسلة بدلاً من التسجيل المباشر.',
     approvalDisabledHint: 'التسجيل المباشر مفعل. يتم تسجيل الطلبات المقدمة فوراً دون انتظار المراجعة.',
     approvalChainTitle: 'مراحل الاعتماد المتسلسلة',
     approvalChainHint: 'تنتقل الطلبات تلقائياً من المرحلة الأولى إلى المراجع التالي عند كل موافقة.',

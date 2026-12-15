@@ -476,6 +476,18 @@ export default function TeacherAttendanceView() {
     );
   }, [enrichedTeacherRows]);
 
+  const teacherRollMap = useMemo(() => {
+    const map: Record<string, string | number> = {};
+    (filteredTeacherRows || []).forEach((r: any, idx: number) => {
+      const tid = String(r.teacher_id || r.staff_id || r.id || '');
+      const roll = r.roll_number ?? idx + 1;
+      if (tid && map[tid] === undefined) {
+        map[tid] = roll;
+      }
+    });
+    return map;
+  }, [filteredTeacherRows]);
+
   const handleOpenTeacherQrCheckIn = useCallback(() => {
     openDrawer('qr-attendance', { mode: 'STAFF' });
   }, [openDrawer]);
@@ -495,6 +507,7 @@ export default function TeacherAttendanceView() {
             mode="STAFF"
             entityScope="STAFF"
             allowedEntityIds={filteredTeacherIds}
+            entityRollMap={teacherRollMap}
             onScanProcessed={(outcome) => {
               if (
                 outcome?.success &&
@@ -507,7 +520,7 @@ export default function TeacherAttendanceView() {
         </Suspense>
       ),
     }),
-    [filteredTeacherIds, loadMatrix, tQr]
+    [filteredTeacherIds, teacherRollMap, loadMatrix, tQr]
   );
 
   return (
@@ -547,7 +560,7 @@ export default function TeacherAttendanceView() {
               </p>
             ) : isHijriEnabled ? (
               <p className="text-xs theme-accent font-medium pl-6">
-                Islamic Hijri: <span className="font-semibold">{hijriTitle}</span>
+                <span className="font-semibold">{hijriTitle}</span>
               </p>
             ) : null}
 

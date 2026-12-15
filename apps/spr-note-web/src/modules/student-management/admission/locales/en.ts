@@ -439,6 +439,8 @@ const en = {
     approvalEnabledBadge: 'Approval Active',
     approvalDisabledBadge: 'Direct Enrollment',
     approvalDisabledHint: 'Direct enrollment is active. Submitted admissions immediately create active student records without review queues.',
+    quickAdmissionApprovalTitle: 'Require Approval for Quick Admission',
+    quickAdmissionApprovalDesc: 'When enabled, Quick Admission submissions also enter the sequential approval queue instead of immediately enrolling the student.',
     approvalChainTitle: 'Sequential Approval Stages',
     approvalChainHint: 'Requests advance automatically from Stage 1 to the next reviewer upon each stage approval.',
     stageLabel: 'Stage {{num}}',

@@ -22,4 +22,8 @@ export const approvalWorkflowUr = {
   defaultStageTitle: 'جائزہ مرحلہ {{num}}',
   savedToast: 'منظوری ورک فلو کامیابی سے محفوظ ہو گیا',
   unassignedStaff: 'اسٹاف منتخب کریں',
+  quickApprovalTitle: 'کوئیک موڈ کے لیے منظوری لازمی کریں',
+  quickApprovalDesc: 'فعال کرنے پر فوری اندراجات براہ راست شامل ہونے کے بجائے منظوری کے مراحل سے گزریں گے۔',
+  quickBypassBadge: 'فوری براہ راست شمولیت',
+  quickGatedBadge: 'کوئیک موڈ منظوری فعال',
 };

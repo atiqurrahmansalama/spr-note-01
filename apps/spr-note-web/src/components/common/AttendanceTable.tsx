@@ -9,6 +9,7 @@ import {
   TimelineIcon,
 } from '../ui/Icons';
 import FullscreenButton from '../ui/FullscreenButton';
+import IconButton from '../ui/IconButton';
 import RouteLoadingFallback from '../ui/RouteLoadingFallback';
 import DateHeaderCell from './DateHeaderCell';
 import {
@@ -1062,24 +1063,21 @@ export function AttendanceDateStepper({
   const paddingClass = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs';
   const iconClass = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
+  const buttonSize = size === 'sm' ? 'sm' : 'md';
+
   return (
     <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 ${className}`}>
-      <button
-        type="button"
+      <IconButton
+        icon={(props) => <ChevronLeftIcon {...props} className={`${props.className || ''} rtl:rotate-180`} />}
         onClick={onStepBackward}
         disabled={isAtMinBound}
-        className={`inline-flex items-center justify-center rounded-xl border-0 font-medium transition-all shadow-xs select-none ${
-          size === 'sm' ? 'p-1.5' : 'p-2'
-        } ${
-          isAtMinBound
-            ? 'opacity-40 cursor-not-allowed theme-bg-sub theme-text-secondary'
-            : 'theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
-        }`}
+        size={buttonSize}
+        variant="sub"
+        shape="rounded"
         title={prevTitle}
-        aria-label={prevTitle}
-      >
-        <ChevronLeftIcon className={`${iconClass} shrink-0 rtl:rotate-180`} />
-      </button>
+        ariaLabel={prevTitle}
+        className="theme-bg-sub shadow-xs"
+      />
 
       {onToday && (
         <button
@@ -1098,22 +1096,17 @@ export function AttendanceDateStepper({
         </button>
       )}
 
-      <button
-        type="button"
+      <IconButton
+        icon={(props) => <ChevronRightIcon {...props} className={`${props.className || ''} rtl:rotate-180`} />}
         onClick={onStepForward}
         disabled={isAtMaxBound}
-        className={`inline-flex items-center justify-center rounded-xl border-0 font-medium transition-all shadow-xs select-none ${
-          size === 'sm' ? 'p-1.5' : 'p-2'
-        } ${
-          isAtMaxBound
-            ? 'opacity-40 cursor-not-allowed theme-bg-sub theme-text-secondary'
-            : 'theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary cursor-pointer active:scale-95'
-        }`}
+        size={buttonSize}
+        variant="sub"
+        shape="rounded"
         title={nextTitle}
-        aria-label={nextTitle}
-      >
-        <ChevronRightIcon className={`${iconClass} shrink-0 rtl:rotate-180`} />
-      </button>
+        ariaLabel={nextTitle}
+        className="theme-bg-sub shadow-xs"
+      />
     </div>
   );
 }

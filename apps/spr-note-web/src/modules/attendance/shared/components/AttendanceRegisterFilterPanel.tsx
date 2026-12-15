@@ -62,6 +62,9 @@ export interface AttendanceRegisterFilterPanelProps {
   onRangeSelect: (start: string, end: string) => void;
   onResetDateRange: () => void;
   onResetAllFilters: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+  footerActions?: React.ReactNode;
 }
 
 /**
@@ -113,6 +116,9 @@ export default function AttendanceRegisterFilterPanel({
   onRangeSelect,
   onResetDateRange,
   onResetAllFilters,
+  onRefresh,
+  isRefreshing = false,
+  footerActions,
 }: AttendanceRegisterFilterPanelProps): React.JSX.Element {
   const resolvedSlotLabel = slotLabel || t('slotLabel', 'Checkpoint');
   const resolvedAllSlotsLabel = allSlotsLabel || t('allSlots', 'All Checkpoints');
@@ -384,7 +390,6 @@ export default function AttendanceRegisterFilterPanel({
             </p>
           ) : isHijriEnabled ? (
             <p className="text-xs theme-accent font-medium ps-6">
-              {t('islamicHijri', 'Islamic Hijri')}:{' '}
               <span className="font-semibold">{hijriTitle}</span>
             </p>
           ) : null}
@@ -414,6 +419,10 @@ export default function AttendanceRegisterFilterPanel({
         activeCount={activeFilterCount}
         onReset={onResetAllFilters}
         resetLabel={t('resetFilters', 'Reset')}
+        onRefresh={onRefresh}
+        isRefreshing={isRefreshing}
+        refreshLabel={t('refreshData', 'Refresh Data')}
+        footerActions={footerActions}
         moreLabel={t('moreFilters', 'More Filters')}
         hideMoreLabel={t('hideFilters', 'Hide Filters')}
         scopeLabel={t('scopeLabel', 'Scope')}

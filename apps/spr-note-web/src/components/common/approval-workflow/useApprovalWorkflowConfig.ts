@@ -182,6 +182,15 @@ export function useApprovalWorkflowConfig(
     [approvalStages, staffOptions, saveUpdate]
   );
 
+  const handleToggleQuickApproval = useCallback(
+    (enabled: boolean) => {
+      saveUpdate({
+        require_quick_approval: enabled,
+      });
+    },
+    [saveUpdate]
+  );
+
   const handleAddStage = useCallback(() => {
     const nextNum = approvalStages.length + 1;
     const defaultStaff = staffOptions[Math.min(nextNum - 1, Math.max(0, staffOptions.length - 1))];
@@ -238,10 +247,12 @@ export function useApprovalWorkflowConfig(
 
   return {
     approvalEnabled: Boolean(settings.approval_enabled),
+    requireQuickApproval: Boolean(settings.require_quick_approval),
     approvalStages,
     staffOptions,
     loadingStaff,
     handleToggleApproval,
+    handleToggleQuickApproval,
     handleAddStage,
     handleUpdateStage,
     handleRemoveStage,

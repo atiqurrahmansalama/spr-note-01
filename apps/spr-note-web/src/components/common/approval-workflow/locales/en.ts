@@ -22,4 +22,8 @@ export const approvalWorkflowEn = {
   defaultStageTitle: 'Review Stage {{num}}',
   savedToast: 'Approval workflow configuration saved',
   unassignedStaff: 'Select Staff',
+  quickApprovalTitle: 'Require Approval for Quick Mode',
+  quickApprovalDesc: 'Route fast-track quick entries through the same approval chain instead of immediate provisioning.',
+  quickBypassBadge: 'Direct Quick Bypass',
+  quickGatedBadge: 'Quick Gated',
 };

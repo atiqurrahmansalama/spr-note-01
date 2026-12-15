@@ -438,6 +438,8 @@ const ur = {
     approvalToggleLabel: 'داخلہ منظوری لازمی کریں',
     approvalEnabledBadge: 'منظوری فعال',
     approvalDisabledBadge: 'براہ راست اندراج',
+    quickAdmissionApprovalTitle: 'کوئیک ایڈمیشن کے لیے منظوری لازمی کریں',
+    quickAdmissionApprovalDesc: 'فعال کرنے پر کوئیک ایڈمیشن کی درخواستیں بھی براہ راست اندراج کے بجائے مرحلہ وار منظوری کے عمل سے گزریں گی۔',
     approvalDisabledHint: 'براہ راست اندراج فعال ہے۔ جمع کرائی گئی درخواستیں بغیر منظوری قطار کے فوری طور پر درج ہو جاتی ہیں۔',
     approvalChainTitle: 'مرحلہ وار منظوری کے درجات',
     approvalChainHint: 'ہر مرحلے کی منظوری پر درخواست خودکار طور پر اگلے مجاز افسر کو منتقل ہو جاتی ہے۔',

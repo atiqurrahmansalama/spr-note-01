@@ -68,4 +68,8 @@ export const qrAttendanceUr = {
   copiedToast: 'کلپ بورڈ پر کاپی ہو گیا۔',
   scopeMismatchError: 'یہ فرد موجودہ فلٹر باکس کی فہرست سے باہر ہے۔ درست فلٹر منتخب کر کے دوبارہ سکین کریں۔',
   badgeCardEmptyFilter: 'موجودہ فلٹر کے مطابق کوئی شناختی کارڈ موجود نہیں ہے۔',
+  rollNumberLabel: 'رول نمبر',
+  badgesHeadlineStudents: 'طلبہ کے QR شناختی کارڈز',
+  badgesHeadlineStaff: 'اسٹاف کے QR شناختی کارڈز',
+  badgesHeadlineAll: 'ادارے کے QR شناختی کارڈز',
 };

@@ -25,6 +25,8 @@ export interface UseStudentRegisterDrawersParams {
   selectedSlotId: string;
   selectedClassId: string;
   filteredAllowedStudentIds: string[];
+  entityRollMap?: Record<string, string | number> | null;
+  qrScopeLabel?: string;
   resolveDefaultTargetDate: () => string;
   persistCellMark: (
     studentId: string | number,
@@ -67,6 +69,8 @@ export function useStudentRegisterDrawers({
   selectedSlotId,
   selectedClassId,
   filteredAllowedStudentIds,
+  entityRollMap = null,
+  qrScopeLabel = '',
   resolveDefaultTargetDate,
   persistCellMark,
   handleBulkMarkSlot,
@@ -293,6 +297,8 @@ export function useStudentRegisterDrawers({
               classId={paramClassId || null}
               entityScope="STUDENT"
               allowedEntityIds={filteredAllowedStudentIds}
+              entityRollMap={entityRollMap}
+              scopeLabel={qrScopeLabel}
               onScanProcessed={(outcome) => {
                 if (
                   outcome.success &&
@@ -345,6 +351,8 @@ export function useStudentRegisterDrawers({
       selectedClassId,
       title,
       filteredAllowedStudentIds,
+      entityRollMap,
+      qrScopeLabel,
       rows,
       updateCellOptimistically,
       loadMatrix,

@@ -568,7 +568,17 @@ export function useQuickAdmission({
             ),
             'success'
           );
-          if (returnTo) navigate(returnTo, { replace: true });
+          if (onSuccess) {
+            onSuccess({
+              ...(resData.receipt || {}),
+              approval_status: 'PENDING',
+              approval_request_id: resData.approval_request_id,
+              tracking_code: resData.tracking_code,
+              name: primaryName,
+              name_i18n: nameI18n,
+              class_name: className,
+            });
+          } else if (returnTo) navigate(returnTo, { replace: true });
           else if (onCancel) onCancel();
           return;
         } else {

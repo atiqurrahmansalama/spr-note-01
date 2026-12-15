@@ -68,4 +68,8 @@ export const qrAttendanceBn = {
   copiedToast: 'ক্লিপবোর্ডে কপি করা হয়েছে।',
   scopeMismatchError: 'এই শিক্ষার্থী বা স্টাফ বর্তমান ফিল্টারবক্সের তালিকার বাইরে। সঠিক ফিল্টার নির্বাচন করে পুনরায় স্ক্যান করুন।',
   badgeCardEmptyFilter: 'বর্তমান ফিল্টার অনুযায়ী কোনো আইডি ব্যাজ পাওয়া যায়নি।',
+  rollNumberLabel: 'রোল',
+  badgesHeadlineStudents: 'শিক্ষার্থীদের QR আইডি ব্যাজ',
+  badgesHeadlineStaff: 'স্টাফদের QR আইডি ব্যাজ',
+  badgesHeadlineAll: 'প্রতিষ্ঠানের QR আইডি ব্যাজ',
 };

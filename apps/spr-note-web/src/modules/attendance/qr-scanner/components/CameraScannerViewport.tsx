@@ -134,21 +134,19 @@ export const CameraScannerViewport: React.FC<CameraScannerViewportProps> = ({
         )}
       </div>
 
-      {/* Camera & Sound Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <CustomButton
-            variant={isScanning ? 'secondary' : 'primary'}
-            size="sm"
-            icon={CameraIcon}
-            onClick={isScanning ? onStopCamera : onStartCamera}
-          >
-            {isScanning
-              ? t('stopCamera', 'Stop Camera')
-              : t('startCamera', 'Start Camera')}
-          </CustomButton>
+      {/* Active Camera Stream Controls (hidden when camera is off so Start Camera isn't duplicated) */}
+      {isScanning && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={CameraIcon}
+              onClick={onStopCamera}
+            >
+              {t('stopCamera', 'Stop Camera')}
+            </CustomButton>
 
-          {isScanning && (
             <CustomButton
               variant="ghost"
               size="sm"
@@ -157,20 +155,20 @@ export const CameraScannerViewport: React.FC<CameraScannerViewportProps> = ({
             >
               {t('switchCamera', 'Switch Camera')}
             </CustomButton>
-          )}
 
-          {isScanning && torchSupported && (
-            <CustomButton
-              variant={torchActive ? 'primary' : 'ghost'}
-              size="sm"
-              icon={BoltIcon}
-              onClick={onToggleTorch}
-            >
-              {t('toggleTorch', 'Flashlight')}
-            </CustomButton>
-          )}
+            {torchSupported && (
+              <CustomButton
+                variant={torchActive ? 'primary' : 'ghost'}
+                size="sm"
+                icon={BoltIcon}
+                onClick={onToggleTorch}
+              >
+                {t('toggleTorch', 'Flashlight')}
+              </CustomButton>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Manual / USB Scanner Entry (reusing project CustomInput) */}
       <div ref={inputWrapRef} className="rounded-2xl theme-bg-sub p-3">

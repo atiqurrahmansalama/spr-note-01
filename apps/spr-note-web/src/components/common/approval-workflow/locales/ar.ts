@@ -22,4 +22,8 @@ export const approvalWorkflowAr = {
   defaultStageTitle: 'مرحلة المراجعة {{num}}',
   savedToast: 'تم حفظ إعدادات سير عمل الاعتماد',
   unassignedStaff: 'اختر الموظف',
+  quickApprovalTitle: 'إلزام الاعتماد للوضع السريع',
+  quickApprovalDesc: 'عند التفعيل، تمر الإدخالات السريعة عبر سلسلة الاعتماد بدلاً من التفعيل المباشر.',
+  quickBypassBadge: 'تجاوز سريع مباشر',
+  quickGatedBadge: 'الوضع السريع خاضع للاعتماد',
 };

@@ -37,6 +37,11 @@ export const AdmissionApprovalWorkflowPanel: React.FC<AdmissionSettingsPanelProp
         'policies.approvalDisabledHint',
         'Direct enrollment is active. Submitted admissions immediately create active student records without review queues.'
       )}
+      quickApprovalTitle={t('policies.quickAdmissionApprovalTitle', 'Require Approval for Quick Admission')}
+      quickApprovalDescription={t(
+        'policies.quickAdmissionApprovalDesc',
+        'When enabled, Quick Admission submissions also enter the sequential approval queue instead of immediately enrolling the student.'
+      )}
       finalStepLabel={t('policies.finalEnrollmentStep', 'Student Enrolled')}
     />
   );

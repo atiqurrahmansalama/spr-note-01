@@ -1156,7 +1156,11 @@ class StaffOnboardingApplyView(APIView):
 
         staff_approval_cfg = get_staff_approval_config(institution)
         token_requires_approval = (not getattr(token_obj, 'auto_approve', True)) if token_obj else False
-        requires_approval = token_requires_approval or bool(staff_approval_cfg.get('approval_enabled', False))
+        is_quick_mode = str(form_mode).upper().strip() == "QUICK"
+        policy_requires_approval = bool(staff_approval_cfg.get('approval_enabled', False)) and (
+            (not is_quick_mode) or bool(staff_approval_cfg.get('require_quick_approval', False))
+        )
+        requires_approval = token_requires_approval or policy_requires_approval
         auto_approve = not requires_approval
 
         result = ApprovalService.submit_request(
