@@ -165,6 +165,13 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
         </div>
       )}
 
+      {/* Section 2.8: QR & Scanner Policies */}
+      {currentRenderSection === "qr-settings" && (
+        <div className="w-full animate-fade-in">
+          <AttendanceSettingsView isEmbedded={true} activeSectionOverride="qr-settings" />
+        </div>
+      )}
+
       {/* Section: Admission Policies & Field Controls */}
       {currentRenderSection === "admission-settings" && (
         <div className="w-full animate-fade-in">

@@ -91,6 +91,9 @@ echo [*] PC URL:   http://localhost:5174
 echo [*] Phone URLs (use Tailscale IP if outside Wi-Fi, or LAN IP on same Wi-Fi):
 powershell -NoProfile -Command "[System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' } | ForEach-Object { $n = $_.Name; $_.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $ip = $_.Address.IPAddressToString; if ($ip -notlike '127.*' -and $ip -notlike '169.254.*') { Write-Host ('    http://' + $ip + ':5174  [' + $n + ']') } } }"
 echo.
+echo [*] Phone Camera QR Scan Tip: Browsers require HTTPS for camera on network IPs.
+echo     Run: tailscale serve --bg 5174  (gives an https://*.ts.net URL for phone camera!)
+echo.
 pause
 exit /b 0
 

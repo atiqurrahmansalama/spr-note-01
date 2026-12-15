@@ -82,6 +82,10 @@ export default function CustomInputMultiLangField({
                   }
                 }}
                 id={`${inputId}-${lang.code}`}
+                lang={lang.code}
+                inputMode="text"
+                autoCapitalize={lang.code === "en" ? "sentences" : "off"}
+                data-keyboard-lang={lang.code}
                 rows={1}
                 disabled={disabled}
                 readOnly={readOnly}
@@ -105,6 +109,10 @@ export default function CustomInputMultiLangField({
             ) : (
               <input
                 id={`${inputId}-${lang.code}`}
+                lang={lang.code}
+                inputMode="text"
+                autoCapitalize={lang.code === "en" ? "words" : "off"}
+                data-keyboard-lang={lang.code}
                 type="text"
                 disabled={disabled}
                 readOnly={readOnly}

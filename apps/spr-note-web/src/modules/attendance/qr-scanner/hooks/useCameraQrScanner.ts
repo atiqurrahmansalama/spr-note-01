@@ -123,6 +123,11 @@ export function useCameraQrScanner({
       setCameraError(null);
       const targetFacing = modeOverride || facingMode;
 
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setCameraError('CAMERA_REQUIRES_HTTPS');
+        return;
+      }
+
       if (
         typeof navigator === 'undefined' ||
         !navigator.mediaDevices ||

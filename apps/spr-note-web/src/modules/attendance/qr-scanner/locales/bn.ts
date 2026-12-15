@@ -31,6 +31,7 @@ export const qrAttendanceBn = {
   emptyFeedTitle: 'প্রথম স্ক্যানের জন্য প্রস্তুত',
   emptyFeedDesc: 'হাজিরা রেকর্ড করতে ক্যামেরার সামনে QR কার্ড ধরুন অথবা USB/ব্লুটুথ স্ক্যানার দিয়ে স্ক্যান করুন।',
   cameraUnavailable: 'ক্যামেরা অনুমতি পাওয়া যায়নি বা ক্যামেরা অনুপলব্ধ। USB হার্ডওয়্যার স্ক্যানার বা ম্যানুয়াল আইডি দিয়ে কাজ চালানো যাবে।',
+  cameraRequiresHttps: 'ফোন বা নেটওয়ার্ক লিংকে ক্যামেরা চালু করতে HTTPS প্রয়োজন। Tailscale HTTPS লিংক (https://*.ts.net) ব্যবহার করুন অথবা ম্যানুয়াল/USB দিয়ে স্ক্যান করুন।',
   statMarked: 'আজকের মার্কিং',
   statPresentRate: 'অফলাইন রোস্টার',
   statPendingSync: 'সিঙ্ক বাকি',
@@ -59,4 +60,5 @@ export const qrAttendanceBn = {
   qrAllowPlainIdLabel: 'সাধারণ আইডি / বারকোড ফলব্যাক অনুমোদন',
   qrAutoToggleDirectionLabel: 'স্বয়ংক্রিয়ভাবে গেট এন্ট্রি ও এক্সিট পরিবর্তন',
   openQrTerminal: 'QR হাজিরা',
+  scannerTab: 'স্ক্যানার',
 };

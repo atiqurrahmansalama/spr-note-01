@@ -6,6 +6,7 @@ import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSidebarContext';
 import { PageContainer } from '../../../components/layout';
 import AccessDeniedView from '../../../components/common/AccessDeniedView';
+import RouteLoadingFallback from '../../../components/ui/RouteLoadingFallback';
 import { usePasswordResetDrawer } from '../../../components/common/password-reset';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import {
@@ -13,7 +14,6 @@ import {
   BookOpenIcon,
   TagIcon,
   HistoryIcon,
-  RefreshIcon,
   ChevronLeftIcon,
 } from '../../../components/ui/Icons';
 import { StudentTransferDrawer } from './components';
@@ -335,10 +335,10 @@ export const StudentProfileHubView: React.FC<StudentProfileHubViewProps> = ({
   if (loading) {
     return (
       <PageContainer maxWidth="6xl">
-        <div className="py-24 text-center theme-text-secondary flex flex-col items-center justify-center gap-3">
-          <RefreshIcon className="w-8 h-8 theme-accent animate-spin" />
-          <span className="text-xs font-medium animate-pulse">Loading student dossier...</span>
-        </div>
+        <RouteLoadingFallback
+          title="Loading Student Dossier..."
+          subtitle="Preparing identity, progress history, and document records"
+        />
       </PageContainer>
     );
   }

@@ -31,6 +31,7 @@ export const qrAttendanceUr = {
   emptyFeedTitle: 'پہلے سکین کے لیے تیار',
   emptyFeedDesc: 'فوری حاضری درج کرنے کے لیے کیمرے کے سامنے QR کارڈ دکھائیں یا USB سکینر استعمال کریں۔',
   cameraUnavailable: 'کیمرہ دستیاب نہیں یا اجازت نہیں ہے۔ آپ USB سکینر یا دستی آئی ڈی سے کام جاری رکھ سکتے ہیں۔',
+  cameraRequiresHttps: 'فون یا نیٹ ورک لنک پر کیمرہ چلانے کے لیے HTTPS ضروری ہے (مثلاً Tailscale HTTPS)۔ محفوظ لنک استعمال کریں یا دستی آئی ڈی درج کریں۔',
   statMarked: 'آج کی حاضری',
   statPresentRate: 'محفوظ روسٹر',
   statPendingSync: 'سنک باقی',
@@ -59,4 +60,5 @@ export const qrAttendanceUr = {
   qrAllowPlainIdLabel: 'سادہ آئی ڈی / بارکوڈ فال بیک کی اجازت',
   qrAutoToggleDirectionLabel: 'گیٹ پر آمد اور روانگی خودکار تبدیل کریں',
   openQrTerminal: 'QR حاضری',
+  scannerTab: 'سکینر',
 };

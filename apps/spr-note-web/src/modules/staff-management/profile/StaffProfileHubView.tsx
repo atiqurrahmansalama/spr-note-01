@@ -6,6 +6,7 @@ import { useFeatureControl } from '@/context/FeatureControlContext';
 import { useRightSidebar } from '@/context/RightSidebarContext';
 import { PageContainer } from '@/components/layout';
 import AccessDeniedView from '@/components/common/AccessDeniedView';
+import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import {
   TeacherIcon,
@@ -15,7 +16,6 @@ import {
   BankIcon,
   TagIcon,
   HistoryIcon,
-  RefreshIcon,
   ChevronLeftIcon,
 } from '@/components/ui/Icons';
 import {
@@ -422,10 +422,12 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
   // Loading State
   if (loading) {
     return (
-      <div className="p-12 text-center theme-text-secondary flex flex-col items-center justify-center gap-3 min-h-[60vh]">
-        <RefreshIcon className="w-8 h-8 theme-accent animate-spin" />
-        <span className="text-sm font-medium">Loading staff profile details...</span>
-      </div>
+      <PageContainer maxWidth="6xl">
+        <RouteLoadingFallback
+          title="Loading Staff Profile..."
+          subtitle="Fetching biographical, assignment, attendance, and payroll records"
+        />
+      </PageContainer>
     );
   }
 

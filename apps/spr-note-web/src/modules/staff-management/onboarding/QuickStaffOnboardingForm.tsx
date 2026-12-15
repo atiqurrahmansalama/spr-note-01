@@ -49,6 +49,7 @@ export const QuickStaffOnboardingForm: React.FC<QuickStaffOnboardingFormProps> =
     initialData,
     tokenMeta,
     isPublic,
+    isQuickMode: true,
     onFormDataChange,
     onCompleted,
   });
@@ -183,6 +184,7 @@ export const QuickStaffOnboardingForm: React.FC<QuickStaffOnboardingFormProps> =
           <CustomInput
             label={t('fullName', 'Full Name')}
             name="name"
+            required
             multiLanguage={true}
             placeholder={t('fullNameEnPlaceholder', 'e.g. Mufti Muhammad Abdullah')}
             value={nameFieldValue}
@@ -210,23 +212,6 @@ export const QuickStaffOnboardingForm: React.FC<QuickStaffOnboardingFormProps> =
             error={errors.email}
           />
 
-          <CustomSelect
-            label={t('staffType', 'Staff Category')}
-            options={filteredCategoryOptions}
-            value={formData.staff_type}
-            onChange={(val) => handleChange('staff_type', val)}
-          />
-
-          <CustomSelect
-            label={t('department', 'Department')}
-            options={departmentOptions}
-            value={formData.department}
-            onChange={(val) => handleChange('department', val)}
-            placeholder={t('selectDepartment', 'Select Department')}
-            searchable={false}
-            error={errors.department}
-          />
-
           <div>
             <label className="text-xs font-bold theme-text-secondary block mb-1.5 text-start">
               {t('joiningDate', 'Joining Date')}
@@ -237,29 +222,50 @@ export const QuickStaffOnboardingForm: React.FC<QuickStaffOnboardingFormProps> =
               placeholder={t('joiningDatePlaceholder', 'Official joining date')}
             />
           </div>
+
+          {/* Staff Category & Department paired on 1 line even on small screens */}
+          <div className="@[480px]:col-span-2 grid grid-cols-2 gap-2.5 sm:gap-4 items-start">
+            <CustomSelect
+              label={t('staffType', 'Staff Category')}
+              options={filteredCategoryOptions}
+              value={formData.staff_type}
+              onChange={(val) => handleChange('staff_type', val)}
+            />
+
+            <CustomSelect
+              label={t('department', 'Department')}
+              required
+              options={departmentOptions}
+              value={formData.department}
+              onChange={(val) => handleChange('department', val)}
+              placeholder={t('selectDepartment', 'Select Department')}
+              searchable={false}
+              error={errors.department}
+            />
+          </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex flex-col-reverse @[540px]:flex-row items-center justify-between gap-3 pt-5 border-t theme-border">
-          <div className="w-full @[540px]:w-auto">
-            {onCancel && (
-              <CustomButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={onCancel}
-                disabled={isSubmitting}
-                className="w-full @[540px]:w-auto"
-              >
-                {t('cancel', 'Cancel')}
-              </CustomButton>
-            )}
-          </div>
+        {/* Footer Actions — Always keep Cancel & Submit side-by-side on 1 line */}
+        <div className="flex flex-row items-center justify-between gap-2.5 pt-5 border-t theme-border">
+          {onCancel ? (
+            <CustomButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onCancel}
+              disabled={isSubmitting}
+              className="shrink-0"
+            >
+              {t('cancel', 'Cancel')}
+            </CustomButton>
+          ) : (
+            <div />
+          )}
 
           <CustomButton
             type="submit"
             variant="primary"
-            size="md"
+            size="sm"
             loading={isSubmitting}
             loadingText={
               tokenMeta?.auto_approve === false
@@ -267,7 +273,7 @@ export const QuickStaffOnboardingForm: React.FC<QuickStaffOnboardingFormProps> =
                 : t('submitting', 'Submitting Registration...')
             }
             icon={CheckCircleIcon}
-            className="w-full @[540px]:w-auto"
+            className="shrink-0 whitespace-nowrap"
           >
             {tokenMeta?.auto_approve === false
               ? t('submitApplication', 'Submit Application')

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { useRightSidebar } from '../../context/RightSidebarContext';
@@ -13,6 +13,7 @@ import { attendanceTimingPolicyStore, auth as authStore } from '../../utils/loca
 import { isUserAcademyAdmin } from '../../utils/roleUtils';
 import { getAttendanceCellTimingState } from '../../utils/attendanceTimingEngine';
 import { useAttendanceDateScheduleDrawer } from '../academy/calendar-events';
+import { useQrAttendanceTranslation } from '../attendance/qr-scanner/locales';
 
 // Icons & UI Components
 import {
@@ -21,11 +22,19 @@ import {
   CalendarIcon,
   ClockIcon,
   TimelineIcon,
+  QrCodeIcon,
 } from '../../components/ui/Icons';
+import CustomButton from '../../components/ui/CustomButton';
 import CustomSelect from '../../components/ui/CustomSelect';
 import { DateRangePicker, TeacherSelect } from '../../components/selectors';
 import PageHeader from '../../components/ui/PageHeader';
 import { PageContainer } from '../../components/layout';
+
+const QrQuickScanDrawer = lazy(() =>
+  import('../attendance/qr-scanner/components/QrQuickScanDrawer').then((m) => ({
+    default: m.QrQuickScanDrawer,
+  }))
+);
 
 export interface DepartmentOption {
   id: string | number;
@@ -89,6 +98,7 @@ export default function TeacherAttendanceView() {
   const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant();
   const { showToast } = useToast();
   const { openRightSidebar, closeRightSidebar } = useRightSidebar();
+  const { t: tQr } = useQrAttendanceTranslation();
 
   const userProfile = useMemo(() => {
     const authUser = authStore.getUser();
@@ -423,6 +433,28 @@ export default function TeacherAttendanceView() {
     openDateScheduleDetail(fullDate);
   };
 
+  const handleOpenTeacherQrCheckIn = useCallback(() => {
+    openRightSidebar({
+      id: 'teacher-qr-attendance',
+      title: tQr('openQrTerminal', 'QR Check-In'),
+      subtitle: tQr('modeStaff', 'Staff Daily'),
+      icon: QrCodeIcon,
+      width: 'md',
+      content: (
+        <Suspense fallback={null}>
+          <QrQuickScanDrawer
+            mode="STAFF"
+            onScanProcessed={(outcome) => {
+              if (outcome?.success) {
+                loadMatrix();
+              }
+            }}
+          />
+        </Suspense>
+      ),
+    });
+  }, [openRightSidebar, loadMatrix, tQr]);
+
   return (
     <PageContainer isFullscreen={isFullscreen} className="space-y-4">
       {/* 1. Header with Breadcrumb */}
@@ -430,6 +462,16 @@ export default function TeacherAttendanceView() {
         title="Teacher Class Attendance"
         subtitle={`Track teaching staff presence and period class conduction dynamically synced with student attendance (${gregorianTitle}${isHijriEnabled ? ` • ${hijriTitle}` : ''})`}
         icon={TeacherIcon}
+        actions={
+          <CustomButton
+            variant="secondary"
+            size="sm"
+            onClick={handleOpenTeacherQrCheckIn}
+          >
+            <QrCodeIcon className="w-4 h-4 me-1.5" />
+            <span>{tQr('openQrTerminal', 'QR Check-In')}</span>
+          </CustomButton>
+        }
       />
 
       {/* 2. Top Filter Controls Bar */}

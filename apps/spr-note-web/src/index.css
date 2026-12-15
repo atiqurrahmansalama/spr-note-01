@@ -808,3 +808,19 @@ button[data-component="icon-button"]:where(:not([class*="active:bg-"])):active {
   background-color: var(--bg-elevated);
   transform: scale(0.95);
 }
+
+@keyframes spr-loader-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  50% {
+    transform: translateX(40%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.spr-loader-bar {
+  animation: spr-loader-slide 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

@@ -472,7 +472,7 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
         )
         if existing_sp:
             err_map: Dict[str, str] = {}
-            if phone:
+            if str(data.get("phone_number") or "").strip():
                 err_map["phone_number"] = (
                     "This mobile number is already registered for an active staff member in this institution."
                 )

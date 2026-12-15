@@ -33,6 +33,7 @@ interface UseStaffOnboardingFormProps {
   initialData?: Partial<StaffOnboardingPayload> | Record<string, any>;
   tokenMeta?: any;
   isPublic?: boolean;
+  isQuickMode?: boolean;
   onCompleted?: (result: any) => void;
   onFormDataChange?: (data: StaffOnboardingPayload) => void;
 }
@@ -41,6 +42,7 @@ export function useStaffOnboardingForm({
   initialData = {},
   tokenMeta = null,
   isPublic = false,
+  isQuickMode = false,
   onCompleted,
   onFormDataChange,
 }: UseStaffOnboardingFormProps) {
@@ -218,16 +220,26 @@ export function useStaffOnboardingForm({
           err = t('validationNameMin', 'Name must be at least 2 characters');
         }
       } else if (field === 'phone_number') {
-        if (!value || !String(value).trim()) {
-          err = t('validationPhoneRequired', 'Primary mobile phone number is required');
-        } else if (!validateBDPhone(value)) {
+        const trimmed = value ? String(value).trim() : '';
+        if (!trimmed) {
+          if (!isQuickMode && !editStaffId) {
+            err = t('validationPhoneRequired', 'Primary mobile phone number is required');
+          }
+        } else if (!validateBDPhone(trimmed)) {
           err = t('validationPhoneInvalid', 'Invalid mobile number (e.g. 017XXXXXXXX)');
         }
       } else if (field === 'email') {
-        if (!value || !String(value).trim()) {
-          err = t('validationEmailRequired', 'Email address is required');
-        } else if (!validateEmail(value)) {
+        const trimmed = value ? String(value).trim() : '';
+        if (!trimmed) {
+          if (!isQuickMode && !editStaffId) {
+            err = t('validationEmailRequired', 'Email address is required');
+          }
+        } else if (!validateEmail(trimmed)) {
           err = t('validationEmailInvalid', 'Invalid email address format');
+        }
+      } else if (field === 'department') {
+        if (isQuickMode && (!value || !String(value).trim())) {
+          err = t('validationDepartmentRequired', 'Department is required');
         }
       } else if (field === 'nid_no') {
         if (value && String(value).trim() && !validateNID(value)) {
@@ -248,7 +260,7 @@ export function useStaffOnboardingForm({
       }
       return err;
     },
-    [t]
+    [isQuickMode, t]
   );
 
   // Full-form validation issues mapped accurately to the 4 wizard steps
@@ -352,7 +364,7 @@ export function useStaffOnboardingForm({
         /resume|bio-data|\bcv\b/i.test(String(d.title || ''))
     );
     const hasCvFile = Boolean(cvDoc?.file_url || cvDoc?.url || formData.cv_url);
-    if (!hasCvFile) {
+    if (!hasCvFile && !editStaffId) {
       issues.push({
         fieldKey: 'documents_vault',
         step: 4,
@@ -604,7 +616,10 @@ export function useStaffOnboardingForm({
       }
 
       if (stepsToCheck.includes(2)) {
-        if (!isPublic && !formData.department && !formData.designation) {
+        if (isQuickMode) {
+          const deptErr = validateField('department', formData.department);
+          if (deptErr) newErrors.department = deptErr;
+        } else if (!isPublic && !formData.department && !formData.designation) {
           const desigErr = validateField('designation', formData.designation);
           if (desigErr) newErrors.designation = desigErr;
         }
@@ -620,7 +635,7 @@ export function useStaffOnboardingForm({
       }
       return true;
     },
-    [formData, isPublic, showToast, t, validateField]
+    [formData, isPublic, isQuickMode, showToast, t, validateField]
   );
 
   // Free step navigation across Steps 1-4 (all required validation shown together on Step 4 Review)
@@ -775,12 +790,15 @@ export function useStaffOnboardingForm({
           phone_number: payload.phone_number,
           email: payload.email,
           photo_url: payload.photo_url || '',
+          gender: payload.gender || 'MALE',
+          dob: payload.dob || null,
           staff_type: payload.staff_type,
           designation: payload.designation,
           rank_order: Number(payload.rank_order) || 99,
           department: payload.department,
           employment_status: payload.employment_status,
           joining_date: payload.joining_date,
+          is_active: (formData as any).is_active !== undefined ? Boolean((formData as any).is_active) : true,
           nid_no: payload.nid_no || '',
           blood_group: payload.blood_group || '',
           marital_status: payload.marital_status || '',
@@ -873,7 +891,10 @@ export function useStaffOnboardingForm({
     if (!validateSteps([1, 2])) return;
     setIsSubmitting(true);
     try {
-      const payload = buildSubmissionPayload();
+      const payload = {
+        ...buildSubmissionPayload(),
+        onboarding_mode: 'QUICK',
+      };
       const result = await submitStaffOnboarding(payload);
       const isPending =
         result?.status === 'pending' ||

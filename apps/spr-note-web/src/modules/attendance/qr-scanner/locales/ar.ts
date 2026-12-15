@@ -31,6 +31,7 @@ export const qrAttendanceAr = {
   emptyFeedTitle: 'جاهز لأول عملية مسح',
   emptyFeedDesc: 'وجه البطاقة أمام الكاميرا أو استخدم الماسح الضوئي لتسجيل الحضور فوراً.',
   cameraUnavailable: 'تعذر الوصول إلى الكاميرا. يمكنك المتابعة باستخدام ماسح USB أو الإدخال اليدوي.',
+  cameraRequiresHttps: 'يتطلب الوصول إلى الكاميرا عبر الشبكة رابط HTTPS آمن (مثل Tailscale HTTPS). استخدم HTTPS أو الإدخال اليدوي.',
   statMarked: 'المسجل اليوم',
   statPresentRate: 'القائمة المخزنة',
   statPendingSync: 'بانتظار المزامنة',
@@ -59,4 +60,5 @@ export const qrAttendanceAr = {
   qrAllowPlainIdLabel: 'السماح بالتحقق عبر المعرف العادي',
   qrAutoToggleDirectionLabel: 'تبديل تلقائي بين الدخول والخروج في البوابة',
   openQrTerminal: 'حضور QR',
+  scannerTab: 'الماسح',
 };

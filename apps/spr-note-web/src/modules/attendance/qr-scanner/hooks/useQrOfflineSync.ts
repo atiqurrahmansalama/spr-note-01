@@ -161,7 +161,8 @@ export function useQrOfflineSync(tenantId?: string | null) {
       writeJSON(getRosterStorageKey(tenantId), snapshot);
       if (isMountedRef.current) setRoster(snapshot);
       return snapshot;
-    } catch {
+    } catch (err) {
+      console.warn('[QrOfflineSync] Failed to refresh QR roster:', err);
       return null;
     } finally {
       if (isMountedRef.current) setLoadingRoster(false);

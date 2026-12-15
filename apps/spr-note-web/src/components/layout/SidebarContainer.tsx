@@ -176,15 +176,6 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
           key: "monthly_attendance_matrix"
         },
         {
-          id: "QR Attendance Terminal",
-          name: "QR Attendance Terminal",
-          i18nKey: "qrAttendance",
-          path: "/attendance/qr-scanner",
-          matchPaths: ["/attendance/qr-scanner"],
-          Icon: QrCodeIcon,
-          key: "monthly_attendance_matrix"
-        },
-        {
           id: "Lesson Management",
           name: "Lesson Management",
           i18nKey: "lessonManagement",

@@ -103,7 +103,17 @@ export const CameraScannerViewport: React.FC<CameraScannerViewportProps> = ({
               <div className="max-w-xs space-y-1">
                 <p className="text-xs font-semibold theme-danger flex items-center justify-center gap-1.5">
                   <AlertCircleIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('cameraUnavailable', 'Camera permission denied or unavailable. You can still scan using a USB hardware scanner or manual ID entry.')}</span>
+                  <span>
+                    {cameraError === 'CAMERA_REQUIRES_HTTPS'
+                      ? t(
+                          'cameraRequiresHttps',
+                          'Camera access requires HTTPS on phone/network URLs. Open via HTTPS (Tailscale Serve https://*.ts.net) or use manual/USB scan.'
+                        )
+                      : t(
+                          'cameraUnavailable',
+                          'Camera permission denied or unavailable. You can still scan using a USB hardware scanner or manual ID entry.'
+                        )}
+                  </span>
                 </p>
               </div>
             ) : (

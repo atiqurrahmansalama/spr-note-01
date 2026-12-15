@@ -1,4 +1,4 @@
-﻿import type { ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { AttendanceTimingPolicy } from '@/stores/calendar';
 
 export interface AttendanceSettingsViewProps {
@@ -20,6 +20,10 @@ export interface AttendanceDefaultViewPanelProps {
 }
 
 export interface AttendanceTimingPoliciesPanelProps {
+  activeTenantId?: string | null;
+}
+
+export interface QrScannerSettingsPanelProps {
   activeTenantId?: string | null;
 }
 

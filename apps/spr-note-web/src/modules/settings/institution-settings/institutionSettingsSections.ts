@@ -16,6 +16,7 @@ import {
   TrashIcon,
   SparklesIcon,
   ShieldCheckIcon,
+  QrCodeIcon,
 } from "@/components/ui/Icons";
 
 // ─── Group 1: Academic Structure ─────────────────────────────────────────────
@@ -170,6 +171,15 @@ export const attendanceEventRestrictionsSectionConfig: InstitutionSettingsSectio
   featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
 };
 
+export const attendanceQrSettingsSectionConfig: InstitutionSettingsSectionItem = {
+  id: "qr-settings",
+  group: "Attendance Policies",
+  title: "QR & Scanner Policies",
+  description: "Configure QR anti-bounce cooldowns, dynamic badge TTL, plain ID fallback, and registered hardware scanners",
+  icon: QrCodeIcon,
+  featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
+};
+
 // ─── Group 5: Admissions & Recruitment ───────────────────────────────────────
 
 export const admissionSettingsSectionConfig: InstitutionSettingsSectionItem = {
@@ -305,6 +315,7 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
+  attendanceQrSettingsSectionConfig,
 
   // Group 5: Admissions & Recruitment
   admissionSettingsSectionConfig,

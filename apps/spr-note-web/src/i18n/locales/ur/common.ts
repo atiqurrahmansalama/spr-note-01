@@ -119,4 +119,6 @@ export const common = {
   autoSaved: 'خودکار محفوظ شدہ',
   autoSavedAt: 'خودکار محفوظ شدہ: {{time}}',
   autoSavingHint: 'پس منظر میں خودکار محفوظ ہو رہا ہے...',
+  loadingWorkspace: 'لوڈ ہو رہا ہے...',
+  loadingSubtitle: 'براہ کرم انتظار کریں، ڈیٹا تیار ہو رہا ہے',
 };

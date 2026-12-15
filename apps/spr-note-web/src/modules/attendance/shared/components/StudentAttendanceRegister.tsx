@@ -24,6 +24,7 @@ const QrQuickScanDrawer = lazy(() =>
   }))
 );
 import PageHeader from '@/components/ui/PageHeader';
+import CustomButton from '@/components/ui/CustomButton';
 import { PageContainer } from '@/components/layout';
 import ActionMenu from '@/components/ui/ActionMenu';
 import EmptyState from '@/components/ui/EmptyState';
@@ -803,6 +804,61 @@ export default function StudentAttendanceRegister({
     ]
   );
 
+  const handleTableToggleCell = useCallback(
+    (rowOrId: any, dateArg: any, rawStatus?: string, slotId?: string | number) => {
+      const studentId =
+        typeof rowOrId === 'object' ? rowOrId?.student_id || rowOrId?.id : rowOrId;
+      const dateStr =
+        typeof dateArg === 'string'
+          ? dateArg
+          : dateArg?.date ||
+            `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
+              dateArg?.day || 1
+            ).padStart(2, '0')}`;
+      const resolvedSlotId =
+        slotId ||
+        (typeof rowOrId === 'object'
+          ? rowOrId?.checkpoint_id || rowOrId?.session_slot_id || rowOrId?.period_slot_id
+          : undefined) ||
+        'main';
+      handleToggleCell(studentId, dateStr, rawStatus, resolvedSlotId);
+    },
+    [handleToggleCell, selectedYear, selectedMonth]
+  );
+
+  const handleTableAdminEditCell = useCallback(
+    (row: any, dateArg: any, rawStatus?: string, slotId?: string | number) => {
+      const dateStr =
+        typeof dateArg === 'string'
+          ? dateArg
+          : dateArg?.date ||
+            `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
+              dateArg?.day || 1
+            ).padStart(2, '0')}`;
+      handleAdminEditCell(
+        row,
+        dateStr,
+        rawStatus,
+        slotId || row.checkpoint_id || row.session_slot_id || row.period_slot_id
+      );
+    },
+    [handleAdminEditCell, selectedYear, selectedMonth]
+  );
+
+  const handleTableInspectHistory = useCallback(
+    (row: any) => {
+      if (!row) return;
+      const targetSlotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id;
+      if (!targetSlotId) return;
+      openDrawer(timelineDrawerKey, { id: String(targetSlotId) });
+    },
+    [openDrawer, timelineDrawerKey]
+  );
+
+  const handleToggleFullscreenMode = useCallback(() => {
+    setIsFullscreen((prev: boolean) => !prev);
+  }, [setIsFullscreen]);
+
   const showEmptySlotsState = Boolean(
     emptySlotsConfig && externalSlotsLoaded && !isLoading && activeSlots.length === 0
   );
@@ -829,6 +885,15 @@ export default function StudentAttendanceRegister({
                     </span>
                   </button>
                 )}
+                <CustomButton
+                  variant="secondary"
+                  size="sm"
+                  icon={QrCodeIcon}
+                  onClick={handleOpenQrCheckIn}
+                  disabled={mode === 'residential' && activeSlots.length === 0}
+                >
+                  {t('openQrTerminal', 'QR Check-In')}
+                </CustomButton>
                 <TakeAttendanceButton
                   isEditing={isEditing}
                   onToggle={handleToggleTakeAttendance}
@@ -851,13 +916,23 @@ export default function StudentAttendanceRegister({
               {title}
             </h1>
           </div>
-          <TakeAttendanceButton
-            isEditing={isEditing}
-            onToggle={handleToggleTakeAttendance}
-            activeLabel={t('doneMarking', 'Done Marking')}
-            inactiveLabel={t('takeAttendance', 'Take Attendance')}
-            size="sm"
-          />
+          <div className="flex items-center gap-2">
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={QrCodeIcon}
+              onClick={handleOpenQrCheckIn}
+            >
+              {t('openQrTerminal', 'QR Check-In')}
+            </CustomButton>
+            <TakeAttendanceButton
+              isEditing={isEditing}
+              onToggle={handleToggleTakeAttendance}
+              activeLabel={t('doneMarking', 'Done Marking')}
+              inactiveLabel={t('takeAttendance', 'Take Attendance')}
+              size="sm"
+            />
+          </div>
         </div>
       )}
 
@@ -956,49 +1031,9 @@ export default function StudentAttendanceRegister({
             showDescriptorIcon={false}
             useSequentialRoll={true}
             isEditing={isEditing}
-            onToggleCell={(rowOrId: any, dateArg: any, rawStatus?: string, slotId?: string | number) => {
-              const studentId =
-                typeof rowOrId === 'object' ? rowOrId?.student_id || rowOrId?.id : rowOrId;
-              const dateStr =
-                typeof dateArg === 'string'
-                  ? dateArg
-                  : dateArg?.date ||
-                    `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
-                      dateArg?.day || 1
-                    ).padStart(2, '0')}`;
-              const resolvedSlotId =
-                slotId ||
-                (typeof rowOrId === 'object'
-                  ? rowOrId?.checkpoint_id || rowOrId?.session_slot_id || rowOrId?.period_slot_id
-                  : undefined) ||
-                'main';
-              handleToggleCell(studentId, dateStr, rawStatus, resolvedSlotId);
-            }}
-            onAdminEditCell={
-              isAdmin
-                ? (row: any, dateArg: any, rawStatus?: string, slotId?: string | number) => {
-                    const dateStr =
-                      typeof dateArg === 'string'
-                        ? dateArg
-                        : dateArg?.date ||
-                          `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
-                            dateArg?.day || 1
-                          ).padStart(2, '0')}`;
-                    handleAdminEditCell(
-                      row,
-                      dateStr,
-                      rawStatus,
-                      slotId || row.checkpoint_id || row.session_slot_id || row.period_slot_id
-                    );
-                  }
-                : undefined
-            }
-            onInspectHistory={(row: any) => {
-              if (!row) return;
-              const targetSlotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id;
-              if (!targetSlotId) return;
-              openDrawer(timelineDrawerKey, { id: String(targetSlotId) });
-            }}
+            onToggleCell={handleTableToggleCell}
+            onAdminEditCell={isAdmin ? handleTableAdminEditCell : undefined}
+            onInspectHistory={handleTableInspectHistory}
             isHijriEnabled={isHijriEnabled}
             selectedYear={selectedYear}
             selectedMonth={selectedMonth}
@@ -1009,7 +1044,7 @@ export default function StudentAttendanceRegister({
             totalCount={totalStudents}
             totalCountLabel={t('totalStudentsLabel', 'Total Students')}
             isFullscreen={isFullscreen}
-            onToggleFullscreen={() => setIsFullscreen((prev: boolean) => !prev)}
+            onToggleFullscreen={handleToggleFullscreenMode}
             tableContainerClass={
               isFullscreen
                 ? 'flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none'

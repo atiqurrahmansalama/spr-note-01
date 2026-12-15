@@ -38,6 +38,7 @@ export {
   eventTypesSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
+  attendanceQrSettingsSectionConfig,
   admissionSettingsSectionConfig,
   documentTypesSectionConfig,
   admissionDocRequirementsSectionConfig,

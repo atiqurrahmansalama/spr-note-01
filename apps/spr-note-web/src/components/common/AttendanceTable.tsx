@@ -11,6 +11,7 @@ import {
   TimelineIcon,
 } from '../ui/Icons';
 import FullscreenButton from '../ui/FullscreenButton';
+import RouteLoadingFallback from '../ui/RouteLoadingFallback';
 import DateHeaderCell from './DateHeaderCell';
 import {
   ATTENDANCE_STATUSES,
@@ -329,7 +330,7 @@ const AttendanceRow = memo(function AttendanceRow({
         <td
           rowSpan={slotCount}
           onClick={() => handleRowClick && handleRowClick(rowId)}
-          className={`py-2 px-2 sm:px-2.5 w-[120px] min-w-[120px] max-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:max-w-[150px] left-[46px] sm:left-[56px] sticky z-20 theme-bg-surface border-r border-b theme-border align-middle shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_4px_-1px_rgba(0,0,0,0.25)] ${
+          className={`py-2 px-2 sm:px-2.5 w-[120px] min-w-[120px] max-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:max-w-[150px] left-[46px] sm:left-[56px] sticky z-20 theme-bg-surface border-r border-b theme-border align-middle ${
             handleRowClick ? 'cursor-pointer hover:underline' : ''
           }`}
         >
@@ -436,8 +437,10 @@ const AttendanceRow = memo(function AttendanceRow({
  * - Staff Daily Attendance (with departments & roles)
  */
 const VIRTUAL_ROW_HEIGHT = 46;
+const VIRTUAL_BAND_ROWS = 4;
+const VIRTUAL_BAND_PX = VIRTUAL_ROW_HEIGHT * VIRTUAL_BAND_ROWS;
 const VIRTUAL_THRESHOLD = 36;
-const VIRTUAL_OVERSCAN_PX = 360;
+const VIRTUAL_OVERSCAN_PX = 640;
 
 function AttendanceTable({
   matrixData = null,
@@ -472,7 +475,8 @@ function AttendanceTable({
   onToggleFullscreen = null,
 }: AttendanceTableProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [scrollTop, setScrollTop] = useState<number>(0);
+  const lastBandRef = useRef<number>(0);
+  const [scrollBand, setScrollBand] = useState<number>(0);
   const [viewportHeight, setViewportHeight] = useState<number>(640);
 
   // Normalize Days Header & Rows
@@ -486,20 +490,27 @@ function AttendanceTable({
 
   const hasRows = rows.length > 0;
 
-  // Enable Shift + Mouse Wheel Left-Right scroll & rAF-throttled vertical virtualization state
+  // Enable Shift + Mouse Wheel Left-Right scroll without blocking normal compositor-thread scrolling,
+  // and quantize vertical scroll updates into 4-row bands so horizontal scroll never re-renders rows.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     setViewportHeight(el.clientHeight || 640);
-    setScrollTop(el.scrollTop || 0);
+    const initialBand = Math.floor((el.scrollTop || 0) / VIRTUAL_BAND_PX);
+    lastBandRef.current = initialBand;
+    setScrollBand(initialBand);
 
     let rafId = 0;
     const handleScroll = () => {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        setScrollTop(el.scrollTop);
+        const nextBand = Math.floor(el.scrollTop / VIRTUAL_BAND_PX);
+        if (nextBand !== lastBandRef.current) {
+          lastBandRef.current = nextBand;
+          setScrollBand(nextBand);
+        }
       });
     };
 
@@ -507,21 +518,45 @@ function AttendanceTable({
       setViewportHeight(el.clientHeight || 640);
     };
 
-    const handleWheel = (e: WheelEvent) => {
+    let shiftWheelAttached = false;
+    const handleShiftWheel = (e: WheelEvent) => {
       if (e.shiftKey && e.deltaY !== 0) {
         el.scrollLeft += e.deltaY * 1.2;
         e.preventDefault();
       }
     };
+    const attachShiftWheel = () => {
+      if (!shiftWheelAttached) {
+        el.addEventListener('wheel', handleShiftWheel, { passive: false });
+        shiftWheelAttached = true;
+      }
+    };
+    const detachShiftWheel = () => {
+      if (shiftWheelAttached) {
+        el.removeEventListener('wheel', handleShiftWheel);
+        shiftWheelAttached = false;
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') attachShiftWheel();
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') detachShiftWheel();
+    };
 
     el.addEventListener('scroll', handleScroll, { passive: true });
-    el.addEventListener('wheel', handleWheel, { passive: false });
     window.addEventListener('resize', handleResize);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', detachShiftWheel);
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       el.removeEventListener('scroll', handleScroll);
-      el.removeEventListener('wheel', handleWheel);
+      detachShiftWheel();
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', detachShiftWheel);
     };
   }, [isFullscreen, isLoading, hasRows]);
 
@@ -562,8 +597,9 @@ function AttendanceTable({
       };
     }
 
-    const minY = Math.max(0, scrollTop - VIRTUAL_OVERSCAN_PX);
-    const maxY = scrollTop + viewportHeight + VIRTUAL_OVERSCAN_PX;
+    const approxScrollTop = scrollBand * VIRTUAL_BAND_PX;
+    const minY = Math.max(0, approxScrollTop - VIRTUAL_OVERSCAN_PX);
+    const maxY = approxScrollTop + viewportHeight + VIRTUAL_OVERSCAN_PX;
 
     const visibleBlocks = entityBlocks.blocks.filter(
       (blk) => blk.bottomPx >= minY && blk.topPx <= maxY
@@ -583,7 +619,7 @@ function AttendanceTable({
     const topSpacerPx = visibleBlocks[0].topPx;
     const bottomSpacerPx = Math.max(0, entityBlocks.totalHeightPx - visibleBlocks[visibleBlocks.length - 1].bottomPx);
     return { isVirtualized: true, topSpacerPx, bottomSpacerPx, visibleBlocks };
-  }, [rows.length, entityBlocks, scrollTop, viewportHeight]);
+  }, [rows.length, entityBlocks, scrollBand, viewportHeight]);
 
   // Fast O(R) overall summary metrics (reuses pre-computed row.totals when available)
   const summaryMetrics = useMemo(() => {
@@ -631,10 +667,11 @@ function AttendanceTable({
 
   if (isLoading) {
     return (
-      <div className="p-16 text-center text-xs theme-text-secondary flex flex-col items-center justify-center gap-3">
-        <RefreshIcon className="w-6 h-6 animate-spin theme-accent" />
-        <span>Loading attendance matrix register...</span>
-      </div>
+      <RouteLoadingFallback
+        variant="inline"
+        title="Loading Attendance Matrix..."
+        subtitle="Preparing dates, statuses, and schedule slots"
+      />
     );
   }
 
@@ -648,7 +685,11 @@ function AttendanceTable({
 
   return (
     <div className="flex flex-col h-full select-none">
-      <div ref={containerRef} className={`${tableContainerClass} scrollbar-none overflow-x-auto flex-1`}>
+      <div
+        ref={containerRef}
+        style={{ contain: 'layout style', overscrollBehavior: 'contain' }}
+        className={`${tableContainerClass} scrollbar-none overflow-x-auto flex-1`}
+      >
         <table className="w-full text-left border-separate border-spacing-0 text-[11px]">
           {/* Table Sticky Headers */}
           <thead className="sticky top-0 z-30 theme-bg-sub select-none">
@@ -659,7 +700,7 @@ function AttendanceTable({
               </th>
 
               {/* Sticky Entity Name Header */}
-              <th className="py-2.5 px-2 sm:px-2.5 w-[120px] min-w-[120px] max-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:max-w-[150px] left-[46px] sm:left-[56px] sticky z-40 theme-bg-sub border-r border-b theme-border text-left text-xs shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_4px_-1px_rgba(0,0,0,0.25)]">
+              <th className="py-2.5 px-2 sm:px-2.5 w-[120px] min-w-[120px] max-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:max-w-[150px] left-[46px] sm:left-[56px] sticky z-40 theme-bg-sub border-r border-b theme-border text-left text-xs">
                 {nameLabel}
               </th>
 

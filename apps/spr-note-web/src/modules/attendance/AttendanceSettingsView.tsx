@@ -1,12 +1,13 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import SettingsSplitLayout from '@/components/common/SettingsSplitLayout';
-import { CalendarIcon, ClockIcon, SettingsIcon } from '@/components/ui/Icons';
+import { CalendarIcon, ClockIcon, SettingsIcon, QrCodeIcon } from '@/components/ui/Icons';
 import { useTenant } from '@/context/TenantContext';
 import ClassAttendanceOffEventsPanel from './components/ClassAttendanceOffEventsPanel';
 import {
   AttendanceDefaultViewPanel,
   AttendanceTimingPoliciesPanel,
+  QrScannerSettingsPanel,
   useAttendanceSettingsTranslation,
   type AttendanceSettingsSectionItem,
   type AttendanceSettingsViewProps,
@@ -39,10 +40,20 @@ export const attendanceEventRestrictionsSectionConfig: AttendanceSettingsSection
   icon: CalendarIcon,
 };
 
+export const attendanceQrSettingsSectionConfig: AttendanceSettingsSectionItem = {
+  id: 'qr-settings',
+  group: 'Attendance Policies',
+  title: 'QR & Scanner Policies',
+  description:
+    'Configure QR anti-bounce cooldowns, dynamic badge TTL, plain ID fallback, and registered hardware scanners',
+  icon: QrCodeIcon,
+};
+
 const SECTIONS: AttendanceSettingsSectionItem[] = [
   attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
+  attendanceQrSettingsSectionConfig,
 ];
 
 /**
@@ -97,6 +108,14 @@ export default function AttendanceSettingsView({
         description: t('sectionTimingDesc', sec.description),
       };
     }
+    if (sec.id === 'qr-settings') {
+      return {
+        ...sec,
+        group: t('groupAttendancePolicies', sec.group),
+        title: t('sectionQrSettingsTitle', sec.title),
+        description: t('sectionQrSettingsDesc', sec.description),
+      };
+    }
     return {
       ...sec,
       group: t('groupAttendancePolicies', sec.group),
@@ -115,6 +134,9 @@ export default function AttendanceSettingsView({
       )}
       {activeSection === 'event-restrictions' && (
         <ClassAttendanceOffEventsPanel activeTenantId={activeTenantId} />
+      )}
+      {activeSection === 'qr-settings' && (
+        <QrScannerSettingsPanel activeTenantId={activeTenantId} />
       )}
     </div>
   );

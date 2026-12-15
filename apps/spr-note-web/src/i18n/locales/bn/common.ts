@@ -119,4 +119,6 @@ export const common = {
   autoSaved: 'স্বয়ংক্রিয় সংরক্ষিত',
   autoSavedAt: 'স্বয়ংক্রিয় সংরক্ষিত: {{time}}',
   autoSavingHint: 'ব্যাকগ্রাউন্ডে স্বয়ংক্রিয় সংরক্ষণ চলছে...',
+  loadingWorkspace: 'লোড হচ্ছে...',
+  loadingSubtitle: 'তথ্য প্রস্তুত হওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন',
 };

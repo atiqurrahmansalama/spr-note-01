@@ -736,14 +736,11 @@ class StaffOnboardingApplicationSerializer(serializers.Serializer):
     name_i18n = serializers.JSONField(required=False, default=dict)
     bangla_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
     email = serializers.EmailField(
-        required=True,
-        allow_blank=False,
-        error_messages={
-            'required': 'Email address is required.',
-            'blank': 'Email address is required.',
-        },
+        required=False,
+        allow_blank=True,
+        default='',
     )
-    phone_number = serializers.CharField(max_length=20)
+    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     user_id = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     gender = serializers.CharField(max_length=20, required=False, default='MALE')
     dob = serializers.DateField(
@@ -858,5 +855,24 @@ class StaffOnboardingApplicationSerializer(serializers.Serializer):
             **({'en': primary_name} if primary_name and not i18n_map.get('en') else {}),
             **({'bn': bn_name} if bn_name else {}),
         }
+
+        mode = str(attrs.get('onboarding_mode') or 'FULL').strip().upper()
+        email = str(attrs.get('email') or '').strip()
+        phone_number = str(attrs.get('phone_number') or '').strip()
+        department = str(attrs.get('department') or '').strip()
+
+        errors = {}
+        if mode == 'QUICK':
+            if not department:
+                errors['department'] = 'Department is required for quick staff onboarding.'
+        else:
+            if not email:
+                errors['email'] = 'Email address is required.'
+            if not phone_number:
+                errors['phone_number'] = 'Primary mobile phone number is required.'
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
         return attrs
 

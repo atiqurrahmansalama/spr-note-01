@@ -51,7 +51,7 @@ export function sanitizeOnboardingPhone(rawPhone?: string | null): string {
   const trimmed = rawPhone.trim();
   if (!trimmed) return "";
   const lower = trimmed.toLowerCase();
-  if (lower.startsWith("g_") || lower.startsWith("user_")) {
+  if (lower.startsWith("g_") || lower.startsWith("user_") || lower.startsWith("staff_")) {
     return "";
   }
   return trimmed;
@@ -201,7 +201,7 @@ export function buildInitialStaffPayload(
     bangla_name: initialBanglaName,
     name_i18n: resolvedI18n,
     email: initialData.email || "",
-    phone_number: initialData.phone_number || "",
+    phone_number: sanitizeOnboardingPhone(initialData.phone_number),
     gender: initialData.gender || "MALE",
     dob: initialData.dob || "",
     nid_no: initialData.nid_no || "",

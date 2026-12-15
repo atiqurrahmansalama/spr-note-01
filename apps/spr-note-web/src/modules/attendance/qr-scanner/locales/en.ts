@@ -31,6 +31,7 @@ export const qrAttendanceEn = {
   emptyFeedTitle: 'Ready for First Scan',
   emptyFeedDesc: 'Point a camera or scan an ID card with your USB/Bluetooth QR reader to record attendance immediately.',
   cameraUnavailable: 'Camera permission denied or unavailable. You can still scan using a USB hardware scanner or manual ID entry.',
+  cameraRequiresHttps: 'Camera access requires HTTPS on phone/network URLs. Open via HTTPS (Tailscale Serve https://*.ts.net) or use manual/USB scan.',
   statMarked: 'Marked Today',
   statPresentRate: 'Roster Cached',
   statPendingSync: 'Pending Sync',
@@ -59,4 +60,5 @@ export const qrAttendanceEn = {
   qrAllowPlainIdLabel: 'Allow Plain ID / Barcode Card Fallback',
   qrAutoToggleDirectionLabel: 'Auto-Toggle Campus Gate Entry / Exit',
   openQrTerminal: 'QR Check-In',
+  scannerTab: 'Scanner',
 };

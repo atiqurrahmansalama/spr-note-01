@@ -13,6 +13,8 @@ export interface IdCardQrSheetDrawerProps {
   roster: QrRosterSnapshot | null;
   onRosterRefresh: () => void;
   t: (key: string, fallback: string, params?: Record<string, any>) => string;
+  defaultTab?: 'STUDENT' | 'STAFF';
+  embedded?: boolean;
 }
 
 /**
@@ -23,10 +25,12 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
   roster,
   onRosterRefresh,
   t,
+  defaultTab = 'STUDENT',
+  embedded = false,
 }) => {
   const { showToast } = useToast() as any;
   const { language } = useTranslation('qrAttendance');
-  const [activeTab, setActiveTab] = useState<'STUDENT' | 'STAFF'>('STUDENT');
+  const [activeTab, setActiveTab] = useState<'STUDENT' | 'STAFF'>(defaultTab);
   const [query, setQuery] = useState('');
   const [rotatingId, setRotatingId] = useState<string | null>(null);
 
@@ -64,9 +68,8 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
     }
   };
 
-  return (
-    <DrawerContainer padding="none" spacing="normal">
-      <div className="@container space-y-4">
+  const body = (
+    <div className="@container space-y-4">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -172,7 +175,16 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
             })}
           </div>
         )}
-      </div>
+    </div>
+  );
+
+  if (embedded) {
+    return body;
+  }
+
+  return (
+    <DrawerContainer padding="none" spacing="normal">
+      {body}
     </DrawerContainer>
   );
 };

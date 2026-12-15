@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { DrawerContainer } from '@repo/ui';
+import { SegmentedSwitch, QrCodeIcon } from '@/components/ui';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import type { QrScanChannel } from '@/api/qrAttendance';
@@ -12,12 +13,13 @@ import {
 } from '../hooks';
 import { CameraScannerViewport } from './CameraScannerViewport';
 import { ScanLiveFeedList } from './ScanLiveFeedList';
+import { IdCardQrSheetDrawer } from './IdCardQrSheetDrawer';
 import type { QrFeedEntry, QrQuickScanDrawerProps } from '../types';
 
 /**
  * Reusable Embeddable QR Check-In Drawer Body
- * Drops directly into Class Attendance, Residential Roll Call, Ad-Hoc Headcount,
- * and Staff Daily Attendance registers via RightSidebarContext.
+ * Drops directly into Class Attendance, Residential Roll Call, Teacher Attendance,
+ * Staff Daily Attendance, and Ad-Hoc Headcount registers via RightSidebarContext.
  */
 export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   mode,
@@ -31,10 +33,11 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   const { showToast } = useToast() as any;
   const { t } = useQrAttendanceTranslation();
 
+  const [activeTab, setActiveTab] = useState<'scanner' | 'badges'>('scanner');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [feed, setFeed] = useState<QrFeedEntry[]>([]);
 
-  const { submitOrQueueScan } = useQrOfflineSync(activeTenantId);
+  const { roster, refreshRoster, submitOrQueueScan } = useQrOfflineSync(activeTenantId);
 
   const handleScanCode = useCallback(
     async (rawCode: string, channel: QrScanChannel) => {
@@ -89,42 +92,72 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   const camera = useCameraQrScanner({
     onDetect: (code) => handleScanCode(code, 'CAMERA'),
     debounceMs: 3500,
-    autoStart: true,
+    autoStart: activeTab === 'scanner',
   });
 
   useHardwareQrWedge({
-    enabled: true,
+    enabled: activeTab === 'scanner',
     onScan: (code) => handleScanCode(code, 'USB_HID'),
   });
 
   return (
     <DrawerContainer padding="none" spacing="normal">
       <div className="@container space-y-4">
-        <CameraScannerViewport
-          videoRef={camera.videoRef}
-          isScanning={camera.isScanning}
-          cameraError={camera.cameraError}
-          engineLabel={camera.engineLabel}
-          torchSupported={camera.torchSupported}
-          torchActive={camera.torchActive}
-          soundEnabled={soundEnabled}
-          usbListening={true}
-          onStartCamera={() => camera.startCamera()}
-          onStopCamera={() => camera.stopCamera()}
-          onSwitchCamera={() => camera.toggleFacingMode()}
-          onToggleTorch={() => camera.toggleTorch()}
-          onToggleSound={() => setSoundEnabled((prev) => !prev)}
-          onManualOrHardwareSubmit={(code, channel) => handleScanCode(code, channel)}
-          t={t}
-          compact={true}
+        <SegmentedSwitch<'scanner' | 'badges'>
+          size="sm"
+          fullWidth
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            {
+              value: 'scanner',
+              label: t('scannerTab', 'Scanner'),
+              icon: QrCodeIcon,
+            },
+            {
+              value: 'badges',
+              label: t('idBadges', 'ID Card Badges'),
+            },
+          ]}
         />
 
-        <ScanLiveFeedList
-          entries={feed}
-          onClear={() => setFeed([])}
-          t={t}
-          compact={true}
-        />
+        {activeTab === 'scanner' ? (
+          <>
+            <CameraScannerViewport
+              videoRef={camera.videoRef}
+              isScanning={camera.isScanning}
+              cameraError={camera.cameraError}
+              engineLabel={camera.engineLabel}
+              torchSupported={camera.torchSupported}
+              torchActive={camera.torchActive}
+              soundEnabled={soundEnabled}
+              usbListening={true}
+              onStartCamera={() => camera.startCamera()}
+              onStopCamera={() => camera.stopCamera()}
+              onSwitchCamera={() => camera.toggleFacingMode()}
+              onToggleTorch={() => camera.toggleTorch()}
+              onToggleSound={() => setSoundEnabled((prev) => !prev)}
+              onManualOrHardwareSubmit={(code, channel) => handleScanCode(code, channel)}
+              t={t}
+              compact={true}
+            />
+
+            <ScanLiveFeedList
+              entries={feed}
+              onClear={() => setFeed([])}
+              t={t}
+              compact={true}
+            />
+          </>
+        ) : (
+          <IdCardQrSheetDrawer
+            roster={roster}
+            onRosterRefresh={refreshRoster}
+            t={t}
+            defaultTab={mode === 'STAFF' ? 'STAFF' : 'STUDENT'}
+            embedded={true}
+          />
+        )}
       </div>
     </DrawerContainer>
   );

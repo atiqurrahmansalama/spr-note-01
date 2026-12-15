@@ -119,4 +119,6 @@ export const common = {
   autoSaved: 'تم الحفظ تلقائياً',
   autoSavedAt: 'تم الحفظ تلقائياً عند {{time}}',
   autoSavingHint: 'جارٍ الحفظ التلقائي في الخلفية...',
+  loadingWorkspace: 'جارٍ التحميل...',
+  loadingSubtitle: 'يرجى الانتظار بينما يتم تجهيز البيانات',
 };

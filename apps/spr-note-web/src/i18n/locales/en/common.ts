@@ -119,4 +119,6 @@ export const common = {
   autoSaved: 'Auto-saved',
   autoSavedAt: 'Auto-saved at {{time}}',
   autoSavingHint: 'Auto-saving in background...',
+  loadingWorkspace: 'Loading...',
+  loadingSubtitle: 'Please wait while workspace data is being prepared',
 };
