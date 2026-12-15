@@ -8,6 +8,7 @@ import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar } from '@/context/RightSidebarContext';
+import { soundSettings, qrHardwareScannerSettings } from '@/stores/coreStore';
 import { fetchWithAuth } from '@/utils/authService';
 import {
   fetchQrAuditLogs,
@@ -51,8 +52,28 @@ function QrAttendanceHubContent(): React.JSX.Element {
   const [direction, setDirection] = useState<QrDirection>('AUTO');
   const [selectedSlotId, setSelectedSlotId] = useState<string>('ALL');
   const [selectedHeadcountId, setSelectedHeadcountId] = useState<string>('');
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    soundSettings.isSoundEnabled()
+  );
+  const [usbHidEnabled, setUsbHidEnabled] = useState<boolean>(() =>
+    qrHardwareScannerSettings.isUsbScannerEnabled(activeTenantId)
+  );
   const [kioskMode, setKioskMode] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onSoundChange = () => setSoundEnabled(soundSettings.isSoundEnabled());
+    const onUsbChange = () =>
+      setUsbHidEnabled(qrHardwareScannerSettings.isUsbScannerEnabled(activeTenantId));
+    onUsbChange();
+    window.addEventListener('spr_sound_settings_updated', onSoundChange);
+    window.addEventListener('spr_qr_usb_scanner_updated', onUsbChange);
+    window.addEventListener('spr_tenant_changed', onUsbChange);
+    return () => {
+      window.removeEventListener('spr_sound_settings_updated', onSoundChange);
+      window.removeEventListener('spr_qr_usb_scanner_updated', onUsbChange);
+      window.removeEventListener('spr_tenant_changed', onUsbChange);
+    };
+  }, [activeTenantId]);
   const [markedCount, setMarkedCount] = useState<number>(0);
   const [feed, setFeed] = useState<QrFeedEntry[]>([]);
 
@@ -226,7 +247,7 @@ function QrAttendanceHubContent(): React.JSX.Element {
   });
 
   useHardwareQrWedge({
-    enabled: true,
+    enabled: usbHidEnabled,
     onScan: (code) => handleScanCode(code, 'USB_HID'),
   });
 
@@ -368,13 +389,10 @@ function QrAttendanceHubContent(): React.JSX.Element {
               engineLabel={camera.engineLabel}
               torchSupported={camera.torchSupported}
               torchActive={camera.torchActive}
-              soundEnabled={soundEnabled}
-              usbListening={true}
               onStartCamera={() => camera.startCamera()}
               onStopCamera={() => camera.stopCamera()}
               onSwitchCamera={() => camera.toggleFacingMode()}
               onToggleTorch={() => camera.toggleTorch()}
-              onToggleSound={() => setSoundEnabled((prev) => !prev)}
               onManualOrHardwareSubmit={(code, channel) => handleScanCode(code, channel)}
               t={t}
             />

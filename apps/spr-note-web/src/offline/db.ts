@@ -28,7 +28,14 @@ export class EnterpriseAppDB extends Dexie {
     // Version 2 Schema Definition: Add compound [tenantId+module] index for ultra-fast strict tenant isolation
     this.version(2).stores({
       entities: "[tenantId+module+id], [tenantId+module], tenantId, module, isDirty, clientUpdatedAt",
-      drafts: "id, [tenantId+module], tenantId, module, updatedAt",
+      drafts: "id, [tenantId+module], updatedAt",
+    });
+
+    // Version 3 Schema Definition: Add compound [tenantId+status] outbox index & dirty-sync entity index
+    this.version(3).stores({
+      outbox: "id, [tenantId+status], [tenantId+module], tenantId, module, status, createdAt, idempotencyKey",
+      entities: "[tenantId+module+id], [tenantId+module], [tenantId+module+isDirty], tenantId, module, isDirty, clientUpdatedAt",
+      drafts: "id, [tenantId+module], updatedAt",
     });
   }
 }

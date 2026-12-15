@@ -15,6 +15,8 @@ export interface QrScanRequestPayload {
   session_slot_id?: string | null;
   headcount_session_id?: string | null;
   class_id?: string | null;
+  entity_scope?: 'STUDENT' | 'STAFF' | 'ALL';
+  allowed_entity_ids?: string[] | null;
   client_scan_id: string;
   scanned_at: string;
 }
@@ -39,6 +41,8 @@ export interface QrScanOutcome {
   mode: QrScanMode;
   direction?: string | null;
   attendance_status?: string | null;
+  period_slot_id?: string | null;
+  session_slot_id?: string | null;
   message: string;
   person: QrPersonSummary | null;
   punch_time: string;
@@ -121,8 +125,12 @@ export const batchSyncQrScans = async (
   return res.data;
 };
 
-export const fetchQrAttendanceRoster = async (): Promise<QrRosterResponse> => {
-  const res = await axiosInstance.get('/api/v1/attendance/qr/roster/');
+export const fetchQrAttendanceRoster = async (
+  institutionId?: string | null
+): Promise<QrRosterResponse> => {
+  const res = await axiosInstance.get('/api/v1/attendance/qr/roster/', {
+    params: institutionId ? { institution_id: institutionId } : undefined,
+  });
   return res.data;
 };
 

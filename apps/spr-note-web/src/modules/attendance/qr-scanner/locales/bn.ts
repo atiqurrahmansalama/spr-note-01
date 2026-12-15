@@ -61,4 +61,11 @@ export const qrAttendanceBn = {
   qrAutoToggleDirectionLabel: 'স্বয়ংক্রিয়ভাবে গেট এন্ট্রি ও এক্সিট পরিবর্তন',
   openQrTerminal: 'QR হাজিরা',
   scannerTab: 'স্ক্যানার',
+  downloadQrPng: 'QR ছবি ডাউনলোড',
+  copyQrToken: 'টোকেন কপি করুন',
+  copyIdCode: 'আইডি কপি করুন',
+  printSingleBadge: 'কার্ড প্রিন্ট',
+  copiedToast: 'ক্লিপবোর্ডে কপি করা হয়েছে।',
+  scopeMismatchError: 'এই শিক্ষার্থী বা স্টাফ বর্তমান ফিল্টারবক্সের তালিকার বাইরে। সঠিক ফিল্টার নির্বাচন করে পুনরায় স্ক্যান করুন।',
+  badgeCardEmptyFilter: 'বর্তমান ফিল্টার অনুযায়ী কোনো আইডি ব্যাজ পাওয়া যায়নি।',
 };

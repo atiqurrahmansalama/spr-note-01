@@ -149,4 +149,6 @@ export const attendanceSettingsUr = {
   deviceRegisteredToast: 'سکینر ڈیوائس کامیابی سے رجسٹر ہو گئی!',
   devicePingSuccessToast: 'ڈیوائس ہارٹ بیٹ ریکارڈ ہو گئی!',
   deviceValidationError: 'ڈیوائس کا نام اور سیریل نمبر ضروری ہیں۔',
+  qrUsbHidEnabledLabel: 'USB HID / بلوٹوتھ سکینر آٹو لسننگ',
+  qrUsbHidEnabledDesc: 'حاضری کی اسکرینز پر منسلک USB یا بلوٹوتھ ہارڈویئر سکینر سے خودکار طور پر بارکوڈ/QR ان پٹ وصول کریں۔',
 };

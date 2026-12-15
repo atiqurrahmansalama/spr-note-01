@@ -1,14 +1,13 @@
 import React, { useState, useRef } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
+import { CustomInput } from '@/components/ui/custom-input';
 import {
   CameraIcon,
-  BarcodeScannerIcon,
   BoltIcon,
   ArrowsRightLeftIcon,
-  Volume2Icon,
-  VolumeXIcon,
   QrCodeIcon,
   AlertCircleIcon,
+  BarcodeScannerIcon,
 } from '@/components/ui/Icons';
 
 export interface CameraScannerViewportProps {
@@ -18,13 +17,13 @@ export interface CameraScannerViewportProps {
   engineLabel: string;
   torchSupported: boolean;
   torchActive: boolean;
-  soundEnabled: boolean;
-  usbListening: boolean;
+  soundEnabled?: boolean;
+  usbListening?: boolean;
   onStartCamera: () => void;
   onStopCamera: () => void;
   onSwitchCamera: () => void;
   onToggleTorch: () => void;
-  onToggleSound: () => void;
+  onToggleSound?: () => void;
   onManualOrHardwareSubmit: (code: string, channel: 'USB_HID' | 'CAMERA') => void;
   t: (key: string, fallback: string, params?: Record<string, any>) => string;
   compact?: boolean;
@@ -42,27 +41,29 @@ export const CameraScannerViewport: React.FC<CameraScannerViewportProps> = ({
   engineLabel,
   torchSupported,
   torchActive,
-  soundEnabled,
-  usbListening,
   onStartCamera,
   onStopCamera,
   onSwitchCamera,
   onToggleTorch,
-  onToggleSound,
   onManualOrHardwareSubmit,
   t,
   compact = false,
 }) => {
   const [manualCode, setManualCode] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputWrapRef = useRef<HTMLDivElement>(null);
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = manualCode.trim();
+  const submitCode = (rawVal: string) => {
+    const cleaned = String(rawVal || '').trim();
     if (!cleaned) return;
     onManualOrHardwareSubmit(cleaned, 'USB_HID');
     setManualCode('');
-    inputRef.current?.focus();
+    const innerInput = inputWrapRef.current?.querySelector('input');
+    innerInput?.focus();
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitCode(manualCode);
   };
 
   return (
@@ -169,54 +170,30 @@ export const CameraScannerViewport: React.FC<CameraScannerViewportProps> = ({
             </CustomButton>
           )}
         </div>
-
-        <CustomButton
-          variant="ghost"
-          size="sm"
-          icon={soundEnabled ? Volume2Icon : VolumeXIcon}
-          onClick={onToggleSound}
-        >
-          {soundEnabled ? t('soundOn', 'Beep On') : t('soundOff', 'Muted')}
-        </CustomButton>
       </div>
 
-      {/* USB HID / Manual ID Capture Strip */}
-      <div className="rounded-2xl theme-bg-sub p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold theme-text-secondary">
-          <span className="flex items-center gap-1.5">
-            <BarcodeScannerIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-            <span>
-              {t(
-                'scannerReady',
-                'USB HID / Bluetooth scanner listening automatically'
+      {/* Manual / USB Scanner Entry (reusing project CustomInput) */}
+      <div ref={inputWrapRef} className="rounded-2xl theme-bg-sub p-3">
+        <form onSubmit={handleFormSubmit} className="flex flex-col @[460px]:flex-row items-stretch @[460px]:items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <CustomInput
+              data-qr-scanner-input="true"
+              type="text"
+              value={manualCode}
+              onChange={(val: string) => setManualCode(val)}
+              onEnter={() => submitCode(manualCode)}
+              placeholder={t(
+                'manualPlaceholder',
+                'Scan badge with USB scanner or enter Student / Staff ID...'
               )}
-            </span>
-          </span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-              usbListening
-                ? 'theme-bg-success-soft theme-success'
-                : 'theme-bg-surface theme-text-muted'
-            }`}
-          >
-            {usbListening ? 'HID READY' : 'PAUSED'}
-          </span>
-        </div>
-
-        <form onSubmit={handleFormSubmit} className="flex flex-col @[460px]:flex-row gap-2">
-          <input
-            ref={inputRef}
-            data-qr-scanner-input="true"
-            type="text"
-            value={manualCode}
-            onChange={(e) => setManualCode(e.target.value)}
-            placeholder={t(
-              'manualPlaceholder',
-              'Scan badge with USB scanner or enter Student / Staff ID...'
-            )}
-            className="flex-1 h-10 px-3.5 rounded-xl theme-bg-surface border-0 text-xs sm:text-sm theme-text-primary placeholder:theme-text-muted focus:outline-none shadow-2xs"
-          />
-          <CustomButton type="submit" variant="primary" size="sm">
+              icon={BarcodeScannerIcon}
+              size="sm"
+              variant="elevated"
+              clearable
+              fullWidth
+            />
+          </div>
+          <CustomButton type="submit" variant="primary" size="sm" className="shrink-0">
             {t('submitScan', 'Verify & Mark')}
           </CustomButton>
         </form>

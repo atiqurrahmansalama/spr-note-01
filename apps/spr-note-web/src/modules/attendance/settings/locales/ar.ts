@@ -149,4 +149,6 @@ export const attendanceSettingsAr = {
   deviceRegisteredToast: 'تم تسجيل جهاز المسح بنجاح!',
   devicePingSuccessToast: 'تم تسجيل نبضة اتصال الجهاز!',
   deviceValidationError: 'اسم الجهاز والرقم التسلسلي مطلوبان.',
+  qrUsbHidEnabledLabel: 'الاستماع التلقائي لماسح USB / بلوتوث',
+  qrUsbHidEnabledDesc: 'التقاط مدخلات ماسحات الباركود والـ QR المتصلة عبر USB أو بلوتوث تلقائياً داخل شاشات الحضور.',
 };

@@ -49,6 +49,44 @@ export function resolveRowSlotId(row: any): string {
   );
 }
 
+/**
+ * Formats Class Period names cleanly for Class Attendance views (FilterBox & Time & Period column).
+ * Preserves only the canonical period ordinal/title (e.g. "1st Period" from "1st Period: Sabq (...)").
+ */
+export function formatClassPeriodShortName(
+  rawName?: string | null,
+  periodOrder?: number | null
+): string {
+  const cleaned = String(rawName || '').trim();
+  if (cleaned) {
+    const ordinalMatch = cleaned.match(/^(\d+(?:st|nd|rd|th)?\s*Period|Period\s*\d+)\b/i);
+    if (ordinalMatch) {
+      return ordinalMatch[1].replace(/\s+/g, ' ').trim();
+    }
+    if (cleaned.includes(':')) {
+      const head = cleaned.split(':')[0].trim();
+      if (head) return head;
+    }
+    return cleaned;
+  }
+  if (periodOrder && Number.isFinite(Number(periodOrder))) {
+    const n = Number(periodOrder);
+    const mod100 = n % 100;
+    const suffix =
+      mod100 >= 11 && mod100 <= 13
+        ? 'th'
+        : n % 10 === 1
+        ? 'st'
+        : n % 10 === 2
+        ? 'nd'
+        : n % 10 === 3
+        ? 'rd'
+        : 'th';
+    return `${n}${suffix} Period`;
+  }
+  return 'Period';
+}
+
 function recalculateTotals(dailyStatuses: Record<string, any>) {
   let present = 0;
   let late = 0;
@@ -274,10 +312,19 @@ export function useStudentRegisterMatrix({
 
   const activeRequestIdRef = useRef<number>(0);
   const lastCacheKeyRef = useRef<string>('');
+  const persistCacheTimerRef = useRef<number | null>(null);
   const matrixDataRef = useRef<any>(null);
   matrixDataRef.current = matrixData;
   const slotsRef = useRef<AttendanceSlotItem[]>(slots);
   slotsRef.current = slots;
+
+  useEffect(() => {
+    return () => {
+      if (persistCacheTimerRef.current !== null) {
+        window.clearTimeout(persistCacheTimerRef.current);
+      }
+    };
+  }, []);
 
   const matrixCacheKey = useMemo(() => {
     const prefix = mode === 'residential' ? 'res_db_matrix' : 'cls_db_matrix';
@@ -578,19 +625,68 @@ export function useStudentRegisterMatrix({
     return cache;
   }, [mode, daysHeader, slots, matrixData?.checkpoints, matrixData?.periods, timingPolicy, isAdmin]);
 
+  const transformedRowCacheRef = useRef<{
+    timingMap: Map<string, any> | null;
+    mode: StudentRegisterMode | null;
+    map: WeakMap<object, any>;
+  }>({
+    timingMap: null,
+    mode: null,
+    map: new WeakMap(),
+  });
+
   const rawRows = useMemo(() => {
     const serverRows = matrixData?.students_matrix || [];
     if (!serverRows.length) return [];
+
+    // Strict client-side slot filter so stale cached data or multi-slot responses
+    // never show unrelated periods when a specific Period/Checkpoint is active
+    let effectiveRows = serverRows;
+    if (slotId && slotId !== 'ALL') {
+      const targetSlotObj = (slots || []).find((s) => String(s.id) === String(slotId));
+      const targetNormalizedName =
+        mode === 'class' && targetSlotObj
+          ? formatClassPeriodShortName(targetSlotObj.name, targetSlotObj.order).toLowerCase()
+          : targetSlotObj?.name?.trim().toLowerCase() || '';
+
+      effectiveRows = serverRows.filter((row: any) => {
+        const rSlotId = resolveRowSlotId(row);
+        if (rSlotId === String(slotId)) return true;
+        if (mode === 'class' && targetNormalizedName) {
+          const rowNormName = formatClassPeriodShortName(row.period_name, row.period_order).toLowerCase();
+          return rowNormName === targetNormalizedName;
+        }
+        return false;
+      });
+    }
+
+    if (
+      transformedRowCacheRef.current.timingMap !== timingWindowMap ||
+      transformedRowCacheRef.current.mode !== mode
+    ) {
+      transformedRowCacheRef.current = {
+        timingMap: timingWindowMap,
+        mode,
+        map: new WeakMap(),
+      };
+    }
+    const rowCache = transformedRowCacheRef.current.map;
 
     // Compute distinct student sequential serial numbers once
     const studentSeqMap = new Map<string, number>();
     let seqCounter = 0;
 
-    return serverRows.map((row: any) => {
+    return effectiveRows.map((row: any) => {
       const sKey = String(row.student_id || row.id);
       if (!studentSeqMap.has(sKey)) {
         seqCounter += 1;
         studentSeqMap.set(sKey, seqCounter);
+      }
+      const serialNum = row.serial_number ?? studentSeqMap.get(sKey);
+
+      const cached = rowCache.get(row);
+      if (cached && cached.serial_number === serialNum && (!slotId || slotId === 'ALL' || (cached.period_count === 1 && cached.checkpoint_count === 1))) {
+        return cached;
       }
 
       const sSlotId = resolveRowSlotId(row);
@@ -623,16 +719,22 @@ export function useStudentRegisterMatrix({
         }
       });
 
-      return {
+      const transformed = {
         ...row,
         id: row.student_id || row.id,
-        serial_number: row.serial_number ?? studentSeqMap.get(sKey),
+        serial_number: serialNum,
         group_name: row.section_name || row.group_name || row.class_name,
+        ...(slotId && slotId !== 'ALL' ? { period_count: 1, checkpoint_count: 1 } : {}),
+        ...(mode === 'class' && row.period_name
+          ? { period_name: formatClassPeriodShortName(row.period_name, row.period_order) }
+          : {}),
         daily_statuses: dailyStatuses,
         totals: row.totals?.present !== undefined ? row.totals : recalculateTotals(dailyStatuses),
       };
+      rowCache.set(row, transformed);
+      return transformed;
     });
-  }, [matrixData?.students_matrix, timingWindowMap]);
+  }, [matrixData?.students_matrix, timingWindowMap, mode, slotId, slots]);
 
   // Fast O(1) optimistic update on the single clicked (studentId, slotId, dateStr) row
   const updateCellOptimistically = useCallback(
@@ -671,9 +773,16 @@ export function useStudentRegisterMatrix({
         });
 
         const nextState = { ...prev, students_matrix: updatedMatrix };
-        attendanceRepository
-          .saveOptimistic({ id: matrixCacheKey, ...nextState }, 'UPDATE', '', { skipOutbox: true })
-          .catch(() => {});
+        if (persistCacheTimerRef.current !== null) {
+          window.clearTimeout(persistCacheTimerRef.current);
+        }
+        const cachePayload = { id: matrixCacheKey, ...nextState };
+        persistCacheTimerRef.current = window.setTimeout(() => {
+          persistCacheTimerRef.current = null;
+          attendanceRepository
+            .saveOptimistic(cachePayload, 'UPDATE', '', { skipOutbox: true })
+            .catch(() => {});
+        }, 350);
         return nextState;
       });
     },

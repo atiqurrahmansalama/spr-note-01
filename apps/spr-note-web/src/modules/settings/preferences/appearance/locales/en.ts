@@ -36,4 +36,10 @@ export const en = {
   livePreviewLabel: 'Live Preview',
   restrictedTitle: 'Appearance Controls Disabled',
   restrictedDesc: 'Theme mode, color palette, and font controls are currently managed by administrator policy.',
+  soundFeedbackTitle: 'Audio & Scanner Sound',
+  soundFeedbackDesc: 'Control confirmation beeps for QR attendance check-ins and scanner feedback.',
+  soundOn: 'Sound On',
+  soundOnDesc: 'Play scanner confirmation beeps',
+  soundOff: 'Muted',
+  soundOffDesc: 'Silent scanner & UI feedback',
 };

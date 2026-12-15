@@ -149,4 +149,6 @@ export const attendanceSettingsEn = {
   deviceRegisteredToast: 'Scanner device registered successfully!',
   devicePingSuccessToast: 'Device heartbeat recorded!',
   deviceValidationError: 'Device name and serial number are required.',
+  qrUsbHidEnabledLabel: 'USB HID / Bluetooth Scanner Auto-Listen',
+  qrUsbHidEnabledDesc: 'Automatically capture rapid barcode/QR bursts from connected USB or Bluetooth scanners inside attendance screens.',
 };

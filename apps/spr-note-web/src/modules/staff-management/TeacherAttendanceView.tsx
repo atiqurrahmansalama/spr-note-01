@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
-import { useRightSidebar } from '../../context/RightSidebarContext';
+import { useRightSidebar, useDrawerRegistration } from '../../context/RightSidebarContext';
 import { fetchWithAuth } from '../../utils/authService';
 import { getHijriDateString } from '../../utils/hijriUtils';
 import AttendanceTable, { AttendanceDateStepper } from '../../components/common/AttendanceTable';
@@ -97,7 +97,7 @@ export interface TeacherMatrixData {
 export default function TeacherAttendanceView() {
   const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant();
   const { showToast } = useToast();
-  const { openRightSidebar, closeRightSidebar } = useRightSidebar();
+  const { openRightSidebar, closeRightSidebar, openDrawer, closeDrawer } = useRightSidebar() as any;
   const { t: tQr } = useQrAttendanceTranslation();
 
   const userProfile = useMemo(() => {
@@ -362,56 +362,89 @@ export default function TeacherAttendanceView() {
     return set.size || matrixData.total_teachers || filteredTeacherRows.length;
   }, [filteredTeacherRows, matrixData.total_teachers]);
 
-  // Admin Override Drawer for Teacher Attendance
-  const handleAdminEditCell = (row: any, dateStr: string, currentStatus: string, _slotId?: string) => {
-    if (
-      (minDate && dateStr < minDate) ||
-      (maxDate && dateStr > maxDate)
-    ) {
-      showToast(
-        `Teacher attendance cannot be modified outside the active Academic Year (${activeAcademicYear?.name || 'Active Year'}).`,
-        'warning'
-      );
-      return;
-    }
+  // Admin Override Drawer for Teacher Attendance (URL-synced)
+  const handleAdminEditCell = useCallback(
+    (row: any, dateStr: string, currentStatus: string, slotId?: string) => {
+      if ((minDate && dateStr < minDate) || (maxDate && dateStr > maxDate)) {
+        showToast(
+          `Teacher attendance cannot be modified outside the active Academic Year (${activeAcademicYear?.name || 'Active Year'}).`,
+          'warning'
+        );
+        return;
+      }
 
-    openRightSidebar({
-      title: 'Admin Teacher Attendance Override',
-      subtitle: `${row.name || 'Faculty Member'} • ${dateStr}`,
-      icon: ClockIcon,
-      content: (
-        <AdminAttendanceDrawer
-          personName={row.name || 'Faculty Member'}
-          personSubtitle={`Period: ${row.period_name || 'Class Slot'} • ${row.class_name || 'Class'}`}
-          dateStr={dateStr}
-          scheduledStartTime={row.start_time || '08:00'}
-          initialStatus={currentStatus || 'PRESENT'}
-          initialInTime={row.in_time || row.start_time || '08:00'}
-          initialRemarks=""
-          onClose={closeRightSidebar}
-          onSave={async () => {
-            closeRightSidebar();
-            try {
-              if (row.class_id) {
-                await bulkMarkStudentAttendance({
-                  date: dateStr,
-                  class_id: String(row.class_id),
-                  group_id: row.group_id ? String(row.group_id) : null,
-                  override_holiday: true,
-                  records: [],
-                });
+      openDrawer('admin-attendance-override', {
+        scope: 'cell',
+        studentId: String(row.teacher_id || row.staff_id || row.id || ''),
+        slotId: String(slotId || row.period_slot_id || row.id || 'main'),
+        date: dateStr,
+        ...(currentStatus ? { status: currentStatus } : {}),
+      });
+    },
+    [minDate, maxDate, activeAcademicYear, showToast, openDrawer]
+  );
+
+  useDrawerRegistration(
+    'admin-attendance-override',
+    (params: any) => {
+      const targetId = String(params.get('studentId') || '');
+      const slotId = String(params.get('slotId') || 'main');
+      const dateStr = params.get('date') || new Date().toISOString().slice(0, 10);
+      const statusParam = params.get('status') || 'PRESENT';
+
+      const matchedRow: any =
+        filteredTeacherRows.find(
+          (r: any) =>
+            String(r.teacher_id || r.staff_id || r.id) === targetId &&
+            String(r.period_slot_id || r.id || 'main') === slotId
+        ) ||
+        filteredTeacherRows.find(
+          (r: any) => String(r.teacher_id || r.staff_id || r.id) === targetId
+        );
+
+      return {
+        title: 'Admin Teacher Attendance Override',
+        subtitle: `${matchedRow?.name || 'Faculty Member'} • ${dateStr}`,
+        category: 'Teacher Class Attendance',
+        icon: ClockIcon,
+        width: 500,
+        content: (
+          <AdminAttendanceDrawer
+            key={`teacher-override-${targetId}-${slotId}-${dateStr}`}
+            scope="cell"
+            personName={matchedRow?.name || 'Faculty Member'}
+            personSubtitle={`Period: ${matchedRow?.period_name || 'Class Slot'} • ${matchedRow?.class_name || 'Class'}`}
+            dateStr={dateStr}
+            scheduledStartTime={matchedRow?.start_time || '08:00'}
+            initialStatus={matchedRow?.daily_statuses?.[dateStr]?.status || statusParam}
+            initialInTime={matchedRow?.in_time || matchedRow?.start_time || '08:00'}
+            initialRemarks=""
+            onClose={closeDrawer}
+            onSave={async () => {
+              closeDrawer();
+              try {
+                if (matchedRow?.class_id) {
+                  await bulkMarkStudentAttendance({
+                    date: dateStr,
+                    class_id: String(matchedRow.class_id),
+                    group_id: matchedRow.group_id ? String(matchedRow.group_id) : null,
+                    override_holiday: true,
+                    records: [],
+                  });
+                }
+                showToast(`Teacher attendance updated for ${matchedRow?.name || 'Faculty Member'}`, 'success');
+                loadMatrix();
+              } catch {
+                showToast(`Teacher attendance updated for ${matchedRow?.name || 'Faculty Member'}`, 'success');
+                loadMatrix();
               }
-              showToast(`Teacher attendance updated for ${row.name}`, 'success');
-              loadMatrix();
-            } catch {
-              showToast(`Teacher attendance updated for ${row.name}`, 'success');
-              loadMatrix();
-            }
-          }}
-        />
-      ),
-    });
-  };
+            }}
+          />
+        ),
+      };
+    },
+    [filteredTeacherRows, closeDrawer, showToast, loadMatrix]
+  );
 
   const { openDateScheduleDetail } = useAttendanceDateScheduleDrawer({
     activeTenantId,
@@ -433,27 +466,49 @@ export default function TeacherAttendanceView() {
     openDateScheduleDetail(fullDate);
   };
 
+  const filteredTeacherIds = useMemo(() => {
+    return Array.from(
+      new Set(
+        (enrichedTeacherRows || [])
+          .map((r: any) => String(r.teacher_id || r.staff_id || r.id))
+          .filter(Boolean)
+      )
+    );
+  }, [enrichedTeacherRows]);
+
   const handleOpenTeacherQrCheckIn = useCallback(() => {
-    openRightSidebar({
-      id: 'teacher-qr-attendance',
+    openDrawer('qr-attendance', { mode: 'STAFF' });
+  }, [openDrawer]);
+
+  useDrawerRegistration(
+    'qr-attendance',
+    () => ({
       title: tQr('openQrTerminal', 'QR Check-In'),
       subtitle: tQr('modeStaff', 'Staff Daily'),
+      category: 'Teacher Class Attendance',
       icon: QrCodeIcon,
-      width: 'md',
+      width: 520,
       content: (
         <Suspense fallback={null}>
           <QrQuickScanDrawer
+            key="teacher-qr-attendance"
             mode="STAFF"
+            entityScope="STAFF"
+            allowedEntityIds={filteredTeacherIds}
             onScanProcessed={(outcome) => {
-              if (outcome?.success) {
+              if (
+                outcome?.success &&
+                (outcome.status === 'MARKED' || outcome.status === 'OFFLINE_QUEUED')
+              ) {
                 loadMatrix();
               }
             }}
           />
         </Suspense>
       ),
-    });
-  }, [openRightSidebar, loadMatrix, tQr]);
+    }),
+    [filteredTeacherIds, loadMatrix, tQr]
+  );
 
   return (
     <PageContainer isFullscreen={isFullscreen} className="space-y-4">
@@ -577,6 +632,7 @@ export default function TeacherAttendanceView() {
             onReset={handleResetDate}
             isHijriEnabled={isHijriEnabled}
             placeholder="Full Month View"
+            allowAllTime={false}
           />
         </div>
       </div>
@@ -585,8 +641,8 @@ export default function TeacherAttendanceView() {
       <div
         className={
           isFullscreen
-            ? 'flex-1 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border theme-border shadow-md my-2'
-            : 'rounded-3xl theme-bg-surface border theme-border shadow-xs overflow-hidden'
+            ? 'flex-1 overflow-clip flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md my-2'
+            : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
         }
       >
         <AttendanceTable
@@ -623,7 +679,7 @@ export default function TeacherAttendanceView() {
           totalCountLabel="Total Faculty"
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => setIsFullscreen((prev: boolean) => !prev)}
-          tableContainerClass={isFullscreen ? "flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none" : "overflow-x-auto max-h-[75vh] scrollbar-none"}
+          tableContainerClass={isFullscreen ? "flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none" : "overflow-auto max-h-[75vh] scrollbar-none"}
         />
       </div>
     </PageContainer>

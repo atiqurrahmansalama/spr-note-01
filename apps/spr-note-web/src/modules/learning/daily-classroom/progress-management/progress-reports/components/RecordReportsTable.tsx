@@ -155,6 +155,7 @@ export default function RecordReportsTable({
         columns={columns}
         data={paginatedReports}
         sortable={true}
+        sortCycle={["desc", "asc"]}
         sortConfig={sortConfig}
         onSortChange={(cfg: any) => {
           setSortConfig({ key: cfg?.key || null, direction: cfg?.direction || null });

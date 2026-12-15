@@ -43,5 +43,8 @@ export interface QrQuickScanDrawerProps {
   sessionSlotId?: string | null;
   headcountSessionId?: string | null;
   classId?: string | null;
+  entityScope?: 'STUDENT' | 'STAFF' | 'ALL';
+  allowedEntityIds?: string[] | null;
+  scopeLabel?: string;
   onScanProcessed?: (outcome: QrScanOutcome) => void;
 }

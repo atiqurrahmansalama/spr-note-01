@@ -61,4 +61,11 @@ export const qrAttendanceEn = {
   qrAutoToggleDirectionLabel: 'Auto-Toggle Campus Gate Entry / Exit',
   openQrTerminal: 'QR Check-In',
   scannerTab: 'Scanner',
+  downloadQrPng: 'Download QR Image',
+  copyQrToken: 'Copy Signed Token',
+  copyIdCode: 'Copy ID Number',
+  printSingleBadge: 'Print Card',
+  copiedToast: 'Copied to clipboard.',
+  scopeMismatchError: 'Outside active FilterBox scope. Switch FilterBox filters to mark this person.',
+  badgeCardEmptyFilter: 'No ID badges match the active FilterBox selection.',
 };

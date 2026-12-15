@@ -36,4 +36,10 @@ export const ur = {
   livePreviewLabel: 'لائیو پیش نظارہ',
   restrictedTitle: 'ظاہری شکل کے کنٹرول غیر فعال ہیں',
   restrictedDesc: 'تھیم موڈ، رنگ اور فونٹ کی ترتیبات فی الحال منتظم کی پالیسی کے تحت ہیں۔',
+  soundFeedbackTitle: 'آڈیو اور سکینر ساؤنڈ',
+  soundFeedbackDesc: 'QR حاضری چیک ان اور سکینر کی تصدیقی آواز آن یا آف کریں۔',
+  soundOn: 'آواز آن',
+  soundOnDesc: 'سکین ہونے پر تصدیقی بیپ بجے گی',
+  soundOff: 'خاموش',
+  soundOffDesc: 'بغیر آواز کے خاموش سکیننگ',
 };

@@ -12,6 +12,7 @@ import {
 import { useTranslation } from "@/i18n";
 import { isReportUnsynced } from "@/utils/sync";
 import { isBookReport, isReportEdited } from "../utils/studentMetaResolver";
+import { getReportDateTimeSortValue } from "../utils/tableSortUtils";
 import "../locales";
 
 export interface StudentSessionTimelineProps {
@@ -68,6 +69,8 @@ export function StudentSessionTimeline({
     {
       key: "date_time",
       header: t("dateTime", "Date & Time"),
+      sortable: true,
+      sortValue: (rep: ReportItem) => getReportDateTimeSortValue(rep),
       align: "left",
       width: "155px",
       minWidth: "155px",
@@ -219,7 +222,10 @@ export function StudentSessionTimeline({
       <DataTable
         columns={childColumns}
         data={reports}
-        sortable={false}
+        sortable={true}
+        defaultSortKey="date_time"
+        defaultSortDirection="desc"
+        sortCycle={["desc", "asc"]}
         selectable={false}
         keyExtractor={(rep) => rep.id || rep.report_unique_id || ""}
         idField="report_unique_id"

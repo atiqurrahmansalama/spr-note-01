@@ -1,0 +1,408 @@
+import React, { useCallback, Suspense, lazy } from 'react';
+import { ClockIcon, TimelineIcon, QrCodeIcon } from '@/components/ui/Icons';
+import AdminAttendanceDrawer from '@/components/common/AdminAttendanceDrawer';
+import ScheduleTimelineDrawer from '@/components/common/ScheduleTimelineDrawer';
+import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { formatClassPeriodShortName } from './useStudentRegisterMatrix';
+import type { AttendanceSlotItem, StudentRegisterMode } from '../types';
+
+const QrQuickScanDrawer = lazy(() =>
+  import('@/modules/attendance/qr-scanner').then((m) => ({
+    default: m.QrQuickScanDrawer,
+  }))
+);
+
+export interface UseStudentRegisterDrawersParams {
+  mode: StudentRegisterMode;
+  title: string;
+  slotLabel: string;
+  timelineDrawerKey: string;
+  timelineTitle: string;
+  adminOverrideTitle: string;
+  activeSlots: AttendanceSlotItem[];
+  rows: any[];
+  totalStudents: number;
+  selectedSlotId: string;
+  selectedClassId: string;
+  filteredAllowedStudentIds: string[];
+  resolveDefaultTargetDate: () => string;
+  persistCellMark: (
+    studentId: string | number,
+    targetSlotId: string | number,
+    dateStr: string,
+    nextStatus: string,
+    extra?: { in_time?: string; remarks?: string }
+  ) => Promise<void>;
+  handleBulkMarkSlot: (
+    slotId: string,
+    dateStr: string,
+    nextStatus: string,
+    extra?: { in_time?: string; remarks?: string }
+  ) => Promise<void>;
+  updateCellOptimistically: (
+    studentId: string | number,
+    slotId: string | number,
+    dateStr: string,
+    nextStatus: string
+  ) => void;
+  loadMatrix: () => void;
+  showToast: (msg: string, type?: string) => void;
+  t: (key: string, fallback: string, params?: Record<string, any>) => string;
+}
+
+/**
+ * Registers URL-synced drawers (`timelineDrawerKey`, `admin-attendance-override`,
+ * and `qr-attendance`) and exposes clean drawer launcher callbacks.
+ */
+export function useStudentRegisterDrawers({
+  mode,
+  title,
+  slotLabel,
+  timelineDrawerKey,
+  timelineTitle,
+  adminOverrideTitle,
+  activeSlots,
+  rows,
+  totalStudents,
+  selectedSlotId,
+  selectedClassId,
+  filteredAllowedStudentIds,
+  resolveDefaultTargetDate,
+  persistCellMark,
+  handleBulkMarkSlot,
+  updateCellOptimistically,
+  loadMatrix,
+  showToast,
+  t,
+}: UseStudentRegisterDrawersParams) {
+  const { openDrawer, closeDrawer } = useRightSidebar() as any;
+
+  // 1. URL-synced Slot Timeline Drawer (`checkpoint-timeline` or `period-timeline`)
+  useDrawerRegistration(
+    timelineDrawerKey,
+    (params: any) => {
+      const targetId = params.get('id') || params.get('slotId');
+      const matchedSlot = targetId
+        ? activeSlots.find((s) => String(s.id) === String(targetId))
+        : null;
+      const matchedRow = targetId
+        ? rows.find(
+            (r: any) =>
+              String(r.checkpoint_id || r.session_slot_id || r.period_slot_id) === String(targetId)
+          )
+        : null;
+
+      const resolvedItem = matchedSlot
+        ? {
+            ...matchedSlot,
+            checkpoint_name: matchedSlot.name,
+            period_name: matchedSlot.name,
+            time: matchedSlot.time || matchedSlot.start_time,
+            descriptorLabel: slotLabel,
+          }
+        : matchedRow
+        ? {
+            ...matchedRow,
+            descriptorLabel: slotLabel,
+          }
+        : null;
+
+      const itemTitle =
+        resolvedItem?.checkpoint_name || resolvedItem?.period_name || resolvedItem?.name || slotLabel;
+      const itemTime =
+        resolvedItem?.time || resolvedItem?.checkpoint_time || resolvedItem?.start_time || '';
+
+      return {
+        title: timelineTitle,
+        subtitle: resolvedItem ? `${itemTitle}${itemTime ? ` • ${itemTime}` : ''}` : title,
+        category: title,
+        icon: TimelineIcon,
+        width: 520,
+        content: resolvedItem ? (
+          <ScheduleTimelineDrawer key={String(targetId || 'timeline')} item={resolvedItem} />
+        ) : null,
+      };
+    },
+    [activeSlots, rows, slotLabel, timelineTitle, title]
+  );
+
+  // 2. URL-synced Admin Attendance / Bulk Period Override Drawer
+  useDrawerRegistration(
+    'admin-attendance-override',
+    (params: any) => {
+      const scope = params.get('scope') === 'bulk' ? 'bulk' : 'cell';
+      const resolvedSlotId = String(params.get('slotId') || 'main');
+      const targetStudentId = String(params.get('studentId') || '');
+      const dateStr = params.get('date') || resolveDefaultTargetDate();
+      const initialStatusParam = params.get('status') || 'PRESENT';
+
+      const slotObj = activeSlots.find((s) => String(s.id) === resolvedSlotId);
+      const matchedRow =
+        scope === 'cell' && targetStudentId
+          ? (rows || []).find(
+              (r: any) =>
+                String(r.id || r.student_id) === targetStudentId &&
+                String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
+                  resolvedSlotId
+            ) || (rows || []).find((r: any) => String(r.id || r.student_id) === targetStudentId)
+          : (rows || []).find(
+              (r: any) =>
+                String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
+                resolvedSlotId
+            );
+
+      const slotStartTime =
+        slotObj?.time ||
+        slotObj?.start_time ||
+        matchedRow?.checkpoint_time ||
+        matchedRow?.start_time ||
+        '08:00';
+      const rawSlotName =
+        slotObj?.name || matchedRow?.checkpoint_name || matchedRow?.period_name || slotLabel;
+      const slotDisplayName =
+        mode === 'class'
+          ? formatClassPeriodShortName(rawSlotName, slotObj?.order ?? matchedRow?.period_order)
+          : rawSlotName;
+
+      const scopedStudentCount = new Set(
+        (rows || [])
+          .filter(
+            (r: any) =>
+              resolvedSlotId === 'ALL' ||
+              String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
+                resolvedSlotId
+          )
+          .map((r: any) => String(r.id || r.student_id || ''))
+          .filter(Boolean)
+      ).size;
+
+      const existingStatus =
+        scope === 'cell'
+          ? matchedRow?.daily_statuses?.[dateStr]?.status || initialStatusParam
+          : initialStatusParam;
+
+      return {
+        title:
+          scope === 'bulk'
+            ? t('bulkPeriodOverrideTitle', 'Bulk Period Attendance Override')
+            : adminOverrideTitle,
+        subtitle:
+          scope === 'bulk'
+            ? `${slotLabel}: ${slotDisplayName} • ${scopedStudentCount || totalStudents || 0} ${t('studentsLabel', 'Students')}`
+            : `${matchedRow?.name || 'Student'} • ${dateStr}`,
+        category: title,
+        icon: ClockIcon,
+        width: 500,
+        content: (
+          <AdminAttendanceDrawer
+            key={`${scope}-${resolvedSlotId}-${targetStudentId}-${dateStr}`}
+            scope={scope}
+            personName={
+              scope === 'bulk'
+                ? slotDisplayName
+                : matchedRow?.name || `Student #${targetStudentId}`
+            }
+            personSubtitle={
+              scope === 'bulk'
+                ? `${title} • ${scopedStudentCount || totalStudents || 0} ${t('filteredStudentsLabel', 'Filtered Students')}`
+                : `${t('rollLabel', 'Roll')}: ${matchedRow?.serial_number ?? matchedRow?.roll_number ?? '—'} • ${slotLabel}: ${slotDisplayName}`
+            }
+            studentCount={scopedStudentCount || totalStudents || 0}
+            dateStr={dateStr}
+            scheduledStartTime={slotStartTime}
+            initialStatus={existingStatus || 'PRESENT'}
+            initialInTime={matchedRow?.daily_statuses?.[dateStr]?.in_time || slotStartTime}
+            initialRemarks={matchedRow?.daily_statuses?.[dateStr]?.remarks || ''}
+            onClose={closeDrawer}
+            onSave={async (formData) => {
+              closeDrawer();
+              const effectiveDate = formData.dateStr || dateStr;
+              if (scope === 'bulk') {
+                await handleBulkMarkSlot(resolvedSlotId, effectiveDate, formData.status, {
+                  in_time: formData.in_time,
+                  remarks: formData.remarks,
+                });
+                return;
+              }
+              const resolvedId = matchedRow?.id || matchedRow?.student_id || targetStudentId;
+              if (resolvedId) {
+                await persistCellMark(resolvedId, resolvedSlotId, effectiveDate, formData.status, {
+                  in_time: formData.in_time,
+                  remarks: formData.remarks,
+                });
+                showToast(
+                  t('attendanceUpdatedToast', 'Attendance updated for {{name}}', {
+                    name: matchedRow?.name || 'Student',
+                  }),
+                  'success'
+                );
+              }
+            }}
+          />
+        ),
+      };
+    },
+    [
+      activeSlots,
+      rows,
+      slotLabel,
+      mode,
+      totalStudents,
+      adminOverrideTitle,
+      title,
+      resolveDefaultTargetDate,
+      closeDrawer,
+      handleBulkMarkSlot,
+      persistCellMark,
+      showToast,
+      t,
+    ]
+  );
+
+  // 3. URL-synced QR Check-In Drawer (`?drawer=qr-attendance&mode=...`)
+  useDrawerRegistration(
+    'qr-attendance',
+    (params: any) => {
+      const qrMode =
+        params.get('mode') === 'RESIDENTIAL'
+          ? 'RESIDENTIAL'
+          : mode === 'residential'
+          ? 'RESIDENTIAL'
+          : 'CLASS';
+      const paramSlotId =
+        params.get('slotId') || (selectedSlotId !== 'ALL' ? selectedSlotId : '');
+      const paramClassId =
+        params.get('classId') || (selectedClassId !== 'ALL' ? selectedClassId : '');
+
+      return {
+        title: t('openQrTerminal', 'QR Check-In'),
+        subtitle:
+          qrMode === 'RESIDENTIAL'
+            ? t('residentialQrSubtitle', 'Scan student QR IDs for residential roll call')
+            : t('classQrSubtitle', 'Scan student QR IDs for class register check-in'),
+        category: title,
+        icon: QrCodeIcon,
+        width: 520,
+        content: (
+          <Suspense fallback={null}>
+            <QrQuickScanDrawer
+              key={`qr-${qrMode}-${paramSlotId || 'all'}-${paramClassId || 'all'}`}
+              mode={qrMode}
+              periodSlotId={qrMode === 'CLASS' && paramSlotId ? paramSlotId : null}
+              sessionSlotId={qrMode === 'RESIDENTIAL' && paramSlotId ? paramSlotId : null}
+              classId={paramClassId || null}
+              entityScope="STUDENT"
+              allowedEntityIds={filteredAllowedStudentIds}
+              onScanProcessed={(outcome) => {
+                if (
+                  outcome.success &&
+                  (outcome.status === 'MARKED' || outcome.status === 'OFFLINE_QUEUED') &&
+                  outcome.person?.id
+                ) {
+                  const punchDate = (outcome.punch_time || new Date().toISOString()).slice(0, 10);
+                  const resolvedSlot =
+                    (qrMode === 'RESIDENTIAL'
+                      ? outcome.session_slot_id
+                      : outcome.period_slot_id) ||
+                    paramSlotId ||
+                    null;
+                  if (resolvedSlot) {
+                    updateCellOptimistically(
+                      outcome.person.id,
+                      resolvedSlot,
+                      punchDate,
+                      outcome.attendance_status || 'PRESENT'
+                    );
+                  } else {
+                    const matchedRow = (rows || []).find(
+                      (r: any) => String(r.student_id || r.id) === String(outcome.person?.id)
+                    );
+                    if (matchedRow) {
+                      updateCellOptimistically(
+                        outcome.person.id,
+                        matchedRow.checkpoint_id ||
+                          matchedRow.session_slot_id ||
+                          matchedRow.period_slot_id ||
+                          'main',
+                        punchDate,
+                        outcome.attendance_status || 'PRESENT'
+                      );
+                    }
+                  }
+                  if (!outcome.offline_queued) {
+                    loadMatrix();
+                  }
+                }
+              }}
+            />
+          </Suspense>
+        ),
+      };
+    },
+    [
+      mode,
+      selectedSlotId,
+      selectedClassId,
+      title,
+      filteredAllowedStudentIds,
+      rows,
+      updateCellOptimistically,
+      loadMatrix,
+      t,
+    ]
+  );
+
+  const handleOpenQrCheckIn = useCallback(() => {
+    openDrawer('qr-attendance', {
+      mode: mode === 'residential' ? 'RESIDENTIAL' : 'CLASS',
+      ...(selectedSlotId !== 'ALL' ? { slotId: selectedSlotId } : {}),
+      ...(selectedClassId !== 'ALL' ? { classId: selectedClassId } : {}),
+    });
+  }, [openDrawer, mode, selectedSlotId, selectedClassId]);
+
+  const handleAdminEditCell = useCallback(
+    (
+      row: any,
+      dateStr: string,
+      currentStatus: string | undefined,
+      targetSlotId: string | number | undefined
+    ) => {
+      const resolvedSlotId = String(
+        targetSlotId || row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main'
+      );
+      openDrawer('admin-attendance-override', {
+        scope: 'cell',
+        studentId: String(row.id || row.student_id || ''),
+        slotId: resolvedSlotId,
+        date: dateStr,
+        ...(currentStatus ? { status: currentStatus } : {}),
+      });
+    },
+    [openDrawer]
+  );
+
+  const handleOpenBulkOverride = useCallback(
+    (slotId: string, dateStr: string) => {
+      openDrawer('admin-attendance-override', {
+        scope: 'bulk',
+        slotId,
+        date: dateStr,
+      });
+    },
+    [openDrawer]
+  );
+
+  const handleOpenSlotTimeline = useCallback(
+    (slotId: string) => {
+      openDrawer(timelineDrawerKey, { id: String(slotId) });
+    },
+    [openDrawer, timelineDrawerKey]
+  );
+
+  return {
+    handleOpenQrCheckIn,
+    handleAdminEditCell,
+    handleOpenBulkOverride,
+    handleOpenSlotTimeline,
+  };
+}

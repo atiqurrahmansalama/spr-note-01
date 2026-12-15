@@ -11,6 +11,7 @@ import {
   DateRangePicker,
 } from '@/components/selectors';
 import { AttendanceDateStepper } from '@/components/common/AttendanceTable';
+import { formatClassPeriodShortName } from '../hooks/useStudentRegisterMatrix';
 import type { AttendanceSlotItem } from '../types';
 
 export interface AttendanceRegisterFilterPanelProps {
@@ -39,6 +40,7 @@ export interface AttendanceRegisterFilterPanelProps {
   slots: AttendanceSlotItem[];
   slotLabel?: string;
   allSlotsLabel?: string;
+  compactSlotLabel?: boolean;
   showTeacherFilter?: boolean;
   departmentId: string;
   classId: string;
@@ -90,6 +92,7 @@ export default function AttendanceRegisterFilterPanel({
   slots,
   slotLabel,
   allSlotsLabel,
+  compactSlotLabel = false,
   showTeacherFilter = false,
   departmentId,
   classId,
@@ -114,10 +117,21 @@ export default function AttendanceRegisterFilterPanel({
   const resolvedSlotLabel = slotLabel || t('slotLabel', 'Checkpoint');
   const resolvedAllSlotsLabel = allSlotsLabel || t('allSlots', 'All Checkpoints');
 
+  const formatDisplaySlotName = (s: AttendanceSlotItem) => {
+    if (!compactSlotLabel) return s.name;
+    return formatClassPeriodShortName(s.name, s.order);
+  };
+
   const slotOptions = useMemo(
     () => [
       { value: 'ALL', label: resolvedAllSlotsLabel },
       ...(slots || []).map((s) => {
+        if (compactSlotLabel) {
+          return {
+            value: String(s.id),
+            label: formatClassPeriodShortName(s.name, s.order),
+          };
+        }
         const timeStr = s.start_time
           ? `${s.start_time}${s.end_time ? ` - ${s.end_time}` : ''}`
           : s.time || '--:--';
@@ -127,8 +141,55 @@ export default function AttendanceRegisterFilterPanel({
         };
       }),
     ],
-    [slots, resolvedAllSlotsLabel]
+    [slots, resolvedAllSlotsLabel, compactSlotLabel]
   );
+
+  // Filter sections dynamically for active class so empty Section filter hides cleanly
+  const availableSections = useMemo(() => {
+    let list = Array.isArray(sections) ? sections : [];
+    if (classId && classId !== 'ALL') {
+      list = list.filter((s) => {
+        const rawClass =
+          s.student_class !== undefined
+            ? s.student_class
+            : s.student_class_id || s.class_id || s.classId || s.class;
+        const secClassId = rawClass
+          ? typeof rawClass === 'object'
+            ? String(rawClass.id || '')
+            : String(rawClass)
+          : s.classId
+          ? String(s.classId)
+          : '';
+        return secClassId === String(classId) || !secClassId;
+      });
+    }
+    return list;
+  }, [sections, classId]);
+
+  // Filter groups dynamically for active class/section so empty Group filter hides cleanly
+  const availableGroups = useMemo(() => {
+    let list = Array.isArray(groups) ? groups : [];
+    if (classId && classId !== 'ALL') {
+      list = list.filter((g) => {
+        const gClassId =
+          g.student_class_id ||
+          g.student_class ||
+          g.class_id ||
+          (typeof g.class === 'object' ? g.class?.id : g.class);
+        return !gClassId || String(gClassId) === String(classId);
+      });
+    }
+    if (sectionId && sectionId !== 'ALL') {
+      list = list.filter((g) => {
+        const gSecId = g.section_id || g.section;
+        return !gSecId || String(gSecId) === String(sectionId);
+      });
+    }
+    return list;
+  }, [groups, classId, sectionId]);
+
+  const showSectionFilter = availableSections.length > 0;
+  const showGroupFilter = availableGroups.length > 0;
 
   // Scope summary items when the secondary filter drawer is collapsed
   const scopeItems: FilterBoxScopeItem[] = useMemo(() => {
@@ -144,20 +205,23 @@ export default function AttendanceRegisterFilterPanel({
       const cls = classes.find((c) => String(c.id) === String(classId));
       items.push({ label: t('classLabel', 'Class'), value: cls?.name || classId });
     }
-    if (sectionId && sectionId !== 'ALL') {
-      const sec = sections.find((s) => String(s.id) === String(sectionId));
+    if (showSectionFilter && sectionId && sectionId !== 'ALL') {
+      const sec = availableSections.find((s) => String(s.id) === String(sectionId));
       items.push({
         label: t('sectionLabel', 'Section'),
         value: sec?.section_name || sec?.name || sectionId,
       });
     }
-    if (groupId && groupId !== 'ALL') {
-      const grp = groups.find((g) => String(g.id) === String(groupId));
+    if (showGroupFilter && groupId && groupId !== 'ALL') {
+      const grp = availableGroups.find((g) => String(g.id) === String(groupId));
       items.push({ label: t('groupLabel', 'Group'), value: grp?.name || groupId });
     }
     if (slotId && slotId !== 'ALL') {
       const sl = (slots || []).find((s) => String(s.id) === String(slotId));
-      items.push({ label: resolvedSlotLabel, value: sl?.name || slotId });
+      items.push({
+        label: resolvedSlotLabel,
+        value: sl ? formatDisplaySlotName(sl) : slotId,
+      });
     }
     if (showTeacherFilter && teacherId && teacherId !== 'ALL') {
       const tch = teachers.find(
@@ -179,8 +243,10 @@ export default function AttendanceRegisterFilterPanel({
     showTeacherFilter,
     departments,
     classes,
-    sections,
-    groups,
+    availableSections,
+    availableGroups,
+    showSectionFilter,
+    showGroupFilter,
     slots,
     teachers,
     resolvedSlotLabel,
@@ -223,37 +289,53 @@ export default function AttendanceRegisterFilterPanel({
         onReset={onResetDateRange}
         isHijriEnabled={isHijriEnabled}
         placeholder={t('fullMonthView', 'Full Month View')}
+        allowAllTime={false}
       />
     </div>
   );
 
-  const secondaryRow = (
-    <div
-      className={`grid grid-cols-1 @[560px]:grid-cols-2 ${
-        showTeacherFilter ? '@[980px]:grid-cols-4' : '@[920px]:grid-cols-3'
-      } gap-3 items-end pt-1`}
-    >
-      <SectionSelect
-        label={t('sectionLabel', 'Section')}
-        sections={sections}
-        classId={classId && classId !== 'ALL' ? classId : null}
-        value={sectionId}
-        onChange={onSectionChange}
-        allowAll={true}
-        allLabel={t('allSections', 'All Sections')}
-        allValue="ALL"
-      />
+  const visibleSecondaryCount =
+    (showSectionFilter ? 1 : 0) +
+    (showGroupFilter ? 1 : 0) +
+    1 +
+    (showTeacherFilter && onTeacherChange ? 1 : 0);
 
-      <GroupSelect
-        label={t('groupLabel', 'Group')}
-        groups={groups}
-        classId={classId && classId !== 'ALL' ? classId : null}
-        sectionId={sectionId && sectionId !== 'ALL' ? sectionId : null}
-        value={groupId === 'ALL' ? '' : groupId}
-        onChange={onGroupChange}
-        allowAll={true}
-        allLabel={t('allGroups', 'All Groups')}
-      />
+  const secondaryColsClass =
+    visibleSecondaryCount >= 4
+      ? '@[560px]:grid-cols-2 @[980px]:grid-cols-4'
+      : visibleSecondaryCount === 3
+      ? '@[560px]:grid-cols-2 @[920px]:grid-cols-3'
+      : visibleSecondaryCount === 2
+      ? '@[560px]:grid-cols-2'
+      : '';
+
+  const secondaryRow = (
+    <div className={`grid grid-cols-1 ${secondaryColsClass} gap-3 items-end pt-1`}>
+      {showSectionFilter && (
+        <SectionSelect
+          label={t('sectionLabel', 'Section')}
+          sections={availableSections}
+          classId={classId && classId !== 'ALL' ? classId : null}
+          value={sectionId}
+          onChange={onSectionChange}
+          allowAll={true}
+          allLabel={t('allSections', 'All Sections')}
+          allValue="ALL"
+        />
+      )}
+
+      {showGroupFilter && (
+        <GroupSelect
+          label={t('groupLabel', 'Group')}
+          groups={availableGroups}
+          classId={classId && classId !== 'ALL' ? classId : null}
+          sectionId={sectionId && sectionId !== 'ALL' ? sectionId : null}
+          value={groupId === 'ALL' ? '' : groupId}
+          onChange={onGroupChange}
+          allowAll={true}
+          allLabel={t('allGroups', 'All Groups')}
+        />
+      )}
 
       <CustomSelect
         label={resolvedSlotLabel}

@@ -40,6 +40,7 @@ export interface DateRangePickerProps {
   actionTitle?: string;
   onActionClick?: () => void;
   headerAction?: React.ReactNode;
+  allowAllTime?: boolean;
 }
 
 /**
@@ -67,6 +68,7 @@ export default function DateRangePicker({
   actionTitle,
   onActionClick,
   headerAction,
+  allowAllTime = true,
 }: DateRangePickerProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showCustomCalendar, setShowCustomCalendar] = useState(false);
@@ -313,7 +315,7 @@ export default function DateRangePicker({
 
   const getActivePresetKey = () => {
     if (isCustomPicking) return "custom";
-    if (!startDate && !endDate) return "all_time";
+    if (!startDate && !endDate) return allowAllTime ? "all_time" : "";
 
     const effectiveTz = getEffectiveTimezone();
     const todayStr = getTodayInTimezone(effectiveTz);
@@ -397,11 +399,11 @@ export default function DateRangePicker({
     list.push(
       { key: "past_month", label: "Last 1 Month" },
       { key: "past_3months", label: "Last 3 Months" },
-      { key: "all_time", label: "All Time (All History)" },
+      ...(allowAllTime ? [{ key: "all_time", label: "All Time (All History)" }] : []),
       { key: "custom", label: "Custom Date Range…" }
     );
     return list;
-  }, [isHijriActive]);
+  }, [isHijriActive, allowAllTime]);
 
   const heightClass = size === "sm" ? "h-[38px] text-xs py-1.5" : "h-[42px] text-xs py-2";
 

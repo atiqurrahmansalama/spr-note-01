@@ -211,6 +211,12 @@ export async function processUniversalOutbox(
       window.dispatchEvent(
         new CustomEvent("spr_universal_sync_completed", { detail: result })
       );
+      if (
+        syncedCount > 0 &&
+        pendingMutations.some((m) => m.module === "attendance" || m.module === "attendance_qr")
+      ) {
+        window.dispatchEvent(new CustomEvent("spr_attendance_updated", { detail: result }));
+      }
     }
 
     return result;

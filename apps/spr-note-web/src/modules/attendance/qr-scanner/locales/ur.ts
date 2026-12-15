@@ -61,4 +61,11 @@ export const qrAttendanceUr = {
   qrAutoToggleDirectionLabel: 'گیٹ پر آمد اور روانگی خودکار تبدیل کریں',
   openQrTerminal: 'QR حاضری',
   scannerTab: 'سکینر',
+  downloadQrPng: 'QR تصویر ڈاؤن لوڈ',
+  copyQrToken: 'ٹوکن کاپی کریں',
+  copyIdCode: 'آئی ڈی کاپی کریں',
+  printSingleBadge: 'کارڈ پرنٹ کریں',
+  copiedToast: 'کلپ بورڈ پر کاپی ہو گیا۔',
+  scopeMismatchError: 'یہ فرد موجودہ فلٹر باکس کی فہرست سے باہر ہے۔ درست فلٹر منتخب کر کے دوبارہ سکین کریں۔',
+  badgeCardEmptyFilter: 'موجودہ فلٹر کے مطابق کوئی شناختی کارڈ موجود نہیں ہے۔',
 };

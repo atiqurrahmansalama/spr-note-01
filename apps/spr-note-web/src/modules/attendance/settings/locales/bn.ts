@@ -149,4 +149,6 @@ export const attendanceSettingsBn = {
   deviceRegisteredToast: 'স্ক্যানার ডিভাইস সফলভাবে নিবন্ধিত হয়েছে!',
   devicePingSuccessToast: 'ডিভাইস হার্টবিট সফলভাবে পাওয়া গেছে!',
   deviceValidationError: 'ডিভাইসের নাম ও সিরিয়াল নম্বর আবশ্যক।',
+  qrUsbHidEnabledLabel: 'USB HID / ব্লুটুথ স্ক্যানার অটো-লিসেনিং',
+  qrUsbHidEnabledDesc: 'অ্যাটেন্ডেন্স স্ক্রিনে যুক্ত USB বা ব্লুটুথ হার্ডওয়্যার স্ক্যানার থেকে স্বয়ংক্রিয়ভাবে বারকোড/QR ইনপুট গ্রহণ করুন।',
 };

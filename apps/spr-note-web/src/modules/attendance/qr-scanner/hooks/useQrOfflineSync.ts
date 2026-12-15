@@ -10,15 +10,14 @@ import {
   type QrScanOutcome,
 } from '@/api/qrAttendance';
 import {
+  attendanceRepository,
   enqueueMutation,
   getOutboxPendingCount,
   processUniversalOutbox,
 } from '@/offline';
-import { readJSON, writeJSON } from '@/stores/coreStore';
 import type { QrRosterSnapshot } from '../types';
 
-const getRosterStorageKey = (tenantId?: string | null) =>
-  `spr_qr_roster_${tenantId || 'default'}_v1`;
+const ROSTER_CACHE_ID = 'qr_roster_snapshot';
 
 /**
  * Resolves a scanned token or ID offline against the tenant-isolated cached roster.
@@ -126,9 +125,7 @@ function resolveLocallyInRoster(
  * Enterprise Offline-First QR Roster Cache & Outbox Sync Hook.
  */
 export function useQrOfflineSync(tenantId?: string | null) {
-  const [roster, setRoster] = useState<QrRosterSnapshot | null>(() =>
-    readJSON<QrRosterSnapshot | null>(getRosterStorageKey(tenantId), null)
-  );
+  const [roster, setRoster] = useState<QrRosterSnapshot | null>(null);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const isMountedRef = useRef(true);
@@ -145,7 +142,7 @@ export function useQrOfflineSync(tenantId?: string | null) {
     if (!tenantId || (typeof navigator !== 'undefined' && !navigator.onLine)) return null;
     setLoadingRoster(true);
     try {
-      const data = await fetchQrAttendanceRoster();
+      const data = await fetchQrAttendanceRoster(tenantId);
       const snapshot: QrRosterSnapshot = {
         institutionId: String(data.institution_id || tenantId),
         students: Array.isArray(data.students) ? data.students : [],
@@ -158,7 +155,14 @@ export function useQrOfflineSync(tenantId?: string | null) {
         },
         updatedAt: Date.now(),
       };
-      writeJSON(getRosterStorageKey(tenantId), snapshot);
+      attendanceRepository
+        .saveOptimistic(
+          { id: ROSTER_CACHE_ID, ...snapshot },
+          'UPDATE',
+          '',
+          { skipOutbox: true, tenantId: String(tenantId) }
+        )
+        .catch(() => {});
       if (isMountedRef.current) setRoster(snapshot);
       return snapshot;
     } catch (err) {
@@ -171,8 +175,18 @@ export function useQrOfflineSync(tenantId?: string | null) {
 
   useEffect(() => {
     isMountedRef.current = true;
-    const cached = readJSON<QrRosterSnapshot | null>(getRosterStorageKey(tenantId), null);
-    setRoster(cached);
+    if (tenantId) {
+      attendanceRepository
+        .get(ROSTER_CACHE_ID, { tenantId: String(tenantId) })
+        .then((cached: any) => {
+          if (isMountedRef.current && cached && (Array.isArray(cached.students) || Array.isArray(cached.staff))) {
+            setRoster(cached as QrRosterSnapshot);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setRoster(null);
+    }
     refreshPendingCount();
     refreshRoster();
 
@@ -203,10 +217,76 @@ export function useQrOfflineSync(tenantId?: string | null) {
       sessionSlotId?: string | null;
       headcountSessionId?: string | null;
       classId?: string | null;
+      entityScope?: 'STUDENT' | 'STAFF' | 'ALL';
+      allowedEntityIds?: string[] | null;
+      scopeMismatchMessage?: string;
       deviceName?: string;
     }): Promise<QrScanOutcome> => {
       const clientScanId = crypto.randomUUID();
       const scannedAtIso = new Date().toISOString();
+
+      // Pre-validate locally against cached roster & active FilterBox scope before API or outbox write
+      const localCheck = resolveLocallyInRoster(params.rawPayload, roster);
+      if (localCheck.crossTenantRejected || localCheck.isExpired) {
+        return {
+          success: false,
+          status: localCheck.crossTenantRejected ? 'CROSS_TENANT_REJECTED' : 'EXPIRED',
+          client_scan_id: clientScanId,
+          verification_method: localCheck.verificationMethod,
+          mode: params.mode,
+          message: localCheck.reason || 'QR verification failed.',
+          person: null,
+          punch_time: scannedAtIso,
+        };
+      }
+
+      if (localCheck.person) {
+        const expectedScope = params.entityScope || 'ALL';
+        if (expectedScope !== 'ALL' && localCheck.person.entity_type !== expectedScope) {
+          return {
+            success: false,
+            status: 'SCOPE_MISMATCH',
+            client_scan_id: clientScanId,
+            verification_method: localCheck.verificationMethod,
+            mode: params.mode,
+            message:
+              params.scopeMismatchMessage ||
+              'This QR badge does not match the active attendance register.',
+            person: {
+              entity_type: localCheck.person.entity_type,
+              id: localCheck.person.id,
+              identifier: localCheck.person.identifier,
+              name: localCheck.person.name,
+              name_i18n: localCheck.person.name_i18n,
+            },
+            punch_time: scannedAtIso,
+          };
+        }
+
+        if (params.allowedEntityIds) {
+          const allowedSet = new Set(params.allowedEntityIds.map((x) => String(x)));
+          if (!allowedSet.has(String(localCheck.person.id))) {
+            return {
+              success: false,
+              status: 'SCOPE_MISMATCH',
+              client_scan_id: clientScanId,
+              verification_method: localCheck.verificationMethod,
+              mode: params.mode,
+              message:
+                params.scopeMismatchMessage ||
+                'Outside active FilterBox scope. Switch FilterBox filters to mark this person.',
+              person: {
+                entity_type: localCheck.person.entity_type,
+                id: localCheck.person.id,
+                identifier: localCheck.person.identifier,
+                name: localCheck.person.name,
+                name_i18n: localCheck.person.name_i18n,
+              },
+              punch_time: scannedAtIso,
+            };
+          }
+        }
+      }
 
       const requestPayload = {
         payload: params.rawPayload,
@@ -218,6 +298,8 @@ export function useQrOfflineSync(tenantId?: string | null) {
         session_slot_id: params.sessionSlotId || null,
         headcount_session_id: params.headcountSessionId || null,
         class_id: params.classId || null,
+        entity_scope: params.entityScope || 'ALL',
+        allowed_entity_ids: params.allowedEntityIds ?? null,
         client_scan_id: clientScanId,
         scanned_at: scannedAtIso,
       };
@@ -225,7 +307,11 @@ export function useQrOfflineSync(tenantId?: string | null) {
       const isOnline = typeof navigator === 'undefined' || navigator.onLine;
       if (isOnline) {
         try {
-          return await submitQrAttendanceScan(requestPayload);
+          const resOutcome = await submitQrAttendanceScan(requestPayload);
+          if (resOutcome.success && resOutcome.status === 'MARKED' && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('spr_attendance_updated', { detail: resOutcome }));
+          }
+          return resOutcome;
         } catch (err: any) {
           // Only queue in offline outbox on network/gateway loss, not on HTTP 4xx validation
           const status = err?.response?.status;
@@ -245,15 +331,16 @@ export function useQrOfflineSync(tenantId?: string | null) {
       }
 
       // Offline / network fallback resolution against cached tenant roster
-      const localCheck = resolveLocallyInRoster(params.rawPayload, roster);
-      if (localCheck.crossTenantRejected || localCheck.isExpired) {
+      if (params.allowedEntityIds && !localCheck.person) {
         return {
           success: false,
-          status: localCheck.crossTenantRejected ? 'CROSS_TENANT_REJECTED' : 'EXPIRED',
+          status: 'SCOPE_MISMATCH',
           client_scan_id: clientScanId,
           verification_method: localCheck.verificationMethod,
           mode: params.mode,
-          message: localCheck.reason || 'QR verification failed offline.',
+          message:
+            params.scopeMismatchMessage ||
+            'Person not found in active offline FilterBox roster.',
           person: null,
           punch_time: scannedAtIso,
         };
@@ -269,7 +356,7 @@ export function useQrOfflineSync(tenantId?: string | null) {
       });
 
       const localPerson = localCheck.person;
-      return {
+      const queuedOutcome: QrScanOutcome = {
         success: Boolean(localPerson) || localCheck.verificationMethod !== 'INVALID',
         status: 'OFFLINE_QUEUED',
         client_scan_id: clientScanId,
@@ -277,6 +364,8 @@ export function useQrOfflineSync(tenantId?: string | null) {
         mode: params.mode,
         direction: params.mode === 'GATE' ? params.direction : null,
         attendance_status: 'PRESENT',
+        period_slot_id: params.periodSlotId || null,
+        session_slot_id: params.sessionSlotId || null,
         message: localPerson
           ? `Queued offline for ${localPerson.name}`
           : 'Scan queued in offline outbox',
@@ -299,6 +388,10 @@ export function useQrOfflineSync(tenantId?: string | null) {
         punch_time: scannedAtIso,
         offline_queued: true,
       };
+      if (queuedOutcome.success && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('spr_attendance_updated', { detail: queuedOutcome }));
+      }
+      return queuedOutcome;
     },
     [roster, tenantId]
   );

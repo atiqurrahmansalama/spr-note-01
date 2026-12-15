@@ -44,7 +44,12 @@ class QrAttendanceViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
     def _resolve_tenant(self, request):
-        return get_scoped_tenant_id(request) or getattr(request.user, "institution_id", None)
+        return (
+            get_scoped_tenant_id(request)
+            or request.query_params.get("institution_id")
+            or request.data.get("institution_id")
+            or getattr(request.user, "institution_id", None)
+        )
 
     @action(detail=False, methods=["post"], url_path="scan")
     def scan(self, request):
@@ -81,6 +86,8 @@ class QrAttendanceViewSet(viewsets.ViewSet):
             session_slot_id=request.data.get("session_slot_id"),
             headcount_session_id=request.data.get("headcount_session_id"),
             class_id=request.data.get("class_id"),
+            entity_scope=request.data.get("entity_scope"),
+            allowed_entity_ids=request.data.get("allowed_entity_ids"),
             client_scan_id=str(request.data.get("client_scan_id") or "").strip(),
             scanned_at=_parse_iso_datetime(request.data.get("scanned_at")),
             recorded_by=request.user,
@@ -126,6 +133,8 @@ class QrAttendanceViewSet(viewsets.ViewSet):
                 session_slot_id=item.get("session_slot_id"),
                 headcount_session_id=item.get("headcount_session_id"),
                 class_id=item.get("class_id"),
+                entity_scope=item.get("entity_scope"),
+                allowed_entity_ids=item.get("allowed_entity_ids"),
                 client_scan_id=str(item.get("client_scan_id") or "").strip(),
                 scanned_at=_parse_iso_datetime(item.get("scanned_at")),
                 recorded_by=request.user,

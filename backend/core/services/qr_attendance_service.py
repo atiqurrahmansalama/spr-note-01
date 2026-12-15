@@ -14,7 +14,7 @@ import hmac
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from django.conf import settings
 from django.db import transaction
@@ -417,6 +417,8 @@ def process_qr_attendance_scan(
     session_slot_id: Any = None,
     headcount_session_id: Any = None,
     class_id: Optional[str] = None,
+    entity_scope: Optional[str] = None,
+    allowed_entity_ids: Optional[List[Any]] = None,
     client_scan_id: str = "",
     scanned_at: Optional[datetime] = None,
     recorded_by: Any = None,
@@ -520,6 +522,42 @@ def process_qr_attendance_scan(
                 "punch_time": punch_dt.isoformat(),
             }
 
+    # 4.5 Strict active register & FilterBox scope check
+    if entity_scope and str(entity_scope).upper() != "ALL":
+        expected_scope = str(entity_scope).upper()
+        if (expected_scope == "STUDENT" and not student) or (
+            expected_scope == "STAFF" and not staff
+        ):
+            return {
+                "success": False,
+                "status": "SCOPE_MISMATCH",
+                "client_scan_id": clean_scan_id,
+                "verification_method": verified["verification_method"],
+                "mode": clean_mode,
+                "direction": None,
+                "attendance_status": None,
+                "message": "This QR badge does not match the active attendance register type.",
+                "person": _serialize_person_summary(student, staff),
+                "punch_time": punch_dt.isoformat(),
+            }
+
+    if allowed_entity_ids is not None:
+        allowed_str_set = {str(x) for x in allowed_entity_ids}
+        matched_entity_id = str(student.id) if student else str(staff.id)
+        if matched_entity_id not in allowed_str_set:
+            return {
+                "success": False,
+                "status": "SCOPE_MISMATCH",
+                "client_scan_id": clean_scan_id,
+                "verification_method": verified["verification_method"],
+                "mode": clean_mode,
+                "direction": None,
+                "attendance_status": None,
+                "message": "Outside active FilterBox scope. Switch FilterBox filters to mark this person.",
+                "person": _serialize_person_summary(student, staff),
+                "punch_time": punch_dt.isoformat(),
+            }
+
     # 5. Anti-Bounce Cooldown Suppression
     cooldown_sec = max(0, int(policy.qr_cooldown_seconds or 0))
     identifier_key = student.uniq_id if student else staff.employee_id
@@ -567,6 +605,8 @@ def process_qr_attendance_scan(
     # 6. Mode-Specific Routing
     resolved_direction = str(direction or "AUTO").upper()
     resolved_attendance_status: Optional[str] = None
+    p_uuid: Optional[uuid.UUID] = None
+    s_uuid: Optional[uuid.UUID] = None
     notes_summary = ""
     local_dt = timezone.localtime(punch_dt)
     local_date = local_dt.date()
@@ -620,6 +660,36 @@ def process_qr_attendance_scan(
         p_uuid = _ensure_period_slot_uuid(period_slot_id) if clean_mode == "CLASS" else None
         s_uuid = None
         session_slot = None
+
+        # Auto-resolve active period slot when "All Periods" is selected in Class Attendance
+        if clean_mode == "CLASS" and p_uuid is None:
+            cps_qs = ClassPeriodSlot.objects.filter(
+                institution_id=institution_id,
+                is_active=True,
+                is_deleted=False,
+            ).exclude(slot_type__in=["BREAK_TIFFIN", "PRAYER_BREAK"])
+            class_scoped = (
+                list(cps_qs.filter(student_class_id=student.student_class_id).order_by("period_order", "start_time"))
+                if student.student_class_id
+                else []
+            )
+            candidates = class_scoped or list(
+                cps_qs.filter(student_class__isnull=True).order_by("period_order", "start_time")
+            )
+            if candidates:
+                active_match = next(
+                    (
+                        c
+                        for c in candidates
+                        if c.start_time
+                        and (not c.end_time or c.start_time <= local_time <= c.end_time)
+                        and c.start_time <= local_time
+                    ),
+                    None,
+                )
+                chosen_cps = active_match or candidates[0]
+                p_uuid = _ensure_period_slot_uuid(chosen_cps.id)
+
         period_slot = DynamicPeriodSlot.objects.filter(id=p_uuid).first() if p_uuid else None
 
         if session_slot_id and str(session_slot_id).upper() not in {"ALL", "DEFAULT", "NONE", "NULL", ""}:
@@ -632,6 +702,27 @@ def process_qr_attendance_scan(
                     s_uuid = session_slot.id
             except (ValueError, TypeError):
                 s_uuid = None
+
+        # Auto-resolve active residential checkpoint when "All Checkpoints" is selected
+        if clean_mode == "RESIDENTIAL" and session_slot is None:
+            res_qs = AttendanceSessionSlot.objects.filter(
+                institution_id=institution_id,
+                slot_type="RESIDENTIAL_PRAYER",
+                is_active=True,
+                is_deleted=False,
+            )
+            if student.student_class_id:
+                res_candidates = list(
+                    res_qs.filter(
+                        Q(student_class_id=student.student_class_id) | Q(student_class__isnull=True)
+                    ).order_by("order_rank", "start_time")
+                )
+            else:
+                res_candidates = list(res_qs.order_by("order_rank", "start_time"))
+            if res_candidates:
+                started = [c for c in res_candidates if c.start_time and c.start_time <= local_time]
+                session_slot = started[-1] if started else res_candidates[0]
+                s_uuid = session_slot.id
 
         resolved_attendance_status = _determine_student_qr_status(
             punch_dt, policy, clean_mode, period_slot, session_slot
@@ -797,6 +888,8 @@ def process_qr_attendance_scan(
         "mode": clean_mode,
         "direction": resolved_direction if clean_mode in ("GATE", "STAFF") else None,
         "attendance_status": resolved_attendance_status,
+        "period_slot_id": str(p_uuid) if clean_mode == "CLASS" and p_uuid else None,
+        "session_slot_id": str(s_uuid) if clean_mode == "RESIDENTIAL" and s_uuid else None,
         "message": notes_summary,
         "person": _serialize_person_summary(student, staff),
         "punch_time": punch_dt.isoformat(),

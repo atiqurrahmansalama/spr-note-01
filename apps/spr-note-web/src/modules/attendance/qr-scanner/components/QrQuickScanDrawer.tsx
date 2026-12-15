@@ -1,8 +1,9 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { DrawerContainer } from '@repo/ui';
 import { SegmentedSwitch, QrCodeIcon } from '@/components/ui';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
+import { soundSettings, qrHardwareScannerSettings } from '@/stores/coreStore';
 import type { QrScanChannel } from '@/api/qrAttendance';
 import { useQrAttendanceTranslation } from '../locales';
 import {
@@ -27,15 +28,45 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   sessionSlotId = null,
   headcountSessionId = null,
   classId = null,
+  entityScope,
+  allowedEntityIds = null,
   onScanProcessed,
 }) => {
   const { activeTenantId } = useTenant() as any;
   const { showToast } = useToast() as any;
   const { t } = useQrAttendanceTranslation();
 
+  const resolvedScope: 'STUDENT' | 'STAFF' | 'ALL' =
+    entityScope ||
+    (mode === 'STAFF'
+      ? 'STAFF'
+      : mode === 'CLASS' || mode === 'RESIDENTIAL' || mode === 'HEADCOUNT'
+      ? 'STUDENT'
+      : 'ALL');
+
   const [activeTab, setActiveTab] = useState<'scanner' | 'badges'>('scanner');
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    soundSettings.isSoundEnabled()
+  );
+  const [usbHidEnabled, setUsbHidEnabled] = useState<boolean>(() =>
+    qrHardwareScannerSettings.isUsbScannerEnabled(activeTenantId)
+  );
   const [feed, setFeed] = useState<QrFeedEntry[]>([]);
+
+  useEffect(() => {
+    const onSoundChange = () => setSoundEnabled(soundSettings.isSoundEnabled());
+    const onUsbChange = () =>
+      setUsbHidEnabled(qrHardwareScannerSettings.isUsbScannerEnabled(activeTenantId));
+    onUsbChange();
+    window.addEventListener('spr_sound_settings_updated', onSoundChange);
+    window.addEventListener('spr_qr_usb_scanner_updated', onUsbChange);
+    window.addEventListener('spr_tenant_changed', onUsbChange);
+    return () => {
+      window.removeEventListener('spr_sound_settings_updated', onSoundChange);
+      window.removeEventListener('spr_qr_usb_scanner_updated', onUsbChange);
+      window.removeEventListener('spr_tenant_changed', onUsbChange);
+    };
+  }, [activeTenantId]);
 
   const { roster, refreshRoster, submitOrQueueScan } = useQrOfflineSync(activeTenantId);
 
@@ -50,6 +81,12 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
         sessionSlotId,
         headcountSessionId,
         classId,
+        entityScope: resolvedScope,
+        allowedEntityIds,
+        scopeMismatchMessage: t(
+          'scopeMismatchError',
+          'Outside active FilterBox scope. Switch FilterBox filters to mark this person.'
+        ),
       });
 
       if (soundEnabled) {
@@ -83,9 +120,12 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
       sessionSlotId,
       headcountSessionId,
       classId,
+      resolvedScope,
+      allowedEntityIds,
       soundEnabled,
       showToast,
       onScanProcessed,
+      t,
     ]
   );
 
@@ -96,7 +136,7 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   });
 
   useHardwareQrWedge({
-    enabled: activeTab === 'scanner',
+    enabled: activeTab === 'scanner' && usbHidEnabled,
     onScan: (code) => handleScanCode(code, 'USB_HID'),
   });
 
@@ -130,13 +170,10 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
               engineLabel={camera.engineLabel}
               torchSupported={camera.torchSupported}
               torchActive={camera.torchActive}
-              soundEnabled={soundEnabled}
-              usbListening={true}
               onStartCamera={() => camera.startCamera()}
               onStopCamera={() => camera.stopCamera()}
               onSwitchCamera={() => camera.toggleFacingMode()}
               onToggleTorch={() => camera.toggleTorch()}
-              onToggleSound={() => setSoundEnabled((prev) => !prev)}
               onManualOrHardwareSubmit={(code, channel) => handleScanCode(code, channel)}
               t={t}
               compact={true}
@@ -154,7 +191,9 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
             roster={roster}
             onRosterRefresh={refreshRoster}
             t={t}
-            defaultTab={mode === 'STAFF' ? 'STAFF' : 'STUDENT'}
+            defaultTab={resolvedScope === 'STAFF' ? 'STAFF' : 'STUDENT'}
+            entityScope={resolvedScope}
+            allowedEntityIds={allowedEntityIds}
             embedded={true}
           />
         )}

@@ -1,10 +1,8 @@
-import React, { useRef, useEffect, useMemo, memo, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useMemo, memo, useCallback } from 'react';
 import {
-  RefreshIcon,
   FilledCheckCircleIcon,
   FilledXCircleIcon,
   TimerIcon,
-  AttendanceIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CalendarIcon,
@@ -105,6 +103,7 @@ export interface AttendanceTableProps {
   isEditing?: boolean;
   onToggleCell?: ((studentId: string | number, date: string, currentStatus?: string, slotId?: string | number) => void) | null;
   onAdminEditCell?: ((row: AttendanceRowItem, date: string, status?: string, slotId?: string | number) => void) | null;
+  onDescriptorContextMenu?: ((row: AttendanceRowItem, e: React.MouseEvent) => void) | null;
   onInspectHistory?: ((row: AttendanceRowItem) => void) | null;
   isHijriEnabled?: boolean;
   selectedYear?: number | null;
@@ -125,151 +124,259 @@ export interface AttendanceTableProps {
 }
 
 /**
- * Individual memoized Attendance Cell for zero-lag high volume spreadsheet rendering
+ * Ultra-lightweight memoized attendance cell using crisp letter pills (zero SVG / emoji overhead)
+ * Reads edit-mode cursor & dot states purely via CSS group-data-[editing=true]/sheet
+ * so toggling "Take Attendance" causes ZERO cell React re-renders.
  */
-interface AttendanceCellProps {
-  dateStr: string;
-  dayHeader: DayHeaderItem;
-  row: AttendanceRowItem;
-  rowId: string | number;
-  isEditing: boolean;
-  onToggleCell: AttendanceTableProps['onToggleCell'];
-  onAdminEditCell: AttendanceTableProps['onAdminEditCell'];
-  nameVal: string;
-}
-
 const AttendanceCell = memo(function AttendanceCell({
   dateStr,
   dayHeader,
   row,
-  rowId,
-  isEditing,
-  onToggleCell,
-  onAdminEditCell,
-  nameVal,
-}: AttendanceCellProps) {
+  rowIdx,
+  hasAdminEdit,
+}: {
+  dateStr: string;
+  dayHeader: DayHeaderItem;
+  row: AttendanceRowItem;
+  rowIdx: number;
+  hasAdminEdit: boolean;
+}) {
   const isHoliday = Boolean(dayHeader.is_holiday || dayHeader.is_disabled);
   const dailyMap = row.daily_statuses || row.records || {};
   const targetDateKey = (dayHeader.date as string) || dateStr;
-  const statusObj = Object.prototype.hasOwnProperty.call(dailyMap, targetDateKey)
-    ? dailyMap[targetDateKey]
-    : Object.prototype.hasOwnProperty.call(dailyMap, dateStr)
-    ? dailyMap[dateStr]
-    : dailyMap[dayHeader.day as number];
+  const statusObj =
+    dailyMap[targetDateKey] !== undefined
+      ? dailyMap[targetDateKey]
+      : dailyMap[dateStr] !== undefined
+      ? dailyMap[dateStr]
+      : dailyMap[dayHeader.day as number];
   const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
 
   const hasEvent = Boolean(dayHeader.event_colors);
-  const eventTitle = dayHeader.event_title || dayHeader.calendar_event?.title || dayHeader.holiday_title;
-  const canEditCell = isEditing && !isHoliday;
-  const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
-
-  const handleClick = useCallback(() => {
-    if (canEditCell && onToggleCell) {
-      onToggleCell(rowId, dateStr, status, slotId);
-    }
-  }, [canEditCell, onToggleCell, rowId, dateStr, status, slotId]);
-
-  const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    if (onAdminEditCell && !isHoliday) {
-      e.preventDefault();
-      onAdminEditCell(row, dateStr, status, slotId);
-    }
-  }, [onAdminEditCell, isHoliday, row, dateStr, status, slotId]);
-
-  const titleText = eventTitle
-    ? `${eventTitle} [${dateStr}] (Attendance Disabled)`
-    : isHoliday
-    ? `${dayHeader.holiday_title || 'Scheduled Holiday'} (Attendance Disabled)`
-    : isEditing
-    ? `${dateStr} [${nameVal}]: ${status || 'Unrecorded'} (Click to cycle / Right-click to edit details)`
-    : onAdminEditCell
-    ? `${dateStr} [${nameVal}]: ${status || 'Unrecorded'} (Right-click or click to edit)`
-    : `${dateStr} [${nameVal}]: ${status || 'Unrecorded'}`;
+  const eventTitle =
+    dayHeader.event_title || dayHeader.calendar_event?.title || dayHeader.holiday_title;
 
   return (
-    <td
-      onClick={handleClick}
-      onContextMenu={handleContextMenu}
-      className={`py-2 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-mono text-[10px] border-r border-b theme-border ${
+    <div
+      data-row-idx={rowIdx}
+      data-date={dateStr}
+      data-day={dayHeader.day !== undefined ? String(dayHeader.day) : undefined}
+      data-holiday={isHoliday ? '1' : undefined}
+      title={eventTitle || (isHoliday ? dayHeader.holiday_title || 'Scheduled Holiday' : undefined)}
+      className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 px-0.5 flex items-center justify-center font-mono text-[10px] border-r theme-border select-none ${
         hasEvent
           ? `${dayHeader.event_colors.bg} ${dayHeader.event_colors.text}`
           : isHoliday
-          ? 'select-none bg-zinc-500/[0.04] dark:bg-zinc-400/[0.04] opacity-60'
+          ? 'bg-zinc-500/[0.04] dark:bg-zinc-400/[0.04] opacity-60'
           : ''
       } ${
-        canEditCell
-          ? 'cursor-pointer select-none hover:bg-[var(--bg-sub)]/60'
-          : isEditing && isHoliday
-          ? 'cursor-not-allowed select-none'
-          : onAdminEditCell
-          ? 'cursor-pointer select-none hover:bg-[var(--bg-sub)]/50'
-          : 'cursor-default select-none'
-      }`}
-      title={titleText}
+        isHoliday
+          ? 'group-data-[editing=true]/sheet:cursor-not-allowed'
+          : 'group-data-[editing=true]/sheet:cursor-pointer group-data-[editing=true]/sheet:hover:bg-[var(--bg-sub)]/60'
+      } ${hasAdminEdit && !isHoliday ? 'cursor-pointer' : 'cursor-default'}`}
     >
       {isHoliday ? (
-        <span className={`text-[9px] opacity-30 font-bold select-none ${isEditing ? 'cursor-not-allowed' : 'cursor-default'}`}>--</span>
+        <span className="text-[9px] opacity-30 font-bold select-none">--</span>
       ) : status === 'PRESENT' ? (
-        <FilledCheckCircleIcon className={`w-4 h-4 ${ATTENDANCE_STATUSES.PRESENT.circleClass} inline-block`} />
+        <span
+          className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.PRESENT.bgSoftClass} ${ATTENDANCE_STATUSES.PRESENT.textClass} text-[10px] font-bold leading-none`}
+        >
+          P
+        </span>
       ) : status === 'ABSENT' ? (
-        <FilledXCircleIcon className={`w-4 h-4 ${ATTENDANCE_STATUSES.ABSENT.circleClass} inline-block`} />
+        <span
+          className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ABSENT.bgSoftClass} ${ATTENDANCE_STATUSES.ABSENT.textClass} text-[10px] font-bold leading-none`}
+        >
+          A
+        </span>
       ) : status === 'LATE' ? (
-        <span className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} text-[10px] font-bold`}>
+        <span
+          className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} text-[10px] font-bold leading-none`}
+        >
           L
         </span>
       ) : status === 'ON_LEAVE' || status === 'LEAVE' ? (
-        <span className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ON_LEAVE.circleClass} text-[10px] font-bold`}>
+        <span
+          className={`inline-flex items-center justify-center w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ON_LEAVE.circleClass} text-[10px] font-bold leading-none`}
+        >
           LV
         </span>
-      ) : canEditCell ? (
-        <span className="inline-block w-3.5 h-3.5 rounded-md border border-dashed theme-border opacity-70" title="Click to mark Attendance" />
       ) : (
-        <span className="opacity-35 font-mono text-xs select-none theme-text-secondary">—</span>
+        <>
+          <span className="hidden group-data-[editing=true]/sheet:inline-block w-2 h-2 rounded-full bg-current opacity-25" />
+          <span className="inline-block group-data-[editing=true]/sheet:hidden opacity-35 font-mono text-xs select-none theme-text-secondary">
+            —
+          </span>
+        </>
       )}
-    </td>
+    </div>
   );
 });
 
 /**
- * Individual memoized Attendance Row component to prevent cascading full-table re-renders
+ * Memoized date header cell wrapper
  */
-interface AttendanceRowProps {
-  row: AttendanceRowItem;
-  idx: number;
-  entitySeq?: number;
-  useSequentialRoll?: boolean;
+const AttendanceDateHeaderCol = memo(function AttendanceDateHeaderCol({
+  dayData,
+  fullDateStr,
+  isHijriEnabled,
+  onDateClick,
+}: {
+  dayData: DayHeaderItem;
+  fullDateStr: string;
+  isHijriEnabled: boolean;
+  onDateClick?: ((date: string) => void) | null;
+}) {
+  const handleClick = useCallback(() => {
+    if (onDateClick) onDateClick(fullDateStr);
+  }, [onDateClick, fullDateStr]);
+
+  return (
+    <DateHeaderCell
+      as="div"
+      dayData={dayData}
+      dateStr={fullDateStr}
+      dayNum={dayData.day}
+      weekday={dayData.weekday}
+      isHijriEnabled={isHijriEnabled}
+      hasEvent={Boolean(dayData.event_colors)}
+      eventColors={dayData.event_colors}
+      eventTitle={dayData.event_title || dayData.calendar_event?.title}
+      isHoliday={Boolean(dayData.is_holiday || dayData.is_disabled)}
+      holidayTitle={dayData.holiday_title}
+      onClick={onDateClick ? handleClick : undefined}
+      className="w-[34px] sm:w-[38px] shrink-0 !border-b-0 flex items-center justify-center"
+    />
+  );
+});
+
+/**
+ * Memoized Sticky Sheet Header — unified Flex geometry matching entity rows 1:1 with zero double borders
+ */
+const AttendanceSheetHeader = memo(function AttendanceSheetHeader({
+  idLabel,
+  nameLabel,
+  descriptorLabel,
+  DescriptorIcon,
+  showDescriptor,
+  showDescriptorIcon,
+  daysHeader,
+  selectedYear,
+  selectedMonth,
+  isHijriEnabled,
+  onDateClick,
+}: {
+  idLabel: string;
+  nameLabel: string;
+  descriptorLabel: string;
+  DescriptorIcon: React.ComponentType<{ className?: string }>;
+  showDescriptor: boolean;
+  showDescriptorIcon: boolean;
   daysHeader: DayHeaderItem[];
   selectedYear: number | null;
   selectedMonth: number | null;
-  showDescriptor: boolean;
-  isEditing: boolean;
-  onToggleCell: AttendanceTableProps['onToggleCell'];
-  onAdminEditCell: AttendanceTableProps['onAdminEditCell'];
-  onInspectHistory: AttendanceTableProps['onInspectHistory'];
-  handleRowClick: ((id: string | number) => void) | null;
-}
+  isHijriEnabled: boolean;
+  onDateClick?: ((date: string) => void) | null;
+}) {
+  return (
+    <div className="sticky top-0 z-30 flex items-stretch w-max min-w-full theme-bg-sub border-b theme-border select-none">
+      {/* Roll Column Header (Always sticky on left across mobile and desktop) */}
+      <div className="sticky left-0 z-40 w-[42px] sm:w-[48px] shrink-0 py-2.5 px-1 border-r theme-border theme-bg-sub text-xs font-bold flex items-center justify-center">
+        {idLabel}
+      </div>
+      {/* Student Name Column Header (Scrolls horizontally on small screens; sticky on md+) */}
+      <div className="md:sticky md:left-[48px] md:z-40 w-[124px] sm:w-[152px] shrink-0 py-2.5 px-2 border-r theme-border theme-bg-sub text-xs font-bold flex items-center text-start">
+        {nameLabel}
+      </div>
 
-const AttendanceRow = memo(function AttendanceRow({
+      {/* Descriptor Column Header */}
+      {showDescriptor && (
+        <div className="w-[112px] sm:w-[138px] shrink-0 py-2 px-2 border-r theme-border text-xs font-bold flex items-center gap-1.5 text-start">
+          {showDescriptorIcon && <DescriptorIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
+          <span className="leading-tight whitespace-normal break-words">{descriptorLabel}</span>
+        </div>
+      )}
+
+      {/* Dynamic Date Columns */}
+      {daysHeader.map((d) => {
+        const fullDateStr =
+          d.date ||
+          (selectedYear && selectedMonth
+            ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
+            : String(d.day));
+
+        return (
+          <AttendanceDateHeaderCol
+            key={d.date || d.day || fullDateStr}
+            dayData={d}
+            fullDateStr={fullDateStr}
+            isHijriEnabled={isHijriEnabled}
+            onDateClick={onDateClick}
+          />
+        );
+      })}
+
+      {/* Summary Metric Headers (consistent single border-r, NO border-l double border!) */}
+      <div
+        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.PRESENT.textClass} border-r theme-border text-xs`}
+        title="Present (P)"
+      >
+        P
+      </div>
+      <div
+        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.LATE.textClass} border-r theme-border text-xs`}
+        title="Late (L)"
+      >
+        L
+      </div>
+      <div
+        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.ABSENT.textClass} border-r theme-border text-xs`}
+        title="Absent (A)"
+      >
+        A
+      </div>
+      <div
+        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-r theme-border text-xs`}
+        title="Leave (LV)"
+      >
+        LV
+      </div>
+      <div
+        className="w-[50px] sm:w-[56px] shrink-0 py-2 px-1 flex items-center justify-center font-bold text-xs border-r theme-border"
+        title="Attendance Rate %"
+      >
+        Rate %
+      </div>
+    </div>
+  );
+});
+
+/**
+ * Single Slot Row inside an Entity Block
+ */
+const EntitySlotRow = memo(function EntitySlotRow({
   row,
   idx,
-  entitySeq,
-  useSequentialRoll = false,
+  isLastInBlock,
   daysHeader,
   selectedYear,
   selectedMonth,
   showDescriptor,
-  isEditing,
-  onToggleCell,
-  onAdminEditCell,
+  hasAdminEdit,
+  hasDescriptorMenu,
   onInspectHistory,
-  handleRowClick,
-}: AttendanceRowProps) {
-  const rowId = row.id || row.student_id || idx;
-  const rollVal = useSequentialRoll
-    ? (row.serial_number ?? entitySeq ?? idx + 1)
-    : (row.roll_number || row.employee_id || row.code || '—');
-  const nameVal = row.name || row.student_name || row.user_name || 'Member';
-  const subVal = row.group_name || row.class_name || row.designation || row.sub_title;
+}: {
+  row: AttendanceRowItem;
+  idx: number;
+  isLastInBlock: boolean;
+  daysHeader: DayHeaderItem[];
+  selectedYear: number | null;
+  selectedMonth: number | null;
+  showDescriptor: boolean;
+  hasAdminEdit: boolean;
+  hasDescriptorMenu: boolean;
+  onInspectHistory: AttendanceTableProps['onInspectHistory'];
+}) {
   const descMain = row.start_time
     ? `${row.start_time} - ${row.end_time || '--:--'}`
     : row.schedule_time || row.checkpoint_name || row.department_name || row.assigned_class_name || '';
@@ -302,54 +409,23 @@ const AttendanceRow = memo(function AttendanceRow({
     rate = total > 0 ? Math.round((effective / total) * 100) : 100;
   }
 
-  const slotCount = row.period_count || row.checkpoint_count || 1;
-  const slotIndex = row.period_index !== undefined ? row.period_index : row.checkpoint_index || 0;
-  const isFirstSlotRow = slotIndex === 0;
-
   return (
-    <tr
-      key={row.row_key || `${rowId}_${row.period_slot_id || row.checkpoint_id || idx}`}
-      className={`h-[46px] hover:bg-[var(--bg-elevated)]/30 ${
-        idx % 2 === 1 ? 'theme-bg-sub/20' : ''
-      }`}
+    <div
+      className={`flex items-stretch flex-1 ${showDescriptor ? 'min-h-[54px]' : 'min-h-[46px]'} ${
+        !isLastInBlock ? 'border-b theme-border' : ''
+      } ${idx % 2 === 1 ? 'theme-bg-sub/20' : ''}`}
     >
-      {/* Sticky ID / Roll (Merged across all slots for this entity) */}
-      {isFirstSlotRow && (
-        <td
-          rowSpan={slotCount}
-          className="py-2 px-0.5 sm:px-1 w-[46px] min-w-[46px] max-w-[46px] sm:w-[56px] sm:min-w-[56px] sm:max-w-[56px] text-center font-bold font-mono sticky left-0 z-20 theme-bg-surface border-r border-b theme-border theme-text-primary align-middle"
-        >
-          <span className="inline-flex items-center justify-center font-bold font-mono text-xs">
-            {rollVal}
-          </span>
-        </td>
-      )}
-
-      {/* Sticky Name (Merged across all slots for this entity) */}
-      {isFirstSlotRow && (
-        <td
-          rowSpan={slotCount}
-          onClick={() => handleRowClick && handleRowClick(rowId)}
-          className={`py-2 px-2 sm:px-2.5 w-[120px] min-w-[120px] max-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:max-w-[150px] left-[46px] sm:left-[56px] sticky z-20 theme-bg-surface border-r border-b theme-border align-middle ${
-            handleRowClick ? 'cursor-pointer hover:underline' : ''
-          }`}
-        >
-          <div className="font-bold text-xs theme-text-primary truncate max-w-[105px] sm:max-w-[135px]" title={nameVal}>
-            {nameVal}
-          </div>
-          {subVal && (
-            <div className="text-[10px] theme-text-secondary truncate max-w-[105px] sm:max-w-[135px] mt-0.5">
-              {subVal}
-            </div>
-          )}
-        </td>
-      )}
-
       {/* Dedicated Descriptor Column (Period, Checkpoint, Department) */}
       {showDescriptor && (
-        <td className="py-2 px-1.5 sm:px-2 border-r border-b theme-border theme-bg-sub/30 w-[100px] min-w-[100px] max-w-[100px] sm:w-[130px] sm:min-w-[130px] sm:max-w-[130px]">
+        <div
+          data-desc-row-idx={idx}
+          title={hasDescriptorMenu ? 'Right-click to bulk mark entire period or override' : undefined}
+          className={`w-[112px] sm:w-[138px] shrink-0 px-2 py-1.5 border-r theme-border theme-bg-sub/30 flex flex-col justify-center ${
+            hasDescriptorMenu ? 'cursor-context-menu hover:theme-bg-sub/60' : ''
+          }`}
+        >
           <div className="flex items-center justify-between gap-1 group/desc">
-            <div className="font-mono font-bold text-[11px] sm:text-xs theme-text-primary truncate min-w-0 flex-1">
+            <div className="font-mono font-bold text-[11px] sm:text-xs theme-text-primary truncate min-w-0 flex-1 leading-tight">
               {descMain || '—'}
             </div>
 
@@ -360,7 +436,7 @@ const AttendanceRow = memo(function AttendanceRow({
                   e.stopPropagation();
                   onInspectHistory(row);
                 }}
-                className="p-0.5 rounded text-zinc-400 hover:theme-accent hover:theme-bg-sub/60 transition-colors opacity-70 group-hover/desc:opacity-100 shrink-0 cursor-pointer"
+                className="p-0.5 rounded text-zinc-400 hover:theme-accent hover:theme-bg-sub/60 opacity-70 group-hover/desc:opacity-100 shrink-0 cursor-pointer"
                 title="Inspect schedule timeline & evolution"
                 aria-label="Inspect History"
               >
@@ -370,17 +446,17 @@ const AttendanceRow = memo(function AttendanceRow({
           </div>
 
           {descSub && (
-            <div className="text-[10px] theme-text-secondary font-medium truncate max-w-[95px] sm:max-w-[125px] mt-0.5" title={descSub}>
+            <div className="text-[10px] theme-text-secondary font-medium truncate leading-tight mt-0.5" title={descSub}>
               {descSub}
             </div>
           )}
 
           {descExtra && (
-            <div className="text-[9px] theme-accent font-semibold truncate max-w-[95px] sm:max-w-[125px] mt-0.5" title={descExtra}>
+            <div className="text-[9px] theme-accent font-semibold truncate leading-tight mt-0.5" title={descExtra}>
               {descExtra}
             </div>
           )}
-        </td>
+        </div>
       )}
 
       {/* Day Status Cells */}
@@ -397,51 +473,133 @@ const AttendanceRow = memo(function AttendanceRow({
             dateStr={dateStr}
             dayHeader={d}
             row={row}
-            rowId={rowId}
-            isEditing={isEditing}
-            onToggleCell={onToggleCell}
-            onAdminEditCell={onAdminEditCell}
-            nameVal={nameVal}
+            rowIdx={idx}
+            hasAdminEdit={hasAdminEdit}
           />
         );
       })}
 
-      {/* Totals & Attendance Percentage */}
-      <td className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold font-mono ${ATTENDANCE_STATUSES.PRESENT.textClass} border-l border-b theme-border`}>
+      {/* Totals & Attendance Percentage (uniform single border-r) */}
+      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.PRESENT.textClass} border-r theme-border`}>
         {pCount}
-      </td>
-      <td className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold font-mono ${ATTENDANCE_STATUSES.LATE.textClass} border-l border-b theme-border`}>
+      </div>
+      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.LATE.textClass} border-r theme-border`}>
         {lCount}
-      </td>
-      <td className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold font-mono ${ATTENDANCE_STATUSES.ABSENT.textClass} border-l border-b theme-border`}>
+      </div>
+      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.ABSENT.textClass} border-r theme-border`}>
         {aCount}
-      </td>
-      <td className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold font-mono ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-l border-b theme-border`}>
+      </div>
+      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-r theme-border`}>
         {lvCount ?? 0}
-      </td>
-      <td className="py-2 sm:py-2.5 px-1 w-[46px] min-w-[46px] max-w-[46px] sm:w-[54px] sm:min-w-[54px] sm:max-w-[54px] text-center font-bold font-mono text-xs border-l border-r border-b theme-border">
+      </div>
+      <div className="w-[50px] sm:w-[56px] shrink-0 py-1.5 px-1 flex items-center justify-center font-bold font-mono text-xs border-r theme-border">
         <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${getAttendanceRateColor(rate)}`}>
           {rate}%
         </span>
-      </td>
-    </tr>
+      </div>
+    </div>
   );
 });
 
 /**
- * Universal Attendance Table Component (formerly AttendanceMatrixTable)
- * High-performance enterprise spreadsheet register supporting:
- * - Student Class Attendance (with multi-period schedule slots)
- * - Student Residential Attendance (with prayer & hostel checkpoints)
- * - Teacher Class Attendance (with assigned classes & subjects)
- * - Staff Daily Attendance (with departments & roles)
+ * Contiguous Entity Block (groups Roll + fixed wrapping Name + 1..N Period/Checkpoint rows).
+ * Uses native CSS `content-visibility: auto` so off-screen students skip layout/paint
+ * automatically in C++ without React re-renders or scroll jumps.
  */
-const VIRTUAL_ROW_HEIGHT = 46;
-const VIRTUAL_BAND_ROWS = 4;
-const VIRTUAL_BAND_PX = VIRTUAL_ROW_HEIGHT * VIRTUAL_BAND_ROWS;
-const VIRTUAL_THRESHOLD = 36;
-const VIRTUAL_OVERSCAN_PX = 640;
+const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
+  blockRows,
+  startIdx,
+  entitySeq,
+  useSequentialRoll,
+  daysHeader,
+  selectedYear,
+  selectedMonth,
+  showDescriptor,
+  hasAdminEdit,
+  hasDescriptorMenu,
+  onInspectHistory,
+  handleRowClick,
+}: {
+  blockRows: AttendanceRowItem[];
+  startIdx: number;
+  entitySeq: number;
+  useSequentialRoll: boolean;
+  daysHeader: DayHeaderItem[];
+  selectedYear: number | null;
+  selectedMonth: number | null;
+  showDescriptor: boolean;
+  hasAdminEdit: boolean;
+  hasDescriptorMenu: boolean;
+  onInspectHistory: AttendanceTableProps['onInspectHistory'];
+  handleRowClick: ((id: string | number) => void) | null;
+}) {
+  const lead = blockRows[0];
+  const rowId = lead.id || lead.student_id || startIdx;
+  const rollVal = useSequentialRoll
+    ? (lead.serial_number ?? entitySeq ?? startIdx + 1)
+    : (lead.roll_number || lead.employee_id || lead.code || '—');
+  const nameVal = lead.name || lead.student_name || lead.user_name || 'Member';
+  const subVal = lead.group_name || lead.class_name || lead.designation || lead.sub_title;
+  const estimatedHeight = blockRows.length * (showDescriptor ? 56 : 46);
 
+  return (
+    <div
+      style={{
+        contentVisibility: 'auto',
+        containIntrinsicSize: `auto ${estimatedHeight}px`,
+      }}
+      className="flex items-stretch w-max min-w-full border-b theme-border last:border-b-0"
+    >
+      {/* Roll Column (Always sticky on left even on small screens) */}
+      <div className="sticky left-0 z-20 w-[42px] sm:w-[48px] shrink-0 py-2 px-1 border-r theme-border theme-bg-surface flex items-center justify-center font-bold font-mono text-xs theme-text-primary">
+        {rollVal}
+      </div>
+      {/* Fixed-Width Wrapping Student Name Column (Scrolls horizontally on small screens; sticky on md+) */}
+      <div
+        onClick={() => handleRowClick && handleRowClick(rowId)}
+        className={`md:sticky md:left-[48px] md:z-20 w-[124px] sm:w-[152px] shrink-0 py-2 px-2 border-r theme-border theme-bg-surface flex flex-col justify-center text-start ${
+          handleRowClick ? 'cursor-pointer hover:underline' : ''
+        }`}
+      >
+        <div className="font-bold text-xs theme-text-primary whitespace-normal break-words leading-snug">
+          {nameVal}
+        </div>
+        {subVal && (
+          <div className="text-[10px] theme-text-secondary whitespace-normal break-words leading-tight mt-0.5">
+            {subVal}
+          </div>
+        )}
+      </div>
+
+      {/* Stacked Slot Rows */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {blockRows.map((row, innerIdx) => {
+          const idx = startIdx + innerIdx;
+          return (
+            <EntitySlotRow
+              key={row.row_key || `${rowId}_${row.period_slot_id || row.checkpoint_id || idx}`}
+              row={row}
+              idx={idx}
+              isLastInBlock={innerIdx === blockRows.length - 1}
+              daysHeader={daysHeader}
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
+              showDescriptor={showDescriptor}
+              hasAdminEdit={hasAdminEdit}
+              hasDescriptorMenu={hasDescriptorMenu}
+              onInspectHistory={onInspectHistory}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+
+/**
+ * Universal High-Performance Attendance Matrix Component
+ * Zero-lag native compositor scrolling using fixed-width Flex Entity Blocks + CSS `content-visibility: auto`.
+ */
 function AttendanceTable({
   matrixData = null,
   daysHeader: propDaysHeader = [],
@@ -456,6 +614,7 @@ function AttendanceTable({
   isEditing = false,
   onToggleCell = null,
   onAdminEditCell = null,
+  onDescriptorContextMenu = null,
   onInspectHistory = null,
   isHijriEnabled = false,
   selectedYear = null,
@@ -465,7 +624,7 @@ function AttendanceTable({
   onDateClick = null,
   isLoading = false,
   emptyMessage = 'No attendance records found matching your filter criteria.',
-  tableContainerClass = 'overflow-x-auto max-h-[75vh]',
+  tableContainerClass = 'overflow-auto max-h-[75vh]',
   showFooter = true,
   totalCount = 0,
   totalCountLabel = '',
@@ -475,11 +634,7 @@ function AttendanceTable({
   onToggleFullscreen = null,
 }: AttendanceTableProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lastBandRef = useRef<number>(0);
-  const [scrollBand, setScrollBand] = useState<number>(0);
-  const [viewportHeight, setViewportHeight] = useState<number>(640);
 
-  // Normalize Days Header & Rows
   const daysHeader = useMemo(() => {
     return propDaysHeader && propDaysHeader.length > 0 ? propDaysHeader : matrixData?.days_header || [];
   }, [propDaysHeader, matrixData?.days_header]);
@@ -490,33 +645,10 @@ function AttendanceTable({
 
   const hasRows = rows.length > 0;
 
-  // Enable Shift + Mouse Wheel Left-Right scroll without blocking normal compositor-thread scrolling,
-  // and quantize vertical scroll updates into 4-row bands so horizontal scroll never re-renders rows.
+  // Enable Shift + Mouse Wheel horizontal scrolling cleanly without attaching any scroll listener
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
-
-    setViewportHeight(el.clientHeight || 640);
-    const initialBand = Math.floor((el.scrollTop || 0) / VIRTUAL_BAND_PX);
-    lastBandRef.current = initialBand;
-    setScrollBand(initialBand);
-
-    let rafId = 0;
-    const handleScroll = () => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        const nextBand = Math.floor(el.scrollTop / VIRTUAL_BAND_PX);
-        if (nextBand !== lastBandRef.current) {
-          lastBandRef.current = nextBand;
-          setScrollBand(nextBand);
-        }
-      });
-    };
-
-    const handleResize = () => {
-      setViewportHeight(el.clientHeight || 640);
-    };
+    if (!el || !hasRows) return;
 
     let shiftWheelAttached = false;
     const handleShiftWheel = (e: WheelEvent) => {
@@ -544,84 +676,60 @@ function AttendanceTable({
       if (e.key === 'Shift') detachShiftWheel();
     };
 
-    el.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleResize);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', detachShiftWheel);
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      el.removeEventListener('scroll', handleScroll);
       detachShiftWheel();
-      window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', detachShiftWheel);
     };
   }, [isFullscreen, isLoading, hasRows]);
 
-  // Group contiguous rows into entity blocks so rowSpan virtualization never splits a student across boundaries
+  const blockSliceCacheRef = useRef<Map<string, AttendanceRowItem[]>>(new Map());
+
+  // Group contiguous rows into entity blocks with stable slice references so clicking
+  // one cell only re-renders that single student's block instead of all 150+ blocks
   const entityBlocks = useMemo(() => {
-    const blocks: Array<{ startIdx: number; endIdx: number; entitySeq: number; topPx: number; bottomPx: number }> = [];
+    const prevCache = blockSliceCacheRef.current;
+    const nextCache = new Map<string, AttendanceRowItem[]>();
+    const blocks: Array<{
+      key: string;
+      startIdx: number;
+      entitySeq: number;
+      blockRows: AttendanceRowItem[];
+    }> = [];
     let idx = 0;
     let seq = 1;
-    let offsetPx = 0;
 
     while (idx < rows.length) {
       const r = rows[idx];
       const slotCount = Math.max(1, Number(r.period_count || r.checkpoint_count || 1));
       const endIdx = Math.min(rows.length, idx + slotCount);
-      const heightPx = (endIdx - idx) * VIRTUAL_ROW_HEIGHT;
-      blocks.push({
-        startIdx: idx,
-        endIdx,
-        entitySeq: seq++,
-        topPx: offsetPx,
-        bottomPx: offsetPx + heightPx,
-      });
-      offsetPx += heightPx;
+      const blkKey = `${idx}_${r.id || r.student_id || seq}`;
+
+      const prevSlice = prevCache.get(blkKey);
+      let isSame = Boolean(prevSlice && prevSlice.length === endIdx - idx);
+      if (isSame && prevSlice) {
+        for (let i = 0; i < prevSlice.length; i += 1) {
+          if (prevSlice[i] !== rows[idx + i]) {
+            isSame = false;
+            break;
+          }
+        }
+      }
+      const blockRows = isSame && prevSlice ? prevSlice : rows.slice(idx, endIdx);
+      nextCache.set(blkKey, blockRows);
+      blocks.push({ key: blkKey, startIdx: idx, entitySeq: seq++, blockRows });
       idx = endIdx;
     }
-    return { blocks, totalHeightPx: offsetPx };
+
+    blockSliceCacheRef.current = nextCache;
+    return blocks;
   }, [rows]);
 
-  // Compute virtualized visible window when rows exceed threshold
-  const virtualSlice = useMemo(() => {
-    const isVirtualized = rows.length > VIRTUAL_THRESHOLD;
-    if (!isVirtualized || entityBlocks.blocks.length === 0) {
-      return {
-        isVirtualized: false,
-        topSpacerPx: 0,
-        bottomSpacerPx: 0,
-        visibleBlocks: entityBlocks.blocks,
-      };
-    }
-
-    const approxScrollTop = scrollBand * VIRTUAL_BAND_PX;
-    const minY = Math.max(0, approxScrollTop - VIRTUAL_OVERSCAN_PX);
-    const maxY = approxScrollTop + viewportHeight + VIRTUAL_OVERSCAN_PX;
-
-    const visibleBlocks = entityBlocks.blocks.filter(
-      (blk) => blk.bottomPx >= minY && blk.topPx <= maxY
-    );
-
-    if (visibleBlocks.length === 0) {
-      const fallback = entityBlocks.blocks.slice(0, 12);
-      const lastBottom = fallback[fallback.length - 1]?.bottomPx || 0;
-      return {
-        isVirtualized: true,
-        topSpacerPx: 0,
-        bottomSpacerPx: Math.max(0, entityBlocks.totalHeightPx - lastBottom),
-        visibleBlocks: fallback,
-      };
-    }
-
-    const topSpacerPx = visibleBlocks[0].topPx;
-    const bottomSpacerPx = Math.max(0, entityBlocks.totalHeightPx - visibleBlocks[visibleBlocks.length - 1].bottomPx);
-    return { isVirtualized: true, topSpacerPx, bottomSpacerPx, visibleBlocks };
-  }, [rows.length, entityBlocks, scrollBand, viewportHeight]);
-
-  // Fast O(R) overall summary metrics (reuses pre-computed row.totals when available)
+  // Aggregate summary metrics
   const summaryMetrics = useMemo(() => {
     let totalPresent = 0;
     let totalLate = 0;
@@ -659,11 +767,75 @@ function AttendanceTable({
     };
   }, [rows]);
 
-  const totalColSpan = 2 + (showDescriptor ? 1 : 0) + daysHeader.length + 5;
-
   const handleRowClick = onRowClick || onStudentClick;
   const countDisplay = totalCount !== undefined && totalCount > 0 ? totalCount : rows.length;
   const countLabelDisplay = totalCountLabel || `Total ${nameLabel}s`;
+
+  // Event delegation for day cell clicks & context menus (zero per-cell closures)
+  const handleBodyClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!isEditing || !onToggleCell) return;
+      const cellEl = (e.target as HTMLElement).closest('[data-date]') as HTMLElement | null;
+      if (!cellEl || cellEl.dataset.holiday === '1') return;
+      const rowIdx = Number(cellEl.dataset.rowIdx);
+      const dateStr = cellEl.dataset.date || '';
+      const row = rows[rowIdx];
+      if (!row || !dateStr) return;
+
+      const dailyMap = row.daily_statuses || row.records || {};
+      const statusObj =
+        dailyMap[dateStr] !== undefined
+          ? dailyMap[dateStr]
+          : cellEl.dataset.day !== undefined
+          ? dailyMap[cellEl.dataset.day]
+          : undefined;
+      const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
+      const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
+      const rowId = row.id || row.student_id || rowIdx;
+      onToggleCell(rowId, dateStr, status, slotId);
+    },
+    [isEditing, onToggleCell, rows]
+  );
+
+  const handleBodyContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const targetEl = e.target as HTMLElement;
+
+      // 1. Check if right-clicked on Time & Period / Descriptor column
+      const descEl = targetEl.closest('[data-desc-row-idx]') as HTMLElement | null;
+      if (descEl && onDescriptorContextMenu) {
+        const rowIdx = Number(descEl.dataset.descRowIdx);
+        const row = rows[rowIdx];
+        if (row) {
+          e.preventDefault();
+          onDescriptorContextMenu(row, e);
+          return;
+        }
+      }
+
+      // 2. Otherwise handle right-click on attendance date cell
+      if (!onAdminEditCell) return;
+      const cellEl = targetEl.closest('[data-date]') as HTMLElement | null;
+      if (!cellEl || cellEl.dataset.holiday === '1') return;
+      e.preventDefault();
+      const rowIdx = Number(cellEl.dataset.rowIdx);
+      const dateStr = cellEl.dataset.date || '';
+      const row = rows[rowIdx];
+      if (!row || !dateStr) return;
+
+      const dailyMap = row.daily_statuses || row.records || {};
+      const statusObj =
+        dailyMap[dateStr] !== undefined
+          ? dailyMap[dateStr]
+          : cellEl.dataset.day !== undefined
+          ? dailyMap[cellEl.dataset.day]
+          : undefined;
+      const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
+      const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
+      onAdminEditCell(row, dateStr, status, slotId);
+    },
+    [onAdminEditCell, onDescriptorContextMenu, rows]
+  );
 
   if (isLoading) {
     return (
@@ -684,152 +856,121 @@ function AttendanceTable({
   }
 
   return (
-    <div className="flex flex-col h-full select-none">
+    <div
+      data-editing={isEditing ? 'true' : 'false'}
+      className="group/sheet flex flex-col h-full select-none"
+    >
       <div
         ref={containerRef}
-        style={{ contain: 'layout style', overscrollBehavior: 'contain' }}
-        className={`${tableContainerClass} scrollbar-none overflow-x-auto flex-1`}
+        style={{
+          overscrollBehavior: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-x pan-y',
+        }}
+        className={`${tableContainerClass} scrollbar-none overflow-auto flex-1`}
       >
-        <table className="w-full text-left border-separate border-spacing-0 text-[11px]">
-          {/* Table Sticky Headers */}
-          <thead className="sticky top-0 z-30 theme-bg-sub select-none">
-            <tr className="text-center font-bold">
-              {/* Sticky ID / Roll Header */}
-              <th className="py-2.5 px-0.5 sm:px-1 w-[46px] min-w-[46px] max-w-[46px] sm:w-[56px] sm:min-w-[56px] sm:max-w-[56px] sticky left-0 z-40 theme-bg-sub border-r border-b theme-border text-xs text-center">
-                {idLabel}
-              </th>
+        <div className="w-max min-w-full text-[11px]">
+          <AttendanceSheetHeader
+            idLabel={idLabel}
+            nameLabel={nameLabel}
+            descriptorLabel={descriptorLabel}
+            DescriptorIcon={DescriptorIcon}
+            showDescriptor={showDescriptor}
+            showDescriptorIcon={showDescriptorIcon}
+            daysHeader={daysHeader}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            isHijriEnabled={isHijriEnabled}
+            onDateClick={onDateClick}
+          />
 
-              {/* Sticky Entity Name Header */}
-              <th className="py-2.5 px-2 sm:px-2.5 w-[120px] min-w-[120px] max-w-[120px] sm:w-[150px] sm:min-w-[150px] sm:max-w-[150px] left-[46px] sm:left-[56px] sticky z-40 theme-bg-sub border-r border-b theme-border text-left text-xs">
-                {nameLabel}
-              </th>
-
-              {/* Dedicated Descriptor Header (Period, Checkpoint, Department) */}
-              {showDescriptor && (
-                <th className="py-2 px-1.5 sm:px-2 w-[104px] min-w-[104px] max-w-[104px] sm:w-[132px] sm:min-w-[132px] sm:max-w-[132px] border-r border-b theme-border text-left text-xs">
-                  <div className="flex items-center gap-1.5">
-                    {showDescriptorIcon && <DescriptorIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
-                    <span className="leading-tight whitespace-normal break-words">{descriptorLabel}</span>
-                  </div>
-                </th>
-              )}
-
-              {/* Dynamic Date Headers */}
-              {daysHeader.map((d) => {
-                const fullDateStr =
-                  d.date ||
-                  (selectedYear && selectedMonth
-                    ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
-                    : String(d.day));
-
-                return (
-                  <DateHeaderCell
-                    key={d.date || d.day || fullDateStr}
-                    as="th"
-                    dayData={d}
-                    dateStr={fullDateStr}
-                    dayNum={d.day}
-                    weekday={d.weekday}
-                    isHijriEnabled={isHijriEnabled}
-                    hasEvent={Boolean(d.event_colors)}
-                    eventColors={d.event_colors}
-                    eventTitle={d.event_title || d.calendar_event?.title}
-                    isHoliday={Boolean(d.is_holiday || d.is_disabled)}
-                    holidayTitle={d.holiday_title}
-                    onClick={() => onDateClick && onDateClick(fullDateStr)}
-                    className="w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px]"
-                  />
-                );
-              })}
-
-              {/* Summary Metric Headers */}
-              <th className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold ${ATTENDANCE_STATUSES.PRESENT.textClass} border-l border-b theme-border text-xs`} title="Present (P)">P</th>
-              <th className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold ${ATTENDANCE_STATUSES.LATE.textClass} border-l border-b theme-border text-xs`} title="Late (L)">L</th>
-              <th className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold ${ATTENDANCE_STATUSES.ABSENT.textClass} border-l border-b theme-border text-xs`} title="Absent (A)">A</th>
-              <th className={`py-2 sm:py-2.5 px-0.5 sm:px-1 w-[32px] min-w-[32px] max-w-[32px] sm:w-[38px] sm:min-w-[38px] sm:max-w-[38px] text-center font-bold ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-l border-b theme-border text-xs`} title="Leave (LV)">LV</th>
-              <th className="py-2 sm:py-2.5 px-1 w-[46px] min-w-[46px] max-w-[46px] sm:w-[54px] sm:min-w-[54px] sm:max-w-[54px] text-center font-bold text-xs border-l border-r border-b theme-border" title="Attendance Rate %">Rate %</th>
-            </tr>
-          </thead>
-
-          {/* Virtualized Entity-Block Rows */}
-          <tbody className="divide-y theme-border">
-            {virtualSlice.topSpacerPx > 0 && (
-              <tr aria-hidden="true">
-                <td colSpan={totalColSpan} style={{ height: `${virtualSlice.topSpacerPx}px`, padding: 0, border: 0 }} />
-              </tr>
-            )}
-            {virtualSlice.visibleBlocks.map((blk) =>
-              rows.slice(blk.startIdx, blk.endIdx).map((row, innerIdx) => {
-                const idx = blk.startIdx + innerIdx;
-                return (
-                  <AttendanceRow
-                    key={row.row_key || `${row.id || row.student_id || idx}_${row.period_slot_id || row.checkpoint_id || idx}`}
-                    row={row}
-                    idx={idx}
-                    entitySeq={blk.entitySeq}
-                    useSequentialRoll={useSequentialRoll}
-                    daysHeader={daysHeader}
-                    selectedYear={selectedYear}
-                    selectedMonth={selectedMonth}
-                    showDescriptor={showDescriptor}
-                    isEditing={isEditing}
-                    onToggleCell={onToggleCell}
-                    onAdminEditCell={onAdminEditCell}
-                    onInspectHistory={onInspectHistory}
-                    handleRowClick={handleRowClick}
-                  />
-                );
-              })
-            )}
-            {virtualSlice.bottomSpacerPx > 0 && (
-              <tr aria-hidden="true">
-                <td colSpan={totalColSpan} style={{ height: `${virtualSlice.bottomSpacerPx}px`, padding: 0, border: 0 }} />
-              </tr>
-            )}
-          </tbody>
-        </table>
+          <div
+            onClick={handleBodyClick}
+            onContextMenu={handleBodyContextMenu}
+            className="flex flex-col w-max min-w-full"
+          >
+            {entityBlocks.map((blk) => (
+              <EntityAttendanceBlock
+                key={blk.key}
+                blockRows={blk.blockRows}
+                startIdx={blk.startIdx}
+                entitySeq={blk.entitySeq}
+                useSequentialRoll={useSequentialRoll}
+                daysHeader={daysHeader}
+                selectedYear={selectedYear}
+                selectedMonth={selectedMonth}
+                showDescriptor={showDescriptor}
+                hasAdminEdit={Boolean(onAdminEditCell)}
+                hasDescriptorMenu={Boolean(onDescriptorContextMenu)}
+                onInspectHistory={onInspectHistory}
+                handleRowClick={handleRowClick}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Built-in Unified Legend Ribbon & Bottom Counter */}
+      {/* Built-in Enterprise Footer Legend & Summary Metrics Strip */}
       {showFooter && (
-        <div className="p-3 sm:p-3.5 border-t theme-border theme-bg-sub flex flex-wrap items-center justify-between gap-3 text-[11px] theme-text-secondary shrink-0 select-none">
-          {/* Left: Status Badges Legend */}
-          <div className="flex items-center gap-3 sm:gap-3.5 flex-wrap font-mono">
-            <span className="flex items-center gap-1.5">
-              <FilledCheckCircleIcon className={`w-3.5 h-3.5 ${ATTENDANCE_STATUSES.PRESENT.circleClass}`} /> Present
+        <div className="@container px-3.5 py-3 sm:px-4 border-t theme-border theme-bg-sub flex flex-col @[780px]:flex-row @[780px]:items-center justify-between gap-3 text-[11px] theme-text-secondary shrink-0 select-none">
+          {/* Left: Unified Letter-Badge Legend */}
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.PRESENT.bgSoftClass} ${ATTENDANCE_STATUSES.PRESENT.textClass} flex items-center justify-center text-[9px] font-bold font-mono`}>P</span>
+              <span>Present</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <FilledXCircleIcon className={`w-3.5 h-3.5 ${ATTENDANCE_STATUSES.ABSENT.circleClass}`} /> Absent
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ABSENT.bgSoftClass} ${ATTENDANCE_STATUSES.ABSENT.textClass} flex items-center justify-center text-[9px] font-bold font-mono`}>A</span>
+              <span>Absent</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className={`w-3.5 h-3.5 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} flex items-center justify-center text-[9px]`}>L</span> Late
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} flex items-center justify-center text-[9px] font-bold font-mono`}>L</span>
+              <span>Late</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className={`w-3.5 h-3.5 rounded-full ${ATTENDANCE_STATUSES.ON_LEAVE.circleClass} flex items-center justify-center text-[9px]`}>LV</span> Leave
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ON_LEAVE.circleClass} flex items-center justify-center text-[9px] font-bold font-mono`}>LV</span>
+              <span>Leave</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="opacity-35 font-mono text-xs">—</span> Unmarked
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="opacity-40 font-mono text-xs">—</span>
+              <span>Unmarked</span>
             </span>
           </div>
 
-          {/* Right: Overall Aggregate Attendance Summary Metrics Banner */}
-          <div className="flex items-center gap-3 sm:gap-4 flex-wrap font-mono text-[11px]">
+          {/* Right: Clean Summary Stat Pills + Fullscreen Control */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             {calculationBaselineDate && (
-              <span className="theme-text-secondary border-r theme-border pr-3">
-                {calculationBaselineLabel}: <strong className="theme-text-primary">{calculationBaselineDate}</strong>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px] theme-text-secondary">
+                <span>{calculationBaselineLabel}:</span>
+                <strong className="theme-text-primary font-semibold tabular-nums">{calculationBaselineDate}</strong>
               </span>
             )}
-            <span>{countLabelDisplay}: <strong className="theme-text-primary">{countDisplay}</strong></span>
-            <span>Present: <strong className="theme-accent">{summaryMetrics.present}</strong></span>
-            <span>Late: <strong className="text-amber-500">{summaryMetrics.late}</strong></span>
-            <span>Absent: <strong className="text-rose-500">{summaryMetrics.absent}</strong></span>
-            <span>Attendance Rate: <strong className="theme-accent">{summaryMetrics.rate}%</strong></span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px] theme-text-secondary">
+              <span>{countLabelDisplay}:</span>
+              <strong className="theme-text-primary font-bold font-mono tabular-nums">{countDisplay}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px]">
+              <span className={ATTENDANCE_STATUSES.PRESENT.textClass}>P</span>
+              <strong className={`${ATTENDANCE_STATUSES.PRESENT.textClass} font-bold font-mono tabular-nums`}>{summaryMetrics.present}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px]">
+              <span className={ATTENDANCE_STATUSES.LATE.textClass}>L</span>
+              <strong className={`${ATTENDANCE_STATUSES.LATE.textClass} font-bold font-mono tabular-nums`}>{summaryMetrics.late}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px]">
+              <span className={ATTENDANCE_STATUSES.ABSENT.textClass}>A</span>
+              <strong className={`${ATTENDANCE_STATUSES.ABSENT.textClass} font-bold font-mono tabular-nums`}>{summaryMetrics.absent}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-accent-soft text-[11px]">
+              <span className="theme-accent font-medium">Rate</span>
+              <strong className="theme-accent font-bold font-mono tabular-nums">{summaryMetrics.rate}%</strong>
+            </span>
 
             {onToggleFullscreen && (
               <FullscreenButton
                 isFullscreen={isFullscreen}
                 onToggle={onToggleFullscreen}
-                className="ml-1"
+                className="ms-0.5"
               />
             )}
           </div>
@@ -881,7 +1022,6 @@ export function TodayButton({
 
 /**
  * Universal Attendance Date Stepper Controls Component
- * Provides unified, theme-compliant prev/today/next navigation across all attendance registers.
  */
 export interface AttendanceDateStepperProps {
   stepLabels?: { prev: string; next: string };
@@ -924,7 +1064,6 @@ export function AttendanceDateStepper({
 
   return (
     <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 ${className}`}>
-      {/* Previous Step Icon Button */}
       <button
         type="button"
         onClick={onStepBackward}
@@ -942,7 +1081,6 @@ export function AttendanceDateStepper({
         <ChevronLeftIcon className={`${iconClass} shrink-0 rtl:rotate-180`} />
       </button>
 
-      {/* Reusable Dynamic Period Jump Button */}
       {onToday && (
         <button
           type="button"
@@ -960,7 +1098,6 @@ export function AttendanceDateStepper({
         </button>
       )}
 
-      {/* Next Step Icon Button */}
       <button
         type="button"
         onClick={onStepForward}
@@ -983,7 +1120,6 @@ export function AttendanceDateStepper({
 
 /**
  * Universal Take / Edit Attendance Mode Toggle Button Component
- * Reusable across Class Attendance, Residential Attendance, Teacher Attendance, and Staff Attendance.
  */
 export interface TakeAttendanceButtonProps {
   isEditing?: boolean;
@@ -1047,7 +1183,7 @@ export function TakeAttendanceButton({
         </>
       ) : (
         <>
-          <AttendanceIcon className={`${iconSizes[size] || iconSizes.md} shrink-0`} />
+          <TimerIcon className={`${iconSizes[size] || iconSizes.md} shrink-0`} />
           <span>{inactiveLabel}</span>
         </>
       )}
@@ -1055,22 +1191,4 @@ export function TakeAttendanceButton({
   );
 }
 
-const MemoizedAttendanceTable = memo(AttendanceTable) as unknown as typeof AttendanceTable & {
-  TodayButton: typeof TodayButton;
-  TakeButton: typeof TakeAttendanceButton;
-  TakeAttendanceButton: typeof TakeAttendanceButton;
-  DateStepper: typeof AttendanceDateStepper;
-  AttendanceDateStepper: typeof AttendanceDateStepper;
-};
-
-// Compound component attachments
-MemoizedAttendanceTable.TodayButton = TodayButton;
-MemoizedAttendanceTable.TakeButton = TakeAttendanceButton;
-MemoizedAttendanceTable.TakeAttendanceButton = TakeAttendanceButton;
-MemoizedAttendanceTable.DateStepper = AttendanceDateStepper;
-MemoizedAttendanceTable.AttendanceDateStepper = AttendanceDateStepper;
-
-// Alias export for backward compatibility
-export const AttendanceMatrixTable = MemoizedAttendanceTable;
-
-export default MemoizedAttendanceTable;
+export default AttendanceTable;

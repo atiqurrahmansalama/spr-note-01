@@ -4,6 +4,7 @@ import { ChevronIcon, ChecklistIcon } from "@/components/ui/Icons";
 import ActionMenu from "@/components/ui/ActionMenu";
 import { ReportItem } from "../types";
 import { ResolvedStudentMeta, getMistakesCount, getStucksCount } from "../utils/studentMetaResolver";
+import { getReportDateTimeSortValue } from "../utils/tableSortUtils";
 import {
   StudentInfoCell,
   AcademicClassDeptCell,
@@ -100,14 +101,7 @@ export function useRecordReportsColumns({
       align: "left",
       width: "200px",
       minWidth: "190px",
-      sortValue: (rep: ReportItem) => {
-        const raw = rep.date || rep.report_date || rep.client_updated_at || rep.created_at || rep.isoDateOnly || "";
-        if (raw) {
-          const tVal = new Date(raw).getTime();
-          if (!isNaN(tVal) && tVal > 0) return tVal;
-        }
-        return 0;
-      },
+      sortValue: (rep: ReportItem) => getReportDateTimeSortValue(rep),
       render: (rep: ReportItem) => (
         <ReportDateTimeCell
           date={rep.formattedReportDate || rep.formattedDate || "—"}

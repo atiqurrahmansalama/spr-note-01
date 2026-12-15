@@ -269,6 +269,8 @@ export default function AdHocHeadcountView() {
                             <QrQuickScanDrawer
                               mode="HEADCOUNT"
                               headcountSessionId={String(activeSession.id)}
+                              entityScope="STUDENT"
+                              allowedEntityIds={(sessionStudents || []).map((s) => String(s.id))}
                               onScanProcessed={(outcome) => {
                                 if (outcome?.success && outcome?.person?.id) {
                                   const sid = Number(outcome.person.id);

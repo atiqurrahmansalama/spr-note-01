@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
-import { useRightSidebar } from '../../context/RightSidebarContext';
+import { useRightSidebar, useDrawerRegistration } from '../../context/RightSidebarContext';
 import { fetchWithAuth } from '../../utils/authService';
 import { getHijriDateString } from '../../utils/hijriUtils';
 import AttendanceTable, { TakeAttendanceButton, AttendanceDateStepper } from '../../components/common/AttendanceTable';
@@ -51,7 +51,7 @@ const QrQuickScanDrawer = lazy(() =>
 export default function StaffDailyAttendanceView() {
   const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant();
   const { showToast } = useToast();
-  const { openRightSidebar, closeRightSidebar } = useRightSidebar();
+  const { openRightSidebar, closeRightSidebar, openDrawer, closeDrawer } = useRightSidebar();
 
   const userProfile = useMemo(() => {
     const authUser = authStore.getUser();
@@ -300,54 +300,79 @@ export default function StaffDailyAttendanceView() {
     });
   };
 
-  // Admin Override Drawer for Staff Attendance
-  const handleAdminEditCell = (row, dateStr, currentStatus) => {
-    if (
-      (minDate && dateStr < minDate) ||
-      (maxDate && dateStr > maxDate)
-    ) {
-      showToast(
-        `Staff attendance cannot be modified outside the active Academic Year (${activeAcademicYear?.name || 'Active Year'}).`,
-        'warning'
-      );
-      return;
-    }
+  // Admin Override Drawer for Staff Attendance (URL-synced)
+  const handleAdminEditCell = useCallback(
+    (row, dateStr, currentStatus) => {
+      if ((minDate && dateStr < minDate) || (maxDate && dateStr > maxDate)) {
+        showToast(
+          `Staff attendance cannot be modified outside the active Academic Year (${activeAcademicYear?.name || 'Active Year'}).`,
+          'warning'
+        );
+        return;
+      }
 
-    openRightSidebar({
-      title: 'Admin Staff Attendance Override',
-      subtitle: `${row.name || 'Staff Member'} • ${dateStr}`,
-      icon: ClockIcon,
-      content: (
-        <AdminAttendanceDrawer
-          personName={row.name || 'Staff Member'}
-          personSubtitle={`ID: ${row.employee_id || row.roll_number || '—'} • Dept: ${row.department_name || 'General'}`}
-          dateStr={dateStr}
-          scheduledStartTime={timingPolicy.staff_start_time || '07:30'}
-          initialStatus={currentStatus || 'PRESENT'}
-          initialInTime={timingPolicy.staff_start_time || '07:30'}
-          initialRemarks=""
-          onClose={closeRightSidebar}
-          onSave={async (formData) => {
-            closeRightSidebar();
-            const key = `${row.id}_${dateStr}`;
-            setStaffRecords((prev) => ({
-              ...prev,
-              [key]: {
-                status: formData.status,
-                recorded_by_id: userProfile.id || null,
-                recorded_by_name: userProfile.name || 'Admin',
-                self_marked: false,
-                recorded_at: new Date().toISOString(),
-                in_time: formData.in_time,
-                remarks: formData.remarks,
-              },
-            }));
-            showToast(`Attendance updated for ${row.name}`, 'success');
-          }}
-        />
-      ),
-    });
-  };
+      openDrawer('admin-attendance-override', {
+        scope: 'cell',
+        studentId: String(row.id || ''),
+        slotId: 'staff',
+        date: dateStr,
+        ...(currentStatus ? { status: currentStatus } : {}),
+      });
+    },
+    [minDate, maxDate, activeAcademicYear, showToast, openDrawer]
+  );
+
+  useDrawerRegistration(
+    'admin-attendance-override',
+    (params) => {
+      const targetId = String(params.get('studentId') || '');
+      const dateStr = params.get('date') || new Date().toISOString().slice(0, 10);
+      const statusParam = params.get('status') || 'PRESENT';
+      const matchedRow = allStaffList.find((s) => String(s.id) === targetId);
+      const existingRec = staffRecords[`${targetId}_${dateStr}`];
+
+      return {
+        title: 'Admin Staff Attendance Override',
+        subtitle: `${matchedRow?.name || matchedRow?.user_name || 'Staff Member'} • ${dateStr}`,
+        category: 'Staff Daily Attendance',
+        icon: ClockIcon,
+        width: 500,
+        content: (
+          <AdminAttendanceDrawer
+            key={`staff-override-${targetId}-${dateStr}`}
+            scope="cell"
+            personName={matchedRow?.name || matchedRow?.user_name || 'Staff Member'}
+            personSubtitle={`ID: ${matchedRow?.employee_id || matchedRow?.roll_number || '—'} • Dept: ${matchedRow?.department_name || matchedRow?.department || 'General'}`}
+            dateStr={dateStr}
+            scheduledStartTime={timingPolicy.staff_start_time || '07:30'}
+            initialStatus={(typeof existingRec === 'object' ? existingRec?.status : existingRec) || statusParam}
+            initialInTime={(typeof existingRec === 'object' ? existingRec?.in_time : null) || timingPolicy.staff_start_time || '07:30'}
+            initialRemarks={(typeof existingRec === 'object' ? existingRec?.remarks : '') || ''}
+            onClose={closeDrawer}
+            onSave={async (formData) => {
+              closeDrawer();
+              const effectiveDate = formData.dateStr || dateStr;
+              const key = `${targetId}_${effectiveDate}`;
+              setStaffRecords((prev) => ({
+                ...prev,
+                [key]: {
+                  status: formData.status,
+                  recorded_by_id: userProfile.id || null,
+                  recorded_by_name: userProfile.name || 'Admin',
+                  self_marked: false,
+                  recorded_at: new Date().toISOString(),
+                  in_time: formData.in_time,
+                  remarks: formData.remarks,
+                },
+              }));
+              showToast(`Attendance updated for ${matchedRow?.name || 'Staff Member'}`, 'success');
+            }}
+          />
+        ),
+      };
+    },
+    [allStaffList, staffRecords, timingPolicy.staff_start_time, closeDrawer, userProfile.id, userProfile.name, showToast]
+  );
 
   // Transform Staff into Normalized Matrix Rows for AttendanceMatrixTable
   const staffRows = useMemo(() => {
@@ -462,32 +487,52 @@ export default function StaffDailyAttendanceView() {
   };
 
   const handleOpenStaffQrCheckIn = useCallback(() => {
-    openRightSidebar({
-      title: 'Staff QR Check-In',
-      subtitle: 'Scan employee QR cards via camera or USB scanner to record daily check-in/out',
-      size: 'md',
-      content: (
-        <Suspense fallback={null}>
-          <QrQuickScanDrawer
-            mode="STAFF"
-            onScanProcessed={(outcome) => {
-              if (outcome?.success && outcome?.person?.id) {
-                const punchDate = (outcome.punch_time || new Date().toISOString()).slice(0, 10);
-                setStaffRecords((prev) => ({
-                  ...prev,
-                  [`${outcome.person.id}_${punchDate}`]: {
-                    status: outcome.attendance_status || 'PRESENT',
-                    source: 'QR_TERMINAL',
-                    updated_at: new Date().toISOString(),
-                  },
-                }));
-              }
-            }}
-          />
-        </Suspense>
-      ),
-    });
-  }, [openRightSidebar]);
+    openDrawer('qr-attendance', { mode: 'STAFF' });
+  }, [openDrawer]);
+
+  useDrawerRegistration(
+    'qr-attendance',
+    () => {
+      const allowedIds = Array.from(
+        new Set((filteredStaff || []).map((s) => String(s.id)).filter(Boolean))
+      );
+      return {
+        title: 'Staff QR Check-In',
+        subtitle: 'Scan employee QR cards via camera or USB scanner to record daily check-in/out',
+        category: 'Staff Daily Attendance',
+        icon: QrCodeIcon,
+        width: 520,
+        content: (
+          <Suspense fallback={null}>
+            <QrQuickScanDrawer
+              key="staff-qr-attendance"
+              mode="STAFF"
+              entityScope="STAFF"
+              allowedEntityIds={allowedIds}
+              onScanProcessed={(outcome) => {
+                if (
+                  outcome?.success &&
+                  (outcome.status === 'MARKED' || outcome.status === 'OFFLINE_QUEUED') &&
+                  outcome?.person?.id
+                ) {
+                  const punchDate = (outcome.punch_time || new Date().toISOString()).slice(0, 10);
+                  setStaffRecords((prev) => ({
+                    ...prev,
+                    [`${outcome.person.id}_${punchDate}`]: {
+                      status: outcome.attendance_status || 'PRESENT',
+                      source: 'QR_TERMINAL',
+                      updated_at: new Date().toISOString(),
+                    },
+                  }));
+                }
+              }}
+            />
+          </Suspense>
+        ),
+      };
+    },
+    [filteredStaff]
+  );
 
   return (
     <PageContainer isFullscreen={isFullscreen} className="space-y-4">
@@ -625,6 +670,7 @@ export default function StaffDailyAttendanceView() {
             onReset={handleResetDate}
             isHijriEnabled={isHijriEnabled}
             placeholder="Full Month View"
+            allowAllTime={false}
           />
 
           {/* Staff Member Selector */}
@@ -643,8 +689,8 @@ export default function StaffDailyAttendanceView() {
       <div
         className={
           isFullscreen
-            ? 'flex-1 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border theme-border shadow-md my-2'
-            : 'rounded-3xl theme-bg-surface border theme-border shadow-xs overflow-hidden'
+            ? 'flex-1 overflow-clip flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md my-2'
+            : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
         }
       >
         <AttendanceTable
@@ -682,7 +728,7 @@ export default function StaffDailyAttendanceView() {
           totalCountLabel="Total Staff"
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
-          tableContainerClass={isFullscreen ? "flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none" : "overflow-x-auto max-h-[75vh] scrollbar-none"}
+          tableContainerClass={isFullscreen ? "flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none" : "overflow-auto max-h-[75vh] scrollbar-none"}
         />
       </div>
     </PageContainer>

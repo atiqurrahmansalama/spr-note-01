@@ -36,4 +36,10 @@ export const ar = {
   livePreviewLabel: 'معاينة مباشرة',
   restrictedTitle: 'عناصر التحكم في المظهر معطلة',
   restrictedDesc: 'يتم التحكم في أوضاع السمة والألوان والخطوط حالياً بواسطة سياسة المسؤول.',
+  soundFeedbackTitle: 'صوت النظام والماسح الضوئي',
+  soundFeedbackDesc: 'التحكم في نغمات التنبيه عند مسح رموز QR لتسجيل الحضور.',
+  soundOn: 'الصوت مفعل',
+  soundOnDesc: 'تشغيل نغمة تأكيد عند المسح',
+  soundOff: 'صامت',
+  soundOffDesc: 'وضع مسح صامت بدون صوت',
 };

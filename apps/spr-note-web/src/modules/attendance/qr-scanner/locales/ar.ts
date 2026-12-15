@@ -61,4 +61,11 @@ export const qrAttendanceAr = {
   qrAutoToggleDirectionLabel: 'تبديل تلقائي بين الدخول والخروج في البوابة',
   openQrTerminal: 'حضور QR',
   scannerTab: 'الماسح',
+  downloadQrPng: 'تنزيل صورة QR',
+  copyQrToken: 'نسخ الرمز الموقّع',
+  copyIdCode: 'نسخ رقم الهوية',
+  printSingleBadge: 'طباعة البطاقة',
+  copiedToast: 'تم النسخ إلى الحافظة.',
+  scopeMismatchError: 'خارج نطاق التصفية النشط. حدد الفئة الصحيحة في الفلتر ثم أعد المحاولة.',
+  badgeCardEmptyFilter: 'لا توجد بطاقات هوية تطابق عوامل التصفية المحددة.',
 };

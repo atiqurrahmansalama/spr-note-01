@@ -3,6 +3,8 @@ export type StudentRegisterMode = 'residential' | 'class';
 export interface AttendanceSlotItem {
   id: string;
   name: string;
+  order?: number;
+  order_rank?: number;
   time?: string;
   start_time?: string;
   end_time?: string;

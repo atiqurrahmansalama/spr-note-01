@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StudentGroupedItem, ReportItem } from "../types";
 import { ResolvedStudentMeta, getMistakesCount, getStucksCount, getTotalPages } from "../utils/studentMetaResolver";
 import { isReportUnsynced } from "@/utils/sync";
+import { getReportDateTimeSortValue } from "../utils/tableSortUtils";
 
 export interface EnrichedStudentRow {
   student_key: string;
@@ -46,23 +47,26 @@ export function useStudentGroupedData(
     }
 
     return sourceGroups.map((stu) => {
-      const primaryRep = stu.reports[0] || ({} as ReportItem);
+      const sortedReports = [...stu.reports].sort(
+        (a, b) => getReportDateTimeSortValue(b) - getReportDateTimeSortValue(a)
+      );
+      const primaryRep = sortedReports[0] || ({} as ReportItem);
       const meta = resolveStudentMeta(primaryRep);
 
-      const totalReports = stu.reports.length;
-      const totalPages = stu.reports.reduce(
+      const totalReports = sortedReports.length;
+      const totalPages = sortedReports.reduce(
         (sum, r) => sum + (r.totalPages !== undefined ? r.totalPages : getTotalPages(r)),
         0
       );
-      const totalMistakes = stu.reports.reduce(
+      const totalMistakes = sortedReports.reduce(
         (sum, r) => sum + (r.mistakesCount !== undefined ? r.mistakesCount : getMistakesCount(r)),
         0
       );
-      const totalStucks = stu.reports.reduce(
+      const totalStucks = sortedReports.reduce(
         (sum, r) => sum + (r.stucksCount !== undefined ? r.stucksCount : getStucksCount(r)),
         0
       );
-      const hasPendingSync = stu.reports.some(isReportUnsynced);
+      const hasPendingSync = sortedReports.some(isReportUnsynced);
 
       const studentKey = String(
         meta.studentId || meta.roll ? `${stu.student_name}__${meta.studentId || meta.roll}` : stu.student_name
@@ -72,7 +76,7 @@ export function useStudentGroupedData(
         student_key: studentKey,
         student_name: stu.student_name,
         student_group: stu.student_group || meta.group,
-        reports: stu.reports,
+        reports: sortedReports,
         meta,
         totalReports,
         totalPages,

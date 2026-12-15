@@ -7,7 +7,9 @@ import {
   ServerStackIcon,
   CheckCircleIcon,
   CloseIcon,
+  BarcodeScannerIcon,
 } from '@/components/ui/Icons';
+import { qrHardwareScannerSettings } from '@/stores/coreStore';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import CustomInput from '@/components/ui/custom-input';
@@ -57,6 +59,9 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
   );
   const [draft, setDraft] = useState<AttendanceTimingPolicy>(() =>
     attendanceTimingPolicyStore.getPolicy(resolvedTenantKey)
+  );
+  const [usbHidEnabled, setUsbHidEnabled] = useState<boolean>(() =>
+    qrHardwareScannerSettings.isUsbScannerEnabled(resolvedTenantKey)
   );
   const [isSaving, setIsSaving] = useState(false);
 
@@ -119,10 +124,15 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
 
     window.addEventListener('spr_attendance_timing_policy_updated', handleUpdated);
     window.addEventListener('spr_tenant_changed', handleTenantChanged);
+    const handleUsbUpdated = () => {
+      setUsbHidEnabled(qrHardwareScannerSettings.isUsbScannerEnabled(resolvedTenantKey));
+    };
+    window.addEventListener('spr_qr_usb_scanner_updated', handleUsbUpdated);
     return () => {
       mounted = false;
       window.removeEventListener('spr_attendance_timing_policy_updated', handleUpdated);
       window.removeEventListener('spr_tenant_changed', handleTenantChanged);
+      window.removeEventListener('spr_qr_usb_scanner_updated', handleUsbUpdated);
     };
   }, [resolvedTenantKey, loadDevices]);
 
@@ -372,6 +382,30 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
               onChange={(checked) =>
                 setDraft((prev) => ({ ...prev, qr_gate_auto_toggle_direction: checked }))
               }
+            />
+          </div>
+
+          <div className="p-3.5 rounded-2xl theme-bg-sub border-0 flex items-center justify-between gap-3 @[560px]:col-span-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="text-xs font-bold theme-text-primary flex items-center gap-1.5">
+                <BarcodeScannerIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+                <span>
+                  {t('qrUsbHidEnabledLabel', 'USB HID / Bluetooth Scanner Auto-Listen')}
+                </span>
+              </div>
+              <p className="text-[11px] theme-text-secondary">
+                {t(
+                  'qrUsbHidEnabledDesc',
+                  'Automatically capture rapid barcode/QR bursts from connected USB or Bluetooth scanners inside attendance screens.'
+                )}
+              </p>
+            </div>
+            <CustomCheckbox
+              checked={usbHidEnabled}
+              onChange={(checked) => {
+                setUsbHidEnabled(checked);
+                qrHardwareScannerSettings.setUsbScannerEnabled(resolvedTenantKey, checked);
+              }}
             />
           </div>
         </div>

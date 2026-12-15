@@ -34,6 +34,7 @@ export const KEYS = {
   FONT_SIZE:      "spr_app_font_size",
   LANGUAGE_FONTS: "spr_app_language_fonts",
   NUMERAL_SYSTEM: "spr_numeral_system",
+  SOUND_ENABLED: "spr_app_sound_enabled",
 
   // Copy Report settings
   COPY_GROUP:     "spr_copy_include_group",
@@ -50,6 +51,54 @@ export const KEYS = {
 } as const;
 
 // ─── Generic Storage Helpers ───────────────────────────────────────────────
+
+export const soundSettings = {
+  isSoundEnabled: (): boolean => {
+    try {
+      const raw = localStorage.getItem(KEYS.SOUND_ENABLED);
+      if (raw === null || raw === undefined) return true;
+      return raw !== "false";
+    } catch {
+      return true;
+    }
+  },
+  setSoundEnabled: (enabled: boolean): void => {
+    try {
+      localStorage.setItem(KEYS.SOUND_ENABLED, enabled ? "true" : "false");
+    } catch {}
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("spr_sound_settings_updated", { detail: { enabled } })
+      );
+    }
+  },
+};
+
+export const qrHardwareScannerSettings = {
+  isUsbScannerEnabled: (tenantId?: string | null): boolean => {
+    try {
+      const key = `spr_qr_usb_scanner_${tenantId || "default"}`;
+      const raw = localStorage.getItem(key);
+      if (raw === null || raw === undefined) return true;
+      return raw !== "false";
+    } catch {
+      return true;
+    }
+  },
+  setUsbScannerEnabled: (tenantId: string | null | undefined, enabled: boolean): void => {
+    try {
+      const key = `spr_qr_usb_scanner_${tenantId || "default"}`;
+      localStorage.setItem(key, enabled ? "true" : "false");
+    } catch {}
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("spr_qr_usb_scanner_updated", {
+          detail: { tenantId: tenantId || "default", enabled },
+        })
+      );
+    }
+  },
+};
 
 /** JSON-safe read. Returns `defaultValue` on parse error or missing key. */
 export function readJSON<T = any>(key: string, defaultValue: T): T {

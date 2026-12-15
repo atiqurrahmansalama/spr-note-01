@@ -63,9 +63,8 @@ export async function getPendingMutations(
   const targetTenant = tenantId || getActiveTenantId();
 
   return await offlineDB.outbox
-    .where("tenantId")
-    .equals(targetTenant)
-    .filter((m) => m.status === "PENDING" || m.status === "FAILED")
+    .where("[tenantId+status]")
+    .anyOf([targetTenant, "PENDING"], [targetTenant, "FAILED"])
     .sortBy("createdAt");
 }
 

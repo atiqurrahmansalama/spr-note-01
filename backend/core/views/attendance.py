@@ -512,6 +512,19 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             else:
                 period_slots = deduplicate_slots(list(periods_qs.order_by('period_order', 'start_time')))
 
+        all_period_slots = list(period_slots)
+        selected_slot_obj = periods_qs.filter(id=slot_id).first() if (slot_id and slot_id != 'ALL') else None
+        selected_slot_dedupe_key = (
+            (
+                selected_slot_obj.period_order,
+                str(selected_slot_obj.start_time)[:5] if selected_slot_obj.start_time else '',
+                str(selected_slot_obj.end_time)[:5] if selected_slot_obj.end_time else '',
+                (selected_slot_obj.period_name or '').strip().lower()
+            )
+            if selected_slot_obj
+            else None
+        )
+
         if slot_id and slot_id != 'ALL':
             period_slots = [p for p in period_slots if str(p.id) == str(slot_id)]
 
@@ -735,20 +748,51 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         for s in students:
             if class_id and class_id != 'ALL':
-                s_slots_to_iterate = period_slots if len(period_slots) > 0 else [None]
+                if slot_id and slot_id != 'ALL':
+                    s_slots_to_iterate = list(period_slots)
+                elif teacher_id and teacher_id != 'ALL':
+                    s_slots_to_iterate = list(period_slots)
+                else:
+                    s_slots_to_iterate = period_slots if len(period_slots) > 0 else [None]
             else:
                 s_class_slots = class_slots_map.get(s.student_class_id)
                 if s_class_slots:
                     s_slots_to_iterate = deduplicate_slots(s_class_slots)
                 elif global_slots:
-                    s_slots_to_iterate = global_slots
+                    s_slots_to_iterate = list(global_slots)
                 else:
                     s_slots_to_iterate = [None]
+
+                if slot_id and slot_id != 'ALL':
+                    exact_matches = [p for p in s_slots_to_iterate if p is not None and str(p.id) == str(slot_id)]
+                    if exact_matches:
+                        s_slots_to_iterate = exact_matches
+                    elif selected_slot_dedupe_key is not None:
+                        s_slots_to_iterate = [
+                            p for p in s_slots_to_iterate
+                            if p is not None and (
+                                p.period_order,
+                                str(p.start_time)[:5] if p.start_time else '',
+                                str(p.end_time)[:5] if p.end_time else '',
+                                (p.period_name or '').strip().lower()
+                            ) == selected_slot_dedupe_key
+                        ]
+                    else:
+                        s_slots_to_iterate = []
+
+                if teacher_id and teacher_id != 'ALL':
+                    s_slots_to_iterate = [
+                        p for p in s_slots_to_iterate
+                        if p is not None and p.teacher_id and str(p.teacher_id) == str(teacher_id)
+                    ]
+
+            if not s_slots_to_iterate:
+                continue
 
             for p_idx, slot in enumerate(s_slots_to_iterate):
                 slot_id_str = str(slot.id) if slot else 'DEFAULT'
                 if slot:
-                    s_map = att_map.get(f"{s.id}_{slot_id_str}", {})
+                    s_map = att_map.get(f"{s.id}_{slot_id_str}") or att_map.get(f"{s.id}_DEFAULT", {})
                 else:
                     s_map = att_map.get(f"{s.id}_DEFAULT", {})
 
@@ -863,8 +907,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             "total_days": len(days_header),
             "days_header": days_header,
             "students_matrix": matrix_rows,
-            "total_students": len(students),
-            "period_count": len(period_slots),
+            "total_students": len({r["student_id"] for r in matrix_rows}) if ((slot_id and slot_id != 'ALL') or (teacher_id and teacher_id != 'ALL')) else len(students),
+            "period_count": len(all_period_slots),
             "periods": [
                 {
                     "id": str(p.id),
@@ -875,7 +919,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     "teacher_id": str(p.teacher_id) if p.teacher_id else None,
                     "teacher_name": (p.teacher.user.name or p.teacher.user.name_en or f"{p.teacher.user.first_name} {p.teacher.user.last_name}".strip()) if (p.teacher and p.teacher.user) else "",
                 }
-                for p in period_slots
+                for p in all_period_slots
             ]
         }, status=status.HTTP_200_OK)
 
@@ -1002,6 +1046,17 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         conducted_period_statuses = {}
         conducted_general_class_statuses = {}
         conducted_teacher_direct_statuses = {}
+        staff_qr_att_map = {}
+
+        teacher_ids = [t.id for t in teachers]
+        if teacher_ids:
+            for sa in StaffAttendance.objects.filter(
+                staff_id__in=teacher_ids,
+                date__gte=start_date,
+                date__lte=end_date,
+            ).values('staff_id', 'date', 'status'):
+                staff_qr_att_map[(str(sa['staff_id']), sa['date'].isoformat())] = sa['status']
+
         for att in att_qs:
             d_str = att.date.isoformat()
             if att.period_slot_id:
@@ -1109,6 +1164,9 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                                 statuses = conducted_general_class_statuses[(str(slot.student_class_id), d_key)]
                             elif (None, d_key) in conducted_general_class_statuses:
                                 statuses = conducted_general_class_statuses[(None, d_key)]
+
+                        if not statuses and (teacher_s_id, d_key) in staff_qr_att_map:
+                            statuses = [staff_qr_att_map[(teacher_s_id, d_key)]]
 
                         if statuses:
                             if any(st in ['PRESENT', 'HALF_DAY'] for st in statuses):

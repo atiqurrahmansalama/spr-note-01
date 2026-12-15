@@ -248,6 +248,8 @@ export function RightSidebarProvider({ children }: RightSidebarProviderProps): R
           'startUnit',
           'endUnit',
           'slotId',
+          'scope',
+          'status',
           'fromCenter',
           'isBulk',
           'bulk',
@@ -338,6 +340,9 @@ export function RightSidebarProvider({ children }: RightSidebarProviderProps): R
               'startUnit',
               'endUnit',
               'slotId',
+              'scope',
+              'status',
+              'classId',
               'fromCenter',
               'category',
               'eventId',
@@ -547,14 +552,16 @@ export function useDrawerRegistration<TParams = any>(
     const config = rendererRef.current ? rendererRef.current(createEnrichedDrawerParams(currentParams)) : null;
     if (config) {
       isUpdatingRef.current = true;
-      openRightSidebar({
-        ...config,
-        drawerKey,
-      });
-      const timer = setTimeout(() => {
-        isUpdatingRef.current = false;
-      }, 100);
-      return () => clearTimeout(timer);
+      try {
+        openRightSidebar({
+          ...config,
+          drawerKey,
+        });
+      } finally {
+        queueMicrotask(() => {
+          isUpdatingRef.current = false;
+        });
+      }
     }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
