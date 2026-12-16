@@ -10,7 +10,9 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load environment variables from .env file if present
+# Load environment variables from root .env.local (managed by `neon deploy`) and backend/.env
+# Real OS environment variables retain highest precedence (override=False).
+load_dotenv(BASE_DIR.parent / ".env.local")
 load_dotenv(BASE_DIR / ".env")
 
 # Logs Directory Creation
@@ -107,15 +109,23 @@ ASGI_APPLICATION = "core.asgi.application"
 # Fallback: Local Developer SQLite only if USE_SQLITE=True is explicitly specified
 
 USE_SQLITE = os.getenv("USE_SQLITE", "False").lower() in ("true", "1", "t")
-DATABASE_URL = os.getenv("DATABASE_URL")
+_is_migration_cmd = any(
+    cmd in sys.argv for cmd in ("migrate", "makemigrations", "showmigrations", "sqlmigrate")
+)
+_pooled_database_url = os.getenv("DATABASE_URL")
+_unpooled_database_url = os.getenv("DATABASE_URL_UNPOOLED")
+# Neon Postgres best practice: Direct (unpooled) connection for migrations/DDL, pooled (-pooler) for runtime traffic.
+DATABASE_URL = (_unpooled_database_url or _pooled_database_url) if _is_migration_cmd else _pooled_database_url
+
 # Auto-heal Supabase connection string: enforce port 6543 (Transaction Mode)
 # Port 5432 is Session Mode (limited to 15 clients max, causes EMAXCONNSESSION exhaustion)
 if DATABASE_URL and "pooler.supabase.com" in DATABASE_URL:
     if ":5432" in DATABASE_URL:
         DATABASE_URL = DATABASE_URL.replace(":5432", ":6543")
 
-DB_SSL_REQUIRE = os.getenv("DB_SSL_REQUIRE", "False").lower() in ("true", "1", "t")
-# Connection pooler optimization (Supavisor / PgBouncer):
+_default_ssl = "True" if (DATABASE_URL and ("neon.tech" in DATABASE_URL or "sslmode=require" in DATABASE_URL)) else "False"
+DB_SSL_REQUIRE = os.getenv("DB_SSL_REQUIRE", _default_ssl).lower() in ("true", "1", "t")
+# Connection pooler optimization (Neon -pooler / Supavisor / PgBouncer):
 is_pooler = bool(DATABASE_URL and ("pooler" in DATABASE_URL or ":6543" in DATABASE_URL))
 # Transaction poolers require conn_max_age=0 so connections release back to pool instantly
 default_conn_max_age = "0" if is_pooler else "600"
@@ -123,8 +133,8 @@ DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", default_conn_max_age))
 
 if DATABASE_URL and not USE_SQLITE:
     DATABASES = {
-        "default": dj_database_url.config(
-            default=DATABASE_URL,
+        "default": dj_database_url.parse(
+            DATABASE_URL,
             conn_max_age=DB_CONN_MAX_AGE,
             conn_health_checks=True,
             ssl_require=DB_SSL_REQUIRE,
@@ -232,15 +242,26 @@ WHITENOISE_MANIFEST_STRICT = False
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-# Production Cloud Object Storage (AWS S3 / Cloudflare R2 / DigitalOcean Spaces)
-USE_S3 = os.getenv("USE_S3", "False").lower() in ("true", "1", "t")
+# Production Cloud Object Storage (Neon Object Storage / AWS S3 / Cloudflare R2)
+_s3_endpoint = os.getenv("AWS_S3_ENDPOINT_URL") or os.getenv("AWS_ENDPOINT_URL_S3")
+_s3_access_key = os.getenv("AWS_ACCESS_KEY_ID", "")
+_s3_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+_use_s3_env = os.getenv("USE_S3")
+if _use_s3_env is not None:
+    USE_S3 = _use_s3_env.lower() in ("true", "1", "t")
+else:
+    USE_S3 = bool(_s3_endpoint and _s3_access_key and _s3_secret_key)
+
 if USE_S3:
-    AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
-    AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
-    AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "")
-    AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL", None)
-    AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "auto")
+    AWS_ACCESS_KEY_ID = _s3_access_key
+    AWS_SECRET_ACCESS_KEY = _s3_secret_key
+    AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME") or "uploads"
+    AWS_S3_ENDPOINT_URL = _s3_endpoint
+    AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME") or os.getenv("AWS_REGION") or "auto"
     AWS_S3_CUSTOM_DOMAIN = os.getenv("AWS_S3_CUSTOM_DOMAIN", None)
+    # Neon Object Storage requires path-style addressing + SigV4 signing
+    AWS_S3_ADDRESSING_STYLE = os.getenv("AWS_S3_ADDRESSING_STYLE", "path")
+    AWS_S3_SIGNATURE_VERSION = os.getenv("AWS_S3_SIGNATURE_VERSION", "s3v4")
     AWS_DEFAULT_ACL = None
     AWS_S3_FILE_OVERWRITE = False
     STORAGES = {

@@ -1,4 +1,10 @@
 import { fetchWithAuth } from '../utils/authService';
+import {
+  buildQueryString,
+  extractApiErrorMessage,
+  type ApiHttpError,
+  type ApiQueryParams,
+} from './apiUtils';
 
 /**
  * Enterprise Multi-Tenant Institutions API Client
@@ -6,13 +12,20 @@ import { fetchWithAuth } from '../utils/authService';
  * header injection (Bearer + X-Tenant-ID), and resilient error handling.
  */
 
-export const getInstitutions = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.search) query.append('search', params.search);
-  if (params.type && params.type !== 'ALL') query.append('type', params.type);
-  if (params.trash) query.append('trash', params.trash);
+export interface InstitutionMetrics {
+  total_institutions: number;
+  verified_institutions: number;
+  total_active_students: number;
+  total_staff: number;
+}
 
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export interface DeleteInstitutionPayload {
+  password?: string;
+  [key: string]: unknown;
+}
+
+export const getInstitutions = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString(params);
   const response = await fetchWithAuth(`/api/v1/institutions/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch institutions directory (Status: ${response.status})`);
@@ -20,7 +33,7 @@ export const getInstitutions = async (params = {}) => {
   return await response.json();
 };
 
-export const getInstitutionDetails = async (id) => {
+export const getInstitutionDetails = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/institutions/${id}/`);
   if (!response.ok) {
     throw new Error(`Failed to fetch institution details (Status: ${response.status})`);
@@ -28,7 +41,7 @@ export const getInstitutionDetails = async (id) => {
   return await response.json();
 };
 
-export const getCurrentInstitution = async () => {
+export const getCurrentInstitution = async (): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/institutions/current/');
   if (!response.ok) {
     throw new Error(`Failed to fetch active institution profile (Status: ${response.status})`);
@@ -36,35 +49,26 @@ export const getCurrentInstitution = async () => {
   return await response.json();
 };
 
-export const updateCurrentInstitution = async (data) => {
+export const updateCurrentInstitution = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/institutions/current/', {
     method: 'PATCH',
     body: JSON.stringify(data),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    let msg = errData.error || errData.detail;
-    if (!msg && typeof errData === 'object') {
-      const errList = Object.entries(errData)
-        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
-        .filter(Boolean);
-      if (errList.length > 0) {
-        msg = errList.join(' | ');
-      }
-    }
-    throw new Error(msg || 'Failed to update institution profile');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to update institution profile'));
   }
   return await response.json();
 };
 
-export const getInstitutionMetrics = async () => {
+export const getInstitutionMetrics = async (): Promise<InstitutionMetrics> => {
   try {
     const response = await fetchWithAuth('/api/v1/institutions/metrics/');
     if (response.ok) {
       return await response.json();
     }
   } catch (err) {
-    console.warn('[institutions.js] Metrics fetch error, returning fallback zero counters:', err);
+    console.warn('[institutions.ts] Metrics fetch error, returning fallback zero counters:', err);
   }
   return {
     total_institutions: 0,
@@ -74,62 +78,51 @@ export const getInstitutionMetrics = async () => {
   };
 };
 
-export const registerInstitution = async (data) => {
+export const registerInstitution = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/institutions/register/', {
     method: 'POST',
     body: JSON.stringify(data),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    let msg = 'Failed to register institution';
-    if (typeof errData === 'string') {
-      msg = errData;
-    } else if (errData && typeof errData === 'object') {
-      if (errData.error) msg = errData.error;
-      else if (errData.detail) msg = errData.detail;
-      else if (errData.non_field_errors) {
-        msg = Array.isArray(errData.non_field_errors)
-          ? errData.non_field_errors.join(', ')
-          : String(errData.non_field_errors);
-      } else {
-        const fieldMsgs = Object.entries(errData).map(
-          ([k, v]) => `${k.replace(/_/g, ' ')}: ${Array.isArray(v) ? v.join(', ') : v}`
-        );
-        if (fieldMsgs.length > 0) msg = fieldMsgs.join(' | ');
-      }
-    }
-    const err = new Error(msg);
+    const err = new Error(extractApiErrorMessage(errData, 'Failed to register institution')) as ApiHttpError;
     err.response = { data: errData, status: response.status };
     throw err;
   }
   return await response.json();
 };
 
-export const createInstitution = async (data) => {
+export const createInstitution = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/institutions/', {
     method: 'POST',
     body: JSON.stringify(data),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || 'Failed to create institution');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to create institution'));
   }
   return await response.json();
 };
 
-export const updateInstitution = async (id, data) => {
+export const updateInstitution = async (
+  id: string | number,
+  data: Record<string, unknown>
+): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/institutions/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify(data),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || 'Failed to update institution');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to update institution'));
   }
   return await response.json();
 };
 
-export const deleteInstitution = async (id, payload = {}) => {
+export const deleteInstitution = async (
+  id: string | number,
+  payload: DeleteInstitutionPayload = {}
+): Promise<boolean> => {
   const response = await fetchWithAuth(`/api/v1/institutions/${id}/`, {
     method: 'DELETE',
     headers: {
@@ -140,7 +133,7 @@ export const deleteInstitution = async (id, payload = {}) => {
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || errData.detail || 'Failed to delete institution');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to delete institution'));
   }
   return true;
 };
@@ -149,10 +142,8 @@ export const deleteInstitution = async (id, payload = {}) => {
 // Dynamic Academy / Institution Categories API (SP Management)
 // ========================================================
 
-export const getInstitutionCategories = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.all) query.append('all', 'true');
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getInstitutionCategories = async (params: ApiQueryParams = {}): Promise<any[]> => {
+  const qs = buildQueryString(params, { skipAll: false });
   const response = await fetchWithAuth(`/api/v1/institution-categories/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to load academy categories (Status: ${response.status})`);
@@ -161,51 +152,40 @@ export const getInstitutionCategories = async (params = {}) => {
   return Array.isArray(data) ? data : data.results || [];
 };
 
-export const createInstitutionCategory = async (data) => {
+export const createInstitutionCategory = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/institution-categories/', {
     method: 'POST',
     body: JSON.stringify(data),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    let msg = errData.error || errData.detail;
-    if (!msg && typeof errData === 'object') {
-      msg = Object.entries(errData)
-        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
-        .join(' | ');
-    }
-    throw new Error(msg || 'Failed to create category');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to create category'));
   }
   return await response.json();
 };
 
-export const updateInstitutionCategory = async (id, data) => {
+export const updateInstitutionCategory = async (
+  id: string | number,
+  data: Record<string, unknown>
+): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/institution-categories/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify(data),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    let msg = errData.error || errData.detail;
-    if (!msg && typeof errData === 'object') {
-      msg = Object.entries(errData)
-        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
-        .join(' | ');
-    }
-    throw new Error(msg || 'Failed to update category');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to update category'));
   }
   return await response.json();
 };
 
-export const deleteInstitutionCategory = async (id) => {
+export const deleteInstitutionCategory = async (id: string | number): Promise<boolean> => {
   const response = await fetchWithAuth(`/api/v1/institution-categories/${id}/`, {
     method: 'DELETE',
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || errData.detail || 'Failed to delete category');
+    throw new Error(extractApiErrorMessage(errData, 'Failed to delete category'));
   }
   return true;
 };
-
-

@@ -56,3 +56,4 @@ modern-report/
 
 # Local Netlify folder
 .netlify
+.neon

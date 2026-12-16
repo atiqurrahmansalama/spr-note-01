@@ -1,14 +1,15 @@
 import { fetchWithAuth } from '../utils/authService';
+import { buildQueryString, type ApiQueryParams } from './apiUtils';
 
 // ─── Academic Goals API ───────────────────────────────────────────────────────
-export async function getAcademicGoals(params = {}) {
-  const query = new URLSearchParams(params).toString();
-  const res = await fetchWithAuth(`/api/v1/academic/goals/${query ? `?${query}` : ''}`);
+export async function getAcademicGoals(params: ApiQueryParams = {}): Promise<any> {
+  const qs = buildQueryString(params, { skipAll: false });
+  const res = await fetchWithAuth(`/api/v1/academic/goals/${qs}`);
   if (!res.ok) throw new Error('Failed to fetch academic goals');
   return res.json();
 }
 
-export async function createAcademicGoal(data) {
+export async function createAcademicGoal(data: Record<string, unknown>): Promise<any> {
   const res = await fetchWithAuth('/api/v1/academic/goals/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -18,7 +19,10 @@ export async function createAcademicGoal(data) {
   return res.json();
 }
 
-export async function updateAcademicGoal(id, data) {
+export async function updateAcademicGoal(
+  id: string | number,
+  data: Record<string, unknown>
+): Promise<any> {
   const res = await fetchWithAuth(`/api/v1/academic/goals/${id}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -28,7 +32,11 @@ export async function updateAcademicGoal(id, data) {
   return res.json();
 }
 
-export async function updateGoalProgress(id, current_progress, notes = '') {
+export async function updateGoalProgress(
+  id: string | number,
+  current_progress: number,
+  notes = ''
+): Promise<any> {
   const res = await fetchWithAuth(`/api/v1/academic/goals/${id}/update-progress/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -38,7 +46,7 @@ export async function updateGoalProgress(id, current_progress, notes = '') {
   return res.json();
 }
 
-export async function deleteAcademicGoal(id) {
+export async function deleteAcademicGoal(id: string | number): Promise<boolean> {
   const res = await fetchWithAuth(`/api/v1/academic/goals/${id}/`, {
     method: 'DELETE',
   });
@@ -47,14 +55,14 @@ export async function deleteAcademicGoal(id) {
 }
 
 // ─── Daily Lesson Plans API ──────────────────────────────────────────────────
-export async function getDailyLessons(params = {}) {
-  const query = new URLSearchParams(params).toString();
-  const res = await fetchWithAuth(`/api/v1/learning/daily-lessons/${query ? `?${query}` : ''}`);
+export async function getDailyLessons(params: ApiQueryParams = {}): Promise<any> {
+  const qs = buildQueryString(params, { skipAll: false });
+  const res = await fetchWithAuth(`/api/v1/learning/daily-lessons/${qs}`);
   if (!res.ok) throw new Error('Failed to fetch daily lessons');
   return res.json();
 }
 
-export async function createDailyLesson(data) {
+export async function createDailyLesson(data: Record<string, unknown>): Promise<any> {
   const res = await fetchWithAuth('/api/v1/learning/daily-lessons/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,7 +72,10 @@ export async function createDailyLesson(data) {
   return res.json();
 }
 
-export async function updateDailyLesson(id, data) {
+export async function updateDailyLesson(
+  id: string | number,
+  data: Record<string, unknown>
+): Promise<any> {
   const res = await fetchWithAuth(`/api/v1/learning/daily-lessons/${id}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -74,7 +85,7 @@ export async function updateDailyLesson(id, data) {
   return res.json();
 }
 
-export async function deleteDailyLesson(id) {
+export async function deleteDailyLesson(id: string | number): Promise<boolean> {
   const res = await fetchWithAuth(`/api/v1/learning/daily-lessons/${id}/`, {
     method: 'DELETE',
   });
@@ -82,7 +93,10 @@ export async function deleteDailyLesson(id) {
   return true;
 }
 
-export async function bulkEvaluateLesson(lessonId, evaluations) {
+export async function bulkEvaluateLesson(
+  lessonId: string | number,
+  evaluations: unknown[]
+): Promise<any> {
   const res = await fetchWithAuth(`/api/v1/learning/daily-lessons/${lessonId}/bulk-evaluate/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -93,14 +107,14 @@ export async function bulkEvaluateLesson(lessonId, evaluations) {
 }
 
 // ─── Lesson Evaluations API ──────────────────────────────────────────────────
-export async function getLessonEvaluations(params = {}) {
-  const query = new URLSearchParams(params).toString();
-  const res = await fetchWithAuth(`/api/v1/learning/evaluations/${query ? `?${query}` : ''}`);
+export async function getLessonEvaluations(params: ApiQueryParams = {}): Promise<any> {
+  const qs = buildQueryString(params, { skipAll: false });
+  const res = await fetchWithAuth(`/api/v1/learning/evaluations/${qs}`);
   if (!res.ok) throw new Error('Failed to fetch evaluations');
   return res.json();
 }
 
-export async function saveLessonEvaluation(data) {
+export async function saveLessonEvaluation(data: Record<string, any>): Promise<any> {
   const method = data.id ? 'PATCH' : 'POST';
   const url = data.id ? `/api/v1/learning/evaluations/${data.id}/` : '/api/v1/learning/evaluations/';
   const res = await fetchWithAuth(url, {
@@ -112,7 +126,7 @@ export async function saveLessonEvaluation(data) {
   return res.json();
 }
 
-export async function deleteLessonEvaluation(id) {
+export async function deleteLessonEvaluation(id: string | number): Promise<boolean> {
   const res = await fetchWithAuth(`/api/v1/learning/evaluations/${id}/`, {
     method: 'DELETE',
   });
@@ -121,14 +135,14 @@ export async function deleteLessonEvaluation(id) {
 }
 
 // ─── Homework Assignments API ────────────────────────────────────────────────
-export async function getHomeworkAssignments(params = {}) {
-  const query = new URLSearchParams(params).toString();
-  const res = await fetchWithAuth(`/api/v1/learning/homeworks/${query ? `?${query}` : ''}`);
+export async function getHomeworkAssignments(params: ApiQueryParams = {}): Promise<any> {
+  const qs = buildQueryString(params, { skipAll: false });
+  const res = await fetchWithAuth(`/api/v1/learning/homeworks/${qs}`);
   if (!res.ok) throw new Error('Failed to fetch homework assignments');
   return res.json();
 }
 
-export async function createHomeworkAssignment(data) {
+export async function createHomeworkAssignment(data: Record<string, unknown>): Promise<any> {
   const res = await fetchWithAuth('/api/v1/learning/homeworks/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -138,7 +152,10 @@ export async function createHomeworkAssignment(data) {
   return res.json();
 }
 
-export async function updateHomeworkAssignment(id, data) {
+export async function updateHomeworkAssignment(
+  id: string | number,
+  data: Record<string, unknown>
+): Promise<any> {
   const res = await fetchWithAuth(`/api/v1/learning/homeworks/${id}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -148,7 +165,7 @@ export async function updateHomeworkAssignment(id, data) {
   return res.json();
 }
 
-export async function deleteHomeworkAssignment(id) {
+export async function deleteHomeworkAssignment(id: string | number): Promise<boolean> {
   const res = await fetchWithAuth(`/api/v1/learning/homeworks/${id}/`, {
     method: 'DELETE',
   });
@@ -156,7 +173,11 @@ export async function deleteHomeworkAssignment(id) {
   return true;
 }
 
-export async function evaluateHomeworkSubmission(submissionId, marks, feedback) {
+export async function evaluateHomeworkSubmission(
+  submissionId: string | number,
+  marks: number,
+  feedback: string
+): Promise<any> {
   const res = await fetchWithAuth(`/api/v1/learning/homework-submissions/${submissionId}/evaluate/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -167,9 +188,9 @@ export async function evaluateHomeworkSubmission(submissionId, marks, feedback) 
 }
 
 // ─── Multi-Period Report Analytics API ───────────────────────────────────────
-export async function getMultiPeriodReport(params = {}) {
-  const query = new URLSearchParams(params).toString();
-  const res = await fetchWithAuth(`/api/v1/learning/reports/multi-period-summary/${query ? `?${query}` : ''}`);
+export async function getMultiPeriodReport(params: ApiQueryParams = {}): Promise<any> {
+  const qs = buildQueryString(params, { skipAll: false });
+  const res = await fetchWithAuth(`/api/v1/learning/reports/multi-period-summary/${qs}`);
   if (!res.ok) throw new Error('Failed to fetch report summary');
   return res.json();
 }

@@ -1,8 +1,31 @@
-import axios from 'axios';
+import axios, {
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { auth as authStore, getDeviceId } from '../utils/localStore';
 import { API_BASE_URL } from '../config/api';
 
-const apiClient = axios.create({
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+interface PendingRefreshPromise {
+  resolve: (token: string | null) => void;
+  reject: (error: unknown) => void;
+}
+
+interface DemoErrorPayload {
+  code?: string;
+  detail?: string;
+  details?: {
+    code?: string;
+    detail?: string;
+  };
+}
+
+const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
@@ -10,9 +33,9 @@ const apiClient = axios.create({
 });
 
 let isRefreshing = false;
-let failedQueue = [];
+let failedQueue: PendingRefreshPromise[] = [];
 
-const processQueue = (error, token = null) => {
+const processQueue = (error: unknown, token: string | null = null): void => {
   failedQueue.forEach((prom) => {
     if (error) {
       prom.reject(error);
@@ -23,9 +46,29 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
+const emitDemoReadonlyBlockedIfNeeded = (error: AxiosError<DemoErrorPayload>): void => {
+  const errPayload = error.response?.data;
+  const isDemoReadonlyError =
+    error.response?.status === 403 &&
+    (errPayload?.code === 'DEMO_READ_ONLY' || errPayload?.details?.code === 'DEMO_READ_ONLY');
+
+  if (isDemoReadonlyError && typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('spr_demo_readonly_blocked', {
+        detail: {
+          message:
+            errPayload?.detail ||
+            errPayload?.details?.detail ||
+            'Demo sandbox mode is read-only. Modifications are disabled.',
+        },
+      })
+    );
+  }
+};
+
 // Request Interceptor: Attach Access Token and X-Tenant-ID
 apiClient.interceptors.request.use(
-  (config) => {
+  (config: InternalAxiosRequestConfig) => {
     const token = authStore.getAccessToken();
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -43,25 +86,26 @@ apiClient.interceptors.request.use(
 
     return config;
   },
-  (error) => Promise.reject(error)
+  (error: unknown) => Promise.reject(error)
 );
 
 // Response Interceptor: Automatic Silent Token Refresh on 401
 apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
+  (response: AxiosResponse) => response,
+  async (error: AxiosError<DemoErrorPayload>) => {
+    const originalRequest = error.config as RetryableRequestConfig | undefined;
 
     if (
+      originalRequest &&
       error.response &&
       error.response.status === 401 &&
       !originalRequest._retry &&
-      !originalRequest.url.includes('/auth/token/refresh/') &&
-      !originalRequest.url.includes('/auth/google/') &&
-      !originalRequest.url.includes('/token/')
+      !originalRequest.url?.includes('/auth/token/refresh/') &&
+      !originalRequest.url?.includes('/auth/google/') &&
+      !originalRequest.url?.includes('/token/')
     ) {
       if (isRefreshing) {
-        return new Promise((resolve, reject) => {
+        return new Promise<string | null>((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
           .then((token) => {
@@ -81,32 +125,17 @@ apiClient.interceptors.response.use(
         if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
           window.location.href = '/login';
         }
-        const errPayload = error.response?.data;
-    const isDemoReadonlyError =
-      error.response?.status === 403 &&
-      (errPayload?.code === 'DEMO_READ_ONLY' || errPayload?.details?.code === 'DEMO_READ_ONLY');
-
-    if (isDemoReadonlyError && typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('spr_demo_readonly_blocked', {
-          detail: {
-            message:
-              errPayload?.detail ||
-              errPayload?.details?.detail ||
-              'Demo sandbox mode is read-only. Modifications are disabled.',
-          },
-        })
-      );
-    }
-
-    return Promise.reject(error);
+        emitDemoReadonlyBlockedIfNeeded(error);
+        return Promise.reject(error);
       }
 
       try {
         const refreshEndpoint = API_BASE_URL
           ? `${API_BASE_URL.replace(/\/+$/, '')}/api/v1/auth/token/refresh/`
           : '/api/v1/auth/token/refresh/';
-        const response = await axios.post(refreshEndpoint, { refresh: refreshToken });
+        const response = await axios.post<{ access?: string; refresh?: string }>(refreshEndpoint, {
+          refresh: refreshToken,
+        });
 
         if (response.status === 200 && response.data.access) {
           const newAccessToken = response.data.access;
@@ -125,26 +154,29 @@ apiClient.interceptors.response.use(
           return apiClient(originalRequest);
         }
       } catch (refreshErr) {
+        const axiosRefreshErr = refreshErr as AxiosError;
         processQueue(refreshErr, null);
         isRefreshing = false;
 
         // Check if another tab recently refreshed the access token in localStorage
         const latestToken = authStore.getAccessToken();
-        const requestAuthToken = (originalRequest.headers?.Authorization || '').replace('Bearer ', '').trim();
+        const requestAuthToken = String(originalRequest.headers?.Authorization || '')
+          .replace('Bearer ', '')
+          .trim();
         if (latestToken && latestToken !== requestAuthToken) {
           apiClient.defaults.headers.common.Authorization = `Bearer ${latestToken}`;
           originalRequest.headers.Authorization = `Bearer ${latestToken}`;
           return apiClient(originalRequest);
         }
-        
-        // Only clear tokens and redirect to login if the server explicitly rejected the refresh token (e.g. 400, 401, 403)
-        // AND no other tab has written a new valid token.
-        const status = refreshErr.response?.status;
+
+        const status = axiosRefreshErr.response?.status;
         if (status && (status === 400 || status === 401 || status === 403)) {
           const freshToken = authStore.getAccessToken();
           if (!freshToken) {
             authStore.clearTokens();
-            import('../offline').then(({ purgeAllUserData }) => purgeAllUserData()).catch(() => {});
+            import('../offline')
+              .then(({ purgeAllUserData }) => purgeAllUserData())
+              .catch(() => {});
             if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
               window.location.href = '/login';
             }
@@ -154,24 +186,7 @@ apiClient.interceptors.response.use(
       }
     }
 
-    const errPayload = error.response?.data;
-    const isDemoReadonlyError =
-      error.response?.status === 403 &&
-      (errPayload?.code === 'DEMO_READ_ONLY' || errPayload?.details?.code === 'DEMO_READ_ONLY');
-
-    if (isDemoReadonlyError && typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('spr_demo_readonly_blocked', {
-          detail: {
-            message:
-              errPayload?.detail ||
-              errPayload?.details?.detail ||
-              'Demo sandbox mode is read-only. Modifications are disabled.',
-          },
-        })
-      );
-    }
-
+    emitDemoReadonlyBlockedIfNeeded(error);
     return Promise.reject(error);
   }
 );

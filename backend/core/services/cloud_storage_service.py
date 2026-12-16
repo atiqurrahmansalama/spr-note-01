@@ -49,24 +49,61 @@ class CloudStorageService:
         supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY")
         bucket_name = os.getenv("SUPABASE_STORAGE_BUCKET", DEFAULT_BUCKET)
 
-        # S3 / R2 credentials fallback
-        s3_endpoint = os.getenv("R2_ENDPOINT_URL") or os.getenv("AWS_S3_ENDPOINT_URL")
-        s3_key = os.getenv("R2_ACCESS_KEY") or os.getenv("AWS_ACCESS_KEY_ID")
-        s3_secret = os.getenv("R2_SECRET_KEY") or os.getenv("AWS_SECRET_ACCESS_KEY")
-        s3_bucket = os.getenv("R2_BUCKET_NAME") or os.getenv("AWS_STORAGE_BUCKET_NAME", bucket_name)
+        # S3 / Neon Object Storage / R2 credentials discovery
+        s3_endpoint = (
+            os.getenv("AWS_S3_ENDPOINT_URL")
+            or os.getenv("AWS_ENDPOINT_URL_S3")
+            or os.getenv("R2_ENDPOINT_URL")
+        )
+        s3_key = os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("R2_ACCESS_KEY")
+        s3_secret = os.getenv("AWS_SECRET_ACCESS_KEY") or os.getenv("R2_SECRET_KEY")
+        s3_region = os.getenv("AWS_S3_REGION_NAME") or os.getenv("AWS_REGION") or "us-east-1"
+        s3_bucket = os.getenv("AWS_STORAGE_BUCKET_NAME") or os.getenv("R2_BUCKET_NAME") or "uploads"
 
         is_supabase_ready = bool(supabase_url and supabase_key)
         is_s3_ready = bool(s3_endpoint and s3_key and s3_secret)
+        is_neon_s3 = bool(s3_endpoint and "neon" in s3_endpoint.lower())
+
+        provider = (
+            "Neon Object Storage"
+            if (is_s3_ready and is_neon_s3)
+            else ("Cloudflare R2 / S3" if is_s3_ready else ("Supabase Storage" if is_supabase_ready else "Cloud Object Storage (Unconfigured)"))
+        )
 
         return {
-            "provider": "Supabase Storage" if is_supabase_ready else ("Cloudflare R2 / S3" if is_s3_ready else "Supabase Storage (Configuration Ready)"),
+            "provider": provider,
             "is_configured": is_supabase_ready or is_s3_ready,
             "project_ref": project_ref,
             "supabase_url": supabase_url,
             "supabase_key_set": bool(supabase_key),
-            "bucket_name": bucket_name,
+            "bucket_name": s3_bucket if is_s3_ready else bucket_name,
             "s3_ready": is_s3_ready,
+            "s3_endpoint": s3_endpoint,
+            "s3_region": s3_region,
+            "s3_bucket": s3_bucket,
         }
+
+    @classmethod
+    def _build_s3_client(cls):
+        """Constructs a boto3 S3 client configured with path-style addressing for Neon Object Storage."""
+        import boto3
+        from botocore.config import Config
+
+        creds = cls.get_cloud_credentials()
+        if not creds.get("s3_ready"):
+            return None, creds
+
+        s3_key = os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("R2_ACCESS_KEY")
+        s3_secret = os.getenv("AWS_SECRET_ACCESS_KEY") or os.getenv("R2_SECRET_KEY")
+        client = boto3.client(
+            "s3",
+            endpoint_url=creds["s3_endpoint"],
+            region_name=creds["s3_region"],
+            aws_access_key_id=s3_key,
+            aws_secret_access_key=s3_secret,
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+        return client, creds
 
     @classmethod
     def upload_archive(cls, file_path: Path) -> Dict[str, Any]:
@@ -148,6 +185,44 @@ class CloudStorageService:
                 logger.error(f"[CloudStorage] Upload failed: {e}")
                 return {"success": False, "status": "FAILED", "error": str(e)}
 
+        # S3-compatible upload (Neon Object Storage / Cloudflare R2 / AWS S3)
+        if creds.get("s3_ready"):
+            try:
+                client, _ = cls._build_s3_client()
+                bucket = creds["s3_bucket"]
+                object_key = f"enterprise_backups/{file_name}"
+                content_type = "application/gzip" if "gz" in file_name else "application/octet-stream"
+                client.upload_file(
+                    str(p),
+                    bucket,
+                    object_key,
+                    ExtraArgs={"ContentType": content_type},
+                )
+
+                sidecar = p.with_suffix("").with_suffix(".sha256")
+                if sidecar.exists():
+                    client.upload_file(
+                        str(sidecar),
+                        bucket,
+                        f"enterprise_backups/{sidecar.name}",
+                        ExtraArgs={"ContentType": "text/plain"},
+                    )
+
+                logger.info(f"[CloudStorage] Uploaded {file_name} to {creds['provider']} bucket '{bucket}' ({object_key}).")
+                return {
+                    "success": True,
+                    "status": "SYNCED",
+                    "provider": creds["provider"],
+                    "bucket": bucket,
+                    "object_key": object_key,
+                    "file_name": file_name,
+                    "size_mb": round(file_size / (1024 * 1024), 2),
+                    "uploaded_at": timezone.now().isoformat(),
+                }
+            except Exception as e:
+                logger.error(f"[CloudStorage] S3/Neon upload failed: {e}")
+                return {"success": False, "status": "FAILED", "error": str(e)}
+
         # Default / Staged Vault (Ready for credentials)
         logger.info(
             f"[CloudStorage] Local archive '{file_name}' ({round(file_size/(1024*1024), 2)} MB) "
@@ -171,11 +246,37 @@ class CloudStorageService:
         Tests cloud connection and bucket access.
         """
         creds = cls.get_cloud_credentials()
+        if creds.get("s3_ready"):
+            try:
+                client, _ = cls._build_s3_client()
+                bucket = creds["s3_bucket"]
+                client.head_bucket(Bucket=bucket)
+                return {
+                    "success": True,
+                    "provider": creds["provider"],
+                    "is_configured": True,
+                    "bucket_name": bucket,
+                    "s3_endpoint": creds["s3_endpoint"],
+                    "s3_region": creds["s3_region"],
+                    "message": f"{creds['provider']} bucket '{bucket}' is connected and writable.",
+                    "timestamp": datetime.now(dt_timezone.utc).isoformat(),
+                }
+            except Exception as e:
+                return {
+                    "success": False,
+                    "provider": creds["provider"],
+                    "is_configured": True,
+                    "bucket_name": creds.get("s3_bucket"),
+                    "error": str(e),
+                    "message": f"{creds['provider']} connection check failed.",
+                    "timestamp": datetime.now(dt_timezone.utc).isoformat(),
+                }
+
         return {
             "success": True,
             "provider": creds["provider"],
             "is_configured": creds["is_configured"],
-            "project_ref": creds.get("project_ref", "ssorxchifggiomvrhtam"),
+            "project_ref": creds.get("project_ref"),
             "supabase_url": creds.get("supabase_url"),
             "bucket_name": creds.get("bucket_name"),
             "message": "Cloud Vault storage bridge is operational.",

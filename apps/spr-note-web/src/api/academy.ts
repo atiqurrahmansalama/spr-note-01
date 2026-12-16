@@ -1,67 +1,48 @@
 import { fetchWithAuth } from '../utils/authService';
+import {
+  buildQueryString,
+  extractApiErrorMessage,
+  type ApiQueryParams,
+} from './apiUtils';
 
 /**
  * Enterprise Academy Multi-Branch, Section & Period API Client
  */
 
-/**
- * Universal error extractor for DRF API responses, custom exception wrappers, and field errors.
- */
-export const extractApiErrorMessage = (err, fallback = 'Operation failed') => {
-  if (!err) return fallback;
-  if (typeof err === 'string' && err.trim()) return err;
+export { extractApiErrorMessage };
 
-  const extractFromObject = (obj) => {
-    if (!obj || typeof obj !== 'object') return null;
-    if (Array.isArray(obj)) {
-      for (const item of obj) {
-        const msg = extractFromObject(item);
-        if (msg) return msg;
-      }
-      return null;
-    }
-    if (obj.non_field_errors && Array.isArray(obj.non_field_errors) && obj.non_field_errors[0]) {
-      return String(obj.non_field_errors[0]);
-    }
-    if (obj.error && typeof obj.error === 'string' && obj.error.trim()) return obj.error;
-    if (obj.detail && typeof obj.detail === 'string' && obj.detail.trim()) return obj.detail;
-    if (obj.message && typeof obj.message === 'string' && obj.message.trim()) return obj.message;
+export interface BranchRecord {
+  id: string;
+  name?: string;
+  branch_type?: string;
+  is_active?: boolean;
+  [key: string]: unknown;
+}
 
-    // Check field-level errors (e.g. { institution: [...], name: [...] })
-    for (const key of Object.keys(obj)) {
-      if (['status_code', 'success', 'request_id', 'error_type'].includes(key)) continue;
-      const val = obj[key];
-      if (Array.isArray(val) && val[0]) {
-        return key === 'details' ? extractFromObject(val) : `${key}: ${String(val[0])}`;
-      }
-      if (typeof val === 'string' && val.trim()) {
-        return key === 'details' ? val : `${key}: ${val}`;
-      }
-      if (typeof val === 'object' && val !== null) {
-        const nested = extractFromObject(val);
-        if (nested) return nested;
-      }
-    }
-    return null;
-  };
+export interface SectionRecord {
+  id: string;
+  section_name?: string;
+  [key: string]: unknown;
+}
 
-  const extracted = (err.details ? extractFromObject(err.details) : null) || extractFromObject(err);
-  return extracted || err.error || err.detail || err.message || fallback;
-};
+export interface PeriodSlotRecord {
+  id: string;
+  period_name?: string;
+  [key: string]: unknown;
+}
+
+export interface DepartmentRecord {
+  id: string;
+  name?: string;
+  [key: string]: unknown;
+}
 
 // ==========================================
 // 1. ACADEMIC BRANCHES
 // ==========================================
 
-export const getBranches = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.search) query.append('search', params.search);
-  if (params.branch_type && params.branch_type !== 'ALL') query.append('branch_type', params.branch_type);
-  if (params.type && params.type !== 'ALL') query.append('branch_type', params.type);
-  if (params.is_active && params.is_active !== 'ALL') query.append('is_active', params.is_active);
-  if (params.trash) query.append('trash', params.trash);
-
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getBranches = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString(params, { rename: { type: 'branch_type' } });
   const response = await fetchWithAuth(`/api/v1/academy/branches/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch branches (Status: ${response.status})`);
@@ -69,7 +50,7 @@ export const getBranches = async (params = {}) => {
   return await response.json();
 };
 
-export const getBranchDetails = async (id) => {
+export const getBranchDetails = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/branches/${id}/`);
   if (!response.ok) {
     throw new Error(`Failed to fetch branch details (Status: ${response.status})`);
@@ -77,7 +58,7 @@ export const getBranchDetails = async (id) => {
   return await response.json();
 };
 
-export const getBranchStats = async (id) => {
+export const getBranchStats = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/branches/${id}/stats/`);
   if (!response.ok) {
     throw new Error(`Failed to fetch branch statistics (Status: ${response.status})`);
@@ -85,10 +66,8 @@ export const getBranchStats = async (id) => {
   return await response.json();
 };
 
-export const getBranchMetrics = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getBranchMetrics = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString({ institution: params.institution });
   const response = await fetchWithAuth(`/api/v1/academy/branches/metrics/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch branch metrics (Status: ${response.status})`);
@@ -96,7 +75,7 @@ export const getBranchMetrics = async (params = {}) => {
   return await response.json();
 };
 
-export const createBranch = async (data) => {
+export const createBranch = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/academy/branches/', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -108,7 +87,7 @@ export const createBranch = async (data) => {
   return await response.json();
 };
 
-export const updateBranch = async (id, data) => {
+export const updateBranch = async (id: string | number, data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/branches/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify(data),
@@ -120,7 +99,7 @@ export const updateBranch = async (id, data) => {
   return await response.json();
 };
 
-export const deleteBranch = async (id) => {
+export const deleteBranch = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/branches/${id}/`, {
     method: 'DELETE',
   });
@@ -135,20 +114,10 @@ export const deleteBranch = async (id) => {
 // 2. CLASS SECTIONS
 // ==========================================
 
-export const getSections = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.search) query.append('search', params.search);
-  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
-  if (params.institution_id && params.institution_id !== 'ALL') query.append('institution', params.institution_id);
-  if (params.class && params.class !== 'ALL') query.append('class', params.class);
-  if (params.student_class && params.student_class !== 'ALL') query.append('class', params.student_class);
-  if (params.branch && params.branch !== 'ALL') query.append('branch', params.branch);
-  if (params.section_type && params.section_type !== 'ALL') query.append('section_type', params.section_type);
-  if (params.page_size) query.append('page_size', params.page_size);
-  if (params.all) query.append('all', 'true');
-  if (params.trash) query.append('trash', params.trash);
-
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getSections = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString(params, {
+    rename: { institution_id: 'institution', student_class: 'class' },
+  });
   const response = await fetchWithAuth(`/api/v1/academy/sections/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch sections (Status: ${response.status})`);
@@ -156,7 +125,7 @@ export const getSections = async (params = {}) => {
   return await response.json();
 };
 
-export const getSectionDetails = async (id) => {
+export const getSectionDetails = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/sections/${id}/`);
   if (!response.ok) {
     throw new Error(`Failed to fetch section details (Status: ${response.status})`);
@@ -164,11 +133,10 @@ export const getSectionDetails = async (id) => {
   return await response.json();
 };
 
-export const getSectionMetrics = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
-  if (params.institution_id && params.institution_id !== 'ALL') query.append('institution', params.institution_id);
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getSectionMetrics = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString(
+    { institution: params.institution || params.institution_id },
+  );
   const response = await fetchWithAuth(`/api/v1/academy/sections/metrics/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch section metrics (Status: ${response.status})`);
@@ -176,7 +144,7 @@ export const getSectionMetrics = async (params = {}) => {
   return await response.json();
 };
 
-export const createSection = async (data) => {
+export const createSection = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/academy/sections/', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -188,7 +156,7 @@ export const createSection = async (data) => {
   return await response.json();
 };
 
-export const updateSection = async (id, data) => {
+export const updateSection = async (id: string | number, data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/sections/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify(data),
@@ -200,7 +168,7 @@ export const updateSection = async (id, data) => {
   return await response.json();
 };
 
-export const deleteSection = async (id) => {
+export const deleteSection = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/sections/${id}/`, {
     method: 'DELETE',
   });
@@ -215,20 +183,8 @@ export const deleteSection = async (id) => {
 // 3. CLASS PERIOD SLOTS & ROUTINES
 // ==========================================
 
-export const getPeriodSlots = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.search) query.append('search', params.search);
-  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
-  if (params.department && params.department !== 'ALL') query.append('department', params.department);
-  if (params.class && params.class !== 'ALL') query.append('class', params.class);
-  if (params.branch && params.branch !== 'ALL') query.append('branch', params.branch);
-  if (params.teacher && params.teacher !== 'ALL') query.append('teacher', params.teacher);
-  if (params.slot_type && params.slot_type !== 'ALL') query.append('slot_type', params.slot_type);
-  if (params.page_size) query.append('page_size', params.page_size);
-  if (params.all) query.append('all', 'true');
-  if (params.trash) query.append('trash', params.trash);
-
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getPeriodSlots = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString(params);
   const response = await fetchWithAuth(`/api/v1/academy/periods/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch period slots (Status: ${response.status})`);
@@ -236,7 +192,7 @@ export const getPeriodSlots = async (params = {}) => {
   return await response.json();
 };
 
-export const getPeriodSlotDetails = async (id) => {
+export const getPeriodSlotDetails = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/periods/${id}/`);
   if (!response.ok) {
     throw new Error(`Failed to fetch period slot details (Status: ${response.status})`);
@@ -244,7 +200,7 @@ export const getPeriodSlotDetails = async (id) => {
   return await response.json();
 };
 
-export const createPeriodSlot = async (data) => {
+export const createPeriodSlot = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/academy/periods/', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -256,7 +212,7 @@ export const createPeriodSlot = async (data) => {
   return await response.json();
 };
 
-export const updatePeriodSlot = async (id, data) => {
+export const updatePeriodSlot = async (id: string | number, data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/periods/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify(data),
@@ -268,7 +224,7 @@ export const updatePeriodSlot = async (id, data) => {
   return await response.json();
 };
 
-export const deletePeriodSlot = async (id) => {
+export const deletePeriodSlot = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/academy/periods/${id}/`, {
     method: 'DELETE',
   });
@@ -279,7 +235,7 @@ export const deletePeriodSlot = async (id) => {
   return await response.json().catch(() => ({ status: 'success' }));
 };
 
-export const reorderPeriodSlots = async (slots) => {
+export const reorderPeriodSlots = async (slots: unknown): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/academy/periods/reorder/', {
     method: 'POST',
     body: JSON.stringify(slots),
@@ -295,17 +251,8 @@ export const reorderPeriodSlots = async (slots) => {
 // 4. ACADEMIC DEPARTMENTS
 // ==========================================
 
-export const getDepartments = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.search) query.append('search', params.search);
-  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
-  if (params.branch && params.branch !== 'ALL') query.append('branch', params.branch);
-  if (params.is_active !== undefined && params.is_active !== 'ALL') query.append('is_active', params.is_active);
-  if (params.has_quran_tracker !== undefined && params.has_quran_tracker !== 'ALL') query.append('has_quran_tracker', params.has_quran_tracker);
-  if (params.page_size) query.append('page_size', params.page_size);
-  if (params.all) query.append('all', 'true');
-
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getDepartments = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString(params);
   const response = await fetchWithAuth(`/api/v1/departments/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch departments (Status: ${response.status})`);
@@ -313,7 +260,7 @@ export const getDepartments = async (params = {}) => {
   return await response.json();
 };
 
-export const getDepartmentDetails = async (id) => {
+export const getDepartmentDetails = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/departments/${id}/`);
   if (!response.ok) {
     throw new Error(`Failed to fetch department details (Status: ${response.status})`);
@@ -321,10 +268,8 @@ export const getDepartmentDetails = async (id) => {
   return await response.json();
 };
 
-export const getDepartmentMetrics = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.institution && params.institution !== 'ALL') query.append('institution', params.institution);
-  const qs = query.toString() ? `?${query.toString()}` : '';
+export const getDepartmentMetrics = async (params: ApiQueryParams = {}): Promise<any> => {
+  const qs = buildQueryString({ institution: params.institution });
   const response = await fetchWithAuth(`/api/v1/departments/metrics/${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch department metrics (Status: ${response.status})`);
@@ -332,7 +277,7 @@ export const getDepartmentMetrics = async (params = {}) => {
   return await response.json();
 };
 
-export const createDepartment = async (data) => {
+export const createDepartment = async (data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth('/api/v1/departments/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -345,7 +290,7 @@ export const createDepartment = async (data) => {
   return await response.json();
 };
 
-export const updateDepartment = async (id, data) => {
+export const updateDepartment = async (id: string | number, data: Record<string, unknown>): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/departments/${id}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -358,7 +303,7 @@ export const updateDepartment = async (id, data) => {
   return await response.json();
 };
 
-export const deleteDepartment = async (id) => {
+export const deleteDepartment = async (id: string | number): Promise<any> => {
   const response = await fetchWithAuth(`/api/v1/departments/${id}/`, {
     method: 'DELETE',
   });
@@ -368,4 +313,3 @@ export const deleteDepartment = async (id) => {
   }
   return await response.json().catch(() => ({ status: 'success' }));
 };
-
