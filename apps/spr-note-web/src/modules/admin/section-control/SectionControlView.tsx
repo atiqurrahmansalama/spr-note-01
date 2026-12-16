@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import PageContainer from '../../../components/layout/PageContainer';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import FloatingActionDock from '../../../components/ui/FloatingActionDock';
+import RouteLoadingFallback from '../../../components/ui/RouteLoadingFallback';
 import {
   GlobeIcon,
   UsersIcon,
@@ -238,64 +239,66 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
           loading={loadingLogs}
         />
       ) : loading && categories.length === 0 ? (
-        <div className="space-y-4 pt-2">
-          {[1, 2, 3].map((skeletonIdx) => (
-            <div
-              key={skeletonIdx}
-              className="p-5 rounded-2xl theme-bg-surface border-0 shadow-xs animate-pulse space-y-3"
-            >
-              <div className="h-4 w-44 rounded-md theme-bg-sub" />
-              <div className="space-y-2">
-                <div className="h-12 rounded-xl theme-bg-sub/60" />
-                <div className="h-12 rounded-xl theme-bg-sub/60" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <RouteLoadingFallback
+          variant="inline"
+          title={t('loading.title', 'Loading features & modules...')}
+          subtitle={t('loading.subtitle', 'Evaluating access rules and inheritance scopes')}
+        />
       ) : (
-        <div
-          className={`space-y-5 transition-opacity duration-150 ${
-            loading ? 'opacity-60 pointer-events-none' : ''
-          }`}
-        >
-          {categories.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl theme-bg-surface border-0 shadow-xs">
-              <p className="text-xs @[480px]:text-sm theme-text-secondary">
-                {t('empty.noSections', 'No configuration sections found.')}
-              </p>
-            </div>
-          ) : searchFilter && !hasMatchingSections ? (
-            <div className="p-8 text-center rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3">
-              <p className="text-xs @[480px]:text-sm theme-text-secondary">
-                {t(
-                  'empty.noSearchResults',
-                  `No features matched "${searchFilter}". Try a different search term.`,
-                  { query: searchFilter }
-                )}
-              </p>
-              <button
-                type="button"
-                onClick={() => setSearchFilter('')}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-app border-0 theme-text-primary hover:theme-bg-elevated cursor-pointer transition shadow-2xs"
-              >
-                {t('empty.clearSearch', 'Clear Search')}
-              </button>
-            </div>
-          ) : (
-            categories.map((category) => (
-              <SectionCategoryGroup
-                key={category.key}
-                category={category}
-                modifiedFlags={modifiedFlags}
-                searchFilter={searchFilter}
-                onToggle={handleToggle}
-                showStructureQuotas={isStructureScope}
-                structureQuotas={structureQuotas}
-                modifiedQuotas={modifiedQuotas}
-                onQuotaChange={handleQuotaChange}
+        <div className="relative space-y-5">
+          {loading && (
+            <div className="sticky top-4 z-20 flex justify-center">
+              <RouteLoadingFallback
+                variant="compact"
+                title={t('loading.title', 'Loading features & modules...')}
               />
-            ))
+            </div>
           )}
+          <div
+            className={`space-y-5 transition-opacity duration-150 ${
+              loading ? 'opacity-45 pointer-events-none' : ''
+            }`}
+          >
+            {categories.length === 0 ? (
+              <div className="p-8 text-center rounded-2xl theme-bg-surface border-0 shadow-xs">
+                <p className="text-xs @[480px]:text-sm theme-text-secondary">
+                  {t('empty.noSections', 'No configuration sections found.')}
+                </p>
+              </div>
+            ) : searchFilter && !hasMatchingSections ? (
+              <div className="p-8 text-center rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3">
+                <p className="text-xs @[480px]:text-sm theme-text-secondary">
+                  {t(
+                    'empty.noSearchResults',
+                    `No features matched "${searchFilter}". Try a different search term.`,
+                    { query: searchFilter }
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchFilter('')}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-app border-0 theme-text-primary hover:theme-bg-elevated cursor-pointer transition shadow-2xs"
+                >
+                  {t('empty.clearSearch', 'Clear Search')}
+                </button>
+              </div>
+            ) : (
+              categories.map((category) => (
+                <SectionCategoryGroup
+                  key={category.key}
+                  category={category}
+                  modifiedFlags={modifiedFlags}
+                  searchFilter={searchFilter}
+                  isGlobalScope={activeScope === 'global'}
+                  onToggle={handleToggle}
+                  showStructureQuotas={isStructureScope}
+                  structureQuotas={structureQuotas}
+                  modifiedQuotas={modifiedQuotas}
+                  onQuotaChange={handleQuotaChange}
+                />
+              ))
+            )}
+          </div>
         </div>
       )}
 

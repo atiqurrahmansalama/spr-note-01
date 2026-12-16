@@ -130,6 +130,8 @@ export const ar = {
     unsaved: 'غير محفوظ',
     disabledByParent: 'معطل بواسطة الوحدة الرئيسية',
     disabledByParentClickToEnable: 'معطل بواسطة الوحدة الرئيسية (انقر للتمكين مع الوحدة الأصل)',
+    disabledGlobally: 'معطل عام',
+    disabledGloballyTooltip: 'هذه الميزة معطلة في الإعدادات العامة. قم بتمكينها من تبويب الإعدادات العامة أولاً.',
     globalDefault: 'افتراضي عام',
     roleOverride: 'تجاوز الدور',
     academyOverride: 'تجاوز الأكاديمية',
@@ -167,6 +169,12 @@ export const ar = {
     paginationItemLabel: 'سجلات',
   },
 
+  loading: {
+    title: 'جارٍ تحميل الميزات والوحدات...',
+    subtitle: 'جارٍ تقييم قواعد الوصول ونطاقات التوريث',
+    auditSubtitle: 'جارٍ استرجاع أحدث تغييرات التكوين',
+  },
+
   empty: {
     noSections: 'لم يتم العثور على فئات أو قواعد ميزات للنطاق المحدد.',
     noSearchResults: 'لم تتطابق أي ميزات مع "{{query}}". جرب عبارة بحث مختلفة.',
@@ -184,6 +192,7 @@ export const ar = {
     resetError: 'فشل في إعادة تعيين التجاوزات',
     globalResetBlocked: 'لا يمكن إعادة تعيين الإعدادات العامة الافتراضية. عدّل الميزات بشكل منفصل.',
     forceApplyPrompt: 'قم بتبديل الميزات أولاً، ثم انقر هنا لتطبيقها إجبارياً على الجميع.',
+    blockedByGlobal: 'معطل في الإعدادات العامة. يرجى تمكينه من الإعدادات العامة أولاً.',
     loadAuditError: 'فشل تحميل سجلات التدقيق',
   },
 };

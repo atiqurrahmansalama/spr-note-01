@@ -389,8 +389,8 @@ export function useSectionControl() {
 
   // 3. Fetch Rules for selected scope and target
   const isLoadingRulesRef = useRef(false);
-  const loadRules = useCallback(async () => {
-    if (activeScope === 'audit' || isLoadingRulesRef.current) return;
+  const loadRules = useCallback(async (options?: { force?: boolean }) => {
+    if (activeScope === 'audit' || (!options?.force && isLoadingRulesRef.current)) return;
     isLoadingRulesRef.current = true;
     setLoading(true);
     setModifiedFlags({});
@@ -789,11 +789,11 @@ export function useSectionControl() {
 
         setModifiedFlags({});
         setModifiedQuotas({});
-        refetchConfig();
-        if (hasQuotaMods && refreshInstitutions) {
-          refreshInstitutions();
-        }
-        loadRules();
+        await Promise.all([
+          refetchConfig(),
+          hasQuotaMods && refreshInstitutions ? refreshInstitutions() : Promise.resolve(),
+          loadRules({ force: true }),
+        ]);
       } else {
         const errorData = await res.json().catch(() => null);
         console.error('[useSectionControl] Save batch error:', res.status, errorData);
@@ -860,11 +860,11 @@ export function useSectionControl() {
         setModifiedFlags({});
         setModifiedQuotas({});
         broadcastUpdate();
-        refetchConfig();
-        if (refreshInstitutions) {
-          refreshInstitutions();
-        }
-        loadRules();
+        await Promise.all([
+          refetchConfig(),
+          refreshInstitutions ? refreshInstitutions() : Promise.resolve(),
+          loadRules({ force: true }),
+        ]);
       } else {
         showToast(t('toasts.resetError', 'Failed to reset section overrides'), 'error');
       }
@@ -929,8 +929,7 @@ export function useSectionControl() {
 
         setModifiedFlags({});
         setModifiedQuotas({});
-        refetchConfig();
-        loadRules();
+        await Promise.all([refetchConfig(), loadRules({ force: true })]);
       } else {
         showToast(t('toasts.saveError', 'Updated global, but failed to clear subordinate overrides.'), 'warning');
       }

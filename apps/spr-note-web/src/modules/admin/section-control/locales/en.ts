@@ -130,6 +130,8 @@ export const en = {
     unsaved: 'Unsaved',
     disabledByParent: 'Disabled by Parent',
     disabledByParentClickToEnable: 'Disabled by parent (Click to enable with parent)',
+    disabledGlobally: 'Disabled Globally',
+    disabledGloballyTooltip: 'This feature is disabled in Global Defaults. Enable it in the Global Defaults tab first.',
     globalDefault: 'Global Default',
     roleOverride: 'Role Override',
     academyOverride: 'Academy Override',
@@ -167,6 +169,12 @@ export const en = {
     paginationItemLabel: 'records',
   },
 
+  loading: {
+    title: 'Loading features & modules...',
+    subtitle: 'Evaluating access rules and inheritance scopes',
+    auditSubtitle: 'Retrieving recent configuration changes',
+  },
+
   empty: {
     noSections: 'No categories or feature rules found for the selected scope.',
     noSearchResults: 'No features matched "{{query}}". Try a different search term.',
@@ -184,6 +192,7 @@ export const en = {
     resetError: 'Failed to reset feature overrides',
     globalResetBlocked: 'Global defaults cannot be reset. Modify individual flags instead.',
     forceApplyPrompt: 'Toggle features first, then click this to force-apply globally.',
+    blockedByGlobal: 'Disabled in Global Defaults. Enable it under Global Defaults first.',
     loadAuditError: 'Failed to load audit logs',
   },
 };

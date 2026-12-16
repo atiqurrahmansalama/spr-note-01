@@ -145,61 +145,79 @@ def sync_feature_registry_to_db():
     }
 
     # Ensure all baseline categories exist with proper ordering
-    cat_map = {}
-    for idx, (cat_key, cat_title) in enumerate(category_titles.items(), 1):
-        c, _ = AppSectionCategory.objects.update_or_create(
-            key=cat_key,
-            defaults={"title": cat_title, "order": idx}
-        )
-        cat_map[cat_key] = c
+    cat_map = {c.key: c for c in AppSectionCategory.objects.all()}
+    with transaction.atomic():
+        for idx, (cat_key, cat_title) in enumerate(category_titles.items(), 1):
+            existing_cat = cat_map.get(cat_key)
+            if existing_cat is None:
+                c = AppSectionCategory.objects.create(key=cat_key, title=cat_title, order=idx)
+                cat_map[cat_key] = c
+            elif existing_cat.title != cat_title or existing_cat.order != idx:
+                existing_cat.title = cat_title
+                existing_cat.order = idx
+                existing_cat.save(update_fields=["title", "order"])
 
-    # Sync FEATURE_REGISTRY to AppSection
-    registry_keys = set()
-    for item in FEATURE_REGISTRY:
-        registry_keys.add(item["key"])
-        cat_obj = cat_map.get(item["category"])
-        if not cat_obj:
-            cat_obj, _ = AppSectionCategory.objects.get_or_create(
-                key=item["category"],
-                defaults={"title": item["category"].title(), "order": 100}
+        # Sync FEATURE_REGISTRY to AppSection in batched operations (eliminates ~350 round-trip queries)
+        registry_keys = set()
+        existing_sections = {s.section_key: s for s in AppSection.objects.select_related("category").all()}
+        to_create = []
+        to_update = []
+
+        for item in FEATURE_REGISTRY:
+            registry_keys.add(item["key"])
+            cat_obj = cat_map.get(item["category"])
+            if not cat_obj:
+                cat_obj, _ = AppSectionCategory.objects.get_or_create(
+                    key=item["category"],
+                    defaults={"title": item["category"].title(), "order": 100}
+                )
+                cat_map[item["category"]] = cat_obj
+
+            sec_obj = existing_sections.get(item["key"])
+            if sec_obj is None:
+                to_create.append(
+                    AppSection(
+                        category=cat_obj,
+                        section_key=item["key"],
+                        title=item["label"],
+                        description=item["description"],
+                        is_parent=item["is_parent"],
+                        parent_key=item["parent_key"],
+                        is_globally_enabled=item["default_enabled"],
+                        order=item["sort_order"],
+                    )
+                )
+            else:
+                updates_map = {
+                    "category_id": cat_obj.id,
+                    "title": item["label"],
+                    "description": item["description"],
+                    "is_parent": item["is_parent"],
+                    "parent_key": item["parent_key"],
+                    "order": item["sort_order"],
+                }
+                changed = False
+                for field_name, new_val in updates_map.items():
+                    if getattr(sec_obj, field_name) != new_val:
+                        setattr(sec_obj, field_name, new_val)
+                        changed = True
+                if changed:
+                    to_update.append(sec_obj)
+
+        if to_create:
+            AppSection.objects.bulk_create(to_create, ignore_conflicts=True)
+        if to_update:
+            AppSection.objects.bulk_update(
+                to_update,
+                ["category", "title", "description", "is_parent", "parent_key", "order"],
+                batch_size=100,
             )
-            cat_map[item["category"]] = cat_obj
 
-        sec_obj, created = AppSection.objects.get_or_create(
-            section_key=item["key"],
-            defaults={
-                "category": cat_obj,
-                "title": item["label"],
-                "description": item["description"],
-                "is_parent": item["is_parent"],
-                "parent_key": item["parent_key"],
-                "is_globally_enabled": item["default_enabled"],
-                "order": item["sort_order"],
-            }
-        )
-        if not created:
-            # Update structural & descriptive metadata without overwriting customized Global Default toggles
-            changed_fields = []
-            updates_map = {
-                "category": cat_obj,
-                "title": item["label"],
-                "description": item["description"],
-                "is_parent": item["is_parent"],
-                "parent_key": item["parent_key"],
-                "order": item["sort_order"],
-            }
-            for field_name, new_val in updates_map.items():
-                if getattr(sec_obj, field_name) != new_val:
-                    setattr(sec_obj, field_name, new_val)
-                    changed_fields.append(field_name)
-            if changed_fields:
-                sec_obj.save(update_fields=changed_fields)
+        # Delete any AppSection rows in database that are NOT in FEATURE_REGISTRY
+        AppSection.objects.exclude(section_key__in=registry_keys).delete()
 
-    # Delete any AppSection rows in database that are NOT in FEATURE_REGISTRY
-    AppSection.objects.exclude(section_key__in=registry_keys).delete()
-
-    # Delete any AppSectionCategory rows in database that are NOT in category_titles
-    AppSectionCategory.objects.exclude(key__in=category_titles.keys()).delete()
+        # Delete any AppSectionCategory rows in database that are NOT in category_titles
+        AppSectionCategory.objects.exclude(key__in=category_titles.keys()).delete()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -211,14 +229,20 @@ _SECTION_SIGNALS_BOUND = False
 
 
 def get_section_config_cache_epoch() -> str:
-    """Returns active section-config cache epoch token."""
+    """
+    Returns active section-config cache epoch token synchronized across workers
+    via SYSTEM_FEATURE_VERSION in Postgres so multi-worker LocMemCache never serves stale flags.
+    """
     from django.core.cache import cache
+    from core.models import SystemSetting
     try:
-        val = cache.get(_SECTION_EPOCH_CACHE_KEY)
-        if val is None:
-            val = "1"
-            cache.set(_SECTION_EPOCH_CACHE_KEY, val, timeout=None)
-        return str(val)
+        db_ver = (
+            SystemSetting.objects.filter(key="SYSTEM_FEATURE_VERSION")
+            .values_list("value", flat=True)
+            .first()
+        ) or "1"
+        local_val = cache.get(_SECTION_EPOCH_CACHE_KEY) or "1"
+        return f"v{db_ver}:{local_val}"
     except Exception:
         return "1"
 

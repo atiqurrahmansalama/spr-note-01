@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronIcon } from '../../../../components/ui/Icons';
+import { useToast } from '../../../../context/ToastContext';
 import { useSectionTranslation } from '../hooks/useSectionTranslation';
 import { SectionItem, InheritanceOrigin } from '../types';
 
@@ -10,6 +11,7 @@ export interface SectionToggleCardProps {
   isParent?: boolean;
   isChild?: boolean;
   parentActive?: boolean;
+  isGlobalScope?: boolean;
   sourceActive?: boolean;
   sourceLabel?: string;
   onToggle: (sectionKey: string, currentVal: boolean) => void;
@@ -26,6 +28,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
   isParent = false,
   isChild = false,
   parentActive = true,
+  isGlobalScope = true,
   sourceActive = true,
   sourceLabel,
   onToggle,
@@ -35,10 +38,12 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
   onToggleExpand,
 }) => {
   const { t, formatNumber } = useSectionTranslation();
+  const { showToast } = useToast();
 
   const isBlockedBySource = sourceActive === false;
-  const isInteractive = (isChild ? parentActive : true) && !isBlockedBySource;
-  const isEffectivelyEnabled = (isChild ? parentActive && isEnabled : isEnabled) && !isBlockedBySource;
+  const isBlockedByGlobal = !isGlobalScope && section.is_globally_enabled === false;
+  const isBlocked = isBlockedBySource || isBlockedByGlobal;
+  const isEffectivelyEnabled = (isChild ? parentActive && isEnabled : isEnabled) && !isBlocked;
 
   const renderOriginBadge = (origin: InheritanceOrigin = 'GLOBAL') => {
     switch (origin) {
@@ -88,6 +93,17 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
 
   const handleCardClick = () => {
     if (isBlockedBySource) return;
+    if (isBlockedByGlobal) {
+      if (isExpandableParent) {
+        onToggleExpand?.();
+      } else {
+        showToast(
+          t('toasts.blockedByGlobal', 'Disabled in Global Defaults. Enable it under Global Defaults first.'),
+          'warning'
+        );
+      }
+      return;
+    }
     if (isExpandableParent) {
       onToggleExpand?.();
     } else if (hasSwitch) {
@@ -97,7 +113,14 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
 
   const handleSwitchToggle = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
-    if (isBlockedBySource || !hasSwitch) return;
+    if (!hasSwitch || isBlockedBySource) return;
+    if (isBlockedByGlobal) {
+      showToast(
+        t('toasts.blockedByGlobal', 'Disabled in Global Defaults. Enable it under Global Defaults first.'),
+        'warning'
+      );
+      return;
+    }
     onToggle(section.section_key, isEffectivelyEnabled);
   };
 
@@ -107,6 +130,8 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
       title={
         isBlockedBySource
           ? t('badges.blockedBySourceTooltip', `Source module "${sourceLabel}" is disabled. Enable it to activate this widget.`)
+          : isBlockedByGlobal
+          ? t('badges.disabledGloballyTooltip', 'This feature is disabled in Global Defaults. Enable it in the Global Defaults tab first.')
           : isExpandableParent
           ? section.title
           : !hasSwitch
@@ -118,7 +143,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           : t('actions.enable', 'Click to enable')
       }
       className={`group rounded-xl transition-all duration-150 select-none flex items-center justify-between gap-3 @[480px]:gap-4 px-3.5 py-2.5 @[480px]:px-4 @[480px]:py-3 cursor-pointer theme-bg-surface hover:theme-bg-elevated shadow-2xs border-0 ring-0 ${
-        isBlockedBySource ? 'opacity-70' : ''
+        isBlocked ? 'opacity-70' : ''
       }`}
     >
       {/* Left & Center: Streamlined Content (Click expands/collapses for parent rows) */}
@@ -165,6 +190,11 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
               {t('badges.requiresSource', `Requires: ${sourceLabel || 'Source Module'} (Disabled)`)}
             </span>
+          ) : isBlockedByGlobal ? (
+            <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] px-1.5 py-0.5 rounded font-mono font-bold shrink-0 border-0 flex items-center gap-1 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
+              {t('badges.disabledGlobally', 'Disabled Globally')}
+            </span>
           ) : isChild && !parentActive ? (
             <span className="theme-danger-badge text-[9px] px-1.5 py-0.5 rounded font-mono font-bold shrink-0">
               {t('badges.disabledByParent', 'Disabled by Parent')}
@@ -192,6 +222,8 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           title={
             isBlockedBySource
               ? t('badges.blockedBySourceTooltip', `Source module "${sourceLabel}" is disabled. Enable it to activate this widget.`)
+              : isBlockedByGlobal
+              ? t('badges.disabledGloballyTooltip', 'This feature is disabled in Global Defaults. Enable it in the Global Defaults tab first.')
               : isChild && !parentActive
               ? t('badges.disabledByParentClickToEnable', 'Disabled by parent (Click to enable with parent)')
               : isEffectivelyEnabled
@@ -202,6 +234,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           <div
             role="switch"
             aria-checked={isEffectivelyEnabled}
+            aria-disabled={isBlocked}
             aria-label={section.title}
             tabIndex={0}
             onKeyDown={(e) => {
@@ -211,7 +244,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
               }
             }}
             className={`relative inline-flex items-center rounded-full transition-all duration-200 shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-main)] select-none ${
-              isBlockedBySource
+              isBlocked
                 ? 'opacity-40 cursor-not-allowed'
                 : 'cursor-pointer hover:ring-2 hover:ring-[var(--accent-main)]/35'
             } ${

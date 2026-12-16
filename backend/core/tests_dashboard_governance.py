@@ -316,6 +316,37 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
         self.assertFalse(preview_admin.data["flags"]["dashboard_widget_recitation_trends"])
         self.assertTrue(preview_admin.data["flags"]["dashboard_widget_kpi_metrics"])
 
+        # 3. Attempting to enable a Globally-Disabled feature in Academy/Role scope returns 400 (no false 200 success)
+        blocked_academy_res = self.client.post(
+            "/api/v1/admin/section-control/update/",
+            {
+                "scope_type": "ACADEMY",
+                "target_identifier": str(self.inst_alpha.id),
+                "updates": [
+                    {"section_key": "dashboard_widget_finance_overview", "is_enabled": True}
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_academy_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 4. Re-enabling globally immediately restores visibility in both tree and evaluate
+        re_enable_res = self.client.post(
+            "/api/v1/admin/section-control/update/",
+            {
+                "scope_type": "GLOBAL",
+                "updates": [
+                    {"section_key": "dashboard_widget_finance_overview", "is_enabled": True}
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(re_enable_res.status_code, status.HTTP_200_OK)
+        self.client.force_authenticate(user=self.second_admin)
+        restored_eval = self.client.get("/api/v1/section-control/evaluate/")
+        self.assertEqual(restored_eval.status_code, status.HTTP_200_OK)
+        self.assertTrue(restored_eval.data["flags"]["dashboard_widget_finance_overview"])
+
     def test_google_staff_onboarding_upgrades_role_and_replaces_dummy_phone(self):
         role_guardian, _ = UserRole.objects.get_or_create(
             code="GUARDIAN",

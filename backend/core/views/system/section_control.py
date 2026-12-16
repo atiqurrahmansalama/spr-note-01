@@ -331,45 +331,58 @@ class ControlPanelSectionTreeView(APIView):
         scope = (request.query_params.get('scope') or request.query_params.get('scope_type') or 'global').upper()
         target_id = request.query_params.get('target_id', '')
 
-        # 0. Ensure feature registry is fully synced into AppSection database table
+        # 0. Ensure feature registry is fully synced into AppSection database table (single-query + epoch-cached)
+        from django.core.cache import cache
+        from core.legacy_services import get_section_config_cache_epoch
         from core.services import sync_feature_registry_to_db
         from core.feature_registry import FEATURE_REGISTRY
         registry_keys = {item["key"] for item in FEATURE_REGISTRY}
         widget_group_map = {item["key"]: item.get("widget_group", "") for item in FEATURE_REGISTRY}
         has_switch_map = {item["key"]: item.get("has_switch", True) for item in FEATURE_REGISTRY}
-        db_keys = set(AppSection.objects.values_list('section_key', flat=True))
-        needs_dashboard_parent_upgrade = AppSection.objects.filter(section_key='nav_dashboard', is_parent=False).exists()
-        needs_student_roster_parent_upgrade = AppSection.objects.filter(section_key='student_roster', is_parent=False).exists()
-        needs_standalone_parent_upgrade = not AppSection.objects.filter(section_key='system_standalone_modules').exists()
-        needs_campus_group_upgrade = not AppSection.objects.filter(section_key='campus_group_academies').exists()
-        needs_sidebar_features_upgrade = not AppSection.objects.filter(section_key='sidebar_features').exists()
-        needs_appearance_children_upgrade = (
-            not AppSection.objects.filter(section_key='appearance_mode_switcher').exists()
-            or AppSection.objects.filter(section_key='system_theme_switcher').exists()
-        )
-        needs_appearance_parent_upgrade = AppSection.objects.filter(
-            section_key='personalize_tab_appearance', is_parent=False
-        ).exists()
-        needs_reorg_v2_upgrade = (
-            not AppSection.objects.filter(section_key='nav_residential').exists()
-            or not AppSection.objects.filter(section_key='staff_official_duties').exists()
-            or AppSection.objects.filter(section_key='student_classes').exclude(parent_key='nav_academic_studies').exists()
-            or AppSection.objects.filter(section_key='calendar_view_official_duties').exclude(parent_key='staff_official_duties').exists()
-            or AppSection.objects.filter(section_key='campus_group_departments').exclude(parent_key='student_classes').exists()
-        )
-        if (
-            not registry_keys.issubset(db_keys)
-            or not AppSectionCategory.objects.exists()
-            or needs_dashboard_parent_upgrade
-            or needs_student_roster_parent_upgrade
-            or needs_standalone_parent_upgrade
-            or needs_campus_group_upgrade
-            or needs_sidebar_features_upgrade
-            or needs_appearance_children_upgrade
-            or needs_appearance_parent_upgrade
-            or needs_reorg_v2_upgrade
-        ):
-            sync_feature_registry_to_db()
+        tree_sync_cache_key = f"spr_sec_tree_synced:{get_section_config_cache_epoch()}"
+        if not cache.get(tree_sync_cache_key):
+            sec_meta = {
+                row["section_key"]: row
+                for row in AppSection.objects.values("section_key", "is_parent", "parent_key")
+            }
+            db_keys = set(sec_meta.keys())
+            needs_dashboard_parent_upgrade = (
+                "nav_dashboard" in sec_meta and not sec_meta["nav_dashboard"]["is_parent"]
+            )
+            needs_student_roster_parent_upgrade = (
+                "student_roster" in sec_meta and not sec_meta["student_roster"]["is_parent"]
+            )
+            needs_standalone_parent_upgrade = "system_standalone_modules" not in sec_meta
+            needs_campus_group_upgrade = "campus_group_academies" not in sec_meta
+            needs_sidebar_features_upgrade = "sidebar_features" not in sec_meta
+            needs_appearance_children_upgrade = (
+                "appearance_mode_switcher" not in sec_meta or "system_theme_switcher" in sec_meta
+            )
+            needs_appearance_parent_upgrade = (
+                "personalize_tab_appearance" in sec_meta
+                and not sec_meta["personalize_tab_appearance"]["is_parent"]
+            )
+            needs_reorg_v2_upgrade = (
+                "nav_residential" not in sec_meta
+                or "staff_official_duties" not in sec_meta
+                or ("student_classes" in sec_meta and sec_meta["student_classes"]["parent_key"] != "nav_academic_studies")
+                or ("calendar_view_official_duties" in sec_meta and sec_meta["calendar_view_official_duties"]["parent_key"] != "staff_official_duties")
+                or ("campus_group_departments" in sec_meta and sec_meta["campus_group_departments"]["parent_key"] != "student_classes")
+            )
+            if (
+                not registry_keys.issubset(db_keys)
+                or not AppSectionCategory.objects.exists()
+                or needs_dashboard_parent_upgrade
+                or needs_student_roster_parent_upgrade
+                or needs_standalone_parent_upgrade
+                or needs_campus_group_upgrade
+                or needs_sidebar_features_upgrade
+                or needs_appearance_children_upgrade
+                or needs_appearance_parent_upgrade
+                or needs_reorg_v2_upgrade
+            ):
+                sync_feature_registry_to_db()
+            cache.set(tree_sync_cache_key, 1, timeout=600)
 
         user_obj = None
         if scope == 'USER' and target_id:
@@ -572,7 +585,11 @@ class ControlPanelSectionTreeView(APIView):
                 payload["structure_quotas"] = get_global_structure_quotas()
             else:
                 payload["structure_quotas"] = get_effective_structure_quotas(inst_obj=inst_obj)
-        return Response(payload, status=status.HTTP_200_OK)
+        response = Response(payload, status=status.HTTP_200_OK)
+        response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response['Pragma'] = 'no-cache'
+        response['Expires'] = '0'
+        return response
 
 
 class SectionControlVersionView(APIView):
@@ -685,6 +702,12 @@ class ControlPanelBatchUpdateView(APIView):
                             )
 
                     prev_state = sec.is_globally_enabled
+
+                    # Prevent silent no-op success when enabling an override while Global Default is OFF
+                    if scope_type != 'GLOBAL' and enabled and not sec.is_globally_enabled:
+                        raise ValueError(
+                            f"Cannot enable '{sec.title}' in {scope_type.title()} scope while it is disabled in Global Defaults. Enable it in Global Defaults first."
+                        )
 
                     if scope_type == 'GLOBAL':
                         if sec.is_globally_enabled != enabled:

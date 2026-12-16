@@ -80,6 +80,7 @@ export interface SectionCategoryGroupProps {
   category: SectionCategory;
   modifiedFlags: Record<string, boolean>;
   searchFilter: string;
+  isGlobalScope?: boolean;
   onToggle: (sectionKey: string, currentVal: boolean) => void;
   showStructureQuotas?: boolean;
   structureQuotas?: StructureQuotas;
@@ -110,6 +111,7 @@ interface SectionTreeNodeProps {
   section: SectionItem;
   depth: number;
   parentActive: boolean;
+  isGlobalScope: boolean;
   modifiedFlags: Record<string, boolean>;
   searchFilter: string;
   expandedMap: Record<string, boolean>;
@@ -129,6 +131,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
   section,
   depth,
   parentActive,
+  isGlobalScope,
   modifiedFlags,
   searchFilter,
   expandedMap,
@@ -205,6 +208,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
         isParent={isParent}
         isChild={depth > 0}
         parentActive={parentActive}
+        isGlobalScope={isGlobalScope}
         sourceActive={sourceActive}
         sourceLabel={sourceLabel}
         hasChildren={hasChildren}
@@ -248,6 +252,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
                         section={child}
                         depth={depth + 1}
                         parentActive={parentActive && isEnabled}
+                        isGlobalScope={isGlobalScope}
                         modifiedFlags={modifiedFlags}
                         searchFilter={searchFilter}
                         expandedMap={expandedMap}
@@ -271,6 +276,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
                   section={child}
                   depth={depth + 1}
                   parentActive={section.has_switch === false ? parentActive : parentActive && isEnabled}
+                  isGlobalScope={isGlobalScope}
                   modifiedFlags={modifiedFlags}
                   searchFilter={searchFilter}
                   expandedMap={expandedMap}
@@ -323,6 +329,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
   category,
   modifiedFlags,
   searchFilter,
+  isGlobalScope = true,
   onToggle,
   showStructureQuotas = false,
   structureQuotas,
@@ -364,6 +371,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
             section={sec}
             depth={0}
             parentActive={true}
+            isGlobalScope={isGlobalScope}
             modifiedFlags={modifiedFlags}
             searchFilter={searchFilter}
             expandedMap={expandedMap}

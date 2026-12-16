@@ -14,6 +14,7 @@ export interface SectionItem {
   description?: string;
   widget_group?: string;
   is_enabled?: boolean;
+  is_globally_enabled?: boolean;
   effective_enabled: boolean;
   inheritance_origin?: InheritanceOrigin;
   is_parent?: boolean;

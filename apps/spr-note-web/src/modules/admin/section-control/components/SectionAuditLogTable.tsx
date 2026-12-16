@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import DataTable, { Column } from '../../../../components/ui/DataTable';
 import Pagination from '../../../../components/ui/Pagination';
+import RouteLoadingFallback from '../../../../components/ui/RouteLoadingFallback';
 import {
   TimerIcon,
   UserIcon,
@@ -67,7 +68,17 @@ export const SectionAuditLogTable: React.FC<SectionAuditLogTableProps> = ({
           else if (scope === 'ROLE') badgeClass = 'theme-purple-badge';
           else if (scope === 'USER') badgeClass = 'theme-accent theme-bg-sub border theme-border';
 
-          return (
+          if (loading) {
+    return (
+      <RouteLoadingFallback
+        variant="inline"
+        title={t('audit.loading', 'Loading audit log records...')}
+        subtitle={t('loading.auditSubtitle', 'Retrieving recent configuration changes')}
+      />
+    );
+  }
+
+  return (
             <span
               className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${badgeClass}`}
             >
@@ -87,7 +98,17 @@ export const SectionAuditLogTable: React.FC<SectionAuditLogTableProps> = ({
               log.target_identifier !== 'None' &&
               log.target_identifier !== '-'
           );
-          return (
+          if (loading) {
+    return (
+      <RouteLoadingFallback
+        variant="inline"
+        title={t('audit.loading', 'Loading audit log records...')}
+        subtitle={t('loading.auditSubtitle', 'Retrieving recent configuration changes')}
+      />
+    );
+  }
+
+  return (
             <span className="font-mono text-xs theme-text-primary">
               {hasTarget ? (
                 log.target_identifier
@@ -132,7 +153,17 @@ export const SectionAuditLogTable: React.FC<SectionAuditLogTableProps> = ({
           );
           const isUnset = log.previous_state === null || log.previous_state === undefined;
 
-          return (
+          if (loading) {
+    return (
+      <RouteLoadingFallback
+        variant="inline"
+        title={t('audit.loading', 'Loading audit log records...')}
+        subtitle={t('loading.auditSubtitle', 'Retrieving recent configuration changes')}
+      />
+    );
+  }
+
+  return (
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               <span
                 className={
@@ -208,6 +239,16 @@ export const SectionAuditLogTable: React.FC<SectionAuditLogTableProps> = ({
     const start = (safeCurrentPage - 1) * pageSize;
     return sortedLogs.slice(start, start + pageSize);
   }, [sortedLogs, safeCurrentPage, pageSize]);
+
+  if (loading) {
+    return (
+      <RouteLoadingFallback
+        variant="inline"
+        title={t('audit.loading', 'Loading audit log records...')}
+        subtitle={t('loading.auditSubtitle', 'Retrieving recent configuration changes')}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
