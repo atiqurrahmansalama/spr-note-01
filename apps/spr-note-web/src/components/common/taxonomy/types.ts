@@ -30,9 +30,11 @@ export interface TaxonomyExtraField {
 export interface TaxonomyItem {
   id: string | number;
   name: string;
+  name_i18n?: Record<string, string>;
   code?: string;
   type?: string;
   description?: string;
+  description_i18n?: Record<string, string>;
   order?: number;
   is_active?: boolean;
   [key: string]: any;
@@ -55,6 +57,8 @@ export interface TaxonomyDrawerFormProps {
   typeOptions?: TaxonomyTypeOption[] | null;
   typeLabel?: string;
   hideStatus?: boolean;
+  multiLanguage?: boolean;
+  defaultOrder?: number;
   extraFields?: TaxonomyExtraField[] | null;
   onManageTypes?: ((action?: any) => void) | boolean | null;
   onSave?: (payload: Record<string, any>) => Promise<void> | void;
@@ -72,6 +76,8 @@ export interface CompactTaxonomyManagerProps {
   typeOptions?: TaxonomyTypeOption[] | null;
   typeLabel?: string;
   hideStatus?: boolean;
+  multiLanguage?: boolean;
+  refreshEvents?: string[];
   extraFields?: TaxonomyExtraField[] | null;
   onManageTypes?: ((action?: any) => void) | boolean | null;
   headerExtra?: React.ReactNode;

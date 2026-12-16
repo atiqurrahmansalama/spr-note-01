@@ -45,6 +45,9 @@ export interface QrQuickScanDrawerProps {
   classId?: string | null;
   entityScope?: 'STUDENT' | 'STAFF' | 'ALL';
   allowedEntityIds?: string[] | null;
+  attendedEntityIds?: string[] | null;
+  totalEligibleCount?: number | null;
+  markedAttendanceCount?: number | null;
   entityRollMap?: Record<string, string | number> | null;
   scopeLabel?: string;
   onScanProcessed?: (outcome: QrScanOutcome) => void;

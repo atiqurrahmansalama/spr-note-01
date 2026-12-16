@@ -7,48 +7,7 @@
 import { readJSON, writeJSON } from '../coreStore';
 import type { PeriodCategory, PeriodSequence } from './types';
 
-export const DEFAULT_PERIOD_CATEGORIES: PeriodCategory[] = [
-  {
-    id: 'TEACHING_PERIOD',
-    code: 'TEACHING_PERIOD',
-    name: 'Academic Teaching Period',
-    badge: 'Teaching Period',
-    description: 'Standard classroom lecture and syllabus teaching period',
-    affects_class_attendance: true,
-    is_active: true,
-    order: 1,
-  },
-  {
-    id: 'BREAK_TIFFIN',
-    code: 'BREAK_TIFFIN',
-    name: 'Break / Tiffin Interval',
-    badge: 'Break / Tiffin',
-    description: 'Food, meal, snacks, and tiffin recess interval',
-    affects_class_attendance: false,
-    is_active: true,
-    order: 2,
-  },
-  {
-    id: 'PRAYER_BREAK',
-    code: 'PRAYER_BREAK',
-    name: 'Salah / Prayer Break',
-    badge: 'Prayer Break',
-    description: 'Congregational prayer break for Zuhr, Asr, or Maghrib',
-    affects_class_attendance: false,
-    is_active: true,
-    order: 3,
-  },
-  {
-    id: 'MUTALA_SESSION',
-    code: 'MUTALA_SESSION',
-    name: 'Mutala / Self Study Session',
-    badge: 'Mutala Session',
-    description: 'Dedicated revision, memorization, and self-study session',
-    affects_class_attendance: true,
-    is_active: true,
-    order: 4,
-  },
-];
+export const DEFAULT_PERIOD_CATEGORIES: PeriodCategory[] = [];
 
 export function getOrdinalPeriodLabel(numOrStr?: string | number | null): string {
   if (!numOrStr) return '1st Period';
@@ -89,49 +48,16 @@ export function getOrdinalPeriodLabel(numOrStr?: string | number | null): string
   return `${n}${suffix} Period`;
 }
 
-export const DEFAULT_PERIOD_SEQUENCES: PeriodSequence[] = [
-  { id: 'period_seq_1', name: '1st Period', code: 'PERIOD_1', badge: '1st Period', order: 1, description: 'First morning academic period', is_active: true },
-  { id: 'period_seq_2', name: '2nd Period', code: 'PERIOD_2', badge: '2nd Period', order: 2, description: 'Second morning academic period', is_active: true },
-  { id: 'period_seq_3', name: '3rd Period', code: 'PERIOD_3', badge: '3rd Period', order: 3, description: 'Third morning academic period', is_active: true },
-  { id: 'period_seq_4', name: '4th Period', code: 'PERIOD_4', badge: '4th Period', order: 4, description: 'Fourth academic period / noon slot', is_active: true },
-  { id: 'period_seq_5', name: '5th Period', code: 'PERIOD_5', badge: '5th Period', order: 5, description: 'Fifth academic period / post-noon slot', is_active: true },
-  { id: 'period_seq_6', name: '6th Period', code: 'PERIOD_6', badge: '6th Period', order: 6, description: 'Sixth academic period / evening study slot', is_active: true },
-  { id: 'period_seq_7', name: '7th Period', code: 'PERIOD_7', badge: '7th Period', order: 7, description: 'Seventh academic period', is_active: true },
-  { id: 'period_seq_8', name: '8th Period', code: 'PERIOD_8', badge: '8th Period', order: 8, description: 'Eighth academic period', is_active: true },
-  { id: 'period_seq_9', name: '9th Period', code: 'PERIOD_9', badge: '9th Period', order: 9, description: 'Ninth academic period', is_active: true },
-  { id: 'period_seq_10', name: '10th Period', code: 'PERIOD_10', badge: '10th Period', order: 10, description: 'Tenth academic period', is_active: true },
-  { id: 'period_seq_11', name: '11th Period', code: 'PERIOD_11', badge: '11th Period', order: 11, description: 'Eleventh academic period', is_active: true },
-  { id: 'period_seq_12', name: '12th Period', code: 'PERIOD_12', badge: '12th Period', order: 12, description: 'Twelfth academic period', is_active: true },
-];
+export const DEFAULT_PERIOD_SEQUENCES: PeriodSequence[] = [];
 
 export const periodCategoriesStore = {
   getCategories: (tenantId?: string | null): PeriodCategory[] => {
     const key = `spr_period_categories_${tenantId || 'default'}`;
     const stored = readJSON(key, null);
-    if (!stored || !Array.isArray(stored) || stored.length === 0) {
-      return DEFAULT_PERIOD_CATEGORIES;
+    if (!stored || !Array.isArray(stored)) {
+      return [];
     }
-    let hasChanges = false;
-    const merged = stored.map((item: any) => {
-      const def = DEFAULT_PERIOD_CATEGORIES.find((d) => d.id === item.id || d.code === item.code);
-      if (def && item.affects_class_attendance === undefined) {
-        hasChanges = true;
-        return { ...item, affects_class_attendance: def.affects_class_attendance };
-      }
-      return item;
-    });
-
-    DEFAULT_PERIOD_CATEGORIES.forEach((def) => {
-      const exists = merged.some((c) => c.id === def.id || c.code === def.code);
-      if (!exists) {
-        merged.push(def);
-        hasChanges = true;
-      }
-    });
-    if (hasChanges) {
-      writeJSON(key, merged);
-    }
-    return merged;
+    return [...stored].sort((a: any, b: any) => (Number(a.order) || 99) - (Number(b.order) || 99));
   },
 
   saveCategories: (tenantId: string | null | undefined, categories: PeriodCategory[]): PeriodCategory[] => {
@@ -145,26 +71,45 @@ export const periodCategoriesStore = {
 
   addCategory: (tenantId: string | null | undefined, catData: Partial<PeriodCategory>): PeriodCategory => {
     const list = periodCategoriesStore.getCategories(tenantId);
-    const code = (catData.code || catData.name || '')
+    const rawCodeBase = String(catData.code || catData.name || '')
       .toUpperCase()
       .replace(/[^A-Z0-9_]/g, '_')
-      .slice(0, 30);
+      .replace(/_+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 26);
+    const codeSeed = rawCodeBase.length >= 2 ? rawCodeBase : `CAT_${Date.now().toString(36).toUpperCase()}`;
+    let uniqueCode = codeSeed;
+    let suffix = 2;
+    while (list.some((c) => c.code === uniqueCode)) {
+      uniqueCode = `${codeSeed.slice(0, 24)}_${suffix}`;
+      suffix += 1;
+    }
+
+    const baseId = catData.id || `cat_${uniqueCode.toLowerCase()}_${Date.now().toString(36)}`;
+    const uniqueId = list.some((c) => c.id === baseId)
+      ? `${baseId}_${Math.random().toString(36).slice(2, 6)}`
+      : baseId;
+
     const newCategory: PeriodCategory = {
       ...catData,
-      id: catData.id || code || `cat_${Date.now()}`,
-      code: code || `CAT_${Date.now()}`,
-      name: catData.name || code,
-      badge: catData.badge || catData.name || code,
-      description: catData.description || '',
+      id: uniqueId,
+      code: uniqueCode,
+      name: String(catData.name || uniqueCode).trim(),
+      ...(catData.name_i18n ? { name_i18n: catData.name_i18n } : {}),
+      badge: String(catData.badge || catData.name || uniqueCode).trim(),
+      description: String(catData.description || '').trim(),
+      ...(catData.description_i18n ? { description_i18n: catData.description_i18n } : {}),
       affects_class_attendance:
         catData.affects_class_attendance !== undefined
           ? Boolean(catData.affects_class_attendance)
           : true,
-      order: catData.order || list.length + 1,
-      is_active: catData.is_active !== undefined ? catData.is_active : true,
+      order: catData.order !== undefined && Number(catData.order) > 0 ? Number(catData.order) : list.length + 1,
+      is_active: catData.is_active !== undefined ? Boolean(catData.is_active) : true,
       createdAt: new Date().toISOString(),
     };
-    const updated = [...list, newCategory];
+    const updated = [...list, newCategory].sort(
+      (a: any, b: any) => (Number(a.order) || 99) - (Number(b.order) || 99)
+    );
     periodCategoriesStore.saveCategories(tenantId, updated);
     return newCategory;
   },
@@ -175,17 +120,19 @@ export const periodCategoriesStore = {
     updatedData: Partial<PeriodCategory>
   ): PeriodCategory[] => {
     const list = periodCategoriesStore.getCategories(tenantId);
-    const updated = list.map((c) =>
-      c.id === id || c.code === id
-        ? {
-            ...c,
-            ...updatedData,
-            id: c.id,
-            code: c.code,
-            updatedAt: new Date().toISOString(),
-          }
-        : c
-    );
+    const updated = list
+      .map((c) =>
+        c.id === id || c.code === id
+          ? {
+              ...c,
+              ...updatedData,
+              id: c.id,
+              code: c.code,
+              updatedAt: new Date().toISOString(),
+            }
+          : c
+      )
+      .sort((a: any, b: any) => (Number(a.order) || 99) - (Number(b.order) || 99));
     periodCategoriesStore.saveCategories(tenantId, updated);
     return updated;
   },
@@ -203,13 +150,11 @@ export const periodCategoriesStore = {
       typeof slotOrTypeCode === 'string'
         ? slotOrTypeCode
         : slotOrTypeCode.slot_type || slotOrTypeCode.code || slotOrTypeCode.id;
+    if (!typeCode) return true;
     const categories = periodCategoriesStore.getCategories(tenantId);
     const found = categories.find((c) => c.code === typeCode || c.id === typeCode);
     if (found) {
       return found.affects_class_attendance !== false;
-    }
-    if (typeCode === 'BREAK_TIFFIN' || typeCode === 'PRAYER_BREAK') {
-      return false;
     }
     return true;
   },
@@ -220,17 +165,23 @@ export const periodCategoriesStore = {
       .filter((c) => c.affects_class_attendance !== false)
       .map((c) => c.code || c.id);
   },
+
+  getAttendanceExcludedCategoryCodes: (tenantId?: string | null): string[] => {
+    const categories = periodCategoriesStore.getCategories(tenantId);
+    return categories
+      .filter((c) => c.affects_class_attendance === false)
+      .map((c) => c.code || c.id);
+  },
 };
 
 export const periodSequencesStore = {
   getSequences: (tenantId?: string | null): PeriodSequence[] => {
     const key = `spr_period_sequences_${tenantId || 'default'}`;
     const stored = readJSON(key, null);
-    if (!stored || !Array.isArray(stored) || stored.length === 0) {
-      writeJSON(key, DEFAULT_PERIOD_SEQUENCES);
-      return DEFAULT_PERIOD_SEQUENCES;
+    if (!stored || !Array.isArray(stored)) {
+      return [];
     }
-    return stored.sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99));
+    return [...stored].sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99));
   },
 
   saveSequences: (tenantId: string | null | undefined, sequences: PeriodSequence[]): PeriodSequence[] => {
@@ -322,6 +273,6 @@ export const periodSequencesStore = {
     const found = list.find(
       (s) => String(s.order) === String(orderNum) || s.id === orderNum || s.code === orderNum
     );
-    return found ? found.name || found.badge : getOrdinalPeriodLabel(orderNum);
+    return found ? found.name || found.badge : `#${orderNum}`;
   },
 };

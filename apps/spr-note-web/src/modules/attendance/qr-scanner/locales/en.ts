@@ -72,4 +72,6 @@ export const qrAttendanceEn = {
   badgesHeadlineStudents: 'Student QR ID Badges',
   badgesHeadlineStaff: 'Staff QR ID Badges',
   badgesHeadlineAll: 'Institutional QR ID Badges',
+  attendanceRatioBadge: '{{marked}} / {{total}} Attended',
+  attendanceMarkedOnlyBadge: '{{marked}} Attended',
 };

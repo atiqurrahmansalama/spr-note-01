@@ -7,6 +7,8 @@ import {
 import { attendanceRepository, getPendingMutations } from '@/offline';
 import { periodCategoriesStore } from '@/utils/localStore';
 import { getAttendanceCellTimingState } from '@/utils/attendanceTimingEngine';
+import { useTranslation } from '@/i18n';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import {
   getPendingAttendanceMarks,
   flushPendingAttendanceMarks,
@@ -307,6 +309,7 @@ export function useStudentRegisterMatrix({
   onSlotsDiscovered,
   onError,
 }: UseStudentRegisterMatrixParams) {
+  const { language } = useTranslation('common');
   const [matrixData, setMatrixData] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -400,9 +403,9 @@ export function useStudentRegisterMatrix({
     try {
       await flushPendingAttendanceMarks(mode, activeTenantId).catch(() => {});
 
-      const trackedCategories =
+      const excludedCategories =
         mode === 'class'
-          ? periodCategoriesStore.getAttendanceTrackedCategoryCodes(activeTenantId)
+          ? periodCategoriesStore.getAttendanceExcludedCategoryCodes(activeTenantId)
           : [];
 
       const params: Record<string, any> = {
@@ -417,8 +420,8 @@ export function useStudentRegisterMatrix({
           : {
               period_slot_id: slotId && slotId !== 'ALL' ? slotId : undefined,
               teacher_id: teacherId && teacherId !== 'ALL' ? teacherId : undefined,
-              slot_types:
-                trackedCategories.length > 0 ? trackedCategories.join(',') : undefined,
+              excluded_slot_types:
+                excludedCategories.length > 0 ? excludedCategories.join(',') : undefined,
             }),
       };
 
@@ -628,10 +631,12 @@ export function useStudentRegisterMatrix({
   const transformedRowCacheRef = useRef<{
     timingMap: Map<string, any> | null;
     mode: StudentRegisterMode | null;
+    language: string;
     map: WeakMap<object, any>;
   }>({
     timingMap: null,
     mode: null,
+    language: 'en',
     map: new WeakMap(),
   });
 
@@ -662,11 +667,13 @@ export function useStudentRegisterMatrix({
 
     if (
       transformedRowCacheRef.current.timingMap !== timingWindowMap ||
-      transformedRowCacheRef.current.mode !== mode
+      transformedRowCacheRef.current.mode !== mode ||
+      transformedRowCacheRef.current.language !== language
     ) {
       transformedRowCacheRef.current = {
         timingMap: timingWindowMap,
         mode,
+        language,
         map: new WeakMap(),
       };
     }
@@ -719,14 +726,19 @@ export function useStudentRegisterMatrix({
         }
       });
 
+      const resolvedPeriodName =
+        mode === 'class'
+          ? getLocalizedValue(row.period_name_i18n, language) || row.period_name
+          : row.period_name;
+
       const transformed = {
         ...row,
         id: row.student_id || row.id,
         serial_number: serialNum,
         group_name: row.section_name || row.group_name || row.class_name,
         ...(slotId && slotId !== 'ALL' ? { period_count: 1, checkpoint_count: 1 } : {}),
-        ...(mode === 'class' && row.period_name
-          ? { period_name: formatClassPeriodShortName(row.period_name, row.period_order) }
+        ...(mode === 'class' && resolvedPeriodName
+          ? { period_name: formatClassPeriodShortName(resolvedPeriodName, row.period_order) }
           : {}),
         daily_statuses: dailyStatuses,
         totals: row.totals?.present !== undefined ? row.totals : recalculateTotals(dailyStatuses),
@@ -734,7 +746,7 @@ export function useStudentRegisterMatrix({
       rowCache.set(row, transformed);
       return transformed;
     });
-  }, [matrixData?.students_matrix, timingWindowMap, mode, slotId, slots]);
+  }, [matrixData?.students_matrix, timingWindowMap, mode, slotId, slots, language]);
 
   // Fast O(1) optimistic update on the single clicked (studentId, slotId, dateStr) row
   const updateCellOptimistically = useCallback(

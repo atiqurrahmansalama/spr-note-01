@@ -47,4 +47,10 @@ export const bn = {
   syncingRecords: 'অফলাইন হাজিরা রেকর্ড সিঙ্ক হচ্ছে...',
   offlineSaved: 'অফলাইনে হাজিরা সংরক্ষিত হয়েছে। সংযোগ পেলে স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।',
   attendanceUpdatedToast: '{{name}}-এর হাজিরা আপডেট হয়েছে',
+  noPeriodsTitle: 'এখনো কোনো ক্লাস পিরিয়ড যোগ করা হয়নি',
+  noPeriodsDesc: 'ক্লাস হাজিরা নেওয়া শুরু করতে অন্তত একটি ক্লাস পিরিয়ড স্লট যোগ করুন।',
+  addPeriodAction: 'পিরিয়ড যোগ করুন',
+  addPeriodTitle: 'নতুন পিরিয়ড যোগ করুন',
+  addPeriodSubtitle: 'ক্লাস হাজিরা নেওয়ার আগে দৈনিক ক্লাস পিরিয়ড স্লট নির্ধারণ করুন',
+  managePeriodsAction: 'পিরিয়ড ও রুটিন পরিচালনা',
 };

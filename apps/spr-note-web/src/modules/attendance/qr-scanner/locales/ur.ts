@@ -72,4 +72,6 @@ export const qrAttendanceUr = {
   badgesHeadlineStudents: 'طلبہ کے QR شناختی کارڈز',
   badgesHeadlineStaff: 'اسٹاف کے QR شناختی کارڈز',
   badgesHeadlineAll: 'ادارے کے QR شناختی کارڈز',
+  attendanceRatioBadge: '{{total}} میں سے {{marked}} حاضر',
+  attendanceMarkedOnlyBadge: '{{marked}} حاضر',
 };

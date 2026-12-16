@@ -114,8 +114,10 @@ export interface PeriodCategory {
   id: string;
   code: string;
   name: string;
+  name_i18n?: Record<string, string>;
   badge: string;
   description: string;
+  description_i18n?: Record<string, string>;
   affects_class_attendance: boolean;
   is_active: boolean;
   order: number;
@@ -125,10 +127,12 @@ export interface PeriodCategory {
 export interface PeriodSequence {
   id: string;
   name: string;
+  name_i18n?: Record<string, string>;
   code: string;
   badge: string;
   order: number;
   description: string;
+  description_i18n?: Record<string, string>;
   is_active: boolean;
   [key: string]: any;
 }

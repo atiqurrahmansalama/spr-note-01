@@ -47,4 +47,10 @@ export const ur = {
   syncingRecords: 'آف لائن حاضری ریکارڈز ہم آہنگ ہو رہے ہیں...',
   offlineSaved: 'حاضری آف لائن محفوظ ہو گئی، انٹرنیٹ ملتے ہی خودکار اپ ڈیٹ ہو جائے گی۔',
   attendanceUpdatedToast: '{{name}} کی حاضری اپ ڈیٹ کر دی گئی',
+  noPeriodsTitle: 'ابھی تک کوئی کلاس پیریڈ شامل نہیں کیا گیا',
+  noPeriodsDesc: 'کلاس حاضری درج کرنے سے پہلے کم از کم ایک تعلیمی پیریڈ سلاٹ شامل کریں۔',
+  addPeriodAction: 'پیریڈ شامل کریں',
+  addPeriodTitle: 'نیا پیریڈ شامل کریں',
+  addPeriodSubtitle: 'کلاس حاضری شروع کرنے سے پہلے روزانہ کا پیریڈ سلاٹ ترتیب دیں',
+  managePeriodsAction: 'پیریڈز اور روٹین منظم کریں',
 };

@@ -72,4 +72,6 @@ export const qrAttendanceBn = {
   badgesHeadlineStudents: 'শিক্ষার্থীদের QR আইডি ব্যাজ',
   badgesHeadlineStaff: 'স্টাফদের QR আইডি ব্যাজ',
   badgesHeadlineAll: 'প্রতিষ্ঠানের QR আইডি ব্যাজ',
+  attendanceRatioBadge: '{{total}} জনের মধ্যে {{marked}} জন উপস্থিত',
+  attendanceMarkedOnlyBadge: '{{marked}} জন উপস্থিত',
 };

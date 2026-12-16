@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   BookOpenIcon,
   CalendarIcon,
@@ -25,6 +25,7 @@ import {
   periodSequencesStore,
 } from '@/utils/localStore';
 import { weeklyHolidaysStore } from '@/stores/calendar';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import classTimetableGenerator from '../auto-populate/classTimetableGenerator';
 import {
   buildRoutineCurriculumKpiCards,
@@ -473,20 +474,26 @@ export default function ClassRoutinesView({
   const getPeriodHeaderLines = useCallback(
     (slot: PeriodSlot, idx: number) => {
       const orderNum = Number(slot.period_order) || idx + 1;
+      const seqList = periodSequencesStore.getSequences(activeTenantId);
+      const seqMatch = seqList.find((s) => String(s.order) === String(orderNum));
       const line1 =
+        (seqMatch ? getLocalizedValue(seqMatch.name_i18n, language) || seqMatch.name : '') ||
         periodSequencesStore.getLabelForOrder(activeTenantId, orderNum) ||
         getOrdinalPeriodLabel(orderNum);
       const cats = periodCategoriesStore.getCategories(activeTenantId);
       const catMatch = cats.find((c) => c.code === slot.slot_type || c.id === slot.slot_type);
-      const categoryLabel = catMatch?.badge || catMatch?.name || '';
-      const line2 = getPeriodActivityTitle(slot.period_name, line1, categoryLabel);
+      const categoryLabel = catMatch
+        ? getLocalizedValue(catMatch.name_i18n, language) || catMatch.badge || catMatch.name
+        : '';
+      const rawPeriodTitle = getLocalizedValue((slot as any).period_name_i18n, language) || slot.period_name;
+      const line2 = getPeriodActivityTitle(rawPeriodTitle, line1, categoryLabel);
       const line3 =
         slot.start_time || slot.end_time
           ? `${slot.start_time?.slice(0, 5) || '00:00'} to ${slot.end_time?.slice(0, 5) || '00:00'}`
           : '';
       return { line1, line2, line3 };
     },
-    [activeTenantId]
+    [activeTenantId, language]
   );
 
   const routineMenuItems = useMemo(

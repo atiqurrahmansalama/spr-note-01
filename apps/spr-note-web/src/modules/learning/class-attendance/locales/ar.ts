@@ -47,4 +47,10 @@ export const ar = {
   syncingRecords: 'جارٍ مزامنة سجلات الحضور غير المتصلة...',
   offlineSaved: 'تم حفظ الحضور محلياً وستتم المزامنة تلقائياً عند الاتصال.',
   attendanceUpdatedToast: 'تم تحديث الحضور للطالب {{name}}',
+  noPeriodsTitle: 'لم يتم إعداد حصص دراسية بعد',
+  noPeriodsDesc: 'أضف حصة دراسية واحدة على الأقل قبل البدء في تسجيل حضور الحصص.',
+  addPeriodAction: 'إضافة حصة دراسية',
+  addPeriodTitle: 'إضافة حصة دراسية',
+  addPeriodSubtitle: 'قم بتحديد توقيت ونطاق الحصة الدراسية قبل تسجيل الحضور',
+  managePeriodsAction: 'إدارة الحصص والجدول',
 };

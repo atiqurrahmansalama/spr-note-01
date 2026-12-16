@@ -140,6 +140,7 @@ export function writeJSON<T = any>(key: string, value: T): void {
           "admission_doc_requirements",
           "staff_recruitment_requirements",
           "period_categories",
+          "period_sequences",
           "academic_subjects",
           "admission_settings",
           "staff_onboarding_settings",

@@ -1,5 +1,7 @@
 import React from 'react';
 import DataTable from '../ui/DataTable';
+import { useTranslation } from '@/i18n';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import {
   AlertTriangleIcon,
   BuildingOfficeIcon,
@@ -29,6 +31,7 @@ export default function CompactTaxonomyManager(props: CompactTaxonomyManagerProp
     className = '',
   } = props;
 
+  const { language, formatNumber } = useTranslation('common');
   const {
     items,
     isLoading,
@@ -58,7 +61,7 @@ export default function CompactTaxonomyManager(props: CompactTaxonomyManagerProp
               </h2>
               {!hideCountBadge && (
                 <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-lg theme-bg-app border-0 theme-text-secondary">
-                  {items.length} {items.length === 1 ? itemTypeName.toLowerCase() : `${itemTypeName.toLowerCase()}s`}
+                  {formatNumber(items.length)}
                 </span>
               )}
             </div>
@@ -110,7 +113,11 @@ export default function CompactTaxonomyManager(props: CompactTaxonomyManagerProp
             </div>
 
             <p className="text-xs theme-text-secondary leading-relaxed">
-              Are you sure you want to permanently delete <strong className="theme-text-primary">&ldquo;{deletingItem.name}&rdquo;</strong>?
+              Are you sure you want to permanently delete{' '}
+              <strong className="theme-text-primary">
+                &ldquo;{getLocalizedValue(deletingItem.name_i18n, language) || deletingItem.name}&rdquo;
+              </strong>
+              ?
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2">

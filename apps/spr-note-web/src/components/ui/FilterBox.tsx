@@ -89,7 +89,7 @@ export default function FilterBox({
   hideMoreLabel = 'Hide More',
   scopeSummary,
   scopeItems = [],
-  scopeLabel = 'Selected Scope:',
+  scopeLabel = '',
   hasActiveFilters = false,
   onResetFilters,
   onReset,
@@ -194,7 +194,8 @@ export default function FilterBox({
   };
 
   const renderResetButton = () => {
-    if (!hasActiveFilters || !effectiveReset) return null;
+    const resolvedHasActiveFilters = hasActiveFilters || effectiveCount > 0;
+    if (!resolvedHasActiveFilters || !effectiveReset) return null;
     return (
       <button
         type="button"
@@ -240,8 +241,8 @@ export default function FilterBox({
 
       {/* 3. Scope Summary Line (Visible ONLY when collapsed AND active scope items exist) */}
       {hasVisibleScope && (
-        <div className="pt-2.5 border-t theme-border-light flex items-center justify-between text-xs font-medium theme-text-secondary flex-wrap gap-2 animate-fade-in select-none">
-          {/* Left: Selected Scope Summary */}
+        <div className="pt-2 flex items-center justify-between text-xs font-medium theme-text-secondary flex-wrap gap-2 animate-fade-in select-none">
+          {/* Left: Active Filter Chips */}
           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
             {scopeSummary ? (
               scopeSummary
@@ -254,13 +255,14 @@ export default function FilterBox({
                 )}
                 {scopeItems
                   .filter((item) => item && Boolean(item.value))
-                  .map((item, idx, arr) => (
-                    <React.Fragment key={`${item.label}-${idx}`}>
-                      <span className="text-xs font-normal">
-                        {item.label}: <strong className="theme-text-primary font-semibold">{item.value}</strong>
-                      </span>
-                      {idx < arr.length - 1 && <span className="opacity-40">·</span>}
-                    </React.Fragment>
+                  .map((item, idx) => (
+                    <span
+                      key={`${item.label}-${idx}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-app border-0 text-[11px] font-normal theme-text-secondary"
+                    >
+                      <span>{item.label}:</span>
+                      <strong className="theme-text-primary font-semibold">{item.value}</strong>
+                    </span>
                   ))}
               </>
             )}

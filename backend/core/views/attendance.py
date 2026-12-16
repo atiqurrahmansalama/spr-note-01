@@ -475,8 +475,6 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         elif excluded_slot_types:
             types_list = [t.strip() for t in excluded_slot_types.split(',') if t.strip()]
             periods_qs = periods_qs.exclude(slot_type__in=types_list)
-        elif request.query_params.get('include_all_slots') != 'true':
-            periods_qs = periods_qs.exclude(slot_type__in=['BREAK_TIFFIN', 'PRAYER_BREAK'])
 
         def deduplicate_slots(slots_list):
             seen = set()
@@ -870,7 +868,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     "group_id": str(s.student_group_id) if s.student_group_id else None,
                     "group_name": s.student_group.name if s.student_group else '',
                     "period_slot_id": slot_id_str if slot else None,
-                    "period_name": slot.period_name if slot else 'General Routine',
+                    "period_name": slot.period_name if slot else '',
+                    "period_name_i18n": getattr(slot, 'period_name_i18n', {}) if slot else {},
                     "period_order": slot.period_order if slot else (p_idx + 1),
                     "start_time": str(slot.start_time)[:5] if (slot and slot.start_time) else None,
                     "end_time": str(slot.end_time)[:5] if (slot and slot.end_time) else None,
@@ -913,6 +912,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 {
                     "id": str(p.id),
                     "name": p.period_name,
+                    "name_i18n": getattr(p, 'period_name_i18n', {}) or {},
                     "order": p.period_order,
                     "start_time": str(p.start_time)[:5] if p.start_time else "",
                     "end_time": str(p.end_time)[:5] if p.end_time else "",

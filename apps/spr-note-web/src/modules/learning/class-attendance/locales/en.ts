@@ -47,4 +47,10 @@ export const en = {
   syncingRecords: 'Syncing offline attendance records...',
   offlineSaved: 'Attendance recorded offline. Will sync automatically when connected.',
   attendanceUpdatedToast: 'Attendance updated for {{name}}',
+  noPeriodsTitle: 'No Class Periods Configured',
+  noPeriodsDesc: 'Add at least one academic class period slot (e.g. 1st Period, Morning Session) before recording class attendance.',
+  addPeriodAction: 'Add Period Slot',
+  addPeriodTitle: 'Add Period Slot',
+  addPeriodSubtitle: 'Configure a daily class period slot before taking class attendance',
+  managePeriodsAction: 'Manage Periods & Routine',
 };

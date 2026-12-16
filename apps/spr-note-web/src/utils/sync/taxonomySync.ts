@@ -67,6 +67,8 @@ export const syncTenantTaxonomies = async (
       working_schedules: `spr_working_schedules_${tid}`,
       admission_doc_requirements: `spr_admission_doc_requirements_${tid}`,
       staff_recruitment_requirements: `spr_staff_recruitment_requirements_${tid}`,
+      period_categories: `spr_period_categories_${tid}`,
+      period_sequences: `spr_period_sequences_${tid}`,
       admission_settings: `spr_admission_settings_${tid}`,
       staff_onboarding_settings: `spr_staff_onboarding_settings_${tid}`,
       weekly_holidays: `spr_weekly_holidays_${tid}`,
@@ -75,10 +77,14 @@ export const syncTenantTaxonomies = async (
     let needsLocalSave = false;
     for (const [apiKey, storageKey] of Object.entries(taxonomyKeyMap)) {
       const val = cloudData[apiKey];
+      const isEmptySyncableArray =
+        (apiKey === "period_categories" || apiKey === "period_sequences") &&
+        Array.isArray(val);
       const hasData =
-        val !== null &&
-        typeof val === "object" &&
-        (Array.isArray(val) ? val.length > 0 : Object.keys(val).length > 0);
+        isEmptySyncableArray ||
+        (val !== null &&
+          typeof val === "object" &&
+          (Array.isArray(val) ? val.length > 0 : Object.keys(val).length > 0));
       if (hasData) {
         try {
           localStorage.setItem(storageKey, JSON.stringify(val));
@@ -93,6 +99,8 @@ export const syncTenantTaxonomies = async (
       window.dispatchEvent(new CustomEvent("spr_document_types_updated"));
       window.dispatchEvent(new CustomEvent("spr_admission_settings_updated"));
       window.dispatchEvent(new CustomEvent("spr_staff_onboarding_settings_updated"));
+      window.dispatchEvent(new CustomEvent("spr_period_categories_updated"));
+      window.dispatchEvent(new CustomEvent("spr_period_sequences_updated"));
     }
   } catch (err) {
     console.warn("[SyncEngine] Failed to sync tenant taxonomies:", err);

@@ -72,4 +72,6 @@ export const qrAttendanceAr = {
   badgesHeadlineStudents: 'بطاقات QR للطلاب',
   badgesHeadlineStaff: 'بطاقات QR للموظفين',
   badgesHeadlineAll: 'بطاقات QR للمؤسسة',
+  attendanceRatioBadge: '{{marked}} / {{total}} حضور',
+  attendanceMarkedOnlyBadge: '{{marked}} حضور',
 };

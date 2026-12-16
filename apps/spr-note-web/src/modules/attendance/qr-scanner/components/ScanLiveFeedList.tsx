@@ -17,6 +17,8 @@ export interface ScanLiveFeedListProps {
   onClear?: () => void;
   t: (key: string, fallback: string, params?: Record<string, any>) => string;
   compact?: boolean;
+  markedCount?: number | null;
+  totalCount?: number | null;
 }
 
 export const ScanLiveFeedList: React.FC<ScanLiveFeedListProps> = ({
@@ -24,8 +26,10 @@ export const ScanLiveFeedList: React.FC<ScanLiveFeedListProps> = ({
   onClear,
   t,
   compact = false,
+  markedCount = null,
+  totalCount = null,
 }) => {
-  const { language, formatDate } = useTranslation('qrAttendance');
+  const { language, formatDate, formatNumber } = useTranslation('qrAttendance');
 
   const resolveDisplayName = (entry: QrFeedEntry) => {
     const i18n = entry.person?.name_i18n;
@@ -67,10 +71,26 @@ export const ScanLiveFeedList: React.FC<ScanLiveFeedListProps> = ({
 
   return (
     <div className="@container rounded-3xl theme-bg-surface border-0 shadow-xs p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
-          {t('liveFeedTitle', 'Recent Scans & Verifications')}
-        </h3>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+            {t('liveFeedTitle', 'Recent Scans & Verifications')}
+          </h3>
+          {totalCount != null && totalCount > 0 ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--accent-main)]/12 theme-accent border-0 tabular-nums">
+              {t('attendanceRatioBadge', '{{marked}} / {{total}} Attended', {
+                marked: formatNumber(Math.max(0, Math.min(markedCount ?? 0, totalCount))),
+                total: formatNumber(totalCount),
+              })}
+            </span>
+          ) : markedCount != null && markedCount > 0 ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-bg-success-soft theme-success border-0 tabular-nums">
+              {t('attendanceMarkedOnlyBadge', '{{marked}} Attended', {
+                marked: formatNumber(markedCount),
+              })}
+            </span>
+          ) : null}
+        </div>
         {entries.length > 0 && onClear && (
           <CustomButton
             variant="ghost"

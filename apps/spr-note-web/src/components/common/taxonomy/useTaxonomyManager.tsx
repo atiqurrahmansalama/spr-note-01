@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ActionMenu from '../../ui/ActionMenu';
 import { CheckIcon, EditIcon, EyeIcon, TrashIcon } from '../../ui/Icons';
 import { useToast } from '../../../context/ToastContext';
 import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSidebarContext';
+import { useTranslation } from '@/i18n';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { TaxonomyDetailDrawer } from './TaxonomyDetailDrawer';
 import { TaxonomyDrawerForm } from './TaxonomyDrawerForm';
 import type { CompactTaxonomyManagerProps, TaxonomyItem } from './types';
@@ -20,12 +22,24 @@ export function useTaxonomyManager({
   typeOptions = null,
   typeLabel = 'Type',
   hideStatus = false,
+  multiLanguage = false,
+  refreshEvents = [],
   extraFields = null,
   onManageTypes = null,
   customDrawerForm = null,
 }: CompactTaxonomyManagerProps) {
   const { showToast } = useToast() as any;
   const { openDrawer, closeDrawer } = useRightSidebar() as any;
+  const { language, formatNumber } = useTranslation('common');
+
+  const fetchItemsRef = useRef(fetchItems);
+  fetchItemsRef.current = fetchItems;
+  const createItemRef = useRef(createItem);
+  createItemRef.current = createItem;
+  const updateItemRef = useRef(updateItem);
+  updateItemRef.current = updateItem;
+  const deleteItemRef = useRef(deleteItem);
+  deleteItemRef.current = deleteItem;
 
   const [items, setItems] = useState<TaxonomyItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -33,10 +47,11 @@ export function useTaxonomyManager({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!fetchItems) return;
+    const fetcher = fetchItemsRef.current;
+    if (!fetcher) return;
     setIsLoading(true);
     try {
-      const data = await fetchItems({ all: true });
+      const data = await fetcher({ all: true });
       setItems(Array.isArray(data) ? data : []);
     } catch (err: any) {
       console.error(`[CompactTaxonomyManager] Error loading ${itemTypeName}:`, err);
@@ -44,11 +59,24 @@ export function useTaxonomyManager({
     } finally {
       setIsLoading(false);
     }
-  }, [fetchItems, itemTypeName, showToast]);
+  }, [itemTypeName, showToast]);
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, fetchItems]);
+
+  const refreshEventsKey = refreshEvents.join('|');
+  useEffect(() => {
+    const events = ['spr_taxonomies_synced', ...refreshEvents];
+    const handler = () => {
+      loadData();
+    };
+    events.forEach((evt) => window.addEventListener(evt, handler));
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, handler));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshEventsKey, loadData]);
 
   const taxonomyDrawerKey = `taxonomy-${itemTypeName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const DrawerFormComponent = customDrawerForm || TaxonomyDrawerForm;
@@ -96,6 +124,8 @@ export function useTaxonomyManager({
               typeOptions={typeOptions}
               typeLabel={typeLabel}
               hideStatus={hideStatus}
+              multiLanguage={multiLanguage}
+              defaultOrder={foundItem?.order ?? items.length + 1}
               extraFields={extraFields}
               onManageTypes={onManageTypes}
               onSave={async (payload) => {
@@ -105,10 +135,15 @@ export function useTaxonomyManager({
                     id: foundItem?.id,
                     code: foundItem?.code || payload.code,
                   };
-                  if (updateItem) await updateItem(foundItem?.id, safePayload);
+                  if (updateItemRef.current) {
+                    const updated = await updateItemRef.current(foundItem?.id, safePayload);
+                    if (Array.isArray(updated)) {
+                      setItems(updated);
+                    }
+                  }
                   showToast(`${itemTypeName} updated successfully!`, 'success');
                   closeDrawer();
-                  loadData();
+                  await loadData();
                 } catch (err: any) {
                   showToast(err?.message || `Failed to update ${itemTypeName.toLowerCase()}`, 'error');
                 }
@@ -130,14 +165,26 @@ export function useTaxonomyManager({
             typeOptions={typeOptions}
             typeLabel={typeLabel}
             hideStatus={hideStatus}
+            multiLanguage={multiLanguage}
+            defaultOrder={items.length + 1}
             extraFields={extraFields}
             onManageTypes={onManageTypes}
             onSave={async (payload) => {
               try {
-                if (createItem) await createItem(payload);
+                if (createItemRef.current) {
+                  const created = await createItemRef.current(payload);
+                  if (created && typeof created === 'object' && !Array.isArray(created)) {
+                    setItems((prev) => {
+                      const next = prev.some((x) => String(x.id) === String(created.id))
+                        ? prev.map((x) => (String(x.id) === String(created.id) ? created : x))
+                        : [...prev, created];
+                      return [...next].sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99));
+                    });
+                  }
+                }
                 showToast(`${itemTypeName} created successfully!`, 'success');
                 closeDrawer();
-                loadData();
+                await loadData();
               } catch (err: any) {
                 showToast(err?.message || `Failed to create ${itemTypeName.toLowerCase()}`, 'error');
               }
@@ -154,10 +201,9 @@ export function useTaxonomyManager({
       typeOptions,
       typeLabel,
       hideStatus,
+      multiLanguage,
       extraFields,
       onManageTypes,
-      createItem,
-      updateItem,
       loadData,
       closeDrawer,
       showToast,
@@ -185,32 +231,34 @@ export function useTaxonomyManager({
 
   const handleToggleActive = useCallback(
     async (item: TaxonomyItem) => {
-      if (!updateItem) return;
+      if (!updateItemRef.current) return;
       try {
-        await updateItem(item.id, { is_active: !item.is_active });
-        showToast(`"${item.name}" marked as ${!item.is_active ? 'Active' : 'Inactive'}`, 'info');
-        loadData();
+        await updateItemRef.current(item.id, { is_active: !item.is_active });
+        const displayName = getLocalizedValue(item.name_i18n, language) || item.name;
+        showToast(`"${displayName}" marked as ${!item.is_active ? 'Active' : 'Inactive'}`, 'info');
+        await loadData();
       } catch (err: any) {
         showToast(err?.message || 'Failed to update status', 'error');
       }
     },
-    [updateItem, showToast, loadData]
+    [language, showToast, loadData]
   );
 
   const handleDelete = useCallback(async () => {
-    if (!deletingItem || !deleteItem) return;
+    if (!deletingItem || !deleteItemRef.current) return;
     setIsDeleting(true);
     try {
-      await deleteItem(deletingItem.id);
-      showToast(`"${deletingItem.name}" deleted successfully!`, 'success');
+      const displayName = getLocalizedValue(deletingItem.name_i18n, language) || deletingItem.name;
+      await deleteItemRef.current(deletingItem.id);
+      showToast(`"${displayName}" deleted successfully!`, 'success');
       setDeletingItem(null);
-      loadData();
+      await loadData();
     } catch (err: any) {
       showToast(err?.message || `Failed to delete ${itemTypeName.toLowerCase()}`, 'error');
     } finally {
       setIsDeleting(false);
     }
-  }, [deletingItem, deleteItem, showToast, loadData, itemTypeName]);
+  }, [deletingItem, language, showToast, loadData, itemTypeName]);
 
   const columns = useMemo(
     () => [
@@ -221,16 +269,25 @@ export function useTaxonomyManager({
         headerClassName: 'w-12',
         render: (item: TaxonomyItem, idx?: number) => (
           <span className="font-mono theme-text-secondary text-[11px]">
-            {item.order ?? (idx ?? 0) + 1}
+            {formatNumber(item.order ?? (idx ?? 0) + 1)}
           </span>
         ),
       },
       {
         header: `${itemTypeName} Name`,
         key: 'name',
-        render: (item: TaxonomyItem) => (
-          <div className="font-bold theme-text-primary text-xs">{item.name}</div>
-        ),
+        render: (item: TaxonomyItem) => {
+          const displayName = getLocalizedValue(item.name_i18n, language) || item.name;
+          const displayDesc = getLocalizedValue(item.description_i18n, language) || item.description;
+          return (
+            <div className="space-y-0.5">
+              <div className="font-bold theme-text-primary text-xs">{displayName}</div>
+              {displayDesc && (
+                <div className="text-[11px] theme-text-secondary line-clamp-1">{displayDesc}</div>
+              )}
+            </div>
+          );
+        },
       },
       ...(Array.isArray(typeOptions)
         ? [
@@ -356,6 +413,8 @@ export function useTaxonomyManager({
       handleOpenEditDrawer,
       handleOpenDetailDrawer,
       handleToggleActive,
+      language,
+      formatNumber,
     ]
   );
 

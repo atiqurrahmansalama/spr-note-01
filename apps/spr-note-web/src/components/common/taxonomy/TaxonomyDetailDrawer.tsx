@@ -1,6 +1,8 @@
 import React from 'react';
 import { EditIcon } from '../../ui/Icons';
 import { DrawerContainer } from '../../layout';
+import { useTranslation } from '@/i18n';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import type { TaxonomyDetailDrawerProps } from './types';
 
 /**
@@ -17,7 +19,15 @@ export const TaxonomyDetailDrawer: React.FC<TaxonomyDetailDrawerProps> = ({
   onEdit,
   onClose,
 }) => {
+  const { language } = useTranslation('common');
   if (!item) return null;
+
+  const displayName = getLocalizedValue(item.name_i18n, language) || item.name;
+  const displayDesc = getLocalizedValue(item.description_i18n, language) || item.description;
+  const i18nEntries =
+    item.name_i18n && typeof item.name_i18n === 'object'
+      ? Object.entries(item.name_i18n).filter(([, val]) => Boolean(String(val || '').trim()))
+      : [];
 
   const matchedType = Array.isArray(typeOptions)
     ? typeOptions.find((t) => t.value === item.type)
@@ -51,8 +61,21 @@ export const TaxonomyDetailDrawer: React.FC<TaxonomyDetailDrawerProps> = ({
               )}
             </div>
             <h3 className="text-base font-bold theme-text-primary leading-snug">
-              {item.name}
+              {displayName}
             </h3>
+            {i18nEntries.length > 1 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {i18nEntries.map(([langCode, val]) => (
+                  <span
+                    key={langCode}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] theme-bg-app theme-text-secondary border-0"
+                  >
+                    <strong className="uppercase text-[9px] opacity-70">{langCode}</strong>
+                    <span>{String(val)}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Structured Metadata Rows */}
@@ -142,8 +165,8 @@ export const TaxonomyDetailDrawer: React.FC<TaxonomyDetailDrawerProps> = ({
                 Full Description &amp; Remarks
               </span>
               <div className="p-4 rounded-2xl theme-bg-app border-0 text-xs leading-relaxed theme-text-primary whitespace-pre-wrap min-h-[76px]">
-                {item.description ? (
-                  item.description
+                {displayDesc ? (
+                  displayDesc
                 ) : (
                   <span className="italic theme-text-secondary">
                     No additional description or remarks provided for this {itemTypeName.toLowerCase()}.

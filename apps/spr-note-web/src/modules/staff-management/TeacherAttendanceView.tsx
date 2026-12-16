@@ -494,33 +494,52 @@ export default function TeacherAttendanceView() {
 
   useDrawerRegistration(
     'qr-attendance',
-    () => ({
-      title: tQr('openQrTerminal', 'QR Check-In'),
-      subtitle: tQr('modeStaff', 'Staff Daily'),
-      category: 'Teacher Class Attendance',
-      icon: QrCodeIcon,
-      width: 520,
-      content: (
-        <Suspense fallback={null}>
-          <QrQuickScanDrawer
-            key="teacher-qr-attendance"
-            mode="STAFF"
-            entityScope="STAFF"
-            allowedEntityIds={filteredTeacherIds}
-            entityRollMap={teacherRollMap}
-            onScanProcessed={(outcome) => {
-              if (
-                outcome?.success &&
-                (outcome.status === 'MARKED' || outcome.status === 'OFFLINE_QUEUED')
-              ) {
-                loadMatrix();
-              }
-            }}
-          />
-        </Suspense>
-      ),
-    }),
-    [filteredTeacherIds, teacherRollMap, loadMatrix, tQr]
+    () => {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const attendedStatusSet = new Set(['PRESENT', 'LATE', 'HALF_DAY', 'EARLY_LEAVE']);
+      const attendedTeacherSet = new Set<string>();
+      (filteredTeacherRows || []).forEach((r: any) => {
+        const tid = String(r.teacher_id || r.staff_id || r.id || '');
+        if (!tid) return;
+        const val = r.daily_statuses?.[todayIso];
+        const statusStr = String(
+          typeof val === 'object' && val !== null ? val.status || '' : val || ''
+        ).toUpperCase();
+        if (attendedStatusSet.has(statusStr)) {
+          attendedTeacherSet.add(tid);
+        }
+      });
+
+      return {
+        title: tQr('openQrTerminal', 'QR Check-In'),
+        subtitle: tQr('modeStaff', 'Staff Daily'),
+        category: 'Teacher Class Attendance',
+        icon: QrCodeIcon,
+        width: 520,
+        content: (
+          <Suspense fallback={null}>
+            <QrQuickScanDrawer
+              key="teacher-qr-attendance"
+              mode="STAFF"
+              entityScope="STAFF"
+              allowedEntityIds={filteredTeacherIds}
+              attendedEntityIds={Array.from(attendedTeacherSet)}
+              totalEligibleCount={filteredTeacherIds.length}
+              entityRollMap={teacherRollMap}
+              onScanProcessed={(outcome) => {
+                if (
+                  outcome?.success &&
+                  (outcome.status === 'MARKED' || outcome.status === 'OFFLINE_QUEUED')
+                ) {
+                  loadMatrix();
+                }
+              }}
+            />
+          </Suspense>
+        ),
+      };
+    },
+    [filteredTeacherIds, filteredTeacherRows, teacherRollMap, loadMatrix, tQr]
   );
 
   return (

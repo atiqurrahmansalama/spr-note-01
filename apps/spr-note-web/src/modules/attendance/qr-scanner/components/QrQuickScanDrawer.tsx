@@ -30,6 +30,9 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
   classId = null,
   entityScope,
   allowedEntityIds = null,
+  attendedEntityIds = null,
+  totalEligibleCount = null,
+  markedAttendanceCount = null,
   entityRollMap = null,
   scopeLabel = '',
   onScanProcessed,
@@ -54,6 +57,7 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
     qrHardwareScannerSettings.isUsbScannerEnabled(activeTenantId)
   );
   const [feed, setFeed] = useState<QrFeedEntry[]>([]);
+  const [sessionScannedIds, setSessionScannedIds] = useState<string[]>([]);
 
   useEffect(() => {
     const onSoundChange = () => setSoundEnabled(soundSettings.isSoundEnabled());
@@ -99,6 +103,15 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
 
       if (!outcome.success) {
         showToast(outcome.message, 'error');
+      }
+
+      if (
+        outcome.success &&
+        (outcome.status === 'MARKED' || outcome.status === 'OFFLINE_QUEUED') &&
+        outcome.person?.id
+      ) {
+        const pid = String(outcome.person.id);
+        setSessionScannedIds((prev) => (prev.includes(pid) ? prev : [...prev, pid]));
       }
 
       setFeed((prev) =>
@@ -186,6 +199,34 @@ export const QrQuickScanDrawer: React.FC<QrQuickScanDrawerProps> = ({
               onClear={() => setFeed([])}
               t={t}
               compact={true}
+              markedCount={(() => {
+                if (attendedEntityIds) {
+                  const uniqueAttended = new Set<string>([
+                    ...attendedEntityIds.map(String),
+                    ...sessionScannedIds,
+                  ]);
+                  if (allowedEntityIds && allowedEntityIds.length > 0) {
+                    const allowedSet = new Set(allowedEntityIds.map(String));
+                    let count = 0;
+                    uniqueAttended.forEach((id) => {
+                      if (allowedSet.has(id)) count += 1;
+                    });
+                    return count;
+                  }
+                  return uniqueAttended.size;
+                }
+                if (markedAttendanceCount != null) {
+                  return markedAttendanceCount;
+                }
+                return sessionScannedIds.length;
+              })()}
+              totalCount={
+                totalEligibleCount != null
+                  ? totalEligibleCount
+                  : allowedEntityIds
+                  ? allowedEntityIds.length
+                  : null
+              }
             />
           </>
         ) : (

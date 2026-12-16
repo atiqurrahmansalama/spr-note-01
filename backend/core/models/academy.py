@@ -185,10 +185,11 @@ class ClassPeriodSlot(models.Model):
         related_name='assigned_periods'
     )
     period_name = models.CharField(max_length=120)
+    period_name_i18n = models.JSONField(default=dict, blank=True)
     slot_type = models.CharField(
         max_length=50,
-        choices=SLOT_TYPE_CHOICES,
-        default='TEACHING_PERIOD'
+        blank=True,
+        default=''
     )
     period_order = models.PositiveIntegerField(default=1)
     start_time = models.TimeField()
@@ -541,9 +542,9 @@ class DynamicPeriodSlot(models.Model):
         related_name='dynamic_period_slots'
     )
     slot_type = models.CharField(
-        max_length=20,
-        choices=SLOT_TYPE_CHOICES,
-        default='PERIOD'
+        max_length=50,
+        blank=True,
+        default=''
     )
     period_name = models.CharField(max_length=100)
     period_order = models.IntegerField(default=1)

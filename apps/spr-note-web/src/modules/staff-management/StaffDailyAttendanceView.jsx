@@ -496,6 +496,11 @@ export default function StaffDailyAttendanceView() {
       const allowedIds = Array.from(
         new Set((filteredStaff || []).map((s) => String(s.id)).filter(Boolean))
       );
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const attendedStatusSet = new Set(['PRESENT', 'LATE', 'HALF_DAY', 'EARLY_LEAVE']);
+      const attendedStaffIds = allowedIds.filter((id) =>
+        attendedStatusSet.has(String(getStaffStatus(staffRecords?.[`${id}_${todayIso}`]) || '').toUpperCase())
+      );
       const staffRollMap = {};
       (filteredStaff || []).forEach((s, idx) => {
         if (s?.id) staffRollMap[String(s.id)] = idx + 1;
@@ -513,6 +518,8 @@ export default function StaffDailyAttendanceView() {
               mode="STAFF"
               entityScope="STAFF"
               allowedEntityIds={allowedIds}
+              attendedEntityIds={attendedStaffIds}
+              totalEligibleCount={allowedIds.length}
               entityRollMap={staffRollMap}
               onScanProcessed={(outcome) => {
                 if (

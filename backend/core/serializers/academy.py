@@ -126,7 +126,7 @@ class ClassPeriodSlotSerializer(serializers.ModelSerializer):
             'student_class', 'student_class_name',
             'section', 'section_name',
             'teacher', 'teacher_name', 'teacher_designation',
-            'period_name', 'slot_type', 'period_order',
+            'period_name', 'period_name_i18n', 'slot_type', 'period_order',
             'start_time', 'end_time', 'duration_minutes',
             'effective_from', 'effective_to', 'deleted_at', 'history_log',
             'is_active', 'is_deleted',
@@ -518,7 +518,7 @@ class DynamicPeriodSlotSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source='department.name', read_only=True, default='')
     class_name = serializers.CharField(source='student_class.name', read_only=True, default='')
     section_name = serializers.CharField(source='section.section_name', read_only=True, default='')
-    slot_type_display = serializers.CharField(source='get_slot_type_display', read_only=True)
+    slot_type_display = serializers.CharField(source='slot_type', read_only=True, default='')
 
     class Meta:
         model = DynamicPeriodSlot

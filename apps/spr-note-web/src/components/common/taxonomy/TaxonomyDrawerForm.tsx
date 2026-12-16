@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { EditIcon, PlusIcon, SaveIcon, TrashIcon } from '../../ui/Icons';
 import { useToast } from '../../../context/ToastContext';
 import { useTenant } from '../../../context/TenantContext';
+import { useTranslation } from '@/i18n';
+import type { LanguageCode } from '@/i18n/types';
+import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import {
   calendarEventKindsStore,
   calendarWorkingScheduleKindsStore,
@@ -16,13 +19,28 @@ import type { TaxonomyDrawerFormProps, TaxonomyTypeOption } from './types';
 function buildInitialFormState(
   initialData: TaxonomyDrawerFormProps['initialData'],
   typeOptions: TaxonomyDrawerFormProps['typeOptions'],
-  extraFields: TaxonomyDrawerFormProps['extraFields']
+  extraFields: TaxonomyDrawerFormProps['extraFields'],
+  language: LanguageCode = 'en',
+  defaultOrder: number = 0
 ): Record<string, any> {
+  const nameMap = normalizeLocalizedValue(
+    initialData?.name_i18n || initialData?.name || '',
+    language
+  );
+  const descMap = normalizeLocalizedValue(
+    initialData?.description_i18n || initialData?.description || '',
+    language
+  );
+  const resolvedName = getLocalizedValue(nameMap, language) || initialData?.name || '';
+  const resolvedDesc = getLocalizedValue(descMap, language) || initialData?.description || '';
+
   const base: Record<string, any> = {
-    name: initialData?.name || '',
+    name: resolvedName,
+    name_i18n: nameMap,
     type: initialData?.type || (typeOptions && typeOptions.length > 0 ? typeOptions[0].value : ''),
-    description: initialData?.description || '',
-    order: initialData?.order ?? 0,
+    description: resolvedDesc,
+    description_i18n: descMap,
+    order: initialData?.order ?? defaultOrder,
     is_active: initialData?.is_active ?? true,
   };
   if (Array.isArray(extraFields)) {
@@ -43,6 +61,8 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
   typeOptions = null,
   typeLabel = 'Type',
   hideStatus = false,
+  multiLanguage = false,
+  defaultOrder = 0,
   extraFields = null,
   onManageTypes = null,
   onSave,
@@ -50,6 +70,7 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
 }) => {
   const { activeTenantId } = useTenant() as any;
   const { showToast } = useToast() as any;
+  const { language } = useTranslation('common');
 
   const hasTypes = Array.isArray(typeOptions);
   const [kindsList, setKindsList] = useState<TaxonomyTypeOption[]>(() => (hasTypes ? typeOptions! : []));
@@ -63,19 +84,22 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState<Record<string, any>>(() =>
-    buildInitialFormState(initialData, typeOptions, extraFields)
+    buildInitialFormState(initialData, typeOptions, extraFields, language, defaultOrder)
   );
 
   useEffect(() => {
     setKindsList(Array.isArray(typeOptions) ? typeOptions : []);
   }, [typeOptions]);
 
+  const initialId = initialData?.id ?? null;
   useEffect(() => {
-    setFormData(buildInitialFormState(initialData, typeOptions, extraFields));
+    setFormData(buildInitialFormState(initialData, typeOptions, extraFields, language, defaultOrder));
     setIsManageOpen(false);
     setEditingKindVal(null);
     setDeletingKindObj(null);
-  }, [initialData, typeOptions, extraFields]);
+    // Re-initialize only when switching target record ID
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialId]);
 
   const refreshKinds = () => {
     if (itemTypeName === 'Staff Rank') {
@@ -162,11 +186,31 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!String(formData.name || '').trim()) return;
+    const nameMap = multiLanguage
+      ? normalizeLocalizedValue(formData.name_i18n || formData.name, language)
+      : null;
+    const resolvedName = multiLanguage
+      ? String(nameMap?.en || getLocalizedValue(nameMap, language) || formData.name || '').trim()
+      : String(formData.name || '').trim();
+
+    if (!resolvedName) {
+      showToast(`${itemTypeName} name is required.`, 'warning');
+      return;
+    }
+
+    const descMap = multiLanguage
+      ? normalizeLocalizedValue(formData.description_i18n || formData.description, language)
+      : null;
+    const resolvedDesc = multiLanguage
+      ? String(descMap?.en || getLocalizedValue(descMap, language) || formData.description || '').trim()
+      : formData.description
+      ? String(formData.description).trim()
+      : '';
 
     let itemCode = initialData?.code;
     if (!itemCode) {
-      const latinOnly = String(formData.name)
+      const latinSource = nameMap?.en || resolvedName;
+      const latinOnly = String(latinSource)
         .trim()
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, '_')
@@ -185,10 +229,12 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
         await onSave({
           ...formData,
           ...(initialData?.id ? { id: initialData.id } : {}),
-          name: String(formData.name).trim(),
+          name: resolvedName,
+          ...(multiLanguage ? { name_i18n: nameMap, badge: initialData?.badge || resolvedName.slice(0, 32) } : {}),
           code: itemCode,
           type: formData.type || undefined,
-          description: formData.description ? String(formData.description).trim() : '',
+          description: resolvedDesc,
+          ...(multiLanguage ? { description_i18n: descMap } : {}),
           order: parseInt(formData.order, 10) || 0,
         });
       }
@@ -202,13 +248,28 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
       <form onSubmit={handleSubmit} className="@container flex flex-col justify-between flex-1 space-y-6 pt-2">
         {/* Main Form Section */}
         <div className="space-y-4">
-          <CustomInput
-            label={`${itemTypeName} Display Name`}
-            required
-            value={formData.name}
-            onChange={(val: string) => setFormData((prev) => ({ ...prev, name: val }))}
-            placeholder={`e.g. General ${itemTypeName}`}
-          />
+          {multiLanguage ? (
+            <CustomInput
+              multiLanguage={true}
+              label={`${itemTypeName} Display Name`}
+              required
+              value={formData.name_i18n}
+              onChange={(val: any) => {
+                const map = normalizeLocalizedValue(val, language);
+                const primary = map.en || getLocalizedValue(map, language) || '';
+                setFormData((prev) => ({ ...prev, name: primary, name_i18n: map }));
+              }}
+              placeholder={`Enter ${itemTypeName.toLowerCase()} name`}
+            />
+          ) : (
+            <CustomInput
+              label={`${itemTypeName} Display Name`}
+              required
+              value={formData.name}
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, name: val }))}
+              placeholder={`Enter ${itemTypeName.toLowerCase()} name`}
+            />
+          )}
 
           {/* Optional Type Selector + Inline Manager */}
           {hasTypes && (
@@ -422,7 +483,7 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
                         setFormData((prev) => ({ ...prev, [field.name]: !isChecked }));
                       }}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-0 ring-0 transition-colors focus:outline-none ${
-                        isChecked ? 'theme-bg-accent' : 'theme-bg-surface'
+                        isChecked ? 'theme-bg-accent' : 'bg-zinc-300 dark:bg-zinc-600'
                       }`}
                     >
                       <span
@@ -461,14 +522,30 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
               );
             })}
 
-          <CustomInput
-            type="textarea"
-            label="Description / Remarks (Optional)"
-            value={formData.description}
-            onChange={(val: string) => setFormData((prev) => ({ ...prev, description: val }))}
-            placeholder={`Optional details about this ${itemTypeName.toLowerCase()}...`}
-            rows={3}
-          />
+          {multiLanguage ? (
+            <CustomInput
+              type="textarea"
+              multiLanguage={true}
+              label="Description / Remarks (Optional)"
+              value={formData.description_i18n}
+              onChange={(val: any) => {
+                const map = normalizeLocalizedValue(val, language);
+                const primary = map.en || getLocalizedValue(map, language) || '';
+                setFormData((prev) => ({ ...prev, description: primary, description_i18n: map }));
+              }}
+              placeholder={`Optional details about this ${itemTypeName.toLowerCase()}...`}
+              rows={3}
+            />
+          ) : (
+            <CustomInput
+              type="textarea"
+              label="Description / Remarks (Optional)"
+              value={formData.description}
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, description: val }))}
+              placeholder={`Optional details about this ${itemTypeName.toLowerCase()}...`}
+              rows={3}
+            />
+          )}
 
           <div className={hideStatus ? 'block' : 'grid grid-cols-1 @[460px]:grid-cols-2 gap-3'}>
             <CustomInput

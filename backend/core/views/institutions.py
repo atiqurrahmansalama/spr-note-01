@@ -566,11 +566,27 @@ class TenantTaxonomySettingViewSet(viewsets.ModelViewSet):
     serializer_class = TenantTaxonomySettingSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _resolve_target_tenant_id(self, request):
+        import uuid
+        raw_param = request.query_params.get('tenant_id') or request.query_params.get('institution_id') or request.query_params.get('institution')
+        if raw_param and str(raw_param).strip().lower() not in ('all', 'default', 'null', 'undefined', 'none', ''):
+            try:
+                return str(uuid.UUID(str(raw_param).strip()))
+            except (ValueError, TypeError):
+                pass
+        scoped = get_scoped_tenant_id(request)
+        if scoped and str(scoped).strip().lower() not in ('all', 'default', 'null', 'undefined', 'none', ''):
+            try:
+                return str(uuid.UUID(str(scoped).strip()))
+            except (ValueError, TypeError):
+                return None
+        return None
+
     def get_queryset(self):
-        tenant_id = get_scoped_tenant_id(self.request)
-        if tenant_id and tenant_id != 'default':
+        tenant_id = self._resolve_target_tenant_id(self.request)
+        if tenant_id:
             return TenantTaxonomySetting.objects.filter(institution_id=tenant_id)
-        elif self.request.user.is_authenticated and self.request.user.institution_id:
+        if self.request.user.is_authenticated and self.request.user.institution_id:
             return TenantTaxonomySetting.objects.filter(institution_id=self.request.user.institution_id)
         return TenantTaxonomySetting.objects.filter(institution__isnull=True)
 
@@ -592,9 +608,9 @@ class TenantTaxonomySettingViewSet(viewsets.ModelViewSet):
         Accepts a dictionary of { taxonomy_key: list_of_records } or single key update
         and atomically upserts them for the active tenant institution.
         """
-        tenant_id = get_scoped_tenant_id(request)
+        tenant_id = self._resolve_target_tenant_id(request)
         institution = None
-        if tenant_id and tenant_id != 'default':
+        if tenant_id:
             try:
                 institution = AcademicInstitution.objects.get(id=tenant_id)
             except (AcademicInstitution.DoesNotExist, ValueError):
@@ -602,7 +618,7 @@ class TenantTaxonomySettingViewSet(viewsets.ModelViewSet):
         elif request.user.is_authenticated and request.user.institution:
             institution = request.user.institution
 
-        payload = request.data.get('taxonomies') or request.data
+        payload = request.data.get('taxonomies') if 'taxonomies' in request.data else request.data
         if not isinstance(payload, dict):
             return Response({"error": "Payload must be a dictionary of taxonomy keys"}, status=status.HTTP_400_BAD_REQUEST)
 

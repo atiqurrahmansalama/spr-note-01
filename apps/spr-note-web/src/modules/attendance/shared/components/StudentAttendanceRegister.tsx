@@ -663,7 +663,7 @@ export default function StudentAttendanceRegister({
           size="sm"
           icon={QrCodeIcon}
           onClick={handleOpenQrCheckIn}
-          disabled={mode === 'residential' && activeSlots.length === 0}
+          disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
         >
           {t('openQrTerminal', 'QR Check-In')}
         </CustomButton>
@@ -673,7 +673,7 @@ export default function StudentAttendanceRegister({
           activeLabel={t('doneMarking', 'Done Marking')}
           inactiveLabel={t('takeAttendance', 'Take Attendance')}
           size="sm"
-          disabled={mode === 'residential' && activeSlots.length === 0}
+          disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
         />
         <ActionMenu items={headerActionMenuItems} size="sm" />
       </div>
@@ -683,7 +683,8 @@ export default function StudentAttendanceRegister({
       handleSyncOutbox,
       t,
       handleOpenQrCheckIn,
-      mode,
+      emptySlotsConfig,
+      externalSlotsLoaded,
       activeSlots.length,
       isEditing,
       handleToggleTakeAttendance,
@@ -707,6 +708,7 @@ export default function StudentAttendanceRegister({
               size="sm"
               icon={QrCodeIcon}
               onClick={handleOpenQrCheckIn}
+              disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
             >
               {t('openQrTerminal', 'QR Check-In')}
             </CustomButton>
@@ -716,6 +718,7 @@ export default function StudentAttendanceRegister({
               activeLabel={t('doneMarking', 'Done Marking')}
               inactiveLabel={t('takeAttendance', 'Take Attendance')}
               size="sm"
+              disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
             />
           </div>
         </div>

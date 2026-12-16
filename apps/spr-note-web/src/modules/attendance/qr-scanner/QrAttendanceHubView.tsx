@@ -421,6 +421,8 @@ function QrAttendanceHubContent(): React.JSX.Element {
               entries={feed}
               onClear={() => setFeed([])}
               t={t}
+              markedCount={markedCount}
+              totalCount={(roster?.students.length || 0) + (roster?.staff.length || 0)}
             />
           </div>
         </div>

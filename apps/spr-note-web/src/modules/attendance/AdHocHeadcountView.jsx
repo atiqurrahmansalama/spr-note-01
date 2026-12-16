@@ -271,6 +271,8 @@ export default function AdHocHeadcountView() {
                               headcountSessionId={String(activeSession.id)}
                               entityScope="STUDENT"
                               allowedEntityIds={(sessionStudents || []).map((s) => String(s.id))}
+                              attendedEntityIds={Array.from(verifiedIds || []).map((id) => String(id))}
+                              totalEligibleCount={(sessionStudents || []).length}
                               onScanProcessed={(outcome) => {
                                 if (outcome?.success && outcome?.person?.id) {
                                   const sid = Number(outcome.person.id);

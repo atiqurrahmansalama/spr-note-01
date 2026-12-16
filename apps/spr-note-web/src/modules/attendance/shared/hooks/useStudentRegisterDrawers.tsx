@@ -278,6 +278,27 @@ export function useStudentRegisterDrawers({
       const paramClassId =
         params.get('classId') || (selectedClassId !== 'ALL' ? selectedClassId : '');
 
+      // Compute live unique attended student IDs for today within active scope & slot
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const attendedStatusSet = new Set(['PRESENT', 'LATE', 'HALF_DAY', 'EARLY_LEAVE']);
+      const attendedStudentIdSet = new Set<string>();
+      (rows || []).forEach((r: any) => {
+        const sid = String(r.student_id || r.id || '');
+        if (!sid) return;
+        const rowSlotId = String(
+          r.checkpoint_id || r.session_slot_id || r.period_slot_id || ''
+        );
+        if (paramSlotId && rowSlotId && rowSlotId !== String(paramSlotId)) return;
+        const cellVal = r.daily_statuses?.[todayIso];
+        const statusStr = String(
+          typeof cellVal === 'object' && cellVal !== null ? cellVal.status || '' : cellVal || ''
+        ).toUpperCase();
+        if (attendedStatusSet.has(statusStr)) {
+          attendedStudentIdSet.add(sid);
+        }
+      });
+      const attendedEntityIds = Array.from(attendedStudentIdSet);
+
       return {
         title: t('openQrTerminal', 'QR Check-In'),
         subtitle:
@@ -297,6 +318,8 @@ export function useStudentRegisterDrawers({
               classId={paramClassId || null}
               entityScope="STUDENT"
               allowedEntityIds={filteredAllowedStudentIds}
+              attendedEntityIds={attendedEntityIds}
+              totalEligibleCount={filteredAllowedStudentIds.length}
               entityRollMap={entityRollMap}
               scopeLabel={qrScopeLabel}
               onScanProcessed={(outcome) => {

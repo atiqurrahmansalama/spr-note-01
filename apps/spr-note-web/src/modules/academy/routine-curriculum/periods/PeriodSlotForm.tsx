@@ -13,6 +13,7 @@ import AcademicScopePicker from '@/components/common/AcademicScopePicker';
 import { createPeriodSlot, updatePeriodSlot } from '@/api/academy';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import { useFormAutoSave } from '@/hooks';
+import { useRoutineCurriculumTranslation } from '../locales';
 import {
   periodCategoriesStore,
   periodSequencesStore,
@@ -79,7 +80,7 @@ export default function PeriodSlotForm({
 }: PeriodSlotFormProps) {
   const { showToast } = useToast();
   const { activeTenantId } = useTenant();
-  const { language } = useTranslation('academy');
+  const { t, language } = useRoutineCurriculumTranslation();
   const isEdit = Boolean(editingSlot?.id);
 
   const sessionMinDate = useMemo(() => {
@@ -104,24 +105,30 @@ export default function PeriodSlotForm({
     editingSlot?.section ? 'SPECIFIC' : 'ALL'
   );
 
-  const [formData, setFormData] = useState<PeriodFormState>({
-    period_name: editingSlot?.period_name || '',
-    period_name_i18n: normalizeLocalizedValue(
-      (editingSlot as any)?.period_name_i18n || editingSlot?.period_name || '',
-      language
-    ),
-    slot_type: editingSlot?.slot_type || 'TEACHING_PERIOD',
-    period_order: String(editingSlot?.period_order ?? nextOrder ?? 1),
-    start_time: editingSlot?.start_time ? editingSlot.start_time.slice(0, 5) : '08:00',
-    end_time: editingSlot?.end_time ? editingSlot.end_time.slice(0, 5) : '08:45',
-    department: editingSlot?.department ? String(editingSlot.department) : '',
-    student_class: editingSlot?.student_class
-      ? String(editingSlot.student_class)
-      : defaultClassId
-        ? String(defaultClassId)
-        : '',
-    section: editingSlot?.section ? String(editingSlot.section) : '',
-    effective_from: editingSlot?.effective_from || sessionMinDate,
+  const [formData, setFormData] = useState<PeriodFormState>(() => {
+    const initialCategories = periodCategoriesStore.getCategories(activeTenantId);
+    const defaultCat = initialCategories[0]
+      ? String(initialCategories[0].code || initialCategories[0].id || '')
+      : '';
+    return {
+      period_name: editingSlot?.period_name || '',
+      period_name_i18n: normalizeLocalizedValue(
+        (editingSlot as any)?.period_name_i18n || editingSlot?.period_name || '',
+        language
+      ),
+      slot_type: editingSlot?.slot_type ?? defaultCat,
+      period_order: String(editingSlot?.period_order ?? nextOrder ?? 1),
+      start_time: editingSlot?.start_time ? editingSlot.start_time.slice(0, 5) : '',
+      end_time: editingSlot?.end_time ? editingSlot.end_time.slice(0, 5) : '',
+      department: editingSlot?.department ? String(editingSlot.department) : '',
+      student_class: editingSlot?.student_class
+        ? String(editingSlot.student_class)
+        : defaultClassId
+          ? String(defaultClassId)
+          : '',
+      section: editingSlot?.section ? String(editingSlot.section) : '',
+      effective_from: editingSlot?.effective_from || sessionMinDate,
+    };
   });
 
   // Strictly tenant-scoped draft storage
@@ -224,10 +231,10 @@ export default function PeriodSlotForm({
           (editingSlot as any)?.period_name_i18n || editingSlot?.period_name || '',
           language
         ),
-        slot_type: editingSlot.slot_type || 'TEACHING_PERIOD',
+        slot_type: editingSlot.slot_type || '',
         period_order: String(editingSlot.period_order ?? 1),
-        start_time: editingSlot.start_time ? editingSlot.start_time.slice(0, 5) : '08:00',
-        end_time: editingSlot.end_time ? editingSlot.end_time.slice(0, 5) : '08:45',
+        start_time: editingSlot.start_time ? editingSlot.start_time.slice(0, 5) : '',
+        end_time: editingSlot.end_time ? editingSlot.end_time.slice(0, 5) : '',
         department: editingSlot.department ? String(editingSlot.department) : '',
         student_class: editingSlot.student_class ? String(editingSlot.student_class) : '',
         section: editingSlot.section ? String(editingSlot.section) : '',
@@ -235,18 +242,18 @@ export default function PeriodSlotForm({
       });
       setSectionScope(editingSlot.section ? 'SPECIFIC' : 'ALL');
     } else {
-      const initialOrdinal = getOrdinalPeriodLabel(nextOrder ?? 1);
-      const initialName = `${initialOrdinal}: `;
+      const defaultCat = periodCategories[0]
+        ? String(periodCategories[0].code || periodCategories[0].id || '')
+        : '';
       setFormData((prev) => ({
         ...prev,
-        period_name: initialName,
-        period_name_i18n: normalizeLocalizedValue(initialName, language),
+        slot_type: prev.slot_type || defaultCat,
         period_order: String(nextOrder ?? 1),
         student_class: defaultClassId ? String(defaultClassId) : prev.student_class,
         effective_from: prev.effective_from || sessionMinDate,
       }));
     }
-  }, [editingSlot, defaultClassId, nextOrder, sessionMinDate, language]);
+  }, [editingSlot, defaultClassId, nextOrder, sessionMinDate, language, periodCategories]);
 
   useEffect(() => {
     if (formData.start_time && formData.end_time) {
@@ -259,16 +266,16 @@ export default function PeriodSlotForm({
   const slotTypeOptions = useMemo(() => {
     return periodCategories.map((c) => ({
       value: String(c.code || c.id || ''),
-      label: c.name,
+      label: getLocalizedValue(c.name_i18n, language) || c.name,
     }));
-  }, [periodCategories]);
+  }, [periodCategories, language]);
 
   const periodOrderOptions = useMemo(() => {
     return periodSequences.map((seq) => ({
       value: String(seq.order),
-      label: (seq as any).label || seq.name,
+      label: getLocalizedValue(seq.name_i18n, language) || (seq as any).label || seq.name,
     }));
-  }, [periodSequences]);
+  }, [periodSequences, language]);
 
   const hasSectionsForClass = useMemo(() => {
     if (!formData.student_class) return false;
@@ -349,29 +356,49 @@ export default function PeriodSlotForm({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
-    if (!formData.period_name.trim()) {
-      showToast('Period name is required.', 'warning');
+    const resolvedPrimaryName =
+      formData.period_name.trim() ||
+      getLocalizedValue(formData.period_name_i18n, language)?.trim() ||
+      '';
+    if (!resolvedPrimaryName) {
+      showToast(t('periodNameRequired', 'Period name is required.'), 'warning');
       return;
     }
     if (!formData.start_time || !formData.end_time) {
-      showToast('Start and end times are required.', 'warning');
+      showToast(t('periodTimesRequired', 'Start and end times are required.'), 'warning');
       return;
     }
     if (isInvalidTimeRange) {
-      showToast('End time must be later than start time.', 'warning');
+      showToast(t('invalidTimeRangeMsg', 'End time must be later than start time.'), 'warning');
       return;
     }
     if (formData.student_class && sectionScope === 'SPECIFIC' && hasSectionsForClass && !formData.section) {
-      showToast('Please select a specific section or choose "All Sections".', 'warning');
+      showToast(
+        t('selectSectionOrAllToast', 'Please select a specific section or choose "All Sections".'),
+        'warning'
+      );
       return;
     }
     if (overlappingSlots.length > 0) {
       const firstConflict = overlappingSlots[0];
       const conflictClass =
-        firstConflict.student_class_name || firstConflict.department_name || 'General Routine';
-      const conflictSec = firstConflict.section_name ? ` (Section: ${firstConflict.section_name})` : '';
+        firstConflict.student_class_name ||
+        firstConflict.department_name ||
+        t('generalRoutineLabel', 'General Routine');
+      const conflictSec = firstConflict.section_name
+        ? ` (${t('section', 'Section')}: ${firstConflict.section_name})`
+        : '';
       showToast(
-        `Time conflict: Overlaps with "${firstConflict.period_name}" in ${conflictClass}${conflictSec} (${firstConflict.start_time?.slice(0, 5)} to ${firstConflict.end_time?.slice(0, 5)}).`,
+        t(
+          'timeConflictToast',
+          'Time conflict: Overlaps with "{{name}}" in {{scope}} ({{start}} to {{end}}).',
+          {
+            name: firstConflict.period_name,
+            scope: `${conflictClass}${conflictSec}`,
+            start: firstConflict.start_time?.slice(0, 5) || '',
+            end: firstConflict.end_time?.slice(0, 5) || '',
+          }
+        ),
         'error'
       );
       return;
@@ -387,8 +414,9 @@ export default function PeriodSlotForm({
         : null;
 
     const payload = {
-      period_name: formData.period_name.trim(),
-      slot_type: formData.slot_type,
+      period_name: resolvedPrimaryName,
+      period_name_i18n: formData.period_name_i18n,
+      slot_type: formData.slot_type || '',
       period_order: parseInt(formData.period_order, 10) || 1,
       start_time: formData.start_time,
       end_time: formData.end_time,
@@ -408,14 +436,16 @@ export default function PeriodSlotForm({
         await createPeriodSlot(payload);
       }
       showToast(
-        isEdit ? 'Period slot updated successfully.' : 'Period slot created successfully.',
+        isEdit
+          ? t('periodUpdatedToast', 'Period slot updated successfully.')
+          : t('periodCreatedToast', 'Period slot created successfully.'),
         'success'
       );
       window.dispatchEvent(new CustomEvent('spr_period_slots_updated'));
       clearDraft();
       onSaved?.();
     } catch (err: any) {
-      showToast(err?.message || 'Failed to save period slot.', 'error');
+      showToast(err?.message || t('periodSaveErrorToast', 'Failed to save period slot.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -428,7 +458,8 @@ export default function PeriodSlotForm({
     Boolean(formData.section);
 
   const isFormValid = Boolean(
-    formData.period_name.trim() &&
+    (formData.period_name.trim() ||
+      getLocalizedValue(formData.period_name_i18n, language)?.trim()) &&
       formData.start_time &&
       formData.end_time &&
       !isInvalidTimeRange &&
@@ -441,12 +472,12 @@ export default function PeriodSlotForm({
     <DrawerContainer padding="none" spacing="normal">
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
         {/* 1. Slot Timing & Category */}
-        <DrawerSection title="Slot Timing & Sequence" icon={TimerIcon}>
+        <DrawerSection title={t('slotTimingSectionTitle', 'Slot Timing & Sequence')} icon={TimerIcon}>
           <CustomInput
             multiLanguage={true}
-            label="Period Name"
+            label={t('periodNameLabel', 'Period Name')}
             required
-            placeholder="e.g. 1st Period: Hifz Revision, Tiffin Break"
+            placeholder={t('periodNamePlaceholder', 'Enter period name')}
             value={formData.period_name_i18n}
             onChange={(val: any) => {
               const map = normalizeLocalizedValue(val, language);
@@ -459,60 +490,69 @@ export default function PeriodSlotForm({
             }}
           />
 
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <CustomSelect
-              label="Period Category"
+              label={t('periodCategoryLabel', 'Period Category')}
               options={slotTypeOptions}
               value={formData.slot_type}
-              onChange={(val: string) => setFormData((prev) => ({ ...prev, slot_type: val }))}
-              placeholder="Select Slot Type"
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, slot_type: val || '' }))}
+              placeholder={
+                slotTypeOptions.length === 0
+                  ? t('noCategoriesConfigured', 'No categories configured')
+                  : t('selectSlotType', 'Select Slot Type')
+              }
               showBadge={false}
             />
 
-            <CustomSelect
-              label="Period Sequence"
-              options={periodOrderOptions}
-              value={String(formData.period_order || '1')}
-              onChange={(val: string) => {
-                const num = parseInt(val, 10) || 1;
-                const prevOrdinal = getOrdinalPeriodLabel(formData.period_order);
-                const newOrdinal = getOrdinalPeriodLabel(num);
-                let newName = formData.period_name;
-                if (!newName || newName.trim() === '' || newName.startsWith(prevOrdinal)) {
-                  newName = newName.startsWith(prevOrdinal)
-                    ? newName.replace(prevOrdinal, newOrdinal)
-                    : `${newOrdinal}: `;
+            {periodOrderOptions.length > 0 ? (
+              <CustomSelect
+                label={t('periodSequenceLabel', 'Period Sequence')}
+                options={periodOrderOptions}
+                value={String(formData.period_order || '1')}
+                onChange={(val: string) => {
+                  const num = parseInt(val, 10) || 1;
+                  setFormData((prev) => ({
+                    ...prev,
+                    period_order: String(num),
+                  }));
+                }}
+                placeholder={t('selectPeriodNumber', 'Select Period Number')}
+                required
+              />
+            ) : (
+              <CustomInput
+                type="number"
+                min={1}
+                max={50}
+                label={t('periodSequenceLabel', 'Period Sequence')}
+                placeholder="1"
+                value={formData.period_order}
+                onChange={(e: any) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    period_order: String(e?.target?.value ?? e ?? '1'),
+                  }))
                 }
-                setFormData((prev) => ({
-                  ...prev,
-                  period_order: String(num),
-                  period_name: newName,
-                  period_name_i18n: {
-                    ...prev.period_name_i18n,
-                    en: newName,
-                  },
-                }));
-              }}
-              placeholder="Select Period Number"
-              required
-            />
+                required
+              />
+            )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <CustomTimePicker
-              label="Start Time"
+              label={t('startTimeLabel', 'Start Time')}
               required
               value={formData.start_time}
               onChange={(val: string) => setFormData((prev) => ({ ...prev, start_time: val }))}
             />
 
             <CustomTimePicker
-              label="End Time"
+              label={t('endTimeLabel', 'End Time')}
               required
               rightElement={
                 durationMinutes > 0 ? (
                   <span className="px-2 py-0.5 bg-[var(--accent-main)]/15 theme-accent font-mono font-bold text-[10px] rounded-lg border-0">
-                    {durationMinutes} Min
+                    {durationMinutes} {t('minutesUnit', 'min')}
                   </span>
                 ) : null
               }
@@ -584,15 +624,13 @@ export default function PeriodSlotForm({
           {isInvalidTimeRange && (
             <div className="flex items-center gap-2 text-xs theme-text-secondary bg-amber-500/10 border-0 px-3.5 py-2.5 rounded-2xl animate-fade-in">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-              <span>
-                End time must be <strong className="font-semibold text-amber-500">later than start time</strong>.
-              </span>
+              <span>{t('invalidTimeRangeMsg', 'End time must be later than start time.')}</span>
             </div>
           )}
         </DrawerSection>
 
         {/* 2. Academic Scope & Effective Date */}
-        <DrawerSection title="Academic Scope & Effective Date" icon={ClockIcon}>
+        <DrawerSection title={t('academicScopeSectionTitle', 'Academic Scope & Effective Date')} icon={ClockIcon}>
           <AcademicScopePicker
             departmentId={formData.department}
             onDepartmentChange={(val: string) => {
@@ -650,12 +688,12 @@ export default function PeriodSlotForm({
           />
 
           <ReusableCalendar
-            label="Effective From Date"
+            label={t('effectiveFromLabel', 'Effective From Date')}
             selectedDate={formData.effective_from || ''}
             onSelectDate={(val: string) =>
               setFormData((prev) => ({ ...prev, effective_from: val }))
             }
-            placeholder="Select Effective Date"
+            placeholder={t('selectEffectiveDate', 'Select Effective Date')}
           />
         </DrawerSection>
 
@@ -665,7 +703,7 @@ export default function PeriodSlotForm({
           isSaveDisabled={!canSave}
           autoSaveStatus={autoSaveStatus}
           lastSavedAt={lastSavedAt}
-          saveLabel={isEdit ? 'Save Changes' : 'Add Period Slot'}
+          saveLabel={isEdit ? t('saveChanges', 'Save Changes') : t('addPeriodSlot', 'Add Period Slot')}
           onSubmit={true}
         />
       </form>

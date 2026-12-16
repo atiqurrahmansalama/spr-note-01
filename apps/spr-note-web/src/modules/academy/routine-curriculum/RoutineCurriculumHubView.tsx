@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   TimerIcon,
@@ -18,6 +18,7 @@ import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useFeatureControl } from '@/context/FeatureControlContext';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
 import {
   curriculumStore,
   periodCategoriesStore,
@@ -61,7 +62,7 @@ export default function RoutineCurriculumHubView({
   const { isSectionEnabled } = useFeatureControl();
   const { activeTenantId, activeTenant, currentInstitution } = useTenant();
   const { openDrawer, closeDrawer } = useRightSidebar();
-  const { t, formatNumber } = useRoutineCurriculumTranslation();
+  const { t, formatNumber, language } = useRoutineCurriculumTranslation();
 
   const effectiveTenantId =
     (activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : '') ||
@@ -203,21 +204,27 @@ export default function RoutineCurriculumHubView({
 
   const getCategoryLabel = useCallback(
     (typeCode?: string) => {
+      if (!typeCode) return '';
       const found = periodCategories.find((c) => c.code === typeCode || c.id === typeCode);
-      return found
-        ? found.badge || found.name
-        : typeCode
-          ? typeCode.replace(/_/g, ' ')
-          : 'Teaching Period';
+      if (found) {
+        return getLocalizedValue(found.name_i18n, language) || found.badge || found.name;
+      }
+      return typeCode.replace(/_/g, ' ');
     },
-    [periodCategories]
+    [periodCategories, language]
   );
 
   const getSequenceLabel = useCallback(
     (orderNum: number) => {
+      const match = periodSequences.find(
+        (s) => String(s.order) === String(orderNum)
+      );
+      if (match) {
+        return getLocalizedValue(match.name_i18n, language) || match.name || match.badge;
+      }
       return periodSequencesStore.getLabelForOrder(effectiveTenantId, orderNum);
     },
-    [effectiveTenantId, periodSequences]
+    [effectiveTenantId, periodSequences, language]
   );
 
   const loadLookups = useCallback(async () => {
@@ -269,7 +276,7 @@ export default function RoutineCurriculumHubView({
         const list = Array.isArray(data) ? data : data.results || [];
         setPeriodSlots(list.filter((s: PeriodSlot) => !s.is_deleted));
       } catch {
-        showToast('Failed to load period schedule slots.', 'error');
+        showToast(t('loadPeriodsFailed', 'Failed to load period schedule slots.'), 'error');
       } finally {
         setLoading(false);
       }
@@ -321,12 +328,20 @@ export default function RoutineCurriculumHubView({
       const foundSlot = slotId ? periodSlots.find((s) => String(s.id) === String(slotId)) : null;
 
       return {
-        title: mode === 'edit' ? 'Edit Period Slot' : 'Create Routine Period Slot',
+        title:
+          mode === 'edit'
+            ? t('editPeriodSlotTitle', 'Edit Period Slot')
+            : t('createPeriodSlotTitle', 'Create Routine Period Slot'),
         subtitle:
           mode === 'edit'
-            ? `Update settings for ${foundSlot?.period_name || 'Period'}`
-            : 'Configure daily lesson slots, break times, and routine timings',
-        category: 'Routine & Timetable',
+            ? t('editPeriodSlotSubtitle', 'Update settings for {{name}}', {
+                name: foundSlot?.period_name || t('periodSlotEntityType', 'Period Slot'),
+              })
+            : t(
+                'createPeriodSlotSubtitle',
+                'Configure daily lesson timings, duration, and class scope'
+              ),
+        category: t('routineTimetableCategory', 'Routine & Timetable'),
         size: 'md',
         content: (
           <PeriodSlotForm
@@ -386,12 +401,17 @@ export default function RoutineCurriculumHubView({
     setIsDeleting(true);
     try {
       await deletePeriodSlot(deletingSlot.id);
-      showToast(`Period "${deletingSlot.period_name}" deleted successfully.`, 'success');
+      showToast(
+        t('periodDeletedSuccess', 'Period "{{name}}" deleted successfully.', {
+          name: deletingSlot.period_name,
+        }),
+        'success'
+      );
       setDeletingSlot(null);
       window.dispatchEvent(new CustomEvent('spr_period_slots_updated'));
       loadSlots(true);
     } catch {
-      showToast('Failed to delete period slot.', 'error');
+      showToast(t('periodDeleteFailed', 'Failed to delete period slot.'), 'error');
     } finally {
       setIsDeleting(false);
     }

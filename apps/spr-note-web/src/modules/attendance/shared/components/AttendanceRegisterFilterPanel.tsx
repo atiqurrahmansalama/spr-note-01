@@ -262,7 +262,7 @@ export default function AttendanceRegisterFilterPanel({
   const activeFilterCount = scopeItems.length + (startDate && endDate ? 1 : 0);
 
   const primaryRow = (
-    <div className="grid grid-cols-1 @[560px]:grid-cols-2 @[920px]:grid-cols-3 gap-3 items-end">
+    <div className="grid grid-cols-1 @[560px]:grid-cols-2 @[860px]:grid-cols-3 gap-3 items-end">
       <DepartmentSelect
         label={t('departmentLabel', 'Department')}
         departments={departments}
@@ -285,18 +285,20 @@ export default function AttendanceRegisterFilterPanel({
         allValue="ALL"
       />
 
-      <DateRangePicker
-        label={t('dateRangeLabel', 'Date Range')}
-        minDate={minDate}
-        maxDate={maxDate}
-        startDate={startDate}
-        endDate={endDate}
-        onRangeSelect={onRangeSelect}
-        onReset={onResetDateRange}
-        isHijriEnabled={isHijriEnabled}
-        placeholder={t('fullMonthView', 'Full Month View')}
-        allowAllTime={false}
-      />
+      <div className="@[560px]:col-span-2 @[860px]:col-span-1">
+        <DateRangePicker
+          label={t('dateRangeLabel', 'Date Range')}
+          minDate={minDate}
+          maxDate={maxDate}
+          startDate={startDate}
+          endDate={endDate}
+          onRangeSelect={onRangeSelect}
+          onReset={onResetDateRange}
+          isHijriEnabled={isHijriEnabled}
+          placeholder={t('fullMonthView', 'Full Month View')}
+          allowAllTime={false}
+        />
+      </div>
     </div>
   );
 
@@ -416,6 +418,7 @@ export default function AttendanceRegisterFilterPanel({
         primaryRow={primaryRow}
         secondaryRow={secondaryRow}
         scopeItems={scopeItems}
+        hasActiveFilters={activeFilterCount > 0}
         activeCount={activeFilterCount}
         onReset={onResetAllFilters}
         resetLabel={t('resetFilters', 'Reset')}
@@ -425,7 +428,6 @@ export default function AttendanceRegisterFilterPanel({
         footerActions={footerActions}
         moreLabel={t('moreFilters', 'More Filters')}
         hideMoreLabel={t('hideFilters', 'Hide Filters')}
-        scopeLabel={t('scopeLabel', 'Scope')}
       />
     </div>
   );
