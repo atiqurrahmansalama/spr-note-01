@@ -33,7 +33,6 @@ export const deleteAttendanceSlot = async (id: string | number): Promise<any> =>
 export const getStudentAttendance = async (params: ApiQueryParams = {}): Promise<any> => {
   const res = await apiClient.get('/api/v1/attendance/students/', {
     params: { ...params, _t: Date.now() },
-    headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
   });
   return res.data;
 };
@@ -51,7 +50,6 @@ export const getStudentAttendanceSummary = async (params: ApiQueryParams = {}): 
 export const getMonthlyAttendanceMatrix = async (params: ApiQueryParams = {}): Promise<any> => {
   const res = await apiClient.get('/api/v1/attendance/students/monthly-matrix/', {
     params: { ...params, _t: Date.now() },
-    headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
   });
   return res.data;
 };

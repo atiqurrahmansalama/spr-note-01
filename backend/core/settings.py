@@ -357,6 +357,8 @@ from corsheaders.defaults import default_headers
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = list(default_headers) + [
+    'cache-control',
+    'pragma',
     'x-tenant-id',
     'x-device-id',
     'x-app-version',
