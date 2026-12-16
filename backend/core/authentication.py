@@ -46,6 +46,15 @@ class FlexibleJWTAuthentication(JWTAuthentication):
     on public endpoints, while enforcing global Demo Sandbox read-only rules.
     """
     def authenticate(self, request):
+        auth_header = request.META.get('HTTP_AUTHORIZATION') if hasattr(request, 'META') else None
+        cached_tuple = getattr(request, '_cached_jwt_auth', None)
+        if cached_tuple is not None and cached_tuple[0] == auth_header:
+            auth_result = cached_tuple[1]
+            if auth_result is not None:
+                user, _ = auth_result
+                enforce_demo_sandbox_guard(request, user)
+            return auth_result
+
         try:
             auth_result = super().authenticate(request)
         except (InvalidToken, AuthenticationFailed):

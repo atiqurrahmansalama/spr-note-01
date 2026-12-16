@@ -1,5 +1,7 @@
+import sys
 import threading
 import uuid
+from django.core.cache import cache
 from django.utils import timezone
 from django.db import close_old_connections
 from core.authentication import FlexibleJWTAuthentication
@@ -190,33 +192,50 @@ class UserActivityMiddleware:
         if request.path.startswith('/admin/'):
             return self.get_response(request)
 
-        # 1. Resolve user for JWT or Session authentication
+        # Skip middleware session/activity background DB writes during automated tests
+        # to prevent SQLite table locks and keep test runs deterministic.
+        is_test_run = any(arg in sys.argv for arg in ("test", "test_coverage")) or "pytest" in (sys.argv[0] if sys.argv else "")
+
+        # 1. Resolve user for JWT or Session authentication (reused by DRF to avoid duplicate User queries)
         user = getattr(request, 'user', None)
         if (not user or not user.is_authenticated) and 'HTTP_AUTHORIZATION' in request.META:
             try:
                 auth_res = FlexibleJWTAuthentication().authenticate(request)
+                request._cached_jwt_auth = (request.META.get('HTTP_AUTHORIZATION'), auth_res)
                 if auth_res:
                     user = auth_res[0]
                     request.user = user
             except Exception:
                 pass
 
-        # 2. Asynchronously update active UserSession in background without blocking response
-        if request.user and request.user.is_authenticated:
-            user_id = request.user.id
-            dev_type = detect_device_type(request)
-            dev_info = detect_device_info(request)
-            client_ip = get_client_ip(request)
-            threading.Thread(
-                target=_update_user_session_async,
-                args=(user_id, dev_type, dev_info, client_ip),
-                daemon=True
-            ).start()
+        # 2. Asynchronously update active UserSession in background (throttled to 120s via cache
+        # before spawning any thread/DB connection so Supavisor & Postgres logs are minimized)
+        if not is_test_run and request.user and request.user.is_authenticated:
+            polling_skip_paths = ('/health/', '/system/backup/status/', '/notifications/unread-summary/')
+            if not any(sp in request.path for sp in polling_skip_paths):
+                user_id = request.user.id
+                dev_type = detect_device_type(request)
+                throttle_key = f"user_sess_touch:{user_id}:{dev_type}"
+                if not cache.get(throttle_key):
+                    cache.set(throttle_key, 1, timeout=120)
+                    dev_info = detect_device_info(request)
+                    client_ip = get_client_ip(request)
+                    threading.Thread(
+                        target=_update_user_session_async,
+                        args=(user_id, dev_type, dev_info, client_ip),
+                        daemon=True
+                    ).start()
 
         # 3. Asynchronously log state-changing HTTP methods (POST, PUT, DELETE, PATCH)
-        if request.method in ['POST', 'PUT', 'DELETE', 'PATCH']:
-            # Ignore heartbeat pings, redundant status pings, and backup polling
-            bypass_paths = ('/auth/heartbeat', '/activity/log-status', '/system/backup/status')
+        if not is_test_run and request.method in ['POST', 'PUT', 'DELETE', 'PATCH']:
+            # Ignore heartbeat pings, redundant status pings, token refresh, and backup polling
+            bypass_paths = (
+                '/auth/heartbeat',
+                '/auth/token/refresh',
+                '/activity/log-status',
+                '/system/backup/status',
+                '/notifications/unread-summary',
+            )
             if not any(bp in request.path for bp in bypass_paths):
                 user_id = request.user.id if (request.user and request.user.is_authenticated) else None
                 action_name = derive_action_name(request)

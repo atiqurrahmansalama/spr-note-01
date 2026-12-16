@@ -175,11 +175,10 @@ class SerializerAndLogicTestCase(TestCase):
         }
 
         serializer = StudentDailyReportSerializer(data=payload)
-        if serializer.is_valid():
-            try:
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        with patch("core.serializers.reports.ReportErrorDetail.objects.create", side_effect=RuntimeError("Simulated DB failure")):
+            with self.assertRaises(RuntimeError):
                 serializer.save()
-            except Exception:
-                pass
 
         self.assertEqual(StudentDailyReport.objects.count(), initial_report_count)
 
@@ -672,10 +671,14 @@ class Student360TestCase(APITestCase):
         self.assertEqual(response.data["avg_juz_completed"], 5.0)
 
     def test_bulk_actions(self):
-        # 1. Bulk Assign Group
+        from core.models import ClassSection, StudentClass
+        cls = StudentClass.objects.create(name="Hifz Class")
+        sec = ClassSection.objects.create(student_class=cls, section_name="New Hifz Halqa")
+
+        # 1. Bulk Assign Section / Group
         response = self.client.post("/api/v1/students/bulk-action/", data={
             "action": "assign_group",
-            "group_name": "New Hifz Halqa",
+            "target_section_id": str(sec.id),
             "student_ids": [self.student1.id, self.student2.id]
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1334,6 +1337,13 @@ class UserActivityAnalyticsTestCase(APITestCase):
             ip_address="127.0.0.1",
             total_duration_minutes=120
         )
+        from datetime import timedelta
+        from django.utils import timezone
+        now_ts = timezone.now()
+        UserSession.objects.filter(pk=self.session.pk).update(
+            login_at=now_ts - timedelta(minutes=120),
+            last_activity=now_ts,
+        )
         self.log = ActivityLog.objects.create(
             user=self.teacher,
             action_name="AUTH_LOGIN",
@@ -1947,6 +1957,79 @@ class AdmissionDualAccountProvisioningTestCase(APITestCase):
         )
         self.assertEqual(res_staff_pending.status_code, status.HTTP_201_CREATED, res_staff_pending.data)
         self.assertEqual(res_staff_pending.data.get("approval_status"), "PENDING")
+
+
+class IncrementalBackupAndEgressGuardTestCase(TestCase):
+    """
+    Validates Weekly Base + Daily Incremental backup behavior,
+    ephemeral log exclusion, outbox FAILED-loop prevention, and section cache invalidation.
+    """
+
+    def test_smart_backup_base_then_incremental_delta(self):
+        import json
+        import shutil
+        import tarfile
+        import tempfile
+        from pathlib import Path
+        from core.models import AcademicInstitution, StudentClass
+        from core.services.backup_service import EnterpriseBackupService
+
+        inst = AcademicInstitution.objects.create(name="Backup Academy", slug="backup-academy")
+        cls1 = StudentClass.objects.create(institution=inst, name="Base Class")
+        temp_dir = Path(tempfile.mkdtemp(prefix="spr_inc_backup_test_"))
+
+        try:
+            # First auto run -> creates FULL Base backup and sets BACKUP_LAST_BASE_AT
+            full_res = EnterpriseBackupService.create_smart_backup(
+                mode="auto",
+                output_dir=str(temp_dir),
+                include_media=False,
+                generate_sqlite=False,
+                sync_cloud=False,
+            )
+            self.assertTrue(full_res["success"])
+            self.assertEqual(full_res["backup_type"], "FULL")
+
+            # Mutate a single new record after base snapshot
+            cls2 = StudentClass.objects.create(institution=inst, name="Delta Class")
+
+            # Second auto run within 7 days -> creates INCREMENTAL backup containing Delta Class (not Base Class)
+            inc_res = EnterpriseBackupService.create_smart_backup(
+                mode="auto",
+                output_dir=str(temp_dir),
+                include_media=False,
+                generate_sqlite=False,
+                sync_cloud=False,
+            )
+            self.assertTrue(inc_res["success"])
+            self.assertEqual(inc_res["backup_type"], "INCREMENTAL")
+
+            with tarfile.open(inc_res["archive_path"], "r:gz") as tar:
+                delta_member = next(m for m in tar.getmembers() if m.name.endswith("delta_database.json"))
+                delta_rows = json.load(tar.extractfile(delta_member))
+                delta_pks = {row["pk"] for row in delta_rows}
+                self.assertIn(str(cls2.pk), delta_pks)
+                self.assertNotIn(str(cls1.pk), delta_pks)
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+    def test_replication_skips_failed_rows_by_default(self):
+        from core.models import DataMutationOutbox
+        from core.services.replication_service import CloudReplicationService
+
+        DataMutationOutbox.objects.all().delete()
+        DataMutationOutbox.objects.create(
+            table_name="core_student",
+            record_pk="999",
+            operation="INSERT",
+            status="FAILED",
+            retry_count=5,
+        )
+        with patch("core.services.replication_service.CloudStorageService.get_cloud_credentials", return_value={"supabase_url": "https://x.supabase.co", "supabase_key": "k"}):
+            res = CloudReplicationService.replicate_batch(batch_size=50)
+        self.assertTrue(res["success"])
+        self.assertEqual(res["replicated_count"], 0)
+
 
 
 

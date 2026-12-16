@@ -231,7 +231,7 @@ class DownloadNamedBackupView(APIView):
 
         clean_name = os.path.basename(archive_name).strip()
         target_path = Path(BACKUP_DIR) / clean_name
-        is_valid_name = clean_name.startswith("enterprise_full_backup_") and (clean_name.endswith(".tar.gz") or clean_name.endswith(".enc.tar.gz"))
+        is_valid_name = clean_name.startswith(("enterprise_full_backup_", "enterprise_incremental_backup_")) and (clean_name.endswith(".tar.gz") or clean_name.endswith(".enc.tar.gz"))
         if not target_path.exists() or not is_valid_name:
             return Response({"success": False, "error": "Archive file not found."}, status=status.HTTP_404_NOT_FOUND)
 

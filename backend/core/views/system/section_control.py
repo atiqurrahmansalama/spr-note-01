@@ -827,9 +827,12 @@ class ControlPanelBatchUpdateView(APIView):
                             if updated_fields:
                                 inst_obj.save(update_fields=updated_fields)
 
-                # Increment global feature version so all polling clients re-fetch immediately
+                # Increment global feature version so all polling clients re-evaluate immediately
                 current_version = int(SystemSetting.get_val('SYSTEM_FEATURE_VERSION', '1'))
                 SystemSetting.set_val('SYSTEM_FEATURE_VERSION', str(current_version + 1))
+
+            from core.legacy_services import bump_section_config_cache_epoch
+            bump_section_config_cache_epoch()
 
             msg = f'Updated {changed_count} section rule(s)'
             if cleared_overrides:
@@ -899,6 +902,8 @@ class ClearSectionOverridesView(APIView):
         # Bump version so live clients re-evaluate immediately
         current_version = int(SystemSetting.get_val('SYSTEM_FEATURE_VERSION', '1'))
         SystemSetting.set_val('SYSTEM_FEATURE_VERSION', str(current_version + 1))
+        from core.legacy_services import bump_section_config_cache_epoch
+        bump_section_config_cache_epoch()
 
         return Response({
             'message': f'Cleared {role_deleted} role override(s) and {user_deleted} user override(s). All affected sections now inherit Global Defaults.',
@@ -916,11 +921,14 @@ class ControlPanelResetRulesView(APIView):
         scope = str(request.data.get('scope') or '').lower()
         target_id = str(request.data.get('target_id') or '').strip()
 
+        from core.legacy_services import bump_section_config_cache_epoch
         if scope == 'role' and target_id:
             RoleSectionPermission.objects.filter(role=target_id).delete()
+            bump_section_config_cache_epoch()
             return Response({'message': f'Reset all role overrides for "{target_id}" back to global defaults'}, status=status.HTTP_200_OK)
         elif scope == 'group' and target_id:
             GroupSectionPermission.objects.filter(group_id=target_id).delete()
+            bump_section_config_cache_epoch()
             return Response({'message': f'Reset all group overrides for "{target_id}" back to global defaults'}, status=status.HTTP_200_OK)
         elif scope in ['academy', 'institution'] and target_id:
             inst_obj = resolve_institution_instance(target_id)
@@ -935,11 +943,13 @@ class ControlPanelResetRulesView(APIView):
                     AcademySectionOverride.objects.filter(institution_id=target_id).delete()
                 except Exception:
                     pass
+            bump_section_config_cache_epoch()
             return Response({'message': f'Reset all academy overrides for academy #{target_id} back to global defaults'}, status=status.HTTP_200_OK)
         elif scope == 'user' and target_id:
             user_obj = User.objects.filter(Q(pk=target_id) | Q(phone_number=target_id)).first()
             if user_obj:
                 UserSectionOverride.objects.filter(user=user_obj).delete()
+            bump_section_config_cache_epoch()
             return Response({'message': f'Reset all user overrides for user #{target_id} back to global defaults'}, status=status.HTTP_200_OK)
         else:
             AppSection.objects.all().update(is_globally_enabled=True)
@@ -947,6 +957,7 @@ class ControlPanelResetRulesView(APIView):
             GroupSectionPermission.objects.all().delete()
             AcademySectionOverride.objects.all().delete()
             UserSectionOverride.objects.all().delete()
+            bump_section_config_cache_epoch()
             return Response({'message': 'All section control rules reset to global defaults'}, status=status.HTTP_200_OK)
 
 

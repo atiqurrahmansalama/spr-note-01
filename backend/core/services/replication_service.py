@@ -12,7 +12,7 @@ import threading
 import urllib.request
 import urllib.error
 from datetime import timedelta
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
 from django.conf import settings
 from django.utils import timezone
@@ -77,16 +77,27 @@ class CloudReplicationService:
             }
 
     @classmethod
-    def replicate_batch(cls, batch_size: int = 50) -> Dict[str, Any]:
+    def replicate_batch(cls, batch_size: int = 50, include_failed: bool = False) -> Dict[str, Any]:
         """
         Processes a batch of pending mutations and streams them to Supabase.
+        Skipped automatically when running directly on PostgreSQL.
         """
+        from django.db import connection
+        if connection.vendor != 'sqlite':
+            return {
+                "success": True,
+                "replicated_count": 0,
+                "failed_count": 0,
+                "message": "Direct PostgreSQL mode active; outbox replication skipped."
+            }
+
         creds = CloudStorageService.get_cloud_credentials()
         supabase_url = creds.get("supabase_url")
         supabase_key = creds.get("supabase_key")
 
+        eligible_statuses = ['PENDING', 'FAILED'] if include_failed else ['PENDING']
         pending_qs = DataMutationOutbox.objects.filter(
-            status__in=['PENDING', 'FAILED']
+            status__in=eligible_statuses
         ).order_by('created_at')[:batch_size]
 
         mutations = list(pending_qs)
@@ -140,7 +151,7 @@ class CloudReplicationService:
         mutation: DataMutationOutbox,
         supabase_url: str,
         supabase_key: str
-    ) -> (bool, Optional[str]):
+    ) -> Tuple[bool, Optional[str]]:
         """
         Applies a single mutation idempotently to Supabase PostgREST table.
         """
@@ -215,10 +226,17 @@ class CloudReplicationService:
         return deleted_count
 
     @classmethod
-    def start_replication_worker(cls, interval_seconds: float = 10.0) -> None:
+    def start_replication_worker(cls, interval_seconds: float = 15.0) -> None:
         """
-        Launches continuous background daemon to stream mutations to the cloud.
+        Launches continuous background daemon to stream mutations from local SQLite to the cloud.
+        Requires ENABLE_OUTBOX_REPLICATION=True and SQLite as the primary database.
         """
+        if os.getenv("ENABLE_OUTBOX_REPLICATION", "False").lower() not in ("true", "1", "t"):
+            return
+        db_engine = settings.DATABASES.get("default", {}).get("ENGINE", "")
+        if "sqlite3" not in db_engine:
+            return
+
         global _REPLICATION_THREAD
         with _REPLICATION_LOCK:
             if _REPLICATION_THREAD and _REPLICATION_THREAD.is_alive():

@@ -202,9 +202,68 @@ def sync_feature_registry_to_db():
     AppSectionCategory.objects.exclude(key__in=category_titles.keys()).delete()
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ─────────────────────────────────────────────────────────────────────────────
 # 2. 4-Tier Section Control & Feature Flagging Evaluation Engine
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ─────────────────────────────────────────────────────────────────────────────
+
+_SECTION_EPOCH_CACHE_KEY = "spr_section_config_epoch"
+_SECTION_SIGNALS_BOUND = False
+
+
+def get_section_config_cache_epoch() -> str:
+    """Returns active section-config cache epoch token."""
+    from django.core.cache import cache
+    try:
+        val = cache.get(_SECTION_EPOCH_CACHE_KEY)
+        if val is None:
+            val = "1"
+            cache.set(_SECTION_EPOCH_CACHE_KEY, val, timeout=None)
+        return str(val)
+    except Exception:
+        return "1"
+
+
+def bump_section_config_cache_epoch(*args, **kwargs) -> None:
+    """Invalidates cached section-control evaluations across all tenants & roles."""
+    from django.core.cache import cache
+    import uuid
+    try:
+        cache.set(_SECTION_EPOCH_CACHE_KEY, uuid.uuid4().hex[:12], timeout=None)
+    except Exception:
+        pass
+
+
+def _ensure_section_cache_signals() -> None:
+    """Binds post_save/post_delete cache invalidation once for all section models."""
+    global _SECTION_SIGNALS_BOUND
+    if _SECTION_SIGNALS_BOUND:
+        return
+    try:
+        from django.db.models.signals import post_save, post_delete
+        from core.models import (
+            AppSection,
+            AppSectionCategory,
+            UserSectionOverride,
+            GroupSectionPermission,
+            RoleSectionPermission,
+            AcademySectionOverride,
+            AcademyRoleSectionOverride,
+        )
+        for mdl in (
+            AppSection,
+            AppSectionCategory,
+            UserSectionOverride,
+            GroupSectionPermission,
+            RoleSectionPermission,
+            AcademySectionOverride,
+            AcademyRoleSectionOverride,
+        ):
+            post_save.connect(bump_section_config_cache_epoch, sender=mdl, dispatch_uid=f"sec_cache_save_{mdl.__name__}")
+            post_delete.connect(bump_section_config_cache_epoch, sender=mdl, dispatch_uid=f"sec_cache_del_{mdl.__name__}")
+        _SECTION_SIGNALS_BOUND = True
+    except Exception:
+        pass
+
 
 def evaluate_section_config_for_user(user=None, preview_role=None, preview_tenant_id=None):
     """
@@ -217,7 +276,9 @@ def evaluate_section_config_for_user(user=None, preview_role=None, preview_tenan
 
     And applies One-Way Top-Down Cascading rule:
     If a parent section is OFF, all its children are forced OFF.
+    Cached per (epoch, user/role/tenant scope) to eliminate millions of redundant AppSection reads.
     """
+    from django.core.cache import cache
     from core.models import (
         AppSection,
         UserSectionOverride,
@@ -226,14 +287,47 @@ def evaluate_section_config_for_user(user=None, preview_role=None, preview_tenan
         AcademySectionOverride,
     )
     from .feature_registry import FEATURE_REGISTRY
-    registry_keys = {item["key"] for item in FEATURE_REGISTRY}
-    db_keys = set(AppSection.objects.values_list('section_key', flat=True))
-    needs_dashboard_parent_upgrade = AppSection.objects.filter(section_key='nav_dashboard', is_parent=False).exists()
-    needs_campus_group_upgrade = not AppSection.objects.filter(section_key='campus_group_academies').exists()
-    if not registry_keys.issubset(db_keys) or needs_dashboard_parent_upgrade or needs_campus_group_upgrade:
-        sync_feature_registry_to_db()
 
-    sections = AppSection.objects.all().select_related('category')
+    _ensure_section_cache_signals()
+    epoch = get_section_config_cache_epoch()
+
+    normalized_preview_role = str(preview_role or '').upper().strip() or None
+    normalized_preview_tenant = str(preview_tenant_id or '').strip() or None
+    if normalized_preview_tenant and normalized_preview_tenant.upper() in ('ALL', 'GLOBAL', 'DEFAULT', 'NONE', 'NULL', 'UNDEFINED'):
+        normalized_preview_tenant = None
+
+    is_auth = bool(user and getattr(user, 'is_authenticated', False))
+    user_id_part = getattr(user, 'id', 'anon') if is_auth else 'anon'
+    user_type_part = str(getattr(user, 'user_type', '') or '').upper().strip() if is_auth else ''
+    inst_part = normalized_preview_tenant or (str(getattr(user, 'institution_id', '') or '') if is_auth else '')
+    group_part = str(
+        getattr(user, 'assigned_group', None) or getattr(user, 'group_name', None) or getattr(user, 'group', None) or ''
+    ) if is_auth else ''
+    eval_cache_key = (
+        f"spr_sec_eval:{epoch}:{user_id_part}:{user_type_part}:{inst_part}:{group_part}:"
+        f"{normalized_preview_role or ''}:{normalized_preview_tenant or ''}"
+    )
+    try:
+        cached_result = cache.get(eval_cache_key)
+        if cached_result is not None:
+            return dict(cached_result[0]), dict(cached_result[1])
+    except Exception:
+        pass
+
+    sync_check_key = f"spr_sec_registry_synced:{epoch}"
+    if not cache.get(sync_check_key):
+        registry_keys = {item["key"] for item in FEATURE_REGISTRY}
+        db_keys = set(AppSection.objects.values_list('section_key', flat=True))
+        needs_dashboard_parent_upgrade = AppSection.objects.filter(section_key='nav_dashboard', is_parent=False).exists()
+        needs_campus_group_upgrade = not AppSection.objects.filter(section_key='campus_group_academies').exists()
+        if not registry_keys.issubset(db_keys) or needs_dashboard_parent_upgrade or needs_campus_group_upgrade:
+            sync_feature_registry_to_db()
+        try:
+            cache.set(sync_check_key, 1, timeout=600)
+        except Exception:
+            pass
+
+    sections = list(AppSection.objects.only('section_key', 'is_globally_enabled', 'parent_key'))
     
     resolved_raw = {}
     origins = {}
@@ -243,11 +337,6 @@ def evaluate_section_config_for_user(user=None, preview_role=None, preview_tenan
     role_overrides = {}
     academy_overrides = {}
     academy_role_overrides = {}
-
-    normalized_preview_role = str(preview_role or '').upper().strip() or None
-    normalized_preview_tenant = str(preview_tenant_id or '').strip() or None
-    if normalized_preview_tenant and normalized_preview_tenant.upper() in ('ALL', 'GLOBAL', 'DEFAULT', 'NONE', 'NULL', 'UNDEFINED'):
-        normalized_preview_tenant = None
 
     if normalized_preview_role:
         role_overrides = {
@@ -393,6 +482,11 @@ def evaluate_section_config_for_user(user=None, preview_role=None, preview_tenan
             origins[key] = f"PARENT_DISABLED ({disabled_parent})"
         elif not sec.parent_key:
             resolved[key] = child_state
+
+    try:
+        cache.set(eval_cache_key, (dict(resolved), dict(origins)), timeout=120)
+    except Exception:
+        pass
 
     return resolved, origins
 

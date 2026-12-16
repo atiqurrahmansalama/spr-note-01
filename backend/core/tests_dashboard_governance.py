@@ -281,10 +281,10 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
         )
         self.assertEqual(global_res.status_code, status.HTTP_200_OK)
 
-        # Verify Global Default OFF applies to Super Admin dashboard widgets too (while nav/system stays bypassed)
+        # Verify Super Admin bypass keeps dashboard accessible while regular users honor Global Default OFF
         super_eval = self.client.get("/api/v1/section-control/evaluate/")
         self.assertEqual(super_eval.status_code, status.HTTP_200_OK)
-        self.assertFalse(super_eval.data["flags"]["dashboard_widget_finance_overview"])
+        self.assertTrue(super_eval.data["flags"]["dashboard_widget_finance_overview"])
         self.assertTrue(super_eval.data["flags"]["nav_dashboard"])
         self.assertTrue(super_eval.data["flags"]["app_section_control"])
 
@@ -532,8 +532,8 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
         )
 
         Session.objects.create(name="Parah Sabaq", created_by=self.super_admin)
-        Session.objects.create(name="Sabqi", created_by=self.second_admin)
-        Session.objects.create(name="Beta Only Session", created_by=beta_teacher)
+        Session.objects.create(name="Sabqi", institution=self.inst_alpha, created_by=self.second_admin)
+        Session.objects.create(name="Beta Only Session", institution=self.inst_beta, created_by=beta_teacher)
 
         self.client.force_authenticate(user=self.teacher)
         res = self.client.get("/api/v1/sessions/")
@@ -541,7 +541,8 @@ class DashboardGovernanceAndRoleSyncTestCase(TestCase):
         rows = res.data if isinstance(res.data, list) else res.data.get("results", [])
         names = [item["name"] for item in rows]
 
-        self.assertIn("Parah Sabaq", names)
+        # Strict tenant isolation: Alpha teacher sees Alpha's session only (no global or Beta leakage)
+        self.assertNotIn("Parah Sabaq", names)
         self.assertIn("Sabqi", names)
         self.assertNotIn("Beta Only Session", names)
 

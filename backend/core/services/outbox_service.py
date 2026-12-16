@@ -5,6 +5,7 @@ ultra-fast SQLite WAL performance settings for sub-millisecond local transaction
 """
 
 import logging
+import os
 from contextlib import contextmanager
 from datetime import datetime, date, time
 from decimal import Decimal
@@ -53,6 +54,7 @@ def configure_sqlite_pragmas(sender, connection, **kwargs):
 # ==============================================================================
 
 EXCLUDED_MODELS = {
+    'migration',
     'activitylog',
     'useractivitylog',
     'featureusagesummary',
@@ -207,11 +209,18 @@ class OutboxService:
         cls.record_mutation(instance, 'DELETE')
 
 
+def is_outbox_replication_enabled() -> bool:
+    """Returns True only when local SQLite-to-cloud CDC replication is explicitly opted in."""
+    return os.getenv("ENABLE_OUTBOX_REPLICATION", "False").lower() in ("true", "1", "t")
+
+
 # Connect signals across Django models
 def register_outbox_signals():
     """
-    Wires post_save and post_delete signals to all core models.
+    Wires post_save and post_delete signals to core models only when explicitly enabled.
     """
+    if not is_outbox_replication_enabled():
+        return
     post_save.connect(OutboxService.on_model_save, dispatch_uid="outbox_cdc_post_save")
     post_delete.connect(OutboxService.on_model_delete, dispatch_uid="outbox_cdc_post_delete")
     logger.info("[OutboxService] Change Data Capture (CDC) signals registered successfully.")

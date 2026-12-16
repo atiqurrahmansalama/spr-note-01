@@ -131,12 +131,14 @@ class BackupSchedulerService:
             except Exception:
                 pass
 
-        logger.info("[BackupScheduler] Triggering automated enterprise full-system backup...")
+        logger.info("[BackupScheduler] Triggering automated enterprise smart backup (Weekly Base + Daily Incremental)...")
         try:
-            # Step 1: Create Full System Backup
-            backup_result = EnterpriseBackupService.create_full_backup(
+            # Step 1: Create Smart Backup (Base every 7d, Incremental delta daily)
+            backup_result = EnterpriseBackupService.create_smart_backup(
+                mode="auto",
                 include_media=True,
-                generate_sqlite=True
+                generate_sqlite=True,
+                sync_cloud=False,
             )
 
             # Step 2: Sync to Cloud Vault

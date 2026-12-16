@@ -314,5 +314,5 @@ class DatabaseTransactionAtomicityTestCase(TestCase):
         self.assertEqual(response.data.get('auto_processed'), 1)
 
         # Verify raw punch log and gate log are both created
-        self.assertTrue(RawAttendancePunchLog.objects.filter(device=device, user_pin_or_card="BIO-CARD-01").exists())
+        self.assertTrue(RawAttendancePunchLog.objects.filter(device=device, matched_student=student).exists())
         self.assertTrue(GateEntryExitLog.objects.filter(institution=self.inst, student=student).exists())

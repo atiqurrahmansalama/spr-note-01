@@ -16,6 +16,15 @@ on:
           - 'github_vault'
           - 'google_drive'
           - 'cloudflare_r2'
+      backup_mode:
+        description: 'Backup Strategy (auto = Weekly Base + Daily Incremental)'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - 'auto'
+          - 'full'
+          - 'incremental'
 
 jobs:
   daily_full_backup:
@@ -82,23 +91,24 @@ jobs:
               sys.exit(1)
           "
 
-      - name: Execute 100% Full System Enterprise Backup
+      - name: Execute Smart Enterprise Backup (Weekly Base + Daily Incremental)
         working-directory: backend
         env:
           USE_SQLITE: 'False'
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DJANGO_SETTINGS_MODULE: 'core.settings'
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          BACKUP_MODE: ${{ github.event.inputs.backup_mode || 'auto' }}
         run: |
           export SECRET_KEY="${SECRET_KEY:-github-actions-backup-runner-secure-key-99}"
           mkdir -p backups
-          python manage.py backup_full_system --output-dir=backups
+          python manage.py backup_full_system --mode="${BACKUP_MODE}" --output-dir=backups
 
       - name: Locate Generated Archive & Sidecar
         id: archive_info
         working-directory: backend
         run: |
-          ARCHIVE_FILE=$(find backups -maxdepth 1 -name "enterprise_full_backup_*.tar.gz" | sort -r | head -n 1)
+          ARCHIVE_FILE=$(find backups -maxdepth 1 \( -name "enterprise_full_backup_*.tar.gz" -o -name "enterprise_incremental_backup_*.tar.gz" \) | sort -r | head -n 1)
           if [ -z "${ARCHIVE_FILE}" ]; then
             echo "::error::No backup archive was created in backups/ directory."
             exit 1

@@ -255,6 +255,7 @@ def resolve_person_by_identifier(
     identifier: str,
     entity_hint: str = "UNKNOWN",
     class_id: Optional[str] = None,
+    allow_roll_without_class: bool = False,
 ) -> Tuple[Optional[Student], Optional[StaffProfile]]:
     """
     Strictly resolve either a Student or a StaffProfile within the active institution.
@@ -275,6 +276,10 @@ def resolve_person_by_identifier(
             student = stu_qs.filter(
                 student_class_id=class_id, roll_number=int(clean_id)
             ).first()
+        if not student and allow_roll_without_class and clean_id.isdigit():
+            roll_matches = list(stu_qs.filter(roll_number=int(clean_id))[:2])
+            if len(roll_matches) == 1:
+                student = roll_matches[0]
         if student:
             return student, None
 
@@ -463,7 +468,7 @@ def process_qr_attendance_scan(
     verified = parse_and_verify_qr_payload(
         raw_payload,
         expected_institution_id=institution_id,
-        allow_plain_id_fallback=bool(policy.qr_allow_plain_id_fallback),
+        allow_plain_id_fallback=bool(policy.qr_allow_plain_id_fallback) or clean_channel == "HARDWARE_GATEWAY",
     )
 
     if not verified["valid"]:
@@ -488,6 +493,7 @@ def process_qr_attendance_scan(
         identifier=verified["identifier"],
         entity_hint=verified["entity_kind"],
         class_id=class_id,
+        allow_roll_without_class=(clean_channel == "HARDWARE_GATEWAY"),
     )
 
     if not student and not staff:

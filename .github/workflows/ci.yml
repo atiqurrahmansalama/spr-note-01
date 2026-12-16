@@ -79,6 +79,7 @@ jobs:
           USE_SQLITE: "False"
           SECRET_KEY: ci-test-secret-key-environment-minimum-50-characters-long
           DEBUG: "False"
+          SECURE_SSL_REDIRECT: "False"
         run: |
           cd backend
           python manage.py test core --noinput

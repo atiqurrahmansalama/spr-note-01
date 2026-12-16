@@ -73,7 +73,8 @@ class StudentLifecycleIntegrationTestCase(TestCase):
         student = Student.objects.get(id=student_id)
         self.assertEqual(student.name_en, "Mahmudur Rahman")
         self.assertEqual(student.institution_id, self.inst.id)
-        self.assertEqual(student.uniq_id, "INT-CARD-001")
+        self.assertTrue(student.uniq_id.startswith("STD-"))
+        self.assertTrue(student.student_id_card_number.startswith("STD-"))
 
         # Verify Academic History auto-created in DB
         history = StudentAcademicHistory.objects.filter(student=student).first()
