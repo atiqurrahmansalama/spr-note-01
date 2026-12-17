@@ -58,6 +58,7 @@ export const navigation = {
   seatPlan: 'সিট প্ল্যান ও বেঞ্চ স্লিপ',
   hallAttendance: 'পরীক্ষার হল হাজিরা শিট',
   gradingRules: 'গ্রেডিং নীতিমালা',
+  naziraTajwidSheet: 'নাজেরা ও তাজবিদ শিট',
   settings: 'সেটিংস',
   profileSettings: 'প্রোফাইল সেটিংস',
   institutionProfile: 'একাডেমি প্রোফাইল',

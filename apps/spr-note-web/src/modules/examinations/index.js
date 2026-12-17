@@ -9,6 +9,7 @@ export { default as MarkSheetLedgerView, TabulationLedgerView } from './mark-she
 export { TabulationLedgerTab, MarkSheetHeader, MarkSheetPrint } from './mark-sheet/tabulation-ledger';
 export { StudentMarkSheetView, StudentMarkSheetPrint, TranscriptStudioTab, TranscriptPrint, TranscriptCard } from './mark-sheet/student-marksheet';
 export { default as GradingRulesView } from './grading-rules/GradingRulesView';
+export { default as NaziraTajwidExamSheetView } from './nazira-tajwid-sheet/NaziraTajwidExamSheetView';
 export {
   ExamHallLogisticsHubView,
   AdmitCardGeneratorView,

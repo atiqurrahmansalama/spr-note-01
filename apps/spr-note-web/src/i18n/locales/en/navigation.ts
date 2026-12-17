@@ -58,6 +58,7 @@ export const navigation = {
   seatPlan: 'Seat Plan & Desk Slips',
   hallAttendance: 'Hall Attendance Sheets',
   gradingRules: 'Grading Policies',
+  naziraTajwidSheet: 'Nazira & Tajwid Sheet',
   settings: 'Settings',
   profileSettings: 'Profile Settings',
   institutionProfile: 'Academy Profile',

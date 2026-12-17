@@ -109,6 +109,7 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
   marksheet_tab_entry: true,
   marksheet_tab_ledger: true,
   marksheet_tab_transcripts: true,
+  exam_nazira_tajwid_sheet: true,
 
   // 5. Student
   nav_student_management: true,

@@ -288,6 +288,18 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
           Icon: ChartBarIcon,
           key: "exam_tabulation"
         },
+        {
+          id: "Nazira & Tajwid Sheet",
+          name: "Nazira & Tajwid Sheet",
+          i18nKey: "naziraTajwidSheet",
+          path: "/examinations/nazira-tajwid-sheet",
+          matchPaths: [
+            "/examinations/nazira-tajwid-sheet",
+            "/nazira-tajwid-sheet"
+          ],
+          Icon: BookOpenIcon,
+          key: "exam_nazira_tajwid_sheet"
+        },
       ]
     },
     {

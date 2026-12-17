@@ -4,6 +4,7 @@ import ExamSchedulesHubView from './exam-schedules/ExamSchedulesHubView';
 import MarkSheetLedgerView from './mark-sheet/MarkSheetLedgerView';
 import GradingRulesView from './grading-rules/GradingRulesView';
 import ExamHallLogisticsHubView from './hall-logistics/ExamHallLogisticsHubView';
+import NaziraTajwidExamSheetView from './nazira-tajwid-sheet/NaziraTajwidExamSheetView';
 
 /**
  * ExaminationsHubView
@@ -62,6 +63,17 @@ export default function ExaminationsHubView({ defaultTab = 'SCHEDULES' }) {
 
   if (defaultTab === 'GRADING_RULES') {
     return <GradingRulesView />;
+  }
+
+  if (
+    tabParam === 'nazira-tajwid-sheet' ||
+    tabParam === 'nazira_tajwid_sheet' ||
+    tabParam === 'nazira-tajwid' ||
+    path.includes('nazira-tajwid-sheet') ||
+    path.includes('nazira-tajwid') ||
+    defaultTab === 'NAZIRA_TAJWID_SHEET'
+  ) {
+    return <NaziraTajwidExamSheetView />;
   }
 
   if (

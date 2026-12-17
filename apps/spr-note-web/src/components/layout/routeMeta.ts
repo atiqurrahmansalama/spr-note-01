@@ -236,6 +236,8 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/desk-slips": { title: "Seat Plan & Desk Slips", category: "Examination & Results" },
   "/hall-attendance": { title: "Hall Attendance Sheets", category: "Examination & Results" },
   "/examinations/grading-rules": { title: "Grading Policies", category: "Examination & Results" },
+  "/examinations/nazira-tajwid-sheet": { title: "Nazira & Tajwid Sheet", category: "Examination & Results" },
+  "/nazira-tajwid-sheet": { title: "Nazira & Tajwid Sheet", category: "Examination & Results" },
   "/exams": { title: "Exam Schedules", category: "Examination & Results" },
   "/routine-matrix": { title: "Subject Routine Matrix", category: "Examination & Results" },
   "/routine-board": { title: "2D Routine Board", category: "Examination & Results" },

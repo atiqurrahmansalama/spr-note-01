@@ -43,6 +43,8 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   "/examinations/schedules": () => import("../modules/examinations/ExaminationsHubView"),
   "/examinations/hall-logistics": () => import("../modules/examinations/ExaminationsHubView"),
   "/examinations/marksheet": () => import("../modules/examinations/ExaminationsHubView"),
+  "/examinations/nazira-tajwid-sheet": () => import("../modules/examinations/nazira-tajwid-sheet/NaziraTajwidExamSheetView"),
+  "/nazira-tajwid-sheet": () => import("../modules/examinations/nazira-tajwid-sheet/NaziraTajwidExamSheetView"),
 
   // Students & Staff
   "/students": () => import("../modules/student-management/directory/StudentDirectoryView"),

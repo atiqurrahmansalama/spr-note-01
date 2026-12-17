@@ -58,6 +58,7 @@ export const navigation = {
   seatPlan: 'مخطط المقاعد وملصقات الطاولات',
   hallAttendance: 'كشف حضور قاعات الاختبار',
   gradingRules: 'سياسات التقدير',
+  naziraTajwidSheet: 'استمارة النظرة والتجويد',
   settings: 'الإعدادات',
   profileSettings: 'إعدادات الملف الشخصي',
   institutionProfile: 'ملف الأكاديمية',

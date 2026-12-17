@@ -73,6 +73,7 @@ const DailyClassroomHubView = lazy(() => import("./modules/learning/daily-classr
 
 // ─── Protected Examination & Result Management Views (Lazy Loaded) ───────────
 const ExaminationsHubView = lazy(() => import("./modules/examinations/ExaminationsHubView"));
+const NaziraTajwidExamSheetView = lazy(() => import("./modules/examinations/nazira-tajwid-sheet/NaziraTajwidExamSheetView"));
 
 // ─── Protected Settings & Personalization Views (Lazy Loaded) ───────────────
 const ProfileSettingsView = lazy(() => import("./modules/profile/ProfileSettingsView"));
@@ -345,6 +346,8 @@ export default function App(): React.ReactElement {
                 <Route path="/desk-slips" element={<ExaminationsHubView defaultTab="SEAT_PLAN" />} />
                 <Route path="/hall-attendance" element={<ExaminationsHubView defaultTab="ATTENDANCE_SHEETS" />} />
                 <Route path="/examinations/grading-rules" element={<Navigate to="/admin-tools?section=grading-policies" replace />} />
+                <Route path="/examinations/nazira-tajwid-sheet" element={<FeatureGuard sectionKey="exam_nazira_tajwid_sheet"><NaziraTajwidExamSheetView /></FeatureGuard>} />
+                <Route path="/nazira-tajwid-sheet" element={<FeatureGuard sectionKey="exam_nazira_tajwid_sheet"><NaziraTajwidExamSheetView /></FeatureGuard>} />
                 <Route path="/exams" element={<ExaminationsHubView defaultTab="SCHEDULES" />} />
                 <Route path="/routine-matrix" element={<ExaminationsHubView defaultTab="SUBJECT_MATRIX" />} />
                 <Route path="/routine-board" element={<ExaminationsHubView defaultTab="SUBJECT_MATRIX" />} />
