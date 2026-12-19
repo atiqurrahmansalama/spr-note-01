@@ -14,6 +14,7 @@ export interface PendingAttendanceMarkEntry {
 }
 
 const MAX_BUFFER_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const pendingMemoryCache = new Map<string, Record<string, PendingAttendanceMarkEntry>>();
 
 function getStorageKey(moduleKey: StudentRegisterMode, tenantId?: string | null): string {
   const safeTenant =
@@ -42,12 +43,22 @@ export function getPendingAttendanceMarks(
   if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
     return {};
   }
+  const storageKey = getStorageKey(moduleKey, tenantId);
+  const cached = pendingMemoryCache.get(storageKey);
+  if (cached) {
+    return cached;
+  }
   try {
-    const storageKey = getStorageKey(moduleKey, tenantId);
     const raw = localStorage.getItem(storageKey);
-    if (!raw) return {};
+    if (!raw) {
+      pendingMemoryCache.set(storageKey, {});
+      return {};
+    }
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return {};
+    if (!parsed || typeof parsed !== 'object') {
+      pendingMemoryCache.set(storageKey, {});
+      return {};
+    }
 
     const now = Date.now();
     const cleaned: Record<string, PendingAttendanceMarkEntry> = {};
@@ -67,6 +78,7 @@ export function getPendingAttendanceMarks(
     if (changed) {
       localStorage.setItem(storageKey, JSON.stringify(cleaned));
     }
+    pendingMemoryCache.set(storageKey, cleaned);
     return cleaned;
   } catch {
     return {};
@@ -83,13 +95,15 @@ export function recordPendingAttendanceMark(
     return key;
   }
   try {
-    const map = getPendingAttendanceMarks(moduleKey, tenantId);
+    const storageKey = getStorageKey(moduleKey, tenantId);
+    const map = { ...getPendingAttendanceMarks(moduleKey, tenantId) };
     map[key] = {
       ...entry,
       key,
       updatedAt: Date.now(),
     };
-    localStorage.setItem(getStorageKey(moduleKey, tenantId), JSON.stringify(map));
+    pendingMemoryCache.set(storageKey, map);
+    localStorage.setItem(storageKey, JSON.stringify(map));
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -105,13 +119,14 @@ export function clearPendingAttendanceMark(
   if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
   try {
     const storageKey = getStorageKey(moduleKey, tenantId);
-    const map = getPendingAttendanceMarks(moduleKey, tenantId);
+    const map = { ...getPendingAttendanceMarks(moduleKey, tenantId) };
     const existing = map[key];
     if (!existing) return;
     if (expectedUpdatedAt && existing.updatedAt > expectedUpdatedAt) {
       return;
     }
     delete map[key];
+    pendingMemoryCache.set(storageKey, map);
     if (Object.keys(map).length === 0) {
       localStorage.removeItem(storageKey);
     } else {

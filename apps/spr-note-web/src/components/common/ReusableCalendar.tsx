@@ -768,7 +768,7 @@ export default function ReusableCalendar({
       className={
         isInline
           ? 'w-full max-w-[280px] p-2 space-y-2 select-none mx-auto'
-          : `w-[280px] max-w-[calc(100vw-24px)] p-3 theme-bg-surface border-0 ring-0 rounded-2xl shadow-2xl space-y-2.5 animate-fade-in select-none backdrop-blur-md overflow-y-auto ${popupClassName}`
+          : `w-[280px] max-w-[calc(100vw-24px)] p-3 theme-bg-surface border-0 ring-0 rounded-2xl shadow-2xl space-y-2.5 animate-fade-in select-none overflow-y-auto ${popupClassName}`
       }
     >
       {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 1. MONTH SELECTOR (3x4 Grid) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}

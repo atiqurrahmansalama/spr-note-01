@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { CalendarIcon, TimerIcon } from '@/components/ui/Icons';
 import EmptyState from '@/components/ui/EmptyState';
 import { DrawerContainer } from '@/components/layout';
@@ -179,6 +179,10 @@ export function useAttendanceDateScheduleDrawer({
   const { openDrawer, closeDrawer } = useRightSidebar() as any;
   const { showToast } = useToast() as any;
   const { t } = useCalendarTranslation();
+  const daysHeaderRef = useRef<any[]>(daysHeader);
+  daysHeaderRef.current = daysHeader;
+  const onCalendarUpdatedRef = useRef<(() => void) | undefined>(onCalendarUpdated);
+  onCalendarUpdatedRef.current = onCalendarUpdated;
 
   useDrawerRegistration(
     'schedule',
@@ -188,7 +192,7 @@ export function useAttendanceDateScheduleDrawer({
       const eventId = params.get('eventId');
       const paramCategory = params.get('category');
 
-      const matchedDay = (daysHeader || []).find((d: any) => d?.date === dateStr);
+      const matchedDay = (daysHeaderRef.current || []).find((d: any) => d?.date === dateStr);
       const dayEvents = resolveEventsForDate(
         activeTenantId,
         dateStr,
@@ -326,7 +330,7 @@ export function useAttendanceDateScheduleDrawer({
                 );
               }
               closeDrawer();
-              onCalendarUpdated?.();
+              onCalendarUpdatedRef.current?.();
               void pushCalendarEventToServer(activeTenantId, savedRecord);
             }}
             onCancel={closeDrawer}
@@ -336,14 +340,12 @@ export function useAttendanceDateScheduleDrawer({
     },
     [
       activeTenantId,
-      daysHeader,
       isAdmin,
       defaultCategory,
       moduleType,
       defaultImpacts,
       openDrawer,
       closeDrawer,
-      onCalendarUpdated,
       showToast,
       t,
     ]
@@ -352,7 +354,7 @@ export function useAttendanceDateScheduleDrawer({
   const openDateScheduleDetail = useCallback(
     (dateStr: string) => {
       if (!dateStr) return;
-      const matchedDay = (daysHeader || []).find((d: any) => d?.date === dateStr);
+      const matchedDay = (daysHeaderRef.current || []).find((d: any) => d?.date === dateStr);
       const matchedEvents = resolveEventsForDate(
         activeTenantId,
         dateStr,
@@ -368,7 +370,7 @@ export function useAttendanceDateScheduleDrawer({
         category: primaryEvent?.category || defaultCategory,
       });
     },
-    [activeTenantId, daysHeader, defaultCategory, moduleType, openDrawer]
+    [activeTenantId, defaultCategory, moduleType, openDrawer]
   );
 
   return { openDateScheduleDetail };

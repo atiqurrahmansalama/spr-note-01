@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { bulkMarkStudentAttendance } from '@/api/attendance';
 import { enqueueMutation } from '@/offline';
 import {
@@ -61,6 +61,10 @@ export function useStudentRegisterActions({
 }: UseStudentRegisterActionsParams) {
   const [periodContextMenu, setPeriodContextMenu] =
     useState<PeriodSlotContextMenuData | null>(null);
+  const rowsRef = useRef<any[]>(rows);
+  rowsRef.current = rows;
+  const activeSlotsRef = useRef<AttendanceSlotItem[]>(activeSlots);
+  activeSlotsRef.current = activeSlots;
 
   const resolveDefaultTargetDate = useCallback((): string => {
     const now = new Date();
@@ -254,12 +258,13 @@ export function useStudentRegisterActions({
         return;
       }
 
-      const scopedRows = (rows || []).filter((r: any) => {
+      const currentRows = rowsRef.current || [];
+      const scopedRows = currentRows.filter((r: any) => {
         if (!normalizedSlotId || normalizedSlotId === 'ALL') return true;
         const rowSlot = String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main');
         return rowSlot === normalizedSlotId;
       });
-      const candidateRows = scopedRows.length > 0 ? scopedRows : rows || [];
+      const candidateRows = scopedRows.length > 0 ? scopedRows : currentRows;
       const distinctStudentIds = Array.from(
         new Set<string>(
           candidateRows.map((r: any) => String(r.id || r.student_id || '')).filter(Boolean)
@@ -354,7 +359,6 @@ export function useStudentRegisterActions({
       minDate,
       maxDate,
       daysHeader,
-      rows,
       updateCellOptimistically,
       mode,
       showToast,
@@ -369,7 +373,7 @@ export function useStudentRegisterActions({
       const resolvedSlotId = String(
         row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main'
       );
-      const slotObj = activeSlots.find((s) => String(s.id) === resolvedSlotId);
+      const slotObj = (activeSlotsRef.current || []).find((s) => String(s.id) === resolvedSlotId);
       const rawSlotName = slotObj?.name || row.checkpoint_name || row.period_name || slotLabel;
       const slotDisplayName =
         mode === 'class'
@@ -377,7 +381,7 @@ export function useStudentRegisterActions({
           : rawSlotName;
 
       const matchingStudents = new Set(
-        (rows || [])
+        (rowsRef.current || [])
           .filter(
             (r: any) =>
               String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
@@ -397,7 +401,7 @@ export function useStudentRegisterActions({
         studentCount: matchingStudents.size || totalStudents || 0,
       });
     },
-    [activeSlots, slotLabel, mode, rows, resolveDefaultTargetDate, totalStudents]
+    [slotLabel, mode, resolveDefaultTargetDate, totalStudents]
   );
 
   return {

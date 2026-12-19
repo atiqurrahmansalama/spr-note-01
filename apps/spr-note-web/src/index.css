@@ -157,7 +157,11 @@ body {
   background: color-mix(in srgb, var(--accent-main, #6366f1) 24%, rgba(148, 163, 184, 0.3));
 }
 
-* {
+html,
+body,
+.overflow-auto,
+.overflow-y-auto,
+.overflow-x-auto {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent-main, #6366f1) 12%, rgba(148, 163, 184, 0.16)) transparent;
 }

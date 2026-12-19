@@ -244,23 +244,35 @@ function applyPendingMarksOverlay(
     Array.isArray(payload.days_header) ? payload.days_header.map((d: any) => String(d.date)) : []
   );
 
+  // Index by student_slot -> Map<dateStr, status> for O(1) lookup per row
+  const indexedOverrides = new Map<string, Map<string, string>>();
+  cellOverrides.forEach((overrideStatus, overrideKey) => {
+    const lastSep = overrideKey.lastIndexOf('_');
+    if (lastSep <= 0) return;
+    const rowKey = overrideKey.slice(0, lastSep);
+    const dStr = overrideKey.slice(lastSep + 1);
+    if (validDates.size > 0 && !validDates.has(dStr)) return;
+    let dateMap = indexedOverrides.get(rowKey);
+    if (!dateMap) {
+      dateMap = new Map<string, string>();
+      indexedOverrides.set(rowKey, dateMap);
+    }
+    dateMap.set(dStr, overrideStatus);
+  });
+
   let anyRowUpdated = false;
   const patchedRows = payload.students_matrix.map((row: any) => {
     const rSid = row.student_id || row.id;
     const rCid = resolveRowSlotId(row);
     if (!rSid) return row;
 
-    let nextDaily: Record<string, any> | null = null;
-    cellOverrides.forEach((overrideStatus, overrideKey) => {
-      const prefix = `${rSid}_${rCid}_`;
-      if (!overrideKey.startsWith(prefix)) return;
-      const dStr = overrideKey.slice(prefix.length);
-      if (validDates.size > 0 && !validDates.has(dStr)) return;
-      if (!nextDaily) nextDaily = { ...(row.daily_statuses || {}) };
+    const dateOverrides = indexedOverrides.get(`${rSid}_${rCid}`);
+    if (!dateOverrides || dateOverrides.size === 0) return row;
+
+    const nextDaily: Record<string, any> = { ...(row.daily_statuses || {}) };
+    dateOverrides.forEach((overrideStatus, dStr) => {
       nextDaily[dStr] = overrideStatus;
     });
-
-    if (!nextDaily) return row;
     anyRowUpdated = true;
     const totals = recalculateTotals(nextDaily);
     return {
@@ -785,16 +797,18 @@ export function useStudentRegisterMatrix({
         });
 
         const nextState = { ...prev, students_matrix: updatedMatrix };
+        matrixDataRef.current = nextState;
         if (persistCacheTimerRef.current !== null) {
           window.clearTimeout(persistCacheTimerRef.current);
         }
-        const cachePayload = { id: matrixCacheKey, ...nextState };
         persistCacheTimerRef.current = window.setTimeout(() => {
           persistCacheTimerRef.current = null;
+          const latest = matrixDataRef.current;
+          if (!latest) return;
           attendanceRepository
-            .saveOptimistic(cachePayload, 'UPDATE', '', { skipOutbox: true })
+            .saveOptimistic({ id: matrixCacheKey, ...latest }, 'UPDATE', '', { skipOutbox: true })
             .catch(() => {});
-        }, 350);
+        }, 2000);
         return nextState;
       });
     },

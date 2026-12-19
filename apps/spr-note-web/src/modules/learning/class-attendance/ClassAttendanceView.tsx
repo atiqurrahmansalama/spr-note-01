@@ -189,6 +189,10 @@ export default function ClassAttendanceView({
     [openDrawer, t]
   );
 
+  const handleRegisterRefresh = useCallback((fn: () => void) => {
+    registerReloadRef.current = fn;
+  }, []);
+
   return (
     <StudentAttendanceRegister
       mode="class"
@@ -222,9 +226,7 @@ export default function ClassAttendanceView({
       extraActionMenuItems={extraActionMenuItems}
       loadSavedFilters={loadSavedFilters}
       saveFilters={saveFilters}
-      registerRefreshCallback={(fn) => {
-        registerReloadRef.current = fn;
-      }}
+      registerRefreshCallback={handleRegisterRefresh}
     />
   );
 }

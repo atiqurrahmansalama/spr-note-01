@@ -87,7 +87,7 @@ export default function DepartmentSelect({
 
   // Fetch departments if not supplied via props
   useEffect(() => {
-    if (propDepartments && Array.isArray(propDepartments) && propDepartments.length > 0) {
+    if (propDepartments && Array.isArray(propDepartments)) {
       setInternalDepartments(propDepartments);
       setLoading(false);
       return;

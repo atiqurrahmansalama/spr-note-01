@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import {
   RefreshIcon,
   PrintIcon,
@@ -339,6 +339,11 @@ export default function StudentAttendanceRegister({
       onError: handleLoadError,
     });
 
+  const rowsRef = useRef<any[]>(rows);
+  rowsRef.current = rows;
+  const daysHeaderRef = useRef<any[]>(daysHeader);
+  daysHeaderRef.current = daysHeader;
+
   useEffect(() => {
     registerRefreshCallback?.(loadMatrix);
   }, [registerRefreshCallback, loadMatrix]);
@@ -460,6 +465,10 @@ export default function StudentAttendanceRegister({
     t,
   });
 
+  const handleCalendarUpdated = useCallback(() => {
+    setCalendarEventsVersion((v: number) => v + 1);
+  }, []);
+
   const { openDateScheduleDetail } = useAttendanceDateScheduleDrawer({
     activeTenantId,
     daysHeader,
@@ -467,7 +476,7 @@ export default function StudentAttendanceRegister({
     defaultCategory: 'ACADEMIC_EVENT',
     moduleType: calendarModuleType,
     defaultImpacts: defaultCalendarImpacts,
-    onCalendarUpdated: () => setCalendarEventsVersion((v: number) => v + 1),
+    onCalendarUpdated: handleCalendarUpdated,
   });
 
   const handleDateRangeSelect = useCallback(
@@ -483,6 +492,41 @@ export default function StudentAttendanceRegister({
     [isAdmin, minDate, maxDate, setStartDate, setEndDate]
   );
 
+  const handleDepartmentFilterChange = useCallback((val: string) => {
+    setSelectedDepartmentId(val || 'ALL');
+    setSelectedClassId('ALL');
+    setSelectedSectionId('ALL');
+    setSelectedGroupId('');
+  }, []);
+
+  const handleClassFilterChange = useCallback((val: string) => {
+    setSelectedClassId(val || 'ALL');
+    setSelectedSectionId('ALL');
+    setSelectedGroupId('');
+  }, []);
+
+  const handleSectionFilterChange = useCallback((val: string) => {
+    setSelectedSectionId(val || 'ALL');
+    setSelectedGroupId('');
+  }, []);
+
+  const handleGroupFilterChange = useCallback((val: string) => {
+    setSelectedGroupId(val || '');
+  }, []);
+
+  const handleSlotFilterChange = useCallback((val: string) => {
+    setSelectedSlotId(val || 'ALL');
+  }, []);
+
+  const handleTeacherFilterChange = useCallback((val: string) => {
+    setSelectedTeacherId(val || 'ALL');
+  }, []);
+
+  const handleResetDateRangeOnly = useCallback(() => {
+    setHasCustomDateOverride(false);
+    handleResetDate();
+  }, [handleResetDate]);
+
   const handleResetAllFilters = useCallback(() => {
     setSelectedDepartmentId('ALL');
     setSelectedClassId('ALL');
@@ -493,6 +537,19 @@ export default function StudentAttendanceRegister({
     setHasCustomDateOverride(false);
     handleResetDate();
   }, [handleResetDate]);
+
+  const handleRefreshRegister = useCallback(() => {
+    onReloadSlots?.();
+    loadMatrix();
+  }, [onReloadSlots, loadMatrix]);
+
+  const handleToggleFullscreenFromMenu = useCallback(() => {
+    setIsFullscreen((prev: boolean) => !prev);
+  }, [setIsFullscreen]);
+
+  const handleOpenQuickNotify = useCallback(() => {
+    setShowQuickNotifyModal(true);
+  }, []);
 
   const handleToggleTakeAttendance = useCallback(() => {
     const next = !isEditing;
@@ -527,7 +584,7 @@ export default function StudentAttendanceRegister({
       {
         label: isFullscreen ? t('exitFullScreen', 'Exit Full Screen') : t('fullScreen', 'Full Screen View'),
         icon: isFullscreen ? MinimizeIcon : FullScreenIcon,
-        onClick: () => setIsFullscreen((prev: boolean) => !prev),
+        onClick: handleToggleFullscreenFromMenu,
       },
       ...extraActionMenuItems,
       {
@@ -535,8 +592,8 @@ export default function StudentAttendanceRegister({
         icon: DownloadIcon,
         onClick: () => {
           const ok = exportAttendanceCsv({
-            rows,
-            daysHeader,
+            rows: rowsRef.current,
+            daysHeader: daysHeaderRef.current,
             selectedYear,
             selectedMonth,
             descriptorHeader: descriptorLabel,
@@ -556,15 +613,12 @@ export default function StudentAttendanceRegister({
       {
         label: t('quickNotifyGuardians', 'Quick Notify Guardians'),
         icon: BellIcon,
-        onClick: () => setShowQuickNotifyModal(true),
+        onClick: handleOpenQuickNotify,
       },
       {
         label: t('refreshData', 'Refresh Data'),
         icon: RefreshIcon,
-        onClick: () => {
-          onReloadSlots?.();
-          loadMatrix();
-        },
+        onClick: handleRefreshRegister,
       },
     ],
     [
@@ -572,17 +626,15 @@ export default function StudentAttendanceRegister({
       handleSyncOutbox,
       handleOpenQrCheckIn,
       isFullscreen,
-      setIsFullscreen,
+      handleToggleFullscreenFromMenu,
       extraActionMenuItems,
-      rows,
-      daysHeader,
       selectedYear,
       selectedMonth,
       descriptorLabel,
       csvFilePrefix,
       showToast,
-      onReloadSlots,
-      loadMatrix,
+      handleOpenQuickNotify,
+      handleRefreshRegister,
       t,
     ]
   );
@@ -761,34 +813,16 @@ export default function StudentAttendanceRegister({
           endDate={endDate}
           minDate={minDate}
           maxDate={maxDate}
-          onDepartmentChange={(val) => {
-            setSelectedDepartmentId(val || 'ALL');
-            setSelectedClassId('ALL');
-            setSelectedSectionId('ALL');
-            setSelectedGroupId('');
-          }}
-          onClassChange={(val) => {
-            setSelectedClassId(val || 'ALL');
-            setSelectedSectionId('ALL');
-            setSelectedGroupId('');
-          }}
-          onSectionChange={(val) => {
-            setSelectedSectionId(val || 'ALL');
-            setSelectedGroupId('');
-          }}
-          onGroupChange={(val) => setSelectedGroupId(val || '')}
-          onSlotChange={(val) => setSelectedSlotId(val || 'ALL')}
-          onTeacherChange={(val) => setSelectedTeacherId(val || 'ALL')}
+          onDepartmentChange={handleDepartmentFilterChange}
+          onClassChange={handleClassFilterChange}
+          onSectionChange={handleSectionFilterChange}
+          onGroupChange={handleGroupFilterChange}
+          onSlotChange={handleSlotFilterChange}
+          onTeacherChange={handleTeacherFilterChange}
           onRangeSelect={handleDateRangeSelect}
-          onResetDateRange={() => {
-            setHasCustomDateOverride(false);
-            handleResetDate();
-          }}
+          onResetDateRange={handleResetDateRangeOnly}
           onResetAllFilters={handleResetAllFilters}
-          onRefresh={() => {
-            onReloadSlots?.();
-            loadMatrix();
-          }}
+          onRefresh={handleRefreshRegister}
           isRefreshing={isLoading}
           footerActions={registerFooterActions}
         />

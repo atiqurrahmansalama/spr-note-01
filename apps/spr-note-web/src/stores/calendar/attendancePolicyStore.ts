@@ -216,6 +216,10 @@ export const DEFAULT_ATTENDANCE_TIMING_POLICY: AttendanceTimingPolicy = {
   history_log: [],
 };
 
+const inFlightPolicyFetches = new Map<string, Promise<AttendanceTimingPolicy>>();
+const recentPolicyFetchAt = new Map<string, number>();
+const POLICY_FETCH_DEDUPE_MS = 10_000;
+
 export const attendanceTimingPolicyStore = {
   getPolicy: (tenantId?: string | null): AttendanceTimingPolicy => {
     const key = `spr_attendance_timing_policy_${tenantId || "default"}`;
@@ -294,6 +298,10 @@ export const attendanceTimingPolicyStore = {
       });
     }
 
+    let prevSerialized = "";
+    try {
+      prevSerialized = JSON.stringify(previous);
+    } catch {}
     const merged: AttendanceTimingPolicy = {
       ...DEFAULT_ATTENDANCE_TIMING_POLICY,
       ...previous,
@@ -308,6 +316,13 @@ export const attendanceTimingPolicyStore = {
           ? policyData.history_log
           : historyLog,
     };
+    let nextSerialized = "";
+    try {
+      nextSerialized = JSON.stringify(merged);
+    } catch {}
+    if (prevSerialized && prevSerialized === nextSerialized) {
+      return previous;
+    }
     writeJSON(key, merged);
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -317,21 +332,39 @@ export const attendanceTimingPolicyStore = {
     return merged;
   },
   fetchRemotePolicy: async (tenantId?: string | null): Promise<AttendanceTimingPolicy> => {
-    try {
-      const res = await fetch(`/api/v1/attendance/policy/`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("spr_auth_token") || ""}`,
-          "X-Tenant-Id": tenantId || "",
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        return attendanceTimingPolicyStore.savePolicy(tenantId, data);
-      }
-    } catch (err) {
-      console.warn("Could not fetch remote attendance policy, using local store:", err);
+    const cacheKey = tenantId || "default";
+    const lastFetched = recentPolicyFetchAt.get(cacheKey) || 0;
+    if (Date.now() - lastFetched < POLICY_FETCH_DEDUPE_MS) {
+      return attendanceTimingPolicyStore.getPolicy(tenantId);
     }
-    return attendanceTimingPolicyStore.getPolicy(tenantId);
+    const existingPromise = inFlightPolicyFetches.get(cacheKey);
+    if (existingPromise) {
+      return existingPromise;
+    }
+
+    const reqPromise = (async () => {
+      try {
+        const res = await fetch(`/api/v1/attendance/policy/`, {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("spr_auth_token") || ""}`,
+            "X-Tenant-Id": tenantId || "",
+          },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          recentPolicyFetchAt.set(cacheKey, Date.now());
+          return attendanceTimingPolicyStore.savePolicy(tenantId, data);
+        }
+      } catch (err) {
+        console.warn("Could not fetch remote attendance policy, using local store:", err);
+      } finally {
+        inFlightPolicyFetches.delete(cacheKey);
+      }
+      return attendanceTimingPolicyStore.getPolicy(tenantId);
+    })();
+
+    inFlightPolicyFetches.set(cacheKey, reqPromise);
+    return reqPromise;
   },
   saveRemotePolicy: async (
     tenantId: string | null | undefined,

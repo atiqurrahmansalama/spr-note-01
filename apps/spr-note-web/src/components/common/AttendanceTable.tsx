@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo, memo, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useMemo, memo, useCallback } from 'react';
 import {
   FilledCheckCircleIcon,
   FilledXCircleIcon,
@@ -203,12 +203,7 @@ const AttendanceCell = memo(function AttendanceCell({
           LV
         </span>
       ) : (
-        <>
-          <span className="hidden group-data-[editing=true]/sheet:inline-block w-2 h-2 rounded-full bg-current opacity-25" />
-          <span className="inline-block group-data-[editing=true]/sheet:hidden opacity-35 font-mono text-xs select-none theme-text-secondary">
-            —
-          </span>
-        </>
+        <span className="inline-block opacity-35 font-mono text-xs select-none theme-text-secondary after:content-['—'] group-data-[editing=true]/sheet:w-2 group-data-[editing=true]/sheet:h-2 group-data-[editing=true]/sheet:rounded-full group-data-[editing=true]/sheet:bg-current group-data-[editing=true]/sheet:opacity-25 group-data-[editing=true]/sheet:after:content-none" />
       )}
     </div>
   );
@@ -545,10 +540,7 @@ const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
 
   return (
     <div
-      style={{
-        contentVisibility: 'auto',
-        containIntrinsicSize: `auto ${estimatedHeight}px`,
-      }}
+      data-block-height={estimatedHeight}
       className="flex items-stretch w-max min-w-full border-b theme-border last:border-b-0"
     >
       {/* Roll Column (Always sticky on left even on small screens) */}
@@ -635,6 +627,11 @@ function AttendanceTable({
   onToggleFullscreen = null,
 }: AttendanceTableProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollState, setScrollState] = useState<{ scrollTop: number; viewportHeight: number }>({
+    scrollTop: 0,
+    viewportHeight: 680,
+  });
+  const [isPrinting, setIsPrinting] = useState<boolean>(false);
 
   const daysHeader = useMemo(() => {
     return propDaysHeader && propDaysHeader.length > 0 ? propDaysHeader : matrixData?.days_header || [];
@@ -729,6 +726,125 @@ function AttendanceTable({
     blockSliceCacheRef.current = nextCache;
     return blocks;
   }, [rows]);
+
+  const VIRTUALIZE_THRESHOLD = 16;
+  const VIRTUALIZE_ROW_THRESHOLD = 24;
+  const OVERSCAN_BLOCKS = 3;
+  const isVirtualized =
+    !isPrinting &&
+    (entityBlocks.length > VIRTUALIZE_THRESHOLD || rows.length > VIRTUALIZE_ROW_THRESHOLD);
+
+  // Precompute prefix height offsets for O(log N) viewport slicing
+  const blockMetrics = useMemo(() => {
+    const rowPx = showDescriptor ? 56 : 46;
+    const offsets = new Array<number>(entityBlocks.length + 1);
+    offsets[0] = 0;
+    for (let i = 0; i < entityBlocks.length; i += 1) {
+      const h = entityBlocks[i].blockRows.length * rowPx + 1;
+      offsets[i + 1] = offsets[i] + h;
+    }
+    return {
+      offsets,
+      totalHeight: offsets[entityBlocks.length] || 0,
+    };
+  }, [entityBlocks, showDescriptor]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onBeforePrint = () => setIsPrinting(true);
+    const onAfterPrint = () => setIsPrinting(false);
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !isVirtualized) return;
+
+    let rafId: number | null = null;
+    const syncViewport = () => {
+      rafId = null;
+      const nextTop = el.scrollTop;
+      const nextHeight = el.clientHeight || 680;
+      setScrollState((prev) =>
+        Math.abs(prev.scrollTop - nextTop) < 16 && prev.viewportHeight === nextHeight
+          ? prev
+          : { scrollTop: nextTop, viewportHeight: nextHeight }
+      );
+    };
+
+    syncViewport();
+
+    const handleScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(syncViewport);
+      }
+    };
+
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        if (rafId === null) {
+          rafId = window.requestAnimationFrame(syncViewport);
+        }
+      });
+      resizeObserver.observe(el);
+    }
+
+    return () => {
+      el.removeEventListener('scroll', handleScroll);
+      resizeObserver?.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [isVirtualized, isFullscreen, hasRows]);
+
+  const { visibleBlocks, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
+    if (!isVirtualized || entityBlocks.length === 0) {
+      return {
+        visibleBlocks: entityBlocks,
+        topSpacerHeight: 0,
+        bottomSpacerHeight: 0,
+      };
+    }
+
+    const { offsets, totalHeight } = blockMetrics;
+    const viewStart = Math.max(0, scrollState.scrollTop);
+    const viewEnd = viewStart + Math.max(300, scrollState.viewportHeight);
+
+    // Binary search first block overlapping viewStart
+    let lo = 0;
+    let hi = entityBlocks.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (offsets[mid + 1] <= viewStart) lo = mid + 1;
+      else hi = mid;
+    }
+    const startIdx = Math.max(0, lo - OVERSCAN_BLOCKS);
+
+    // Find last block overlapping viewEnd
+    let endLo = startIdx;
+    let endHi = entityBlocks.length - 1;
+    while (endLo < endHi) {
+      const mid = (endLo + endHi + 1) >>> 1;
+      if (offsets[mid] < viewEnd) endLo = mid;
+      else endHi = mid - 1;
+    }
+    const endIdx = Math.min(entityBlocks.length - 1, endLo + OVERSCAN_BLOCKS);
+
+    const topPx = offsets[startIdx] || 0;
+    const bottomPx = Math.max(0, totalHeight - (offsets[endIdx + 1] || totalHeight));
+
+    return {
+      visibleBlocks: entityBlocks.slice(startIdx, endIdx + 1),
+      topSpacerHeight: topPx,
+      bottomSpacerHeight: bottomPx,
+    };
+  }, [isVirtualized, entityBlocks, blockMetrics, scrollState]);
 
   // Aggregate summary metrics
   const summaryMetrics = useMemo(() => {
@@ -890,7 +1006,10 @@ function AttendanceTable({
             onContextMenu={handleBodyContextMenu}
             className="flex flex-col w-max min-w-full"
           >
-            {entityBlocks.map((blk) => (
+            {topSpacerHeight > 0 && (
+              <div aria-hidden="true" style={{ height: `${topSpacerHeight}px`, flexShrink: 0 }} />
+            )}
+            {visibleBlocks.map((blk) => (
               <EntityAttendanceBlock
                 key={blk.key}
                 blockRows={blk.blockRows}
@@ -907,6 +1026,9 @@ function AttendanceTable({
                 handleRowClick={handleRowClick}
               />
             ))}
+            {bottomSpacerHeight > 0 && (
+              <div aria-hidden="true" style={{ height: `${bottomSpacerHeight}px`, flexShrink: 0 }} />
+            )}
           </div>
         </div>
       </div>
@@ -1184,4 +1306,4 @@ export function TakeAttendanceButton({
   );
 }
 
-export default AttendanceTable;
+export default memo(AttendanceTable);

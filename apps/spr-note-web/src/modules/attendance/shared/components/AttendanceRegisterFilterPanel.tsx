@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, memo } from 'react';
 import { CalendarIcon } from '@/components/ui/Icons';
 import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -71,7 +71,7 @@ export interface AttendanceRegisterFilterPanelProps {
  * Unified borderless @container FilterBox reused by both Residential Attendance
  * and Class Attendance with cascading Department -> Class -> Section -> Group + Slot + optional Teacher.
  */
-export default function AttendanceRegisterFilterPanel({
+function AttendanceRegisterFilterPanel({
   t,
   gregorianTitle,
   hijriTitle,
@@ -432,3 +432,5 @@ export default function AttendanceRegisterFilterPanel({
     </div>
   );
 }
+
+export default memo(AttendanceRegisterFilterPanel);

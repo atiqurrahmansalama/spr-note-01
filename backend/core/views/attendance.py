@@ -10,6 +10,7 @@ import pyotp
 import qrcode
 import calendar
 import logging
+import threading
 from datetime import datetime, date, time, timedelta
 from decimal import Decimal
 
@@ -240,6 +241,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 is_holiday = True
 
         created_or_updated = 0
+        pending_notifications = []
         with transaction.atomic():
             for item in records:
                 student_id = item['student_id']
@@ -248,7 +250,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 remarks = item.get('remarks', '')
                 slot_id_val = item.get('period_slot_id') or item.get('session_slot_id') or top_slot_id
 
-                student = Student.objects.filter(id=student_id, is_deleted=False).first()
+                student = Student.objects.filter(id=student_id, is_deleted=False).select_related('institution', 'student_class').first()
                 if not student:
                     continue
 
@@ -355,14 +357,31 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                         source='WEB_PORTAL'
                     )
 
-                # Trigger automated guardian notification for ABSENT or LATE
+                # Queue automated guardian notification for ABSENT or LATE after commit so click response stays instant
                 if clean_status in ['ABSENT', 'LATE']:
-                    try:
-                        notify_student_attendance(student, clean_status, date_val, in_time)
-                    except Exception as notif_err:
-                        logger.error(f"[Attendance Notification Error] {str(notif_err)}")
+                    pending_notifications.append((student, clean_status, date_val, in_time))
 
                 created_or_updated += 1
+
+            if pending_notifications:
+                def _dispatch_async_notifications(batch):
+                    from django.db import close_old_connections
+                    try:
+                        for st_obj, st_status, d_val, t_val in batch:
+                            try:
+                                notify_student_attendance(st_obj, st_status, d_val, t_val)
+                            except Exception as notif_err:
+                                logger.error(f"[Attendance Notification Error] {str(notif_err)}")
+                    finally:
+                        close_old_connections()
+
+                transaction.on_commit(
+                    lambda batch=list(pending_notifications): threading.Thread(
+                        target=_dispatch_async_notifications,
+                        args=(batch,),
+                        daemon=True,
+                    ).start()
+                )
 
         return Response({
             "status": "success",
@@ -736,11 +755,55 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 "periods": [],
             }, status=status.HTTP_200_OK)
 
-        # Build periods map grouped by student_class_id for fast and accurate student-level resolution
+        # Build periods map grouped by student_class_id and deduplicate ONCE per class
         class_slots_map = {}
         for p in periods_qs.order_by('period_order', 'start_time'):
             class_slots_map.setdefault(p.student_class_id, []).append(p)
-        global_slots = deduplicate_slots(class_slots_map.get(None, []))
+        deduped_class_slots_map = {
+            cid: deduplicate_slots(slot_list)
+            for cid, slot_list in class_slots_map.items()
+        }
+        global_slots = deduped_class_slots_map.get(None, [])
+
+        # Precompute static slot metadata ONCE per slot instead of inside the student loop
+        slot_meta_cache = {}
+        def get_slot_meta(slot_obj):
+            if slot_obj is None:
+                return None
+            sid_key = slot_obj.id
+            cached_meta = slot_meta_cache.get(sid_key)
+            if cached_meta is not None:
+                return cached_meta
+            t_name = ''
+            t_desig = ''
+            if slot_obj.teacher:
+                if slot_obj.teacher.user:
+                    t_name = (
+                        slot_obj.teacher.user.name
+                        or slot_obj.teacher.user.name_en
+                        or f"{slot_obj.teacher.user.first_name} {slot_obj.teacher.user.last_name}".strip()
+                    )
+                t_desig = slot_obj.teacher.designation or ''
+            meta = {
+                "slot_id_str": str(slot_obj.id),
+                "eff_from": str(slot_obj.effective_from) if slot_obj.effective_from else None,
+                "eff_to": str(slot_obj.effective_to) if slot_obj.effective_to else None,
+                "start_time": str(slot_obj.start_time)[:5] if slot_obj.start_time else None,
+                "end_time": str(slot_obj.end_time)[:5] if slot_obj.end_time else None,
+                "history_log": slot_obj.history_log or [],
+                "has_history": bool(slot_obj.history_log and len(slot_obj.history_log) > 0),
+                "period_name": slot_obj.period_name,
+                "period_name_i18n": getattr(slot_obj, 'period_name_i18n', {}),
+                "period_order": slot_obj.period_order,
+                "duration_minutes": slot_obj.duration_minutes,
+                "is_active": slot_obj.is_active,
+                "is_deleted": slot_obj.is_deleted,
+                "teacher_id": str(slot_obj.teacher_id) if slot_obj.teacher_id else None,
+                "teacher_name": t_name,
+                "teacher_designation": t_desig,
+            }
+            slot_meta_cache[sid_key] = meta
+            return meta
 
         matrix_rows = []
 
@@ -753,11 +816,11 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 else:
                     s_slots_to_iterate = period_slots if len(period_slots) > 0 else [None]
             else:
-                s_class_slots = class_slots_map.get(s.student_class_id)
+                s_class_slots = deduped_class_slots_map.get(s.student_class_id)
                 if s_class_slots:
-                    s_slots_to_iterate = deduplicate_slots(s_class_slots)
+                    s_slots_to_iterate = s_class_slots
                 elif global_slots:
-                    s_slots_to_iterate = list(global_slots)
+                    s_slots_to_iterate = global_slots
                 else:
                     s_slots_to_iterate = [None]
 
@@ -788,7 +851,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 continue
 
             for p_idx, slot in enumerate(s_slots_to_iterate):
-                slot_id_str = str(slot.id) if slot else 'DEFAULT'
+                s_meta = get_slot_meta(slot)
+                slot_id_str = s_meta["slot_id_str"] if s_meta else 'DEFAULT'
                 if slot:
                     s_map = att_map.get(f"{s.id}_{slot_id_str}") or att_map.get(f"{s.id}_DEFAULT", {})
                 else:
@@ -802,8 +866,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 lv_count = 0
                 hol_count = 0
 
-                slot_eff_from = str(slot.effective_from) if (slot and slot.effective_from) else None
-                slot_eff_to = str(slot.effective_to) if (slot and slot.effective_to) else None
+                slot_eff_from = s_meta["eff_from"] if s_meta else None
+                slot_eff_to = s_meta["eff_to"] if s_meta else None
                 adm_date_str = str(s.admission_date) if s.admission_date else (str(s.created_at.date()) if getattr(s, 'created_at', None) else None)
 
                 resolved_daily_statuses = {}
@@ -846,13 +910,6 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 effective_present = p_count + l_count + (hd_count * 0.5)
                 attendance_rate = round((effective_present / total_recorded * 100), 1) if total_recorded > 0 else 0.0
 
-                t_name = ''
-                t_desig = ''
-                if slot and slot.teacher:
-                    if slot.teacher.user:
-                        t_name = slot.teacher.user.name or slot.teacher.user.name_en or f"{slot.teacher.user.first_name} {slot.teacher.user.last_name}".strip()
-                    t_desig = slot.teacher.designation or ''
-
                 matrix_rows.append({
                     "row_key": f"{s.id}_{slot_id_str}",
                     "student_id": s.id,
@@ -867,22 +924,22 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     "section_name": s.section.section_name if s.section else '',
                     "group_id": str(s.student_group_id) if s.student_group_id else None,
                     "group_name": s.student_group.name if s.student_group else '',
-                    "period_slot_id": slot_id_str if slot else None,
-                    "period_name": slot.period_name if slot else '',
-                    "period_name_i18n": getattr(slot, 'period_name_i18n', {}) if slot else {},
-                    "period_order": slot.period_order if slot else (p_idx + 1),
-                    "start_time": str(slot.start_time)[:5] if (slot and slot.start_time) else None,
-                    "end_time": str(slot.end_time)[:5] if (slot and slot.end_time) else None,
-                    "duration_minutes": slot.duration_minutes if slot else None,
-                    "effective_from": str(slot.effective_from) if (slot and slot.effective_from) else None,
-                    "effective_to": str(slot.effective_to) if (slot and slot.effective_to) else None,
-                    "is_active": slot.is_active if slot else True,
-                    "is_deleted": slot.is_deleted if slot else False,
-                    "history_log": slot.history_log if slot else [],
-                    "has_history": bool(slot and slot.history_log and len(slot.history_log) > 0),
-                    "teacher_id": str(slot.teacher_id) if (slot and slot.teacher_id) else None,
-                    "teacher_name": t_name,
-                    "teacher_designation": t_desig,
+                    "period_slot_id": slot_id_str if s_meta else None,
+                    "period_name": s_meta["period_name"] if s_meta else '',
+                    "period_name_i18n": s_meta["period_name_i18n"] if s_meta else {},
+                    "period_order": s_meta["period_order"] if s_meta else (p_idx + 1),
+                    "start_time": s_meta["start_time"] if s_meta else None,
+                    "end_time": s_meta["end_time"] if s_meta else None,
+                    "duration_minutes": s_meta["duration_minutes"] if s_meta else None,
+                    "effective_from": slot_eff_from,
+                    "effective_to": slot_eff_to,
+                    "is_active": s_meta["is_active"] if s_meta else True,
+                    "is_deleted": s_meta["is_deleted"] if s_meta else False,
+                    "history_log": s_meta["history_log"] if s_meta else [],
+                    "has_history": s_meta["has_history"] if s_meta else False,
+                    "teacher_id": s_meta["teacher_id"] if s_meta else None,
+                    "teacher_name": s_meta["teacher_name"] if s_meta else '',
+                    "teacher_designation": s_meta["teacher_designation"] if s_meta else '',
                     "period_count": len(s_slots_to_iterate),
                     "period_index": p_idx,
                     "daily_statuses": resolved_daily_statuses,

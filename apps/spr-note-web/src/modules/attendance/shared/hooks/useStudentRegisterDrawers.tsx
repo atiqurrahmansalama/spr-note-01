@@ -1,4 +1,4 @@
-import React, { useCallback, Suspense, lazy } from 'react';
+import React, { useCallback, useRef, Suspense, lazy } from 'react';
 import { ClockIcon, TimelineIcon, QrCodeIcon } from '@/components/ui/Icons';
 import AdminAttendanceDrawer from '@/components/common/AdminAttendanceDrawer';
 import ScheduleTimelineDrawer from '@/components/common/ScheduleTimelineDrawer';
@@ -80,17 +80,29 @@ export function useStudentRegisterDrawers({
   t,
 }: UseStudentRegisterDrawersParams) {
   const { openDrawer, closeDrawer } = useRightSidebar() as any;
+  const rowsRef = useRef<any[]>(rows);
+  rowsRef.current = rows;
+  const activeSlotsRef = useRef<AttendanceSlotItem[]>(activeSlots);
+  activeSlotsRef.current = activeSlots;
+  const allowedIdsRef = useRef<string[]>(filteredAllowedStudentIds);
+  allowedIdsRef.current = filteredAllowedStudentIds;
+  const entityRollMapRef = useRef<Record<string, string | number> | null>(entityRollMap);
+  entityRollMapRef.current = entityRollMap;
+  const qrScopeLabelRef = useRef<string>(qrScopeLabel);
+  qrScopeLabelRef.current = qrScopeLabel;
 
   // 1. URL-synced Slot Timeline Drawer (`checkpoint-timeline` or `period-timeline`)
   useDrawerRegistration(
     timelineDrawerKey,
     (params: any) => {
       const targetId = params.get('id') || params.get('slotId');
+      const currentSlots = activeSlotsRef.current || [];
+      const currentRows = rowsRef.current || [];
       const matchedSlot = targetId
-        ? activeSlots.find((s) => String(s.id) === String(targetId))
+        ? currentSlots.find((s) => String(s.id) === String(targetId))
         : null;
       const matchedRow = targetId
-        ? rows.find(
+        ? currentRows.find(
             (r: any) =>
               String(r.checkpoint_id || r.session_slot_id || r.period_slot_id) === String(targetId)
           )
@@ -127,29 +139,31 @@ export function useStudentRegisterDrawers({
         ) : null,
       };
     },
-    [activeSlots, rows, slotLabel, timelineTitle, title]
+    [slotLabel, timelineTitle, title]
   );
 
   // 2. URL-synced Admin Attendance / Bulk Period Override Drawer
   useDrawerRegistration(
     'admin-attendance-override',
     (params: any) => {
+      const currentSlots = activeSlotsRef.current || [];
+      const currentRows = rowsRef.current || [];
       const scope = params.get('scope') === 'bulk' ? 'bulk' : 'cell';
       const resolvedSlotId = String(params.get('slotId') || 'main');
       const targetStudentId = String(params.get('studentId') || '');
       const dateStr = params.get('date') || resolveDefaultTargetDate();
       const initialStatusParam = params.get('status') || 'PRESENT';
 
-      const slotObj = activeSlots.find((s) => String(s.id) === resolvedSlotId);
+      const slotObj = currentSlots.find((s) => String(s.id) === resolvedSlotId);
       const matchedRow =
         scope === 'cell' && targetStudentId
-          ? (rows || []).find(
+          ? currentRows.find(
               (r: any) =>
                 String(r.id || r.student_id) === targetStudentId &&
                 String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
                   resolvedSlotId
-            ) || (rows || []).find((r: any) => String(r.id || r.student_id) === targetStudentId)
-          : (rows || []).find(
+            ) || currentRows.find((r: any) => String(r.id || r.student_id) === targetStudentId)
+          : currentRows.find(
               (r: any) =>
                 String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
                 resolvedSlotId
@@ -169,7 +183,7 @@ export function useStudentRegisterDrawers({
           : rawSlotName;
 
       const scopedStudentCount = new Set(
-        (rows || [])
+        currentRows
           .filter(
             (r: any) =>
               resolvedSlotId === 'ALL' ||
@@ -247,8 +261,6 @@ export function useStudentRegisterDrawers({
       };
     },
     [
-      activeSlots,
-      rows,
       slotLabel,
       mode,
       totalStudents,
@@ -267,6 +279,7 @@ export function useStudentRegisterDrawers({
   useDrawerRegistration(
     'qr-attendance',
     (params: any) => {
+      const currentRows = rowsRef.current || [];
       const qrMode =
         params.get('mode') === 'RESIDENTIAL'
           ? 'RESIDENTIAL'
@@ -282,7 +295,7 @@ export function useStudentRegisterDrawers({
       const todayIso = new Date().toISOString().slice(0, 10);
       const attendedStatusSet = new Set(['PRESENT', 'LATE', 'HALF_DAY', 'EARLY_LEAVE']);
       const attendedStudentIdSet = new Set<string>();
-      (rows || []).forEach((r: any) => {
+      currentRows.forEach((r: any) => {
         const sid = String(r.student_id || r.id || '');
         if (!sid) return;
         const rowSlotId = String(
@@ -299,6 +312,7 @@ export function useStudentRegisterDrawers({
       });
       const attendedEntityIds = Array.from(attendedStudentIdSet);
 
+      const currentAllowedIds = allowedIdsRef.current || [];
       return {
         title: t('openQrTerminal', 'QR Check-In'),
         subtitle:
@@ -317,11 +331,11 @@ export function useStudentRegisterDrawers({
               sessionSlotId={qrMode === 'RESIDENTIAL' && paramSlotId ? paramSlotId : null}
               classId={paramClassId || null}
               entityScope="STUDENT"
-              allowedEntityIds={filteredAllowedStudentIds}
+              allowedEntityIds={currentAllowedIds}
               attendedEntityIds={attendedEntityIds}
-              totalEligibleCount={filteredAllowedStudentIds.length}
-              entityRollMap={entityRollMap}
-              scopeLabel={qrScopeLabel}
+              totalEligibleCount={currentAllowedIds.length}
+              entityRollMap={entityRollMapRef.current}
+              scopeLabel={qrScopeLabelRef.current}
               onScanProcessed={(outcome) => {
                 if (
                   outcome.success &&
@@ -343,7 +357,7 @@ export function useStudentRegisterDrawers({
                       outcome.attendance_status || 'PRESENT'
                     );
                   } else {
-                    const matchedRow = (rows || []).find(
+                    const matchedRow = (rowsRef.current || []).find(
                       (r: any) => String(r.student_id || r.id) === String(outcome.person?.id)
                     );
                     if (matchedRow) {
@@ -373,10 +387,6 @@ export function useStudentRegisterDrawers({
       selectedSlotId,
       selectedClassId,
       title,
-      filteredAllowedStudentIds,
-      entityRollMap,
-      qrScopeLabel,
-      rows,
       updateCellOptimistically,
       loadMatrix,
       t,

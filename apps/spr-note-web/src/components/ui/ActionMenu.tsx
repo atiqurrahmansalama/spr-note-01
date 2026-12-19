@@ -471,7 +471,7 @@ export default function ActionMenu({
             }}
             className={`min-w-[190px] max-w-[min(92vw,420px)] max-h-[380px] overflow-y-auto scrollbar-none no-scrollbar rounded-2xl theme-bg-surface ${
               borderless ? 'border-0' : 'border theme-border'
-            } theme-shadow-popover p-1.5 space-y-0.5 animate-scale-in text-left focus:outline-none backdrop-blur-md select-none print:hidden print-studio-no-print ${menuClassName}`}
+            } theme-shadow-popover p-1.5 space-y-0.5 animate-scale-in text-left focus:outline-none select-none print:hidden print-studio-no-print ${menuClassName}`}
           >
             {/* Header: title/subtitle or header label */}
             {(title || subtitle) ? (

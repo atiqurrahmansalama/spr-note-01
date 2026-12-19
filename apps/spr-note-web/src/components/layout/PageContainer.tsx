@@ -29,11 +29,43 @@ export default function PageContainer({
   className = "",
   ...rest
 }: PageContainerProps) {
-  // When in fullscreen mode: portal to document.body, take 100% viewport, cover all sidebars/headers
+  const maxWidthClass: Record<PageContainerMaxWidth, string> = {
+    full: "max-w-full",
+    "7xl": "max-w-7xl",
+    "6xl": "max-w-6xl",
+    "5xl": "max-w-5xl",
+    "4xl": "max-w-4xl",
+    "3xl": "max-w-3xl",
+  };
+
+  const selectedMaxWidth = maxWidthClass[maxWidth] || "max-w-7xl";
+
+  // Keep a single unified React element tree for non-embedded pages so toggling
+  // fullscreen ("Take Attendance" / "Full Screen View") transitions purely via CSS
+  // without unmounting and remounting heavy matrices.
+  if (!isEmbedded) {
+    return (
+      <div
+        className={
+          isFullscreen
+            ? `fixed inset-0 z-[9999] theme-bg-app p-3 sm:p-4 md:p-5 flex flex-col justify-between overflow-hidden shadow-2xl w-screen h-screen min-w-0 @container ${className}`
+            : `w-full ${selectedMaxWidth} mx-auto p-3 sm:p-5 md:p-6 space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
+                animate ? "animate-fade-in" : ""
+              } ${className}`
+        }
+        {...rest}
+      >
+        {header && <div className="w-full shrink-0">{header}</div>}
+        {children}
+      </div>
+    );
+  }
+
+  // Embedded inside tabs/sub-views: portal only when explicitly entering fullscreen
   if (isFullscreen) {
     const fullscreenContent = (
       <div
-        className={`fixed inset-0 z-[9999] theme-bg-app p-3 sm:p-4 md:p-5 flex flex-col justify-between overflow-hidden shadow-2xl animate-fade-in w-screen h-screen min-w-0 ${className}`}
+        className={`fixed inset-0 z-[9999] theme-bg-app p-3 sm:p-4 md:p-5 flex flex-col justify-between overflow-hidden shadow-2xl w-screen h-screen min-w-0 ${className}`}
         {...rest}
       >
         {header && <div className="w-full shrink-0">{header}</div>}
@@ -46,35 +78,10 @@ export default function PageContainer({
       : fullscreenContent;
   }
 
-  const maxWidthClass: Record<PageContainerMaxWidth, string> = {
-    full: "max-w-full",
-    "7xl": "max-w-7xl",
-    "6xl": "max-w-6xl",
-    "5xl": "max-w-5xl",
-    "4xl": "max-w-4xl",
-    "3xl": "max-w-3xl",
-  };
-
-  const selectedMaxWidth = maxWidthClass[maxWidth] || "max-w-7xl";
-
   // When embedded inside tabs/sub-views, avoid duplicate outer margins & paddings
-  if (isEmbedded) {
-    return (
-      <div
-        className={`w-full space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
-          animate ? "animate-fade-in" : ""
-        } ${className}`}
-        {...rest}
-      >
-        {header && <div className="w-full shrink-0">{header}</div>}
-        {children}
-      </div>
-    );
-  }
-
   return (
     <div
-      className={`w-full ${selectedMaxWidth} mx-auto p-3 sm:p-5 md:p-6 space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
+      className={`w-full space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
         animate ? "animate-fade-in" : ""
       } ${className}`}
       {...rest}

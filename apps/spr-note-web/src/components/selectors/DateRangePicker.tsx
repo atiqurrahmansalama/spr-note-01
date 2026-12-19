@@ -142,13 +142,23 @@ export default function DateRangePicker({
       }
     }
 
-    setCoords({
-      left: targetLeft,
-      width: calculatedWidth,
-      top: shouldOpenUpward ? rect.top - 6 : rect.bottom + 6,
-      openUpward: shouldOpenUpward,
-      maxHeight: Math.min(420, availableHeight),
-    });
+    const nextTop = shouldOpenUpward ? rect.top - 6 : rect.bottom + 6;
+    const nextMaxHeight = Math.min(420, availableHeight);
+    setCoords((prev) =>
+      prev.left === targetLeft &&
+      prev.width === calculatedWidth &&
+      prev.top === nextTop &&
+      prev.openUpward === shouldOpenUpward &&
+      prev.maxHeight === nextMaxHeight
+        ? prev
+        : {
+            left: targetLeft,
+            width: calculatedWidth,
+            top: nextTop,
+            openUpward: shouldOpenUpward,
+            maxHeight: nextMaxHeight,
+          }
+    );
   };
 
   const handleTriggerClick = () => {

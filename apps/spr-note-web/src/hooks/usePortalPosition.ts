@@ -94,13 +94,22 @@ export function usePortalPosition({
       : Math.max(120, spaceBelow - (bottomBoundary - 4));
     const calculatedMaxHeight = Math.min(maxDropdownHeight, availableHeight);
 
-    setCoords({
-      left: rect.left,
-      width: rect.width,
-      top: shouldOpenUpward ? rect.top - offset : rect.bottom + offset,
-      openUpward: shouldOpenUpward,
-      maxHeight: calculatedMaxHeight,
-    });
+    const nextTop = shouldOpenUpward ? rect.top - offset : rect.bottom + offset;
+    setCoords((prev) =>
+      prev.left === rect.left &&
+      prev.width === rect.width &&
+      prev.top === nextTop &&
+      prev.openUpward === shouldOpenUpward &&
+      prev.maxHeight === calculatedMaxHeight
+        ? prev
+        : {
+            left: rect.left,
+            width: rect.width,
+            top: nextTop,
+            openUpward: shouldOpenUpward,
+            maxHeight: calculatedMaxHeight,
+          }
+    );
   }, [
     containerRef,
     direction,
