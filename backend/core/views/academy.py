@@ -658,24 +658,36 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
 
         base_qs = AcademicCalendarEvent.objects.filter(is_deleted=False).select_related('institution', 'created_by')
         tenant_id = get_scoped_tenant_id(self.request)
+        effective_tenant_id = tenant_id
         if tenant_id:
             base_qs = base_qs.filter(institution_id=tenant_id)
         elif not (user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'):
             if user.institution_id:
+                effective_tenant_id = user.institution_id
                 base_qs = base_qs.filter(institution_id=user.institution_id)
             else:
                 return base_qs.none()
+
+        if effective_tenant_id:
+            from core.services import sync_weekly_holiday_calendar_event
+            sync_weekly_holiday_calendar_event(effective_tenant_id, ensure_only=True)
 
         year = self.request.query_params.get('year')
         month = self.request.query_params.get('month')
         if year:
             try:
-                base_qs = base_qs.filter(Q(start_date__year=int(year)) | Q(end_date__year=int(year)))
+                y_int = int(year)
+                base_qs = base_qs.filter(
+                    Q(start_date__year=y_int) | Q(end_date__year=y_int) | Q(repeats=True, until_mode='ONGOING')
+                )
             except ValueError:
                 pass
         if month:
             try:
-                base_qs = base_qs.filter(Q(start_date__month=int(month)) | Q(end_date__month=int(month)))
+                m_int = int(month)
+                base_qs = base_qs.filter(
+                    Q(start_date__month=m_int) | Q(end_date__month=m_int) | Q(repeats=True, until_mode='ONGOING')
+                )
             except ValueError:
                 pass
 

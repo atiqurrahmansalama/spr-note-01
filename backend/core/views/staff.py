@@ -651,8 +651,10 @@ class StaffAttendanceViewSet(viewsets.ModelViewSet):
             base_qs = base_qs.filter(date__lte=end_date)
 
         staff_id = self.request.query_params.get('staff')
-        if staff_id:
-            base_qs = base_qs.filter(staff_id=staff_id)
+        if staff_id and staff_id != 'ALL':
+            staff_ids = [s.strip() for s in str(staff_id).split(',') if s.strip() and s.strip().upper() != 'ALL']
+            if staff_ids:
+                base_qs = base_qs.filter(staff_id__in=staff_ids)
 
         status_val = self.request.query_params.get('status')
         if status_val and status_val != 'ALL':
@@ -660,7 +662,9 @@ class StaffAttendanceViewSet(viewsets.ModelViewSet):
 
         dept_id = self.request.query_params.get('department')
         if dept_id and dept_id != 'ALL':
-            base_qs = base_qs.filter(staff__department_id=dept_id)
+            dept_ids = [d.strip() for d in str(dept_id).split(',') if d.strip() and d.strip().upper() != 'ALL']
+            if dept_ids:
+                base_qs = base_qs.filter(staff__department_id__in=dept_ids)
 
         return base_qs.order_by('-date', 'staff__employee_id')
 

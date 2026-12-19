@@ -17,9 +17,10 @@ export interface DepartmentItem {
 }
 
 export interface DepartmentSelectProps {
-  value?: string | number | null;
-  onChange?: (selectedValue: string, selectedDeptObj?: DepartmentItem | null) => void;
+  value?: string | string[] | number | null;
+  onChange?: (selectedValue: any, selectedDeptObj?: any) => void;
   departments?: DepartmentItem[];
+  multiple?: boolean;
   label?: string;
   placeholder?: string;
   allowAll?: boolean;
@@ -49,6 +50,7 @@ export default function DepartmentSelect({
   value,
   onChange,
   departments: propDepartments,
+  multiple = false,
   label = 'Department',
   placeholder = 'All Departments (Institution-Wide)',
   allowAll = true,
@@ -164,14 +166,40 @@ export default function DepartmentSelect({
   // Handle Selection Change
   const handleChange = (selectedVal: any) => {
     if (!onChange) return;
+    if (multiple) {
+      const vals = Array.isArray(selectedVal) ? selectedVal.map(String) : [];
+      const matchedObjs = options
+        .filter((opt) => vals.includes(String(opt.value)))
+        .map((opt) => opt.raw)
+        .filter(Boolean);
+      onChange(vals, matchedObjs);
+      return;
+    }
     const matchedOption = options.find((opt) => String(opt.value) === String(selectedVal));
     const matchedDeptObj = matchedOption?.raw || null;
     onChange(String(selectedVal), matchedDeptObj);
   };
 
+  const resolvedValue = useMemo(() => {
+    const resolvedAll = allValue !== undefined ? allValue : '';
+    if (multiple) {
+      if (Array.isArray(value)) {
+        const clean = value.map(String).filter(Boolean);
+        return clean.length > 0 ? clean : allowAll ? [resolvedAll] : [];
+      }
+      if (typeof value === 'string' && value.trim()) {
+        const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+        return parts.length > 0 ? parts : allowAll ? [resolvedAll] : [];
+      }
+      return allowAll ? [resolvedAll] : [];
+    }
+    return value !== undefined && value !== null ? String(value) : resolvedAll;
+  }, [value, multiple, allowAll, allValue]);
+
   // Auto Select First option if required and not chosen
   useEffect(() => {
     if (
+      !multiple &&
       autoSelectFirst &&
       !value &&
       !allowAll &&
@@ -180,7 +208,7 @@ export default function DepartmentSelect({
     ) {
       handleChange(options[0].value);
     }
-  }, [autoSelectFirst, value, allowAll, options]);
+  }, [multiple, autoSelectFirst, value, allowAll, options]);
 
   return (
     <CustomSelect
@@ -188,8 +216,9 @@ export default function DepartmentSelect({
       required={required}
       placeholder={loading ? 'Loading departments...' : placeholder}
       options={options}
-      value={value !== undefined && value !== null ? String(value) : allValue}
+      value={resolvedValue}
       onChange={handleChange}
+      multiple={multiple}
       disabled={disabled || loading}
       searchable={searchable}
       showBadge={showBadge}

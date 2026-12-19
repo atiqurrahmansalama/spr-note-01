@@ -316,14 +316,21 @@ export async function pushCalendarEventToServer(
       if (serverRes?.id) {
         const canonical = mapApiEventToFrontend(serverRes);
         const current = masterCalendarStore.getEvents(tenantId);
-        const replaced = current.map((item) =>
-          String(item.id) === String(evt.id) ||
-          (canonical.clientUid && item.clientUid === canonical.clientUid)
-            ? canonical
-            : item
-        );
-        masterCalendarStore.saveEvents(tenantId, replaced);
-        calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId, replaced);
+        let foundExisting = false;
+        const replaced = current.map((item) => {
+          const isMatch =
+            String(item.id) === String(evt.id) ||
+            (canonical.clientUid && item.clientUid === canonical.clientUid) ||
+            (canonical.isWeeklyHolidayEvent && item.isWeeklyHolidayEvent);
+          if (isMatch) {
+            foundExisting = true;
+            return canonical;
+          }
+          return item;
+        });
+        const finalEvents = foundExisting ? replaced : [canonical, ...replaced];
+        masterCalendarStore.saveEvents(tenantId, finalEvents);
+        calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId, finalEvents);
       }
     } catch (err) {
       console.warn("[CalendarSync] Failed to push event to server, flagged offline:", err);
@@ -430,7 +437,15 @@ export async function syncWeeklyHolidayToServer(
       description: `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`,
       isWeeklyHolidayEvent: true,
       auto_excuse: true,
+      pending_sync: !existing?.server_synced,
     };
+
+    // Ensure masterCalendarStore reflects the latest weekly holiday immediately even before network completes
+    const currentAll = masterCalendarStore.getEvents(tenantId);
+    const filteredOthers = currentAll.filter(
+      (e) => !e.isWeeklyHolidayEvent && e.clientUid !== syncClientUid && e.id !== syncClientUid
+    );
+    masterCalendarStore.saveEvents(tenantId, [eventPayload, ...filteredOthers]);
 
     await pushCalendarEventToServer(tenantId, eventPayload);
     calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId);

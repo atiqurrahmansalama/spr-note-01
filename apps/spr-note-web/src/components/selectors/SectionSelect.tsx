@@ -20,11 +20,12 @@ export interface SectionItem {
 }
 
 export interface SectionSelectProps {
-  value?: string | number;
-  onChange: (value: string, selectedObj?: SectionItem | null) => void;
-  classId?: string | number | null;
+  value?: string | string[] | number;
+  onChange: (value: any, selectedObj?: any) => void;
+  classId?: string | string[] | number | null;
   branchId?: string | number | null;
   sections?: SectionItem[];
+  multiple?: boolean;
   label?: string;
   placeholder?: string;
   allowAll?: boolean;
@@ -56,6 +57,7 @@ export default function SectionSelect({
   classId,
   branchId,
   sections: propSections,
+  multiple = false,
   label = 'Class Section',
   placeholder = 'Select Section...',
   allowAll = false,
@@ -121,7 +123,14 @@ export default function SectionSelect({
   // Filter sections dynamically if pre-loaded array was provided with classId
   const filteredSections = useMemo(() => {
     let list = Array.isArray(internalSections) ? internalSections : [];
-    if (classId && classId !== 'ALL') {
+    const clsIdsRaw = Array.isArray(classId)
+      ? classId.map(String)
+      : classId
+      ? String(classId).split(',').map((s) => s.trim())
+      : [];
+    const targetClsIds = clsIdsRaw.filter((c) => c && c !== 'ALL');
+    if (targetClsIds.length > 0) {
+      const clsSet = new Set(targetClsIds);
       list = list.filter((s) => {
         const rawClass = s.student_class !== undefined
           ? s.student_class
@@ -129,7 +138,7 @@ export default function SectionSelect({
         const secClassId = rawClass
           ? (typeof rawClass === 'object' ? String(rawClass.id || '') : String(rawClass))
           : (s.classId ? String(s.classId) : '');
-        return secClassId === String(classId) || !secClassId;
+        return !secClassId || clsSet.has(secClassId);
       });
     }
     if (branchId && branchId !== 'ALL') {
@@ -181,8 +190,17 @@ export default function SectionSelect({
     return opts;
   }, [filteredSections, allowAll, allLabel, allValue, optional, optionalLabel]);
 
-  const handleChange = (selectedVal: string) => {
+  const handleChange = (selectedVal: any) => {
     if (!onChange) return;
+    if (multiple) {
+      const vals = Array.isArray(selectedVal) ? selectedVal.map(String) : [];
+      const selectedObjs = filteredSections.filter((s) => {
+        const sId = String(s.id !== undefined && s.id !== null ? s.id : s.value ?? '');
+        return vals.includes(sId);
+      });
+      onChange(vals, selectedObjs);
+      return;
+    }
     const selectedObj = filteredSections.find((s) => {
       const sId = String(s.id !== undefined && s.id !== null ? s.id : s.value ?? '');
       return sId === String(selectedVal);
@@ -190,11 +208,28 @@ export default function SectionSelect({
     onChange(selectedVal, selectedObj);
   };
 
+  const resolvedValue = useMemo(() => {
+    const resolvedAll = allValue !== undefined ? allValue : 'ALL';
+    if (multiple) {
+      if (Array.isArray(value)) {
+        const clean = value.map(String).filter(Boolean);
+        return clean.length > 0 ? clean : allowAll ? [resolvedAll] : [];
+      }
+      if (typeof value === 'string' && value.trim()) {
+        const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+        return parts.length > 0 ? parts : allowAll ? [resolvedAll] : [];
+      }
+      return allowAll ? [resolvedAll] : [];
+    }
+    return value !== undefined && value !== null ? String(value) : '';
+  }, [value, multiple, allowAll, allValue]);
+
   return (
     <CustomSelect
       label={label}
-      value={value !== undefined && value !== null ? String(value) : ''}
+      value={resolvedValue}
       onChange={handleChange}
+      multiple={multiple}
       options={options}
       placeholder={loading ? 'Loading sections...' : placeholder}
       required={required}

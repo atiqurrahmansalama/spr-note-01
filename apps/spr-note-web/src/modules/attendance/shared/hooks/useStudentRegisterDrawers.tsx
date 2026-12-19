@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, Suspense, lazy } from 'react';
-import { ClockIcon, TimelineIcon, QrCodeIcon } from '@/components/ui/Icons';
+import { ClockIcon, TimelineIcon, QrCodeIcon, InfoIcon } from '@/components/ui/Icons';
+import AttendanceCellDetailsDrawer from '@/components/common/AttendanceCellDetailsDrawer';
+import type { DayHeaderItem } from '@/components/common/AttendanceTable';
 import AdminAttendanceDrawer from '@/components/common/AdminAttendanceDrawer';
 import ScheduleTimelineDrawer from '@/components/common/ScheduleTimelineDrawer';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
@@ -21,6 +23,9 @@ export interface UseStudentRegisterDrawersParams {
   adminOverrideTitle: string;
   activeSlots: AttendanceSlotItem[];
   rows: any[];
+  daysHeader?: DayHeaderItem[];
+  isAdmin?: boolean;
+  isHijriEnabled?: boolean;
   totalStudents: number;
   selectedSlotId: string;
   selectedClassId: string;
@@ -65,6 +70,9 @@ export function useStudentRegisterDrawers({
   adminOverrideTitle,
   activeSlots,
   rows,
+  daysHeader = [],
+  isAdmin = false,
+  isHijriEnabled = false,
   totalStudents,
   selectedSlotId,
   selectedClassId,
@@ -90,6 +98,8 @@ export function useStudentRegisterDrawers({
   entityRollMapRef.current = entityRollMap;
   const qrScopeLabelRef = useRef<string>(qrScopeLabel);
   qrScopeLabelRef.current = qrScopeLabel;
+  const daysHeaderRef = useRef<DayHeaderItem[]>(daysHeader);
+  daysHeaderRef.current = daysHeader;
 
   // 1. URL-synced Slot Timeline Drawer (`checkpoint-timeline` or `period-timeline`)
   useDrawerRegistration(
@@ -275,6 +285,85 @@ export function useStudentRegisterDrawers({
     ]
   );
 
+  // 2b. URL-synced Attendance Cell Details Drawer (`?drawer=attendance-cell-details&studentId=...&slotId=...&date=...`)
+  useDrawerRegistration(
+    'attendance-cell-details',
+    (params: any) => {
+      const currentSlots = activeSlotsRef.current || [];
+      const currentRows = rowsRef.current || [];
+      const resolvedSlotId = String(params.get('slotId') || 'main');
+      const targetStudentId = String(params.get('studentId') || '');
+      const dateStr = params.get('date') || resolveDefaultTargetDate();
+
+      const slotObj = currentSlots.find((s) => String(s.id) === resolvedSlotId);
+      const matchedRow =
+        currentRows.find(
+          (r: any) =>
+            String(r.id || r.student_id) === targetStudentId &&
+            String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
+              resolvedSlotId
+        ) || currentRows.find((r: any) => String(r.id || r.student_id) === targetStudentId);
+
+      if (!matchedRow) return null;
+
+      const slotStartTime =
+        slotObj?.time ||
+        slotObj?.start_time ||
+        matchedRow?.checkpoint_time ||
+        matchedRow?.start_time ||
+        '';
+      const slotEndTime = slotObj?.end_time || matchedRow?.end_time || '';
+      const rawSlotName =
+        slotObj?.name || matchedRow?.checkpoint_name || matchedRow?.period_name || slotLabel;
+      const slotDisplayName =
+        mode === 'class'
+          ? formatClassPeriodShortName(rawSlotName, slotObj?.order ?? matchedRow?.period_order)
+          : rawSlotName;
+      const dayHeader = (daysHeaderRef.current || []).find((d) => d.date === dateStr) || null;
+      const currentStatus =
+        typeof matchedRow?.daily_statuses?.[dateStr] === 'object'
+          ? matchedRow?.daily_statuses?.[dateStr]?.status
+          : matchedRow?.daily_statuses?.[dateStr];
+
+      return {
+        title: t('attendanceDetailsTitle', 'Attendance Details'),
+        subtitle: `${matchedRow?.name || 'Student'} • ${dateStr}`,
+        category: title,
+        icon: InfoIcon,
+        width: 480,
+        content: (
+          <AttendanceCellDetailsDrawer
+            key={`stu-details-${targetStudentId}-${resolvedSlotId}-${dateStr}`}
+            row={matchedRow}
+            dateStr={dateStr}
+            daysHeader={daysHeaderRef.current || []}
+            dayHeader={dayHeader}
+            personName={matchedRow?.name || matchedRow?.student_name || `Student #${targetStudentId}`}
+            personId={matchedRow?.serial_number ?? matchedRow?.roll_number}
+            personSubtitle={`${slotLabel}: ${slotDisplayName}`}
+            scheduledStartTime={slotStartTime}
+            scheduledEndTime={slotEndTime}
+            isHijriEnabled={isHijriEnabled}
+            onOpenOverride={
+              isAdmin
+                ? () =>
+                    openDrawer('admin-attendance-override', {
+                      scope: 'cell',
+                      studentId: targetStudentId,
+                      slotId: resolvedSlotId,
+                      date: dateStr,
+                      ...(currentStatus ? { status: currentStatus } : {}),
+                    })
+                : undefined
+            }
+            onClose={closeDrawer}
+          />
+        ),
+      };
+    },
+    [mode, slotLabel, title, isAdmin, isHijriEnabled, resolveDefaultTargetDate, openDrawer, closeDrawer, t]
+  );
+
   // 3. URL-synced QR Check-In Drawer (`?drawer=qr-attendance&mode=...`)
   useDrawerRegistration(
     'qr-attendance',
@@ -440,9 +529,29 @@ export function useStudentRegisterDrawers({
     [openDrawer, timelineDrawerKey]
   );
 
+  const handleInspectCell = useCallback(
+    (
+      row: any,
+      dateStr: string,
+      _currentStatus?: string,
+      targetSlotId?: string | number
+    ) => {
+      const resolvedSlotId = String(
+        targetSlotId || row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main'
+      );
+      openDrawer('attendance-cell-details', {
+        studentId: String(row.id || row.student_id || ''),
+        slotId: resolvedSlotId,
+        date: dateStr,
+      });
+    },
+    [openDrawer]
+  );
+
   return {
     handleOpenQrCheckIn,
     handleAdminEditCell,
+    handleInspectCell,
     handleOpenBulkOverride,
     handleOpenSlotTimeline,
   };

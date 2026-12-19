@@ -1,0 +1,807 @@
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  useRef,
+  Suspense,
+  lazy,
+} from 'react';
+import { useTenant } from '@/context/TenantContext';
+import { useToast } from '@/context/ToastContext';
+import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { auth as authStore } from '@/utils/localStore';
+import { isUserAcademyAdmin } from '@/utils/roleUtils';
+import { useAttendanceDateManager } from '@/modules/learning/class-attendance/hooks/useAttendanceDateManager';
+import { useAttendanceDateScheduleDrawer } from '@/modules/academy/calendar-events';
+import { useStaffTranslation } from './locales';
+import {
+  useStaffDailyAttendance,
+  normalizeMultiFilterValue,
+  type StaffDailyRowItem,
+} from './hooks';
+
+// Layout & UI Primitives (Zero hardcoded colors, zero inline SVGs)
+import { PageContainer } from '@/components/layout';
+import ErrorBoundary from '@/components/ui/ErrorBoundary';
+import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
+import CustomButton from '@/components/ui/CustomButton';
+import CustomSelect from '@/components/ui/CustomSelect';
+import ActionMenu from '@/components/ui/ActionMenu';
+import { DepartmentSelect, DateRangePicker } from '@/components/selectors';
+import AttendanceTable, {
+  TakeAttendanceButton,
+  AttendanceDateStepper,
+  type DayHeaderItem,
+} from '@/components/common/AttendanceTable';
+import AttendanceCellDetailsDrawer from '@/components/common/AttendanceCellDetailsDrawer';
+import AdminAttendanceDrawer, {
+  type AdminAttendanceSavePayload,
+} from '@/components/common/AdminAttendanceDrawer';
+import ScheduleTimelineDrawer, {
+  type ScheduleTimelineItem,
+} from '@/components/common/ScheduleTimelineDrawer';
+import {
+  BellIcon,
+  CalendarIcon,
+  CloudIcon,
+  DownloadIcon,
+  PrintIcon,
+  QrCodeIcon,
+  RefreshIcon,
+  UsersIcon,
+  TimelineIcon,
+} from '@/components/ui/Icons';
+
+const QrQuickScanDrawer = lazy(() =>
+  import('@/modules/attendance/qr-scanner/components/QrQuickScanDrawer').then((m) => ({
+    default: m.QrQuickScanDrawer,
+  }))
+);
+
+const QuickNotificationModal = lazy(() =>
+  import('@/modules/notifications').then((m) => ({
+    default: m.QuickNotificationModal,
+  }))
+);
+
+interface StaffDrawerOverrideTarget {
+  row: StaffDailyRowItem;
+  dateStr: string;
+  currentStatus: string;
+  inTime: string;
+  remarks: string;
+}
+
+interface StaffCellDetailsTarget {
+  row: StaffDailyRowItem;
+  dateStr: string;
+  dayHeader?: DayHeaderItem;
+}
+
+const ROLE_FILTER_VALUES = ['TEACHING', 'GENERAL'] as const;
+
+function parseMultiValues(raw: string): string[] {
+  if (!raw || raw === 'ALL') return ['ALL'];
+  const parts = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s && s !== 'ALL');
+  return parts.length > 0 ? parts : ['ALL'];
+}
+
+function StaffDailyAttendanceContent(): React.JSX.Element {
+  const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant() as any;
+  const { showToast } = useToast() as any;
+  const { openDrawer, closeDrawer } = useRightSidebar() as any;
+  const { t, language } = useStaffTranslation();
+
+  const userProfile = useMemo(() => {
+    const u = authStore.getUser();
+    if (u && typeof u === 'object') return u;
+    try {
+      const raw = localStorage.getItem('spr_user_profile');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const isAdmin = isUserAcademyAdmin(userProfile, isMultiTenantAdmin, isAcademyAdmin);
+
+  // Unified Date & Master Calendar Manager
+  const [hasCustomDateOverride, setHasCustomDateOverride] = useState<boolean>(false);
+  const {
+    minDate,
+    maxDate,
+    selectedYear,
+    selectedMonth,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    handleResetDate,
+    enrichedDaysHeader,
+    gregorianTitle,
+    hijriTitle,
+    isFullHijriMonth,
+    isHijriEnabled,
+    isFullscreen,
+    setIsFullscreen,
+    setCalendarEventsVersion,
+    stepLabels,
+    currentPeriodLabel,
+    currentPeriodTooltip,
+    isAtMinBound,
+    isAtMaxBound,
+    handleStepBackward: rawStepBackward,
+    handleStepForward: rawStepForward,
+    handleGoToToday,
+    isCurrentPeriodToday,
+  } = useAttendanceDateManager({
+    activeTenantId,
+    moduleType: 'STAFF',
+    isAdmin,
+    hasCustomDateOverride,
+  });
+
+  const handleStepBackward = useCallback(() => {
+    setHasCustomDateOverride(true);
+    rawStepBackward();
+  }, [rawStepBackward]);
+
+  const handleStepForward = useCallback(() => {
+    setHasCustomDateOverride(true);
+    rawStepForward();
+  }, [rawStepForward]);
+
+  // Multi-select filter states
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>('ALL');
+  const [selectedRoleType, setSelectedRoleType] = useState<string>('ALL');
+  const [selectedStaffId, setSelectedStaffId] = useState<string>('ALL');
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [showQuickNotifyModal, setShowQuickNotifyModal] = useState<boolean>(false);
+
+  const {
+    staffRows,
+    staffSelectOptions,
+    timingPolicy,
+    isLoading,
+    pendingSyncCount,
+    isSyncing,
+    loadData,
+    commitAttendanceUpdate,
+    handleToggleCell,
+    handleSyncOutbox,
+    handleExportCsv,
+  } = useStaffDailyAttendance({
+    activeTenantId,
+    startDate,
+    endDate,
+    enrichedDaysHeader,
+    isAdmin,
+    userProfile,
+    departmentFilter: selectedDepartmentId,
+    roleFilter: selectedRoleType,
+    staffMemberFilter: selectedStaffId,
+    language,
+    showToast,
+    t,
+  });
+
+  // Master Calendar Schedule Drawer on Date Column Click
+  const { openDateScheduleDetail } = useAttendanceDateScheduleDrawer({
+    activeTenantId,
+    daysHeader: enrichedDaysHeader,
+    isAdmin,
+    moduleType: 'STAFF',
+    defaultImpacts: ['staff_attendance'],
+    onCalendarUpdated: () => setCalendarEventsVersion((v) => v + 1),
+  });
+
+  // Stabilized Drawer States & Refs
+  const [drawerOverrideTarget, setDrawerOverrideTarget] =
+    useState<StaffDrawerOverrideTarget | null>(null);
+  const [drawerDetailsTarget, setDrawerDetailsTarget] =
+    useState<StaffCellDetailsTarget | null>(null);
+  const [drawerTimelineItem, setDrawerTimelineItem] = useState<ScheduleTimelineItem | null>(null);
+
+  const overrideTargetRef = useRef<StaffDrawerOverrideTarget | null>(drawerOverrideTarget);
+  overrideTargetRef.current = drawerOverrideTarget;
+  const detailsTargetRef = useRef<StaffCellDetailsTarget | null>(drawerDetailsTarget);
+  detailsTargetRef.current = drawerDetailsTarget;
+  const timelineItemRef = useRef<ScheduleTimelineItem | null>(drawerTimelineItem);
+  timelineItemRef.current = drawerTimelineItem;
+
+  const commitRef = useRef(commitAttendanceUpdate);
+  commitRef.current = commitAttendanceUpdate;
+  const closeDrawerRef = useRef(closeDrawer);
+  closeDrawerRef.current = closeDrawer;
+  const openDrawerRef = useRef(openDrawer);
+  openDrawerRef.current = openDrawer;
+  const timingPolicyRef = useRef(timingPolicy);
+  timingPolicyRef.current = timingPolicy;
+  const daysHeaderRef = useRef(enrichedDaysHeader);
+  daysHeaderRef.current = enrichedDaysHeader;
+  const isAdminRef = useRef(isAdmin);
+  isAdminRef.current = isAdmin;
+  const isHijriEnabledRef = useRef(isHijriEnabled);
+  isHijriEnabledRef.current = isHijriEnabled;
+
+  const staffRowsRef = useRef(staffRows);
+  staffRowsRef.current = staffRows;
+  const loadDataRef = useRef(loadData);
+  loadDataRef.current = loadData;
+
+  useDrawerRegistration(
+    'staff_daily_admin_override',
+    useCallback(
+      () =>
+        overrideTargetRef.current
+          ? {
+              title: t('dailyAttendance.adminOverrideTitle', 'Admin Override — Staff Attendance'),
+              category: t('dailyAttendance.title', 'Staff Daily Attendance'),
+              width: 520,
+              content: (
+                <AdminAttendanceDrawer
+                  key={`staff-ovr-${overrideTargetRef.current.row.id}-${overrideTargetRef.current.dateStr}`}
+                  scope="cell"
+                  personName={overrideTargetRef.current.row.name}
+                  personSubtitle={`${overrideTargetRef.current.row.staff_designation} (${overrideTargetRef.current.row.employee_id})`}
+                  dateStr={overrideTargetRef.current.dateStr}
+                  scheduledStartTime={timingPolicyRef.current?.staff_duty_start_time || '08:00'}
+                  initialStatus={overrideTargetRef.current.currentStatus || 'PRESENT'}
+                  initialInTime={overrideTargetRef.current.inTime || ''}
+                  initialRemarks={overrideTargetRef.current.remarks || ''}
+                  onSave={async (payload: AdminAttendanceSavePayload) => {
+                    const target = overrideTargetRef.current;
+                    if (!target) return;
+                    await commitRef.current(
+                      target.row.id,
+                      payload.dateStr || target.dateStr,
+                      payload.status,
+                      payload.in_time,
+                      payload.remarks
+                    );
+                    closeDrawerRef.current();
+                  }}
+                  onClose={() => closeDrawerRef.current()}
+                />
+              ),
+            }
+          : null,
+      [t]
+    ),
+    [drawerOverrideTarget]
+  );
+
+  useDrawerRegistration(
+    'staff_daily_cell_details',
+    useCallback(
+      () => {
+        const target = detailsTargetRef.current;
+        if (!target) return null;
+        return {
+          title: t('dailyAttendance.cellDetailsTitle', 'Attendance Details'),
+          category: t('dailyAttendance.title', 'Staff Daily Attendance'),
+          width: 480,
+          content: (
+            <AttendanceCellDetailsDrawer
+              key={`staff-details-${target.row.id}-${target.dateStr}`}
+              row={target.row}
+              dateStr={target.dateStr}
+              daysHeader={daysHeaderRef.current}
+              dayHeader={target.dayHeader}
+              personName={target.row.name}
+              personId={target.row.employee_id}
+              personSubtitle={[target.row.staff_designation, target.row.staff_category_label]
+                .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+                .join(' • ')}
+              scheduledStartTime={timingPolicyRef.current?.staff_duty_start_time || '08:00'}
+              scheduledEndTime={timingPolicyRef.current?.staff_duty_end_time || '17:00'}
+              isHijriEnabled={isHijriEnabledRef.current}
+              onOpenOverride={
+                isAdminRef.current
+                  ? () => {
+                      const rec = target.row.cell_meta?.[target.dateStr]?.record;
+                      setDrawerOverrideTarget({
+                        row: target.row,
+                        dateStr: target.dateStr,
+                        currentStatus: rec?.status || 'PRESENT',
+                        inTime: rec?.in_time || '',
+                        remarks: rec?.remarks || '',
+                      });
+                      openDrawerRef.current('staff_daily_admin_override');
+                    }
+                  : undefined
+              }
+              onClose={() => closeDrawerRef.current()}
+            />
+          ),
+        };
+      },
+      [t]
+    ),
+    [drawerDetailsTarget]
+  );
+
+  useDrawerRegistration(
+    'staff_daily_schedule_timeline',
+    useCallback(
+      () =>
+        timelineItemRef.current
+          ? {
+              title: t('dailyAttendance.timelineTitle', 'Staff Attendance Timelines & Rules'),
+              category: t('dailyAttendance.title', 'Staff Daily Attendance'),
+              width: 520,
+              content: (
+                <ScheduleTimelineDrawer
+                  key={`staff-tl-${timelineItemRef.current.id || 'policy'}`}
+                  item={timelineItemRef.current}
+                  onClose={() => closeDrawerRef.current()}
+                />
+              ),
+            }
+          : null,
+      [t]
+    ),
+    [drawerTimelineItem]
+  );
+
+  useDrawerRegistration(
+    'staff_daily_qr_checkin',
+    useCallback(() => {
+      const attendedIds = staffRowsRef.current
+        .filter((r) => {
+          const st = r.daily_statuses?.[startDate];
+          const code = typeof st === 'object' ? st?.status : st;
+          return code === 'PRESENT' || code === 'LATE';
+        })
+        .map((r) => String(r.id));
+
+      return {
+        title: t('dailyAttendance.qrScanner', 'QR Check-in Scanner'),
+        category: t('dailyAttendance.title', 'Staff Daily Attendance'),
+        width: 540,
+        content: (
+          <Suspense fallback={null}>
+            <QrQuickScanDrawer
+              mode="STAFF"
+              entityScope="STAFF"
+              allowedEntityIds={staffRowsRef.current.map((r) => String(r.id))}
+              attendedEntityIds={attendedIds}
+              totalEligibleCount={staffRowsRef.current.length}
+              markedAttendanceCount={attendedIds.length}
+              scopeLabel={gregorianTitle}
+              onScanProcessed={() => {
+                loadDataRef.current();
+              }}
+            />
+          </Suspense>
+        ),
+      };
+    }, [startDate, gregorianTitle, t]),
+    [startDate, gregorianTitle]
+  );
+
+  const handleOpenAdminOverride = useCallback(
+    (row: any, dateStr: string, status?: string) => {
+      const typedRow = row as StaffDailyRowItem;
+      const cellRec = typedRow.cell_meta?.[dateStr]?.record;
+      setDrawerOverrideTarget({
+        row: typedRow,
+        dateStr,
+        currentStatus: status || cellRec?.status || 'PRESENT',
+        inTime: cellRec?.in_time || '',
+        remarks: cellRec?.remarks || '',
+      });
+      openDrawer('staff_daily_admin_override');
+    },
+    [openDrawer]
+  );
+
+  const handleInspectCell = useCallback(
+    (row: any, dateStr: string, _status?: string, _slotId?: string | number, dayHeader?: DayHeaderItem) => {
+      setDrawerDetailsTarget({
+        row: row as StaffDailyRowItem,
+        dateStr,
+        dayHeader,
+      });
+      openDrawer('staff_daily_cell_details');
+    },
+    [openDrawer]
+  );
+
+  const handleOpenTimeline = useCallback(() => {
+    setDrawerTimelineItem({
+      id: 'staff-policy',
+      name: t('dailyAttendance.timelineTitle', 'Staff Attendance Timelines & Rules'),
+      descriptorLabel: t('dailyAttendance.roleLabel', 'Role / Category'),
+      sub_title: timingPolicy?.staff_duty_start_time
+        ? `${timingPolicy.staff_duty_start_time} - ${timingPolicy?.staff_duty_end_time || '17:00'}`
+        : '08:00 - 17:00',
+      start_time: timingPolicy?.staff_duty_start_time || '08:00',
+      end_time: timingPolicy?.staff_duty_end_time || '17:00',
+      effective_from: timingPolicy?.effective_from || null,
+      history_log: Array.isArray(timingPolicy?.history_log) ? timingPolicy.history_log : [],
+    });
+    openDrawer('staff_daily_schedule_timeline');
+  }, [timingPolicy, openDrawer, t]);
+
+  const handleOpenQrDrawer = useCallback(() => {
+    openDrawer('staff_daily_qr_checkin');
+  }, [openDrawer]);
+
+  const handleResetAllFilters = useCallback(() => {
+    setSelectedDepartmentId('ALL');
+    setSelectedRoleType('ALL');
+    setSelectedStaffId('ALL');
+    setHasCustomDateOverride(false);
+    handleResetDate();
+  }, [handleResetDate]);
+
+  const hasActiveFilters =
+    selectedDepartmentId !== 'ALL' ||
+    selectedRoleType !== 'ALL' ||
+    selectedStaffId !== 'ALL' ||
+    hasCustomDateOverride;
+
+  const activeFilterCount = [
+    selectedDepartmentId !== 'ALL',
+    selectedRoleType !== 'ALL',
+    selectedStaffId !== 'ALL',
+    hasCustomDateOverride,
+  ].filter(Boolean).length;
+
+  const roleOptions = useMemo(
+    () => [
+      { value: 'ALL', label: t('dailyAttendance.allRoles', 'All Staff') },
+      { value: 'TEACHING', label: t('dailyAttendance.teachingStaff', 'Teaching Staff') },
+      { value: 'GENERAL', label: t('dailyAttendance.generalStaff', 'General & Admin Staff') },
+    ],
+    [t]
+  );
+
+  const staffOptionsWithAll = useMemo(
+    () => [
+      { value: 'ALL', label: t('dailyAttendance.allStaffMembers', 'All Staff Members') },
+      ...staffSelectOptions,
+    ],
+    [t, staffSelectOptions]
+  );
+
+  const scopeItems: FilterBoxScopeItem[] = useMemo(() => {
+    const items: FilterBoxScopeItem[] = [];
+    if (selectedDepartmentId !== 'ALL') {
+      items.push({
+        label: t('dailyAttendance.departmentLabel', 'Department'),
+        value: `${parseMultiValues(selectedDepartmentId).length} selected`,
+      });
+    }
+    if (selectedRoleType !== 'ALL') {
+      const selectedRoleLabels = parseMultiValues(selectedRoleType).map(
+        (r) =>
+          ROLE_FILTER_VALUES.includes(r as any)
+            ? r === 'TEACHING'
+              ? t('dailyAttendance.teachingStaff', 'Teaching Staff')
+              : t('dailyAttendance.generalStaff', 'General & Admin Staff')
+            : r
+      );
+      items.push({
+        label: t('dailyAttendance.roleLabel', 'Role / Category'),
+        value: selectedRoleLabels.join(', '),
+      });
+    }
+    if (selectedStaffId !== 'ALL') {
+      items.push({
+        label: t('dailyAttendance.staffMemberLabel', 'Staff Member'),
+        value: `${parseMultiValues(selectedStaffId).length} selected`,
+      });
+    }
+    return items;
+  }, [selectedDepartmentId, selectedRoleType, selectedStaffId, t]);
+
+  const actionMenuItems = useMemo(
+    () => [
+      {
+        label: t('dailyAttendance.exportCsv', 'Export CSV'),
+        icon: DownloadIcon,
+        onClick: handleExportCsv,
+      },
+      {
+        label: t('dailyAttendance.printRegister', 'Print Register'),
+        icon: PrintIcon,
+        onClick: () => window.print(),
+      },
+      ...(isAdmin
+        ? [
+            {
+              label: t('dailyAttendance.quickNotify', 'Quick Notify Staff'),
+              icon: BellIcon,
+              onClick: () => setShowQuickNotifyModal(true),
+            },
+          ]
+        : []),
+      {
+        label: t('dailyAttendance.refreshData', 'Refresh Data'),
+        icon: RefreshIcon,
+        onClick: loadData,
+      },
+    ],
+    [handleExportCsv, isAdmin, loadData, t]
+  );
+
+  const footerActions = useMemo(
+    () => (
+      <div className="flex flex-wrap items-center gap-2">
+        {pendingSyncCount > 0 && (
+          <CustomButton
+            variant="secondary"
+            size="sm"
+            icon={CloudIcon}
+            onClick={handleSyncOutbox}
+            disabled={isSyncing}
+            title={t(
+              'dailyAttendance.pendingSyncTooltip',
+              'Click to synchronize offline attendance updates'
+            )}
+          >
+            {isSyncing
+              ? t('dailyAttendance.syncing', 'Syncing...')
+              : `${t('dailyAttendance.syncPending', 'Sync Pending')} (${pendingSyncCount})`}
+          </CustomButton>
+        )}
+
+        <CustomButton
+          variant="secondary"
+          size="sm"
+          icon={TimelineIcon}
+          onClick={handleOpenTimeline}
+        >
+          {t('dailyAttendance.timelineBtn', 'Timeline & Schedules')}
+        </CustomButton>
+
+        <CustomButton
+          variant="secondary"
+          size="sm"
+          icon={QrCodeIcon}
+          onClick={handleOpenQrDrawer}
+        >
+          {t('dailyAttendance.qrScanner', 'QR Check-in Scanner')}
+        </CustomButton>
+
+        <TakeAttendanceButton
+          isEditing={isEditing}
+          onToggle={() => setIsEditing((prev) => !prev)}
+          activeLabel={t('dailyAttendance.finishMarking', 'Finish Marking')}
+          inactiveLabel={t('dailyAttendance.markAttendance', 'Mark Attendance')}
+          size="sm"
+        />
+
+        <ActionMenu items={actionMenuItems} size="sm" />
+      </div>
+    ),
+    [
+      pendingSyncCount,
+      isSyncing,
+      handleSyncOutbox,
+      handleOpenTimeline,
+      handleOpenQrDrawer,
+      isEditing,
+      actionMenuItems,
+      t,
+    ]
+  );
+
+  return (
+    <PageContainer isFullscreen={isFullscreen} className="space-y-4">
+      {isFullscreen && (
+        <div className="shrink-0 px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl theme-bg-surface border-0 flex items-center justify-between gap-3 shadow-xs print:hidden">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <UsersIcon className="w-5 h-5 theme-accent shrink-0" />
+            <h1 className="text-base sm:text-lg font-bold tracking-tight theme-text-primary truncate">
+              {t('dailyAttendance.title', 'Staff Daily Attendance')}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={QrCodeIcon}
+              onClick={handleOpenQrDrawer}
+            >
+              {t('dailyAttendance.qrScanner', 'QR Check-in Scanner')}
+            </CustomButton>
+            <TakeAttendanceButton
+              isEditing={isEditing}
+              onToggle={() => setIsEditing((prev) => !prev)}
+              activeLabel={t('dailyAttendance.finishMarking', 'Finish Marking')}
+              inactiveLabel={t('dailyAttendance.markAttendance', 'Mark Attendance')}
+              size="sm"
+            />
+          </div>
+        </div>
+      )}
+
+      {!isFullscreen && (
+        <FilterBox
+          className="@container rounded-3xl theme-bg-surface border-0 shadow-xs print:hidden"
+          collapsible={true}
+          defaultExpanded={true}
+          hasActiveFilters={hasActiveFilters}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetAllFilters}
+          onRefresh={loadData}
+          isRefreshing={isLoading}
+          refreshLabel={t('dailyAttendance.refreshTitle', 'Refresh Staff Directory & Attendance')}
+          scopeItems={scopeItems}
+          footerActions={footerActions}
+          primaryRow={
+            <div className="space-y-4">
+              {/* Period Header + Adaptive Stepper */}
+              <div className="flex flex-col @[720px]:flex-row items-start @[720px]:items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CalendarIcon className="w-4 h-4 theme-accent shrink-0" />
+                    <h1 className="text-base @[640px]:text-lg font-bold tracking-tight theme-text-primary">
+                      {isFullHijriMonth ? hijriTitle : gregorianTitle}
+                    </h1>
+                    {isEditing && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-accent-soft theme-accent border-0 uppercase tracking-wider animate-pulse">
+                        {t(
+                          'dailyAttendance.attendanceMarkingActive',
+                          'Attendance Marking Active'
+                        )}
+                      </span>
+                    )}
+                  </div>
+
+                  {isFullHijriMonth ? (
+                    <p className="text-xs theme-accent font-medium ps-6">
+                      {t('dailyAttendance.gregorianRange', 'Gregorian Range')}:{' '}
+                      <span className="font-semibold">{gregorianTitle}</span>
+                    </p>
+                  ) : isHijriEnabled ? (
+                    <p className="text-xs theme-accent font-medium ps-6">
+                      <span className="font-semibold">{hijriTitle}</span>
+                    </p>
+                  ) : null}
+                </div>
+
+                <AttendanceDateStepper
+                  stepLabels={stepLabels}
+                  onStepBackward={handleStepBackward}
+                  onStepForward={handleStepForward}
+                  onToday={handleGoToToday}
+                  currentLabel={currentPeriodLabel}
+                  currentTooltip={currentPeriodTooltip}
+                  isToday={isCurrentPeriodToday}
+                  isAtMinBound={isAtMinBound}
+                  isAtMaxBound={isAtMaxBound}
+                />
+              </div>
+
+              {/* Container-Responsive Multi-Select Filters Row */}
+              <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[920px]:grid-cols-4 gap-3 items-end">
+                <DepartmentSelect
+                  label={t('dailyAttendance.departmentLabel', 'Department')}
+                  multiple={true}
+                  value={selectedDepartmentId}
+                  onChange={(val: string[]) => {
+                    setSelectedDepartmentId((prev) => normalizeMultiFilterValue(val, prev));
+                    setSelectedStaffId('ALL');
+                  }}
+                  allowAll={true}
+                  allLabel={t('dailyAttendance.allDepartments', 'All Departments')}
+                  allValue="ALL"
+                />
+
+                <CustomSelect
+                  label={t('dailyAttendance.roleLabel', 'Role / Category')}
+                  multiple={true}
+                  value={parseMultiValues(selectedRoleType)}
+                  onChange={(val: string[]) => {
+                    setSelectedRoleType((prev) => normalizeMultiFilterValue(val, prev));
+                    setSelectedStaffId('ALL');
+                  }}
+                  options={roleOptions}
+                  searchable={false}
+                />
+
+                <CustomSelect
+                  label={t('dailyAttendance.staffMemberLabel', 'Staff Member')}
+                  multiple={true}
+                  value={parseMultiValues(selectedStaffId)}
+                  onChange={(val: string[]) =>
+                    setSelectedStaffId((prev) => normalizeMultiFilterValue(val, prev))
+                  }
+                  options={staffOptionsWithAll}
+                  searchable={true}
+                />
+
+                <DateRangePicker
+                  label={t('dailyAttendance.dateRangeLabel', 'Date Range')}
+                  startDate={startDate}
+                  endDate={endDate}
+                  minDate={minDate}
+                  maxDate={maxDate}
+                  isHijriEnabled={isHijriEnabled}
+                  onRangeSelect={(start: string, end: string) => {
+                    setHasCustomDateOverride(true);
+                    setStartDate(start);
+                    setEndDate(end);
+                  }}
+                  onReset={() => {
+                    setHasCustomDateOverride(false);
+                    handleResetDate();
+                  }}
+                />
+              </div>
+            </div>
+          }
+        />
+      )}
+
+      {/* Attendance Matrix Sheet Container */}
+      <div
+        className={
+          isFullscreen
+            ? 'flex-1 overflow-clip flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md my-2'
+            : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
+        }
+      >
+        <AttendanceTable
+          daysHeader={enrichedDaysHeader}
+          rows={staffRows}
+          idLabel={t('dailyAttendance.slLabel', 'SL')}
+          nameLabel={t('dailyAttendance.staffColumnTitle', 'Staff Member Details')}
+          descriptorLabel={t('dailyAttendance.roleCategoryLabel', 'Role / Category')}
+          descriptorIcon={UsersIcon}
+          showDescriptorIcon={false}
+          useSequentialRoll={true}
+          isEditing={isEditing}
+          onToggleCell={handleToggleCell}
+          onInspectCell={handleInspectCell}
+          onAdminEditCell={isAdmin ? handleOpenAdminOverride : undefined}
+          isHijriEnabled={isHijriEnabled}
+          selectedYear={selectedYear}
+          selectedMonth={selectedMonth}
+          onDateClick={openDateScheduleDetail}
+          isLoading={isLoading}
+          emptyMessage={t(
+            'dailyAttendance.emptyMessage',
+            'No staff members match your active filters.'
+          )}
+          totalCount={staffRows.length}
+          totalCountLabel={t('dailyAttendance.summaryText', 'Showing {{count}} staff member(s)', {
+            count: staffRows.length,
+          })}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => setIsFullscreen((f: boolean) => !f)}
+          tableContainerClass={
+            isFullscreen
+              ? 'flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none'
+              : 'overflow-auto max-h-[75vh] scrollbar-none'
+          }
+        />
+      </div>
+
+      {showQuickNotifyModal && (
+        <Suspense fallback={null}>
+          <QuickNotificationModal
+            isOpen={showQuickNotifyModal}
+            onClose={() => setShowQuickNotifyModal(false)}
+            scopeId="general_broadcast"
+          />
+        </Suspense>
+      )}
+    </PageContainer>
+  );
+}
+
+export default function StaffDailyAttendanceView(): React.JSX.Element {
+  return (
+    <ErrorBoundary>
+      <StaffDailyAttendanceContent />
+    </ErrorBoundary>
+  );
+}

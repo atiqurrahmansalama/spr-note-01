@@ -315,11 +315,13 @@ export default function StudentAttendanceRegister({
     showToast(t('loadError', 'Failed to load attendance register.'), 'error');
   }, [showToast, t]);
 
-  const { daysHeader, rows, totalStudents, isLoading, loadMatrix, updateCellOptimistically } =
+  const { daysHeader, rows, matrixData, totalStudents, isLoading, loadMatrix, updateCellOptimistically } =
     useStudentRegisterMatrix({
       mode,
       activeTenantId,
       metadataLoaded,
+      slotsLoaded: externalSlotsLoaded,
+      requireConfiguredSlots: Boolean(emptySlotsConfig),
       hasPropScope: Boolean(propClassId || propDepartmentId || propSectionId),
       departmentId: selectedDepartmentId,
       classId: selectedClassId,
@@ -439,6 +441,7 @@ export default function StudentAttendanceRegister({
   const {
     handleOpenQrCheckIn,
     handleAdminEditCell,
+    handleInspectCell,
     handleOpenBulkOverride,
     handleOpenSlotTimeline,
   } = useStudentRegisterDrawers({
@@ -450,6 +453,9 @@ export default function StudentAttendanceRegister({
     adminOverrideTitle,
     activeSlots,
     rows,
+    daysHeader,
+    isAdmin,
+    isHijriEnabled,
     totalStudents,
     selectedSlotId,
     selectedClassId,
@@ -492,35 +498,69 @@ export default function StudentAttendanceRegister({
     [isAdmin, minDate, maxDate, setStartDate, setEndDate]
   );
 
-  const handleDepartmentFilterChange = useCallback((val: string) => {
-    setSelectedDepartmentId(val || 'ALL');
-    setSelectedClassId('ALL');
-    setSelectedSectionId('ALL');
-    setSelectedGroupId('');
-  }, []);
+  const normalizeMultiFilterValue = useCallback(
+    (val: string | string[], allFallback = 'ALL'): string => {
+      if (Array.isArray(val)) {
+        const cleaned = val.map(String).map((s) => s.trim()).filter(Boolean);
+        if (cleaned.length === 0 || cleaned.includes('ALL') || cleaned.includes('')) {
+          return allFallback;
+        }
+        return cleaned.join(',');
+      }
+      const strVal = String(val ?? '').trim();
+      if (!strVal || strVal === 'ALL') return allFallback;
+      return strVal;
+    },
+    []
+  );
 
-  const handleClassFilterChange = useCallback((val: string) => {
-    setSelectedClassId(val || 'ALL');
-    setSelectedSectionId('ALL');
-    setSelectedGroupId('');
-  }, []);
+  const handleDepartmentFilterChange = useCallback(
+    (val: string | string[]) => {
+      setSelectedDepartmentId(normalizeMultiFilterValue(val, 'ALL'));
+      setSelectedClassId('ALL');
+      setSelectedSectionId('ALL');
+      setSelectedGroupId('');
+    },
+    [normalizeMultiFilterValue]
+  );
 
-  const handleSectionFilterChange = useCallback((val: string) => {
-    setSelectedSectionId(val || 'ALL');
-    setSelectedGroupId('');
-  }, []);
+  const handleClassFilterChange = useCallback(
+    (val: string | string[]) => {
+      setSelectedClassId(normalizeMultiFilterValue(val, 'ALL'));
+      setSelectedSectionId('ALL');
+      setSelectedGroupId('');
+    },
+    [normalizeMultiFilterValue]
+  );
 
-  const handleGroupFilterChange = useCallback((val: string) => {
-    setSelectedGroupId(val || '');
-  }, []);
+  const handleSectionFilterChange = useCallback(
+    (val: string | string[]) => {
+      setSelectedSectionId(normalizeMultiFilterValue(val, 'ALL'));
+      setSelectedGroupId('');
+    },
+    [normalizeMultiFilterValue]
+  );
 
-  const handleSlotFilterChange = useCallback((val: string) => {
-    setSelectedSlotId(val || 'ALL');
-  }, []);
+  const handleGroupFilterChange = useCallback(
+    (val: string | string[]) => {
+      setSelectedGroupId(normalizeMultiFilterValue(val, ''));
+    },
+    [normalizeMultiFilterValue]
+  );
 
-  const handleTeacherFilterChange = useCallback((val: string) => {
-    setSelectedTeacherId(val || 'ALL');
-  }, []);
+  const handleSlotFilterChange = useCallback(
+    (val: string | string[]) => {
+      setSelectedSlotId(normalizeMultiFilterValue(val, 'ALL'));
+    },
+    [normalizeMultiFilterValue]
+  );
+
+  const handleTeacherFilterChange = useCallback(
+    (val: string | string[]) => {
+      setSelectedTeacherId(normalizeMultiFilterValue(val, 'ALL'));
+    },
+    [normalizeMultiFilterValue]
+  );
 
   const handleResetDateRangeOnly = useCallback(() => {
     setHasCustomDateOverride(false);
@@ -680,6 +720,25 @@ export default function StudentAttendanceRegister({
     [handleAdminEditCell, selectedYear, selectedMonth]
   );
 
+  const handleTableInspectCell = useCallback(
+    (row: any, dateArg: any, rawStatus?: string, slotId?: string | number) => {
+      const dateStr =
+        typeof dateArg === 'string'
+          ? dateArg
+          : dateArg?.date ||
+            `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
+              dateArg?.day || 1
+            ).padStart(2, '0')}`;
+      handleInspectCell(
+        row,
+        dateStr,
+        rawStatus,
+        slotId || row.checkpoint_id || row.session_slot_id || row.period_slot_id
+      );
+    },
+    [handleInspectCell, selectedYear, selectedMonth]
+  );
+
   const handleTableInspectHistory = useCallback(
     (row: any) => {
       if (!row) return;
@@ -693,9 +752,19 @@ export default function StudentAttendanceRegister({
     setIsFullscreen((prev: boolean) => !prev);
   }, [setIsFullscreen]);
 
-  const showEmptySlotsState = Boolean(
-    emptySlotsConfig && externalSlotsLoaded && !isLoading && activeSlots.length === 0
+  const serverDiscoveredSlots =
+    mode === 'residential' ? matrixData?.checkpoints : matrixData?.periods;
+  const noSlotsInActiveScope = Boolean(
+    emptySlotsConfig &&
+      externalSlotsLoaded &&
+      !isLoading &&
+      (activeSlots.length === 0 ||
+        (rows.length === 0 && Array.isArray(serverDiscoveredSlots) && serverDiscoveredSlots.length === 0))
   );
+  const showEmptySlotsState = noSlotsInActiveScope;
+  const resolvedEmptyMessage = noSlotsInActiveScope && emptySlotsConfig
+    ? emptySlotsConfig.description
+    : emptyMessage;
 
   const registerFooterActions = useMemo(
     () => (
@@ -861,6 +930,7 @@ export default function StudentAttendanceRegister({
             useSequentialRoll={true}
             isEditing={isEditing}
             onToggleCell={handleTableToggleCell}
+            onInspectCell={handleTableInspectCell}
             onAdminEditCell={isAdmin ? handleTableAdminEditCell : undefined}
             onInspectHistory={handleTableInspectHistory}
             onDescriptorContextMenu={handleDescriptorContextMenu}
@@ -870,7 +940,7 @@ export default function StudentAttendanceRegister({
             onStudentClick={onStudentClick}
             onDateClick={openDateScheduleDetail}
             isLoading={isLoading}
-            emptyMessage={emptyMessage}
+            emptyMessage={resolvedEmptyMessage}
             totalCount={totalStudents}
             totalCountLabel={t('totalStudentsLabel', 'Total Students')}
             isFullscreen={isFullscreen}

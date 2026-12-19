@@ -17,11 +17,13 @@ export interface GroupItem {
 }
 
 export interface GroupSelectProps {
-  value?: string | number;
-  onChange: (value: string, selectedObj?: GroupItem | null) => void;
-  classId?: string | number | null;
-  sectionId?: string | number | null;
+  value?: string | string[] | number;
+  onChange: (value: any, selectedObj?: any) => void;
+  classId?: string | string[] | number | null;
+  sectionId?: string | string[] | number | null;
   groups?: GroupItem[];
+  multiple?: boolean;
+  allValue?: string;
   label?: string;
   placeholder?: string;
   allowAll?: boolean;
@@ -50,6 +52,8 @@ export default function GroupSelect({
   classId,
   sectionId,
   groups: propGroups,
+  multiple = false,
+  allValue,
   label = 'Select Group',
   placeholder = 'Select Group...',
   allowAll = true,
@@ -116,27 +120,43 @@ export default function GroupSelect({
   // Filter by classId / sectionId if supplied (and not already filtered by API)
   const filteredGroups = useMemo(() => {
     let list = allGroups;
-    if (classId && classId !== 'ALL') {
+    const clsIdsRaw = Array.isArray(classId)
+      ? classId.map(String)
+      : classId
+      ? String(classId).split(',').map((s) => s.trim())
+      : [];
+    const targetClsIds = clsIdsRaw.filter((c) => c && c !== 'ALL');
+    if (targetClsIds.length > 0) {
+      const clsSet = new Set(targetClsIds);
       list = list.filter((g) => {
         const gClassId = g.student_class_id || g.student_class || g.class_id || (typeof g.class === 'object' ? g.class?.id : g.class);
-        return !gClassId || String(gClassId) === String(classId);
+        return !gClassId || clsSet.has(String(gClassId));
       });
     }
-    if (sectionId && sectionId !== 'ALL') {
+    const secIdsRaw = Array.isArray(sectionId)
+      ? sectionId.map(String)
+      : sectionId
+      ? String(sectionId).split(',').map((s) => s.trim())
+      : [];
+    const targetSecIds = secIdsRaw.filter((s) => s && s !== 'ALL');
+    if (targetSecIds.length > 0) {
+      const secSet = new Set(targetSecIds);
       list = list.filter((g) => {
         const gSecId = g.section_id || g.section;
-        return !gSecId || String(gSecId) === String(sectionId);
+        return !gSecId || secSet.has(String(gSecId));
       });
     }
     return list;
   }, [allGroups, classId, sectionId]);
+
+  const resolvedAllValue = allValue !== undefined ? allValue : (multiple ? 'ALL' : '');
 
   // Format options for CustomSelect
   const options = useMemo(() => {
     const list: Array<{ value: string; label: string; typeLabel?: string; badge?: string; raw?: GroupItem | null }> = [];
     if (allowAll) {
       list.push({
-        value: '',
+        value: resolvedAllValue,
         label: allLabel,
         raw: null,
       });
@@ -154,17 +174,39 @@ export default function GroupSelect({
     });
 
     return list;
-  }, [filteredGroups, allowAll, allLabel, classId, showBadge]);
+  }, [filteredGroups, allowAll, resolvedAllValue, allLabel, classId, showBadge]);
 
-  const handleChange = (selectedVal: string) => {
+  const handleChange = (selectedVal: any) => {
+    if (multiple) {
+      const vals = Array.isArray(selectedVal) ? selectedVal.map(String) : [];
+      const foundObjs = filteredGroups.filter((g) => vals.includes(String(g.id)));
+      onChange(vals, foundObjs);
+      return;
+    }
     const foundObj = filteredGroups.find((g) => String(g.id) === String(selectedVal)) || null;
     onChange(selectedVal, foundObj);
   };
 
+  const resolvedValue = useMemo(() => {
+    if (multiple) {
+      if (Array.isArray(value)) {
+        const clean = value.map(String).filter(Boolean);
+        return clean.length > 0 ? clean : allowAll ? [resolvedAllValue] : [];
+      }
+      if (typeof value === 'string' && value.trim()) {
+        const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+        return parts.length > 0 ? parts : allowAll ? [resolvedAllValue] : [];
+      }
+      return allowAll ? [resolvedAllValue] : [];
+    }
+    return value !== undefined && value !== null ? String(value) : '';
+  }, [value, multiple, allowAll, resolvedAllValue]);
+
   return (
     <CustomSelect
-      value={value !== undefined && value !== null ? String(value) : ''}
+      value={resolvedValue}
       onChange={handleChange}
+      multiple={multiple}
       options={options}
       label={label}
       placeholder={loading ? 'Loading groups...' : placeholder}

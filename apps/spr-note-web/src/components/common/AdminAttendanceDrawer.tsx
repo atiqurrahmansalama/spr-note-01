@@ -150,7 +150,7 @@ export default function AdminAttendanceDrawer({
           <label className="text-xs font-bold uppercase tracking-wider theme-text-secondary block">
             Attendance Status
           </label>
-          <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             {STATUS_OPTIONS.map((opt) => {
               const isSelected = status === opt.value;
               return (
@@ -158,21 +158,25 @@ export default function AdminAttendanceDrawer({
                   key={opt.value}
                   type="button"
                   onClick={() => setStatus(opt.value)}
-                  className={`p-3.5 rounded-2xl text-start transition cursor-pointer select-none border-0 relative ${
+                  className={`p-3 @[380px]:p-3.5 rounded-2xl text-start transition cursor-pointer select-none border-0 relative flex flex-col justify-start min-w-0 ${
                     isSelected
                       ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25'
                       : 'theme-bg-app hover:theme-bg-elevated/40'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <span className="text-xs font-bold theme-text-primary">{opt.label}</span>
+                  <div className="flex items-start justify-between gap-1.5 mb-1 min-w-0">
+                    <span className="text-xs font-bold theme-text-primary leading-snug break-words whitespace-normal min-w-0">
+                      {opt.label}
+                    </span>
                     {isSelected && (
                       <span className="w-5 h-5 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0">
                         <CheckIcon className="w-3 h-3" />
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] theme-text-secondary truncate">{opt.description}</p>
+                  <p className="text-[10px] theme-text-secondary leading-snug break-words whitespace-normal">
+                    {opt.description}
+                  </p>
                 </button>
               );
             })}

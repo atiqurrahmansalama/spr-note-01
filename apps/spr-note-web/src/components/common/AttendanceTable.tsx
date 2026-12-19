@@ -103,6 +103,7 @@ export interface AttendanceTableProps {
   useSequentialRoll?: boolean;
   isEditing?: boolean;
   onToggleCell?: ((studentId: string | number, date: string, currentStatus?: string, slotId?: string | number) => void) | null;
+  onInspectCell?: ((row: AttendanceRowItem, date: string, currentStatus?: string, slotId?: string | number, dayHeader?: DayHeaderItem) => void) | null;
   onAdminEditCell?: ((row: AttendanceRowItem, date: string, status?: string, slotId?: string | number) => void) | null;
   onDescriptorContextMenu?: ((row: AttendanceRowItem, e: React.MouseEvent) => void) | null;
   onInspectHistory?: ((row: AttendanceRowItem) => void) | null;
@@ -135,12 +136,14 @@ const AttendanceCell = memo(function AttendanceCell({
   row,
   rowIdx,
   hasAdminEdit,
+  hasInspectCell,
 }: {
   dateStr: string;
   dayHeader: DayHeaderItem;
   row: AttendanceRowItem;
   rowIdx: number;
   hasAdminEdit: boolean;
+  hasInspectCell: boolean;
 }) {
   const isHoliday = Boolean(dayHeader.is_holiday || dayHeader.is_disabled);
   const dailyMap = row.daily_statuses || row.records || {};
@@ -174,7 +177,7 @@ const AttendanceCell = memo(function AttendanceCell({
         isHoliday
           ? 'group-data-[editing=true]/sheet:cursor-not-allowed'
           : 'group-data-[editing=true]/sheet:cursor-pointer group-data-[editing=true]/sheet:hover:bg-[var(--bg-sub)]/60'
-      } ${hasAdminEdit && !isHoliday ? 'cursor-pointer' : 'cursor-default'}`}
+      } ${hasInspectCell || (hasAdminEdit && !isHoliday) ? 'cursor-pointer hover:bg-[var(--bg-sub)]/40' : 'cursor-default'}`}
     >
       {isHoliday ? (
         <span className="text-[9px] opacity-30 font-bold select-none">--</span>
@@ -359,6 +362,7 @@ const EntitySlotRow = memo(function EntitySlotRow({
   selectedMonth,
   showDescriptor,
   hasAdminEdit,
+  hasInspectCell,
   hasDescriptorMenu,
   onInspectHistory,
 }: {
@@ -370,6 +374,7 @@ const EntitySlotRow = memo(function EntitySlotRow({
   selectedMonth: number | null;
   showDescriptor: boolean;
   hasAdminEdit: boolean;
+  hasInspectCell: boolean;
   hasDescriptorMenu: boolean;
   onInspectHistory: AttendanceTableProps['onInspectHistory'];
 }) {
@@ -471,6 +476,7 @@ const EntitySlotRow = memo(function EntitySlotRow({
             row={row}
             rowIdx={idx}
             hasAdminEdit={hasAdminEdit}
+            hasInspectCell={hasInspectCell}
           />
         );
       })}
@@ -512,6 +518,7 @@ const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
   selectedMonth,
   showDescriptor,
   hasAdminEdit,
+  hasInspectCell,
   hasDescriptorMenu,
   onInspectHistory,
   handleRowClick,
@@ -525,6 +532,7 @@ const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
   selectedMonth: number | null;
   showDescriptor: boolean;
   hasAdminEdit: boolean;
+  hasInspectCell: boolean;
   hasDescriptorMenu: boolean;
   onInspectHistory: AttendanceTableProps['onInspectHistory'];
   handleRowClick: ((id: string | number) => void) | null;
@@ -579,6 +587,7 @@ const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
               selectedMonth={selectedMonth}
               showDescriptor={showDescriptor}
               hasAdminEdit={hasAdminEdit}
+              hasInspectCell={hasInspectCell}
               hasDescriptorMenu={hasDescriptorMenu}
               onInspectHistory={onInspectHistory}
             />
@@ -606,6 +615,7 @@ function AttendanceTable({
   useSequentialRoll = false,
   isEditing = false,
   onToggleCell = null,
+  onInspectCell = null,
   onAdminEditCell = null,
   onDescriptorContextMenu = null,
   onInspectHistory = null,
@@ -891,9 +901,9 @@ function AttendanceTable({
   // Event delegation for day cell clicks & context menus (zero per-cell closures)
   const handleBodyClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!isEditing || !onToggleCell) return;
       const cellEl = (e.target as HTMLElement).closest('[data-date]') as HTMLElement | null;
-      if (!cellEl || cellEl.dataset.holiday === '1') return;
+      if (!cellEl) return;
+
       const rowIdx = Number(cellEl.dataset.rowIdx);
       const dateStr = cellEl.dataset.date || '';
       const row = rows[rowIdx];
@@ -909,9 +919,26 @@ function AttendanceTable({
       const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
       const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
       const rowId = row.id || row.student_id || rowIdx;
-      onToggleCell(rowId, dateStr, status, slotId);
+
+      if (isEditing && onToggleCell) {
+        if (cellEl.dataset.holiday === '1') return;
+        onToggleCell(rowId, dateStr, status, slotId);
+        return;
+      }
+
+      if (!isEditing && onInspectCell) {
+        const matchedDayHeader = daysHeader.find((d) => {
+          const dKey =
+            d.date ||
+            (selectedYear && selectedMonth
+              ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
+              : String(d.day));
+          return dKey === dateStr;
+        });
+        onInspectCell(row, dateStr, status, slotId, matchedDayHeader);
+      }
     },
-    [isEditing, onToggleCell, rows]
+    [isEditing, onToggleCell, onInspectCell, rows, daysHeader, selectedYear, selectedMonth]
   );
 
   const handleBodyContextMenu = useCallback(
@@ -1021,6 +1048,7 @@ function AttendanceTable({
                 selectedMonth={selectedMonth}
                 showDescriptor={showDescriptor}
                 hasAdminEdit={Boolean(onAdminEditCell)}
+                hasInspectCell={!isEditing && Boolean(onInspectCell)}
                 hasDescriptorMenu={Boolean(onDescriptorContextMenu)}
                 onInspectHistory={onInspectHistory}
                 handleRowClick={handleRowClick}

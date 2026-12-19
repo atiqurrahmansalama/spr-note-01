@@ -268,3 +268,32 @@ export const actionLeaveRequest = async (
   }
   return await response.json();
 };
+
+export interface SaveSingleStaffAttendancePayload {
+  id?: string | number | null;
+  staff: string | number;
+  date: string;
+  status: string;
+  in_time?: string | null;
+  out_time?: string | null;
+  remarks?: string;
+}
+
+/**
+ * Create or update a single staff attendance entry (supports staff self-marking & single overrides).
+ */
+export const saveSingleStaffAttendance = async (
+  data: SaveSingleStaffAttendancePayload
+): Promise<any> => {
+  const { id, ...body } = data;
+  const endpoint = id ? `/api/v1/staff/attendance/${id}/` : '/api/v1/staff/attendance/';
+  const response = await fetchWithAuth(endpoint, {
+    method: id ? 'PATCH' : 'POST',
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(extractApiErrorMessage(err, 'Failed to save staff attendance record'));
+  }
+  return await response.json();
+};

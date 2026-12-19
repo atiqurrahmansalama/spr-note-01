@@ -17,10 +17,11 @@ export interface ClassItem {
 }
 
 export interface ClassSelectProps {
-  value?: string | number;
-  onChange: (value: string, selectedObj?: ClassItem | null) => void;
+  value?: string | string[] | number;
+  onChange: (value: any, selectedObj?: any) => void;
   classes?: ClassItem[];
-  departmentId?: string | number | null;
+  departmentId?: string | string[] | number | null;
+  multiple?: boolean;
   label?: string;
   placeholder?: string;
   allowAll?: boolean;
@@ -54,6 +55,7 @@ export default function ClassSelect({
   onChange,
   classes: propClasses,
   departmentId = null,
+  multiple = false,
   label = 'Class',
   placeholder = 'Select Class...',
   allowAll = true,
@@ -131,16 +133,23 @@ export default function ClassSelect({
   // Filter classes according to department, admission rules if admissionFilter is true or allowedClassIds provided
   const activeClasses = useMemo(() => {
     let list = rawClasses;
-    if (departmentId && departmentId !== 'ALL') {
-      const cleanTargetDeptId = String(departmentId).replace(/^dept_/, '').trim().toLowerCase();
+    const deptIdsRaw = Array.isArray(departmentId)
+      ? departmentId.map(String)
+      : departmentId
+      ? String(departmentId).split(',').map((s) => s.trim())
+      : [];
+    const targetDeptIds = deptIdsRaw.filter((d) => d && d !== 'ALL');
+    if (targetDeptIds.length > 0) {
+      const targetSet = new Set(targetDeptIds);
+      const cleanSet = new Set(targetDeptIds.map((d) => d.replace(/^dept_/, '').trim().toLowerCase()));
       const deptFiltered = list.filter((c) => {
         const dId = c.department !== undefined && c.department !== null
           ? (typeof c.department === 'object' ? c.department.id : c.department)
           : (c.department_id || c.departmentId || c.dept_id || (c.department_details?.id ?? null));
         const cleanDId = String(dId || '').replace(/^dept_/, '').trim().toLowerCase();
         return (
-          (dId !== null && dId !== undefined && String(dId) === String(departmentId)) ||
-          (cleanDId && cleanTargetDeptId && cleanDId === cleanTargetDeptId)
+          (dId !== null && dId !== undefined && targetSet.has(String(dId))) ||
+          (cleanDId && cleanSet.has(cleanDId))
         );
       });
       if (deptFiltered.length > 0) {
@@ -161,12 +170,12 @@ export default function ClassSelect({
 
   // Auto-select first class if requested
   useEffect(() => {
-    if (autoSelectFirst && !allowAll && !value && activeClasses.length > 0) {
+    if (!multiple && autoSelectFirst && !allowAll && !value && activeClasses.length > 0) {
       const firstClass = activeClasses[0];
       const firstId = firstClass.id !== undefined && firstClass.id !== null ? firstClass.id : firstClass.value;
       onChange(String(firstId), firstClass);
     }
-  }, [autoSelectFirst, allowAll, value, activeClasses, onChange]);
+  }, [multiple, autoSelectFirst, allowAll, value, activeClasses, onChange]);
 
   // Format options for CustomSelect
   const options = useMemo(() => {
@@ -203,7 +212,16 @@ export default function ClassSelect({
     return list;
   }, [activeClasses, allowAll, allLabel, allValue, showBadge]);
 
-  const handleChange = (selectedVal: string) => {
+  const handleChange = (selectedVal: any) => {
+    if (multiple) {
+      const vals = Array.isArray(selectedVal) ? selectedVal.map(String) : [];
+      const foundObjs = activeClasses.filter((c) => {
+        const classId = String(c.id !== undefined && c.id !== null ? c.id : c.value ?? '');
+        return vals.includes(classId);
+      });
+      onChange(vals, foundObjs);
+      return;
+    }
     const foundObj = activeClasses.find((c) => {
       const classId = String(c.id !== undefined && c.id !== null ? c.id : c.value ?? '');
       return classId === String(selectedVal);
@@ -212,18 +230,31 @@ export default function ClassSelect({
   };
 
   const normalizedValue = useMemo(() => {
-    if (value === undefined || value === null) return allowAll ? (allValue !== undefined ? allValue : 'ALL') : '';
+    const resolvedAll = allValue !== undefined ? allValue : 'ALL';
+    if (multiple) {
+      if (Array.isArray(value)) {
+        const clean = value.map(String).filter(Boolean);
+        return clean.length > 0 ? clean : allowAll ? [resolvedAll] : [];
+      }
+      if (typeof value === 'string' && value.trim()) {
+        const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+        return parts.length > 0 ? parts : allowAll ? [resolvedAll] : [];
+      }
+      return allowAll ? [resolvedAll] : [];
+    }
+    if (value === undefined || value === null) return allowAll ? resolvedAll : '';
     const strVal = String(value);
     if (strVal === '' || strVal === 'ALL') {
-      return allowAll ? (allValue !== undefined ? allValue : 'ALL') : '';
+      return allowAll ? resolvedAll : '';
     }
     return strVal;
-  }, [value, allowAll, allValue]);
+  }, [value, multiple, allowAll, allValue]);
 
   return (
     <CustomSelect
       value={normalizedValue}
       onChange={handleChange}
+      multiple={multiple}
       options={options}
       label={label}
       placeholder={loading && options.length === 0 ? 'Loading classes...' : placeholder}

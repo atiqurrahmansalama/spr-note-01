@@ -46,7 +46,8 @@ export default function ResidentialAttendanceView({
     try {
       const data = await getAttendanceSlots({ slot_type: 'RESIDENTIAL_PRAYER', page_size: 200 });
       const rawList = Array.isArray(data) ? data : data?.results || [];
-      const mapped: ResidentialCheckpoint[] = rawList.map((s: any) => ({
+      const activeList = rawList.filter((s: any) => !s.is_deleted && s.is_active !== false);
+      const mapped: ResidentialCheckpoint[] = activeList.map((s: any) => ({
         id: String(s.id),
         name: s.name,
         time: s.start_time ? String(s.start_time).slice(0, 5) : '',

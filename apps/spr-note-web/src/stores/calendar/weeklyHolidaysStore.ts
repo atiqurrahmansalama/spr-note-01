@@ -194,6 +194,7 @@ export const syncWeeklyHolidayEvents = (
 
     const syncedEvent: CalendarEventRecord = {
       id: syncEventId,
+      clientUid: syncEventId,
       title: `Weekly Holiday (${dayLabels})`,
       category: "HOLIDAY",
       color: holidayColor,
@@ -209,6 +210,8 @@ export const syncWeeklyHolidayEvents = (
       description: `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`,
       isWeeklyHolidayEvent: true,
       auto_excuse: true,
+      pending_sync: true,
+      server_synced: false,
       createdAt: new Date().toISOString(),
     };
 

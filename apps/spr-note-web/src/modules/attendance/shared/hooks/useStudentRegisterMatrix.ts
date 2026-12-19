@@ -20,6 +20,8 @@ export interface UseStudentRegisterMatrixParams {
   mode: StudentRegisterMode;
   activeTenantId?: string | null;
   metadataLoaded: boolean;
+  slotsLoaded?: boolean;
+  requireConfiguredSlots?: boolean;
   hasPropScope?: boolean;
   departmentId: string;
   classId: string;
@@ -303,6 +305,8 @@ export function useStudentRegisterMatrix({
   mode,
   activeTenantId,
   metadataLoaded,
+  slotsLoaded = true,
+  requireConfiguredSlots = false,
   hasPropScope = false,
   departmentId,
   classId,
@@ -333,6 +337,9 @@ export function useStudentRegisterMatrix({
   const slotsRef = useRef<AttendanceSlotItem[]>(slots);
   slotsRef.current = slots;
 
+  const slotsLoadedRef = useRef<boolean>(slotsLoaded);
+  slotsLoadedRef.current = slotsLoaded;
+
   useEffect(() => {
     return () => {
       if (persistCacheTimerRef.current !== null) {
@@ -361,6 +368,31 @@ export function useStudentRegisterMatrix({
 
   const loadMatrix = useCallback(async () => {
     if (!metadataLoaded && !hasPropScope) {
+      return;
+    }
+
+    // When configured slots are required (Class Period / Residential Checkpoint) and
+    // slot discovery has already confirmed 0 active slots, skip fetching the matrix
+    // so the user cleanly sees the "No Periods/Checkpoints Configured" empty state
+    // without a spurious "Failed to load register" toast.
+    if (requireConfiguredSlots && slotsLoaded && slotsRef.current.length === 0) {
+      setIsLoading(false);
+      setMatrixData((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              students_matrix: [],
+              periods: [],
+              checkpoints: [],
+            }
+          : {
+              days_header: enrichedDateManagerHeaders || [],
+              students_matrix: [],
+              periods: [],
+              checkpoints: [],
+              total_students: 0,
+            }
+      );
       return;
     }
 
@@ -398,7 +430,7 @@ export function useStudentRegisterMatrix({
           setMatrixData(mergedCached);
           const discovered =
             mode === 'residential' ? mergedCached.checkpoints : mergedCached.periods;
-          if (Array.isArray(discovered)) {
+          if (Array.isArray(discovered) && discovered.length > 0) {
             onSlotsDiscovered?.(discovered);
           }
           setIsLoading(false);
@@ -487,7 +519,7 @@ export function useStudentRegisterMatrix({
       if (requestId === activeRequestIdRef.current) {
         setMatrixData(res);
         const discovered = mode === 'residential' ? res?.checkpoints : res?.periods;
-        if (Array.isArray(discovered)) {
+        if (Array.isArray(discovered) && (mode !== 'residential' || discovered.length > 0)) {
           onSlotsDiscovered?.(discovered);
         }
         setIsLoading(false);
@@ -513,7 +545,9 @@ export function useStudentRegisterMatrix({
               return;
             }
           } catch {}
-          onError?.();
+          if (!(requireConfiguredSlots && slotsLoadedRef.current && slotsRef.current.length === 0)) {
+            onError?.();
+          }
         }
       }
     } finally {
@@ -524,6 +558,8 @@ export function useStudentRegisterMatrix({
   }, [
     mode,
     metadataLoaded,
+    slotsLoaded,
+    requireConfiguredSlots,
     hasPropScope,
     activeTenantId,
     departmentId,
@@ -544,6 +580,15 @@ export function useStudentRegisterMatrix({
   useEffect(() => {
     loadMatrix();
   }, [loadMatrix]);
+
+  const prevSlotsLenRef = useRef<number>(slots.length);
+  useEffect(() => {
+    const prevLen = prevSlotsLenRef.current;
+    prevSlotsLenRef.current = slots.length;
+    if (requireConfiguredSlots && prevLen === 0 && slots.length > 0) {
+      loadMatrix();
+    }
+  }, [requireConfiguredSlots, slots.length, loadMatrix]);
 
   useEffect(() => {
     const handleSyncOrOnline = () => {
@@ -660,21 +705,34 @@ export function useStudentRegisterMatrix({
     // never show unrelated periods when a specific Period/Checkpoint is active
     let effectiveRows = serverRows;
     if (slotId && slotId !== 'ALL') {
-      const targetSlotObj = (slots || []).find((s) => String(s.id) === String(slotId));
-      const targetNormalizedName =
-        mode === 'class' && targetSlotObj
-          ? formatClassPeriodShortName(targetSlotObj.name, targetSlotObj.order).toLowerCase()
-          : targetSlotObj?.name?.trim().toLowerCase() || '';
+      const selectedSlotIds = slotId
+        .split(',')
+        .map((x) => x.trim())
+        .filter((x) => x && x !== 'ALL');
+      if (selectedSlotIds.length > 0) {
+        const selectedSlotSet = new Set(selectedSlotIds);
+        const targetNormNames = new Set(
+          selectedSlotIds
+            .map((sid) => {
+              const targetSlotObj = (slots || []).find((s) => String(s.id) === sid);
+              if (!targetSlotObj) return '';
+              return mode === 'class'
+                ? formatClassPeriodShortName(targetSlotObj.name, targetSlotObj.order).toLowerCase()
+                : targetSlotObj.name?.trim().toLowerCase() || '';
+            })
+            .filter(Boolean)
+        );
 
-      effectiveRows = serverRows.filter((row: any) => {
-        const rSlotId = resolveRowSlotId(row);
-        if (rSlotId === String(slotId)) return true;
-        if (mode === 'class' && targetNormalizedName) {
-          const rowNormName = formatClassPeriodShortName(row.period_name, row.period_order).toLowerCase();
-          return rowNormName === targetNormalizedName;
-        }
-        return false;
-      });
+        effectiveRows = serverRows.filter((row: any) => {
+          const rSlotId = resolveRowSlotId(row);
+          if (selectedSlotSet.has(rSlotId)) return true;
+          if (mode === 'class' && targetNormNames.size > 0) {
+            const rowNormName = formatClassPeriodShortName(row.period_name, row.period_order).toLowerCase();
+            return targetNormNames.has(rowNormName);
+          }
+          return false;
+        });
+      }
     }
 
     if (

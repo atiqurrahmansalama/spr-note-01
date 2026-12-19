@@ -3,6 +3,7 @@ import { CalendarIcon, TimerIcon } from '@/components/ui/Icons';
 import EmptyState from '@/components/ui/EmptyState';
 import { DrawerContainer } from '@/components/layout';
 import { masterCalendarStore, isEventImpactedForModule } from '@/utils/localStore';
+import { weeklyHolidaysStore, WEEKDAY_OPTIONS } from '@/stores/calendar';
 import {
   pushCalendarEventToServer,
   syncCalendarDeleteToServer,
@@ -18,7 +19,8 @@ function resolveEventsForDate(
   tenantId: string | null | undefined,
   dateStr: string,
   fallbackEvent?: CalendarEvent | null,
-  moduleType = 'ALL'
+  moduleType = 'ALL',
+  matchedDayHeader?: any
 ): CalendarEvent[] {
   const safeFallback =
     fallbackEvent && isEventImpactedForModule(fallbackEvent, moduleType) ? fallbackEvent : null;
@@ -46,22 +48,64 @@ function resolveEventsForDate(
     return false;
   });
 
-  const resolved = matched.length > 0 ? matched : (safeFallback ? [safeFallback] : []);
-  return [...resolved].sort((a: any, b: any) => {
-    const rankA =
-      a.priorityRank !== undefined && a.priorityRank !== null
-        ? Number(a.priorityRank)
-        : a.rank !== undefined
-        ? Number(a.rank)
-        : 999;
-    const rankB =
-      b.priorityRank !== undefined && b.priorityRank !== null
-        ? Number(b.priorityRank)
-        : b.rank !== undefined
-        ? Number(b.rank)
-        : 999;
-    return rankA - rankB;
-  });
+  if (matched.length > 0) {
+    return [...matched].sort((a: any, b: any) => {
+      const rankA =
+        a.priorityRank !== undefined && a.priorityRank !== null
+          ? Number(a.priorityRank)
+          : a.rank !== undefined
+          ? Number(a.rank)
+          : 999;
+      const rankB =
+        b.priorityRank !== undefined && b.priorityRank !== null
+          ? Number(b.priorityRank)
+          : b.rank !== undefined
+          ? Number(b.rank)
+          : 999;
+      return rankA - rankB;
+    });
+  }
+
+  if (safeFallback) return [safeFallback];
+
+  // Fallback for Weekly Holidays synced via AttendancePolicySetting before local calendar cache refreshes
+  const weekdayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+  const weeklyCfg = weeklyHolidaysStore.getHolidays(tenantId);
+  const isPolicyWeekend = Boolean(
+    matchedDayHeader?.is_weekend ||
+      (weeklyCfg.affectsAttendance &&
+        weeklyHolidaysStore.isWeekendDay(tenantId, weekdayNames[weekdayNum]))
+  );
+
+  if (isPolicyWeekend && moduleType !== 'RESIDENTIAL') {
+    const dayLabels = (weeklyCfg.weekendDays || [weekdayNames[weekdayNum]])
+      .map((code) => WEEKDAY_OPTIONS.find((w) => w.code === code)?.label || code)
+      .join(', ');
+    return [
+      {
+        id: `weekly_holidays_sync_${tenantId || 'default'}`,
+        title: matchedDayHeader?.holiday_title && matchedDayHeader.holiday_title !== 'Weekend'
+          ? matchedDayHeader.holiday_title
+          : `Weekly Holiday (${dayLabels})`,
+        category: 'HOLIDAY',
+        color: 'radicchio',
+        audience: 'ALL',
+        startDate: `${dObj.getFullYear()}-01-01`,
+        isFullDay: true,
+        repeats: true,
+        frequency: 'WEEKLY',
+        repeatDays: [weekdayNum],
+        until: 'ONGOING',
+        priorityRank: 2,
+        impacts: ['ALL'],
+        description: `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`,
+        isWeeklyHolidayEvent: true,
+        auto_excuse: true,
+      } as CalendarEvent,
+    ];
+  }
+
+  return [];
 }
 
 interface MatchedDateScheduleContentProps {
@@ -197,7 +241,8 @@ export function useAttendanceDateScheduleDrawer({
         activeTenantId,
         dateStr,
         matchedDay?.calendar_event,
-        moduleType
+        moduleType,
+        matchedDay
       );
 
       const storedAll = masterCalendarStore.getEvents(activeTenantId) || [];

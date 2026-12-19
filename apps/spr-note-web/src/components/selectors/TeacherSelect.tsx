@@ -25,9 +25,10 @@ export interface TeacherItem {
 }
 
 export interface TeacherSelectProps {
-  value?: string | number | null;
+  value?: string | string[] | number | null;
   onChange: (value: any, item?: any) => void;
   teachers?: TeacherItem[];
+  multiple?: boolean;
   onlyTeachers?: boolean;
   valueKey?: 'user' | 'id';
   label?: string;
@@ -59,6 +60,7 @@ export default function TeacherSelect({
   value,
   onChange,
   teachers: propTeachers,
+  multiple = false,
   onlyTeachers = false,
   valueKey = 'user',
   label = 'Select Teacher',
@@ -166,7 +168,16 @@ export default function TeacherSelect({
     return list;
   }, [filteredTeachers, allowAll, allLabel, allValue, showBadge, hideDesignation, valueKey]);
 
-  const handleChange = (selectedVal: string | number) => {
+  const handleChange = (selectedVal: any) => {
+    if (multiple) {
+      const vals = Array.isArray(selectedVal) ? selectedVal.map(String) : [];
+      const foundObjs = filteredTeachers.filter((t) => {
+        const itemVal = valueKey === 'user' ? String(t.user || t.id) : String(t.id || t.user);
+        return vals.includes(itemVal) || vals.includes(String(t.id)) || vals.includes(String(t.user));
+      });
+      onChange(vals, foundObjs);
+      return;
+    }
     const foundObj = filteredTeachers.find((t) => {
       const itemVal = valueKey === 'user' ? String(t.user || t.id) : String(t.id || t.user);
       return itemVal === String(selectedVal) || String(t.id) === String(selectedVal) || String(t.user) === String(selectedVal);
@@ -175,18 +186,31 @@ export default function TeacherSelect({
   };
 
   const normalizedValue = useMemo(() => {
-    if (value === undefined || value === null) return allowAll ? (allValue !== undefined ? String(allValue) : 'ALL') : '';
+    const resolvedAll = allValue !== undefined ? String(allValue) : 'ALL';
+    if (multiple) {
+      if (Array.isArray(value)) {
+        const clean = value.map(String).filter(Boolean);
+        return clean.length > 0 ? clean : allowAll ? [resolvedAll] : [];
+      }
+      if (typeof value === 'string' && value.trim()) {
+        const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+        return parts.length > 0 ? parts : allowAll ? [resolvedAll] : [];
+      }
+      return allowAll ? [resolvedAll] : [];
+    }
+    if (value === undefined || value === null) return allowAll ? resolvedAll : '';
     const strVal = String(value);
     if (strVal === '' || strVal === 'ALL') {
-      return allowAll ? (allValue !== undefined ? String(allValue) : 'ALL') : '';
+      return allowAll ? resolvedAll : '';
     }
     return strVal;
-  }, [value, allowAll, allValue]);
+  }, [value, multiple, allowAll, allValue]);
 
   return (
     <CustomSelect
       value={normalizedValue}
       onChange={handleChange}
+      multiple={multiple}
       options={options}
       label={label}
       placeholder={loading && options.length === 0 ? 'Loading teachers...' : placeholder}

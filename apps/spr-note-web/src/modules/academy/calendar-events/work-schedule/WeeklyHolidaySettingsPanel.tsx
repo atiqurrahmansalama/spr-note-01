@@ -3,6 +3,8 @@ import { useToast } from "../../../../context/ToastContext";
 import { useTenant } from "../../../../context/TenantContext";
 import {
   weeklyHolidaysStore,
+  syncWeeklyHolidayEvents,
+  masterCalendarStore,
   WEEKDAY_OPTIONS,
   type WeeklyHolidaysConfig,
 } from "../../../../stores/calendar";
@@ -83,6 +85,16 @@ export const WeeklyHolidaySettingsPanel: React.FC<WeeklyHolidaySettingsPanelProp
                   ? Boolean(res.data.auto_excuse_holidays)
                   : current.affectsAttendance,
             };
+            const hasWeeklyCalEvt = (masterCalendarStore.getEvents(effectiveTenantId) || []).some(
+              (e) => e.isWeeklyHolidayEvent
+            );
+            if (
+              JSON.stringify(current.weekendDays) !== JSON.stringify(nextConfig.weekendDays) ||
+              current.affectsAttendance !== nextConfig.affectsAttendance ||
+              !hasWeeklyCalEvt
+            ) {
+              syncWeeklyHolidayEvents(effectiveTenantId, nextConfig);
+            }
             setSavedConfig(nextConfig);
             setConfig(nextConfig);
           }

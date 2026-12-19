@@ -127,6 +127,29 @@ class AttendanceSlotViewSet(viewsets.ModelViewSet):
         return Response({"status": "Attendance slot deactivated."}, status=status.HTTP_200_OK)
 
 
+def _parse_multi_filter_values(raw_val, as_uuid=False, as_int=False):
+    if not raw_val:
+        return []
+    values = []
+    for item in str(raw_val).split(','):
+        cleaned = item.strip()
+        if not cleaned or cleaned.upper() in ('ALL', 'NONE', 'NULL', 'UNDEFINED'):
+            continue
+        if as_uuid:
+            try:
+                values.append(uuid.UUID(cleaned))
+            except (ValueError, TypeError):
+                continue
+        elif as_int:
+            try:
+                values.append(int(cleaned))
+            except (ValueError, TypeError):
+                continue
+        else:
+            values.append(cleaned)
+    return values
+
+
 @method_decorator(never_cache, name='dispatch')
 class StudentAttendanceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
@@ -404,6 +427,14 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         start_date_param = request.query_params.get('start_date')
         end_date_param = request.query_params.get('end_date')
 
+        department_ids = _parse_multi_filter_values(department_id, as_uuid=True)
+        class_ids = _parse_multi_filter_values(class_id, as_uuid=True)
+        section_ids = _parse_multi_filter_values(section_id, as_uuid=True)
+        group_ids = _parse_multi_filter_values(group_id, as_int=True)
+        slot_ids = _parse_multi_filter_values(slot_id, as_uuid=True)
+        slot_id_strs = {str(s) for s in slot_ids}
+        teacher_id_strs = set(_parse_multi_filter_values(teacher_id))
+
         try:
             year = int(request.query_params.get('year', timezone.localdate().year))
             month = int(request.query_params.get('month', timezone.localdate().month))
@@ -428,8 +459,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
 
-        if not tenant_id and class_id and class_id != 'ALL':
-            class_obj = StudentClass.objects.filter(id=class_id).first()
+        if not tenant_id and class_ids:
+            class_obj = StudentClass.objects.filter(id__in=class_ids).first()
             if class_obj and class_obj.institution_id:
                 tenant_id = class_obj.institution_id
 
@@ -438,14 +469,14 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         )
         if tenant_id:
             students_qs = students_qs.filter(institution_id=tenant_id)
-        if department_id and department_id != 'ALL':
-            students_qs = students_qs.filter(student_class__department_id=department_id)
-        if class_id and class_id != 'ALL':
-            students_qs = students_qs.filter(student_class_id=class_id)
-        if section_id and section_id != 'ALL':
-            students_qs = students_qs.filter(section_id=section_id)
-        if group_id and group_id != 'ALL':
-            students_qs = students_qs.filter(student_group_id=group_id)
+        if department_ids:
+            students_qs = students_qs.filter(student_class__department_id__in=department_ids)
+        if class_ids:
+            students_qs = students_qs.filter(student_class_id__in=class_ids)
+        if section_ids:
+            students_qs = students_qs.filter(section_id__in=section_ids)
+        if group_ids:
+            students_qs = students_qs.filter(student_group_id__in=group_ids)
 
         # Exclude students who were not yet admitted during the requested attendance period
         students_qs = students_qs.filter(
@@ -516,8 +547,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     unique_list.append(sl)
             return unique_list
 
-        if class_id and class_id != 'ALL':
-            class_periods = list(periods_qs.filter(student_class_id=class_id).order_by('period_order', 'start_time'))
+        if class_ids:
+            class_periods = list(periods_qs.filter(student_class_id__in=class_ids).order_by('period_order', 'start_time'))
             if class_periods:
                 period_slots = deduplicate_slots(class_periods)
             else:
@@ -530,23 +561,26 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 period_slots = deduplicate_slots(list(periods_qs.order_by('period_order', 'start_time')))
 
         all_period_slots = list(period_slots)
-        selected_slot_obj = periods_qs.filter(id=slot_id).first() if (slot_id and slot_id != 'ALL') else None
-        selected_slot_dedupe_key = (
+        selected_slot_objs = list(periods_qs.filter(id__in=slot_ids)) if slot_ids else []
+        selected_slot_dedupe_keys = {
             (
-                selected_slot_obj.period_order,
-                str(selected_slot_obj.start_time)[:5] if selected_slot_obj.start_time else '',
-                str(selected_slot_obj.end_time)[:5] if selected_slot_obj.end_time else '',
-                (selected_slot_obj.period_name or '').strip().lower()
+                obj.period_order,
+                str(obj.start_time)[:5] if obj.start_time else '',
+                str(obj.end_time)[:5] if obj.end_time else '',
+                (obj.period_name or '').strip().lower()
             )
-            if selected_slot_obj
-            else None
-        )
+            for obj in selected_slot_objs
+        }
 
-        if slot_id and slot_id != 'ALL':
-            period_slots = [p for p in period_slots if str(p.id) == str(slot_id)]
+        if slot_id_strs:
+            period_slots = [p for p in period_slots if str(p.id) in slot_id_strs]
 
-        if teacher_id and teacher_id != 'ALL':
-            period_slots = [p for p in period_slots if p.teacher_id and str(p.teacher_id) == str(teacher_id)]
+        if teacher_id_strs:
+            period_slots = [
+                p for p in period_slots
+                if (p.teacher_id and str(p.teacher_id) in teacher_id_strs)
+                or (p.teacher and p.teacher.user_id and str(p.teacher.user_id) in teacher_id_strs)
+            ]
 
         att_records = list(StudentAttendance.objects.filter(
             student_id__in=student_ids,
@@ -629,15 +663,15 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
             if tenant_id:
                 res_slots_qs = res_slots_qs.filter(institution_id=tenant_id)
-            if department_id and department_id != 'ALL':
-                res_slots_qs = res_slots_qs.filter(Q(department_id=department_id) | Q(department__isnull=True))
-            if class_id and class_id != 'ALL':
-                res_slots_qs = res_slots_qs.filter(Q(student_class_id=class_id) | Q(student_class__isnull=True))
+            if department_ids:
+                res_slots_qs = res_slots_qs.filter(Q(department_id__in=department_ids) | Q(department__isnull=True))
+            if class_ids:
+                res_slots_qs = res_slots_qs.filter(Q(student_class_id__in=class_ids) | Q(student_class__isnull=True))
 
             res_slots = list(res_slots_qs.order_by('order_rank', 'start_time', 'name'))
             filtered_res_slots = (
-                [s for s in res_slots if str(s.id) == str(slot_id)]
-                if (slot_id and slot_id != 'ALL')
+                [s for s in res_slots if str(s.id) in slot_id_strs]
+                if slot_id_strs
                 else res_slots
             )
 
@@ -808,10 +842,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         matrix_rows = []
 
         for s in students:
-            if class_id and class_id != 'ALL':
-                if slot_id and slot_id != 'ALL':
-                    s_slots_to_iterate = list(period_slots)
-                elif teacher_id and teacher_id != 'ALL':
+            if len(class_ids) == 1:
+                if slot_id_strs or teacher_id_strs:
                     s_slots_to_iterate = list(period_slots)
                 else:
                     s_slots_to_iterate = period_slots if len(period_slots) > 0 else [None]
@@ -824,11 +856,11 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 else:
                     s_slots_to_iterate = [None]
 
-                if slot_id and slot_id != 'ALL':
-                    exact_matches = [p for p in s_slots_to_iterate if p is not None and str(p.id) == str(slot_id)]
+                if slot_id_strs:
+                    exact_matches = [p for p in s_slots_to_iterate if p is not None and str(p.id) in slot_id_strs]
                     if exact_matches:
                         s_slots_to_iterate = exact_matches
-                    elif selected_slot_dedupe_key is not None:
+                    elif selected_slot_dedupe_keys:
                         s_slots_to_iterate = [
                             p for p in s_slots_to_iterate
                             if p is not None and (
@@ -836,15 +868,18 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                                 str(p.start_time)[:5] if p.start_time else '',
                                 str(p.end_time)[:5] if p.end_time else '',
                                 (p.period_name or '').strip().lower()
-                            ) == selected_slot_dedupe_key
+                            ) in selected_slot_dedupe_keys
                         ]
                     else:
                         s_slots_to_iterate = []
 
-                if teacher_id and teacher_id != 'ALL':
+                if teacher_id_strs:
                     s_slots_to_iterate = [
                         p for p in s_slots_to_iterate
-                        if p is not None and p.teacher_id and str(p.teacher_id) == str(teacher_id)
+                        if p is not None and (
+                            (p.teacher_id and str(p.teacher_id) in teacher_id_strs)
+                            or (p.teacher and p.teacher.user_id and str(p.teacher.user_id) in teacher_id_strs)
+                        )
                     ]
 
             if not s_slots_to_iterate:
@@ -963,7 +998,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             "total_days": len(days_header),
             "days_header": days_header,
             "students_matrix": matrix_rows,
-            "total_students": len({r["student_id"] for r in matrix_rows}) if ((slot_id and slot_id != 'ALL') or (teacher_id and teacher_id != 'ALL')) else len(students),
+            "total_students": len({r["student_id"] for r in matrix_rows}) if (slot_id_strs or teacher_id_strs) else len(students),
             "period_count": len(all_period_slots),
             "periods": [
                 {
@@ -1012,8 +1047,12 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
 
-        if not tenant_id and class_id and class_id != 'ALL':
-            class_obj = StudentClass.objects.filter(id=class_id).first()
+        t_dept_ids = _parse_multi_filter_values(dept_id, as_uuid=True)
+        t_class_ids = _parse_multi_filter_values(class_id, as_uuid=True)
+        t_teacher_ids = _parse_multi_filter_values(teacher_id, as_uuid=True)
+
+        if not tenant_id and t_class_ids:
+            class_obj = StudentClass.objects.filter(id__in=t_class_ids).first()
             if class_obj and class_obj.institution_id:
                 tenant_id = class_obj.institution_id
 
@@ -1032,10 +1071,10 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         if tenant_id:
             teachers_qs = teachers_qs.filter(institution_id=tenant_id)
-        if dept_id and dept_id != 'ALL':
-            teachers_qs = teachers_qs.filter(department_id=dept_id)
-        if teacher_id and teacher_id != 'ALL':
-            teachers_qs = teachers_qs.filter(id=teacher_id)
+        if t_dept_ids:
+            teachers_qs = teachers_qs.filter(department_id__in=t_dept_ids)
+        if t_teacher_ids:
+            teachers_qs = teachers_qs.filter(id__in=t_teacher_ids)
 
         # Exclude teachers whose joining date is after the requested attendance period
         teachers_qs = teachers_qs.filter(
@@ -1072,8 +1111,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         if tenant_id:
             slots_qs = slots_qs.filter(institution_id=tenant_id)
-        if class_id and class_id != 'ALL':
-            slots_qs = slots_qs.filter(student_class_id=class_id)
+        if t_class_ids:
+            slots_qs = slots_qs.filter(student_class_id__in=t_class_ids)
 
         # Dynamic slot_types filtering
         slot_types_param = request.query_params.get('slot_types')
@@ -1970,6 +2009,8 @@ class AttendancePolicyViewSet(viewsets.ViewSet):
         return [IsAuthenticated()]
 
     def list(self, request):
+        from core.services import sync_weekly_holiday_calendar_event
+
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
         if not tenant_id:
             return Response({"error": "No active institution scope."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1978,9 +2019,12 @@ class AttendancePolicyViewSet(viewsets.ViewSet):
             institution_id=tenant_id,
             defaults={'weekend_days': ['FRIDAY'], 'default_mode': 'DAILY_SINGLE'}
         )
+        sync_weekly_holiday_calendar_event(tenant_id, policy=policy, ensure_only=True)
         return Response(AttendancePolicySettingSerializer(policy).data, status=status.HTTP_200_OK)
 
     def create(self, request):
+        from core.services import sync_weekly_holiday_calendar_event
+
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
         if not tenant_id:
             return Response({"error": "No active institution scope."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1988,7 +2032,13 @@ class AttendancePolicyViewSet(viewsets.ViewSet):
         policy, _ = AttendancePolicySetting.objects.get_or_create(institution_id=tenant_id)
         serializer = AttendancePolicySettingSerializer(policy, data=request.data, partial=True)
         if serializer.is_valid():
-            serializer.save()
+            updated_policy = serializer.save()
+            sync_weekly_holiday_calendar_event(
+                tenant_id,
+                policy=updated_policy,
+                created_by=request.user,
+                ensure_only=False,
+            )
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
