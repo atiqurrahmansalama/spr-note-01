@@ -263,11 +263,11 @@ export default function CustomTimePicker({
   return (
     <div ref={containerRef} className={`relative flex-1 min-w-0 ${className}`}>
       {(label || rightElement) && (
-        <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center justify-between gap-1.5 mb-2 min-w-0">
           {label ? (
             <label
               htmlFor={triggerId}
-              className="block text-xs font-bold uppercase tracking-wider theme-text-secondary"
+              className="block text-xs font-bold uppercase tracking-wider theme-text-secondary truncate min-w-0"
             >
               <span>{label}</span>
               {required && <span className="theme-danger ms-1">*</span>}

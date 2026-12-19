@@ -490,55 +490,59 @@ export default function PeriodSlotForm({
             }}
           />
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
-            <CustomSelect
-              label={t('periodCategoryLabel', 'Period Category')}
-              options={slotTypeOptions}
-              value={formData.slot_type}
-              onChange={(val: string) => setFormData((prev) => ({ ...prev, slot_type: val || '' }))}
-              placeholder={
-                slotTypeOptions.length === 0
-                  ? t('noCategoriesConfigured', 'No categories configured')
-                  : t('selectSlotType', 'Select Slot Type')
-              }
-              showBadge={false}
-            />
-
-            {periodOrderOptions.length > 0 ? (
+          <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3.5">
+            <div className="min-w-0">
               <CustomSelect
-                label={t('periodSequenceLabel', 'Period Sequence')}
-                options={periodOrderOptions}
-                value={String(formData.period_order || '1')}
-                onChange={(val: string) => {
-                  const num = parseInt(val, 10) || 1;
-                  setFormData((prev) => ({
-                    ...prev,
-                    period_order: String(num),
-                  }));
-                }}
-                placeholder={t('selectPeriodNumber', 'Select Period Number')}
-                required
-              />
-            ) : (
-              <CustomInput
-                type="number"
-                min={1}
-                max={50}
-                label={t('periodSequenceLabel', 'Period Sequence')}
-                placeholder="1"
-                value={formData.period_order}
-                onChange={(e: any) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    period_order: String(e?.target?.value ?? e ?? '1'),
-                  }))
+                label={t('periodCategoryLabel', 'Period Category')}
+                options={slotTypeOptions}
+                value={formData.slot_type}
+                onChange={(val: string) => setFormData((prev) => ({ ...prev, slot_type: val || '' }))}
+                placeholder={
+                  slotTypeOptions.length === 0
+                    ? t('noCategoriesConfigured', 'No categories configured')
+                    : t('selectSlotType', 'Select Slot Type')
                 }
-                required
+                showBadge={false}
               />
-            )}
+            </div>
+
+            <div className="min-w-0">
+              {periodOrderOptions.length > 0 ? (
+                <CustomSelect
+                  label={t('periodSequenceLabel', 'Period Sequence')}
+                  options={periodOrderOptions}
+                  value={String(formData.period_order || '1')}
+                  onChange={(val: string) => {
+                    const num = parseInt(val, 10) || 1;
+                    setFormData((prev) => ({
+                      ...prev,
+                      period_order: String(num),
+                    }));
+                  }}
+                  placeholder={t('selectPeriodNumber', 'Select Period Number')}
+                  required
+                />
+              ) : (
+                <CustomInput
+                  type="number"
+                  min={1}
+                  max={50}
+                  label={t('periodSequenceLabel', 'Period Sequence')}
+                  placeholder="1"
+                  value={formData.period_order}
+                  onChange={(e: any) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      period_order: String(e?.target?.value ?? e ?? '1'),
+                    }))
+                  }
+                  required
+                />
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3.5">
             <CustomTimePicker
               label={t('startTimeLabel', 'Start Time')}
               required
@@ -551,7 +555,7 @@ export default function PeriodSlotForm({
               required
               rightElement={
                 durationMinutes > 0 ? (
-                  <span className="px-2 py-0.5 bg-[var(--accent-main)]/15 theme-accent font-mono font-bold text-[10px] rounded-lg border-0">
+                  <span className="px-2 py-0.5 bg-[var(--accent-main)]/15 theme-accent font-mono font-bold text-[10px] rounded-lg border-0 shrink-0">
                     {durationMinutes} {t('minutesUnit', 'min')}
                   </span>
                 ) : null

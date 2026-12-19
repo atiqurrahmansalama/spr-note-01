@@ -39,6 +39,8 @@ export default function ResidentialAttendanceView({
   const [checkpoints, setCheckpoints] = useState<ResidentialCheckpoint[]>([]);
   const [checkpointsLoaded, setCheckpointsLoaded] = useState<boolean>(false);
   const registerReloadRef = useRef<(() => void) | null>(null);
+  const checkpointsRef = useRef<ResidentialCheckpoint[]>([]);
+  checkpointsRef.current = checkpoints;
 
   const loadCheckpointsFromDb = useCallback(async () => {
     try {
@@ -80,7 +82,8 @@ export default function ResidentialAttendanceView({
     (params: any) => {
       const mode = params.get('mode') || 'add';
       const chkId = params.get('id');
-      const foundChk = chkId ? checkpoints.find((c) => String(c.id) === String(chkId)) : null;
+      const currentCheckpoints = checkpointsRef.current;
+      const foundChk = chkId ? currentCheckpoints.find((c) => String(c.id) === String(chkId)) : null;
 
       return {
         title:
@@ -99,7 +102,7 @@ export default function ResidentialAttendanceView({
                 start_time: chkData.time || '05:30',
                 effective_from: chkData.effective_from || undefined,
                 history_log: chkData.history_log || [],
-                order_rank: foundChk ? undefined : checkpoints.length + 1,
+                order_rank: foundChk ? undefined : currentCheckpoints.length + 1,
                 is_active: true,
               };
 
@@ -142,8 +145,12 @@ export default function ResidentialAttendanceView({
         ),
       };
     },
-    [checkpoints, closeRightSidebar, loadCheckpointsFromDb, showToast, t]
+    [closeRightSidebar, loadCheckpointsFromDb, showToast, t]
   );
+
+  const handleRegisterRefresh = useCallback((fn: () => void) => {
+    registerReloadRef.current = fn;
+  }, []);
 
   const loadSavedFilters = useCallback(
     (tid?: string | null) => attendanceFilters.getResidentialFilters(tid),
@@ -213,9 +220,7 @@ export default function ResidentialAttendanceView({
       extraActionMenuItems={extraActionMenuItems}
       loadSavedFilters={loadSavedFilters}
       saveFilters={saveFilters}
-      registerRefreshCallback={(fn) => {
-        registerReloadRef.current = fn;
-      }}
+      registerRefreshCallback={handleRegisterRefresh}
     />
   );
 }
