@@ -32,8 +32,7 @@ const StudentProfileHubView = lazy(() => import("./modules/student-management/di
 
 // ─── Protected Staff Management Views (TypeScript Views) ──────────────────────
 const TeacherStaffRosterView = lazy(() => import("./modules/staff-management/TeacherStaffRosterView"));
-const TeacherAttendanceView = lazy(() => import("./modules/staff-management/TeacherAttendanceView"));
-const StaffDailyAttendanceView = lazy(() => import("./modules/staff-management/StaffDailyAttendanceView"));
+const StaffAttendanceHubView = lazy(() => import("./modules/attendance/staff/StaffAttendanceHubView"));
 const StaffOfficialDutiesView = lazy(() => import("./modules/staff-management/duties/StaffOfficialDutiesView"));
 const StaffOnboardingView = lazy(() => import("./modules/staff-management/onboarding/StaffOnboardingView"));
 const StaffProfileDetailView = lazy(() => import("./modules/staff-management/StaffProfileDetailView"));
@@ -48,7 +47,7 @@ const GuardianProfileHubView = lazy(() => import("./modules/guardian-management/
 const PrintStudioHubView = lazy(() => import("./components/print/PrintStudioHubView"));
 
 // ─── Protected Attendance Views (Lazy Loaded with Auto-Retry) ─────────────────
-const ClassAttendanceView = lazy(() => import("./modules/learning/class-attendance/ClassAttendanceView"));
+const ClassAttendanceView = lazy(() => import("./modules/attendance/class/ClassAttendanceView"));
 const AttendanceSettingsView = lazy(() => import("./modules/attendance/AttendanceSettingsView"));
 const ResidentialAttendanceView = lazy(() => import("./modules/attendance/ResidentialAttendanceView"));
 const AdHocHeadcountView = lazy(() => import("./modules/attendance/AdHocHeadcountView"));
@@ -203,9 +202,9 @@ export default function App(): React.ReactElement {
                 <Route path="/student-reports" element={<Navigate to="/studies/progress-reports" replace />} />
                 <Route path="/students" element={<FeatureGuard sectionKey="student_roster"><StudentDirectoryView viewMode="students" /></FeatureGuard>} />
                 <Route path="/staff/roster" element={<FeatureGuard sectionKey="staff_roster"><TeacherStaffRosterView /></FeatureGuard>} />
-                <Route path="/staff/teacher-attendance" element={<FeatureGuard sectionKey="teacher_class_attendance"><TeacherAttendanceView /></FeatureGuard>} />
-                <Route path="/staff/attendance" element={<FeatureGuard sectionKey="staff_daily_attendance"><StaffDailyAttendanceView /></FeatureGuard>} />
-                <Route path="/staff/daily-attendance" element={<Navigate to="/staff/attendance" replace />} />
+                <Route path="/staff/teacher-attendance" element={<Navigate to="/staff/attendance?tab=conduction" replace />} />
+                <Route path="/staff/attendance" element={<FeatureGuard sectionKey={["staff_daily_attendance", "teacher_class_attendance"]} matchMode="any"><StaffAttendanceHubView /></FeatureGuard>} />
+                <Route path="/staff/daily-attendance" element={<Navigate to="/staff/attendance?tab=daily" replace />} />
                 <Route path="/staff/official-duties" element={<FeatureGuard sectionKey="staff_official_duties"><StaffOfficialDutiesView /></FeatureGuard>} />
                 <Route path="/staff/onboarding" element={<FeatureGuard sectionKey="staff_onboarding"><StaffOnboardingView /></FeatureGuard>} />
                 <Route path="/staff-onboarding" element={<Navigate to="/staff/onboarding" replace />} />

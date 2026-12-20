@@ -135,6 +135,7 @@ export function resolveDateRangePreset(
     minDate?: string;
     maxDate?: string;
     isAdmin?: boolean;
+    enforceBounds?: boolean;
     todayObj?: Date;
   } = {}
 ): ResolvedDateRangeResult {
@@ -143,11 +144,17 @@ export function resolveDateRangePreset(
     minDate = '',
     maxDate = '',
     isAdmin = false,
+    enforceBounds = false,
     todayObj = new Date(),
   } = options;
 
-  const todayStr = getTodayInTimezone(timeZone) || formatAttendanceLocalDate(todayObj);
-  const baseDate = parseAttendanceLocalDate(todayStr) || new Date(todayObj);
+  const clampToBounds = !isAdmin || Boolean(enforceBounds);
+  const rawTodayStr = getTodayInTimezone(timeZone) || formatAttendanceLocalDate(todayObj);
+  let anchorStr = rawTodayStr;
+  if (clampToBounds && minDate && anchorStr < minDate) anchorStr = minDate;
+  if (clampToBounds && maxDate && anchorStr > maxDate) anchorStr = maxDate;
+
+  const baseDate = parseAttendanceLocalDate(anchorStr) || new Date(todayObj);
   const baseYear = baseDate.getFullYear();
   const baseMonth = baseDate.getMonth() + 1;
 
@@ -155,14 +162,14 @@ export function resolveDateRangePreset(
 
   let clampedYear = baseYear;
   let clampedMonth = baseMonth;
-  if (!isAdmin && minDate) {
+  if (clampToBounds && minDate) {
     const [minY, minM] = minDate.split('-').map(Number);
     if (clampedYear < minY || (clampedYear === minY && clampedMonth < minM)) {
       clampedYear = minY;
       clampedMonth = minM;
     }
   }
-  if (!isAdmin && maxDate) {
+  if (clampToBounds && maxDate) {
     const [maxY, maxM] = maxDate.split('-').map(Number);
     if (clampedYear > maxY || (clampedYear === maxY && clampedMonth > maxM)) {
       clampedYear = maxY;
@@ -178,8 +185,8 @@ export function resolveDateRangePreset(
   let end = '';
 
   if (key === 'today') {
-    start = todayStr;
-    end = todayStr;
+    start = anchorStr;
+    end = anchorStr;
   } else if (key === 'yesterday') {
     const yest = new Date(baseDate);
     yest.setDate(yest.getDate() - 1);
@@ -190,12 +197,12 @@ export function resolveDateRangePreset(
     const d = new Date(baseDate);
     d.setDate(d.getDate() - 6);
     start = formatAttendanceLocalDate(d);
-    end = todayStr;
+    end = anchorStr;
   } else if (key === 'past_2weeks') {
     const d = new Date(baseDate);
     d.setDate(d.getDate() - 13);
     start = formatAttendanceLocalDate(d);
-    end = todayStr;
+    end = anchorStr;
   } else if (key === 'this_month') {
     const lastDay = new Date(baseYear, baseMonth, 0).getDate();
     start = `${baseYear}-${String(baseMonth).padStart(2, '0')}-01`;
@@ -208,15 +215,15 @@ export function resolveDateRangePreset(
     const d = new Date(baseDate);
     d.setDate(d.getDate() - 29);
     start = formatAttendanceLocalDate(d);
-    end = todayStr;
+    end = anchorStr;
   } else if (key === 'past_3months') {
     const d = new Date(baseDate);
     d.setDate(d.getDate() - 89);
     start = formatAttendanceLocalDate(d);
-    end = todayStr;
+    end = anchorStr;
   }
 
-  if (!isAdmin) {
+  if (clampToBounds) {
     if (start && minDate && start < minDate) start = minDate;
     if (end && maxDate && end > maxDate) end = maxDate;
     if (start && maxDate && start > maxDate) start = maxDate;

@@ -8,6 +8,7 @@ export const navigation = {
   staffRoster: 'Staff Directory',
   teacherAttendance: 'Teacher Attendance',
   staffDailyAttendance: 'Staff Daily Attendance',
+  staffAttendance: 'Staff Attendance',
   staffOnboarding: 'Staff Onboarding',
   guardianManagement: 'Guardian Management',
   guardianDirectory: 'Guardian Directory',

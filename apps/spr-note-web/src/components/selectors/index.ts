@@ -49,6 +49,10 @@ export { default as SubjectSelector } from './SubjectSelect';
 export { default as SemesterSelect } from './SemesterSelect';
 export { default as SemesterSelector } from './SemesterSelect';
 
+export { default as AcademicYearSelect } from './AcademicYearSelect';
+export { default as AcademicYearSelector } from './AcademicYearSelect';
+export type { AcademicYearSelectProps, AcademicYearOption } from './AcademicYearSelect';
+
 export { default as BranchSelect } from './BranchSelect';
 export { default as BranchSelector } from './BranchSelect';
 

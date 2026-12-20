@@ -27,6 +27,7 @@ export interface DateRangePickerProps {
   minDate?: string;
   maxDate?: string;
   onReset?: () => void;
+  showReset?: boolean;
   isHijriEnabled?: boolean;
   showTimezone?: boolean;
   timezoneLink?: string;
@@ -55,6 +56,7 @@ export default function DateRangePicker({
   minDate = "",
   maxDate = "",
   onReset,
+  showReset,
   isHijriEnabled,
   showTimezone = false,
   timezoneLink = "/admin-tools/classroom-date-timezone",
@@ -557,7 +559,7 @@ export default function DateRangePicker({
                 {resolvedTzOffset}
               </Link>
             )}
-            {(startDate || endDate) && onReset && (
+            {(typeof showReset === "boolean" ? showReset : Boolean(startDate || endDate)) && onReset && (
               <button
                 type="button"
                 onClick={() => {

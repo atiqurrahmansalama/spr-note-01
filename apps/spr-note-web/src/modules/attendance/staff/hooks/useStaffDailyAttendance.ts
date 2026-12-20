@@ -12,7 +12,7 @@ import {
 } from '@/offline';
 import { getAttendanceCellTimingState } from '@/utils/attendanceTimingEngine';
 import { attendanceTimingPolicyStore } from '@/utils/localStore';
-import type { DayHeaderItem, AttendanceRowItem } from '@/components/common/AttendanceTable';
+import type { DayHeaderItem, AttendanceRowItem } from '@/modules/attendance/shared';
 
 export interface StaffRosterItem {
   id: string;
@@ -80,6 +80,7 @@ export interface StaffDailyRowItem extends AttendanceRowItem {
 
 export interface UseStaffDailyAttendanceParams {
   activeTenantId?: string | null;
+  academicYearName?: string | null;
   startDate: string;
   endDate: string;
   enrichedDaysHeader: DayHeaderItem[];
@@ -178,6 +179,7 @@ function buildRecordKey(staffId: string | number, dateStr: string): string {
 
 export function useStaffDailyAttendance({
   activeTenantId,
+  academicYearName = '',
   startDate,
   endDate,
   enrichedDaysHeader,
@@ -191,8 +193,8 @@ export function useStaffDailyAttendance({
   t,
 }: UseStaffDailyAttendanceParams) {
   const cacheKey = useMemo(
-    () => `spr_staff_daily_att_cache_${activeTenantId || 'default'}`,
-    [activeTenantId]
+    () => `spr_staff_daily_att_cache_${activeTenantId || 'default'}_${academicYearName || 'active'}`,
+    [activeTenantId, academicYearName]
   );
 
   const [staffList, setStaffList] = useState<StaffRosterItem[]>(() => {

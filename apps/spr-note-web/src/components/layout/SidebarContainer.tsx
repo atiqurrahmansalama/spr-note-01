@@ -69,6 +69,7 @@ export interface SidebarSubItem {
   exactMatchPaths?: string[];
   Icon: React.ComponentType<{ className?: string }>;
   key: string;
+  anyKeys?: string[];
   adminOnly?: boolean;
   superAdminOnly?: boolean;
 }
@@ -311,6 +312,7 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       key: "nav_residential",
       subItems: [
         { id: "Residential Attendance", name: "Residential Attendance", i18nKey: "residentialAttendance", path: "/attendance/students/residential", matchPaths: ["/attendance/students/residential"], Icon: TimerIcon, key: "residential_attendance" },
+        { id: "Ad-hoc Headcount", name: "Ad-hoc Headcount", i18nKey: "adhocHeadcount", path: "/attendance/students/adhoc", matchPaths: ["/attendance/students/adhoc"], Icon: ChecklistIcon, key: "student_adhoc_headcount" },
         { id: "Residential & Quarters", name: "Residential & Quarters", i18nKey: "residentialDormitory", path: "/academy/residential-quarters", matchPaths: ["/academy/residential-quarters", "/academy/residential", "/academy/dormitory", "/residential-quarters"], Icon: HomeIcon, key: "residential_quarters" },
       ]
     },
@@ -338,8 +340,7 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       key: "nav_staff_management",
       subItems: [
         { id: "Staff Directory", name: "Staff Directory", i18nKey: "staffRoster", path: "/staff/roster", exactMatchPaths: ["/staff"], matchPaths: ["/staff/roster"], Icon: TeacherIcon, key: "staff_roster" },
-        { id: "Teacher Class Attendance", name: "Teacher Class Attendance", i18nKey: "teacherAttendance", path: "/staff/teacher-attendance", matchPaths: ["/staff/teacher-attendance"], Icon: ClassIcon, key: "teacher_class_attendance" },
-        { id: "Staff Daily Attendance", name: "Staff Daily Attendance", i18nKey: "staffDailyAttendance", path: "/staff/attendance", matchPaths: ["/staff/attendance"], Icon: DutyIcon, key: "staff_daily_attendance" },
+        { id: "Staff Attendance", name: "Staff Attendance", i18nKey: "staffAttendance", path: "/staff/attendance", matchPaths: ["/staff/attendance", "/staff/daily-attendance", "/staff/teacher-attendance"], Icon: DutyIcon, key: "staff_daily_attendance", anyKeys: ["staff_daily_attendance", "teacher_class_attendance"] },
         { id: "Official Duties", name: "Official Duties", i18nKey: "officialDuties", path: "/staff/official-duties", matchPaths: ["/staff/official-duties"], Icon: ChecklistIcon, key: "staff_official_duties" },
         { id: "Staff Onboarding", name: "Staff Onboarding", i18nKey: "staffOnboarding", path: "/staff/onboarding", matchPaths: ["/staff/onboarding"], Icon: AdmissionIcon, key: "staff_onboarding" },
       ]
@@ -552,6 +553,9 @@ function SidebarContainerComponent({
           const visibleSubItems = item.subItems.filter((sub) => {
             if (sub.superAdminOnly && !isSuper) return false;
             if (sub.adminOnly && !isAcademyAdministrator && !isSuper) return false;
+            if (Array.isArray(sub.anyKeys) && sub.anyKeys.length > 0) {
+              return sub.anyKeys.some((k) => isSectionEnabled(k));
+            }
             return isSectionEnabled(sub.key);
           });
           return { ...item, subItems: visibleSubItems };

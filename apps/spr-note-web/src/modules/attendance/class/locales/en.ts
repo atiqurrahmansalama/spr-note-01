@@ -9,6 +9,7 @@ export const en = {
   exportCsv: 'Export CSV',
   printRegister: 'Print Register',
   refreshData: 'Refresh Data',
+  academicYearLabel: 'Academic Year',
   departmentLabel: 'Department',
   allDepartments: 'All Departments',
   classLabel: 'Class',

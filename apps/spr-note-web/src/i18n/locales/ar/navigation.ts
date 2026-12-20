@@ -8,6 +8,7 @@ export const navigation = {
   staffRoster: 'دليل الموظفين',
   teacherAttendance: 'حضور المعلمين',
   staffDailyAttendance: 'الحضور اليومي للموظفين',
+  staffAttendance: 'حضور الموظفين',
   staffOnboarding: 'انضمام الموظفين',
   guardianManagement: 'إدارة أولياء الأمور',
   guardianDirectory: 'دليل أولياء الأمور',

@@ -33,6 +33,8 @@ const attendanceCellDetailsEn = {
   notesSection: 'Notes & Schedule Event',
   closeBtn: 'Close',
   overrideBtn: 'Admin Override',
+  overridePeriodBtn: 'Admin Period Override',
+  cellActionsMenu: 'Cell Actions',
 };
 
 export default attendanceCellDetailsEn;

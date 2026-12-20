@@ -7,15 +7,16 @@ import {
   ChevronRightIcon,
   CalendarIcon,
   TimelineIcon,
-} from '../ui/Icons';
-import FullscreenButton from '../ui/FullscreenButton';
-import IconButton from '../ui/IconButton';
-import RouteLoadingFallback from '../ui/RouteLoadingFallback';
-import DateHeaderCell from './DateHeaderCell';
+} from '@/components/ui/Icons';
+import FullscreenButton from '@/components/ui/FullscreenButton';
+import IconButton from '@/components/ui/IconButton';
+import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import DateHeaderCell from '@/components/common/DateHeaderCell';
+import AttendanceCellContextMenu, { type AttendanceCellContextMenuData } from './AttendanceCellContextMenu';
 import {
   ATTENDANCE_STATUSES,
   getAttendanceRateColor,
-} from '../../constants/attendanceConstants';
+} from '@/constants/attendanceConstants';
 
 export interface DayHeaderItem {
   date?: string;
@@ -177,7 +178,7 @@ const AttendanceCell = memo(function AttendanceCell({
         isHoliday
           ? 'group-data-[editing=true]/sheet:cursor-not-allowed'
           : 'group-data-[editing=true]/sheet:cursor-pointer group-data-[editing=true]/sheet:hover:bg-[var(--bg-sub)]/60'
-      } ${hasInspectCell || (hasAdminEdit && !isHoliday) ? 'cursor-pointer hover:bg-[var(--bg-sub)]/40' : 'cursor-default'}`}
+      } ${hasInspectCell || (hasAdminEdit && !isHoliday) ? 'cursor-context-menu hover:bg-[var(--bg-sub)]/40' : 'cursor-default'}`}
     >
       {isHoliday ? (
         <span className="text-[9px] opacity-30 font-bold select-none">--</span>
@@ -642,6 +643,7 @@ function AttendanceTable({
     viewportHeight: 680,
   });
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [cellContextMenu, setCellContextMenu] = useState<AttendanceCellContextMenuData | null>(null);
 
   const daysHeader = useMemo(() => {
     return propDaysHeader && propDaysHeader.length > 0 ? propDaysHeader : matrixData?.days_header || [];
@@ -713,8 +715,21 @@ function AttendanceTable({
 
     while (idx < rows.length) {
       const r = rows[idx];
-      const slotCount = Math.max(1, Number(r.period_count || r.checkpoint_count || 1));
-      const endIdx = Math.min(rows.length, idx + slotCount);
+      const entityKey = r.student_id ?? r.id ?? null;
+      let endIdx: number;
+      if (entityKey !== null && entityKey !== undefined && entityKey !== '') {
+        const entityStr = String(entityKey);
+        endIdx = idx + 1;
+        while (
+          endIdx < rows.length &&
+          String(rows[endIdx].student_id ?? rows[endIdx].id ?? '') === entityStr
+        ) {
+          endIdx += 1;
+        }
+      } else {
+        const slotCount = Math.max(1, Number(r.period_count || r.checkpoint_count || 1));
+        endIdx = Math.min(rows.length, idx + slotCount);
+      }
       const blkKey = `${idx}_${r.id || r.student_id || seq}`;
 
       const prevSlice = prevCache.get(blkKey);
@@ -737,8 +752,8 @@ function AttendanceTable({
     return blocks;
   }, [rows]);
 
-  const VIRTUALIZE_THRESHOLD = 16;
-  const VIRTUALIZE_ROW_THRESHOLD = 24;
+  const VIRTUALIZE_THRESHOLD = 60;
+  const VIRTUALIZE_ROW_THRESHOLD = 120;
   const OVERSCAN_BLOCKS = 3;
   const isVirtualized =
     !isPrinting &&
@@ -746,7 +761,7 @@ function AttendanceTable({
 
   // Precompute prefix height offsets for O(log N) viewport slicing
   const blockMetrics = useMemo(() => {
-    const rowPx = showDescriptor ? 56 : 46;
+    const rowPx = showDescriptor ? 54 : 46;
     const offsets = new Array<number>(entityBlocks.length + 1);
     offsets[0] = 0;
     for (let i = 0; i < entityBlocks.length; i += 1) {
@@ -811,7 +826,7 @@ function AttendanceTable({
       resizeObserver?.disconnect();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [isVirtualized, isFullscreen, hasRows]);
+  }, [isVirtualized, isFullscreen, hasRows, isLoading, entityBlocks.length]);
 
   const { visibleBlocks, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
     if (!isVirtualized || entityBlocks.length === 0) {
@@ -901,8 +916,10 @@ function AttendanceTable({
   // Event delegation for day cell clicks & context menus (zero per-cell closures)
   const handleBodyClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!isEditing || !onToggleCell) return;
+
       const cellEl = (e.target as HTMLElement).closest('[data-date]') as HTMLElement | null;
-      if (!cellEl) return;
+      if (!cellEl || cellEl.dataset.holiday === '1') return;
 
       const rowIdx = Number(cellEl.dataset.rowIdx);
       const dateStr = cellEl.dataset.date || '';
@@ -920,25 +937,9 @@ function AttendanceTable({
       const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
       const rowId = row.id || row.student_id || rowIdx;
 
-      if (isEditing && onToggleCell) {
-        if (cellEl.dataset.holiday === '1') return;
-        onToggleCell(rowId, dateStr, status, slotId);
-        return;
-      }
-
-      if (!isEditing && onInspectCell) {
-        const matchedDayHeader = daysHeader.find((d) => {
-          const dKey =
-            d.date ||
-            (selectedYear && selectedMonth
-              ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
-              : String(d.day));
-          return dKey === dateStr;
-        });
-        onInspectCell(row, dateStr, status, slotId, matchedDayHeader);
-      }
+      onToggleCell(rowId, dateStr, status, slotId);
     },
-    [isEditing, onToggleCell, onInspectCell, rows, daysHeader, selectedYear, selectedMonth]
+    [isEditing, onToggleCell, rows]
   );
 
   const handleBodyContextMenu = useCallback(
@@ -957,10 +958,15 @@ function AttendanceTable({
         }
       }
 
-      // 2. Otherwise handle right-click on attendance date cell
-      if (!onAdminEditCell) return;
+      // 2. Otherwise handle right-click on attendance date cell -> Context Menu (Details & Override)
       const cellEl = targetEl.closest('[data-date]') as HTMLElement | null;
-      if (!cellEl || cellEl.dataset.holiday === '1') return;
+      if (!cellEl) return;
+
+      const isHoliday = cellEl.dataset.holiday === '1';
+      const canInspect = Boolean(onInspectCell);
+      const canOverride = Boolean(onAdminEditCell) && !isHoliday;
+      if (!canInspect && !canOverride) return;
+
       e.preventDefault();
       const rowIdx = Number(cellEl.dataset.rowIdx);
       const dateStr = cellEl.dataset.date || '';
@@ -976,9 +982,44 @@ function AttendanceTable({
           : undefined;
       const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
       const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
-      onAdminEditCell(row, dateStr, status, slotId);
+      const matchedDayHeader = daysHeader.find((d) => {
+        const dKey =
+          d.date ||
+          (selectedYear && selectedMonth
+            ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
+            : String(d.day));
+        return dKey === dateStr;
+      });
+      const personName = String(row.name || row.student_name || row.user_name || 'Member');
+      const slotLabel = showDescriptor
+        ? String(
+            row.checkpoint_name || row.period_name || row.name_display || row.schedule_time || ''
+          ).trim() || undefined
+        : undefined;
+
+      setCellContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        row,
+        dateStr,
+        status,
+        slotId,
+        matchedDayHeader,
+        isHoliday,
+        personName,
+        slotLabel,
+      });
     },
-    [onAdminEditCell, onDescriptorContextMenu, rows]
+    [
+      onAdminEditCell,
+      onInspectCell,
+      onDescriptorContextMenu,
+      rows,
+      daysHeader,
+      selectedYear,
+      selectedMonth,
+      showDescriptor,
+    ]
   );
 
   if (isLoading) {
@@ -1127,6 +1168,14 @@ function AttendanceTable({
           </div>
         </div>
       )}
+
+      {/* Right-Click Date Cell Context Menu (Attendance Details & Admin Override) */}
+      <AttendanceCellContextMenu
+        contextMenu={cellContextMenu}
+        onClose={() => setCellContextMenu(null)}
+        onInspectCell={onInspectCell}
+        onAdminEditCell={onAdminEditCell}
+      />
     </div>
   );
 }

@@ -497,6 +497,7 @@ export const ar = {
     quickNotify: 'إشعار سريع للموظفين',
     gregorianRange: 'النطاق الميلادي',
     attendanceMarkingActive: 'تسجيل الحضور نشط',
+    academicYearLabel: 'العام الدراسي',
     departmentLabel: 'القسم',
     allDepartments: 'جميع الأقسام',
     roleLabel: 'الدور / الفئة',
@@ -584,6 +585,11 @@ export const ar = {
     csvAbsent: 'غائب',
     csvLeave: 'إجازة',
     csvRate: 'النسبة %',
+  },
+  attendanceHub: {
+    tabDaily: 'الحضور اليومي للموظفين',
+    tabConduction: 'متابعة حضور المعلمين للحصص',
+    accessRestricted: 'تم تقييد الوصول إلى حضور الموظفين',
   },
 };
 

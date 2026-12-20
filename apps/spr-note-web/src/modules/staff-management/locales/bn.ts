@@ -497,6 +497,7 @@ export const bn = {
     quickNotify: 'দ্রুত নোটিফিকেশন',
     gregorianRange: 'ইংরেজি তারিখ পরিসর',
     attendanceMarkingActive: 'হাজিরা গ্রহণ চালু আছে',
+    academicYearLabel: 'শিক্ষাবর্ষ',
     departmentLabel: 'বিভাগ',
     allDepartments: 'সকল বিভাগ',
     roleLabel: 'পদবি / ক্যাটাগরি',
@@ -584,6 +585,11 @@ export const bn = {
     csvAbsent: 'অনুপস্থিত',
     csvLeave: 'ছুটি',
     csvRate: 'হার %',
+  },
+  attendanceHub: {
+    tabDaily: 'দৈনিক স্টাফ হাজিরা',
+    tabConduction: 'শিক্ষক ক্লাস পরিচালনা',
+    accessRestricted: 'স্টাফ উপস্থিতি অ্যাক্সেস সীমিত',
   },
 };
 

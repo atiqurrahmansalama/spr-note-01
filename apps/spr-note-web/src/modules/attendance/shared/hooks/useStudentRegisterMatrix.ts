@@ -6,6 +6,7 @@ import {
 } from '@/api/attendance';
 import { attendanceRepository, getPendingMutations } from '@/offline';
 import { periodCategoriesStore } from '@/utils/localStore';
+import { getOrdinalPeriodLabel } from '@/stores/academic/routinePeriodStore';
 import { getAttendanceCellTimingState } from '@/utils/attendanceTimingEngine';
 import { useTranslation } from '@/i18n';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
@@ -29,6 +30,9 @@ export interface UseStudentRegisterMatrixParams {
   groupId: string;
   slotId: string;
   teacherId?: string;
+  academicYearName?: string | null;
+  academicYearStart?: string;
+  academicYearEnd?: string;
   selectedYear: number;
   selectedMonth: number;
   startDate: string;
@@ -54,39 +58,29 @@ export function resolveRowSlotId(row: any): string {
 }
 
 /**
- * Formats Class Period names cleanly for Class Attendance views (FilterBox & Time & Period column).
- * Preserves only the canonical period ordinal/title (e.g. "1st Period" from "1st Period: Sabq (...)").
+ * Canonical Class Period slot label formatter for Class Attendance views (FilterBox & Time & Period column).
+ * Always formats as ordinal period slots ("1st Period", "2nd Period", "3rd Period", ...) using `periodOrder`
+ * when available, or extracting ordinal tokens from `rawName`.
  */
 export function formatClassPeriodShortName(
   rawName?: string | null,
   periodOrder?: number | null
 ): string {
+  const numericOrder = Number(periodOrder);
+  if (periodOrder !== undefined && periodOrder !== null && Number.isFinite(numericOrder) && numericOrder > 0) {
+    return getOrdinalPeriodLabel(numericOrder);
+  }
   const cleaned = String(rawName || '').trim();
   if (cleaned) {
     const ordinalMatch = cleaned.match(/^(\d+(?:st|nd|rd|th)?\s*Period|Period\s*\d+)\b/i);
     if (ordinalMatch) {
-      return ordinalMatch[1].replace(/\s+/g, ' ').trim();
+      return getOrdinalPeriodLabel(ordinalMatch[1]);
     }
     if (cleaned.includes(':')) {
       const head = cleaned.split(':')[0].trim();
       if (head) return head;
     }
     return cleaned;
-  }
-  if (periodOrder && Number.isFinite(Number(periodOrder))) {
-    const n = Number(periodOrder);
-    const mod100 = n % 100;
-    const suffix =
-      mod100 >= 11 && mod100 <= 13
-        ? 'th'
-        : n % 10 === 1
-        ? 'st'
-        : n % 10 === 2
-        ? 'nd'
-        : n % 10 === 3
-        ? 'rd'
-        : 'th';
-    return `${n}${suffix} Period`;
   }
   return 'Period';
 }
@@ -314,6 +308,9 @@ export function useStudentRegisterMatrix({
   groupId,
   slotId,
   teacherId = 'ALL',
+  academicYearName = '',
+  academicYearStart = '',
+  academicYearEnd = '',
   selectedYear,
   selectedMonth,
   startDate,
@@ -350,10 +347,11 @@ export function useStudentRegisterMatrix({
 
   const matrixCacheKey = useMemo(() => {
     const prefix = mode === 'residential' ? 'res_db_matrix' : 'cls_db_matrix';
-    return `${prefix}_${activeTenantId || 'default'}_${departmentId}_${classId}_${sectionId}_${groupId}_${slotId}_${teacherId}_${selectedYear}_${selectedMonth}_${startDate}_${endDate}`;
+    return `${prefix}_${activeTenantId || 'default'}_${academicYearName || 'active'}_${departmentId}_${classId}_${sectionId}_${groupId}_${slotId}_${teacherId}_${selectedYear}_${selectedMonth}_${startDate}_${endDate}`;
   }, [
     mode,
     activeTenantId,
+    academicYearName,
     departmentId,
     classId,
     sectionId,
@@ -455,6 +453,9 @@ export function useStudentRegisterMatrix({
       const params: Record<string, any> = {
         ...(mode === 'residential' ? { mode: 'residential' } : {}),
         institution_id: activeTenantId || undefined,
+        academic_year: academicYearName || undefined,
+        ay_start: academicYearStart || undefined,
+        ay_end: academicYearEnd || undefined,
         department_id: departmentId && departmentId !== 'ALL' ? departmentId : undefined,
         class_id: classId && classId !== 'ALL' ? classId : undefined,
         section_id: sectionId && sectionId !== 'ALL' ? sectionId : undefined,
@@ -568,6 +569,9 @@ export function useStudentRegisterMatrix({
     groupId,
     slotId,
     teacherId,
+    academicYearName,
+    academicYearStart,
+    academicYearEnd,
     selectedYear,
     selectedMonth,
     startDate,
@@ -717,7 +721,10 @@ export function useStudentRegisterMatrix({
               const targetSlotObj = (slots || []).find((s) => String(s.id) === sid);
               if (!targetSlotObj) return '';
               return mode === 'class'
-                ? formatClassPeriodShortName(targetSlotObj.name, targetSlotObj.order).toLowerCase()
+                ? formatClassPeriodShortName(
+                    targetSlotObj.name,
+                    targetSlotObj.order ?? targetSlotObj.period_order
+                  ).toLowerCase()
                 : targetSlotObj.name?.trim().toLowerCase() || '';
             })
             .filter(Boolean)
@@ -749,20 +756,38 @@ export function useStudentRegisterMatrix({
     }
     const rowCache = transformedRowCacheRef.current.map;
 
-    // Compute distinct student sequential serial numbers once
+    // Compute distinct student sequential serial numbers, row span counts, & slot order lookup once
     const studentSeqMap = new Map<string, number>();
+    const studentRowCountMap = new Map<string, number>();
     let seqCounter = 0;
-
-    return effectiveRows.map((row: any) => {
+    const slotOrderMap = new Map<string, number>();
+    [...(slots || []), ...(matrixData?.periods || [])].forEach((sl: any) => {
+      const ord = Number(sl?.order ?? sl?.period_order);
+      if (sl?.id !== undefined && Number.isFinite(ord) && ord > 0) {
+        slotOrderMap.set(String(sl.id), ord);
+      }
+    });
+    effectiveRows.forEach((row: any) => {
       const sKey = String(row.student_id || row.id);
       if (!studentSeqMap.has(sKey)) {
         seqCounter += 1;
         studentSeqMap.set(sKey, seqCounter);
       }
+      studentRowCountMap.set(sKey, (studentRowCountMap.get(sKey) || 0) + 1);
+    });
+
+    return effectiveRows.map((row: any) => {
+      const sKey = String(row.student_id || row.id);
       const serialNum = row.serial_number ?? studentSeqMap.get(sKey);
+      const studentRowSpan = studentRowCountMap.get(sKey) || 1;
 
       const cached = rowCache.get(row);
-      if (cached && cached.serial_number === serialNum && (!slotId || slotId === 'ALL' || (cached.period_count === 1 && cached.checkpoint_count === 1))) {
+      if (
+        cached &&
+        cached.serial_number === serialNum &&
+        cached.period_count === studentRowSpan &&
+        cached.checkpoint_count === studentRowSpan
+      ) {
         return cached;
       }
 
@@ -800,15 +825,17 @@ export function useStudentRegisterMatrix({
         mode === 'class'
           ? getLocalizedValue(row.period_name_i18n, language) || row.period_name
           : row.period_name;
+      const resolvedPeriodOrder = row.period_order ?? slotOrderMap.get(sSlotId) ?? null;
 
       const transformed = {
         ...row,
         id: row.student_id || row.id,
         serial_number: serialNum,
         group_name: row.section_name || row.group_name || row.class_name,
-        ...(slotId && slotId !== 'ALL' ? { period_count: 1, checkpoint_count: 1 } : {}),
-        ...(mode === 'class' && resolvedPeriodName
-          ? { period_name: formatClassPeriodShortName(resolvedPeriodName, row.period_order) }
+        period_count: studentRowSpan,
+        checkpoint_count: studentRowSpan,
+        ...(mode === 'class' && (resolvedPeriodOrder || resolvedPeriodName)
+          ? { period_name: formatClassPeriodShortName(resolvedPeriodName, resolvedPeriodOrder) }
           : {}),
         daily_statuses: dailyStatuses,
         totals: row.totals?.present !== undefined ? row.totals : recalculateTotals(dailyStatuses),

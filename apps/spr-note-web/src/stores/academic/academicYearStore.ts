@@ -87,8 +87,23 @@ export const academicYearsStore = {
   },
 
   getDateBounds: (
-    tenantId?: string | null
+    tenantId?: string | null,
+    academicYearId?: string | null
   ): { minDate: string; maxDate: string; activeYear: AcademicYear | null } => {
+    const all = academicYearsStore.getAcademicYears(tenantId);
+    if (academicYearId) {
+      const target = all.find(
+        (y) => String(y.id) === String(academicYearId) || y.name === academicYearId
+      );
+      if (target && target.startDate && target.endDate) {
+        return {
+          minDate: target.startDate,
+          maxDate: target.endDate,
+          activeYear: target,
+        };
+      }
+    }
+
     const activeYear = academicYearsStore.getActiveYear(tenantId);
     if (activeYear && activeYear.startDate && activeYear.endDate) {
       return {
@@ -97,7 +112,6 @@ export const academicYearsStore = {
         activeYear,
       };
     }
-    const all = academicYearsStore.getAcademicYears(tenantId);
     if (all.length > 0) {
       const validStarts = all.map((y) => y.startDate).filter(Boolean).sort();
       const validEnds = all.map((y) => y.endDate).filter(Boolean).sort();

@@ -63,12 +63,15 @@ export function useAttendanceDateManager({
   activeTenantId = undefined,
   moduleType = 'ALL',
   isAdmin = false,
+  academicYearId = undefined,
+  enforceAcademicBounds = false,
   initialYear = undefined,
   initialMonth = undefined,
   initialStartDate = '',
   initialEndDate = '',
   hasCustomDateOverride = false,
 }: UseAttendanceDateManagerParams = {}): UseAttendanceDateManagerReturn {
+  const clampToBounds = !isAdmin || Boolean(enforceAcademicBounds);
   const { t: tCommon } = useTranslation('common');
   const todayObj = useMemo(() => new Date(), []);
   const todayStr = useMemo(
@@ -86,10 +89,10 @@ export function useAttendanceDateManager({
     hasCustomOverrideRef.current = Boolean(hasCustomDateOverride);
   }, [hasCustomDateOverride]);
 
-  // Retrieve Academic Year bounds
+  // Retrieve Academic Year bounds (scoped to explicitly selected academicYearId if provided)
   const academicBounds = useMemo(() => {
-    return academicYearsStore.getDateBounds(activeTenantId);
-  }, [activeTenantId, academicYearsVersion]);
+    return academicYearsStore.getDateBounds(activeTenantId, academicYearId);
+  }, [activeTenantId, academicYearId, academicYearsVersion]);
 
   const minDate = academicBounds.minDate || '';
   const maxDate = academicBounds.maxDate || '';
@@ -97,13 +100,13 @@ export function useAttendanceDateManager({
 
   const isDateInAcademicYear = useCallback(
     (dStr: string) => {
-      if (isAdmin) return true;
+      if (!clampToBounds) return true;
       if (!dStr) return true;
       if (minDate && dStr < minDate) return false;
       if (maxDate && dStr > maxDate) return false;
       return true;
     },
-    [isAdmin, minDate, maxDate]
+    [clampToBounds, minDate, maxDate]
   );
 
   const initialPresetResolved = useMemo(() => {
@@ -111,9 +114,10 @@ export function useAttendanceDateManager({
       minDate,
       maxDate,
       isAdmin,
+      enforceBounds: enforceAcademicBounds,
       todayObj,
     });
-  }, [configuredDefaultView, minDate, maxDate, isAdmin, todayObj]);
+  }, [configuredDefaultView, minDate, maxDate, isAdmin, enforceAcademicBounds, todayObj]);
 
   // Initial clamped year & month within academic boundaries
   const resolvedInitialYear = useMemo(() => {
@@ -163,7 +167,7 @@ export function useAttendanceDateManager({
       : initialPresetResolved.endDate
   );
 
-  // Sync with institution's configured Default Register View when tenant or policy changes
+  // Sync with institution's configured Default Register View and selected Academic Year bounds
   useEffect(() => {
     const syncPolicyDefault = (nextPreset?: string) => {
       const targetPreset = nextPreset || attendanceTimingPolicyStore.getDefaultDateRangeView(activeTenantId);
@@ -173,6 +177,7 @@ export function useAttendanceDateManager({
           minDate,
           maxDate,
           isAdmin,
+          enforceBounds: enforceAcademicBounds,
           todayObj,
         });
         setStartDate(resolved.startDate);
@@ -203,7 +208,7 @@ export function useAttendanceDateManager({
       mounted = false;
       window.removeEventListener('spr_attendance_timing_policy_updated', handlePolicyUpdated);
     };
-  }, [activeTenantId, minDate, maxDate, isAdmin, todayObj]);
+  }, [activeTenantId, minDate, maxDate, isAdmin, enforceAcademicBounds, todayObj]);
 
   const { isFullscreen, setIsFullscreen } = useFullscreen();
   const [isHijriEnabled, setIsHijriEnabled] = useState<boolean>(() => calendarSettings.getHijriEnabled());
@@ -416,27 +421,28 @@ export function useAttendanceDateManager({
       minDate,
       maxDate,
       isAdmin,
+      enforceBounds: enforceAcademicBounds,
       todayObj,
     });
     setStartDate(resolved.startDate);
     setEndDate(resolved.endDate);
     setSelectedMonth(resolved.month);
     setSelectedYear(resolved.year);
-  }, [configuredDefaultView, minDate, maxDate, isAdmin, todayObj]);
+  }, [configuredDefaultView, minDate, maxDate, isAdmin, enforceAcademicBounds, todayObj]);
 
   const handleGoToToday = useCallback(() => {
     const resolved = computeJumpToCurrentPeriodRange(startDate, endDate, {
       defaultPreset: configuredDefaultView,
       minDate,
       maxDate,
-      isAdmin,
+      isAdmin: !clampToBounds,
       todayObj,
     });
     setSelectedYear(resolved.year);
     setSelectedMonth(resolved.month);
     setStartDate(resolved.startDate);
     setEndDate(resolved.endDate);
-  }, [startDate, endDate, configuredDefaultView, minDate, maxDate, isAdmin, todayObj]);
+  }, [startDate, endDate, configuredDefaultView, minDate, maxDate, clampToBounds, todayObj]);
 
   const isCurrentPeriodToday = useMemo(() => {
     if (startDate && endDate) {
@@ -464,7 +470,7 @@ export function useAttendanceDateManager({
   );
 
   const isAtMinBound = useMemo(() => {
-    if (isAdmin || !minDate) return false;
+    if (!clampToBounds || !minDate) return false;
     if (startDate) {
       return startDate <= minDate;
     }
@@ -472,17 +478,17 @@ export function useAttendanceDateManager({
     const lastDayOfMonth = new Date(selectedYear, selectedMonth, 0).getDate();
     const currentMonthEnd = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
     return currentMonthStart <= minDate || currentMonthEnd <= minDate;
-  }, [isAdmin, minDate, startDate, selectedYear, selectedMonth]);
+  }, [clampToBounds, minDate, startDate, selectedYear, selectedMonth]);
 
   const isAtMaxBound = useMemo(() => {
-    if (isAdmin || !maxDate) return false;
+    if (!clampToBounds || !maxDate) return false;
     if (endDate) {
       return endDate >= maxDate;
     }
     const currentMonthStart = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
     const maxMonthPrefix = maxDate.slice(0, 7);
     return currentMonthStart >= `${maxMonthPrefix}-01`;
-  }, [isAdmin, maxDate, endDate, selectedYear, selectedMonth]);
+  }, [clampToBounds, maxDate, endDate, selectedYear, selectedMonth]);
 
   const handleStepBackward = useCallback(() => {
     if (!startDate || !endDate) {
@@ -495,7 +501,7 @@ export function useAttendanceDateManager({
         targetMonth = selectedMonth - 1;
       }
 
-      if (!isAdmin && minDate) {
+      if (clampToBounds && minDate) {
         const lastDayOfTargetMonth = new Date(targetYear, targetMonth, 0).getDate();
         const targetMonthEnd = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfTargetMonth).padStart(2, '0')}`;
         if (targetMonthEnd < minDate) {
@@ -517,13 +523,13 @@ export function useAttendanceDateManager({
     const newStart = formatLocalDate(s);
     const newEnd = formatLocalDate(e);
 
-    if (!isAdmin && minDate && newEnd < minDate) {
+    if (clampToBounds && minDate && newEnd < minDate) {
       return;
     }
 
     setStartDate(newStart);
     setEndDate(newEnd);
-  }, [startDate, endDate, selectedMonth, selectedYear, isAdmin, minDate]);
+  }, [startDate, endDate, selectedMonth, selectedYear, clampToBounds, minDate]);
 
   const handleStepForward = useCallback(() => {
     if (!startDate || !endDate) {
@@ -536,7 +542,7 @@ export function useAttendanceDateManager({
         targetMonth = selectedMonth + 1;
       }
 
-      if (!isAdmin && maxDate) {
+      if (clampToBounds && maxDate) {
         const targetMonthStart = `${targetYear}-${String(targetMonth).padStart(2, '0')}-01`;
         if (targetMonthStart > maxDate) {
           return;
@@ -557,13 +563,13 @@ export function useAttendanceDateManager({
     const newStart = formatLocalDate(s);
     const newEnd = formatLocalDate(e);
 
-    if (!isAdmin && maxDate && newStart > maxDate) {
+    if (clampToBounds && maxDate && newStart > maxDate) {
       return;
     }
 
     setStartDate(newStart);
     setEndDate(newEnd);
-  }, [startDate, endDate, selectedMonth, selectedYear, isAdmin, maxDate]);
+  }, [startDate, endDate, selectedMonth, selectedYear, clampToBounds, maxDate]);
 
   return {
     todayStr,

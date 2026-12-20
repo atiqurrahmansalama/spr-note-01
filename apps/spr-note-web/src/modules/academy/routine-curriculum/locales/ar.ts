@@ -69,6 +69,7 @@ export const ar = {
   noMatchingPeriods: 'لا توجد حصص مطابقة',
   emptyPeriodsDesc: 'أنشئ حصص التدريس وفترات الاستراحة لبناء الجدول الدراسي.',
   emptyMatchDesc: 'لا توجد سجلات تطابق معايير البحث والتصفية الحالية.',
+  emptyFilterMatchDesc: 'لا توجد فترات حصص تطابق معايير التصفية المحددة.',
   prerequisitesTitle: 'المتطلبات الأساسية للجدول الدراسي',
   prerequisitesDesc: 'يرجى إعداد صف دراسي واحد وحصة يومية واحدة على الأقل لعرض الجدول.',
   completed: 'مكتمل',

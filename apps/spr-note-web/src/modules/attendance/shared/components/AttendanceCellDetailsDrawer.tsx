@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { DrawerContainer, formatDisplayTime } from '@repo/ui';
-import CustomButton from '../ui/CustomButton';
+import CustomButton from '@/components/ui/CustomButton';
 import {
   AlertTriangleIcon,
   CalendarIcon,
@@ -9,7 +9,7 @@ import {
   EditIcon,
   InfoIcon,
   UsersIcon,
-} from '../ui/Icons';
+} from '@/components/ui/Icons';
 import { ATTENDANCE_STATUSES } from '@/constants/attendanceConstants';
 import { getHijriDateString } from '@/utils/hijriUtils';
 import type { AttendanceRowItem, DayHeaderItem } from './AttendanceTable';

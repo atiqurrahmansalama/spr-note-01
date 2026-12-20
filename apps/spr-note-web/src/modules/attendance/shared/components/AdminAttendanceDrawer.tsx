@@ -1,9 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { DrawerContainer, CustomTimePicker } from '@repo/ui';
-import CustomInput from '../ui/custom-input';
-import CustomButton from '../ui/CustomButton';
-import { calculateLateDelayMinutes } from '../../utils/attendanceTimingEngine';
-import { CheckIcon, ClockIcon, UsersIcon, CalendarIcon } from '../ui/Icons';
+import CustomInput from '@/components/ui/custom-input';
+import CustomButton from '@/components/ui/CustomButton';
+import { calculateLateDelayMinutes } from '@/utils/attendanceTimingEngine';
+import { CheckIcon, ClockIcon, UsersIcon } from '@/components/ui/Icons';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
+import { ATTENDANCE_STATUSES } from '@/constants/attendanceConstants';
 
 export interface AdminAttendanceSavePayload {
   status: string;
@@ -30,7 +32,7 @@ export interface AdminAttendanceDrawerProps {
 const STATUS_OPTIONS = [
   {
     value: 'PRESENT',
-    label: 'Present (On-Time)',
+    label: 'Present',
     description: 'Full presence recorded',
   },
   {
@@ -41,12 +43,12 @@ const STATUS_OPTIONS = [
   {
     value: 'ABSENT',
     label: 'Absent',
-    description: 'Unexcused / Missing session',
+    description: 'Missing session',
   },
   {
     value: 'ON_LEAVE',
     label: 'Approved Leave',
-    description: 'Authorized institutional leave',
+    description: 'Authorized leave',
   },
 ];
 
@@ -130,17 +132,12 @@ export default function AdminAttendanceDrawer({
 
         {/* Target Date Picker in Bulk Mode */}
         {scope === 'bulk' && (
-          <div className="p-4 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-2">
-            <label className="text-xs font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-1.5">
-              <CalendarIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-              <span>Target Date</span>
-            </label>
-            <CustomInput
-              type="date"
-              value={targetDate}
-              onChange={(val) => setTargetDate(String(val || targetDate))}
-              size="sm"
-              fullWidth
+          <div className="p-4 rounded-3xl theme-bg-surface border-0 shadow-xs">
+            <ReusableCalendar
+              label="Target Date"
+              selectedDate={targetDate}
+              onSelectDate={(val) => setTargetDate(String(val || targetDate))}
+              placeholder="Select Target Date..."
             />
           </div>
         )}
@@ -189,10 +186,12 @@ export default function AdminAttendanceDrawer({
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold uppercase tracking-wider theme-text-primary flex items-center gap-1.5">
                 <ClockIcon className="w-4 h-4 theme-accent shrink-0" />
-                <span>Actual Arrival Time (In-Time)</span>
+                <span>Arrival Time</span>
               </label>
               {lateDelay > 0 && (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full theme-bg-warning-soft theme-warning border-0">
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border-0 ${ATTENDANCE_STATUSES.LATE.bgSoftClass} ${ATTENDANCE_STATUSES.LATE.textClass}`}
+                >
                   {lateDelay} mins late
                 </span>
               )}
@@ -210,10 +209,10 @@ export default function AdminAttendanceDrawer({
         <div className="p-4 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-2">
           <CustomInput
             type="textarea"
-            label="Administrative Remarks / Notes"
+            label="Remarks"
             value={remarks}
             onChange={(val) => setRemarks(String(val ?? ''))}
-            placeholder="e.g. Arrived late with guardian slip / Approved institutional override..."
+            placeholder="e.g. Approved institutional override..."
             rows={3}
             fullWidth
           />

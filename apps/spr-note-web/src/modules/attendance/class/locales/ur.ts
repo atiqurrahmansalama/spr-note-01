@@ -9,6 +9,7 @@ export const ur = {
   exportCsv: 'CSV برآمد کریں',
   printRegister: 'رجسٹر پرنٹ کریں',
   refreshData: 'ری فریش کریں',
+  academicYearLabel: 'تعلیمی سال',
   departmentLabel: 'شعبہ',
   allDepartments: 'تمام شعبہ جات',
   classLabel: 'کلاس',

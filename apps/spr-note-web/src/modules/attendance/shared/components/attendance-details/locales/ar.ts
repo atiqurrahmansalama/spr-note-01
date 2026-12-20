@@ -33,6 +33,8 @@ const attendanceCellDetailsAr = {
   notesSection: 'الملاحظات والجدول',
   closeBtn: 'إغلاق',
   overrideBtn: 'تعديل المسؤول',
+  overridePeriodBtn: 'تعديل مسؤول الحصة',
+  cellActionsMenu: 'إجراءات الخلية',
 };
 
 export default attendanceCellDetailsAr;

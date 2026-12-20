@@ -33,6 +33,8 @@ const attendanceCellDetailsBn = {
   notesSection: 'মন্তব্য ও ক্যালেন্ডার তথ্য',
   closeBtn: 'বন্ধ করুন',
   overrideBtn: 'অ্যাডমিন ওভাররাইড',
+  overridePeriodBtn: 'অ্যাডমিন পিরিয়ড ওভাররাইড',
+  cellActionsMenu: 'সেল অ্যাকশন',
 };
 
 export default attendanceCellDetailsBn;

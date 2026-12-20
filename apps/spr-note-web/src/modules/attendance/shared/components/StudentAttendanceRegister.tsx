@@ -1,28 +1,29 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import {
-  RefreshIcon,
   PrintIcon,
   DownloadIcon,
-  FullScreenIcon,
-  MinimizeIcon,
   CloudIcon,
   BellIcon,
   QrCodeIcon,
+  InfoIcon,
 } from '@/components/ui/Icons';
+import { useAttendanceRegisterDetailsTranslation } from './register-details/locales';
 import CustomButton from '@/components/ui/CustomButton';
 import { PageContainer } from '@/components/layout';
 import ActionMenu from '@/components/ui/ActionMenu';
 import EmptyState from '@/components/ui/EmptyState';
-import AttendanceTable, { TakeAttendanceButton } from '@/components/common/AttendanceTable';
-import { useAttendanceDateManager } from '@/modules/learning/class-attendance/hooks/useAttendanceDateManager';
+import AttendanceTable, { TakeAttendanceButton } from './AttendanceTable';
+import { useAttendanceDateManager } from '../hooks/useAttendanceDateManager';
 import { getOutboxPendingCount, processUniversalOutbox } from '@/offline';
 import { attendanceTimingPolicyStore, auth as authStore } from '@/utils/localStore';
 import { isUserAcademyAdmin } from '@/utils/roleUtils';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useAcademicSession } from '@/context/AcademicSessionContext';
+import { academicYearsStore } from '@/utils/localStore';
 import { useAttendanceDateScheduleDrawer } from '@/modules/academy/calendar-events';
 import { useAttendanceMetadata } from '../hooks/useAttendanceMetadata';
-import { useStudentRegisterMatrix } from '../hooks/useStudentRegisterMatrix';
+import { useStudentRegisterMatrix, formatClassPeriodShortName } from '../hooks/useStudentRegisterMatrix';
 import { useStudentRegisterActions } from '../hooks/useStudentRegisterActions';
 import { useStudentRegisterDrawers } from '../hooks/useStudentRegisterDrawers';
 import AttendanceRegisterFilterPanel from './AttendanceRegisterFilterPanel';
@@ -120,6 +121,8 @@ export default function StudentAttendanceRegister({
 }: StudentAttendanceRegisterProps): React.JSX.Element {
   const { showToast } = useToast() as any;
   const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant() as any;
+  const { activeYear: globalActiveYear } = useAcademicSession();
+  const { t: tDetails } = useAttendanceRegisterDetailsTranslation();
 
   const userProfile = useMemo(() => {
     const authUser = authStore.getUser();
@@ -166,6 +169,26 @@ export default function StudentAttendanceRegister({
   );
   const engineModuleType = calendarModuleType;
 
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>(
+    () =>
+      String(
+        savedFilters.academicYearId ||
+          globalActiveYear?.id ||
+          academicYearsStore.getActiveYear(activeTenantId)?.id ||
+          ''
+      )
+  );
+
+  // Re-align selected Academic Year when tenant changes
+  useEffect(() => {
+    const fallbackYearId =
+      savedFilters.academicYearId ||
+      globalActiveYear?.id ||
+      academicYearsStore.getActiveYear(activeTenantId)?.id ||
+      '';
+    setSelectedAcademicYearId(String(fallbackYearId));
+  }, [activeTenantId, savedFilters.academicYearId, globalActiveYear?.id]);
+
   const [hasCustomDateOverride, setHasCustomDateOverride] = useState<boolean>(() =>
     Boolean(savedFilters.hasCustomDateOverride)
   );
@@ -173,6 +196,7 @@ export default function StudentAttendanceRegister({
   const {
     minDate,
     maxDate,
+    activeAcademicYear,
     selectedYear,
     selectedMonth,
     startDate,
@@ -201,6 +225,8 @@ export default function StudentAttendanceRegister({
     activeTenantId,
     moduleType: calendarModuleType,
     isAdmin,
+    academicYearId: selectedAcademicYearId || null,
+    enforceAcademicBounds: Boolean(selectedAcademicYearId),
     initialYear:
       savedFilters.hasCustomDateOverride && savedFilters.year ? Number(savedFilters.year) : undefined,
     initialMonth:
@@ -269,6 +295,7 @@ export default function StudentAttendanceRegister({
 
   useEffect(() => {
     saveFilters(activeTenantId, {
+      academicYearId: selectedAcademicYearId,
       departmentId: selectedDepartmentId,
       classId: selectedClassId,
       sectionId: selectedSectionId,
@@ -286,6 +313,7 @@ export default function StudentAttendanceRegister({
     saveFilters,
     mode,
     showTeacherFilter,
+    selectedAcademicYearId,
     selectedDepartmentId,
     selectedClassId,
     selectedSectionId,
@@ -329,6 +357,9 @@ export default function StudentAttendanceRegister({
       groupId: selectedGroupId,
       slotId: selectedSlotId,
       teacherId: showTeacherFilter ? selectedTeacherId : 'ALL',
+      academicYearName: activeAcademicYear?.name || '',
+      academicYearStart: minDate,
+      academicYearEnd: maxDate,
       selectedYear,
       selectedMonth,
       startDate,
@@ -423,7 +454,13 @@ export default function StudentAttendanceRegister({
     }
     if (selectedSlotId && selectedSlotId !== 'ALL') {
       const sl = activeSlots.find((x: any) => String(x.id) === String(selectedSlotId));
-      if (sl?.name) parts.push(sl.name);
+      if (sl) {
+        parts.push(
+          mode === 'class'
+            ? formatClassPeriodShortName(sl.name, sl.order ?? sl.period_order)
+            : sl.name
+        );
+      }
     }
     return parts.length > 0 ? parts.join(' • ') : title;
   }, [
@@ -438,12 +475,81 @@ export default function StudentAttendanceRegister({
     title,
   ]);
 
+  const registerScopeSummary = useMemo(() => {
+    const items: Array<{ label: string; value: string }> = [];
+    const fmt = (rawVal: string, list: any[], keyName = 'name') => {
+      const ids = String(rawVal)
+        .split(',')
+        .map((x) => x.trim())
+        .filter((x) => x && x !== 'ALL');
+      if (!ids.length) return '';
+      if (ids.length === 1) {
+        const match = list.find((item) => String(item.id) === ids[0]);
+        return match?.[keyName] || ids[0];
+      }
+      return `${ids.length} selected`;
+    };
+
+    const deptText = fmt(selectedDepartmentId, departments);
+    if (deptText) items.push({ label: t('departmentLabel', 'Department'), value: deptText });
+
+    const clsText = fmt(selectedClassId, classes);
+    if (clsText) items.push({ label: t('classLabel', 'Class'), value: clsText });
+
+    const secText = fmt(selectedSectionId, sections);
+    if (secText) items.push({ label: t('sectionLabel', 'Section'), value: secText });
+
+    const grpText = fmt(selectedGroupId, groups);
+    if (grpText) items.push({ label: t('groupLabel', 'Group'), value: grpText });
+
+    const slotIds = String(selectedSlotId || '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => x && x !== 'ALL');
+    const slotText =
+      slotIds.length === 1
+        ? (() => {
+            const match = activeSlots.find((item: any) => String(item.id) === slotIds[0]);
+            if (!match) return slotIds[0];
+            return mode === 'class'
+              ? formatClassPeriodShortName(match.name, match.order ?? match.period_order)
+              : match.name;
+          })()
+        : slotIds.length > 1
+        ? `${slotIds.length} selected`
+        : '';
+    if (slotText) items.push({ label: slotLabel, value: slotText });
+
+    if (showTeacherFilter) {
+      const teacherText = fmt(selectedTeacherId, teachers);
+      if (teacherText) items.push({ label: t('teacherLabel', 'Teacher'), value: teacherText });
+    }
+    return items;
+  }, [
+    selectedDepartmentId,
+    selectedClassId,
+    selectedSectionId,
+    selectedGroupId,
+    selectedSlotId,
+    selectedTeacherId,
+    showTeacherFilter,
+    departments,
+    classes,
+    sections,
+    groups,
+    activeSlots,
+    teachers,
+    slotLabel,
+    t,
+  ]);
+
   const {
     handleOpenQrCheckIn,
     handleAdminEditCell,
     handleInspectCell,
     handleOpenBulkOverride,
     handleOpenSlotTimeline,
+    handleOpenRegisterDetails,
   } = useStudentRegisterDrawers({
     mode,
     title,
@@ -454,6 +560,15 @@ export default function StudentAttendanceRegister({
     activeSlots,
     rows,
     daysHeader,
+    activeTenantId,
+    activeAcademicYear,
+    minDate,
+    maxDate,
+    gregorianTitle,
+    hijriTitle,
+    timingPolicy,
+    pendingSyncCount,
+    registerScopeSummary,
     isAdmin,
     isHijriEnabled,
     totalStudents,
@@ -562,12 +677,21 @@ export default function StudentAttendanceRegister({
     [normalizeMultiFilterValue]
   );
 
+  const handleAcademicYearChange = useCallback((nextYearId: string) => {
+    setSelectedAcademicYearId(nextYearId || '');
+    setHasCustomDateOverride(false);
+  }, []);
+
   const handleResetDateRangeOnly = useCallback(() => {
     setHasCustomDateOverride(false);
     handleResetDate();
   }, [handleResetDate]);
 
   const handleResetAllFilters = useCallback(() => {
+    const defaultYearId = String(
+      globalActiveYear?.id || academicYearsStore.getActiveYear(activeTenantId)?.id || ''
+    );
+    setSelectedAcademicYearId(defaultYearId);
     setSelectedDepartmentId('ALL');
     setSelectedClassId('ALL');
     setSelectedSectionId('ALL');
@@ -576,16 +700,12 @@ export default function StudentAttendanceRegister({
     setSelectedTeacherId('ALL');
     setHasCustomDateOverride(false);
     handleResetDate();
-  }, [handleResetDate]);
+  }, [globalActiveYear?.id, activeTenantId, handleResetDate]);
 
   const handleRefreshRegister = useCallback(() => {
     onReloadSlots?.();
     loadMatrix();
   }, [onReloadSlots, loadMatrix]);
-
-  const handleToggleFullscreenFromMenu = useCallback(() => {
-    setIsFullscreen((prev: boolean) => !prev);
-  }, [setIsFullscreen]);
 
   const handleOpenQuickNotify = useCallback(() => {
     setShowQuickNotifyModal(true);
@@ -608,6 +728,11 @@ export default function StudentAttendanceRegister({
   const headerActionMenuItems = useMemo(
     () => [
       {
+        label: tDetails('menuLabel', 'Attendance Details'),
+        icon: InfoIcon,
+        onClick: handleOpenRegisterDetails,
+      },
+      {
         label: t('openQrTerminal', 'QR Check-In'),
         icon: QrCodeIcon,
         onClick: handleOpenQrCheckIn,
@@ -621,11 +746,6 @@ export default function StudentAttendanceRegister({
             },
           ]
         : []),
-      {
-        label: isFullscreen ? t('exitFullScreen', 'Exit Full Screen') : t('fullScreen', 'Full Screen View'),
-        icon: isFullscreen ? MinimizeIcon : FullScreenIcon,
-        onClick: handleToggleFullscreenFromMenu,
-      },
       ...extraActionMenuItems,
       {
         label: t('exportCsv', 'Export CSV'),
@@ -655,18 +775,13 @@ export default function StudentAttendanceRegister({
         icon: BellIcon,
         onClick: handleOpenQuickNotify,
       },
-      {
-        label: t('refreshData', 'Refresh Data'),
-        icon: RefreshIcon,
-        onClick: handleRefreshRegister,
-      },
     ],
     [
       pendingSyncCount,
       handleSyncOutbox,
+      tDetails,
+      handleOpenRegisterDetails,
       handleOpenQrCheckIn,
-      isFullscreen,
-      handleToggleFullscreenFromMenu,
       extraActionMenuItems,
       selectedYear,
       selectedMonth,
@@ -674,7 +789,6 @@ export default function StudentAttendanceRegister({
       csvFilePrefix,
       showToast,
       handleOpenQuickNotify,
-      handleRefreshRegister,
       t,
     ]
   );
@@ -813,6 +927,13 @@ export default function StudentAttendanceRegister({
     ]
   );
 
+  const defaultAcademicYearId = String(
+    globalActiveYear?.id || academicYearsStore.getActiveYear(activeTenantId)?.id || ''
+  );
+  const isNonDefaultAcademicYear = Boolean(
+    selectedAcademicYearId && defaultAcademicYearId && selectedAcademicYearId !== defaultAcademicYearId
+  );
+
   return (
     <PageContainer isEmbedded={hideHeader} isFullscreen={isFullscreen} className="space-y-4">
       {isFullscreen && (
@@ -847,6 +968,7 @@ export default function StudentAttendanceRegister({
 
       {!isFullscreen && (
         <AttendanceRegisterFilterPanel
+          mode={mode}
           t={t}
           gregorianTitle={gregorianTitle}
           hijriTitle={hijriTitle}
@@ -872,6 +994,10 @@ export default function StudentAttendanceRegister({
           allSlotsLabel={allSlotsLabel}
           compactSlotLabel={mode === 'class'}
           showTeacherFilter={showTeacherFilter}
+          hasCustomDateOverride={hasCustomDateOverride}
+          academicYearId={selectedAcademicYearId || String(activeAcademicYear?.id || '')}
+          academicYearLabel={activeAcademicYear?.name || ''}
+          isNonDefaultAcademicYear={isNonDefaultAcademicYear}
           departmentId={selectedDepartmentId}
           classId={selectedClassId}
           sectionId={selectedSectionId}
@@ -882,6 +1008,7 @@ export default function StudentAttendanceRegister({
           endDate={endDate}
           minDate={minDate}
           maxDate={maxDate}
+          onAcademicYearChange={handleAcademicYearChange}
           onDepartmentChange={handleDepartmentFilterChange}
           onClassChange={handleClassFilterChange}
           onSectionChange={handleSectionFilterChange}

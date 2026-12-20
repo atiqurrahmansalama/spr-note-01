@@ -8,6 +8,7 @@ export const navigation = {
   staffRoster: 'سٹاف ڈائرکٹری',
   teacherAttendance: 'اساتذہ حاضری',
   staffDailyAttendance: 'روزانہ سٹاف حاضری',
+  staffAttendance: 'اسٹاف حاضری',
   staffOnboarding: 'سٹاف شمولیت',
   guardianManagement: 'سرپرست مینجمنٹ',
   guardianDirectory: 'سرپرست ڈائرکٹری',

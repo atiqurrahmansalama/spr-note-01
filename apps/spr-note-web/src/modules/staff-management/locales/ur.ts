@@ -497,6 +497,7 @@ export const ur = {
     quickNotify: 'فوری اطلاع بھیجیں',
     gregorianRange: 'عیسوی تاریخ کی حد',
     attendanceMarkingActive: 'حاضری کا اندراج فعال ہے',
+    academicYearLabel: 'تعلیمی سال',
     departmentLabel: 'شعبہ',
     allDepartments: 'تمام شعبہ جات',
     roleLabel: 'عہدہ / زمرہ',
@@ -584,6 +585,11 @@ export const ur = {
     csvAbsent: 'غیر حاضر',
     csvLeave: 'رخصت',
     csvRate: 'شرح %',
+  },
+  attendanceHub: {
+    tabDaily: 'اسٹاف کی روزانہ حاضری',
+    tabConduction: 'اساتذہ کلاس انعقاد',
+    accessRestricted: 'اسٹاف حاضری تک رسائی محدود ہے',
   },
 };
 

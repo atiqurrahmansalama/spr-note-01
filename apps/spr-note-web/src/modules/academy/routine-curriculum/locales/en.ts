@@ -69,6 +69,7 @@ export const en = {
   noMatchingPeriods: 'No Matching Period Slots',
   emptyPeriodsDesc: 'Create daily lecture periods, breaks, and prayer slots to build institutional routines.',
   emptyMatchDesc: 'No records match your current search and filter criteria.',
+  emptyFilterMatchDesc: 'No period slots match your selected filter criteria.',
   prerequisitesTitle: 'Prerequisites Required for Class Routine',
   prerequisitesDesc: 'Configure at least one Academic Class and Daily Period Slot to display the weekly timetable.',
   completed: 'Completed',

@@ -7,8 +7,9 @@ import { RefreshIcon } from '@/components/ui/Icons';
 import { useRoutineCurriculumTranslation } from '../locales';
 
 export interface RoutineCurriculumToolbarProps {
-  searchQuery: string;
-  onSearchChange: (val: string) => void;
+  searchQuery?: string;
+  onSearchChange?: (val: string) => void;
+  showSearch?: boolean;
   searchLabel?: string;
   searchPlaceholder?: string;
   primaryFilters?: React.ReactNode;
@@ -34,8 +35,9 @@ export interface RoutineCurriculumToolbarProps {
  * shared across Curriculum & Subjects, Period Slots, and Class Routines.
  */
 export default function RoutineCurriculumToolbar({
-  searchQuery,
+  searchQuery = '',
   onSearchChange,
+  showSearch = true,
   searchLabel,
   searchPlaceholder = 'Search...',
   primaryFilters,
@@ -75,18 +77,20 @@ export default function RoutineCurriculumToolbar({
       className="!rounded-3xl p-3 @[520px]:p-4"
       primaryRow={
         <div className={`grid ${primaryGridClassName} gap-2.5 w-full items-end`}>
-          <div className="min-w-0 w-full">
-            <CustomInput
-              label={searchLabel || t('searchLabel', 'Search')}
-              type="search"
-              size="md"
-              variant="app"
-              value={searchQuery}
-              onChange={onSearchChange}
-              placeholder={searchPlaceholder}
-              clearable={true}
-            />
-          </div>
+          {showSearch && onSearchChange && (
+            <div className="min-w-0 w-full">
+              <CustomInput
+                label={searchLabel || t('searchLabel', 'Search')}
+                type="search"
+                size="md"
+                variant="app"
+                value={searchQuery}
+                onChange={onSearchChange}
+                placeholder={searchPlaceholder}
+                clearable={true}
+              />
+            </div>
+          )}
           {primaryFilters}
         </div>
       }

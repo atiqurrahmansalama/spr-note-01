@@ -273,6 +273,6 @@ export const periodSequencesStore = {
     const found = list.find(
       (s) => String(s.order) === String(orderNum) || s.id === orderNum || s.code === orderNum
     );
-    return found ? found.name || found.badge : `#${orderNum}`;
+    return found ? found.name || found.badge : getOrdinalPeriodLabel(orderNum);
   },
 };

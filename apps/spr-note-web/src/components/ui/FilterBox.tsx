@@ -7,6 +7,67 @@ export interface FilterBoxScopeItem {
   value?: React.ReactNode;
 }
 
+/**
+ * Formats multi-selected scope values into compact FilterBox chip text
+ * (e.g. "Class 1, Class 2 +3").
+ */
+export function formatFilterScopeValue(
+  labels: Array<string | null | undefined>,
+  maxVisible = 2
+): string {
+  const clean = labels.map((l) => String(l || '').trim()).filter(Boolean);
+  if (clean.length === 0) return '';
+  if (clean.length <= maxVisible) return clean.join(', ');
+  return `${clean.slice(0, maxVisible).join(', ')} +${clean.length - maxVisible}`;
+}
+
+export interface FilterScopeChipsProps {
+  items: FilterBoxScopeItem[];
+  scopeLabel?: string;
+  chipClassName?: string;
+  emptyFallback?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * Centralized FilterBox Scope / Hidden-Filter Chip List.
+ * Reused across FilterBox collapsed summary lines and Attendance Details drawers.
+ */
+export function FilterScopeChips({
+  items,
+  scopeLabel = '',
+  chipClassName = 'theme-bg-app',
+  emptyFallback = null,
+  className = '',
+}: FilterScopeChipsProps) {
+  const validItems = Array.isArray(items)
+    ? items.filter((item) => item && Boolean(item.value))
+    : [];
+
+  if (validItems.length === 0) {
+    return emptyFallback ? <>{emptyFallback}</> : null;
+  }
+
+  return (
+    <div className={`flex items-center gap-1.5 flex-wrap min-w-0 ${className}`}>
+      {scopeLabel && (
+        <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+          {scopeLabel}
+        </span>
+      )}
+      {validItems.map((item, idx) => (
+        <span
+          key={`${item.label}-${idx}`}
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border-0 text-[11px] font-normal theme-text-secondary ${chipClassName}`}
+        >
+          <span>{item.label}:</span>
+          <strong className="theme-text-primary font-semibold">{item.value}</strong>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export interface FilterBoxRenderProps {
   moreButton: React.ReactNode;
   isExpanded: boolean;
@@ -242,29 +303,12 @@ export default function FilterBox({
       {/* 3. Scope Summary Line (Visible ONLY when collapsed AND active scope items exist) */}
       {hasVisibleScope && (
         <div className="pt-2 flex items-center justify-between text-xs font-medium theme-text-secondary flex-wrap gap-2 animate-fade-in select-none">
-          {/* Left: Active Filter Chips */}
+          {/* Left: Active Hidden/Collapsed Filter Chips */}
           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
             {scopeSummary ? (
               scopeSummary
             ) : (
-              <>
-                {scopeLabel && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
-                    {scopeLabel}
-                  </span>
-                )}
-                {scopeItems
-                  .filter((item) => item && Boolean(item.value))
-                  .map((item, idx) => (
-                    <span
-                      key={`${item.label}-${idx}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-app border-0 text-[11px] font-normal theme-text-secondary"
-                    >
-                      <span>{item.label}:</span>
-                      <strong className="theme-text-primary font-semibold">{item.value}</strong>
-                    </span>
-                  ))}
-              </>
+              <FilterScopeChips items={scopeItems} scopeLabel={scopeLabel} />
             )}
           </div>
 

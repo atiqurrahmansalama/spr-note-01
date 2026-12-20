@@ -9,6 +9,7 @@ export const ar = {
   exportCsv: 'تصدير CSV',
   printRegister: 'طباعة السجل',
   refreshData: 'تحديث البيانات',
+  academicYearLabel: 'العام الدراسي',
   departmentLabel: 'القسم',
   allDepartments: 'جميع الأقسام',
   classLabel: 'الصف',

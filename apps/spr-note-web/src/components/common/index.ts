@@ -4,8 +4,6 @@ export { default as CompactTaxonomyManager, TaxonomyDetailDrawer, TaxonomyDrawer
 export { default as AcademicScopePicker } from './AcademicScopePicker';
 export { default as AddressLocationPicker } from './AddressLocationPicker';
 export { default as AddressMapModal } from './AddressMapModal';
-export { default as AdminAttendanceDrawer } from './AdminAttendanceDrawer';
-export { default as AttendanceTable } from './AttendanceTable';
 export { default as DataMigrationModal } from './DataMigrationModal';
 export { default as DateHeaderCell } from './DateHeaderCell';
 export { default as DeleteImpactModal } from './DeleteImpactModal';

@@ -33,6 +33,8 @@ const attendanceCellDetailsUr = {
   notesSection: 'نوٹس اور تعطیلات',
   closeBtn: 'بند کریں',
   overrideBtn: 'ایڈمن ترمیم',
+  overridePeriodBtn: 'ایڈمن پیریڈ ترمیم',
+  cellActionsMenu: 'سیل ایکشنز',
 };
 
 export default attendanceCellDetailsUr;

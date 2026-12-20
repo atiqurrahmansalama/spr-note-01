@@ -497,6 +497,7 @@ export const en = {
     quickNotify: 'Quick Notify Staff',
     gregorianRange: 'Gregorian Range',
     attendanceMarkingActive: 'Attendance Marking Active',
+    academicYearLabel: 'Academic Year',
     departmentLabel: 'Department',
     allDepartments: 'All Departments',
     roleLabel: 'Role / Category',
@@ -584,6 +585,11 @@ export const en = {
     csvAbsent: 'Absent',
     csvLeave: 'Leave',
     csvRate: 'Rate %',
+  },
+  attendanceHub: {
+    tabDaily: 'Staff Daily Attendance',
+    tabConduction: 'Teacher Class Conduction',
+    accessRestricted: 'Staff Attendance Access Restricted',
   },
 };
 

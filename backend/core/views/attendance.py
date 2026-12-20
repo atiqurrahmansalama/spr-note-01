@@ -426,6 +426,9 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         teacher_id = request.query_params.get('teacher_id') or request.query_params.get('teacher')
         start_date_param = request.query_params.get('start_date')
         end_date_param = request.query_params.get('end_date')
+        academic_year_param = (request.query_params.get('academic_year') or '').strip()
+        ay_start_param = (request.query_params.get('ay_start') or '').strip()
+        ay_end_param = (request.query_params.get('ay_end') or '').strip()
 
         department_ids = _parse_multi_filter_values(department_id, as_uuid=True)
         class_ids = _parse_multi_filter_values(class_id, as_uuid=True)
@@ -456,6 +459,26 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             num_days = calendar.monthrange(year, month)[1]
             start_date = date(year, month, 1)
             end_date = date(year, month, num_days)
+
+        # Enforce explicit Academic Year date bounds when supplied so sheets never mix years
+        if ay_start_param:
+            try:
+                ay_start_dt = datetime.strptime(ay_start_param, '%Y-%m-%d').date()
+                if start_date < ay_start_dt:
+                    start_date = ay_start_dt
+                if end_date < ay_start_dt:
+                    end_date = ay_start_dt
+            except ValueError:
+                pass
+        if ay_end_param:
+            try:
+                ay_end_dt = datetime.strptime(ay_end_param, '%Y-%m-%d').date()
+                if end_date > ay_end_dt:
+                    end_date = ay_end_dt
+                if start_date > ay_end_dt:
+                    start_date = ay_end_dt
+            except ValueError:
+                pass
 
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
 
@@ -509,22 +532,33 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             (Q(is_deleted=False) | Q(deleted_at__date__gte=start_date))
         )
 
-        periods_qs = ClassPeriodSlot.objects.filter(
-            temporal_active_q | Q(id__in=recorded_slot_ids)
-        ).distinct().select_related('teacher', 'teacher__user')
-
+        base_periods_qs = ClassPeriodSlot.objects.all()
         if tenant_id:
-            periods_qs = periods_qs.filter(institution_id=tenant_id)
+            base_periods_qs = base_periods_qs.filter(institution_id=tenant_id)
 
         # Dynamic slot_types filtering based on admin configuration / attendance tracker
         slot_types_param = request.query_params.get('slot_types')
         excluded_slot_types = request.query_params.get('excluded_slot_types')
         if slot_types_param:
             types_list = [t.strip() for t in slot_types_param.split(',') if t.strip()]
-            periods_qs = periods_qs.filter(slot_type__in=types_list)
+            base_periods_qs = base_periods_qs.filter(slot_type__in=types_list)
         elif excluded_slot_types:
             types_list = [t.strip() for t in excluded_slot_types.split(',') if t.strip()]
-            periods_qs = periods_qs.exclude(slot_type__in=types_list)
+            base_periods_qs = base_periods_qs.exclude(slot_type__in=types_list)
+
+        periods_qs = base_periods_qs.filter(
+            temporal_active_q | Q(id__in=recorded_slot_ids)
+        ).distinct().select_related('teacher', 'teacher__user')
+
+        periods_temporal_fallback = False
+        if not periods_qs.exists():
+            fallback_periods_qs = base_periods_qs.filter(
+                is_deleted=False,
+                is_active=True
+            ).distinct().select_related('teacher', 'teacher__user')
+            if fallback_periods_qs.exists():
+                periods_qs = fallback_periods_qs
+                periods_temporal_fallback = True
 
         def deduplicate_slots(slots_list):
             seen = set()
@@ -655,18 +689,25 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 session_slot_id__isnull=False
             ).values_list('session_slot_id', flat=True).distinct()) if student_ids else []
 
-            res_slots_qs = AttendanceSessionSlot.objects.filter(
+            base_res_slots_qs = AttendanceSessionSlot.objects.filter(
                 slot_type='RESIDENTIAL_PRAYER'
-            ).filter(
+            )
+            if tenant_id:
+                base_res_slots_qs = base_res_slots_qs.filter(institution_id=tenant_id)
+            if department_ids:
+                base_res_slots_qs = base_res_slots_qs.filter(Q(department_id__in=department_ids) | Q(department__isnull=True))
+            if class_ids:
+                base_res_slots_qs = base_res_slots_qs.filter(Q(student_class_id__in=class_ids) | Q(student_class__isnull=True))
+
+            res_slots_qs = base_res_slots_qs.filter(
                 temporal_active_q | Q(id__in=recorded_res_slot_ids)
             ).distinct()
-
-            if tenant_id:
-                res_slots_qs = res_slots_qs.filter(institution_id=tenant_id)
-            if department_ids:
-                res_slots_qs = res_slots_qs.filter(Q(department_id__in=department_ids) | Q(department__isnull=True))
-            if class_ids:
-                res_slots_qs = res_slots_qs.filter(Q(student_class_id__in=class_ids) | Q(student_class__isnull=True))
+            res_temporal_fallback = False
+            if not res_slots_qs.exists():
+                fallback_res_qs = base_res_slots_qs.filter(is_deleted=False, is_active=True).distinct()
+                if fallback_res_qs.exists():
+                    res_slots_qs = fallback_res_qs
+                    res_temporal_fallback = True
 
             res_slots = list(res_slots_qs.order_by('order_rank', 'start_time', 'name'))
             filtered_res_slots = (
@@ -692,8 +733,10 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                             st = s_map.get(d_key) or s_map.get(d_info["day"])
                             is_before_admission = bool(adm_date_str and d_key < adm_date_str)
                             is_inactive_chk = bool(
-                                (chk_eff_from and d_key < chk_eff_from and not st) or
-                                (chk_eff_to and d_key > chk_eff_to and not st)
+                                not res_temporal_fallback and (
+                                    (chk_eff_from and d_key < chk_eff_from and not st) or
+                                    (chk_eff_to and d_key > chk_eff_to and not st)
+                                )
                             )
                             if (is_before_admission or is_inactive_chk) and not st:
                                 resolved_daily_statuses[d_key] = 'NOT_APPLICABLE'
@@ -914,9 +957,9 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     # 1. Date is before student admission date
                     is_before_admission = bool(adm_date_str and d_key < adm_date_str)
 
-                    # 2. Slot did not exist on this day
+                    # 2. Slot did not exist on this day (skip check when falling back across Academic Years)
                     is_inactive_slot = False
-                    if slot:
+                    if slot and not periods_temporal_fallback:
                         if slot_eff_from and d_key < slot_eff_from and not st:
                             is_inactive_slot = True
                         elif slot_eff_to and d_key > slot_eff_to and not st:
@@ -1019,9 +1062,14 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
     def teacher_monthly_matrix(self, request):
         dept_id = request.query_params.get('department_id') or request.query_params.get('department')
         class_id = request.query_params.get('class_id')
+        section_id = request.query_params.get('section_id')
+        slot_id = request.query_params.get('period_slot_id') or request.query_params.get('session_slot_id')
         teacher_id = request.query_params.get('teacher_id') or request.query_params.get('teacher')
         start_date_param = request.query_params.get('start_date')
         end_date_param = request.query_params.get('end_date')
+        academic_year_param = (request.query_params.get('academic_year') or '').strip()
+        ay_start_param = (request.query_params.get('ay_start') or '').strip()
+        ay_end_param = (request.query_params.get('ay_end') or '').strip()
 
         try:
             year = int(request.query_params.get('year', timezone.localdate().year))
@@ -1045,10 +1093,33 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             start_date = date(year, month, 1)
             end_date = date(year, month, num_days)
 
+        # Enforce explicit Academic Year date bounds when supplied so sheets never mix years
+        if ay_start_param:
+            try:
+                ay_start_dt = datetime.strptime(ay_start_param, '%Y-%m-%d').date()
+                if start_date < ay_start_dt:
+                    start_date = ay_start_dt
+                if end_date < ay_start_dt:
+                    end_date = ay_start_dt
+            except ValueError:
+                pass
+        if ay_end_param:
+            try:
+                ay_end_dt = datetime.strptime(ay_end_param, '%Y-%m-%d').date()
+                if end_date > ay_end_dt:
+                    end_date = ay_end_dt
+                if start_date > ay_end_dt:
+                    start_date = ay_end_dt
+            except ValueError:
+                pass
+
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
 
         t_dept_ids = _parse_multi_filter_values(dept_id, as_uuid=True)
         t_class_ids = _parse_multi_filter_values(class_id, as_uuid=True)
+        t_section_ids = _parse_multi_filter_values(section_id, as_uuid=True)
+        t_slot_ids = _parse_multi_filter_values(slot_id, as_uuid=True)
+        t_slot_id_strs = {str(sid) for sid in t_slot_ids}
         t_teacher_ids = _parse_multi_filter_values(teacher_id, as_uuid=True)
 
         if not tenant_id and t_class_ids:
@@ -1105,29 +1176,62 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             (Q(is_deleted=False) | Q(deleted_at__date__gte=start_date))
         )
 
-        slots_qs = ClassPeriodSlot.objects.filter(
-            temporal_active_q | Q(id__in=teacher_conducted_slot_ids)
-        ).select_related('student_class', 'department', 'teacher', 'teacher__user')
-
+        base_slots_qs = ClassPeriodSlot.objects.select_related(
+            'student_class', 'section', 'department', 'teacher', 'teacher__user'
+        )
         if tenant_id:
-            slots_qs = slots_qs.filter(institution_id=tenant_id)
+            base_slots_qs = base_slots_qs.filter(institution_id=tenant_id)
         if t_class_ids:
-            slots_qs = slots_qs.filter(student_class_id__in=t_class_ids)
+            base_slots_qs = base_slots_qs.filter(student_class_id__in=t_class_ids)
+        if t_section_ids:
+            base_slots_qs = base_slots_qs.filter(
+                Q(section_id__in=t_section_ids) | Q(section__isnull=True)
+            )
 
-        # Dynamic slot_types filtering
+        # Dynamic slot_types filtering matching Class Attendance
         slot_types_param = request.query_params.get('slot_types')
         excluded_slot_types = request.query_params.get('excluded_slot_types')
         if slot_types_param:
             types_list = [t.strip() for t in slot_types_param.split(',') if t.strip()]
-            slots_qs = slots_qs.filter(slot_type__in=types_list)
+            base_slots_qs = base_slots_qs.filter(slot_type__in=types_list)
         elif excluded_slot_types:
             types_list = [t.strip() for t in excluded_slot_types.split(',') if t.strip()]
-            slots_qs = slots_qs.exclude(slot_type__in=types_list)
+            base_slots_qs = base_slots_qs.exclude(slot_type__in=types_list)
         elif request.query_params.get('include_all_slots') != 'true':
-            slots_qs = slots_qs.exclude(slot_type__in=['BREAK_TIFFIN', 'PRAYER_BREAK'])
+            base_slots_qs = base_slots_qs.exclude(slot_type__in=['BREAK_TIFFIN', 'PRAYER_BREAK'])
+
+        slots_qs = base_slots_qs.filter(
+            temporal_active_q | Q(id__in=teacher_conducted_slot_ids)
+        ).distinct()
+        slots_temporal_fallback = False
+        if not slots_qs.exists():
+            fallback_slots_qs = base_slots_qs.filter(is_deleted=False, is_active=True).distinct()
+            if fallback_slots_qs.exists():
+                slots_qs = fallback_slots_qs
+                slots_temporal_fallback = True
+
+        all_slots_list = list(slots_qs.order_by('period_order', 'start_time'))
+        selected_slot_dedupe_keys = set()
+        if t_slot_ids:
+            for obj in base_slots_qs.filter(id__in=t_slot_ids):
+                selected_slot_dedupe_keys.add((
+                    obj.period_order,
+                    str(obj.start_time)[:5] if obj.start_time else '',
+                    str(obj.end_time)[:5] if obj.end_time else '',
+                    (obj.period_name or '').strip().lower()
+                ))
 
         teacher_slots_map = {}
-        for slot in slots_qs:
+        for slot in all_slots_list:
+            if t_slot_id_strs:
+                slot_sig = (
+                    slot.period_order,
+                    str(slot.start_time)[:5] if slot.start_time else '',
+                    str(slot.end_time)[:5] if slot.end_time else '',
+                    (slot.period_name or '').strip().lower()
+                )
+                if str(slot.id) not in t_slot_id_strs and slot_sig not in selected_slot_dedupe_keys:
+                    continue
             if slot.teacher_id:
                 teacher_slots_map.setdefault(str(slot.teacher_id), []).append(slot)
 
@@ -1202,19 +1306,23 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             })
             curr_d += timedelta(days=1)
 
-        # 5. Build Teacher Matrix Rows
+        # 5. Build Teacher Matrix Rows (Strictly from real configured ClassPeriodSlots — no synthetic General Routine rows)
         matrix_rows = []
         for t_idx, teacher in enumerate(teachers):
             assigned_slots = teacher_slots_map.get(str(teacher.id), [])
-            if assigned_slots:
-                assigned_slots.sort(key=lambda s: (s.period_order or 0, str(s.start_time or '')))
-                slots_to_iterate = assigned_slots
-            else:
-                slots_to_iterate = [None]
+            if not assigned_slots:
+                continue
 
-            t_name = teacher.user.name if (teacher.user and teacher.user.name) else teacher.employee_id
-            t_desig = teacher.designation or 'Faculty Teacher'
-            t_dept = teacher.department.name if teacher.department else 'General Academic'
+            assigned_slots.sort(key=lambda s: (s.period_order or 0, str(s.start_time or '')))
+            slots_to_iterate = assigned_slots
+
+            t_name = (
+                teacher.user.name
+                or teacher.user.name_en
+                or f"{teacher.user.first_name} {teacher.user.last_name}".strip()
+            ) if teacher.user else teacher.employee_id
+            t_desig = teacher.designation or ''
+            t_dept = teacher.department.name if teacher.department else ''
             t_joining_date = str(teacher.joining_date) if getattr(teacher, 'joining_date', None) else (str(teacher.created_at.date()) if getattr(teacher, 'created_at', None) else None)
 
             for p_idx, slot in enumerate(slots_to_iterate):
@@ -1287,7 +1395,7 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
                             # 2. Slot did not exist or was ended on this day
                             is_inactive_day = False
-                            if slot:
+                            if slot and not slots_temporal_fallback:
                                 if slot_eff_from and d_key < slot_eff_from:
                                     is_inactive_day = True
                                 elif slot_eff_to and d_key > slot_eff_to:
@@ -1316,17 +1424,27 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                         desc_parts.append(f"({slot.student_class.name})")
                 desc_str = " • ".join(desc_parts) if desc_parts else t_dept
 
+                class_label = slot.student_class.name if (slot and slot.student_class) else ''
+                section_label = slot.section.section_name if (slot and getattr(slot, 'section', None)) else ''
+                sub_title_parts = [p for p in [class_label, section_label] if p]
+
                 matrix_rows.append({
                     "row_key": f"{teacher.id}_{slot_id_str}",
                     "teacher_id": str(teacher.id),
+                    "user_id": str(teacher.user_id) if teacher.user_id else None,
                     "id": str(teacher.id),
                     "roll_number": str(t_idx + 1),
                     "name": t_name,
                     "joining_date": t_joining_date,
-                    "sub_title": t_desig,
-                    "department_name": desc_str,
-                    "class_name": slot.student_class.name if (slot and slot.student_class) else '',
-                    "period_name": slot.period_name if slot else 'General Routine',
+                    "sub_title": " • ".join(sub_title_parts) if sub_title_parts else (t_desig or t_dept),
+                    "department_id": str(slot.department_id) if (slot and slot.department_id) else (str(teacher.department_id) if teacher.department_id else None),
+                    "department_name": t_dept,
+                    "class_id": str(slot.student_class_id) if (slot and slot.student_class_id) else None,
+                    "class_name": class_label,
+                    "section_id": str(slot.section_id) if (slot and getattr(slot, 'section_id', None)) else None,
+                    "section_name": section_label,
+                    "period_name": slot.period_name if slot else '',
+                    "period_name_i18n": getattr(slot, 'period_name_i18n', {}) or {},
                     "period_slot_id": slot_id_str if slot else None,
                     "period_order": slot.period_order if slot else (p_idx + 1),
                     "start_time": str(slot.start_time)[:5] if (slot and slot.start_time) else None,
@@ -1359,7 +1477,23 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             "total_days": len(days_header),
             "days_header": days_header,
             "teachers_matrix": matrix_rows,
-            "total_teachers": len(teachers),
+            "total_teachers": len({r["teacher_id"] for r in matrix_rows}),
+            "periods": [
+                {
+                    "id": str(p.id),
+                    "name": p.period_name,
+                    "name_i18n": getattr(p, 'period_name_i18n', {}) or {},
+                    "order": p.period_order,
+                    "period_order": p.period_order,
+                    "start_time": str(p.start_time)[:5] if p.start_time else "",
+                    "end_time": str(p.end_time)[:5] if p.end_time else "",
+                    "student_class": str(p.student_class_id) if p.student_class_id else None,
+                    "section": str(p.section_id) if getattr(p, 'section_id', None) else None,
+                    "teacher_id": str(p.teacher_id) if p.teacher_id else None,
+                }
+                for p in all_slots_list
+                if p.teacher_id
+            ],
         }, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['get'], url_path='daily-summary')

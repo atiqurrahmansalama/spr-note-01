@@ -10,6 +10,7 @@ export const bn = {
   exportCsv: 'CSV ডাউনলোড',
   printRegister: 'রেজিস্টার প্রিন্ট',
   refreshData: 'ডাটা রিফ্রেশ',
+  academicYearLabel: 'শিক্ষাবর্ষ',
   departmentLabel: 'বিভাগ (ডিপার্টমেন্ট)',
   allDepartments: 'সকল বিভাগ',
   classLabel: 'শ্রেণি (ক্লাস)',

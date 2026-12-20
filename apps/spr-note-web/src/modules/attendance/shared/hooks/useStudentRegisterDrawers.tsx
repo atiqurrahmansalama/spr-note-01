@@ -1,8 +1,12 @@
 import React, { useCallback, useRef, Suspense, lazy } from 'react';
 import { ClockIcon, TimelineIcon, QrCodeIcon, InfoIcon } from '@/components/ui/Icons';
-import AttendanceCellDetailsDrawer from '@/components/common/AttendanceCellDetailsDrawer';
-import type { DayHeaderItem } from '@/components/common/AttendanceTable';
-import AdminAttendanceDrawer from '@/components/common/AdminAttendanceDrawer';
+import AttendanceCellDetailsDrawer from '../components/AttendanceCellDetailsDrawer';
+import AttendanceRegisterDetailsDrawer, {
+  type RegisterScopeBadgeItem,
+} from '../components/AttendanceRegisterDetailsDrawer';
+import { useAttendanceRegisterDetailsTranslation } from '../components/register-details/locales';
+import type { DayHeaderItem } from '../components/AttendanceTable';
+import AdminAttendanceDrawer from '../components/AdminAttendanceDrawer';
 import ScheduleTimelineDrawer from '@/components/common/ScheduleTimelineDrawer';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { formatClassPeriodShortName } from './useStudentRegisterMatrix';
@@ -24,6 +28,15 @@ export interface UseStudentRegisterDrawersParams {
   activeSlots: AttendanceSlotItem[];
   rows: any[];
   daysHeader?: DayHeaderItem[];
+  activeTenantId?: string | null;
+  activeAcademicYear?: { name?: string; startDate?: string; endDate?: string } | null;
+  minDate?: string;
+  maxDate?: string;
+  gregorianTitle?: string;
+  hijriTitle?: string;
+  timingPolicy?: Record<string, any> | null;
+  pendingSyncCount?: number;
+  registerScopeSummary?: RegisterScopeBadgeItem[];
   isAdmin?: boolean;
   isHijriEnabled?: boolean;
   totalStudents: number;
@@ -71,6 +84,15 @@ export function useStudentRegisterDrawers({
   activeSlots,
   rows,
   daysHeader = [],
+  activeTenantId = null,
+  activeAcademicYear = null,
+  minDate = '',
+  maxDate = '',
+  gregorianTitle = '',
+  hijriTitle = '',
+  timingPolicy = null,
+  pendingSyncCount = 0,
+  registerScopeSummary = [],
   isAdmin = false,
   isHijriEnabled = false,
   totalStudents,
@@ -88,6 +110,7 @@ export function useStudentRegisterDrawers({
   t,
 }: UseStudentRegisterDrawersParams) {
   const { openDrawer, closeDrawer } = useRightSidebar() as any;
+  const { t: tDetails } = useAttendanceRegisterDetailsTranslation();
   const rowsRef = useRef<any[]>(rows);
   rowsRef.current = rows;
   const activeSlotsRef = useRef<AttendanceSlotItem[]>(activeSlots);
@@ -364,6 +387,54 @@ export function useStudentRegisterDrawers({
     [mode, slotLabel, title, isAdmin, isHijriEnabled, resolveDefaultTargetDate, openDrawer, closeDrawer, t]
   );
 
+  // 2c. Attendance Register Overview / Details Drawer (3-dot ActionMenu)
+  useDrawerRegistration(
+    'attendance-register-details',
+    () => ({
+      title: tDetails('drawerTitle', 'Attendance Details'),
+      category: title,
+      icon: InfoIcon,
+      width: 480,
+      content: (
+        <AttendanceRegisterDetailsDrawer
+          moduleKind={mode === 'residential' ? 'RESIDENTIAL' : 'CLASS'}
+          activeTenantId={activeTenantId}
+          activeAcademicYear={activeAcademicYear}
+          minDate={minDate}
+          maxDate={maxDate}
+          gregorianTitle={gregorianTitle}
+          hijriTitle={hijriTitle}
+          isHijriEnabled={isHijriEnabled}
+          daysHeader={daysHeaderRef.current || []}
+          rows={rowsRef.current || []}
+          totalCount={totalStudents}
+          slotsCount={activeSlotsRef.current?.length ?? 0}
+          scopeItems={registerScopeSummary}
+          timingPolicy={timingPolicy}
+          pendingSyncCount={pendingSyncCount}
+          onClose={closeDrawer}
+        />
+      ),
+    }),
+    [
+      tDetails,
+      title,
+      mode,
+      activeTenantId,
+      activeAcademicYear,
+      minDate,
+      maxDate,
+      gregorianTitle,
+      hijriTitle,
+      isHijriEnabled,
+      totalStudents,
+      registerScopeSummary,
+      timingPolicy,
+      pendingSyncCount,
+      closeDrawer,
+    ]
+  );
+
   // 3. URL-synced QR Check-In Drawer (`?drawer=qr-attendance&mode=...`)
   useDrawerRegistration(
     'qr-attendance',
@@ -548,11 +619,16 @@ export function useStudentRegisterDrawers({
     [openDrawer]
   );
 
+  const handleOpenRegisterDetails = useCallback(() => {
+    openDrawer('attendance-register-details');
+  }, [openDrawer]);
+
   return {
     handleOpenQrCheckIn,
     handleAdminEditCell,
     handleInspectCell,
     handleOpenBulkOverride,
     handleOpenSlotTimeline,
+    handleOpenRegisterDetails,
   };
 }

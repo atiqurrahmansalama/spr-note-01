@@ -1,9 +1,12 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { fetchWithAuth } from '@/utils/authService';
 import { getTeacherAttendanceMatrix } from '@/api/attendance';
-import { attendanceTimingPolicyStore } from '@/utils/localStore';
+import { attendanceTimingPolicyStore, periodCategoriesStore } from '@/utils/localStore';
 import { getAttendanceCellTimingState } from '@/utils/attendanceTimingEngine';
-import type { DayHeaderItem } from '@/components/common/AttendanceTable';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
+import { useTranslation } from '@/i18n';
+import type { AttendanceSlotItem, DayHeaderItem } from '@/modules/attendance/shared';
+import { useAttendanceMetadata } from '@/modules/attendance/shared/hooks/useAttendanceMetadata';
+import { formatClassPeriodShortName } from '@/modules/attendance/shared/hooks/useStudentRegisterMatrix';
 
 export interface TeacherDepartmentOption {
   id: string | number;
@@ -23,14 +26,20 @@ export interface TeacherMatrixRow {
   staff_id?: string | number;
   employee_id?: string | number;
   roll_number?: string | number;
+  serial_number?: string | number;
   user_id?: string | number | null;
   name?: string;
   bangla_name?: string;
   phone_number?: string;
   class_id?: string | number;
   class_name?: string;
+  section_id?: string | number | null;
+  section_name?: string;
   group_id?: string | number | null;
   period_name?: string;
+  period_name_i18n?: Record<string, string>;
+  period_order?: number | null;
+  period_slot_id?: string | null;
   subject_name?: string;
   slot_name?: string;
   start_time?: string;
@@ -43,13 +52,27 @@ export interface TeacherMatrixRow {
   created_at?: string;
   history_log?: any[];
   is_deleted?: boolean;
+  has_history?: boolean;
+  period_count?: number;
+  checkpoint_count?: number;
   daily_statuses?: Record<string, any>;
+  totals?: {
+    present: number;
+    late: number;
+    absent: number;
+    on_leave: number;
+    holiday_excused: number;
+    total_recorded: number;
+    conduction_rate: number;
+    attendance_rate: number;
+  };
   [key: string]: any;
 }
 
 export interface TeacherMatrixData {
   days_header?: DayHeaderItem[];
   teachers_matrix?: TeacherMatrixRow[];
+  periods?: AttendanceSlotItem[];
   total_teachers?: number;
 }
 
@@ -59,11 +82,20 @@ export interface UseTeacherAttendanceParams {
   selectedMonth: number;
   startDate: string;
   endDate: string;
+  academicYearName?: string;
+  academicYearStart?: string;
+  academicYearEnd?: string;
   enrichedDaysHeader: DayHeaderItem[];
   isAdmin: boolean;
   selectedDeptId: string;
   selectedClassId: string;
+  selectedSectionId: string;
+  selectedSlotId: string;
   selectedTeacherId: string;
+  slots: AttendanceSlotItem[];
+  slotsLoaded: boolean;
+  requireConfiguredSlots?: boolean;
+  onSlotsDiscovered?: (discovered: AttendanceSlotItem[]) => void;
   showToast: (msg: string, type?: string) => void;
   t: (key: string, fallback: string, params?: Record<string, any>) => string;
 }
@@ -74,16 +106,27 @@ export function useTeacherAttendance({
   selectedMonth,
   startDate,
   endDate,
+  academicYearName = '',
+  academicYearStart = '',
+  academicYearEnd = '',
   enrichedDaysHeader,
   isAdmin,
   selectedDeptId,
   selectedClassId,
+  selectedSectionId,
+  selectedSlotId,
   selectedTeacherId,
+  slots,
+  slotsLoaded,
+  requireConfiguredSlots = true,
+  onSlotsDiscovered,
   showToast,
   t,
 }: UseTeacherAttendanceParams) {
-  const [classes, setClasses] = useState<TeacherClassOption[]>([]);
-  const [departments, setDepartments] = useState<TeacherDepartmentOption[]>([]);
+  const { language } = useTranslation('common');
+  const { departments, classes, sections, groups, teachers, metadataLoaded } =
+    useAttendanceMetadata(activeTenantId, { includeTeachers: true });
+
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [matrixData, setMatrixData] = useState<TeacherMatrixData>({
     days_header: [],
@@ -94,6 +137,8 @@ export function useTeacherAttendance({
   );
 
   const activeReqRef = useRef<number>(0);
+  const slotsRef = useRef<AttendanceSlotItem[]>(slots);
+  slotsRef.current = slots;
 
   // Sync timing policy reactively
   useEffect(() => {
@@ -114,47 +159,36 @@ export function useTeacherAttendance({
     };
   }, [activeTenantId]);
 
-  // Load metadata (Classes, Departments)
-  useEffect(() => {
-    let isMounted = true;
-    const fetchMetadata = async () => {
-      try {
-        const [clsRes, deptRes] = await Promise.allSettled([
-          fetchWithAuth('/api/v1/classes/'),
-          fetchWithAuth('/api/v1/departments/'),
-        ]);
-        if (!isMounted) return;
-
-        if (clsRes.status === 'fulfilled' && clsRes.value.ok) {
-          const cData = await clsRes.value.json();
-          setClasses(Array.isArray(cData) ? cData : cData.results || []);
-        }
-        if (deptRes.status === 'fulfilled' && deptRes.value.ok) {
-          const dData = await deptRes.value.json();
-          setDepartments(Array.isArray(dData) ? dData : dData.results || []);
-        }
-      } catch (err) {
-        console.error('Error fetching teacher metadata:', err);
-      }
-    };
-
-    fetchMetadata();
-    const handleTenantChanged = () => fetchMetadata();
-    window.addEventListener('spr_tenant_changed', handleTenantChanged);
-    return () => {
-      isMounted = false;
-      window.removeEventListener('spr_tenant_changed', handleTenantChanged);
-    };
-  }, [activeTenantId]);
-
-  // Fetch Teacher Attendance Matrix
+  // Fetch Teacher Class Conduction Matrix
   const loadMatrix = useCallback(async () => {
+    if (!metadataLoaded) return;
+
+    if (requireConfiguredSlots && slotsLoaded && slotsRef.current.length === 0) {
+      setIsLoading(false);
+      setMatrixData({
+        days_header: enrichedDaysHeader || [],
+        teachers_matrix: [],
+        periods: [],
+        total_teachers: 0,
+      });
+      return;
+    }
+
     const reqId = ++activeReqRef.current;
     setIsLoading(true);
     try {
+      const excludedCategories =
+        periodCategoriesStore.getAttendanceExcludedCategoryCodes(activeTenantId);
+
       const params: Record<string, any> = {
+        institution_id: activeTenantId || undefined,
         year: selectedYear,
         month: selectedMonth,
+        academic_year: academicYearName || undefined,
+        ay_start: academicYearStart || undefined,
+        ay_end: academicYearEnd || undefined,
+        excluded_slot_types:
+          excludedCategories.length > 0 ? excludedCategories.join(',') : undefined,
       };
       if (startDate && endDate) {
         params.start_date = startDate;
@@ -166,6 +200,12 @@ export function useTeacherAttendance({
       if (selectedClassId && selectedClassId !== 'ALL') {
         params.class_id = selectedClassId;
       }
+      if (selectedSectionId && selectedSectionId !== 'ALL') {
+        params.section_id = selectedSectionId;
+      }
+      if (selectedSlotId && selectedSlotId !== 'ALL') {
+        params.period_slot_id = selectedSlotId;
+      }
       if (selectedTeacherId && selectedTeacherId !== 'ALL') {
         params.teacher_id = selectedTeacherId;
       }
@@ -173,10 +213,13 @@ export function useTeacherAttendance({
       const res = await getTeacherAttendanceMatrix(params);
       if (reqId === activeReqRef.current) {
         setMatrixData(res || { days_header: [], teachers_matrix: [] });
+        if (Array.isArray(res?.periods)) {
+          onSlotsDiscovered?.(res.periods);
+        }
       }
     } catch (err) {
       if (reqId === activeReqRef.current) {
-        console.error('Failed to load teacher attendance matrix:', err);
+        console.error('Failed to load teacher class attendance matrix:', err);
         showToast(
           t('teacherAttendance.loadError', 'Could not load teacher class attendance data.'),
           'error'
@@ -188,23 +231,43 @@ export function useTeacherAttendance({
       }
     }
   }, [
+    metadataLoaded,
+    requireConfiguredSlots,
+    slotsLoaded,
+    activeTenantId,
     selectedYear,
     selectedMonth,
     startDate,
     endDate,
+    academicYearName,
+    academicYearStart,
+    academicYearEnd,
     selectedDeptId,
     selectedClassId,
+    selectedSectionId,
+    selectedSlotId,
     selectedTeacherId,
+    enrichedDaysHeader,
+    onSlotsDiscovered,
     showToast,
     t,
   ]);
 
   useEffect(() => {
-    loadMatrix();
+    void loadMatrix();
   }, [loadMatrix]);
 
+  const prevSlotsLenRef = useRef<number>(slots.length);
   useEffect(() => {
-    const handleSync = () => loadMatrix();
+    const prevLen = prevSlotsLenRef.current;
+    prevSlotsLenRef.current = slots.length;
+    if (requireConfiguredSlots && prevLen === 0 && slots.length > 0) {
+      void loadMatrix();
+    }
+  }, [requireConfiguredSlots, slots.length, loadMatrix]);
+
+  useEffect(() => {
+    const handleSync = () => void loadMatrix();
     window.addEventListener('spr_attendance_updated', handleSync);
     window.addEventListener('spr_tenant_changed', handleSync);
     window.addEventListener('spr_universal_sync_completed', handleSync);
@@ -223,10 +286,17 @@ export function useTeacherAttendance({
     [matrixData.days_header, enrichedDaysHeader]
   );
 
-  // Enrich rows ONCE (Single Source of Truth precomputed daily_statuses + totals)
-  const enrichedTeacherRows = useMemo(() => {
+  // Enrich rows ONCE (Single Source of Truth precomputed daily_statuses + ordinal period slot labels)
+  const enrichedTeacherRows = useMemo<TeacherMatrixRow[]>(() => {
     const rawRows = matrixData.teachers_matrix || [];
     const nowDate = new Date();
+    const slotOrderMap = new Map<string, number>();
+    [...(slots || []), ...(matrixData?.periods || [])].forEach((sl: any) => {
+      const ord = Number(sl?.order ?? sl?.period_order);
+      if (sl?.id !== undefined && Number.isFinite(ord) && ord > 0) {
+        slotOrderMap.set(String(sl.id), ord);
+      }
+    });
 
     return rawRows.map((row) => {
       const dailyStatuses: Record<string, any> = { ...(row.daily_statuses || {}) };
@@ -247,7 +317,8 @@ export function useTeacherAttendance({
           dailyStatuses[fullDateStr] = null;
           if (d.day !== undefined) dailyStatuses[d.day] = null;
         } else {
-          const rawCell = dailyStatuses[fullDateStr] ?? (d.day !== undefined ? dailyStatuses[d.day] : '');
+          const rawCell =
+            dailyStatuses[fullDateStr] ?? (d.day !== undefined ? dailyStatuses[d.day] : '');
           const rawStatus = typeof rawCell === 'object' ? rawCell?.status || '' : rawCell || '';
 
           const teacherJoiningDate =
@@ -293,15 +364,19 @@ export function useTeacherAttendance({
       const conductionRate =
         totalRecorded > 0 ? Math.round((effectivePresent / totalRecorded) * 100) : 100;
 
+      const localizedPeriodName =
+        getLocalizedValue(row.period_name_i18n, language) || row.period_name || '';
+      const resolvedOrder =
+        row.period_order ??
+        (row.period_slot_id ? slotOrderMap.get(String(row.period_slot_id)) : null) ??
+        null;
+
       return {
         ...row,
-        period_name:
-          row.period_name ||
-          row.subject_name ||
-          row.slot_name ||
-          t('teacherAttendance.classPeriodFallback', 'Class Period'),
-        time: row.start_time ? `${row.start_time} – ${row.end_time || ''}` : row.schedule_time,
-        effective_from: row.effective_from || row.joining_date || t('teacherAttendance.sessionStart', 'Session Start'),
+        period_name: formatClassPeriodShortName(localizedPeriodName, resolvedOrder),
+        time: undefined,
+        effective_from:
+          row.effective_from || row.joining_date || t('teacherAttendance.sessionStart', 'Session Start'),
         effective_to: row.effective_to,
         history_log: row.history_log || [],
         has_history: Boolean(row.history_log && row.history_log.length > 0),
@@ -319,10 +394,22 @@ export function useTeacherAttendance({
         },
       };
     });
-  }, [matrixData.teachers_matrix, resolvedDaysHeader, selectedYear, selectedMonth, timingPolicy, isAdmin, t]);
+  }, [
+    matrixData.teachers_matrix,
+    matrixData?.periods,
+    slots,
+    resolvedDaysHeader,
+    selectedYear,
+    selectedMonth,
+    timingPolicy,
+    isAdmin,
+    language,
+    t,
+  ]);
 
-  const filteredTeacherRows = useMemo(() => {
+  const filteredTeacherRows = useMemo<TeacherMatrixRow[]>(() => {
     let rows = enrichedTeacherRows;
+
     if (selectedTeacherId && selectedTeacherId !== 'ALL') {
       const targetIds = new Set(
         String(selectedTeacherId)
@@ -339,8 +426,54 @@ export function useTeacherAttendance({
         );
       }
     }
-    return rows;
-  }, [enrichedTeacherRows, selectedTeacherId]);
+
+    if (selectedSlotId && selectedSlotId !== 'ALL') {
+      const selectedSlotIds = String(selectedSlotId)
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => id && id !== 'ALL');
+      if (selectedSlotIds.length > 0) {
+        const selectedSlotSet = new Set(selectedSlotIds);
+        const targetNormNames = new Set(
+          selectedSlotIds
+            .map((sid) => {
+              const sl = (slots || []).find((s) => String(s.id) === sid);
+              return sl ? formatClassPeriodShortName(sl.name, sl.order ?? sl.period_order).toLowerCase() : '';
+            })
+            .filter(Boolean)
+        );
+        rows = rows.filter(
+          (r) =>
+            (r.period_slot_id && selectedSlotSet.has(String(r.period_slot_id))) ||
+            (r.period_name && targetNormNames.has(String(r.period_name).toLowerCase()))
+        );
+      }
+    }
+
+    // Recompute period_count & serial_number cleanly after all filters
+    const teacherSeqMap = new Map<string, number>();
+    const teacherRowCountMap = new Map<string, number>();
+    let seq = 0;
+    rows.forEach((r) => {
+      const tKey = String(r.teacher_id || r.id || '');
+      if (!teacherSeqMap.has(tKey)) {
+        seq += 1;
+        teacherSeqMap.set(tKey, seq);
+      }
+      teacherRowCountMap.set(tKey, (teacherRowCountMap.get(tKey) || 0) + 1);
+    });
+
+    return rows.map((r) => {
+      const tKey = String(r.teacher_id || r.id || '');
+      const span = teacherRowCountMap.get(tKey) || 1;
+      return {
+        ...r,
+        serial_number: teacherSeqMap.get(tKey) || r.serial_number,
+        period_count: span,
+        checkpoint_count: span,
+      };
+    });
+  }, [enrichedTeacherRows, selectedTeacherId, selectedSlotId, slots]);
 
   const uniqueTeachersCount = useMemo(() => {
     const set = new Set<string>();
@@ -348,26 +481,26 @@ export function useTeacherAttendance({
       if (r.teacher_id) set.add(String(r.teacher_id));
       else if (r.id) set.add(String(r.id));
     });
-    return set.size || matrixData.total_teachers || filteredTeacherRows.length;
-  }, [filteredTeacherRows, matrixData.total_teachers]);
+    return set.size;
+  }, [filteredTeacherRows]);
 
   const filteredTeacherIds = useMemo(
     () =>
       Array.from(
         new Set(
-          (enrichedTeacherRows || [])
+          (filteredTeacherRows || [])
             .map((r) => String(r.teacher_id || r.staff_id || r.id))
             .filter(Boolean)
         )
       ),
-    [enrichedTeacherRows]
+    [filteredTeacherRows]
   );
 
   const teacherRollMap = useMemo(() => {
     const map: Record<string, string | number> = {};
     (filteredTeacherRows || []).forEach((r, idx) => {
       const tid = String(r.teacher_id || r.staff_id || r.id || '');
-      const roll = r.roll_number ?? idx + 1;
+      const roll = r.serial_number ?? r.roll_number ?? idx + 1;
       if (tid && map[tid] === undefined) {
         map[tid] = roll;
       }
@@ -411,16 +544,16 @@ export function useTeacherAttendance({
         return typeof cell === 'object' ? cell?.status || '—' : cell || '—';
       });
       const cells = [
-        row.employee_id || row.roll_number || idx + 1,
+        row.employee_id || row.serial_number || row.roll_number || idx + 1,
         row.name || '',
         row.class_name || '',
-        `${row.period_name || ''}${row.time ? ` (${row.time})` : ''}`,
+        `${row.period_name || ''}${row.start_time ? ` (${row.start_time} - ${row.end_time || '--:--'})` : ''}`,
         ...dayCells,
-        row.totals.present,
-        row.totals.late,
-        row.totals.absent,
-        row.totals.on_leave,
-        `${row.totals.conduction_rate}%`,
+        row.totals?.present ?? 0,
+        row.totals?.late ?? 0,
+        row.totals?.absent ?? 0,
+        row.totals?.on_leave ?? 0,
+        `${row.totals?.conduction_rate ?? 0}%`,
       ];
       lines.push(cells.map(esc).join(','));
     });
@@ -442,8 +575,11 @@ export function useTeacherAttendance({
   }, [filteredTeacherRows, resolvedDaysHeader, selectedYear, selectedMonth, showToast, t]);
 
   return {
-    classes,
     departments,
+    classes,
+    sections,
+    groups,
+    teachers,
     isLoading,
     resolvedDaysHeader,
     filteredTeacherRows,

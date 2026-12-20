@@ -1,13 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import React, { useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MatrixIcon, PlusIcon, TimerIcon } from '@/components/ui/Icons';
 import {
   StudentAttendanceRegister,
-  type AttendanceSlotItem,
+  useConfiguredClassPeriodSlots,
 } from '@/modules/attendance/shared';
-import { getPeriodSlots } from '@/api/academy';
-import { attendanceFilters, periodCategoriesStore } from '@/utils/localStore';
-import { getLocalizedValue } from '@/i18n/localizedEntity';
+import { attendanceFilters } from '@/utils/localStore';
 import { useTenant } from '@/context/TenantContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useClassAttendanceTranslation } from './locales';
@@ -19,8 +17,8 @@ const PeriodSlotForm = lazy(
 
 /**
  * Class Attendance Matrix View
- * Reuses the unified StudentAttendanceRegister engine with DB-backed
- * dynamic Period Slots (`Time & Period`), empty-state onboarding, and zero hardcodes.
+ * Reuses the unified StudentAttendanceRegister engine and shared useConfiguredClassPeriodSlots
+ * hook with DB-backed dynamic Period Slots (`Time & Period`), empty-state onboarding, and zero hardcodes.
  */
 export default function ClassAttendanceView({
   departmentId: propDepartmentId,
@@ -37,85 +35,15 @@ export default function ClassAttendanceView({
   const { activeTenantId } = useTenant() as any;
   const { openDrawer, closeRightSidebar } = useRightSidebar() as any;
   const { t, language } = useClassAttendanceTranslation();
-
-  const [periods, setPeriods] = useState<AttendanceSlotItem[]>([]);
-  const [rawPeriodSlots, setRawPeriodSlots] = useState<any[]>([]);
-  const [periodsLoaded, setPeriodsLoaded] = useState<boolean>(false);
   const registerReloadRef = useRef<(() => void) | null>(null);
 
-  const loadPeriodsFromDb = useCallback(async () => {
-    try {
-      const data = await getPeriodSlots({
-        page_size: 200,
-        all: true,
-        ...(activeTenantId && activeTenantId !== 'ALL' ? { institution: activeTenantId } : {}),
-      });
-      const rawList = Array.isArray(data) ? data : data?.results || [];
-      const activeList = rawList.filter((s: any) => !s.is_deleted && s.is_active !== false);
-      setRawPeriodSlots(activeList);
-
-      const trackedSlots = activeList.filter((s: any) =>
-        periodCategoriesStore.isAttendanceTrackedForSlot(activeTenantId, s)
-      );
-
-      const mapped: AttendanceSlotItem[] = trackedSlots.map((s: any) => {
-        const localizedName =
-          getLocalizedValue(s.period_name_i18n, language) || s.period_name || '';
-        const timeStr =
-          s.start_time && s.end_time
-            ? `${String(s.start_time).slice(0, 5)} – ${String(s.end_time).slice(0, 5)}`
-            : s.start_time
-              ? String(s.start_time).slice(0, 5)
-              : '';
-        return {
-          id: String(s.id),
-          name: localizedName,
-          period_name: localizedName,
-          period_order: s.period_order,
-          start_time: s.start_time ? String(s.start_time).slice(0, 5) : '',
-          end_time: s.end_time ? String(s.end_time).slice(0, 5) : '',
-          time: timeStr,
-          student_class: s.student_class ? String(s.student_class) : null,
-          student_class_name: s.student_class_name || '',
-          section: s.section ? String(s.section) : null,
-          section_name: s.section_name || '',
-          effective_from: s.effective_from || undefined,
-          effective_to: s.effective_to || undefined,
-          is_deleted: Boolean(s.is_deleted),
-        };
-      });
-      setPeriods(mapped);
-    } catch {
-      setPeriods([]);
-      setRawPeriodSlots([]);
-    } finally {
-      setPeriodsLoaded(true);
-    }
-  }, [activeTenantId, language]);
-
-  useEffect(() => {
-    setPeriods([]);
-    setRawPeriodSlots([]);
-    setPeriodsLoaded(false);
-    loadPeriodsFromDb();
-
-    const handlePeriodsChanged = () => {
-      loadPeriodsFromDb();
-    };
-    window.addEventListener('spr_period_slots_updated', handlePeriodsChanged);
-    window.addEventListener('spr_period_categories_updated', handlePeriodsChanged);
-    return () => {
-      window.removeEventListener('spr_period_slots_updated', handlePeriodsChanged);
-      window.removeEventListener('spr_period_categories_updated', handlePeriodsChanged);
-    };
-  }, [activeTenantId, loadPeriodsFromDb]);
-
-  const handlePeriodsDiscovered = useCallback((discovered: AttendanceSlotItem[]) => {
-    setPeriods((prev) =>
-      prev.length === 0 && discovered.length > 0 ? discovered : prev
-    );
-    setPeriodsLoaded(true);
-  }, []);
+  const {
+    periods,
+    rawPeriodSlots,
+    periodsLoaded,
+    loadPeriodsFromDb,
+    handlePeriodsDiscovered,
+  } = useConfiguredClassPeriodSlots(activeTenantId, language);
 
   // Register inline Period Slot Creation Drawer so admins can configure a period directly
   useDrawerRegistration(

@@ -20,12 +20,14 @@ import Pagination from '@/components/ui/Pagination';
 import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { periodCategoriesStore } from '@/utils/localStore';
+import { getOrdinalPeriodLabel } from '@/stores/academic/routinePeriodStore';
 import RoutineCurriculumToolbar from '../components/RoutineCurriculumToolbar';
 import {
   buildRoutineCurriculumKpiCards,
   computeCurriculumMetrics,
   computePeriodMetrics,
   computeRoutineMetrics,
+  getCleanPeriodTitle,
 } from '../hooks';
 import { useRoutineCurriculumTranslation } from '../locales';
 import type { PeriodCategory, PeriodSlot } from '../types';
@@ -78,7 +80,6 @@ export default function PeriodSlotsManagementView({
   const { t, formatNumber, language } = useRoutineCurriculumTranslation();
 
   // Filters, Pagination & View Mode
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [deptFilter, setDeptFilter] = useState<string>('ALL');
   const [classFilter, setClassFilter] = useState<string>('ALL');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
@@ -137,17 +138,6 @@ export default function PeriodSlotsManagementView({
 
   const filteredSlots = useMemo(() => {
     const list = periodSlots.filter((slot) => {
-      const displayName = resolveSlotName(slot);
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const match =
-          displayName.toLowerCase().includes(q) ||
-          slot.period_name?.toLowerCase().includes(q) ||
-          slot.student_class_name?.toLowerCase().includes(q) ||
-          slot.section_name?.toLowerCase().includes(q) ||
-          slot.department_name?.toLowerCase().includes(q);
-        if (!match) return false;
-      }
       if (deptFilter !== 'ALL') {
         const slotDeptId = slot.department || slot.department_id;
         if (String(slotDeptId) !== String(deptFilter)) return false;
@@ -169,11 +159,11 @@ export default function PeriodSlotsManagementView({
     return [...list].sort(
       (a, b) => (Number(a.period_order) || 99) - (Number(b.period_order) || 99)
     );
-  }, [periodSlots, searchQuery, deptFilter, classFilter, sectionFilter, slotTypeFilter, resolveSlotName]);
+  }, [periodSlots, deptFilter, classFilter, sectionFilter, slotTypeFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, deptFilter, classFilter, sectionFilter, slotTypeFilter, activeTenantId]);
+  }, [deptFilter, classFilter, sectionFilter, slotTypeFilter, activeTenantId]);
 
   const paginatedSlots = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -202,7 +192,6 @@ export default function PeriodSlotsManagementView({
   }, [periodSlots, activeTenantId, t, formatNumber]);
 
   const handleResetFilters = () => {
-    setSearchQuery('');
     setDeptFilter('ALL');
     setClassFilter('ALL');
     setSectionFilter('ALL');
@@ -210,7 +199,6 @@ export default function PeriodSlotsManagementView({
   };
 
   useEffect(() => {
-    setSearchQuery('');
     setDeptFilter('ALL');
     setClassFilter('ALL');
     setSectionFilter('ALL');
@@ -218,15 +206,13 @@ export default function PeriodSlotsManagementView({
   }, [activeTenantId]);
 
   const hasActiveFilters = Boolean(
-    searchQuery.trim() ||
-      deptFilter !== 'ALL' ||
+    deptFilter !== 'ALL' ||
       classFilter !== 'ALL' ||
       sectionFilter !== 'ALL' ||
       slotTypeFilter !== 'ALL'
   );
 
   const activeFilterCount = [
-    searchQuery.trim() !== '',
     deptFilter !== 'ALL',
     classFilter !== 'ALL',
     sectionFilter !== 'ALL',
@@ -259,11 +245,17 @@ export default function PeriodSlotsManagementView({
         align: 'left' as const,
         headerClassName: 'py-3 px-4 min-w-[110px]',
         cellClassName: 'py-3.5 px-4',
-        render: (slot: PeriodSlot) => (
-          <span className="text-xs font-semibold theme-text-primary whitespace-nowrap">
-            {getSequenceLabel?.(slot.period_order || 1) || `#${formatNumber(slot.period_order || 1)}`}
-          </span>
-        ),
+        render: (slot: PeriodSlot) => {
+          const orderNum = slot.period_order || 1;
+          const slotLabel = getSequenceLabel?.(orderNum);
+          const displayOrdinal =
+            slotLabel && !slotLabel.startsWith('#') ? slotLabel : getOrdinalPeriodLabel(orderNum);
+          return (
+            <span className="text-xs font-semibold theme-text-primary whitespace-nowrap">
+              {displayOrdinal}
+            </span>
+          );
+        },
       },
       {
         header: t('periodNameCategoryColumn', 'Period Name & Category'),
@@ -275,10 +267,13 @@ export default function PeriodSlotsManagementView({
             slot
           );
 
+          const rawName = resolveSlotName(slot);
+          const cleanName = getCleanPeriodTitle(rawName) || rawName;
+
           return (
             <div className="space-y-1">
               <div className="font-bold theme-text-primary text-xs @[480px]:text-sm">
-                {resolveSlotName(slot)}
+                {cleanName}
               </div>
               {(categoryLabel || !isAttendanceTracked) && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -358,7 +353,10 @@ export default function PeriodSlotsManagementView({
     (slot: PeriodSlot) => {
       const categoryLabel = slot.slot_type ? getCategoryLabel?.(slot.slot_type) || '' : '';
       const orderNum = slot.period_order || 1;
-      const ordinal = getSequenceLabel?.(orderNum) || `#${formatNumber(orderNum)}`;
+      const rawSequence = getSequenceLabel?.(orderNum);
+      const ordinal =
+        rawSequence && !rawSequence.startsWith('#') ? rawSequence : getOrdinalPeriodLabel(orderNum);
+      const cleanName = getCleanPeriodTitle(resolveSlotName(slot)) || resolveSlotName(slot);
       const targetScopeDisplay = slot.student_class_name
         ? `${slot.student_class_name}${slot.section_name ? ` • ${slot.section_name}` : ` (${t('allSections', 'All Sections')})`}`
         : slot.department_name || t('institutionWide', 'Institution-Wide');
@@ -383,7 +381,7 @@ export default function PeriodSlotsManagementView({
                   )}
                 </div>
                 <h4 className="font-bold theme-text-primary text-sm leading-tight truncate group-hover:theme-accent transition-colors">
-                  {resolveSlotName(slot)}
+                  {cleanName}
                 </h4>
               </div>
 
@@ -438,7 +436,6 @@ export default function PeriodSlotsManagementView({
 
   const scopeItems = useMemo(() => {
     const items: Array<{ label: string; value?: string }> = [];
-    if (searchQuery.trim()) items.push({ label: t('searchLabel', 'Search'), value: `"${searchQuery.trim()}"` });
     if (deptFilter !== 'ALL') {
       const m = departments.find((d) => String(d.id) === String(deptFilter));
       if (m) items.push({ label: t('department', 'Department'), value: m.name });
@@ -462,7 +459,6 @@ export default function PeriodSlotsManagementView({
     }
     return items;
   }, [
-    searchQuery,
     deptFilter,
     classFilter,
     sectionFilter,
@@ -502,13 +498,11 @@ export default function PeriodSlotsManagementView({
 
       {/* Reusable Container-Responsive FilterBox Toolbar */}
       <RoutineCurriculumToolbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={t('searchPeriods', 'Search period name, class, section...')}
+        showSearch={false}
         primaryGridClassName={
           showSectionFilter
-            ? 'grid-cols-1 @[480px]:grid-cols-2 @[920px]:grid-cols-5'
-            : 'grid-cols-1 @[480px]:grid-cols-2 @[920px]:grid-cols-4'
+            ? 'grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-4'
+            : 'grid-cols-1 @[480px]:grid-cols-3'
         }
         primaryFilters={
           <>
@@ -595,7 +589,7 @@ export default function PeriodSlotsManagementView({
           }
           description={
             hasActiveFilters
-              ? t('emptyMatchDesc', 'No records match your current search and filter criteria.')
+              ? t('emptyFilterMatchDesc', 'No period slots match your selected filter criteria.')
               : t(
                   'emptyPeriodsDesc',
                   'Create daily period slots and routine schedules to organize classes and attendance.'

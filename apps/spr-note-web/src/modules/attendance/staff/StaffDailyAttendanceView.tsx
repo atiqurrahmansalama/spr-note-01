@@ -1,5 +1,6 @@
 import React, {
   useState,
+  useEffect,
   useMemo,
   useCallback,
   useRef,
@@ -7,13 +8,25 @@ import React, {
   lazy,
 } from 'react';
 import { useTenant } from '@/context/TenantContext';
+import { useAcademicSession } from '@/context/AcademicSessionContext';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
-import { auth as authStore } from '@/utils/localStore';
+import { academicYearsStore, auth as authStore } from '@/utils/localStore';
 import { isUserAcademyAdmin } from '@/utils/roleUtils';
-import { useAttendanceDateManager } from '@/modules/learning/class-attendance/hooks/useAttendanceDateManager';
 import { useAttendanceDateScheduleDrawer } from '@/modules/academy/calendar-events';
-import { useStaffTranslation } from './locales';
+import { useStaffTranslation } from '@/modules/staff-management/locales';
+import {
+  useAttendanceDateManager,
+  AttendanceTable,
+  TakeAttendanceButton,
+  AttendanceDateStepper,
+  AttendanceCellDetailsDrawer,
+  AttendanceRegisterDetailsDrawer,
+  useAttendanceRegisterDetailsTranslation,
+  AdminAttendanceDrawer,
+  type DayHeaderItem,
+  type AdminAttendanceSavePayload,
+} from '@/modules/attendance/shared';
 import {
   useStaffDailyAttendance,
   normalizeMultiFilterValue,
@@ -27,16 +40,7 @@ import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ActionMenu from '@/components/ui/ActionMenu';
-import { DepartmentSelect, DateRangePicker } from '@/components/selectors';
-import AttendanceTable, {
-  TakeAttendanceButton,
-  AttendanceDateStepper,
-  type DayHeaderItem,
-} from '@/components/common/AttendanceTable';
-import AttendanceCellDetailsDrawer from '@/components/common/AttendanceCellDetailsDrawer';
-import AdminAttendanceDrawer, {
-  type AdminAttendanceSavePayload,
-} from '@/components/common/AdminAttendanceDrawer';
+import { AcademicYearSelect, DepartmentSelect, DateRangePicker } from '@/components/selectors';
 import ScheduleTimelineDrawer, {
   type ScheduleTimelineItem,
 } from '@/components/common/ScheduleTimelineDrawer';
@@ -45,9 +49,9 @@ import {
   CalendarIcon,
   CloudIcon,
   DownloadIcon,
+  InfoIcon,
   PrintIcon,
   QrCodeIcon,
-  RefreshIcon,
   UsersIcon,
   TimelineIcon,
 } from '@/components/ui/Icons';
@@ -89,10 +93,18 @@ function parseMultiValues(raw: string): string[] {
   return parts.length > 0 ? parts : ['ALL'];
 }
 
-function StaffDailyAttendanceContent(): React.JSX.Element {
+export interface StaffDailyAttendanceViewProps {
+  isEmbedded?: boolean;
+}
+
+function StaffDailyAttendanceContent({
+  isEmbedded = false,
+}: StaffDailyAttendanceViewProps): React.JSX.Element {
   const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant() as any;
+  const { activeYear: globalActiveYear } = useAcademicSession();
   const { showToast } = useToast() as any;
   const { openDrawer, closeDrawer } = useRightSidebar() as any;
+  const { t: tDetails } = useAttendanceRegisterDetailsTranslation();
   const { t, language } = useStaffTranslation();
 
   const userProfile = useMemo(() => {
@@ -108,11 +120,21 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
 
   const isAdmin = isUserAcademyAdmin(userProfile, isMultiTenantAdmin, isAcademyAdmin);
 
+  const defaultAcademicYearId = String(
+    globalActiveYear?.id || academicYearsStore.getActiveYear(activeTenantId)?.id || ''
+  );
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>(defaultAcademicYearId);
+
+  useEffect(() => {
+    setSelectedAcademicYearId(defaultAcademicYearId);
+  }, [activeTenantId, defaultAcademicYearId]);
+
   // Unified Date & Master Calendar Manager
   const [hasCustomDateOverride, setHasCustomDateOverride] = useState<boolean>(false);
   const {
     minDate,
     maxDate,
+    activeAcademicYear,
     selectedYear,
     selectedMonth,
     startDate,
@@ -141,6 +163,8 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
     activeTenantId,
     moduleType: 'STAFF',
     isAdmin,
+    academicYearId: selectedAcademicYearId || null,
+    enforceAcademicBounds: Boolean(selectedAcademicYearId),
     hasCustomDateOverride,
   });
 
@@ -175,6 +199,7 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
     handleExportCsv,
   } = useStaffDailyAttendance({
     activeTenantId,
+    academicYearName: activeAcademicYear?.name || '',
     startDate,
     endDate,
     enrichedDaysHeader,
@@ -194,7 +219,7 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
     daysHeader: enrichedDaysHeader,
     isAdmin,
     moduleType: 'STAFF',
-    defaultImpacts: ['staff_attendance'],
+    defaultImpacts: DEFAULT_STAFF_CALENDAR_IMPACTS,
     onCalendarUpdated: () => setCalendarEventsVersion((v) => v + 1),
   });
 
@@ -431,21 +456,28 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
     openDrawer('staff_daily_qr_checkin');
   }, [openDrawer]);
 
+  const isNonDefaultAcademicYear = Boolean(
+    selectedAcademicYearId && defaultAcademicYearId && selectedAcademicYearId !== defaultAcademicYearId
+  );
+
   const handleResetAllFilters = useCallback(() => {
+    setSelectedAcademicYearId(defaultAcademicYearId);
     setSelectedDepartmentId('ALL');
     setSelectedRoleType('ALL');
     setSelectedStaffId('ALL');
     setHasCustomDateOverride(false);
     handleResetDate();
-  }, [handleResetDate]);
+  }, [defaultAcademicYearId, handleResetDate]);
 
   const hasActiveFilters =
+    isNonDefaultAcademicYear ||
     selectedDepartmentId !== 'ALL' ||
     selectedRoleType !== 'ALL' ||
     selectedStaffId !== 'ALL' ||
     hasCustomDateOverride;
 
   const activeFilterCount = [
+    isNonDefaultAcademicYear,
     selectedDepartmentId !== 'ALL',
     selectedRoleType !== 'ALL',
     selectedStaffId !== 'ALL',
@@ -471,6 +503,12 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
 
   const scopeItems: FilterBoxScopeItem[] = useMemo(() => {
     const items: FilterBoxScopeItem[] = [];
+    if (isNonDefaultAcademicYear && activeAcademicYear?.name) {
+      items.push({
+        label: t('dailyAttendance.academicYearLabel', 'Academic Year'),
+        value: activeAcademicYear.name,
+      });
+    }
     if (selectedDepartmentId !== 'ALL') {
       items.push({
         label: t('dailyAttendance.departmentLabel', 'Department'),
@@ -500,8 +538,63 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
     return items;
   }, [selectedDepartmentId, selectedRoleType, selectedStaffId, t]);
 
+  const handleOpenRegisterDetails = useCallback(() => {
+    openDrawer('staff_daily_register_details');
+  }, [openDrawer]);
+
+  useDrawerRegistration(
+    'staff_daily_register_details',
+    () => ({
+      title: tDetails('drawerTitle', 'Attendance Details'),
+      category: t('dailyAttendance.title', 'Staff Daily Attendance'),
+      icon: InfoIcon,
+      width: 480,
+      content: (
+        <AttendanceRegisterDetailsDrawer
+          moduleKind="STAFF"
+          activeTenantId={activeTenantId}
+          activeAcademicYear={activeAcademicYear}
+          minDate={minDate}
+          maxDate={maxDate}
+          gregorianTitle={gregorianTitle}
+          hijriTitle={hijriTitle}
+          isHijriEnabled={isHijriEnabled}
+          daysHeader={enrichedDaysHeader}
+          rows={staffRows}
+          totalCount={staffRows.length}
+          scopeItems={scopeItems.map((s) => ({ label: s.label, value: String(s.value || '') }))}
+          timingPolicy={timingPolicy}
+          pendingSyncCount={pendingSyncCount}
+          onClose={closeDrawer}
+        />
+      ),
+    }),
+    [
+      tDetails,
+      t,
+      activeTenantId,
+      activeAcademicYear,
+      minDate,
+      maxDate,
+      gregorianTitle,
+      hijriTitle,
+      isHijriEnabled,
+      enrichedDaysHeader,
+      staffRows,
+      scopeItems,
+      timingPolicy,
+      pendingSyncCount,
+      closeDrawer,
+    ]
+  );
+
   const actionMenuItems = useMemo(
     () => [
+      {
+        label: tDetails('menuLabel', 'Attendance Details'),
+        icon: InfoIcon,
+        onClick: handleOpenRegisterDetails,
+      },
       {
         label: t('dailyAttendance.exportCsv', 'Export CSV'),
         icon: DownloadIcon,
@@ -521,13 +614,8 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
             },
           ]
         : []),
-      {
-        label: t('dailyAttendance.refreshData', 'Refresh Data'),
-        icon: RefreshIcon,
-        onClick: loadData,
-      },
     ],
-    [handleExportCsv, isAdmin, loadData, t]
+    [tDetails, handleOpenRegisterDetails, handleExportCsv, isAdmin, t]
   );
 
   const footerActions = useMemo(
@@ -593,7 +681,7 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
   );
 
   return (
-    <PageContainer isFullscreen={isFullscreen} className="space-y-4">
+    <PageContainer isEmbedded={isEmbedded} isFullscreen={isFullscreen} className="space-y-4">
       {isFullscreen && (
         <div className="shrink-0 px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl theme-bg-surface border-0 flex items-center justify-between gap-3 shadow-xs print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -681,7 +769,18 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
               </div>
 
               {/* Container-Responsive Multi-Select Filters Row */}
-              <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[920px]:grid-cols-4 gap-3 items-end">
+              <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[920px]:grid-cols-3 @[1160px]:grid-cols-5 gap-3 items-end">
+                <AcademicYearSelect
+                  label={t('dailyAttendance.academicYearLabel', 'Academic Year')}
+                  value={selectedAcademicYearId || String(activeAcademicYear?.id || '')}
+                  onChange={(val: string) => {
+                    setSelectedAcademicYearId(val || '');
+                    setHasCustomDateOverride(false);
+                  }}
+                  searchable={false}
+                  size="md"
+                />
+
                 <DepartmentSelect
                   label={t('dailyAttendance.departmentLabel', 'Department')}
                   multiple={true}
@@ -734,6 +833,7 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
                     setHasCustomDateOverride(false);
                     handleResetDate();
                   }}
+                  showReset={hasCustomDateOverride}
                 />
               </div>
             </div>
@@ -798,10 +898,14 @@ function StaffDailyAttendanceContent(): React.JSX.Element {
   );
 }
 
-export default function StaffDailyAttendanceView(): React.JSX.Element {
+const DEFAULT_STAFF_CALENDAR_IMPACTS = ['staff_attendance'];
+
+export default function StaffDailyAttendanceView({
+  isEmbedded = false,
+}: StaffDailyAttendanceViewProps): React.JSX.Element {
   return (
     <ErrorBoundary>
-      <StaffDailyAttendanceContent />
+      <StaffDailyAttendanceContent isEmbedded={isEmbedded} />
     </ErrorBoundary>
   );
 }

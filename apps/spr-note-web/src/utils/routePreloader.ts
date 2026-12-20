@@ -34,7 +34,7 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   "/academy/residential-quarters": () => import("../modules/academy/residential/ResidentialHubView"),
 
   // Daily Classroom
-  "/attendance/students/monthly-matrix": () => import("../modules/learning/class-attendance/ClassAttendanceView"),
+  "/attendance/students/monthly-matrix": () => import("../modules/attendance/class/ClassAttendanceView"),
   "/attendance/qr-scanner": () => import("../modules/attendance/qr-scanner/QrAttendanceHubView"),
   "/studies/lesson-management": () => import("../modules/learning/daily-classroom/DailyClassroomHubView"),
   "/studies/progress-management": () => import("../modules/learning/daily-classroom/DailyClassroomHubView"),
@@ -51,8 +51,8 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   "/attendance/students/residential": () => import("../modules/attendance/ResidentialAttendanceView"),
   "/admission": () => import("../modules/student-management/admission/StudentAdmissionView"),
   "/staff/roster": () => import("../modules/staff-management/TeacherStaffRosterView"),
-  "/staff/teacher-attendance": () => import("../modules/staff-management/TeacherAttendanceView"),
-  "/staff/attendance": () => import("../modules/staff-management/StaffDailyAttendanceView"),
+  "/staff/teacher-attendance": () => import("../modules/attendance/staff/StaffAttendanceHubView"),
+  "/staff/attendance": () => import("../modules/attendance/staff/StaffAttendanceHubView"),
   "/staff/onboarding": () => import("../modules/staff-management/onboarding/StaffOnboardingView"),
 
   // Finance & Accounts

@@ -113,7 +113,6 @@ interface MatchedDateScheduleContentProps {
   dateStr: string;
   initialEventId?: string | null;
   readOnly: boolean;
-  onSelectEvent?: (evt: CalendarEvent) => void;
   onEdit: (evt: CalendarEvent) => void;
   onDelete: (deleteInfo: any, targetEvt: CalendarEvent) => void;
   onClose: () => void;
@@ -124,7 +123,6 @@ function MatchedDateScheduleContent({
   dateStr,
   initialEventId,
   readOnly,
-  onSelectEvent,
   onEdit,
   onDelete,
   onClose,
@@ -135,17 +133,15 @@ function MatchedDateScheduleContent({
         events.findIndex((e) => String(e.id) === String(initialEventId))
       )
     : 0;
-  const [selectedIdx, setSelectedIdx] = useState(initialIndex);
-  const activeEvent =
-    (initialEventId && events.find((e) => String(e.id) === String(initialEventId))) ||
-    events[selectedIdx] ||
-    events[0];
+  const [selectedIdx, setSelectedIdx] = useState<number>(initialIndex);
+  const safeIdx = selectedIdx >= 0 && selectedIdx < events.length ? selectedIdx : 0;
+  const activeEvent = events[safeIdx] || events[0];
   if (!activeEvent) return null;
 
   if (events.length === 1) {
     return (
       <TimeScheduleDetailDrawer
-        key={`att-detail-${activeEvent.id}-${dateStr}`}
+        key={`att-detail-${activeEvent.id || 0}-${dateStr}`}
         event={activeEvent}
         currentDate={dateStr}
         initialDate={dateStr}
@@ -161,15 +157,12 @@ function MatchedDateScheduleContent({
     <div className="space-y-4">
       <div className="flex items-center gap-1.5 flex-wrap">
         {events.map((evt, idx) => {
-          const isActive = String(evt.id) === String(activeEvent.id);
+          const isActive = idx === safeIdx;
           return (
             <button
-              key={evt.id || idx}
+              key={evt.id ? `${evt.id}-${idx}` : idx}
               type="button"
-              onClick={() => {
-                setSelectedIdx(idx);
-                onSelectEvent?.(evt);
-              }}
+              onClick={() => setSelectedIdx(idx)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border-0 ${
                 isActive
                   ? 'theme-bg-accent theme-accent-text shadow-xs'
@@ -183,7 +176,7 @@ function MatchedDateScheduleContent({
       </div>
 
       <TimeScheduleDetailDrawer
-        key={`att-detail-${activeEvent.id}-${dateStr}`}
+        key={`att-detail-${activeEvent.id || safeIdx}-${dateStr}`}
         event={activeEvent}
         currentDate={dateStr}
         initialDate={dateStr}
@@ -227,6 +220,8 @@ export function useAttendanceDateScheduleDrawer({
   daysHeaderRef.current = daysHeader;
   const onCalendarUpdatedRef = useRef<(() => void) | undefined>(onCalendarUpdated);
   onCalendarUpdatedRef.current = onCalendarUpdated;
+  const defaultImpactsRef = useRef<string[] | undefined>(defaultImpacts);
+  defaultImpactsRef.current = defaultImpacts;
 
   useDrawerRegistration(
     'schedule',
@@ -301,18 +296,11 @@ export function useAttendanceDateScheduleDrawer({
           size: 'md' as const,
           content: (
             <MatchedDateScheduleContent
+              key={`matched-events-${dateStr}-${eventsToShow.map((e, i) => e.id || i).join('_')}`}
               events={eventsToShow}
               dateStr={dateStr}
               initialEventId={eventId}
               readOnly={!isAdmin}
-              onSelectEvent={(evt) => {
-                openDrawer('schedule', {
-                  mode: 'detail',
-                  date: dateStr,
-                  eventId: evt.id,
-                  category: evt.category || defaultCategory,
-                });
-              }}
               onEdit={(evt) => {
                 openDrawer('schedule', {
                   mode: 'edit',
@@ -328,7 +316,7 @@ export function useAttendanceDateScheduleDrawer({
                 masterCalendarStore.deleteEvent(activeTenantId, id, opts);
                 showToast(t('deleteSuccess', 'Schedule removed successfully.'), 'info');
                 closeDrawer();
-                onCalendarUpdated?.();
+                onCalendarUpdatedRef.current?.();
                 void syncCalendarDeleteToServer(activeTenantId, id, opts);
               }}
               onClose={closeDrawer}
@@ -361,7 +349,7 @@ export function useAttendanceDateScheduleDrawer({
             event={eventToEdit}
             initialDate={dateStr}
             defaultCategory={targetCategory}
-            defaultImpacts={defaultImpacts}
+            defaultImpacts={defaultImpactsRef.current}
             onSave={(savedData: any) => {
               let savedRecord: any = null;
               if (savedData?.id) {
@@ -388,7 +376,6 @@ export function useAttendanceDateScheduleDrawer({
       isAdmin,
       defaultCategory,
       moduleType,
-      defaultImpacts,
       openDrawer,
       closeDrawer,
       showToast,
