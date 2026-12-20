@@ -910,7 +910,6 @@ export default function StudentAttendanceRegister({
           size="sm"
           disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
         />
-        <ActionMenu items={headerActionMenuItems} size="sm" />
       </div>
     ),
     [
@@ -923,8 +922,12 @@ export default function StudentAttendanceRegister({
       activeSlots.length,
       isEditing,
       handleToggleTakeAttendance,
-      headerActionMenuItems,
     ]
+  );
+
+  const registerActionMenu = useMemo(
+    () => <ActionMenu items={headerActionMenuItems} size="sm" align="right" />,
+    [headerActionMenuItems]
   );
 
   const defaultAcademicYearId = String(
@@ -1021,6 +1024,7 @@ export default function StudentAttendanceRegister({
           onRefresh={handleRefreshRegister}
           isRefreshing={isLoading}
           footerActions={registerFooterActions}
+          actionMenu={registerActionMenu}
         />
       )}
 

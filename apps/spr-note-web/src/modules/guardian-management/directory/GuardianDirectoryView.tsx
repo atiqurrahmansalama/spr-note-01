@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageContainer } from '@/components/layout';
+import { PageContainer, DrawerContainer } from '@/components/layout';
 import PageHeader from '@/components/ui/PageHeader';
 import MetricsGrid from '@/components/ui/MetricsGrid';
 import FilterBox from '@/components/ui/FilterBox';
@@ -15,6 +15,7 @@ import {
   ArrowsRightLeftIcon,
   BanIcon,
   CheckCircleIcon,
+  ClockIcon,
   EditIcon,
   EyeIcon,
   KeyIcon,
@@ -30,6 +31,7 @@ import {
   UsersIcon,
 } from '@/components/ui/Icons';
 import { useRightSidebar } from '@/context/RightSidebarContext';
+import { EntryExitLogPanel } from '@/modules/attendance/entry-exit';
 import { fetchWithAuth } from '@/utils/authService';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useGuardianTranslation } from '../locales';
@@ -309,6 +311,38 @@ export const GuardianDirectoryView: React.FC = () => {
                   label: t('editGuardian', 'Edit Profile'),
                   icon: EditIcon,
                   onClick: () => openGuardianDrawer(g),
+                },
+                {
+                  id: 'entry-exit',
+                  label: t('entryExit', 'Entry & Exit'),
+                  icon: ClockIcon,
+                  onClick: () => {
+                    const gName =
+                      getLocalizedValue(g.name_i18n, language) ||
+                      g.name_en ||
+                      g.name_bn ||
+                      'Guardian';
+                    openRightSidebar({
+                      title: t('entryExit', 'Entry & Exit'),
+                      subtitle: gName,
+                      category: t('guardiansHeader', 'Guardian Directory'),
+                      icon: ClockIcon,
+                      width: 680,
+                      content: (
+                        <DrawerContainer padding="none">
+                          <EntryExitLogPanel
+                            key={`guardian-dir-gate-${g.id}`}
+                            entityScope="VISITOR"
+                            personName={gName}
+                            lockedBarcode={g.guardian_code}
+                            defaultSearchQuery={g.guardian_code || gName}
+                            defaultRemarks="Guardian Campus Visit / Pickup"
+                            compact={true}
+                          />
+                        </DrawerContainer>
+                      ),
+                    });
+                  },
                 },
                 {
                   id: 'reset-password',

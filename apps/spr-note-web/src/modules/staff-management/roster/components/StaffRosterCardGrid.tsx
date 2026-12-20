@@ -18,6 +18,8 @@ interface StaffRosterCardGridProps {
   isLoading: boolean;
   onOpenClassesModal: (staff: StaffMember) => void;
   onOpenDutiesModal: (staff: StaffMember) => void;
+  onOpenOperationalDuties?: (staff: StaffMember) => void;
+  onOpenAttendanceLogs?: (staff: StaffMember) => void;
   onResetPassword?: (staff: StaffMember) => void;
   onDeleteStaff: (staff: StaffMember) => void;
 }
@@ -28,6 +30,8 @@ export const StaffRosterCardGrid: React.FC<StaffRosterCardGridProps> = ({
   isLoading,
   onOpenClassesModal,
   onOpenDutiesModal,
+  onOpenOperationalDuties,
+  onOpenAttendanceLogs,
   onResetPassword,
   onDeleteStaff,
 }) => {
@@ -41,6 +45,8 @@ export const StaffRosterCardGrid: React.FC<StaffRosterCardGridProps> = ({
       onNavigateProfile: (url) => navigate(url),
       onOpenClassesModal,
       onOpenDutiesModal,
+      onOpenOperationalDuties,
+      onOpenAttendanceLogs,
       onResetPassword,
       onDeleteStaff,
     });

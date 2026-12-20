@@ -29,6 +29,7 @@ export const ar = {
   colActions: 'إجراءات',
   viewProfile: 'عرض الملف الكامل',
   editGuardian: 'تعديل الملف',
+  entryExit: 'الدخول والخروج',
   resetPassword: 'إعادة تعيين كلمة المرور',
   enablePortal: 'تفعيل البوابة',
   disablePortal: 'تعطيل البوابة',

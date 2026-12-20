@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PageContainer } from '@/components/layout';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmModal } from '@/components/ui/Modal';
-import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import { AnnouncementListSkeleton } from '@/components/ui/ModuleSkeletons';
 import { BellIcon, PlusIcon, RefreshIcon } from '@/components/ui/Icons';
 import { useRightSidebar } from '@/context/RightSidebarContext';
 import { useTranslation } from '@/i18n';
@@ -162,9 +162,7 @@ export const AnnouncementsHubView: React.FC = () => {
         />
 
         {loading && announcements.length === 0 ? (
-          <RouteLoadingFallback
-            title={t('loadingAnnouncements', 'Loading Announcements...')}
-          />
+          <AnnouncementListSkeleton />
         ) : announcements.length === 0 ? (
           <EmptyState
             variant="flat"

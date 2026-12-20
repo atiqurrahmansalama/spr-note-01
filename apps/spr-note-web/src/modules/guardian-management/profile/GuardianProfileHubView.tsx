@@ -8,6 +8,7 @@ import CustomInput from '@/components/ui/custom-input';
 import {
   BanknotesIcon,
   ChevronLeftIcon,
+  ClockIcon,
   EditIcon,
   IdentificationIcon,
   KeyIcon,
@@ -34,6 +35,7 @@ import {
 import { fetchWithAuth } from '@/utils/authService';
 import { useRightSidebar } from '@/context/RightSidebarContext';
 import { useToast } from '@/context/ToastContext';
+import { EntryExitLogPanel } from '@/modules/attendance/entry-exit';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useGuardianTranslation } from '../locales';
 import { GuardianDrawerForm } from '../directory/GuardianDrawerForm';
@@ -297,6 +299,11 @@ export const GuardianProfileHubView: React.FC = () => {
             label: `${t('tabCommunications', 'PTM & Comm Logs')} (${formatNumber(comms.length)})`,
             icon: MessageSquareIcon,
           },
+          {
+            id: 'entry_exit',
+            label: t('entryExit', 'Entry & Exit'),
+            icon: ClockIcon,
+          },
         ]}
       />
 
@@ -433,6 +440,21 @@ export const GuardianProfileHubView: React.FC = () => {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Tab 4: Portal Access & Credentials */}
+      {activeTab === 'entry_exit' && (
+        <EntryExitLogPanel
+          key={`guardian-entry-exit-${guardian.id}`}
+          entityScope="VISITOR"
+          personName={displayName}
+          lockedBarcode={guardian.guardian_code}
+          defaultSearchQuery={guardian.guardian_code || displayName}
+          defaultRemarks="Guardian Campus Visit / Pickup"
+          compact={false}
+          title={t('entryExit', 'Entry & Exit')}
+          subtitle="Campus gate entry, exit, pickup pass, and QR verification records for this guardian."
+        />
       )}
 
       {/* Tab 4: Portal Access & Credentials */}

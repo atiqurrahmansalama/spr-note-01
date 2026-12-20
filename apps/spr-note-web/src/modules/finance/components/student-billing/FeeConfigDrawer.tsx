@@ -1,0 +1,286 @@
+import React, { useState, useMemo } from 'react';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import CustomCheckbox from '@/components/ui/CustomCheckbox';
+import { ClassSelect, DepartmentSelect, GroupSelect } from '@/components/selectors';
+import { InvoiceIcon } from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
+import { useFinanceTranslation } from '../../locales';
+import type { ChartOfAccount, FeeFrequency, FeeHead, FeeStructure } from '../../types';
+
+export interface FeeConfigDrawerProps {
+  mode: 'head' | 'structure';
+  initialHead?: FeeHead | null;
+  initialStructure?: FeeStructure | null;
+  feeHeads: FeeHead[];
+  accounts: ChartOfAccount[];
+  onClose: () => void;
+  onSaveFeeHead: (payload: Partial<FeeHead>, editId?: string) => Promise<unknown>;
+  onSaveFeeStructure: (payload: Partial<FeeStructure>, editId?: string) => Promise<unknown>;
+}
+
+export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
+  mode,
+  initialHead = null,
+  initialStructure = null,
+  feeHeads,
+  accounts,
+  onClose,
+  onSaveFeeHead,
+  onSaveFeeStructure,
+}) => {
+  const { t } = useFinanceTranslation();
+  const { showToast } = useToast() as any;
+
+  // FeeHead state
+  const [code, setCode] = useState(initialHead?.code || '');
+  const [name, setName] = useState(initialHead?.name || '');
+  const [nameBn, setNameBn] = useState(initialHead?.name_bn || '');
+  const [frequency, setFrequency] = useState<FeeFrequency>(initialHead?.frequency || 'MONTHLY');
+  const [defaultAmount, setDefaultAmount] = useState(
+    initialHead ? String(initialHead.default_amount || '') : ''
+  );
+  const [glAccountId, setGlAccountId] = useState(initialHead?.gl_account || '');
+  const [isOptional, setIsOptional] = useState(Boolean(initialHead?.is_optional));
+
+  // FeeStructure state
+  const [feeHeadId, setFeeHeadId] = useState(initialStructure?.fee_head || '');
+  const [departmentId, setDepartmentId] = useState(initialStructure?.department || '');
+  const [classId, setClassId] = useState(initialStructure?.student_class || '');
+  const [groupId, setGroupId] = useState(initialStructure?.student_group || '');
+  const [structureAmount, setStructureAmount] = useState(
+    initialStructure ? String(initialStructure.amount || '') : ''
+  );
+  const [isActive, setIsActive] = useState(initialStructure?.is_active ?? true);
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const revenueAccounts = useMemo(
+    () => [
+      { value: '', label: 'Default Revenue Account' },
+      ...accounts
+        .filter((a) => !a.is_group && a.category === 'REVENUE')
+        .map((a) => ({
+          value: a.id,
+          label: `${a.code} • ${a.name_en}`,
+        })),
+    ],
+    [accounts]
+  );
+
+  const feeHeadOptions = useMemo(
+    () =>
+      feeHeads.map((fh) => ({
+        value: fh.id,
+        label: `${fh.code} • ${fh.name}`,
+        description: `Default ৳ ${fh.default_amount} (${fh.frequency})`,
+      })),
+    [feeHeads]
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      if (mode === 'head') {
+        if (!code.trim() || !name.trim()) {
+          showToast('Code and Fee Head Name are required', 'error');
+          setSubmitting(false);
+          return;
+        }
+        await onSaveFeeHead(
+          {
+            code: code.trim().toUpperCase(),
+            name: name.trim(),
+            name_bn: nameBn.trim(),
+            frequency,
+            default_amount: parseFloat(defaultAmount) || 0,
+            gl_account: glAccountId || null,
+            is_optional: isOptional,
+            is_active: true,
+          },
+          initialHead?.id
+        );
+      } else {
+        if (!feeHeadId || !structureAmount) {
+          showToast('Please select a Fee Head and amount', 'error');
+          setSubmitting(false);
+          return;
+        }
+        await onSaveFeeStructure(
+          {
+            fee_head: feeHeadId,
+            department: departmentId || null,
+            student_class: classId || null,
+            student_group: groupId || null,
+            amount: parseFloat(structureAmount) || 0,
+            is_active: isActive,
+          },
+          initialStructure?.id
+        );
+      }
+      showToast(t('savedSuccess', 'Saved successfully'), 'success');
+      onClose();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to save configuration', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col h-full justify-between">
+      <DrawerContainer padding="none" className="space-y-6 pt-2">
+        {mode === 'head' ? (
+          <DrawerSection title={t('feeHeads', 'Fee Head Definition')} icon={InvoiceIcon}>
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+              <CustomInput
+                label={t('feeHeadCode', 'Code')}
+                value={code}
+                onChange={(val: string) => setCode(String(val ?? ''))}
+                placeholder="e.g. TUITION"
+                required
+              />
+              <CustomSelect
+                label={t('frequency', 'Frequency')}
+                value={frequency}
+                onChange={(val: string) => setFrequency(val as FeeFrequency)}
+                options={[
+                  { value: 'MONTHLY', label: 'Monthly' },
+                  { value: 'ONCE', label: 'One-Time / Admission' },
+                  { value: 'TERMLY', label: 'Termly / Semester' },
+                  { value: 'ANNUAL', label: 'Annual' },
+                  { value: 'AD_HOC', label: 'Ad-Hoc' },
+                ]}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <CustomInput
+                label={t('feeHeadName', 'Fee Head Name (EN)')}
+                value={name}
+                onChange={(val: string) => setName(String(val ?? ''))}
+                placeholder="Monthly Tuition Fee"
+                required
+              />
+              <CustomInput
+                label="Fee Head Label (Optional Alt)"
+                value={nameBn}
+                onChange={(val: string) => setNameBn(String(val ?? ''))}
+                placeholder="Localized display name"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <CustomInput
+                label="Default Amount (৳)"
+                type="number"
+                min="0"
+                step="0.01"
+                value={defaultAmount}
+                onChange={(val: string) => setDefaultAmount(String(val ?? ''))}
+                placeholder="1500"
+              />
+              <CustomSelect
+                label={t('glAccount', 'Revenue GL Account')}
+                value={glAccountId}
+                onChange={(val: string) => setGlAccountId(val || '')}
+                options={revenueAccounts}
+                searchable
+              />
+            </div>
+
+            <div className="pt-3">
+              <CustomCheckbox
+                label="Optional Fee Head (exclude from mandatory batch billing)"
+                checked={isOptional}
+                onChange={(checked: boolean) => setIsOptional(checked)}
+              />
+            </div>
+          </DrawerSection>
+        ) : (
+          <DrawerSection title={t('configureFee', 'Class Fee Schedule')} icon={InvoiceIcon}>
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+              <CustomSelect
+                label={t('feeHeads', 'Fee Head')}
+                value={feeHeadId}
+                onChange={(val: string) => {
+                  setFeeHeadId(val);
+                  const found = feeHeads.find((f) => f.id === val);
+                  if (found && !structureAmount) {
+                    setStructureAmount(String(found.default_amount || ''));
+                  }
+                }}
+                options={feeHeadOptions}
+                searchable
+                required
+              />
+              <CustomInput
+                label={`${t('amount', 'Schedule Amount')} (৳)`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={structureAmount}
+                onChange={(val: string) => setStructureAmount(String(val ?? ''))}
+                placeholder="1500"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <DepartmentSelect
+                value={departmentId}
+                onChange={(val: string) => {
+                  setDepartmentId(val || '');
+                  setClassId('');
+                  setGroupId('');
+                }}
+                allowAll
+                allValue=""
+              />
+              <ClassSelect
+                label={t('classLabel', 'Target Class')}
+                value={classId}
+                departmentId={departmentId || null}
+                onChange={(val: string) => {
+                  setClassId(val || '');
+                  setGroupId('');
+                }}
+                allowAll
+                allValue=""
+                allLabel={t('allClasses', 'All Classes')}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4 items-center">
+              <GroupSelect
+                label={t('groupLabel', 'Target Group')}
+                value={groupId}
+                classId={classId || null}
+                onChange={(val: string) => setGroupId(val || '')}
+                allowAll
+                allValue=""
+              />
+              <div className="pt-5">
+                <CustomCheckbox
+                  label="Schedule Active"
+                  checked={isActive}
+                  onChange={(checked: boolean) => setIsActive(checked)}
+                />
+              </div>
+            </div>
+          </DrawerSection>
+        )}
+      </DrawerContainer>
+
+      <DrawerFooter
+        onCancel={onClose}
+        onSubmit={true}
+        saveLabel="Save Configuration"
+        isSubmitting={submitting}
+        saveIcon={InvoiceIcon}
+      />
+    </form>
+  );
+};

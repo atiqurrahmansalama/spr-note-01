@@ -7,6 +7,7 @@ import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEnti
 import { ClockIcon, TimerIcon } from '@/components/ui/Icons';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
+import { TeacherSelect } from '@/components/selectors';
 import { CustomTimePicker, formatDisplayTime } from '@repo/ui';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import AcademicScopePicker from '@/components/common/AcademicScopePicker';
@@ -46,6 +47,7 @@ interface PeriodFormState {
   department: string;
   student_class: string;
   section: string;
+  teacher: string;
   effective_from: string;
 }
 
@@ -127,6 +129,7 @@ export default function PeriodSlotForm({
           ? String(defaultClassId)
           : '',
       section: editingSlot?.section ? String(editingSlot.section) : '',
+      teacher: editingSlot?.teacher ? String(editingSlot.teacher) : '',
       effective_from: editingSlot?.effective_from || sessionMinDate,
     };
   });
@@ -238,6 +241,7 @@ export default function PeriodSlotForm({
         department: editingSlot.department ? String(editingSlot.department) : '',
         student_class: editingSlot.student_class ? String(editingSlot.student_class) : '',
         section: editingSlot.section ? String(editingSlot.section) : '',
+        teacher: editingSlot.teacher ? String(editingSlot.teacher) : '',
         effective_from: editingSlot.effective_from || sessionMinDate,
       });
       setSectionScope(editingSlot.section ? 'SPECIFIC' : 'ALL');
@@ -425,7 +429,7 @@ export default function PeriodSlotForm({
       student_class: formData.student_class || null,
       section: finalSection,
       branch: null,
-      teacher: null,
+      teacher: formData.teacher || null,
       is_active: true,
     };
 
@@ -689,6 +693,20 @@ export default function PeriodSlotForm({
             sections={sections}
             requiredClass={false}
             showPeriod={false}
+          />
+
+          <TeacherSelect
+            label={t('assignedTeacherLabel', 'Assigned Teacher (Optional)')}
+            value={formData.teacher}
+            onChange={(val: string) =>
+              setFormData((prev) => ({ ...prev, teacher: String(val || '') }))
+            }
+            valueKey="id"
+            onlyTeachers={true}
+            allowAll={true}
+            allLabel={t('noSpecificTeacher', 'No Specific Teacher')}
+            allValue=""
+            searchable={true}
           />
 
           <ReusableCalendar

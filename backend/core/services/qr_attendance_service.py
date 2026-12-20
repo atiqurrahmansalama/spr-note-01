@@ -619,27 +619,46 @@ def process_qr_attendance_scan(
     local_time = local_dt.time()
 
     matched_teacher = None
-    if staff and staff.user and hasattr(staff.user, "teacher_profile"):
-        matched_teacher = staff.user.teacher_profile
+    if staff and staff.user:
+        if hasattr(staff.user, "teacher_profile"):
+            matched_teacher = staff.user.teacher_profile
+        elif clean_mode == "GATE":
+            matched_teacher, _ = TeacherProfile.objects.get_or_create(
+                user=staff.user,
+                defaults={
+                    "name_en": getattr(staff.user, "name", "") or staff.employee_id or "Staff",
+                    "designation": staff.designation or "Staff",
+                },
+            )
 
     if clean_mode == "GATE":
         if resolved_direction == "AUTO":
             if policy.qr_gate_auto_toggle_direction:
-                last_gate = GateEntryExitLog.objects.filter(
+                last_qs = GateEntryExitLog.objects.filter(
                     institution_id=institution_id,
                     punch_time__date=local_date,
-                    student=student,
-                    staff=matched_teacher,
-                ).order_by("-punch_time").first()
+                )
+                if student:
+                    last_qs = last_qs.filter(student=student)
+                elif matched_teacher:
+                    last_qs = last_qs.filter(staff=matched_teacher)
+                else:
+                    last_qs = last_qs.filter(barcode_or_rfid__iexact=identifier_key)
+                last_gate = last_qs.order_by("-punch_time").first()
                 resolved_direction = "EXIT" if (last_gate and last_gate.direction == "ENTRY") else "ENTRY"
             else:
                 resolved_direction = "ENTRY"
 
+        resolved_person_name = (
+            (getattr(student, "name_en", None) or getattr(student, "name", None) or getattr(student, "uniq_id", "") or "Student")
+            if student
+            else (_serialize_person_summary(None, staff)["name"] or identifier_key or "Staff")
+        )
         GateEntryExitLog.objects.create(
             institution_id=institution_id,
             student=student,
             staff=matched_teacher,
-            person_name=(student.name_en or student.name) if student else _serialize_person_summary(None, staff)["name"],
+            person_name=resolved_person_name,
             barcode_or_rfid=identifier_key,
             punch_time=punch_dt,
             direction=resolved_direction,

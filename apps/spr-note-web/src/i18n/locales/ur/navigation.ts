@@ -20,6 +20,7 @@ export const navigation = {
   monthlyRegister: 'ماہانہ رجسٹر',
   residentialAttendance: 'اقامتی حاضری',
   adhocHeadcount: 'ہنگامی گنتی',
+  entryExitLogs: 'انٹری اور ایگزٹ',
   attendanceSettings: 'حاضری کی ترتیبات',
   academy: 'ادارہ اور کیمپس',
   campusProfile: 'کیمپس ڈھانچہ',

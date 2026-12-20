@@ -20,6 +20,7 @@ export const navigation = {
   monthlyRegister: 'السجل الشهري',
   residentialAttendance: 'حضور السكن الداخلي',
   adhocHeadcount: 'الإحصاء الميداني',
+  entryExitLogs: 'الدخول والخروج',
   attendanceSettings: 'إعدادات الحضور',
   academy: 'المؤسسة والحرم',
   campusProfile: 'هيكل الحرم الجامعي',

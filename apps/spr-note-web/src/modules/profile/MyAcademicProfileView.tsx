@@ -5,7 +5,7 @@ import { auth as authStore } from '@/utils/localStore';
 import { useTenant } from '@/context/TenantContext';
 import { useTranslation } from '@/i18n';
 import { PageContainer } from '@/components/layout';
-import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import { ProfileHubSkeleton } from '@/components/ui/ModuleSkeletons';
 import EmptyState from '@/components/ui/EmptyState';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import {
@@ -129,10 +129,9 @@ export const MyAcademicProfileView: React.FC = () => {
 
   if (loading && !staffId && linkedStudents.length === 0) {
     return (
-      <RouteLoadingFallback
-        title={t('loadingMyAcademicProfileTitle', 'Loading Academic Profile...')}
-        subtitle={t('loadingMyAcademicProfileSubtitle', 'Resolving your linked staff or student record')}
-      />
+      <PageContainer maxWidth="4xl">
+        <ProfileHubSkeleton />
+      </PageContainer>
     );
   }
 

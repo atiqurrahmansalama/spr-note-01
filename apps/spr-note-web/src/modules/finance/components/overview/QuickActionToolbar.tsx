@@ -1,13 +1,13 @@
 import React from 'react';
-import { useTranslation } from '../../../../i18n';
-import { 
-  BanknotesIcon, 
-  InvoiceIcon, 
-  ScaleIcon, 
-  CalculatorIcon, 
+import {
+  BanknotesIcon,
+  InvoiceIcon,
+  ScaleIcon,
+  CalculatorIcon,
   ReceiptPercentIcon,
-  WalletIcon
-} from '../../../../components/ui/Icons';
+  WalletIcon,
+} from '@/components/ui/Icons';
+import { useFinanceTranslation } from '../../locales';
 
 interface QuickActionToolbarProps {
   onOpenQuickPos: () => void;
@@ -26,86 +26,86 @@ export const QuickActionToolbar: React.FC<QuickActionToolbarProps> = ({
   onOpenGrantWaiver,
   onOpenSalaryAdvance,
 }) => {
-  const { t } = useTranslation('finance');
+  const { t } = useFinanceTranslation();
 
   const actions = [
     {
       id: 'quick_pos',
       label: t('quickPosCashier', 'Quick POS Cash Desk'),
-      description: 'Instant student fee payment & slip',
+      description: t('collectPaymentTitle', 'Collect & Issue Receipt'),
       Icon: BanknotesIcon,
       onClick: onOpenQuickPos,
-      color: 'hover:border-emerald-500/50 hover:bg-emerald-500/5 text-emerald-400',
+      badgeTone: 'theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400',
     },
     {
       id: 'batch_billing',
       label: t('batchInvoicing', 'Batch Invoicing'),
-      description: 'Generate monthly class bills in 1-click',
+      description: t('billingMonth', 'Monthly fee invoices'),
       Icon: InvoiceIcon,
       onClick: onOpenBatchBilling,
-      color: 'hover:border-indigo-500/50 hover:bg-indigo-500/5 text-indigo-400',
+      badgeTone: 'theme-bg-accent-soft theme-accent',
     },
     {
       id: 'create_voucher',
       label: t('newVoucher', 'Create Voucher'),
-      description: 'Post JV, PV, RV, or Contra entry',
+      description: 'JV, PV, RV & Contra',
       Icon: ScaleIcon,
       onClick: onOpenCreateVoucher,
-      color: 'hover:border-purple-500/50 hover:bg-purple-500/5 text-purple-400',
+      badgeTone: 'theme-bg-purple-soft text-purple-600 dark:text-purple-400',
     },
     {
       id: 'process_payroll',
       label: t('processPayroll', 'Run Payroll'),
-      description: 'Monthly staff salary & deductions',
+      description: t('tabStaffPayroll', 'Staff Payroll'),
       Icon: CalculatorIcon,
       onClick: onOpenProcessPayroll,
-      color: 'hover:border-sky-500/50 hover:bg-sky-500/5 text-sky-400',
+      badgeTone: 'theme-bg-sky-soft text-sky-600 dark:text-sky-400',
     },
     {
       id: 'grant_waiver',
       label: t('grantWaiver', 'Grant Waiver'),
-      description: 'Approve scholarship & discounts',
+      description: t('waivers', 'Scholarships & Waivers'),
       Icon: ReceiptPercentIcon,
       onClick: onOpenGrantWaiver,
-      color: 'hover:border-amber-500/50 hover:bg-amber-500/5 text-amber-400',
+      badgeTone: 'theme-bg-amber-soft text-amber-600 dark:text-amber-400',
     },
     {
       id: 'salary_advance',
       label: t('salaryAdvance', 'Salary Advance'),
-      description: 'Staff loan & advance applications',
+      description: t('advances', 'Advances & Loans'),
       Icon: WalletIcon,
       onClick: onOpenSalaryAdvance,
-      color: 'hover:border-rose-500/50 hover:bg-rose-500/5 text-rose-400',
+      badgeTone: 'theme-bg-rose-soft text-rose-600 dark:text-rose-400',
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-      {actions.map((act) => {
-        const IconComponent = act.Icon;
-        return (
-          <button
-            key={act.id}
-            onClick={act.onClick}
-            type="button"
-            className={`p-3.5 rounded-xl border theme-border bg-surface text-left transition-all duration-200 flex flex-col justify-between group shadow-sm ${act.color}`}
-          >
-            <div className="flex items-center justify-between w-full mb-2">
-              <div className="p-2 rounded-lg bg-surface-sub border theme-border group-hover:scale-105 transition-transform">
+    <div className="@container w-full">
+      <div className="grid grid-cols-1 @[420px]:grid-cols-2 @[760px]:grid-cols-3 @[1120px]:grid-cols-6 gap-3">
+        {actions.map((act) => {
+          const IconComponent = act.Icon;
+          return (
+            <button
+              key={act.id}
+              type="button"
+              onClick={act.onClick}
+              className="group p-4 rounded-3xl border-0 theme-bg-surface hover:bg-[var(--accent-main)]/10 transition-all text-left flex flex-col justify-between gap-3 shadow-xs cursor-pointer focus:outline-none"
+            >
+              <div
+                className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${act.badgeTone}`}
+              >
                 <IconComponent className="w-4 h-4" />
               </div>
-            </div>
-            <div>
-              <h4 className="text-xs font-semibold text-primary group-hover:text-primary transition-colors">
-                {act.label}
-              </h4>
-              <p className="text-[11px] text-secondary line-clamp-1 mt-0.5">
-                {act.description}
-              </p>
-            </div>
-          </button>
-        );
-      })}
+              <div className="min-w-0">
+                <div className="text-xs font-bold theme-text-primary truncate">{act.label}</div>
+                <div className="text-[11px] theme-text-secondary truncate mt-0.5">
+                  {act.description}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };

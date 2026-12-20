@@ -1,0 +1,346 @@
+import React, { useState, useMemo } from 'react';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import CustomCheckbox from '@/components/ui/CustomCheckbox';
+import { DepartmentSelect } from '@/components/selectors';
+import { ScaleIcon } from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
+import { useFinanceTranslation } from '../../locales';
+import type {
+  AccountCategory,
+  ChartOfAccount,
+  DepartmentBudget,
+  FiscalYear,
+  FundType,
+  InstitutionalFund,
+} from '../../types';
+
+export interface LedgerSetupDrawerProps {
+  mode: 'account' | 'fund' | 'fiscal_year' | 'budget';
+  accounts: ChartOfAccount[];
+  funds: InstitutionalFund[];
+  fiscalYears: FiscalYear[];
+  onClose: () => void;
+  onCreateAccount: (payload: Partial<ChartOfAccount>) => Promise<unknown>;
+  onCreateFund: (payload: Partial<InstitutionalFund>) => Promise<unknown>;
+  onCreateFiscalYear: (payload: Partial<FiscalYear>) => Promise<unknown>;
+  onCreateBudget: (payload: Partial<DepartmentBudget>) => Promise<unknown>;
+}
+
+export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
+  mode,
+  accounts,
+  funds,
+  fiscalYears,
+  onClose,
+  onCreateAccount,
+  onCreateFund,
+  onCreateFiscalYear,
+  onCreateBudget,
+}) => {
+  const { t } = useFinanceTranslation();
+  const { showToast } = useToast() as any;
+
+  // GL Account state
+  const [accCode, setAccCode] = useState('');
+  const [accNameEn, setAccNameEn] = useState('');
+  const [accNameBn, setAccNameBn] = useState('');
+  const [accCategory, setAccCategory] = useState<AccountCategory>('EXPENSE');
+  const [accParent, setAccParent] = useState('');
+  const [accFund, setAccFund] = useState('');
+  const [accIsGroup, setAccIsGroup] = useState(false);
+
+  // Fund state
+  const [fundCode, setFundCode] = useState('');
+  const [fundName, setFundName] = useState('');
+  const [fundType, setFundType] = useState<FundType>('GENERAL');
+  const [fundDesc, setFundDesc] = useState('');
+
+  // Fiscal Year state
+  const [fyName, setFyName] = useState('');
+  const [fyStart, setFyStart] = useState(`${new Date().getFullYear()}-01-01`);
+  const [fyEnd, setFyEnd] = useState(`${new Date().getFullYear()}-12-31`);
+
+  // Budget state
+  const [deptId, setDeptId] = useState('');
+  const [budgetFyId, setBudgetFyId] = useState(fiscalYears[0]?.id || '');
+  const [allocatedAmt, setAllocatedAmt] = useState('');
+  const [thresholdPct, setThresholdPct] = useState('80');
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const parentAccountOptions = useMemo(
+    () => [
+      { value: '', label: 'Top-Level Root Account' },
+      ...accounts
+        .filter((a) => a.is_group)
+        .map((a) => ({ value: a.id, label: `${a.code} • ${a.name_en}` })),
+    ],
+    [accounts]
+  );
+
+  const fundOptions = useMemo(
+    () => [
+      { value: '', label: 'No Specific Fund' },
+      ...funds.map((f) => ({ value: f.id, label: `${f.fund_code} • ${f.name}` })),
+    ],
+    [funds]
+  );
+
+  const fyOptions = useMemo(
+    () =>
+      fiscalYears.map((fy) => ({
+        value: fy.id,
+        label: fy.name,
+        description: `${fy.start_date} to ${fy.end_date}`,
+      })),
+    [fiscalYears]
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      if (mode === 'account') {
+        await onCreateAccount({
+          code: accCode.trim(),
+          name_en: accNameEn.trim(),
+          name_bn: accNameBn.trim(),
+          category: accCategory,
+          parent_account: accParent || null,
+          fund: accFund || null,
+          is_group: accIsGroup,
+          is_active: true,
+        });
+      } else if (mode === 'fund') {
+        await onCreateFund({
+          fund_code: fundCode.trim().toUpperCase(),
+          name: fundName.trim(),
+          fund_type: fundType,
+          description: fundDesc.trim(),
+          is_active: true,
+        });
+      } else if (mode === 'fiscal_year') {
+        await onCreateFiscalYear({
+          name: fyName.trim(),
+          start_date: fyStart,
+          end_date: fyEnd,
+          is_active: true,
+          is_closed: false,
+        });
+      } else {
+        if (!deptId || !budgetFyId || !allocatedAmt) {
+          showToast('Department, Fiscal Year and Allocated Amount are required', 'error');
+          setSubmitting(false);
+          return;
+        }
+        await onCreateBudget({
+          department: deptId,
+          fiscal_year: budgetFyId,
+          allocated_amount: parseFloat(allocatedAmt) || 0,
+          alert_threshold_percent: parseInt(thresholdPct, 10) || 80,
+          is_active: true,
+        });
+      }
+      showToast(t('savedSuccess', 'Saved successfully'), 'success');
+      onClose();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Save failed', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col h-full justify-between">
+      <DrawerContainer padding="none" className="space-y-6 pt-2">
+        {mode === 'account' && (
+          <DrawerSection title={t('newAccount', 'New Chart of Account')} icon={ScaleIcon}>
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+              <CustomInput
+                label={t('feeHeadCode', 'Account Code')}
+                value={accCode}
+                onChange={(val: string) => setAccCode(String(val ?? ''))}
+                placeholder="e.g. 5210"
+                required
+              />
+              <CustomSelect
+                label="Category"
+                value={accCategory}
+                onChange={(val: string) => setAccCategory(val as AccountCategory)}
+                options={[
+                  { value: 'ASSET', label: t('assets', 'Asset') },
+                  { value: 'LIABILITY', label: t('liabilities', 'Liability') },
+                  { value: 'EQUITY', label: t('equity', 'Equity') },
+                  { value: 'REVENUE', label: t('revenue', 'Revenue') },
+                  { value: 'EXPENSE', label: t('expense', 'Expense') },
+                ]}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <CustomInput
+                label="Account Name (EN)"
+                value={accNameEn}
+                onChange={(val: string) => setAccNameEn(String(val ?? ''))}
+                placeholder="Electricity & Utilities"
+                required
+              />
+              <CustomInput
+                label="Localized Label (Optional)"
+                value={accNameBn}
+                onChange={(val: string) => setAccNameBn(String(val ?? ''))}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <CustomSelect
+                label="Parent Group"
+                value={accParent}
+                onChange={(val: string) => setAccParent(val || '')}
+                options={parentAccountOptions}
+                searchable
+              />
+              <CustomSelect
+                label={t('fund', 'Linked Fund')}
+                value={accFund}
+                onChange={(val: string) => setAccFund(val || '')}
+                options={fundOptions}
+              />
+            </div>
+
+            <div className="pt-3">
+              <CustomCheckbox
+                label="Summary Group Account (cannot post direct voucher lines)"
+                checked={accIsGroup}
+                onChange={(checked: boolean) => setAccIsGroup(checked)}
+              />
+            </div>
+          </DrawerSection>
+        )}
+
+        {mode === 'fund' && (
+          <DrawerSection title={t('newFund', 'Institutional Fund')} icon={ScaleIcon}>
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+              <CustomInput
+                label={t('feeHeadCode', 'Fund Code')}
+                value={fundCode}
+                onChange={(val: string) => setFundCode(String(val ?? ''))}
+                placeholder="e.g. ZAKAT"
+                required
+              />
+              <CustomSelect
+                label={t('voucherType', 'Fund Type')}
+                value={fundType}
+                onChange={(val: string) => setFundType(val as FundType)}
+                options={[
+                  { value: 'GENERAL', label: 'General Operational' },
+                  { value: 'ZAKAT_SADAQAH', label: 'Zakat & Sadaqah' },
+                  { value: 'WAQF_BUILDING', label: 'Waqf / Building Fund' },
+                  { value: 'STUDENT_WELFARE', label: 'Student Welfare' },
+                  { value: 'EXAMINATION', label: 'Examination Fund' },
+                  { value: 'ORPHAN_SUPPORT', label: 'Orphan Support' },
+                  { value: 'CUSTOM', label: 'Custom Restricted' },
+                ]}
+              />
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <CustomInput
+                label="Fund Name"
+                value={fundName}
+                onChange={(val: string) => setFundName(String(val ?? ''))}
+                placeholder="Zakat & Poor Student Aid Fund"
+                required
+              />
+              <CustomInput
+                label={t('narration', 'Description')}
+                value={fundDesc}
+                onChange={(val: string) => setFundDesc(String(val ?? ''))}
+                placeholder="Purpose and utilization rules..."
+              />
+            </div>
+          </DrawerSection>
+        )}
+
+        {mode === 'fiscal_year' && (
+          <DrawerSection title={t('newFiscalYear', 'Accounting Fiscal Year')} icon={ScaleIcon}>
+            <CustomInput
+              label={t('fiscalYears', 'Fiscal Year Label')}
+              value={fyName}
+              onChange={(val: string) => setFyName(String(val ?? ''))}
+              placeholder="FY 2026-2027"
+              required
+            />
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <CustomInput
+                label="Start Date"
+                type="date"
+                value={fyStart}
+                onChange={(val: string) => setFyStart(String(val ?? ''))}
+                required
+              />
+              <CustomInput
+                label="End Date"
+                type="date"
+                value={fyEnd}
+                onChange={(val: string) => setFyEnd(String(val ?? ''))}
+                required
+              />
+            </div>
+          </DrawerSection>
+        )}
+
+        {mode === 'budget' && (
+          <DrawerSection title={t('newBudget', 'Department Budget Allocation')} icon={ScaleIcon}>
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+              <DepartmentSelect
+                value={deptId}
+                onChange={(val: string) => setDeptId(val || '')}
+                allowAll={false}
+                required
+              />
+              <CustomSelect
+                label={t('fiscalYears', 'Fiscal Year')}
+                value={budgetFyId}
+                onChange={(val: string) => setBudgetFyId(val)}
+                options={fyOptions}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+              <CustomInput
+                label={`${t('allocated', 'Allocated Amount')} (৳)`}
+                type="number"
+                min="1"
+                step="0.01"
+                value={allocatedAmt}
+                onChange={(val: string) => setAllocatedAmt(String(val ?? ''))}
+                placeholder="100000"
+                required
+              />
+              <CustomInput
+                label="Alert Threshold (%)"
+                type="number"
+                min="10"
+                max="100"
+                value={thresholdPct}
+                onChange={(val: string) => setThresholdPct(String(val ?? ''))}
+              />
+            </div>
+          </DrawerSection>
+        )}
+      </DrawerContainer>
+
+      <DrawerFooter
+        onCancel={onClose}
+        onSubmit={true}
+        saveLabel="Save"
+        isSubmitting={submitting}
+        saveIcon={ScaleIcon}
+      />
+    </form>
+  );
+};

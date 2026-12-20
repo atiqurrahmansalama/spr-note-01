@@ -181,13 +181,11 @@ function StaffDailyAttendanceContent({
   // Multi-select filter states
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>('ALL');
   const [selectedRoleType, setSelectedRoleType] = useState<string>('ALL');
-  const [selectedStaffId, setSelectedStaffId] = useState<string>('ALL');
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [showQuickNotifyModal, setShowQuickNotifyModal] = useState<boolean>(false);
 
   const {
     staffRows,
-    staffSelectOptions,
     timingPolicy,
     isLoading,
     pendingSyncCount,
@@ -207,7 +205,7 @@ function StaffDailyAttendanceContent({
     userProfile,
     departmentFilter: selectedDepartmentId,
     roleFilter: selectedRoleType,
-    staffMemberFilter: selectedStaffId,
+    staffMemberFilter: 'ALL',
     language,
     showToast,
     t,
@@ -464,7 +462,6 @@ function StaffDailyAttendanceContent({
     setSelectedAcademicYearId(defaultAcademicYearId);
     setSelectedDepartmentId('ALL');
     setSelectedRoleType('ALL');
-    setSelectedStaffId('ALL');
     setHasCustomDateOverride(false);
     handleResetDate();
   }, [defaultAcademicYearId, handleResetDate]);
@@ -473,14 +470,12 @@ function StaffDailyAttendanceContent({
     isNonDefaultAcademicYear ||
     selectedDepartmentId !== 'ALL' ||
     selectedRoleType !== 'ALL' ||
-    selectedStaffId !== 'ALL' ||
     hasCustomDateOverride;
 
   const activeFilterCount = [
     isNonDefaultAcademicYear,
     selectedDepartmentId !== 'ALL',
     selectedRoleType !== 'ALL',
-    selectedStaffId !== 'ALL',
     hasCustomDateOverride,
   ].filter(Boolean).length;
 
@@ -491,14 +486,6 @@ function StaffDailyAttendanceContent({
       { value: 'GENERAL', label: t('dailyAttendance.generalStaff', 'General & Admin Staff') },
     ],
     [t]
-  );
-
-  const staffOptionsWithAll = useMemo(
-    () => [
-      { value: 'ALL', label: t('dailyAttendance.allStaffMembers', 'All Staff Members') },
-      ...staffSelectOptions,
-    ],
-    [t, staffSelectOptions]
   );
 
   const scopeItems: FilterBoxScopeItem[] = useMemo(() => {
@@ -529,14 +516,8 @@ function StaffDailyAttendanceContent({
         value: selectedRoleLabels.join(', '),
       });
     }
-    if (selectedStaffId !== 'ALL') {
-      items.push({
-        label: t('dailyAttendance.staffMemberLabel', 'Staff Member'),
-        value: `${parseMultiValues(selectedStaffId).length} selected`,
-      });
-    }
     return items;
-  }, [selectedDepartmentId, selectedRoleType, selectedStaffId, t]);
+  }, [isNonDefaultAcademicYear, activeAcademicYear, selectedDepartmentId, selectedRoleType, t]);
 
   const handleOpenRegisterDetails = useCallback(() => {
     openDrawer('staff_daily_register_details');
@@ -664,8 +645,6 @@ function StaffDailyAttendanceContent({
           inactiveLabel={t('dailyAttendance.markAttendance', 'Mark Attendance')}
           size="sm"
         />
-
-        <ActionMenu items={actionMenuItems} size="sm" />
       </div>
     ),
     [
@@ -675,9 +654,13 @@ function StaffDailyAttendanceContent({
       handleOpenTimeline,
       handleOpenQrDrawer,
       isEditing,
-      actionMenuItems,
       t,
     ]
+  );
+
+  const filterActionMenu = useMemo(
+    () => <ActionMenu items={actionMenuItems} size="sm" align="right" />,
+    [actionMenuItems]
   );
 
   return (
@@ -723,6 +706,9 @@ function StaffDailyAttendanceContent({
           refreshLabel={t('dailyAttendance.refreshTitle', 'Refresh Staff Directory & Attendance')}
           scopeItems={scopeItems}
           footerActions={footerActions}
+          actionMenu={filterActionMenu}
+          moreLabel={t('dailyAttendance.moreFilters', 'More Filters')}
+          hideMoreLabel={t('dailyAttendance.hideFilters', 'Hide Filters')}
           primaryRow={
             <div className="space-y-4">
               {/* Period Header + Adaptive Stepper */}
@@ -769,7 +755,7 @@ function StaffDailyAttendanceContent({
               </div>
 
               {/* Container-Responsive Multi-Select Filters Row */}
-              <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[920px]:grid-cols-3 @[1160px]:grid-cols-5 gap-3 items-end">
+              <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[1020px]:grid-cols-4 gap-3 items-end">
                 <AcademicYearSelect
                   label={t('dailyAttendance.academicYearLabel', 'Academic Year')}
                   value={selectedAcademicYearId || String(activeAcademicYear?.id || '')}
@@ -787,7 +773,6 @@ function StaffDailyAttendanceContent({
                   value={selectedDepartmentId}
                   onChange={(val: string[]) => {
                     setSelectedDepartmentId((prev) => normalizeMultiFilterValue(val, prev));
-                    setSelectedStaffId('ALL');
                   }}
                   allowAll={true}
                   allLabel={t('dailyAttendance.allDepartments', 'All Departments')}
@@ -800,21 +785,9 @@ function StaffDailyAttendanceContent({
                   value={parseMultiValues(selectedRoleType)}
                   onChange={(val: string[]) => {
                     setSelectedRoleType((prev) => normalizeMultiFilterValue(val, prev));
-                    setSelectedStaffId('ALL');
                   }}
                   options={roleOptions}
                   searchable={false}
-                />
-
-                <CustomSelect
-                  label={t('dailyAttendance.staffMemberLabel', 'Staff Member')}
-                  multiple={true}
-                  value={parseMultiValues(selectedStaffId)}
-                  onChange={(val: string[]) =>
-                    setSelectedStaffId((prev) => normalizeMultiFilterValue(val, prev))
-                  }
-                  options={staffOptionsWithAll}
-                  searchable={true}
                 />
 
                 <DateRangePicker

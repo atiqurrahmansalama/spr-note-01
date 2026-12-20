@@ -27,6 +27,7 @@ import {
   DutyIcon,
   MatrixIcon,
   TimerIcon,
+  ClockIcon,
   BellIcon,
   HomeIcon,
   BookOpenIcon,
@@ -313,6 +314,7 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
       subItems: [
         { id: "Residential Attendance", name: "Residential Attendance", i18nKey: "residentialAttendance", path: "/attendance/students/residential", matchPaths: ["/attendance/students/residential"], Icon: TimerIcon, key: "residential_attendance" },
         { id: "Ad-hoc Headcount", name: "Ad-hoc Headcount", i18nKey: "adhocHeadcount", path: "/attendance/students/adhoc", matchPaths: ["/attendance/students/adhoc"], Icon: ChecklistIcon, key: "student_adhoc_headcount" },
+        { id: "Entry & Exit", name: "Entry & Exit", i18nKey: "entryExitLogs", path: "/attendance/entry-exit", matchPaths: ["/attendance/entry-exit", "/attendance/gate-logs"], Icon: ClockIcon, key: "gate_entry_exit", anyKeys: ["monthly_attendance_matrix", "residential_attendance", "staff_daily_attendance", "student_adhoc_headcount"] },
         { id: "Residential & Quarters", name: "Residential & Quarters", i18nKey: "residentialDormitory", path: "/academy/residential-quarters", matchPaths: ["/academy/residential-quarters", "/academy/residential", "/academy/dormitory", "/residential-quarters"], Icon: HomeIcon, key: "residential_quarters" },
       ]
     },

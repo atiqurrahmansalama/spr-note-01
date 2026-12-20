@@ -121,8 +121,11 @@ export interface FilterBoxProps {
   isRefreshing?: boolean;
   refreshLabel?: string;
 
-  /** Custom actions rendered beside the More toggle button in the footer bar */
+  /** Primary left-aligned action controls rendered before the Reset button */
   footerActions?: React.ReactNode;
+
+  /** Overflow 3-dot ActionMenu rendered strictly as the rightmost control in the footer toolbar */
+  actionMenu?: React.ReactNode;
 
   /** Bottom content slot (e.g. Table action toolbars, result metrics, batch controls, or inline items if in 'bar' mode) */
   children?: React.ReactNode | ((props: FilterBoxRenderProps) => React.ReactNode);
@@ -161,6 +164,7 @@ export default function FilterBox({
   isRefreshing = false,
   refreshLabel = 'Refresh',
   footerActions,
+  actionMenu,
   children,
 }: FilterBoxProps) {
   const [internalExpanded, setInternalExpanded] = useState<boolean>(() => {
@@ -302,58 +306,47 @@ export default function FilterBox({
 
       {/* 3. Scope Summary Line (Visible ONLY when collapsed AND active scope items exist) */}
       {hasVisibleScope && (
-        <div className="pt-2 flex items-center justify-between text-xs font-medium theme-text-secondary flex-wrap gap-2 animate-fade-in select-none">
-          {/* Left: Active Hidden/Collapsed Filter Chips */}
-          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-            {scopeSummary ? (
-              scopeSummary
-            ) : (
-              <FilterScopeChips items={scopeItems} scopeLabel={scopeLabel} />
-            )}
-          </div>
-
-          {/* Right: Actions, Refresh, Reset & More Button (seated directly on this line) */}
-          <div className="flex items-center justify-end gap-2 flex-wrap ml-auto">
-            {footerActions}
-            {onRefresh && (
-              <IconButton
-                icon={RefreshIcon}
-                loading={isRefreshing}
-                onClick={onRefresh}
-                size="sm"
-                variant="sub"
-                title={refreshLabel}
-                ariaLabel={refreshLabel}
-              />
-            )}
-            {renderResetButton()}
-            {renderMoreButton()}
-          </div>
+        <div className="pt-1 flex items-center gap-1.5 flex-wrap min-w-0 text-xs font-medium theme-text-secondary animate-fade-in select-none">
+          {scopeSummary ? (
+            scopeSummary
+          ) : (
+            <FilterScopeChips items={scopeItems} scopeLabel={scopeLabel} />
+          )}
         </div>
       )}
 
       {/* 4. Bottom Content / Children (Toolbars, Metrics, Routine Periods, etc.) */}
       {renderedChildren}
 
-      {/* 5. Fallback Next Line for Refresh/More/Reset Button if collapsed with no scope items and no children */}
-      {!hasVisibleScope && ((collapsible && hasSecondary) || onRefresh || footerActions) && !children && (
-        <div className="pt-1 flex items-center justify-end gap-2 flex-wrap text-xs select-none animate-fade-in">
-          {footerActions}
-          {onRefresh && (
-            <IconButton
-              icon={RefreshIcon}
-              loading={isRefreshing}
-              onClick={onRefresh}
-              size="sm"
-              variant="sub"
-              title={refreshLabel}
-              ariaLabel={refreshLabel}
-            />
-          )}
-          {renderResetButton()}
-          {renderMoreButton()}
-        </div>
-      )}
+      {/* 5. Unified Action Bar: Left = [footerActions (QR Check-In, Take Attendance) + Reset] | Right = [Refresh -> More Filters -> 3-Dot ActionMenu] */}
+      {!children &&
+        ((collapsible && hasSecondary) ||
+          Boolean(onRefresh) ||
+          Boolean(footerActions) ||
+          Boolean(actionMenu) ||
+          ((hasActiveFilters || effectiveCount > 0) && Boolean(effectiveReset))) && (
+          <div className="pt-1.5 flex items-center justify-between gap-2 flex-wrap text-xs select-none animate-fade-in">
+            <div className="flex items-center gap-2 flex-wrap">
+              {footerActions}
+              {renderResetButton()}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap ms-auto">
+              {onRefresh && (
+                <IconButton
+                  icon={RefreshIcon}
+                  loading={isRefreshing}
+                  onClick={onRefresh}
+                  size="sm"
+                  variant="sub"
+                  title={refreshLabel}
+                  ariaLabel={refreshLabel}
+                />
+              )}
+              {renderMoreButton()}
+              {actionMenu}
+            </div>
+          </div>
+        )}
     </>
   );
 

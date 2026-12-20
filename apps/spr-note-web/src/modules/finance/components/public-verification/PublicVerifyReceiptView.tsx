@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { financeApi } from '../../../../api/financeApi';
-import { ShieldCheckIcon, BanknotesIcon, BuildingLibraryIcon } from '../../../../components/ui/Icons';
+import { financeApi } from '@/api/financeApi';
+import { ShieldCheckIcon, SpinnerIcon, AlertTriangleIcon } from '@/components/ui/Icons';
+import { useFinanceTranslation } from '../../locales';
 
 export const PublicVerifyReceiptView: React.FC = () => {
   const { receiptNumber } = useParams<{ receiptNumber: string }>();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
+  const { t, formatNumber } = useFinanceTranslation();
 
   const [loading, setLoading] = useState<boolean>(true);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<Record<string, any> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -20,8 +22,8 @@ export const PublicVerifyReceiptView: React.FC = () => {
       try {
         const res = await financeApi.verifyReceiptPublic(receiptNumber, token);
         setData(res);
-      } catch (err: any) {
-        setError(err.message || 'Verification failed. Record not found.');
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Verification failed. Record not found.');
       } finally {
         setLoading(false);
       }
@@ -29,91 +31,112 @@ export const PublicVerifyReceiptView: React.FC = () => {
     verify();
   }, [receiptNumber, token]);
 
+  const isValid = Boolean(data?.is_valid);
+
   return (
-    <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-4 text-zinc-100 font-sans">
-      <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden">
-        {/* Banner Header */}
-        <div className={`p-6 text-center text-white ${
-          data?.is_valid ? 'bg-emerald-600/90' : 'bg-rose-600/90'
-        }`}>
-          <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center mx-auto mb-3">
-            <ShieldCheckIcon className="w-6 h-6" />
+    <div className="min-h-screen theme-bg-app flex flex-col items-center justify-center p-4 theme-text-primary">
+      <div className="w-full max-w-md theme-bg-surface border-0 rounded-3xl shadow-xl overflow-hidden">
+        <div
+          className={`p-6 text-center ${
+            loading
+              ? 'theme-bg-accent-soft theme-accent'
+              : isValid
+              ? 'bg-emerald-600 text-white'
+              : 'bg-rose-600 text-white'
+          }`}
+        >
+          <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center mx-auto mb-3">
+            {loading ? (
+              <SpinnerIcon className="w-6 h-6 animate-spin" />
+            ) : isValid ? (
+              <ShieldCheckIcon className="w-6 h-6" />
+            ) : (
+              <AlertTriangleIcon className="w-6 h-6" />
+            )}
           </div>
           <h2 className="text-lg font-bold">
-            {loading ? 'Verifying Receipt Authenticity...' : data?.is_valid ? 'Verified Genuine Money Receipt' : 'Unverified or Invalid Record'}
+            {loading
+              ? 'Verifying Receipt Authenticity...'
+              : isValid
+              ? t('verifiedAuthentic', 'Verified & Genuine')
+              : t('unverifiedWarning', 'Record Not Found or Invalid')}
           </h2>
-          <p className="text-xs text-white/80 mt-1">
-            SPR Note Institutional Public Verification Network
+          <p className="text-xs opacity-80 mt-1">
+            SPR Note Institutional Verification Portal
           </p>
         </div>
 
-        {/* Verification Body */}
         <div className="p-6 space-y-4 text-xs">
           {loading ? (
-            <div className="py-12 flex flex-col items-center justify-center space-y-3">
-              <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-              <span className="text-zinc-400">Verifying cryptographic signature against database...</span>
+            <div className="py-8 text-center theme-text-secondary">
+              Verifying cryptographic signature...
             </div>
-          ) : error || !data?.is_valid ? (
-            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-center space-y-2">
-              <p className="font-semibold">{error || data?.message || 'Invalid or Tampered Receipt'}</p>
-              <p className="text-[11px] text-zinc-400">
-                The receipt number or security verification token could not be verified in the institutional database.
+          ) : error || !isValid ? (
+            <div className="p-4 rounded-2xl theme-bg-rose-soft text-rose-600 dark:text-rose-400 text-center space-y-2">
+              <p className="font-semibold">
+                {error || data?.message || t('unverifiedWarning', 'Record Not Found or Invalid')}
+              </p>
+              <p className="text-[11px] theme-text-secondary">
+                The receipt number or QR verification token could not be verified.
               </p>
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/60 space-y-2">
+              <div className="p-4 rounded-2xl theme-bg-app space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-zinc-400">Receipt Number:</span>
-                  <span className="font-mono font-bold text-emerald-400">{data.receipt_number}</span>
+                  <span className="theme-text-secondary">{t('receiptNumber', 'Receipt #')}:</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {data?.receipt_number}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-zinc-400">Institution:</span>
-                  <span className="font-semibold text-zinc-200">{data.institution_name}</span>
+                  <span className="theme-text-secondary">Institution:</span>
+                  <span className="font-semibold theme-text-primary">{data?.institution_name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-zinc-400">Student Name:</span>
-                  <span className="font-bold text-zinc-100">{data.student_name}</span>
+                  <span className="theme-text-secondary">{t('student', 'Student')}:</span>
+                  <span className="font-bold theme-text-primary">{data?.student_name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-zinc-400">Student ID / Roll:</span>
-                  <span className="font-mono text-zinc-300">{data.student_id}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-400">Class:</span>
-                  <span className="text-zinc-300">{data.class_name}</span>
+                  <span className="theme-text-secondary">ID:</span>
+                  <span className="font-mono theme-text-primary">{data?.student_id}</span>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+              <div className="p-4 rounded-2xl theme-bg-emerald-soft flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] text-zinc-400 block">Verified Amount Paid</span>
-                  <span className="text-lg font-bold text-emerald-400 font-mono">
-                    ৳ {Number(data.amount_paid).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  <span className="text-[11px] theme-text-secondary block">
+                    {t('paid', 'Verified Amount Paid')}
+                  </span>
+                  <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                    ৳ {formatNumber(Number(data?.amount_paid || 0))}
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[11px] text-zinc-400 block">Payment Date</span>
-                  <span className="font-semibold text-zinc-200">{data.payment_date}</span>
+                  <span className="text-[11px] theme-text-secondary block">
+                    {t('voucherDate', 'Date')}
+                  </span>
+                  <span className="font-semibold theme-text-primary">{data?.payment_date}</span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-zinc-800/30 border border-zinc-800 text-[10px] text-zinc-500 space-y-1">
-                <div className="font-mono truncate">Cryptographic Hash: {data.security_hash}</div>
-                <div>Method: {data.payment_method} {data.transaction_ref ? `(${data.transaction_ref})` : ''}</div>
-                <div>Status: Genuine Record on Secure Ledger</div>
+              <div className="p-3 rounded-2xl theme-bg-app text-[10px] theme-text-secondary space-y-1">
+                <div className="font-mono truncate">Hash: {data?.security_hash}</div>
+                <div>
+                  {t('paymentMethod', 'Method')}: {data?.payment_method}{' '}
+                  {data?.transaction_ref ? `(${data.transaction_ref})` : ''}
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-zinc-800 bg-zinc-900/80 text-center text-[11px] text-zinc-500">
-          SPR Note Enterprise Security Engine • Verification ID #{receiptNumber}
+        <div className="p-4 theme-bg-app text-center text-[11px] theme-text-secondary">
+          SPR Note Enterprise Security Engine • #{receiptNumber}
         </div>
       </div>
     </div>
   );
 };
+
 export default PublicVerifyReceiptView;

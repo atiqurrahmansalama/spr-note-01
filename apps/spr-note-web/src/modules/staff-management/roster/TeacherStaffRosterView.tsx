@@ -13,7 +13,7 @@ import {
   TeacherAssignmentModal,
   GeneralDutyModal,
 } from './components';
-import { useStaffRoster, useStaffFilter } from './hooks';
+import { useStaffRoster, useStaffFilter, useRosterSideDrawers } from './hooks';
 import type { StaffMember } from '../types';
 
 export const TeacherStaffRosterView: React.FC = () => {
@@ -73,6 +73,10 @@ export const TeacherStaffRosterView: React.FC = () => {
   const [selectedTeacherForClasses, setSelectedTeacherForClasses] = useState<StaffMember | null>(null);
   const [selectedStaffForDuties, setSelectedStaffForDuties] = useState<StaffMember | null>(null);
   const openPasswordResetDrawer = usePasswordResetDrawer();
+  const { openOperationalDutiesDrawer, openAttendanceLogsDrawer } = useRosterSideDrawers({
+    canAssignDuties: isAdminActor,
+    onUpdated: () => loadData(true),
+  });
 
   return (
     <PageContainer>
@@ -116,6 +120,8 @@ export const TeacherStaffRosterView: React.FC = () => {
           isLoading={loading}
           onOpenClassesModal={(teacher) => setSelectedTeacherForClasses(teacher)}
           onOpenDutiesModal={(staff) => setSelectedStaffForDuties(staff)}
+          onOpenOperationalDuties={openOperationalDutiesDrawer}
+          onOpenAttendanceLogs={openAttendanceLogsDrawer}
           onResetPassword={
             isAdminActor
               ? (staff) =>
@@ -143,6 +149,8 @@ export const TeacherStaffRosterView: React.FC = () => {
           isLoading={loading}
           onOpenClassesModal={(teacher) => setSelectedTeacherForClasses(teacher)}
           onOpenDutiesModal={(staff) => setSelectedStaffForDuties(staff)}
+          onOpenOperationalDuties={openOperationalDutiesDrawer}
+          onOpenAttendanceLogs={openAttendanceLogsDrawer}
           onResetPassword={
             isAdminActor
               ? (staff) =>

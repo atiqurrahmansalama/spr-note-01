@@ -29,6 +29,7 @@ export const en = {
   colActions: 'Actions',
   viewProfile: 'View Full Profile',
   editGuardian: 'Edit Profile',
+  entryExit: 'Entry & Exit',
   resetPassword: 'Reset Credentials',
   enablePortal: 'Enable Portal',
   disablePortal: 'Disable Portal',

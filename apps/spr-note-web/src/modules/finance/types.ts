@@ -352,3 +352,38 @@ export interface DuesAgingReportData {
   days_90_plus: { count: number; amount: number };
   total_due: number;
 }
+
+export interface IncomeExpenseLineItem {
+  id: string;
+  code: string;
+  name: string;
+  amount: number;
+}
+
+export interface IncomeExpenseReportData {
+  revenues: IncomeExpenseLineItem[];
+  expenses: IncomeExpenseLineItem[];
+  total_revenue: number;
+  total_expense: number;
+  net_surplus: number;
+}
+
+export interface FinancialAuditLog {
+  id: string;
+  institution: string;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  performed_by?: string | null;
+  performed_by_name?: string;
+  details: Record<string, unknown>;
+  ip_address?: string | null;
+  created_at: string;
+}
+
+export type FinanceTabKey =
+  | 'overview'
+  | 'student_billing'
+  | 'staff_payroll'
+  | 'general_ledger'
+  | 'reports';

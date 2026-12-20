@@ -183,10 +183,12 @@ class AttendancePolicySettingSerializer(serializers.ModelSerializer):
 
 class GateEntryExitLogSerializer(serializers.ModelSerializer):
     institution_name = serializers.CharField(source='institution.name', read_only=True, default='')
-    student_name = serializers.CharField(source='student.name', read_only=True, default='')
+    student_name = serializers.SerializerMethodField()
     student_roll = serializers.IntegerField(source='student.roll_number', read_only=True, default=0)
     student_class_name = serializers.CharField(source='student.student_class.name', read_only=True, default='')
-    staff_name = serializers.CharField(source='staff.name_en', read_only=True, default='')
+    staff_name = serializers.SerializerMethodField()
+    staff_user_id = serializers.IntegerField(source='staff.user_id', read_only=True, allow_null=True)
+    person_type = serializers.SerializerMethodField()
     direction_display = serializers.CharField(source='get_direction_display', read_only=True)
     recorded_by_name = serializers.SerializerMethodField()
 
@@ -196,11 +198,13 @@ class GateEntryExitLogSerializer(serializers.ModelSerializer):
             'id',
             'institution',
             'institution_name',
+            'person_type',
             'student',
             'student_name',
             'student_roll',
             'student_class_name',
             'staff',
+            'staff_user_id',
             'staff_name',
             'person_name',
             'barcode_or_rfid',
@@ -213,13 +217,52 @@ class GateEntryExitLogSerializer(serializers.ModelSerializer):
             'recorded_by_name',
             'created_at',
         ]
-        read_only_fields = ['id', 'institution', 'institution_name', 'student_name', 'student_roll', 'student_class_name', 'staff_name', 'direction_display', 'recorded_by_name', 'created_at']
+        read_only_fields = [
+            'id',
+            'institution',
+            'institution_name',
+            'person_type',
+            'student_name',
+            'student_roll',
+            'student_class_name',
+            'staff_user_id',
+            'staff_name',
+            'direction_display',
+            'recorded_by_name',
+            'created_at',
+        ]
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_person_type(self, obj):
+        if obj.student_id:
+            return 'STUDENT'
+        if obj.staff_id:
+            return 'STAFF'
+        return 'VISITOR'
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_student_name(self, obj):
+        if not obj.student:
+            return ''
+        return getattr(obj.student, 'name_en', None) or getattr(obj.student, 'name', '') or ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_staff_name(self, obj):
+        if not obj.staff:
+            return ''
+        u = getattr(obj.staff, 'user', None)
+        return getattr(obj.staff, 'name_en', None) or (getattr(u, 'name', None) if u else '') or ''
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_recorded_by_name(self, obj):
         if not obj.recorded_by:
             return ""
-        return obj.recorded_by.username or obj.recorded_by.phone_number or f"User #{obj.recorded_by.id}"
+        return (
+            getattr(obj.recorded_by, 'name', None)
+            or getattr(obj.recorded_by, 'username', None)
+            or getattr(obj.recorded_by, 'phone_number', None)
+            or f"User #{obj.recorded_by.id}"
+        )
 
 
 class AdHocHeadcountSessionSerializer(serializers.ModelSerializer):

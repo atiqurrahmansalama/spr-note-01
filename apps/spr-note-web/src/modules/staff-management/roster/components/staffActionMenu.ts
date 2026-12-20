@@ -4,6 +4,7 @@ import {
   TrashIcon,
   ClassIcon,
   DutyIcon,
+  AttendanceIcon,
   KeyIcon,
 } from '@/components/ui/Icons';
 import type { StaffMember } from '../../types';
@@ -14,6 +15,8 @@ export interface BuildStaffActionMenuParams {
   onNavigateProfile: (url: string) => void;
   onOpenClassesModal: (staff: StaffMember) => void;
   onOpenDutiesModal: (staff: StaffMember) => void;
+  onOpenOperationalDuties?: (staff: StaffMember) => void;
+  onOpenAttendanceLogs?: (staff: StaffMember) => void;
   onResetPassword?: (staff: StaffMember) => void;
   onDeleteStaff: (staff: StaffMember) => void;
 }
@@ -28,6 +31,8 @@ export function buildStaffActionMenuItems({
   onNavigateProfile,
   onOpenClassesModal,
   onOpenDutiesModal,
+  onOpenOperationalDuties,
+  onOpenAttendanceLogs,
   onResetPassword,
   onDeleteStaff,
 }: BuildStaffActionMenuParams) {
@@ -58,6 +63,24 @@ export function buildStaffActionMenuItems({
       icon: DutyIcon,
       onClick: () => onOpenDutiesModal(staff),
     },
+    ...(onOpenOperationalDuties
+      ? [
+          {
+            label: t('operationalDuties', 'Operational Duties'),
+            icon: DutyIcon,
+            onClick: () => onOpenOperationalDuties(staff),
+          },
+        ]
+      : []),
+    ...(onOpenAttendanceLogs
+      ? [
+          {
+            label: t('attendanceLogs', 'Attendance Logs'),
+            icon: AttendanceIcon,
+            onClick: () => onOpenAttendanceLogs(staff),
+          },
+        ]
+      : []),
     ...(onResetPassword
       ? [
           {

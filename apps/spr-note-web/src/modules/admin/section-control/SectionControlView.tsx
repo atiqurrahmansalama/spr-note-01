@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import PageContainer from '../../../components/layout/PageContainer';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import FloatingActionDock from '../../../components/ui/FloatingActionDock';
-import RouteLoadingFallback from '../../../components/ui/RouteLoadingFallback';
+import { SectionControlSkeleton } from '../../../components/ui/ModuleSkeletons';
 import {
   GlobeIcon,
   UsersIcon,
@@ -239,21 +239,9 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
           loading={loadingLogs}
         />
       ) : loading && categories.length === 0 ? (
-        <RouteLoadingFallback
-          variant="inline"
-          title={t('loading.title', 'Loading features & modules...')}
-          subtitle={t('loading.subtitle', 'Evaluating access rules and inheritance scopes')}
-        />
+        <SectionControlSkeleton />
       ) : (
         <div className="relative space-y-5">
-          {loading && (
-            <div className="sticky top-4 z-20 flex justify-center">
-              <RouteLoadingFallback
-                variant="compact"
-                title={t('loading.title', 'Loading features & modules...')}
-              />
-            </div>
-          )}
           <div
             className={`space-y-5 transition-opacity duration-150 ${
               loading ? 'opacity-45 pointer-events-none' : ''

@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
+from core.models.institutions import AcademicBranch
 from core.models.finance import (
     InstitutionalFund,
     FiscalYear,
@@ -29,6 +30,7 @@ from core.models.finance import (
     DepartmentBudget,
     FinancialAuditLog,
     AccountCategory,
+    EntryType,
     VoucherStatus,
     ReceiptStatus,
     InvoiceStatus,
@@ -58,7 +60,46 @@ from core.services.finance_service import (
     FinanceBillingService,
     FinancePayrollService,
 )
+from core.services import get_scoped_tenant_id
+from core.models.institutions import AcademicInstitution
 from core.models.students import Student
+
+
+def _resolve_finance_institution(request):
+    """Resolve active institution object respecting Super-Admin multi-tenant context."""
+    user = getattr(request, 'user', None)
+    if not user or not user.is_authenticated:
+        return None
+    tenant_id = get_scoped_tenant_id(request)
+    if tenant_id and str(tenant_id).upper() != 'ALL':
+        inst = AcademicInstitution.objects.filter(id=tenant_id, is_deleted=False).first()
+        if inst:
+            return inst
+    inst = getattr(user, 'institution', None)
+    if inst:
+        return inst
+    if getattr(user, 'is_superuser', False) or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN':
+        return AcademicInstitution.objects.filter(is_deleted=False).first()
+    return None
+
+
+def _ensure_fiscal_year_open(institution, target_date):
+    """Reject mutations into a locked/closed fiscal year."""
+    if not institution or not target_date:
+        return
+    if isinstance(target_date, str):
+        try:
+            target_date = datetime.strptime(target_date[:10], '%Y-%m-%d').date()
+        except ValueError:
+            return
+    closed_fy = FiscalYear.objects.filter(
+        institution=institution,
+        is_closed=True,
+        start_date__lte=target_date,
+        end_date__gte=target_date,
+    ).first()
+    if closed_fy:
+        raise ValueError(f"Fiscal Year '{closed_fy.name}' is closed and locked against new entries.")
 
 
 class TenantFinanceBaseMixin:
@@ -67,14 +108,14 @@ class TenantFinanceBaseMixin:
         user = self.request.user
         if not user.is_authenticated:
             return self.queryset.none()
-        institution = getattr(user, 'institution', None)
+        institution = _resolve_finance_institution(self.request)
         if not institution:
             return self.queryset.none()
         return self.queryset.filter(institution=institution)
 
     def perform_create(self, serializer):
-        user = self.request.user
-        serializer.save(institution=user.institution)
+        institution = _resolve_finance_institution(self.request)
+        serializer.save(institution=institution)
 
 
 class FinanceDashboardKpiView(views.APIView):
@@ -82,7 +123,7 @@ class FinanceDashboardKpiView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        institution = getattr(request.user, 'institution', None)
+        institution = _resolve_finance_institution(request)
         if not institution:
             return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         
@@ -115,9 +156,11 @@ class ChartOfAccountViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='tree-structure')
     def tree_structure(self, request):
         """Return hierarchical COA tree grouped by 5 Core Categories"""
-        institution = request.user.institution
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response([], status=status.HTTP_200_OK)
         FinanceLedgerService.ensure_default_accounts(institution)
-        accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True)
+        accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True).order_by('code')
         serializer = self.get_serializer(accounts, many=True)
         return Response(serializer.data)
 
@@ -130,7 +173,9 @@ class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     search_fields = ['voucher_number', 'reference_no', 'narration']
 
     def create(self, request, *args, **kwargs):
-        institution = request.user.institution
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         voucher_type = request.data.get('voucher_type', 'JV')
         date_val = request.data.get('date', timezone.localdate())
         narration = request.data.get('narration', '')
@@ -142,6 +187,12 @@ class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
             return Response({"error": "A double-entry voucher must contain at least two entries."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
+            _ensure_fiscal_year_open(institution, date_val)
+            branch_obj = (
+                AcademicBranch.objects.filter(id=branch_id, institution=institution).first()
+                if branch_id
+                else None
+            )
             voucher = FinanceLedgerService.create_voucher(
                 institution=institution,
                 voucher_type=voucher_type,
@@ -150,12 +201,50 @@ class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
                 entries_data=entries,
                 created_by=request.user,
                 reference_no=reference_no,
-                branch_id=branch_id
+                branch=branch_obj,
             )
             serializer = self.get_serializer(voucher)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'], url_path='reverse-voucher')
+    @transaction.atomic
+    def reverse_voucher(self, request, pk=None):
+        voucher = self.get_object()
+        if voucher.status == VoucherStatus.REVERSED:
+            return Response({"error": "Voucher is already reversed."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            _ensure_fiscal_year_open(voucher.institution, voucher.date)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        for entry in voucher.entries.select_related('account').all():
+            acc = entry.account
+            amt = Decimal(str(entry.amount))
+            if acc.category in [AccountCategory.ASSET, AccountCategory.EXPENSE]:
+                if entry.entry_type == EntryType.DEBIT:
+                    acc.current_balance = F('current_balance') - amt
+                else:
+                    acc.current_balance = F('current_balance') + amt
+            else:
+                if entry.entry_type == EntryType.CREDIT:
+                    acc.current_balance = F('current_balance') - amt
+                else:
+                    acc.current_balance = F('current_balance') + amt
+            acc.save(update_fields=['current_balance'])
+
+        voucher.status = VoucherStatus.REVERSED
+        voucher.save(update_fields=['status'])
+        FinancialAuditLog.objects.create(
+            institution=voucher.institution,
+            entity_type="VOUCHER",
+            entity_id=str(voucher.id),
+            action="REVERSED",
+            performed_by=request.user,
+            details={"voucher_number": voucher.voucher_number}
+        )
+        return Response(self.get_serializer(voucher).data, status=status.HTTP_200_OK)
 
 
 class FeeHeadViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
@@ -181,10 +270,10 @@ class StudentFeeWaiverViewSet(viewsets.ModelViewSet):
     search_fields = ['student__name_en', 'student__uniq_id', 'reason']
 
     def get_queryset(self):
-        user = self.request.user
-        if not user.is_authenticated or not user.institution:
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
             return self.queryset.none()
-        return self.queryset.filter(student__institution=user.institution)
+        return self.queryset.filter(student__institution=institution)
 
     def perform_create(self, serializer):
         serializer.save(approved_by=self.request.user)
@@ -200,7 +289,9 @@ class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='batch-generate')
     def batch_generate(self, request):
         """1-Click Automated Batch Billing Generation"""
-        institution = request.user.institution
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         billing_month = request.data.get('billing_month')
         due_date_str = request.data.get('due_date')
         class_id = request.data.get('class_id')
@@ -239,7 +330,9 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='collect-pos-payment')
     def collect_pos_payment(self, request):
         """Fast Keyboard-Driven Cash Desk Collection Endpoint"""
-        institution = request.user.institution
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         student_id = request.data.get('student_id')
         amount_paid = request.data.get('amount_paid')
         payment_method = request.data.get('payment_method', 'CASH')
@@ -252,6 +345,7 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
             return Response({"error": "Student ID and Amount are required."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
+            _ensure_fiscal_year_open(institution, timezone.localdate())
             receipt = FinanceBillingService.collect_fee_payment(
                 institution=institution,
                 student_id=student_id,
@@ -267,6 +361,34 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'], url_path='cancel-receipt')
+    @transaction.atomic
+    def cancel_receipt(self, request, pk=None):
+        """Cancel or refund a receipt while restoring invoice balances and audit trail"""
+        receipt = self.get_object()
+        if receipt.status == ReceiptStatus.CANCELLED:
+            return Response({"error": "Receipt is already cancelled."}, status=status.HTTP_400_BAD_REQUEST)
+
+        for alloc in receipt.allocations.select_related('invoice_item__invoice').all():
+            item = alloc.invoice_item
+            item.paid_amount = max(Decimal('0.00'), item.paid_amount - alloc.allocated_amount)
+            item.save(update_fields=['paid_amount'])
+            inv = item.invoice
+            inv.paid_amount = sum([it.paid_amount for it in inv.items.all()])
+            inv.recalculate_balances()
+
+        receipt.status = ReceiptStatus.CANCELLED
+        receipt.save(update_fields=['status'])
+        FinancialAuditLog.objects.create(
+            institution=receipt.institution,
+            entity_type="RECEIPT",
+            entity_id=str(receipt.id),
+            action="CANCELLED",
+            performed_by=request.user,
+            details={"receipt_number": receipt.receipt_number, "reason": request.data.get('reason', '')}
+        )
+        return Response(self.get_serializer(receipt).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='record-print')
     def record_print(self, request, pk=None):
@@ -329,10 +451,10 @@ class StaffSalaryStructureItemViewSet(viewsets.ModelViewSet):
     filterset_fields = ['staff', 'pay_head', 'calculation_type', 'is_active']
 
     def get_queryset(self):
-        user = self.request.user
-        if not user.is_authenticated or not user.institution:
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
             return self.queryset.none()
-        return self.queryset.filter(staff__institution=user.institution)
+        return self.queryset.filter(staff__institution=institution)
 
 
 class StaffSalaryAdvanceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
@@ -359,13 +481,16 @@ class StaffPayrollRunViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='process-month')
     def process_month(self, request):
-        institution = request.user.institution
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         payroll_month = request.data.get('payroll_month')
 
         if not payroll_month:
             return Response({"error": "Payroll month is required (e.g. 2026-09)."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
+            _ensure_fiscal_year_open(institution, timezone.localdate())
             run = FinancePayrollService.process_monthly_payroll(
                 institution=institution,
                 payroll_month=payroll_month,
@@ -385,10 +510,10 @@ class StaffPayslipViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ['payslip_number', 'staff__employee_id']
 
     def get_queryset(self):
-        user = self.request.user
-        if not user.is_authenticated or not user.institution:
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
             return self.queryset.none()
-        return self.queryset.filter(payroll_run__institution=user.institution)
+        return self.queryset.filter(payroll_run__institution=institution)
 
 
 class DepartmentBudgetViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
@@ -399,11 +524,11 @@ class DepartmentBudgetViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 
 
 class FinancialStatementReportsView(views.APIView):
-    """Generate Trial Balance, Profit & Loss, Balance Sheet, and Aging Dues Statements"""
+    """Generate Trial Balance, Income & Expense, and Aging Dues Statements"""
     permission_classes = [IsAuthenticated]
 
     def get(self, request, statement_type):
-        institution = request.user.institution
+        institution = _resolve_finance_institution(request)
         if not institution:
             return Response({"error": "Institution not found."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -440,6 +565,32 @@ class FinancialStatementReportsView(views.APIView):
                 "total_debit": float(total_dr),
                 "total_credit": float(total_cr),
                 "is_balanced": total_dr == total_cr
+            })
+
+        elif statement_type == 'income-expense':
+            revenues = ChartOfAccount.objects.filter(
+                institution=institution, is_active=True, is_group=False, category=AccountCategory.REVENUE
+            ).order_by('code')
+            expenses = ChartOfAccount.objects.filter(
+                institution=institution, is_active=True, is_group=False, category=AccountCategory.EXPENSE
+            ).order_by('code')
+
+            rev_items = [
+                {"id": str(a.id), "code": a.code, "name": a.name_en, "amount": float(a.current_balance)}
+                for a in revenues
+            ]
+            exp_items = [
+                {"id": str(a.id), "code": a.code, "name": a.name_en, "amount": float(a.current_balance)}
+                for a in expenses
+            ]
+            total_rev = sum(i["amount"] for i in rev_items)
+            total_exp = sum(i["amount"] for i in exp_items)
+            return Response({
+                "revenues": rev_items,
+                "expenses": exp_items,
+                "total_revenue": total_rev,
+                "total_expense": total_exp,
+                "net_surplus": total_rev - total_exp,
             })
 
         elif statement_type == 'dues-aging':

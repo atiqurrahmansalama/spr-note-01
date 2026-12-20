@@ -6,7 +6,7 @@ import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { useRightSidebar, useDrawerRegistration } from '../../../context/RightSidebarContext';
 import { PageContainer } from '../../../components/layout';
 import AccessDeniedView from '../../../components/common/AccessDeniedView';
-import RouteLoadingFallback from '../../../components/ui/RouteLoadingFallback';
+import { ProfileHubSkeleton } from '../../../components/ui/ModuleSkeletons';
 import { usePasswordResetDrawer } from '../../../components/common/password-reset';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import {
@@ -335,10 +335,7 @@ export const StudentProfileHubView: React.FC<StudentProfileHubViewProps> = ({
   if (loading) {
     return (
       <PageContainer maxWidth="6xl">
-        <RouteLoadingFallback
-          title="Loading Student Dossier..."
-          subtitle="Preparing identity, progress history, and document records"
-        />
+        <ProfileHubSkeleton />
       </PageContainer>
     );
   }

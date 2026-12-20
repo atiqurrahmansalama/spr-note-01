@@ -1,7 +1,12 @@
-import React from 'react';
-import { useTranslation } from '../../../../i18n';
+import React, { useMemo } from 'react';
+import Modal from '@/components/ui/Modal';
+import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
+import DataTable, { type Column } from '@/components/ui/DataTable';
+import CustomButton from '@/components/ui/CustomButton';
+import EmptyState from '@/components/ui/EmptyState';
+import { InvoiceIcon, BanknotesIcon, PrinterIcon } from '@/components/ui/Icons';
+import { useFinanceTranslation } from '../../locales';
 import type { StudentInvoice, MoneyReceipt } from '../../types';
-import { PrinterIcon, InvoiceIcon, BanknotesIcon } from '../../../../components/ui/Icons';
 
 interface StudentLedgerModalProps {
   isOpen: boolean;
@@ -10,6 +15,7 @@ interface StudentLedgerModalProps {
   studentName: string;
   invoices: StudentInvoice[];
   receipts: MoneyReceipt[];
+  onPrintReceipt?: (receipt: MoneyReceipt) => void;
 }
 
 export const StudentLedgerModal: React.FC<StudentLedgerModalProps> = ({
@@ -19,117 +25,196 @@ export const StudentLedgerModal: React.FC<StudentLedgerModalProps> = ({
   studentName,
   invoices,
   receipts,
+  onPrintReceipt,
 }) => {
-  const { t, formatNumber } = useTranslation('finance');
+  const { t, formatNumber } = useFinanceTranslation();
 
-  if (!isOpen) return null;
-
-  const studentInvoices = invoices.filter((i) => i.student === studentId);
-  const studentReceipts = receipts.filter((r) => r.student === studentId);
+  const studentInvoices = useMemo(
+    () => invoices.filter((i) => i.student === studentId),
+    [invoices, studentId]
+  );
+  const studentReceipts = useMemo(
+    () => receipts.filter((r) => r.student === studentId && r.status === 'VALID'),
+    [receipts, studentId]
+  );
 
   const totalBilled = studentInvoices.reduce((sum, i) => sum + Number(i.total_payable || 0), 0);
   const totalPaid = studentReceipts.reduce((sum, r) => sum + Number(r.amount_paid || 0), 0);
   const totalDue = Math.max(0, totalBilled - totalPaid);
 
+  const summaryItems: MetricItem[] = [
+    {
+      id: 'billed',
+      label: 'Total Invoiced',
+      value: `৳ ${formatNumber(totalBilled)}`,
+      icon: InvoiceIcon,
+      color: 'indigo',
+    },
+    {
+      id: 'paid',
+      label: t('paid', 'Total Paid'),
+      value: `৳ ${formatNumber(totalPaid)}`,
+      icon: BanknotesIcon,
+      color: 'emerald',
+    },
+    {
+      id: 'due',
+      label: t('due', 'Remaining Balance'),
+      value: `৳ ${formatNumber(totalDue)}`,
+      icon: InvoiceIcon,
+      color: totalDue > 0 ? 'amber' : 'emerald',
+    },
+  ];
+
+  const invoiceColumns: Column<StudentInvoice>[] = useMemo(
+    () => [
+      {
+        key: 'invoice_number',
+        header: t('invoiceNumber', 'Invoice #'),
+        render: (inv) => (
+          <div>
+            <span className="font-mono font-bold theme-accent block">{inv.invoice_number}</span>
+            <span className="text-[10px] theme-text-secondary">{inv.billing_month}</span>
+          </div>
+        ),
+      },
+      {
+        key: 'due_date',
+        header: t('dueDate', 'Due Date'),
+        render: (inv) => <span className="text-xs theme-text-secondary">{inv.due_date}</span>,
+      },
+      {
+        key: 'total_payable',
+        header: t('amount', 'Payable'),
+        align: 'right',
+        render: (inv) => (
+          <span className="font-mono font-semibold theme-text-primary">
+            ৳ {formatNumber(Number(inv.total_payable || 0))}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: t('status', 'Status'),
+        align: 'center',
+        render: (inv) => (
+          <span className="text-[11px] font-semibold theme-text-secondary">{inv.status}</span>
+        ),
+      },
+    ],
+    [t, formatNumber]
+  );
+
+  const receiptColumns: Column<MoneyReceipt>[] = useMemo(
+    () => [
+      {
+        key: 'receipt_number',
+        header: t('receiptNumber', 'Receipt #'),
+        render: (rec) => (
+          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+            {rec.receipt_number}
+          </span>
+        ),
+      },
+      {
+        key: 'payment_date',
+        header: t('voucherDate', 'Date & Method'),
+        render: (rec) => (
+          <span className="text-xs theme-text-secondary">
+            {rec.payment_date} • {rec.payment_method}
+          </span>
+        ),
+      },
+      {
+        key: 'amount_paid',
+        header: t('paid', 'Paid'),
+        align: 'right',
+        render: (rec) => (
+          <span className="font-mono font-bold theme-text-primary">
+            ৳ {formatNumber(Number(rec.amount_paid || 0))}
+          </span>
+        ),
+      },
+      ...(onPrintReceipt
+        ? [
+            {
+              key: 'action',
+              header: t('action', 'Action'),
+              align: 'right' as const,
+              render: (rec: MoneyReceipt) => (
+                <CustomButton
+                  size="xs"
+                  variant="sub"
+                  icon={PrinterIcon}
+                  onClick={() => onPrintReceipt(rec)}
+                >
+                  {t('printReceipt', 'Print')}
+                </CustomButton>
+              ),
+            },
+          ]
+        : []),
+    ],
+    [t, formatNumber, onPrintReceipt]
+  );
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-3xl bg-surface border theme-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-        {/* Header */}
-        <div className="p-5 border-b theme-border bg-surface-sub flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              <InvoiceIcon className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-primary">{studentName} - Account Statement Ledger</h3>
-              <p className="text-xs text-secondary">Complete billing history, payments, and running balance</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg hover:bg-surface text-secondary hover:text-primary transition-colors text-sm font-semibold"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Balance KPI Ribbon */}
-        <div className="grid grid-cols-3 divide-x theme-border border-b theme-border bg-surface p-4 text-center">
-          <div>
-            <span className="text-[11px] text-secondary font-medium block">Total Invoiced</span>
-            <span className="text-base font-bold text-primary">৳ {formatNumber(totalBilled)}</span>
-          </div>
-          <div>
-            <span className="text-[11px] text-secondary font-medium block">Total Paid</span>
-            <span className="text-base font-bold text-emerald-400">৳ {formatNumber(totalPaid)}</span>
-          </div>
-          <div>
-            <span className="text-[11px] text-secondary font-medium block">Outstanding Balance</span>
-            <span className="text-base font-bold text-amber-400">৳ {formatNumber(totalDue)}</span>
-          </div>
-        </div>
-
-        {/* Ledger Entries List */}
-        <div className="p-5 overflow-y-auto space-y-4 flex-1">
-          <h4 className="text-xs font-semibold text-primary uppercase tracking-wider">Invoices & Charges</h4>
-          <div className="space-y-2">
-            {studentInvoices.length === 0 ? (
-              <p className="text-xs text-secondary py-2">No invoices generated yet.</p>
-            ) : (
-              studentInvoices.map((inv) => (
-                <div key={inv.id} className="p-3 rounded-xl border theme-border bg-surface-sub flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-semibold text-primary">{inv.invoice_number} ({inv.billing_month})</span>
-                    <div className="text-[11px] text-secondary mt-0.5">Due Date: {inv.due_date} • Status: {inv.status}</div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-bold text-primary">৳ {formatNumber(Number(inv.total_payable))}</span>
-                    <div className="text-[11px] text-emerald-400">Paid: ৳ {formatNumber(Number(inv.paid_amount))}</div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <h4 className="text-xs font-semibold text-primary uppercase tracking-wider pt-3">Payments & Money Receipts</h4>
-          <div className="space-y-2">
-            {studentReceipts.length === 0 ? (
-              <p className="text-xs text-secondary py-2">No payment receipts on record.</p>
-            ) : (
-              studentReceipts.map((rec) => (
-                <div key={rec.id} className="p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-semibold text-emerald-400">{rec.receipt_number}</span>
-                    <div className="text-[11px] text-secondary mt-0.5">Date: {rec.payment_date} • Method: {rec.payment_method}</div>
-                  </div>
-                  <div className="text-right font-bold text-emerald-400 text-sm">
-                    ৳ {formatNumber(Number(rec.amount_paid))}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 border-t theme-border bg-surface-sub flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl border theme-border bg-surface text-secondary hover:text-primary text-xs font-medium transition-colors flex items-center gap-1.5"
-          >
-            <PrinterIcon className="w-3.5 h-3.5" />
-            <span>Print Statement</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs"
-          >
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`${studentName} — ${t('studentLedger', 'Student Ledger')}`}
+      subtitle="Account billing history, payments, and running balance"
+      icon={InvoiceIcon}
+      size="3xl"
+      footer={
+        <div className="flex justify-end">
+          <CustomButton variant="sub" onClick={onClose}>
             Close
-          </button>
+          </CustomButton>
+        </div>
+      }
+    >
+      <div className="@container space-y-5">
+        <MetricsGrid
+          items={summaryItems}
+          cols={3}
+          className="grid-cols-1 @[480px]:grid-cols-3 gap-3"
+        />
+
+        <div className="space-y-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+            {t('invoices', 'Issued Invoices')}
+          </h4>
+          {studentInvoices.length === 0 ? (
+            <EmptyState
+              icon={InvoiceIcon}
+              title={t('noRecordsFound', 'No invoices recorded')}
+              description="No invoices have been generated for this student yet."
+            />
+          ) : (
+            <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
+              <DataTable data={studentInvoices} columns={invoiceColumns} rowKey="id" />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+            {t('receipts', 'Payment Receipts')}
+          </h4>
+          {studentReceipts.length === 0 ? (
+            <EmptyState
+              icon={BanknotesIcon}
+              title={t('noRecordsFound', 'No valid receipts recorded')}
+              description="Payment receipts will appear once payments are collected."
+            />
+          ) : (
+            <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
+              <DataTable data={studentReceipts} columns={receiptColumns} rowKey="id" />
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

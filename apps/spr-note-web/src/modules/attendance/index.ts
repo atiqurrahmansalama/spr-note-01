@@ -18,3 +18,19 @@ export { default as ResidentialAttendanceView } from './ResidentialAttendanceVie
 export { default as AdHocHeadcountView } from './AdHocHeadcountView';
 export { default as AttendanceSettingsView } from './AttendanceSettingsView';
 export { default as QrAttendanceHubView } from './qr-scanner/QrAttendanceHubView';
+export {
+  EntryExitLogView,
+  EntryExitLogPanel,
+  ManualGatePunchDrawer,
+  useEntryExitLogs,
+  pairGatePunchesByPersonAndDate,
+} from './entry-exit';
+export type {
+  GateDirection,
+  GatePersonType,
+  EntryExitSessionStatus,
+  GateEntryExitRawLog,
+  PairedEntryExitRow,
+  ManualGatePunchPayload,
+  EntryExitPanelProps,
+} from './entry-exit';

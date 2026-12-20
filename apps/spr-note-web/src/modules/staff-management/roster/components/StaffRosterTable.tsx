@@ -17,6 +17,8 @@ interface StaffRosterTableProps {
   isLoading: boolean;
   onOpenClassesModal: (staff: StaffMember) => void;
   onOpenDutiesModal: (staff: StaffMember) => void;
+  onOpenOperationalDuties?: (staff: StaffMember) => void;
+  onOpenAttendanceLogs?: (staff: StaffMember) => void;
   onResetPassword?: (staff: StaffMember) => void;
   onDeleteStaff: (staff: StaffMember) => void;
 }
@@ -27,6 +29,8 @@ export const StaffRosterTable: React.FC<StaffRosterTableProps> = ({
   isLoading,
   onOpenClassesModal,
   onOpenDutiesModal,
+  onOpenOperationalDuties,
+  onOpenAttendanceLogs,
   onResetPassword,
   onDeleteStaff,
 }) => {
@@ -40,6 +44,8 @@ export const StaffRosterTable: React.FC<StaffRosterTableProps> = ({
       onNavigateProfile: (url) => navigate(url),
       onOpenClassesModal,
       onOpenDutiesModal,
+      onOpenOperationalDuties,
+      onOpenAttendanceLogs,
       onResetPassword,
       onDeleteStaff,
     });

@@ -168,4 +168,7 @@ export const ar = {
   periodCreatedToast: 'تم إنشاء الحصة الزمنية بنجاح.',
   periodSaveErrorToast: 'فشل حفظ الحصة الزمنية.',
   searchLabel: 'بحث',
+  assignedTeacherLabel: 'المعلم المخصص (اختياري)',
+  noSpecificTeacher: 'لا يوجد معلم محدد',
+  teacherLabel: 'المعلم',
 };

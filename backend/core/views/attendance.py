@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.db import transaction, models
 from django.db.models import Max, Q, Count, Avg, Sum, F, Prefetch
 from django.contrib.auth import get_user_model, authenticate
@@ -596,6 +597,9 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         all_period_slots = list(period_slots)
         selected_slot_objs = list(periods_qs.filter(id__in=slot_ids)) if slot_ids else []
+        selected_period_orders = {
+            obj.period_order for obj in selected_slot_objs if obj.period_order is not None
+        }
         selected_slot_dedupe_keys = {
             (
                 obj.period_order,
@@ -607,7 +611,11 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         }
 
         if slot_id_strs:
-            period_slots = [p for p in period_slots if str(p.id) in slot_id_strs]
+            period_slots = [
+                p for p in period_slots
+                if str(p.id) in slot_id_strs
+                or (p.period_order is not None and p.period_order in selected_period_orders)
+            ]
 
         if teacher_id_strs:
             period_slots = [
@@ -903,15 +911,18 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     exact_matches = [p for p in s_slots_to_iterate if p is not None and str(p.id) in slot_id_strs]
                     if exact_matches:
                         s_slots_to_iterate = exact_matches
-                    elif selected_slot_dedupe_keys:
+                    elif selected_slot_dedupe_keys or selected_period_orders:
                         s_slots_to_iterate = [
                             p for p in s_slots_to_iterate
                             if p is not None and (
-                                p.period_order,
-                                str(p.start_time)[:5] if p.start_time else '',
-                                str(p.end_time)[:5] if p.end_time else '',
-                                (p.period_name or '').strip().lower()
-                            ) in selected_slot_dedupe_keys
+                                (
+                                    p.period_order,
+                                    str(p.start_time)[:5] if p.start_time else '',
+                                    str(p.end_time)[:5] if p.end_time else '',
+                                    (p.period_name or '').strip().lower()
+                                ) in selected_slot_dedupe_keys
+                                or (p.period_order is not None and p.period_order in selected_period_orders)
+                            )
                         ]
                     else:
                         s_slots_to_iterate = []
@@ -1058,30 +1069,44 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             ]
         }, status=status.HTTP_200_OK)
 
-    @action(detail=False, methods=['get'], url_path='teacher-monthly-matrix')
+    @action(detail=False, methods=['get', 'post'], url_path='teacher-monthly-matrix')
     def teacher_monthly_matrix(self, request):
-        dept_id = request.query_params.get('department_id') or request.query_params.get('department')
-        class_id = request.query_params.get('class_id')
-        section_id = request.query_params.get('section_id')
-        slot_id = request.query_params.get('period_slot_id') or request.query_params.get('session_slot_id')
-        teacher_id = request.query_params.get('teacher_id') or request.query_params.get('teacher')
-        start_date_param = request.query_params.get('start_date')
-        end_date_param = request.query_params.get('end_date')
-        academic_year_param = (request.query_params.get('academic_year') or '').strip()
-        ay_start_param = (request.query_params.get('ay_start') or '').strip()
-        ay_end_param = (request.query_params.get('ay_end') or '').strip()
+        params_src = request.data if (request.method == 'POST' and isinstance(request.data, dict)) else request.query_params
+        def _param(key, default=None):
+            val = params_src.get(key)
+            if val in (None, ''):
+                val = request.query_params.get(key, default)
+            return val if val is not None else default
+
+        dept_id = _param('department_id') or _param('department')
+        class_id = _param('class_id')
+        section_id = _param('section_id')
+        slot_id = _param('period_slot_id') or _param('session_slot_id')
+        teacher_id = _param('teacher_id') or _param('teacher')
+        start_date_param = _param('start_date')
+        end_date_param = _param('end_date')
+        academic_year_param = str(_param('academic_year', '') or '').strip()
+        ay_start_param = str(_param('ay_start', '') or '').strip()
+        ay_end_param = str(_param('ay_end', '') or '').strip()
+        routine_assignments = (
+            request.data.get('routine_assignments', [])
+            if (request.method == 'POST' and isinstance(request.data, dict))
+            else []
+        )
+        if not isinstance(routine_assignments, list):
+            routine_assignments = []
 
         try:
-            year = int(request.query_params.get('year', timezone.localdate().year))
-            month = int(request.query_params.get('month', timezone.localdate().month))
-        except ValueError:
+            year = int(_param('year', timezone.localdate().year))
+            month = int(_param('month', timezone.localdate().month))
+        except (ValueError, TypeError):
             year = timezone.localdate().year
             month = timezone.localdate().month
 
         if start_date_param and end_date_param:
             try:
-                start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
-                end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
+                start_date = datetime.strptime(str(start_date_param), '%Y-%m-%d').date()
+                end_date = datetime.strptime(str(end_date_param), '%Y-%m-%d').date()
                 year = start_date.year
                 month = start_date.month
             except ValueError:
@@ -1113,21 +1138,120 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             except ValueError:
                 pass
 
-        tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        tenant_id = _param('institution_id') or get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+        if tenant_id and str(tenant_id).upper() == 'ALL':
+            tenant_id = None
 
         t_dept_ids = _parse_multi_filter_values(dept_id, as_uuid=True)
         t_class_ids = _parse_multi_filter_values(class_id, as_uuid=True)
         t_section_ids = _parse_multi_filter_values(section_id, as_uuid=True)
         t_slot_ids = _parse_multi_filter_values(slot_id, as_uuid=True)
         t_slot_id_strs = {str(sid) for sid in t_slot_ids}
-        t_teacher_ids = _parse_multi_filter_values(teacher_id, as_uuid=True)
+        t_teacher_raw_strs = _parse_multi_filter_values(teacher_id)
+        t_teacher_uuids = _parse_multi_filter_values(teacher_id, as_uuid=True)
+        t_teacher_ints = _parse_multi_filter_values(teacher_id, as_int=True)
 
         if not tenant_id and t_class_ids:
             class_obj = StudentClass.objects.filter(id__in=t_class_ids).first()
             if class_obj and class_obj.institution_id:
                 tenant_id = class_obj.institution_id
 
-        # 1. Query teaching staff
+        # 1. Resolve Period Slots first using exact Class Attendance rules (temporal validity + class/global scope)
+        temporal_active_q = (
+            (Q(effective_from__isnull=True) | Q(effective_from__lte=end_date)) &
+            (Q(effective_to__isnull=True) | Q(effective_to__gte=start_date)) &
+            (Q(is_deleted=False) | Q(deleted_at__date__gte=start_date))
+        )
+
+        conducted_att_base = StudentAttendance.objects.filter(
+            date__gte=start_date,
+            date__lte=end_date,
+            period_slot_id__isnull=False
+        )
+        if tenant_id:
+            conducted_att_base = conducted_att_base.filter(student__institution_id=tenant_id)
+        conducted_slot_ids = list(conducted_att_base.values_list('period_slot_id', flat=True).distinct())
+
+        base_slots_qs = ClassPeriodSlot.objects.select_related(
+            'student_class', 'section', 'department', 'teacher', 'teacher__user'
+        )
+        if tenant_id:
+            base_slots_qs = base_slots_qs.filter(institution_id=tenant_id)
+        if t_dept_ids:
+            base_slots_qs = base_slots_qs.filter(
+                Q(department_id__in=t_dept_ids) |
+                Q(student_class__department_id__in=t_dept_ids) |
+                Q(department__isnull=True, student_class__isnull=True)
+            )
+        if t_class_ids:
+            # Mirror Class Attendance: match class-specific slots or institution-wide fallback slots
+            has_class_specific = base_slots_qs.filter(student_class_id__in=t_class_ids, is_deleted=False).exists()
+            if has_class_specific:
+                base_slots_qs = base_slots_qs.filter(student_class_id__in=t_class_ids)
+            else:
+                base_slots_qs = base_slots_qs.filter(Q(student_class_id__in=t_class_ids) | Q(student_class__isnull=True))
+        if t_section_ids:
+            base_slots_qs = base_slots_qs.filter(
+                Q(section_id__in=t_section_ids) | Q(section__isnull=True)
+            )
+
+        # Dynamic slot_types filtering matching Class Attendance 1:1
+        slot_types_param = _param('slot_types')
+        excluded_slot_types = _param('excluded_slot_types')
+        if slot_types_param:
+            types_list = [t.strip() for t in str(slot_types_param).split(',') if t.strip()]
+            base_slots_qs = base_slots_qs.filter(slot_type__in=types_list)
+        elif excluded_slot_types:
+            types_list = [t.strip() for t in str(excluded_slot_types).split(',') if t.strip()]
+            base_slots_qs = base_slots_qs.exclude(slot_type__in=types_list)
+        elif str(_param('include_all_slots', '')).lower() != 'true':
+            base_slots_qs = base_slots_qs.exclude(slot_type__in=['BREAK_TIFFIN', 'PRAYER_BREAK'])
+
+        slots_qs = base_slots_qs.filter(
+            temporal_active_q | Q(id__in=conducted_slot_ids)
+        ).distinct()
+        slots_temporal_fallback = False
+        if not slots_qs.exists():
+            fallback_slots_qs = base_slots_qs.filter(is_deleted=False, is_active=True).distinct()
+            if fallback_slots_qs.exists():
+                slots_qs = fallback_slots_qs
+                slots_temporal_fallback = True
+
+        all_slots_list = list(slots_qs.order_by('period_order', 'start_time'))
+        slot_by_id = {str(s.id): s for s in all_slots_list}
+
+        selected_period_orders = set()
+        selected_slot_dedupe_keys = set()
+        if t_slot_ids:
+            for obj in base_slots_qs.filter(id__in=t_slot_ids):
+                if obj.period_order is not None:
+                    selected_period_orders.add(obj.period_order)
+                selected_slot_dedupe_keys.add((
+                    obj.period_order,
+                    str(obj.start_time)[:5] if obj.start_time else '',
+                    str(obj.end_time)[:5] if obj.end_time else '',
+                    (obj.period_name or '').strip().lower()
+                ))
+
+        # 2. Parse optional Class Routine assignments & resolve all referenced teachers
+        routine_teacher_uuids = set()
+        routine_teacher_ints = set()
+        for ra in routine_assignments:
+            if not isinstance(ra, dict):
+                continue
+            rt_id = str(ra.get('teacher_id') or '').strip()
+            if not rt_id:
+                continue
+            try:
+                routine_teacher_uuids.add(uuid.UUID(rt_id))
+            except (ValueError, TypeError):
+                try:
+                    routine_teacher_ints.add(int(rt_id))
+                except (ValueError, TypeError):
+                    pass
+
+        slot_assigned_teacher_ids = [s.teacher_id for s in all_slots_list if s.teacher_id]
+
         teachers_qs = StaffProfile.objects.filter(
             is_deleted=False,
             is_active=True
@@ -1137,15 +1261,20 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             Q(designation__icontains='Ustadh') |
             Q(designation__icontains='Muallim') |
             Q(designation__icontains='Qari') |
-            Q(designation__icontains='Faculty')
+            Q(designation__icontains='Faculty') |
+            Q(id__in=slot_assigned_teacher_ids) |
+            Q(id__in=routine_teacher_uuids) |
+            Q(user_id__in=routine_teacher_ints)
         ).select_related('user', 'department', 'institution')
 
         if tenant_id:
             teachers_qs = teachers_qs.filter(institution_id=tenant_id)
         if t_dept_ids:
             teachers_qs = teachers_qs.filter(department_id__in=t_dept_ids)
-        if t_teacher_ids:
-            teachers_qs = teachers_qs.filter(id__in=t_teacher_ids)
+        if t_teacher_raw_strs:
+            teachers_qs = teachers_qs.filter(
+                Q(id__in=t_teacher_uuids) | Q(user_id__in=t_teacher_ints)
+            )
 
         # Exclude teachers whose joining date is after the requested attendance period
         teachers_qs = teachers_qs.filter(
@@ -1161,79 +1290,70 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
             if len(inst_ids) == 1:
                 tenant_id = inst_ids[0]
 
-        # 2. Query configured period slots with temporal validity + teacher conducted roll-calls
-        teacher_user_ids = [t.user_id for t in teachers if t.user_id]
-        teacher_conducted_slot_ids = list(StudentAttendance.objects.filter(
-            Q(taken_by_teacher__user_id__in=teacher_user_ids) | Q(marked_by_id__in=teacher_user_ids),
-            date__gte=start_date,
-            date__lte=end_date,
-            period_slot_id__isnull=False
-        ).values_list('period_slot_id', flat=True).distinct())
+        teacher_by_ref = {}
+        for t_obj in teachers:
+            teacher_by_ref[str(t_obj.id)] = t_obj
+            if t_obj.user_id is not None:
+                teacher_by_ref[str(t_obj.user_id)] = t_obj
 
-        temporal_active_q = (
-            (Q(effective_from__isnull=True) | Q(effective_from__lte=end_date)) &
-            (Q(effective_to__isnull=True) | Q(effective_to__gte=start_date)) &
-            (Q(is_deleted=False) | Q(deleted_at__date__gte=start_date))
-        )
-
-        base_slots_qs = ClassPeriodSlot.objects.select_related(
-            'student_class', 'section', 'department', 'teacher', 'teacher__user'
-        )
-        if tenant_id:
-            base_slots_qs = base_slots_qs.filter(institution_id=tenant_id)
-        if t_class_ids:
-            base_slots_qs = base_slots_qs.filter(student_class_id__in=t_class_ids)
-        if t_section_ids:
-            base_slots_qs = base_slots_qs.filter(
-                Q(section_id__in=t_section_ids) | Q(section__isnull=True)
+        def _slot_matches_selected_period(slot_obj):
+            if not t_slot_id_strs:
+                return True
+            slot_sig = (
+                slot_obj.period_order,
+                str(slot_obj.start_time)[:5] if slot_obj.start_time else '',
+                str(slot_obj.end_time)[:5] if slot_obj.end_time else '',
+                (slot_obj.period_name or '').strip().lower()
+            )
+            return (
+                str(slot_obj.id) in t_slot_id_strs
+                or (slot_obj.period_order is not None and slot_obj.period_order in selected_period_orders)
+                or slot_sig in selected_slot_dedupe_keys
             )
 
-        # Dynamic slot_types filtering matching Class Attendance
-        slot_types_param = request.query_params.get('slot_types')
-        excluded_slot_types = request.query_params.get('excluded_slot_types')
-        if slot_types_param:
-            types_list = [t.strip() for t in slot_types_param.split(',') if t.strip()]
-            base_slots_qs = base_slots_qs.filter(slot_type__in=types_list)
-        elif excluded_slot_types:
-            types_list = [t.strip() for t in excluded_slot_types.split(',') if t.strip()]
-            base_slots_qs = base_slots_qs.exclude(slot_type__in=types_list)
-        elif request.query_params.get('include_all_slots') != 'true':
-            base_slots_qs = base_slots_qs.exclude(slot_type__in=['BREAK_TIFFIN', 'PRAYER_BREAK'])
-
-        slots_qs = base_slots_qs.filter(
-            temporal_active_q | Q(id__in=teacher_conducted_slot_ids)
-        ).distinct()
-        slots_temporal_fallback = False
-        if not slots_qs.exists():
-            fallback_slots_qs = base_slots_qs.filter(is_deleted=False, is_active=True).distinct()
-            if fallback_slots_qs.exists():
-                slots_qs = fallback_slots_qs
-                slots_temporal_fallback = True
-
-        all_slots_list = list(slots_qs.order_by('period_order', 'start_time'))
-        selected_slot_dedupe_keys = set()
-        if t_slot_ids:
-            for obj in base_slots_qs.filter(id__in=t_slot_ids):
-                selected_slot_dedupe_keys.add((
-                    obj.period_order,
-                    str(obj.start_time)[:5] if obj.start_time else '',
-                    str(obj.end_time)[:5] if obj.end_time else '',
-                    (obj.period_name or '').strip().lower()
-                ))
-
+        # Map each teacher -> exact assigned ClassPeriodSlots (DB FK + Class Routine + conducted fallback)
         teacher_slots_map = {}
+        teacher_slot_seen = set()
+
+        def _assign_slot_to_teacher(t_staff_id_str, slot_obj):
+            if not t_staff_id_str or not slot_obj:
+                return
+            if not _slot_matches_selected_period(slot_obj):
+                return
+            pair_key = (t_staff_id_str, str(slot_obj.id))
+            if pair_key in teacher_slot_seen:
+                return
+            teacher_slot_seen.add(pair_key)
+            teacher_slots_map.setdefault(t_staff_id_str, []).append(slot_obj)
+
         for slot in all_slots_list:
-            if t_slot_id_strs:
-                slot_sig = (
-                    slot.period_order,
-                    str(slot.start_time)[:5] if slot.start_time else '',
-                    str(slot.end_time)[:5] if slot.end_time else '',
-                    (slot.period_name or '').strip().lower()
+            if slot.teacher_id and str(slot.teacher_id) in teacher_by_ref:
+                _assign_slot_to_teacher(str(slot.teacher_id), slot)
+
+        for ra in routine_assignments:
+            if not isinstance(ra, dict):
+                continue
+            ra_slot_id = str(ra.get('period_slot_id') or '').strip()
+            ra_teacher_ref = str(ra.get('teacher_id') or '').strip()
+            matched_teacher = teacher_by_ref.get(ra_teacher_ref)
+            matched_slot = slot_by_id.get(ra_slot_id)
+            if not matched_slot and ra.get('period_order'):
+                # Match by period_order + class_id if routine references a shared period slot
+                ra_class_id = str(ra.get('class_id') or '').strip()
+                matched_slot = next(
+                    (
+                        s for s in all_slots_list
+                        if s.period_order == ra.get('period_order')
+                        and (not ra_class_id or not s.student_class_id or str(s.student_class_id) == ra_class_id)
+                    ),
+                    None
                 )
-                if str(slot.id) not in t_slot_id_strs and slot_sig not in selected_slot_dedupe_keys:
+            if matched_teacher and matched_slot:
+                if t_class_ids and ra.get('class_id') and str(ra.get('class_id')) not in {str(c) for c in t_class_ids}:
                     continue
-            if slot.teacher_id:
-                teacher_slots_map.setdefault(str(slot.teacher_id), []).append(slot)
+                if t_section_ids and ra.get('section_id') and str(ra.get('section_id')) not in {str(sec) for sec in t_section_ids}:
+                    continue
+                _assign_slot_to_teacher(str(matched_teacher.id), matched_slot)
 
         # 3. Query student attendances within date range
         att_qs = StudentAttendance.objects.filter(
@@ -1242,8 +1362,11 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
         ).select_related('taken_by_teacher')
         if tenant_id:
             att_qs = att_qs.filter(student__institution_id=tenant_id)
+        if t_class_ids:
+            att_qs = att_qs.filter(Q(student_class_id__in=t_class_ids) | Q(student__student_class_id__in=t_class_ids))
 
         conducted_period_statuses = {}
+        conducted_teacher_period_statuses = {}
         conducted_general_class_statuses = {}
         conducted_teacher_direct_statuses = {}
         staff_qr_att_map = {}
@@ -1259,18 +1382,30 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
 
         for att in att_qs:
             d_str = att.date.isoformat()
-            if att.period_slot_id:
-                conducted_period_statuses.setdefault((str(att.period_slot_id), d_str), []).append(att.status)
-            if att.student_class_id:
-                conducted_general_class_statuses.setdefault((str(att.student_class_id), d_str), []).append(att.status)
-            elif att.student and att.student.student_class_id:
-                conducted_general_class_statuses.setdefault((str(att.student.student_class_id), d_str), []).append(att.status)
+            conductor_refs = set()
             if att.taken_by_teacher_id:
-                conducted_teacher_direct_statuses.setdefault((str(att.taken_by_teacher_id), d_str), []).append(att.status)
+                conductor_refs.add(str(att.taken_by_teacher_id))
                 if getattr(att, 'taken_by_teacher', None) and getattr(att.taken_by_teacher, 'user_id', None):
-                    conducted_teacher_direct_statuses.setdefault((str(att.taken_by_teacher.user_id), d_str), []).append(att.status)
+                    conductor_refs.add(str(att.taken_by_teacher.user_id))
             if att.marked_by_id:
-                conducted_teacher_direct_statuses.setdefault((str(att.marked_by_id), d_str), []).append(att.status)
+                conductor_refs.add(str(att.marked_by_id))
+
+            if att.period_slot_id:
+                p_str = str(att.period_slot_id)
+                conducted_period_statuses.setdefault((p_str, d_str), []).append(att.status)
+                for cref in conductor_refs:
+                    conducted_teacher_period_statuses.setdefault((p_str, cref, d_str), []).append(att.status)
+                    # Link conducted period slot to teacher only when that slot has no explicit assignee
+                    slot_match = slot_by_id.get(p_str)
+                    if slot_match and not slot_match.teacher_id and cref in teacher_by_ref:
+                        _assign_slot_to_teacher(str(teacher_by_ref[cref].id), slot_match)
+            else:
+                if att.student_class_id:
+                    conducted_general_class_statuses.setdefault((str(att.student_class_id), d_str), []).append(att.status)
+                elif att.student and att.student.student_class_id:
+                    conducted_general_class_statuses.setdefault((str(att.student.student_class_id), d_str), []).append(att.status)
+                for cref in conductor_refs:
+                    conducted_teacher_direct_statuses.setdefault((cref, d_str), []).append(att.status)
 
         # 4. Holidays & Weekends
         holidays = []
@@ -1349,8 +1484,12 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                         teacher_s_id = str(teacher.id)
 
                         if slot and slot_id_str != 'DEFAULT':
-                            # 1. Strictly match this teacher's specific assigned period slot
-                            if (slot_id_str, d_key) in conducted_period_statuses:
+                            # 1. Strictly match this teacher's specific assigned period slot roll-call first
+                            if teacher_u_id and (slot_id_str, teacher_u_id, d_key) in conducted_teacher_period_statuses:
+                                statuses = conducted_teacher_period_statuses[(slot_id_str, teacher_u_id, d_key)]
+                            elif (slot_id_str, teacher_s_id, d_key) in conducted_teacher_period_statuses:
+                                statuses = conducted_teacher_period_statuses[(slot_id_str, teacher_s_id, d_key)]
+                            elif (slot_id_str, d_key) in conducted_period_statuses:
                                 statuses = conducted_period_statuses[(slot_id_str, d_key)]
                             elif (teacher_s_id, d_key) in conducted_teacher_direct_statuses:
                                 statuses = conducted_teacher_direct_statuses[(teacher_s_id, d_key)]
@@ -1492,7 +1631,6 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                     "teacher_id": str(p.teacher_id) if p.teacher_id else None,
                 }
                 for p in all_slots_list
-                if p.teacher_id
             ],
         }, status=status.HTTP_200_OK)
 
@@ -1928,22 +2066,65 @@ class GateLogViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user or not user.is_authenticated:
             return self.queryset.none()
-        qs = GateEntryExitLog.objects.select_related('institution', 'student', 'student__student_class', 'staff', 'recorded_by')
+        qs = GateEntryExitLog.objects.select_related(
+            'institution', 'student', 'student__student_class', 'staff', 'staff__user', 'recorded_by'
+        )
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
         if tenant_id:
             qs = qs.filter(institution_id=tenant_id)
         date_str = self.request.query_params.get('date')
-        if date_str:
+        start_date_str = self.request.query_params.get('start_date')
+        end_date_str = self.request.query_params.get('end_date')
+        if start_date_str and end_date_str:
+            qs = qs.filter(punch_time__date__gte=start_date_str, punch_time__date__lte=end_date_str)
+        elif date_str:
             qs = qs.filter(punch_time__date=date_str)
+        elif start_date_str:
+            qs = qs.filter(punch_time__date__gte=start_date_str)
+        elif end_date_str:
+            qs = qs.filter(punch_time__date__lte=end_date_str)
+
         direction = self.request.query_params.get('direction')
         if direction and direction != 'ALL':
             qs = qs.filter(direction=direction.upper())
+
+        person_type = (self.request.query_params.get('person_type') or '').upper()
+        if person_type == 'STUDENT':
+            qs = qs.filter(student__isnull=False)
+        elif person_type == 'STAFF':
+            staff_emp_ids = StaffProfile.objects.filter(institution_id=tenant_id).values_list('employee_id', flat=True) if tenant_id else []
+            qs = qs.filter(Q(staff__isnull=False) | Q(barcode_or_rfid__in=list(staff_emp_ids)))
+        elif person_type == 'VISITOR':
+            staff_emp_ids = StaffProfile.objects.filter(institution_id=tenant_id).values_list('employee_id', flat=True) if tenant_id else []
+            qs = qs.filter(student__isnull=True, staff__isnull=True).exclude(barcode_or_rfid__in=list(staff_emp_ids))
+
+        person_id = (self.request.query_params.get('person_id') or '').strip()
+        if person_id:
+            person_q = Q(barcode_or_rfid__iexact=person_id)
+            try:
+                uuid.UUID(person_id)
+                person_q |= Q(student_id=person_id) | Q(staff__user__staff_profiles__id=person_id)
+            except (ValueError, TypeError):
+                try:
+                    pid_int = int(person_id)
+                    person_q |= Q(staff_id=pid_int) | Q(staff__user_id=pid_int)
+                except (ValueError, TypeError):
+                    pass
+            qs = qs.filter(person_q).distinct()
+
+        device_name = (self.request.query_params.get('device_name') or '').strip()
+        if device_name and device_name.upper() != 'ALL':
+            qs = qs.filter(device_name__iexact=device_name)
+
         search = self.request.query_params.get('search')
         if search:
             qs = qs.filter(
                 Q(person_name__icontains=search) |
                 Q(barcode_or_rfid__icontains=search) |
+                Q(gate_pass_reason__icontains=search) |
+                Q(device_name__icontains=search) |
                 Q(student__name__icontains=search) |
+                Q(student__name_en__icontains=search) |
                 Q(student__roll_number__icontains=search) |
                 Q(staff__name_en__icontains=search)
             )
@@ -1955,12 +2136,14 @@ class GateLogViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='log-punch')
     def log_punch(self, request):
-        barcode = request.data.get('barcode_or_rfid', '').strip()
-        direction = request.data.get('direction', 'ENTRY')
-        reason = request.data.get('gate_pass_reason', '')
+        barcode = str(request.data.get('barcode_or_rfid') or '').strip()
+        raw_direction = str(request.data.get('direction') or 'AUTO').upper()
+        reason = str(request.data.get('gate_pass_reason') or request.data.get('remarks') or '').strip()
+        device_name = str(request.data.get('device_name') or 'Main Gate').strip() or 'Main Gate'
         student_id = request.data.get('student_id')
         staff_id = request.data.get('staff_id')
-        person_name = request.data.get('person_name', '')
+        person_name = str(request.data.get('person_name') or '').strip()
+        punch_time_raw = request.data.get('punch_time')
 
         tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
         if not tenant_id:
@@ -1968,6 +2151,8 @@ class GateLogViewSet(viewsets.ModelViewSet):
 
         student = None
         staff = None
+        staff_profile_obj = None
+
         if student_id:
             student = Student.objects.filter(id=student_id, institution_id=tenant_id).first()
         elif barcode:
@@ -1977,26 +2162,97 @@ class GateLogViewSet(viewsets.ModelViewSet):
             ).first()
 
         if staff_id:
-            staff = TeacherProfile.objects.filter(
-                id=staff_id, user__staff_profiles__institution_id=tenant_id
-            ).first()
+            staff_id_str = str(staff_id).strip()
+            try:
+                uuid.UUID(staff_id_str)
+                staff_profile_obj = StaffProfile.objects.filter(
+                    id=staff_id_str, institution_id=tenant_id
+                ).select_related('user').first()
+                if staff_profile_obj and staff_profile_obj.user_id:
+                    staff = TeacherProfile.objects.filter(user_id=staff_profile_obj.user_id).first()
+            except (ValueError, TypeError):
+                staff = TeacherProfile.objects.filter(
+                    Q(id=staff_id_str) | Q(user_id=staff_id_str),
+                    user__staff_profiles__institution_id=tenant_id,
+                ).first()
         elif barcode and not student:
-            staff = TeacherProfile.objects.filter(
-                Q(user__phone_number__iexact=barcode) | Q(user__staff_profiles__employee_id__iexact=barcode),
-                user__staff_profiles__institution_id=tenant_id,
-            ).first()
+            staff_profile_obj = StaffProfile.objects.filter(
+                Q(employee_id__iexact=barcode) | Q(user__phone_number__iexact=barcode),
+                institution_id=tenant_id,
+            ).select_related('user').first()
+            if staff_profile_obj and staff_profile_obj.user_id:
+                staff = TeacherProfile.objects.filter(user_id=staff_profile_obj.user_id).first()
+            if not staff:
+                staff = TeacherProfile.objects.filter(
+                    Q(user__phone_number__iexact=barcode) | Q(user__staff_profiles__employee_id__iexact=barcode),
+                    user__staff_profiles__institution_id=tenant_id,
+                ).first()
 
-        name = student.name if student else (staff.name_en if staff else person_name or barcode)
+        if staff_profile_obj and not staff and staff_profile_obj.user_id:
+            staff, _ = TeacherProfile.objects.get_or_create(
+                user_id=staff_profile_obj.user_id,
+                defaults={
+                    "name_en": getattr(staff_profile_obj.user, 'name', '') or staff_profile_obj.employee_id or 'Staff',
+                    "designation": staff_profile_obj.designation or 'Staff',
+                }
+            )
+
+        resolved_punch_dt = timezone.now()
+        if punch_time_raw:
+            parsed_dt = parse_datetime(str(punch_time_raw))
+            if parsed_dt:
+                if timezone.is_naive(parsed_dt):
+                    parsed_dt = timezone.make_aware(parsed_dt, timezone.get_current_timezone())
+                resolved_punch_dt = parsed_dt
+
+        # Auto-toggle direction based on latest punch of that person today
+        if raw_direction == 'AUTO':
+            prev_qs = GateEntryExitLog.objects.filter(
+                institution_id=tenant_id,
+                punch_time__date=resolved_punch_dt.date(),
+            )
+            if student:
+                prev_qs = prev_qs.filter(student=student)
+            elif staff:
+                prev_qs = prev_qs.filter(staff=staff)
+            elif barcode:
+                prev_qs = prev_qs.filter(barcode_or_rfid__iexact=barcode)
+            else:
+                prev_qs = prev_qs.none()
+            last_punch = prev_qs.order_by('-punch_time').first()
+            direction = 'EXIT' if (last_punch and last_punch.direction == 'ENTRY') else 'ENTRY'
+        elif raw_direction in ('ENTRY', 'EXIT'):
+            direction = raw_direction
+        else:
+            direction = 'ENTRY'
+
+        resolved_barcode = barcode or (
+            getattr(student, 'uniq_id', '') if student
+            else (staff_profile_obj.employee_id if staff_profile_obj else '')
+        )
+        name = (
+            (getattr(student, 'name_en', None) or student.name) if student
+            else (
+                staff.name_en if staff
+                else (
+                    (getattr(staff_profile_obj.user, 'name', None) if (staff_profile_obj and staff_profile_obj.user) else '')
+                    or person_name
+                    or resolved_barcode
+                    or 'Campus Visitor'
+                )
+            )
+        )
 
         log = GateEntryExitLog.objects.create(
             institution_id=tenant_id,
             student=student,
             staff=staff,
             person_name=name,
-            barcode_or_rfid=barcode,
-            punch_time=timezone.now(),
+            barcode_or_rfid=resolved_barcode,
+            punch_time=resolved_punch_dt,
             direction=direction,
             gate_pass_reason=reason,
+            device_name=device_name,
             recorded_by=request.user if request.user.is_authenticated else None
         )
         return Response(GateEntryExitLogSerializer(log).data, status=status.HTTP_201_CREATED)

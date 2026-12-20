@@ -20,6 +20,7 @@ export const navigation = {
   monthlyRegister: 'Monthly Register',
   residentialAttendance: 'Residential Attendance',
   adhocHeadcount: 'Ad-hoc Headcount',
+  entryExitLogs: 'Entry & Exit',
   attendanceSettings: 'Attendance Settings',
   academy: 'Institution & Campus',
   campusProfile: 'Campus Structure',

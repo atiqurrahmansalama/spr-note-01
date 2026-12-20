@@ -1,16 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { financeApi } from '../../../api/financeApi';
+import { financeApi } from '@/api/financeApi';
+import { useTenant } from '@/context/TenantContext';
 import type { FinanceKpis, InstitutionalFund } from '../types';
 
 export function useFinanceMetrics() {
-  const [kpis, setKpis] = useState<FinanceKpis>({
-    today_collection: 0,
-    month_collection: 0,
-    total_outstanding_dues: 0,
-    month_expenses: 0,
-    cash_bank_balance: 0,
-    net_surplus: 0,
-  });
+  const { activeTenantId } = useTenant();
+  const [kpis, setKpis] = useState<FinanceKpis | null>(null);
   const [funds, setFunds] = useState<InstitutionalFund[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,15 +20,23 @@ export function useFinanceMetrics() {
       ]);
       setKpis(kpiData);
       setFunds(fundData);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch financial metrics');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load financial metrics');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeTenantId]);
 
   useEffect(() => {
     fetchMetrics();
+  }, [fetchMetrics]);
+
+  useEffect(() => {
+    const handleTenantChange = () => {
+      fetchMetrics();
+    };
+    window.addEventListener('spr_tenant_changed', handleTenantChange);
+    return () => window.removeEventListener('spr_tenant_changed', handleTenantChange);
   }, [fetchMetrics]);
 
   return {

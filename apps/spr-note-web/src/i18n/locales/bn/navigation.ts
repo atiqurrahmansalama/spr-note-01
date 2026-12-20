@@ -20,6 +20,7 @@ export const navigation = {
   monthlyRegister: 'মাসিক রেজিস্টার',
   residentialAttendance: 'আবাসিক উপস্থিতি',
   adhocHeadcount: 'এডহক হেডকাউন্ট',
+  entryExitLogs: 'এন্ট্রি ও এক্সিট',
   attendanceSettings: 'উপস্থিতি সেটিংস',
   academy: 'প্রতিষ্ঠান ও ক্যাম্পাস',
   campusProfile: 'ক্যাম্পাস স্ট্রাকচার',

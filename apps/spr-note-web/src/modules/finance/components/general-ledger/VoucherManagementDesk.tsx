@@ -1,183 +1,245 @@
-import React, { useState } from 'react';
-import { useTranslation } from '../../../../i18n';
+import React, { useState, useMemo } from 'react';
+import FilterBox from '@/components/ui/FilterBox';
+import DataTable, { type Column } from '@/components/ui/DataTable';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import CustomButton from '@/components/ui/CustomButton';
+import EmptyState from '@/components/ui/EmptyState';
+import { ConfirmModal } from '@/components/ui/Modal';
+import {
+  ScaleIcon,
+  PlusIcon,
+  SearchIcon,
+  UndoIcon,
+} from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
+import { useFinanceTranslation } from '../../locales';
+import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { FinancialVoucher, VoucherType } from '../../types';
-import { ScaleIcon, ChevronIcon } from '../../../../components/ui/Icons';
 
 interface VoucherManagementDeskProps {
   vouchers: FinancialVoucher[];
   loading?: boolean;
+  onRefresh: () => void;
+  onOpenCreateVoucher: () => void;
+  onReverseVoucher: (voucherId: string) => Promise<unknown>;
 }
+
+const VOUCHER_TYPE_BADGE: Record<VoucherType, string> = {
+  PV: 'bg-rose-500/12 text-rose-600 dark:text-rose-400',
+  RV: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+  CV: 'bg-sky-500/12 text-sky-600 dark:text-sky-400',
+  JV: 'bg-purple-500/12 text-purple-600 dark:text-purple-400',
+};
 
 export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
   vouchers,
   loading = false,
+  onRefresh,
+  onOpenCreateVoucher,
+  onReverseVoucher,
 }) => {
-  const { t, formatNumber } = useTranslation('finance');
+  const { t, formatNumber } = useFinanceTranslation();
+  const { showToast } = useToast() as any;
 
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [expandedVoucherId, setExpandedVoucherId] = useState<string | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<FinancialVoucher | null>(null);
+  const [reversing, setReversing] = useState<boolean>(false);
 
-  const filteredVouchers = vouchers.filter((v) => {
-    const matchesType = typeFilter === 'ALL' || v.voucher_type === typeFilter;
-    const q = searchTerm.toLowerCase();
-    const matchesSearch =
-      v.voucher_number.toLowerCase().includes(q) ||
-      (v.narration || '').toLowerCase().includes(q) ||
-      (v.reference_no || '').toLowerCase().includes(q);
-    return matchesType && matchesSearch;
-  });
+  const filteredVouchers = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return vouchers.filter((v) => {
+      const matchesType = typeFilter === 'ALL' || v.voucher_type === typeFilter;
+      const matchesSearch =
+        !q ||
+        v.voucher_number.toLowerCase().includes(q) ||
+        (v.narration || '').toLowerCase().includes(q) ||
+        (v.reference_no || '').toLowerCase().includes(q);
+      return matchesType && matchesSearch;
+    });
+  }, [vouchers, typeFilter, searchTerm]);
 
-  const getVoucherTypeBadge = (vType: VoucherType) => {
-    switch (vType) {
-      case 'PV':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">PV (Payment)</span>;
-      case 'RV':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">RV (Receipt)</span>;
-      case 'CV':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">CV (Contra)</span>;
-      default:
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">JV (Journal)</span>;
+  const handleConfirmReverse = async () => {
+    if (!reverseTarget) return;
+    setReversing(true);
+    try {
+      await onReverseVoucher(reverseTarget.id);
+      showToast(t('voucherReversed', 'Voucher reversed cleanly'), 'success');
+      setReverseTarget(null);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to reverse voucher', 'error');
+    } finally {
+      setReversing(false);
     }
   };
 
-  return (
-    <div className="rounded-2xl border theme-border bg-surface shadow-sm overflow-hidden">
-      {/* Controls */}
-      <div className="p-4 border-b theme-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-surface-sub">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by voucher #, memo, or ref..."
-            className="px-3.5 py-1.5 rounded-xl border theme-border bg-surface text-primary text-xs focus:outline-none focus:border-purple-500 w-full sm:w-64"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-          {(['ALL', 'JV', 'PV', 'RV', 'CV'] as const).map((vt) => (
-            <button
-              key={vt}
-              type="button"
-              onClick={() => setTypeFilter(vt)}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 ${
-                typeFilter === vt
-                  ? 'bg-purple-600 text-white shadow-xs'
-                  : 'border theme-border bg-surface text-secondary hover:text-primary hover:bg-elevated'
-              }`}
-            >
-              {vt}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Vouchers Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b theme-border bg-surface-sub/50 text-secondary uppercase font-semibold text-[10px] tracking-wider">
-            <tr>
-              <th className="px-4 py-3">Voucher #</th>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Date</th>
-              <th className="px-4 py-3">Narration / Memo</th>
-              <th className="px-4 py-3 text-right">Amount</th>
-              <th className="px-4 py-3 text-center">Status</th>
-              <th className="px-4 py-3 text-right">Entries</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y theme-border text-primary">
-            {loading ? (
-              [1, 2, 3, 4].map((i) => (
-                <tr key={i} className="animate-pulse">
-                  <td colSpan={7} className="px-4 py-3">
-                    <div className="h-5 bg-zinc-800/40 rounded" />
-                  </td>
-                </tr>
-              ))
-            ) : filteredVouchers.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-xs text-secondary">
-                  No financial vouchers posted yet.
-                </td>
-              </tr>
-            ) : (
-              filteredVouchers.map((vch) => (
-                <React.Fragment key={vch.id}>
-                  <tr
-                    onClick={() => setExpandedVoucherId(expandedVoucherId === vch.id ? null : vch.id)}
-                    className="hover:bg-surface-sub/60 transition-colors cursor-pointer"
-                  >
-                    <td className="px-4 py-3 font-mono font-medium text-purple-400">
-                      {vch.voucher_number}
-                    </td>
-                    <td className="px-4 py-3">
-                      {getVoucherTypeBadge(vch.voucher_type)}
-                    </td>
-                    <td className="px-4 py-3 text-secondary">
-                      {vch.date}
-                    </td>
-                    <td className="px-4 py-3 max-w-xs truncate">
-                      {vch.narration}
-                    </td>
-                    <td className="px-4 py-3 text-right font-bold">
-                      ৳ {formatNumber(Number(vch.total_amount))}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {vch.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        className="p-1 rounded text-secondary hover:text-primary"
-                      >
-                        <ChevronIcon isOpen={expandedVoucherId === vch.id} className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-
-                  {/* Expanded Double-Entry Breakdown */}
-                  {expandedVoucherId === vch.id && (
-                    <tr className="bg-surface-sub/90">
-                      <td colSpan={7} className="p-4 border-y theme-border">
-                        <div className="space-y-2">
-                          <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">
-                            Double-Entry Ledger Lines
-                          </span>
-                          <div className="space-y-1">
-                            {vch.entries.map((entry, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-center justify-between text-xs p-2 rounded-lg bg-surface border theme-border"
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                    entry.entry_type === 'DEBIT' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-indigo-500/10 text-indigo-400'
-                                  }`}>
-                                    {entry.entry_type === 'DEBIT' ? 'Dr' : 'Cr'}
-                                  </span>
-                                  <span className="font-semibold text-primary">{entry.account_name}</span>
-                                  <span className="text-[10px] text-secondary font-mono">({entry.account_code})</span>
-                                </div>
-                                <span className="font-bold text-primary font-mono">
-                                  ৳ {formatNumber(Number(entry.amount))}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))
+  const columns: Column<FinancialVoucher>[] = useMemo(
+    () => [
+      {
+        key: 'voucher_number',
+        header: t('voucherNumber', 'Voucher #'),
+        render: (v) => (
+          <div>
+            <span className="font-mono font-bold theme-accent block">{v.voucher_number}</span>
+            {v.reference_no && (
+              <span className="text-[10px] theme-text-secondary">Ref: {v.reference_no}</span>
             )}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        ),
+      },
+      {
+        key: 'voucher_type',
+        header: t('voucherType', 'Type'),
+        render: (v) => (
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+              VOUCHER_TYPE_BADGE[v.voucher_type] || VOUCHER_TYPE_BADGE.JV
+            }`}
+          >
+            {v.voucher_type}
+          </span>
+        ),
+      },
+      {
+        key: 'date',
+        header: t('voucherDate', 'Date'),
+        render: (v) => <span className="text-xs theme-text-secondary">{v.date}</span>,
+      },
+      {
+        key: 'narration',
+        header: t('narration', 'Narration / Memo'),
+        render: (v) => (
+          <div className="max-w-xs">
+            <span className="text-xs theme-text-primary line-clamp-1">{v.narration}</span>
+            <span className="text-[10px] theme-text-secondary">
+              {v.entries?.length || 0} journal lines
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: 'total_amount',
+        header: t('amount', 'Amount'),
+        align: 'right',
+        render: (v) => (
+          <span className="font-mono font-bold theme-text-primary">
+            ৳ {formatNumber(Number(v.total_amount || 0))}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: t('status', 'Status'),
+        align: 'center',
+        render: (v) => (
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+              v.status === 'POSTED'
+                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                : v.status === 'REVERSED'
+                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                : 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
+            }`}
+          >
+            {v.status}
+          </span>
+        ),
+      },
+      {
+        key: 'action',
+        header: t('action', 'Action'),
+        align: 'right',
+        render: (v) =>
+          v.status === 'POSTED' ? (
+            <CustomButton
+              size="xs"
+              variant="danger"
+              icon={UndoIcon}
+              onClick={() => setReverseTarget(v)}
+            >
+              {t('reverseVoucher', 'Reverse')}
+            </CustomButton>
+          ) : (
+            <span className="text-[11px] theme-text-secondary">—</span>
+          ),
+      },
+    ],
+    [t, formatNumber]
+  );
+
+  return (
+    <div className="@container space-y-4">
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchTerm}
+              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
+              placeholder="Search voucher #, memo, or reference..."
+            />
+            <CustomSelect
+              label={t('voucherType', 'Voucher Type')}
+              value={typeFilter}
+              onChange={(val: string) => setTypeFilter(val || 'ALL')}
+              options={[
+                { value: 'ALL', label: 'All Voucher Types' },
+                { value: 'JV', label: 'JV — Journal Voucher' },
+                { value: 'PV', label: 'PV — Payment Voucher' },
+                { value: 'RV', label: 'RV — Receipt Voucher' },
+                { value: 'CV', label: 'CV — Contra Voucher' },
+              ]}
+            />
+          </div>
+        }
+        hasActiveFilters={Boolean(searchTerm || typeFilter !== 'ALL')}
+        onResetFilters={() => {
+          setSearchTerm('');
+          setTypeFilter('ALL');
+        }}
+        onRefresh={onRefresh}
+        isRefreshing={loading}
+        footerActions={
+          <CustomButton
+            size="sm"
+            variant="primary"
+            icon={PlusIcon}
+            onClick={onOpenCreateVoucher}
+          >
+            {t('newVoucher', 'Create Voucher')}
+          </CustomButton>
+        }
+      />
+
+      {loading ? (
+        <FinanceSkeleton compact />
+      ) : filteredVouchers.length === 0 ? (
+        <EmptyState
+          icon={ScaleIcon}
+          title={t('noRecordsFound', 'No vouchers posted yet')}
+          description="Create a balanced double-entry Journal, Payment, Receipt, or Contra voucher."
+        />
+      ) : (
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-hidden p-2">
+          <DataTable data={filteredVouchers} columns={columns} rowKey="id" />
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={Boolean(reverseTarget)}
+        onClose={() => setReverseTarget(null)}
+        onConfirm={handleConfirmReverse}
+        title={t('reverseVoucher', 'Reverse Voucher')}
+        message={t(
+          'confirmReverseVoucher',
+          'Reverse this posted voucher and restore account balances?'
+        )}
+        confirmText={t('reverseVoucher', 'Reverse Voucher')}
+        variant="danger"
+        confirmLoading={reversing}
+      />
     </div>
   );
 };

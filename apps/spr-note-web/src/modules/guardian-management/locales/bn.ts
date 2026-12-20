@@ -29,6 +29,7 @@ export const bn = {
   colActions: 'অ্যাকশন',
   viewProfile: 'সম্পূর্ণ প্রোফাইল দেখুন',
   editGuardian: 'তথ্য সম্পাদনা',
+  entryExit: 'এন্ট্রি ও এক্সিট',
   resetPassword: 'পাসওয়ার্ড রিসেট',
   enablePortal: 'পোর্টাল চালু করুন',
   disablePortal: 'পোর্টাল বন্ধ করুন',

@@ -17,7 +17,7 @@ import { ClassSelect } from '@/components/selectors';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
 import { PageContainer } from '@/components/layout';
 import Pagination from '@/components/ui/Pagination';
-import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import { PeriodSlotsSkeleton } from '@/components/ui/ModuleSkeletons';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { periodCategoriesStore } from '@/utils/localStore';
 import { getOrdinalPeriodLabel } from '@/stores/academic/routinePeriodStore';
@@ -325,11 +325,18 @@ export default function PeriodSlotsManagementView({
               <span className="font-semibold theme-text-primary block">
                 {slot.student_class_name}
               </span>
-              <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold theme-bg-app theme-text-secondary border-0 inline-block">
-                {slot.section_name
-                  ? `${t('section', 'Section')}: ${slot.section_name}`
-                  : t('allSections', 'All Sections')}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold theme-bg-app theme-text-secondary border-0 inline-block">
+                  {slot.section_name
+                    ? `${t('section', 'Section')}: ${slot.section_name}`
+                    : t('allSections', 'All Sections')}
+                </span>
+                {slot.teacher_name && (
+                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-[var(--accent-main)]/12 theme-accent border-0 inline-block">
+                    {slot.teacher_name}
+                  </span>
+                )}
+              </div>
             </div>
           );
         },
@@ -407,6 +414,14 @@ export default function PeriodSlotsManagementView({
                   {targetScopeDisplay}
                 </span>
               </div>
+              {slot.teacher_name && (
+                <div className="flex items-center justify-between gap-2">
+                  <span>{t('teacherLabel', 'Teacher')}</span>
+                  <span className="font-semibold theme-accent truncate max-w-[180px]">
+                    {slot.teacher_name}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -574,10 +589,7 @@ export default function PeriodSlotsManagementView({
 
       {/* Explicit Loader, EmptyState or Table / Card Grid */}
       {loading && periodSlots.length === 0 ? (
-        <RouteLoadingFallback
-          variant="inline"
-          title={t('loadingPeriodSlots', 'Loading period schedule slots...')}
-        />
+        <PeriodSlotsSkeleton viewMode={viewMode} />
       ) : !loading && filteredSlots.length === 0 ? (
         <EmptyState
           icon={TimerIcon}

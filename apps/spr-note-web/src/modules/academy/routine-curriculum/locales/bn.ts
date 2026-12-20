@@ -168,4 +168,7 @@ export const bn = {
   periodCreatedToast: 'পিরিয়ড স্লট সফলভাবে তৈরি হয়েছে।',
   periodSaveErrorToast: 'পিরিয়ড স্লট সংরক্ষণ করতে ব্যর্থ হয়েছে।',
   searchLabel: 'অনুসন্ধান',
+  assignedTeacherLabel: 'নির্ধারিত শিক্ষক (ঐচ্ছিক)',
+  noSpecificTeacher: 'কোনো নির্দিষ্ট শিক্ষক নেই',
+  teacherLabel: 'শিক্ষক',
 };

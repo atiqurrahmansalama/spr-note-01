@@ -1,23 +1,31 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AttendanceIcon,
   CheckCircleIcon,
   ClockIcon,
-  CloseIcon,
   LeaveIcon,
 } from '@/components/ui/Icons';
 import MetricsGrid from '@/components/ui/MetricsGrid';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
+import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
+import { EntryExitLogPanel } from '@/modules/attendance/entry-exit';
 import type { StaffAttendanceRecord } from '@/types/staff';
 
 export interface StaffAttendanceTabProps {
   attendanceLogs: StaffAttendanceRecord[];
+  staffId?: string | number | null;
+  staffName?: string;
+  inDrawer?: boolean;
 }
 
 export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
   attendanceLogs,
+  staffId = null,
+  staffName = '',
+  inDrawer = false,
 }) => {
+  const [sectionView, setSectionView] = useState<'daily' | 'gate'>('daily');
   const stats = useMemo(() => {
     const total = attendanceLogs.length;
     const present = attendanceLogs.filter((l) => l.status === 'PRESENT').length;
@@ -31,7 +39,7 @@ export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
   }, [attendanceLogs]);
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="@container space-y-5 animate-fade-in">
       {/* 1. Quick Stats Grid */}
       <MetricsGrid
         cols={4}
@@ -40,7 +48,7 @@ export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
             label: 'Attendance Rate',
             value: `${stats.rate}%`,
             icon: AttendanceIcon,
-            subLabel: 'Overall reliability metric',
+            subLabel: 'Reliability metric',
             color: stats.rate >= 90 ? 'emerald' : 'amber',
           },
           {
@@ -54,7 +62,7 @@ export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
             label: 'Late Arrivals',
             value: stats.late,
             icon: ClockIcon,
-            subLabel: 'Recorded late check-in',
+            subLabel: 'Late check-ins',
             color: stats.late > 0 ? 'amber' : 'default',
           },
           {
@@ -67,14 +75,42 @@ export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
         ]}
       />
 
-      {/* 2. Attendance Logs History */}
-      <div className="rounded-3xl theme-bg-surface border-0 p-6 sm:p-8 shadow-xs space-y-6">
-        <div className="flex items-center gap-3 pb-3 border-b theme-border">
-          <div className="w-10 h-10 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center border-0 shadow-xs">
-            <AttendanceIcon className="w-5 h-5" />
+      {staffId && (
+        <SegmentedSwitch
+          size="sm"
+          value={sectionView}
+          onChange={(val) => setSectionView((val as 'daily' | 'gate') || 'daily')}
+          options={[
+            { value: 'daily', label: 'Daily Attendance Logs' },
+            { value: 'gate', label: 'Entry & Exit' },
+          ]}
+        />
+      )}
+
+      {staffId && sectionView === 'gate' ? (
+        <EntryExitLogPanel
+          entityScope="STAFF"
+          personId={staffId}
+          personName={staffName}
+          compact={true}
+          showMetrics={false}
+          allowQrScanner={true}
+          allowManualRecord={true}
+        />
+      ) : (
+      <div
+        className={
+          inDrawer
+            ? 'rounded-2xl theme-bg-app border-0 p-4 space-y-4'
+            : 'rounded-3xl theme-bg-surface border-0 p-5 @[580px]:p-7 shadow-xs space-y-5'
+        }
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center border-0 shadow-xs shrink-0">
+            <AttendanceIcon className="w-4.5 h-4.5" />
           </div>
           <div>
-            <h3 className="font-bold text-sm sm:text-base uppercase tracking-wider theme-text-primary">
+            <h3 className="font-bold text-sm tracking-tight theme-text-primary">
               Daily Attendance &amp; Punch Log History
             </h3>
             <p className="text-xs theme-text-secondary mt-0.5">
@@ -85,41 +121,40 @@ export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
 
         {attendanceLogs.length === 0 ? (
           <EmptyState
+            variant="minimal"
+            size="sm"
             icon={AttendanceIcon}
             title="No Attendance Logs"
             description="No recent attendance check-in records found for this staff member."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-2xl theme-bg-surface p-1">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b theme-border text-[11px] font-semibold uppercase tracking-wider theme-text-secondary">
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Check In</th>
-                  <th className="py-3 px-4">Check Out</th>
-                  <th className="py-3 px-4">Remarks</th>
+                <tr className="text-[11px] font-semibold uppercase tracking-wider theme-text-secondary theme-bg-app">
+                  <th className="py-2.5 px-3 rounded-s-xl">Date</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Check In</th>
+                  <th className="py-2.5 px-3">Check Out</th>
+                  <th className="py-2.5 px-3 rounded-e-xl">Remarks</th>
                 </tr>
               </thead>
               <tbody className="divide-y theme-border">
                 {attendanceLogs.slice(0, 25).map((log, idx) => (
-                  <tr
-                    key={log.id || idx}
-                    className="hover:theme-bg-app/40 transition-colors"
-                  >
-                    <td className="py-3 px-4 font-mono font-bold theme-text-primary">
+                  <tr key={log.id || idx} className="hover:theme-bg-app/40 transition-colors">
+                    <td className="py-2.5 px-3 font-mono font-bold theme-text-primary whitespace-nowrap">
                       {log.date}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-2.5 px-3">
                       <StatusBadge status={log.status || 'PRESENT'} />
                     </td>
-                    <td className="py-3 px-4 font-mono theme-text-secondary">
+                    <td className="py-2.5 px-3 font-mono theme-text-secondary">
                       {log.in_time || log.check_in_time || '—'}
                     </td>
-                    <td className="py-3 px-4 font-mono theme-text-secondary">
+                    <td className="py-2.5 px-3 font-mono theme-text-secondary">
                       {log.out_time || log.check_out_time || '—'}
                     </td>
-                    <td className="py-3 px-4 theme-text-secondary">
+                    <td className="py-2.5 px-3 theme-text-secondary max-w-[160px] truncate">
                       {log.remarks || '—'}
                     </td>
                   </tr>
@@ -129,6 +164,7 @@ export const StaffAttendanceTab: React.FC<StaffAttendanceTabProps> = ({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

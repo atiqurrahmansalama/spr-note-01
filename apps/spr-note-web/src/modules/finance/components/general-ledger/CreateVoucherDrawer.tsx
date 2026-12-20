@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
-import { useTranslation } from '../../../../i18n';
+import React, { useState, useMemo } from 'react';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import CustomButton from '@/components/ui/CustomButton';
+import { ScaleIcon, PlusIcon, TrashIcon } from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
+import { useFinanceTranslation } from '../../locales';
 import type { ChartOfAccount, InstitutionalFund, VoucherType, EntryType } from '../../types';
-import { ScaleIcon } from '../../../../components/ui/Icons';
-import { useToast } from '../../../../context/ToastContext';
 
-interface CreateVoucherDrawerProps {
-  isOpen: boolean;
+export interface CreateVoucherDrawerProps {
   onClose: () => void;
   accounts: ChartOfAccount[];
   funds: InstitutionalFund[];
-  onCreateVoucher: (payload: any) => Promise<any>;
+  onCreateVoucher: (payload: Record<string, unknown>) => Promise<unknown>;
 }
 
 interface VoucherLineInput {
@@ -22,14 +25,13 @@ interface VoucherLineInput {
 }
 
 export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
-  isOpen,
   onClose,
   accounts,
   funds,
   onCreateVoucher,
 }) => {
-  const { t, formatNumber } = useTranslation('finance');
-  const { showToast } = useToast();
+  const { t, formatNumber } = useFinanceTranslation();
+  const { showToast } = useToast() as any;
 
   const [voucherType, setVoucherType] = useState<VoucherType>('JV');
   const [dateVal, setDateVal] = useState<string>(() => new Date().toISOString().split('T')[0]);
@@ -41,7 +43,28 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
   ]);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  if (!isOpen) return null;
+  const accountOptions = useMemo(
+    () =>
+      accounts
+        .filter((a) => !a.is_group)
+        .map((a) => ({
+          value: a.id,
+          label: `${a.code} • ${a.name_en}`,
+          description: a.category,
+        })),
+    [accounts]
+  );
+
+  const fundOptions = useMemo(
+    () => [
+      { value: '', label: 'Default General Fund' },
+      ...funds.map((f) => ({
+        value: f.id,
+        label: `${f.fund_code} • ${f.name}`,
+      })),
+    ],
+    [funds]
+  );
 
   const handleAddLine = () => {
     setLines((prev) => [
@@ -59,16 +82,14 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
 
   const handleRemoveLine = (id: string) => {
     if (lines.length <= 2) {
-      showToast('A double-entry voucher requires at least two lines.', 'warning');
+      showToast('A double-entry voucher requires at least 2 lines', 'error');
       return;
     }
     setLines((prev) => prev.filter((l) => l.id !== id));
   };
 
-  const handleUpdateLine = (id: string, field: keyof VoucherLineInput, val: any) => {
-    setLines((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, [field]: val } : l))
-    );
+  const handleLineChange = (id: string, field: keyof VoucherLineInput, value: string) => {
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, [field]: value } : l)));
   };
 
   const totalDebit = lines
@@ -79,16 +100,29 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
     .filter((l) => l.entry_type === 'CREDIT')
     .reduce((sum, l) => sum + (parseFloat(l.amount) || 0), 0);
 
-  const isBalanced = Math.abs(totalDebit - totalCredit) < 0.001 && totalDebit > 0;
+  const isBalanced = totalDebit > 0 && Math.abs(totalDebit - totalCredit) < 0.01;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!narration.trim()) {
-      showToast('Please enter a narration/memo for this transaction.', 'error');
+      showToast('Please enter voucher narration / memo', 'error');
       return;
     }
     if (!isBalanced) {
-      showToast(`Voucher out of balance! Debit (৳ ${totalDebit}) must equal Credit (৳ ${totalCredit}).`, 'error');
+      showToast('Debit and Credit totals must match and be greater than zero', 'error');
+      return;
+    }
+
+    const formattedEntries = lines.map((l) => ({
+      account_id: l.account_id,
+      entry_type: l.entry_type,
+      amount: parseFloat(l.amount) || 0,
+      description: l.description,
+      fund_id: l.fund_id || undefined,
+    }));
+
+    if (formattedEntries.some((en) => !en.account_id || en.amount <= 0)) {
+      showToast('All journal lines require a GL Account and valid amount', 'error');
       return;
     }
 
@@ -97,229 +131,177 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
       await onCreateVoucher({
         voucher_type: voucherType,
         date: dateVal,
-        narration: narration,
         reference_no: referenceNo,
-        entries: lines.map((l) => ({
-          account_id: l.account_id,
-          entry_type: l.entry_type,
-          amount: parseFloat(l.amount) || 0,
-          description: l.description,
-          fund_id: l.fund_id || null,
-        })),
+        narration,
+        entries: formattedEntries,
       });
-
-      showToast('Financial voucher posted successfully', 'success');
+      showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to post voucher', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to post voucher', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end">
-      <div className="w-full max-w-2xl bg-surface border-l theme-border h-full flex flex-col justify-between shadow-2xl p-6 @container overflow-y-auto">
-        <div>
-          {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b theme-border mb-6">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                <ScaleIcon className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-primary">{t('newVoucher', 'Create Double-Entry Voucher')}</h3>
-                <p className="text-xs text-secondary">Journal, Payment, Receipt, or Contra entry posting</p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-surface-sub text-secondary hover:text-primary transition-colors text-sm font-semibold"
-            >
-              ✕
-            </button>
+    <form onSubmit={handleSubmit} className="flex flex-col h-full justify-between">
+      <DrawerContainer padding="none" className="space-y-6 pt-2">
+        <DrawerSection title={t('voucherType', 'Voucher Header')} icon={ScaleIcon}>
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+            <CustomSelect
+              label={t('voucherType', 'Voucher Type')}
+              value={voucherType}
+              onChange={(val: string) => setVoucherType(val as VoucherType)}
+              options={[
+                { value: 'JV', label: 'Journal Voucher (JV)' },
+                { value: 'PV', label: 'Payment Voucher (PV)' },
+                { value: 'RV', label: 'Receipt Voucher (RV)' },
+                { value: 'CV', label: 'Contra Voucher (CV)' },
+              ]}
+            />
+            <CustomInput
+              label={t('voucherDate', 'Date')}
+              type="date"
+              value={dateVal}
+              onChange={(val: string) => setDateVal(String(val ?? ''))}
+              required
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Header Details */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b theme-border text-xs font-semibold text-primary">
-                <span>Voucher Parameters</span>
-              </div>
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+            <CustomInput
+              label={t('transactionRef', 'Reference #')}
+              value={referenceNo}
+              onChange={(val: string) => setReferenceNo(String(val ?? ''))}
+              placeholder="Bill / Cheque #"
+            />
+            <CustomInput
+              label={t('narration', 'Narration / Memo')}
+              value={narration}
+              onChange={(val: string) => setNarration(String(val ?? ''))}
+              placeholder="Brief accounting description..."
+              required
+            />
+          </div>
+        </DrawerSection>
 
-              <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">
-                    Voucher Type *
-                  </label>
-                  <select
-                    value={voucherType}
-                    onChange={(e) => setVoucherType(e.target.value as VoucherType)}
-                    className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs focus:outline-none focus:border-purple-500 font-semibold"
-                  >
-                    <option value="JV">Journal Voucher (JV)</option>
-                    <option value="PV">Payment Voucher (PV)</option>
-                    <option value="RV">Receipt Voucher (RV)</option>
-                    <option value="CV">Contra Voucher (CV)</option>
-                  </select>
+        <DrawerSection
+          title="Double-Entry Journal Lines"
+          icon={ScaleIcon}
+          action={
+            <CustomButton size="xs" variant="sub" icon={PlusIcon} onClick={handleAddLine}>
+              Add Line
+            </CustomButton>
+          }
+        >
+          <div className="space-y-3">
+            {lines.map((line, index) => (
+              <div
+                key={line.id}
+                className="p-3.5 rounded-2xl theme-bg-app space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
+                    Line #{index + 1}
+                  </span>
+                  {lines.length > 2 && (
+                    <CustomButton
+                      size="xs"
+                      variant="ghost"
+                      icon={TrashIcon}
+                      onClick={() => handleRemoveLine(line.id)}
+                    >
+                      Remove
+                    </CustomButton>
+                  )}
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">
-                    Posting Date *
-                  </label>
-                  <input
-                    type="date"
-                    value={dateVal}
-                    onChange={(e) => setDateVal(e.target.value)}
+                <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
+                  <CustomSelect
+                    label="GL Account"
+                    value={line.account_id}
+                    onChange={(val: string) => handleLineChange(line.id, 'account_id', val)}
+                    options={accountOptions}
+                    searchable
                     required
-                    className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs focus:outline-none focus:border-purple-500"
+                  />
+                  <CustomSelect
+                    label="Dr / Cr"
+                    value={line.entry_type}
+                    onChange={(val: string) => handleLineChange(line.id, 'entry_type', val)}
+                    options={[
+                      { value: 'DEBIT', label: t('debit', 'Debit (Dr)') },
+                      { value: 'CREDIT', label: t('credit', 'Credit (Cr)') },
+                    ]}
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">
-                    Ref / Cheque #
-                  </label>
-                  <input
-                    type="text"
-                    value={referenceNo}
-                    onChange={(e) => setReferenceNo(e.target.value)}
-                    placeholder="e.g. Bill #889"
-                    className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
+                  <CustomInput
+                    label={`${t('amount', 'Amount')} (৳)`}
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={line.amount}
+                    onChange={(val: string) =>
+                      handleLineChange(line.id, 'amount', String(val ?? ''))
+                    }
+                    placeholder="0.00"
+                    required
+                  />
+                  <CustomSelect
+                    label={t('fund', 'Fund')}
+                    value={line.fund_id}
+                    onChange={(val: string) => handleLineChange(line.id, 'fund_id', val || '')}
+                    options={fundOptions}
                   />
                 </div>
               </div>
+            ))}
+          </div>
 
+          <div className="mt-4 p-4 rounded-2xl theme-bg-app flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-4">
               <div>
-                <label className="block text-xs font-medium text-secondary mb-1">
-                  Narration / Transaction Memo *
-                </label>
-                <textarea
-                  rows={2}
-                  value={narration}
-                  onChange={(e) => setNarration(e.target.value)}
-                  placeholder="Detailed description of the financial transaction..."
-                  required
-                  className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs placeholder-zinc-500 focus:outline-none focus:border-purple-500"
-                />
+                <span className="theme-text-secondary block text-[10px]">
+                  {t('debit', 'Debit')}
+                </span>
+                <span className="font-mono font-bold theme-text-primary">
+                  ৳ {formatNumber(totalDebit)}
+                </span>
+              </div>
+              <div>
+                <span className="theme-text-secondary block text-[10px]">
+                  {t('credit', 'Credit')}
+                </span>
+                <span className="font-mono font-bold theme-text-primary">
+                  ৳ {formatNumber(totalCredit)}
+                </span>
               </div>
             </div>
 
-            {/* Debit & Credit Ledger Entries */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b theme-border">
-                <span className="text-xs font-semibold text-primary">Debit & Credit Entry Lines</span>
-                <button
-                  type="button"
-                  onClick={handleAddLine}
-                  className="px-2.5 py-1 rounded-lg bg-purple-600/10 text-purple-400 hover:bg-purple-600/20 text-[11px] font-medium transition-colors border border-purple-500/20"
-                >
-                  + Add Line
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {lines.map((line, idx) => (
-                  <div
-                    key={line.id}
-                    className="p-3 rounded-xl border theme-border bg-surface-sub space-y-2"
-                  >
-                    <div className="grid grid-cols-1 @[480px]:grid-cols-12 gap-2 items-center">
-                      <div className="@[480px]:col-span-6">
-                        <select
-                          value={line.account_id}
-                          onChange={(e) => handleUpdateLine(line.id, 'account_id', e.target.value)}
-                          required
-                          className="w-full px-2.5 py-1.5 rounded-lg border theme-border bg-surface text-primary text-xs focus:outline-none focus:border-purple-500"
-                        >
-                          <option value="">Select COA Account *</option>
-                          {accounts.filter(a => !a.is_group).map((acc) => (
-                            <option key={acc.id} value={acc.id}>
-                              {acc.code} - {acc.name_en} ({acc.category})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="@[480px]:col-span-3">
-                        <select
-                          value={line.entry_type}
-                          onChange={(e) => handleUpdateLine(line.id, 'entry_type', e.target.value as EntryType)}
-                          className={`w-full px-2 py-1.5 rounded-lg border text-xs font-bold focus:outline-none ${
-                            line.entry_type === 'DEBIT'
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                              : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30'
-                          }`}
-                        >
-                          <option value="DEBIT">Debit (Dr)</option>
-                          <option value="CREDIT">Credit (Cr)</option>
-                        </select>
-                      </div>
-
-                      <div className="@[480px]:col-span-3 flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          step="0.01"
-                          placeholder="Amount ৳"
-                          value={line.amount}
-                          onChange={(e) => handleUpdateLine(line.id, 'amount', e.target.value)}
-                          required
-                          className="w-full px-2 py-1.5 rounded-lg border theme-border bg-surface text-primary text-xs font-bold focus:outline-none focus:border-purple-500"
-                        />
-                        {lines.length > 2 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveLine(line.id)}
-                            className="p-1 rounded text-rose-400 hover:bg-rose-500/10"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Double-Entry Balancing Card */}
-              <div className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
+            <span
+              className={`px-3 py-1 rounded-full text-[11px] font-bold ${
                 isBalanced
-                  ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-400'
-                  : 'border-rose-500/30 bg-rose-500/5 text-rose-400'
-              }`}>
-                <div>
-                  <span className="font-semibold">Total Debit: ৳ {formatNumber(totalDebit)}</span>
-                  <span className="mx-2">|</span>
-                  <span className="font-semibold">Total Credit: ৳ {formatNumber(totalCredit)}</span>
-                </div>
-                <div className="font-bold">
-                  {isBalanced ? 'Balanced' : `Difference: ৳ ${formatNumber(Math.abs(totalDebit - totalCredit))}`}
-                </div>
-              </div>
-            </div>
-          </form>
-        </div>
+                  ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
+              }`}
+            >
+              {isBalanced ? t('balanced', 'Balanced') : t('unbalanced', 'Out of Balance')}
+            </span>
+          </div>
+        </DrawerSection>
+      </DrawerContainer>
 
-        {/* Footer */}
-        <div className="pt-4 border-t theme-border flex items-center justify-end gap-3 mt-6">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border theme-border bg-surface-sub text-secondary hover:text-primary text-xs font-medium transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting || !isBalanced}
-            className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow-md transition-colors disabled:opacity-50"
-          >
-            {submitting ? 'Posting...' : 'Post Voucher (Double-Entry)'}
-          </button>
-        </div>
-      </div>
-    </div>
+      <DrawerFooter
+        onCancel={onClose}
+        onSubmit={true}
+        saveLabel={t('newVoucher', 'Post Voucher')}
+        isSubmitting={submitting}
+        isSaveDisabled={!isBalanced}
+        saveIcon={ScaleIcon}
+      />
+    </form>
   );
 };

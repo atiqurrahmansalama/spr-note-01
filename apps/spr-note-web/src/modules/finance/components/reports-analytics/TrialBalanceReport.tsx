@@ -1,7 +1,22 @@
-import React, { useEffect } from 'react';
-import { useTranslation } from '../../../../i18n';
-import type { TrialBalanceReportData } from '../../types';
-import { ScaleIcon, PrinterIcon } from '../../../../components/ui/Icons';
+import React, { useEffect, useState, useMemo } from 'react';
+import FilterBox from '@/components/ui/FilterBox';
+import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
+import DataTable, { type Column } from '@/components/ui/DataTable';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import CustomButton from '@/components/ui/CustomButton';
+import EmptyState from '@/components/ui/EmptyState';
+import {
+  ScaleIcon,
+  PrinterIcon,
+  DownloadIcon,
+  SearchIcon,
+  CheckCircleIcon,
+  AlertTriangleIcon,
+} from '@/components/ui/Icons';
+import { useFinanceTranslation } from '../../locales';
+import { FinanceSkeleton } from '../FinanceSkeleton';
+import type { TrialBalanceReportData, TrialBalanceItem } from '../../types';
 
 interface TrialBalanceReportProps {
   data: TrialBalanceReportData | null;
@@ -14,102 +29,200 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
   loading = false,
   onFetch,
 }) => {
-  const { t, formatNumber } = useTranslation('finance');
+  const { t, formatNumber } = useFinanceTranslation();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
 
   useEffect(() => {
     onFetch();
   }, [onFetch]);
 
+  const filteredAccounts = useMemo(() => {
+    const rows = data?.accounts || [];
+    const q = searchQuery.toLowerCase().trim();
+    return rows.filter((acc) => {
+      const catOk = categoryFilter === 'ALL' || acc.category === categoryFilter;
+      const qOk =
+        !q || acc.code.toLowerCase().includes(q) || acc.name.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [data, searchQuery, categoryFilter]);
+
+  const summaryItems: MetricItem[] = useMemo(() => {
+    if (!data) return [];
+    const variance = Math.abs(Number(data.total_debit || 0) - Number(data.total_credit || 0));
+    return [
+      {
+        id: 'total_dr',
+        label: t('debit', 'Total Debit (Dr)'),
+        value: `৳ ${formatNumber(data.total_debit)}`,
+        icon: ScaleIcon,
+        color: 'indigo',
+      },
+      {
+        id: 'total_cr',
+        label: t('credit', 'Total Credit (Cr)'),
+        value: `৳ ${formatNumber(data.total_credit)}`,
+        icon: ScaleIcon,
+        color: 'purple',
+      },
+      {
+        id: 'balance_status',
+        label: t('status', 'Verification'),
+        value: data.is_balanced
+          ? t('balanced', 'Books Balanced')
+          : `৳ ${formatNumber(variance)}`,
+        subLabel: data.is_balanced
+          ? 'Double-Entry Validated'
+          : t('unbalanced', 'Variance Detected'),
+        icon: data.is_balanced ? CheckCircleIcon : AlertTriangleIcon,
+        color: data.is_balanced ? 'emerald' : 'rose',
+      },
+    ];
+  }, [data, t, formatNumber]);
+
+  const handleExportCsv = () => {
+    if (!filteredAccounts.length) return;
+    const header = ['Code', 'Account Head', 'Category', 'Debit', 'Credit'];
+    const lines = [
+      header.join(','),
+      ...filteredAccounts.map((acc) =>
+        [
+          `"${acc.code}"`,
+          `"${acc.name.replace(/"/g, '""')}"`,
+          `"${acc.category}"`,
+          acc.debit,
+          acc.credit,
+        ].join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `trial-balance-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const columns: Column<TrialBalanceItem>[] = useMemo(
+    () => [
+      {
+        key: 'code',
+        header: t('feeHeadCode', 'Code'),
+        render: (acc) => <span className="font-mono font-bold theme-accent">{acc.code}</span>,
+      },
+      {
+        key: 'name',
+        header: t('chartOfAccounts', 'Account Head'),
+        render: (acc) => <span className="font-semibold theme-text-primary">{acc.name}</span>,
+      },
+      {
+        key: 'category',
+        header: t('voucherType', 'Category'),
+        render: (acc) => (
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium theme-bg-app theme-text-secondary">
+            {acc.category}
+          </span>
+        ),
+      },
+      {
+        key: 'debit',
+        header: t('debit', 'Debit (Dr)'),
+        align: 'right',
+        render: (acc) => (
+          <span className="font-mono font-semibold theme-text-primary">
+            {acc.debit > 0 ? `৳ ${formatNumber(acc.debit)}` : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'credit',
+        header: t('credit', 'Credit (Cr)'),
+        align: 'right',
+        render: (acc) => (
+          <span className="font-mono font-semibold theme-text-primary">
+            {acc.credit > 0 ? `৳ ${formatNumber(acc.credit)}` : '—'}
+          </span>
+        ),
+      },
+    ],
+    [t, formatNumber]
+  );
+
   return (
-    <div className="rounded-2xl border theme-border bg-surface shadow-sm overflow-hidden">
-      {/* Header */}
-      <div className="p-4 border-b theme-border bg-surface-sub flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-            <ScaleIcon className="w-5 h-5" />
+    <div className="@container space-y-4">
+      {data && (
+        <MetricsGrid
+          items={summaryItems}
+          cols={3}
+          className="grid-cols-1 @[520px]:grid-cols-3 gap-3.5"
+        />
+      )}
+
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchQuery}
+              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
+              placeholder="Search account code or name..."
+            />
+            <CustomSelect
+              label={t('voucherType', 'Category')}
+              value={categoryFilter}
+              onChange={(val: string) => setCategoryFilter(val || 'ALL')}
+              options={[
+                { value: 'ALL', label: t('allStatuses', 'All Categories') },
+                { value: 'ASSET', label: t('assets', 'Assets') },
+                { value: 'LIABILITY', label: t('liabilities', 'Liabilities') },
+                { value: 'EQUITY', label: t('equity', 'Equity & Funds') },
+                { value: 'REVENUE', label: t('revenue', 'Revenue & Income') },
+                { value: 'EXPENSE', label: t('expense', 'Expenses') },
+              ]}
+            />
           </div>
-          <div>
-            <h3 className="text-sm font-bold text-primary">{t('trialBalance', 'Trial Balance (রেওয়ামিল)')}</h3>
-            <p className="text-xs text-secondary">Debit and Credit balancing ledger verification statement</p>
+        }
+        hasActiveFilters={Boolean(searchQuery || categoryFilter !== 'ALL')}
+        onResetFilters={() => {
+          setSearchQuery('');
+          setCategoryFilter('ALL');
+        }}
+        onRefresh={onFetch}
+        isRefreshing={loading}
+        footerActions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <CustomButton
+              size="sm"
+              variant="sub"
+              icon={DownloadIcon}
+              disabled={!filteredAccounts.length}
+              onClick={handleExportCsv}
+            >
+              Export CSV
+            </CustomButton>
+            <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
+              {t('printReceipt', 'Print')}
+            </CustomButton>
           </div>
+        }
+      />
+
+      {loading || !data ? (
+        <FinanceSkeleton compact />
+      ) : filteredAccounts.length === 0 ? (
+        <EmptyState
+          icon={ScaleIcon}
+          title={t('noRecordsFound', 'No active accounts found')}
+          description="Post transactions or configure chart of accounts to view Trial Balance."
+        />
+      ) : (
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-hidden p-2">
+          <DataTable data={filteredAccounts} columns={columns} rowKey="id" />
         </div>
-
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="px-3 py-1.5 rounded-lg border theme-border bg-surface hover:bg-elevated text-secondary hover:text-primary text-xs font-medium transition-colors flex items-center gap-1.5"
-        >
-          <PrinterIcon className="w-3.5 h-3.5" />
-          <span>Print Report</span>
-        </button>
-      </div>
-
-      {/* Report Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b theme-border bg-surface-sub/50 text-secondary uppercase font-semibold text-[10px] tracking-wider">
-            <tr>
-              <th className="px-4 py-3">Account Code</th>
-              <th className="px-4 py-3">Account Head</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3 text-right">Debit (Dr) ৳</th>
-              <th className="px-4 py-3 text-right">Credit (Cr) ৳</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y theme-border text-primary">
-            {loading || !data ? (
-              [1, 2, 3, 4].map((i) => (
-                <tr key={i} className="animate-pulse">
-                  <td colSpan={5} className="px-4 py-3">
-                    <div className="h-5 bg-zinc-800/40 rounded" />
-                  </td>
-                </tr>
-              ))
-            ) : data.accounts.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-xs text-secondary">
-                  No active accounts found in Trial Balance.
-                </td>
-              </tr>
-            ) : (
-              data.accounts.map((acc) => (
-                <tr key={acc.id} className="hover:bg-surface-sub/60 transition-colors">
-                  <td className="px-4 py-2.5 font-mono text-purple-400 font-medium">
-                    {acc.code}
-                  </td>
-                  <td className="px-4 py-2.5 font-semibold">
-                    {acc.name}
-                  </td>
-                  <td className="px-4 py-2.5 text-secondary text-[11px]">
-                    {acc.category}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-mono font-medium">
-                    {acc.debit > 0 ? `৳ ${formatNumber(acc.debit)}` : '-'}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-mono font-medium">
-                    {acc.credit > 0 ? `৳ ${formatNumber(acc.credit)}` : '-'}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-          {data && (
-            <tfoot className="border-t-2 theme-border bg-surface-sub font-bold text-xs">
-              <tr>
-                <td colSpan={3} className="px-4 py-3 text-primary uppercase">
-                  Grand Total
-                </td>
-                <td className="px-4 py-3 text-right text-emerald-400 font-mono text-sm">
-                  ৳ {formatNumber(data.total_debit)}
-                </td>
-                <td className="px-4 py-3 text-right text-emerald-400 font-mono text-sm">
-                  ৳ {formatNumber(data.total_credit)}
-                </td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
+      )}
     </div>
   );
 };

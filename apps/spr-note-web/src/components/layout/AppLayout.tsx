@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
-import RouteLoadingFallback from "../ui/RouteLoadingFallback";
+import { WorkspaceRouteSkeleton } from "../ui/ModuleSkeletons";
 import { calendarSettings, sidebarSettings } from "../../utils/localStore";
 import Sidebar from "./SidebarContainer";
 import SidebarScreenBlockView from "./SidebarScreenBlockView";
@@ -547,7 +547,7 @@ export default function AppLayout() {
         {/* Center / Dashboard Main Content Area */}
         {isDashboardRoute && (
           <main className="flex-1 h-full overflow-y-auto min-w-0">
-            <Suspense fallback={<RouteLoadingFallback />}>
+            <Suspense fallback={<WorkspaceRouteSkeleton />}>
               <Outlet context={outletContext} />
             </Suspense>
           </main>
@@ -569,7 +569,7 @@ export default function AppLayout() {
                 }}
                 dockPosition="left"
               >
-                <Suspense fallback={<RouteLoadingFallback />}>
+                <Suspense fallback={<WorkspaceRouteSkeleton />}>
                   <Outlet context={outletContext} />
                 </Suspense>
               </SidebarScreenBlockView>

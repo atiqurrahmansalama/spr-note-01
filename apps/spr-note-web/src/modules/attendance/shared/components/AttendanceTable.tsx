@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/Icons';
 import FullscreenButton from '@/components/ui/FullscreenButton';
 import IconButton from '@/components/ui/IconButton';
-import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import { AttendanceMatrixSkeleton } from '@/components/ui/ModuleSkeletons';
 import DateHeaderCell from '@/components/common/DateHeaderCell';
 import AttendanceCellContextMenu, { type AttendanceCellContextMenuData } from './AttendanceCellContextMenu';
 import {
@@ -168,7 +168,7 @@ const AttendanceCell = memo(function AttendanceCell({
       data-day={dayHeader.day !== undefined ? String(dayHeader.day) : undefined}
       data-holiday={isHoliday ? '1' : undefined}
       title={eventTitle || (isHoliday ? dayHeader.holiday_title || 'Scheduled Holiday' : undefined)}
-      className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 px-0.5 flex items-center justify-center font-mono text-[10px] border-r theme-border select-none ${
+      className={`min-w-[34px] sm:min-w-[38px] flex-[1_1_34px] sm:flex-[1_1_38px] py-1.5 px-0.5 flex items-center justify-center font-mono text-[10px] border-r theme-border select-none ${
         hasEvent
           ? `${dayHeader.event_colors.bg} ${dayHeader.event_colors.text}`
           : isHoliday
@@ -245,7 +245,7 @@ const AttendanceDateHeaderCol = memo(function AttendanceDateHeaderCol({
       isHoliday={Boolean(dayData.is_holiday || dayData.is_disabled)}
       holidayTitle={dayData.holiday_title}
       onClick={onDateClick ? handleClick : undefined}
-      className="w-[34px] sm:w-[38px] shrink-0 !border-b-0 flex items-center justify-center"
+      className="min-w-[34px] sm:min-w-[38px] flex-[1_1_34px] sm:flex-[1_1_38px] !border-b-0 flex items-center justify-center"
     />
   );
 });
@@ -278,6 +278,11 @@ const AttendanceSheetHeader = memo(function AttendanceSheetHeader({
   isHijriEnabled: boolean;
   onDateClick?: ((date: string) => void) | null;
 }) {
+  const isSparseDays = daysHeader.length > 0 && daysHeader.length <= 7;
+  const nameColWidthClass = isSparseDays
+    ? 'w-[148px] sm:w-[196px] shrink-0'
+    : 'w-[124px] sm:w-[152px] shrink-0';
+
   return (
     <div className="sticky top-0 z-30 flex items-stretch w-max min-w-full theme-bg-sub border-b theme-border select-none">
       {/* Roll Column Header (Always sticky on left across mobile and desktop) */}
@@ -285,67 +290,70 @@ const AttendanceSheetHeader = memo(function AttendanceSheetHeader({
         {idLabel}
       </div>
       {/* Student Name Column Header (Scrolls horizontally on small screens; sticky on md+) */}
-      <div className="md:sticky md:left-[48px] md:z-40 w-[124px] sm:w-[152px] shrink-0 py-2.5 px-2 border-r theme-border theme-bg-sub text-xs font-bold flex items-center text-start">
+      <div className={`md:sticky md:left-[48px] md:z-40 ${nameColWidthClass} py-2.5 px-2 border-r theme-border theme-bg-sub text-xs font-bold flex items-center text-start`}>
         {nameLabel}
       </div>
 
-      {/* Descriptor Column Header */}
-      {showDescriptor && (
-        <div className="w-[112px] sm:w-[138px] shrink-0 py-2 px-2 border-r theme-border text-xs font-bold flex items-center gap-1.5 text-start">
-          {showDescriptorIcon && <DescriptorIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
-          <span className="leading-tight whitespace-normal break-words">{descriptorLabel}</span>
+      {/* Right Proportional Flex Region (Matches EntitySlotRow 1:1 so sparse dates expand cleanly with zero blank space) */}
+      <div className="flex-1 flex items-stretch min-w-0">
+        {/* Descriptor Column Header */}
+        {showDescriptor && (
+          <div className="min-w-[112px] sm:min-w-[138px] flex-[2.2_1_112px] sm:flex-[2.2_1_138px] py-2 px-2 border-r theme-border text-xs font-bold flex items-center gap-1.5 text-start">
+            {showDescriptorIcon && <DescriptorIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
+            <span className="leading-tight whitespace-normal break-words">{descriptorLabel}</span>
+          </div>
+        )}
+
+        {/* Dynamic Date Columns */}
+        {daysHeader.map((d) => {
+          const fullDateStr =
+            d.date ||
+            (selectedYear && selectedMonth
+              ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
+              : String(d.day));
+
+          return (
+            <AttendanceDateHeaderCol
+              key={d.date || d.day || fullDateStr}
+              dayData={d}
+              fullDateStr={fullDateStr}
+              isHijriEnabled={isHijriEnabled}
+              onDateClick={onDateClick}
+            />
+          );
+        })}
+
+        {/* Summary Metric Headers */}
+        <div
+          className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.PRESENT.textClass} border-r theme-border text-xs`}
+          title="Present (P)"
+        >
+          P
         </div>
-      )}
-
-      {/* Dynamic Date Columns */}
-      {daysHeader.map((d) => {
-        const fullDateStr =
-          d.date ||
-          (selectedYear && selectedMonth
-            ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
-            : String(d.day));
-
-        return (
-          <AttendanceDateHeaderCol
-            key={d.date || d.day || fullDateStr}
-            dayData={d}
-            fullDateStr={fullDateStr}
-            isHijriEnabled={isHijriEnabled}
-            onDateClick={onDateClick}
-          />
-        );
-      })}
-
-      {/* Summary Metric Headers (consistent single border-r, NO border-l double border!) */}
-      <div
-        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.PRESENT.textClass} border-r theme-border text-xs`}
-        title="Present (P)"
-      >
-        P
-      </div>
-      <div
-        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.LATE.textClass} border-r theme-border text-xs`}
-        title="Late (L)"
-      >
-        L
-      </div>
-      <div
-        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.ABSENT.textClass} border-r theme-border text-xs`}
-        title="Absent (A)"
-      >
-        A
-      </div>
-      <div
-        className={`w-[34px] sm:w-[38px] shrink-0 py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-r theme-border text-xs`}
-        title="Leave (LV)"
-      >
-        LV
-      </div>
-      <div
-        className="w-[50px] sm:w-[56px] shrink-0 py-2 px-1 flex items-center justify-center font-bold text-xs border-r theme-border"
-        title="Attendance Rate %"
-      >
-        Rate %
+        <div
+          className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.LATE.textClass} border-r theme-border text-xs`}
+          title="Late (L)"
+        >
+          L
+        </div>
+        <div
+          className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.ABSENT.textClass} border-r theme-border text-xs`}
+          title="Absent (A)"
+        >
+          A
+        </div>
+        <div
+          className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-2 flex items-center justify-center font-bold ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-r theme-border text-xs`}
+          title="Leave (LV)"
+        >
+          LV
+        </div>
+        <div
+          className="min-w-[50px] sm:min-w-[56px] flex-[1.25_1_50px] sm:flex-[1.25_1_56px] py-2 px-1 flex items-center justify-center font-bold text-xs"
+          title="Attendance Rate %"
+        >
+          Rate %
+        </div>
       </div>
     </div>
   );
@@ -383,7 +391,10 @@ const EntitySlotRow = memo(function EntitySlotRow({
     ? `${row.start_time} - ${row.end_time || '--:--'}`
     : row.schedule_time || row.checkpoint_name || row.department_name || row.assigned_class_name || '';
   const descSub = row.checkpoint_time || row.time || row.period_name || row.name_display || row.role_title || '';
-  const descExtra = row.teacher_name || (row.warden_name ? `Warden: ${row.warden_name}` : '');
+  const descExtra =
+    row.teacher_name ||
+    row.slot_context ||
+    (row.warden_name ? `Warden: ${row.warden_name}` : '');
 
   const totals = row.totals || {};
   let pCount = totals.present !== undefined ? totals.present : totals.present_count;
@@ -422,7 +433,7 @@ const EntitySlotRow = memo(function EntitySlotRow({
         <div
           data-desc-row-idx={idx}
           title={hasDescriptorMenu ? 'Right-click to bulk mark entire period or override' : undefined}
-          className={`w-[112px] sm:w-[138px] shrink-0 px-2 py-1.5 border-r theme-border theme-bg-sub/30 flex flex-col justify-center ${
+          className={`min-w-[112px] sm:min-w-[138px] flex-[2.2_1_112px] sm:flex-[2.2_1_138px] px-2 py-1.5 border-r theme-border theme-bg-sub/30 flex flex-col justify-center ${
             hasDescriptorMenu ? 'cursor-context-menu hover:theme-bg-sub/60' : ''
           }`}
         >
@@ -482,20 +493,20 @@ const EntitySlotRow = memo(function EntitySlotRow({
         );
       })}
 
-      {/* Totals & Attendance Percentage (uniform single border-r) */}
-      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.PRESENT.textClass} border-r theme-border`}>
+      {/* Totals & Attendance Percentage */}
+      <div className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.PRESENT.textClass} border-r theme-border`}>
         {pCount}
       </div>
-      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.LATE.textClass} border-r theme-border`}>
+      <div className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.LATE.textClass} border-r theme-border`}>
         {lCount}
       </div>
-      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.ABSENT.textClass} border-r theme-border`}>
+      <div className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.ABSENT.textClass} border-r theme-border`}>
         {aCount}
       </div>
-      <div className={`w-[34px] sm:w-[38px] shrink-0 py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-r theme-border`}>
+      <div className={`min-w-[34px] sm:min-w-[38px] flex-[0.85_1_34px] sm:flex-[0.85_1_38px] py-1.5 flex items-center justify-center font-bold font-mono ${ATTENDANCE_STATUSES.ON_LEAVE.textClass} border-r theme-border`}>
         {lvCount ?? 0}
       </div>
-      <div className="w-[50px] sm:w-[56px] shrink-0 py-1.5 px-1 flex items-center justify-center font-bold font-mono text-xs border-r theme-border">
+      <div className="min-w-[50px] sm:min-w-[56px] flex-[1.25_1_50px] sm:flex-[1.25_1_56px] py-1.5 px-1 flex items-center justify-center font-bold font-mono text-xs">
         <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${getAttendanceRateColor(rate)}`}>
           {rate}%
         </span>
@@ -546,6 +557,10 @@ const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
   const nameVal = lead.name || lead.student_name || lead.user_name || 'Member';
   const subVal = lead.group_name || lead.class_name || lead.designation || lead.sub_title;
   const estimatedHeight = blockRows.length * (showDescriptor ? 56 : 46);
+  const isSparseDays = daysHeader.length > 0 && daysHeader.length <= 7;
+  const nameColWidthClass = isSparseDays
+    ? 'w-[148px] sm:w-[196px] shrink-0'
+    : 'w-[124px] sm:w-[152px] shrink-0';
 
   return (
     <div
@@ -559,7 +574,7 @@ const EntityAttendanceBlock = memo(function EntityAttendanceBlock({
       {/* Fixed-Width Wrapping Student Name Column (Scrolls horizontally on small screens; sticky on md+) */}
       <div
         onClick={() => handleRowClick && handleRowClick(rowId)}
-        className={`md:sticky md:left-[48px] md:z-20 w-[124px] sm:w-[152px] shrink-0 py-2 px-2 border-r theme-border theme-bg-surface flex flex-col justify-center text-start ${
+        className={`md:sticky md:left-[48px] md:z-20 ${nameColWidthClass} py-2 px-2 border-r theme-border theme-bg-surface flex flex-col justify-center text-start ${
           handleRowClick ? 'cursor-pointer hover:underline' : ''
         }`}
       >
@@ -1024,10 +1039,9 @@ function AttendanceTable({
 
   if (isLoading) {
     return (
-      <RouteLoadingFallback
-        variant="inline"
-        title="Loading Attendance Matrix..."
-        subtitle="Preparing dates, statuses, and schedule slots"
+      <AttendanceMatrixSkeleton
+        showDescriptor={showDescriptor}
+        dayColumnCount={daysHeader.length || 10}
       />
     );
   }

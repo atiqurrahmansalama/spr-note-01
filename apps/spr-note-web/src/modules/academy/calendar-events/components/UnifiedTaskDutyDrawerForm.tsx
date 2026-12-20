@@ -282,18 +282,18 @@ export function UnifiedTaskDutyDrawerForm({
         (activeItem as any).start_time ||
         (activeItem as any).dueTime ||
         (activeItem as any).due_time ||
-        '';
+        (hasExistingRecord ? '' : '09:00');
       const eTime =
         (activeItem as any).endTime ||
         (activeItem as any).end_time ||
-        '';
+        (hasExistingRecord ? '' : '17:00');
 
       setStartDate(sDate);
       setEndDate(eDate);
       setUntil(uUntil);
       setStartTime(sTime);
       setEndTime(eTime);
-      setIsAllDay(!sTime && !eTime);
+      setIsAllDay(hasExistingRecord ? !sTime && !eTime : false);
 
       if (detectedDomain === 'DUTY') {
         setDutyCategory(((activeItem as any).category as DutyCategory) || 'ACADEMIC');
@@ -788,13 +788,14 @@ export function UnifiedTaskDutyDrawerForm({
             </div>
           )}
 
-          {/* Title Input */}
+          {/* Title & Instructions / Description Section (Grouped Together) */}
           <DrawerSection
             title={activeDomain === 'DUTY' ? t('dutyDetails', 'Duty Details') : t('taskDetails', 'Task Details')}
             icon={activeDomain === 'DUTY' ? DutyIcon : CheckCircleIcon}
             variant="streamlined"
           >
-            <div>
+            {/* Title + Duty Instructions / Description together */}
+            <div className="space-y-3">
               <CustomInput
                 label={t('title', 'Title')}
                 value={title}
@@ -808,6 +809,23 @@ export function UnifiedTaskDutyDrawerForm({
                     : t('enterTaskTitle', 'e.g., Prepare Lesson Notes, Review Surah...')
                 }
                 required
+              />
+
+              <CustomInput
+                type="textarea"
+                label={
+                  activeDomain === 'DUTY'
+                    ? t('instructionsRemarks', 'Duty Instructions')
+                    : t('descriptionNotes', 'Description / Notes')
+                }
+                rows={2}
+                value={description}
+                onChange={(val) => setDescription(val)}
+                placeholder={
+                  activeDomain === 'DUTY'
+                    ? t('dutyInstructionsPlaceholder', 'Add specific guidelines, room assignments, or instructions...')
+                    : t('taskDescriptionPlaceholder', 'Add any relevant context, notes, or checklist goals...')
+                }
               />
             </div>
 
@@ -853,9 +871,9 @@ export function UnifiedTaskDutyDrawerForm({
               </div>
             )}
 
-            {/* Priority & Status Row */}
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
-              <div>
+            {/* Priority & Status on a Single Row across all widths */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
                 <CustomSelect
                   label={t('priority', 'Priority')}
                   value={priority}
@@ -864,7 +882,7 @@ export function UnifiedTaskDutyDrawerForm({
                   placeholder={t('selectPriority', 'Select priority')}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <CustomSelect
                   label={t('status', 'Status')}
                   value={status}
@@ -873,27 +891,6 @@ export function UnifiedTaskDutyDrawerForm({
                   placeholder={t('selectStatus', 'Select status')}
                 />
               </div>
-            </div>
-
-            {/* Description / Instructions */}
-            <div>
-              <CustomInput
-                type="textarea"
-                label={
-                  activeDomain === 'DUTY'
-                    ? t('instructionsRemarks', 'Duty Instructions & Remarks')
-                    : t('descriptionNotes', 'Description / Notes')
-                }
-                optional
-                rows={2}
-                value={description}
-                onChange={(val) => setDescription(val)}
-                placeholder={
-                  activeDomain === 'DUTY'
-                    ? t('dutyInstructionsPlaceholder', 'Add specific guidelines, room assignments, or instructions...')
-                    : t('taskDescriptionPlaceholder', 'Add any relevant context, notes, or checklist goals...')
-                }
-              />
             </div>
           </DrawerSection>
 
@@ -937,8 +934,8 @@ export function UnifiedTaskDutyDrawerForm({
               icon={ChecklistIcon}
               variant="streamlined"
             >
-              <div className="flex gap-2">
-                <div className="flex-1">
+              <div className="flex items-stretch gap-2">
+                <div className="flex-1 min-w-0">
                   <CustomInput
                     value={newSubtaskTitle}
                     onChange={(val) => setNewSubtaskTitle(val)}
@@ -953,10 +950,11 @@ export function UnifiedTaskDutyDrawerForm({
                 </div>
                 <CustomButton
                   type="button"
-                  variant="outline"
+                  variant="sub"
                   size="md"
                   onClick={handleAddSubtask}
                   icon={PlusIcon}
+                  className="shrink-0"
                 >
                   {t('add', 'Add')}
                 </CustomButton>

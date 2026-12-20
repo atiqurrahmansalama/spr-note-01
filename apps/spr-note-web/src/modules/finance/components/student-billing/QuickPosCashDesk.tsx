@@ -1,17 +1,33 @@
-import React, { useState, useEffect } from 'react';
-import { useTranslation } from '../../../../i18n';
-import type { StudentInvoice, MoneyReceipt, PaymentMethod } from '../../types';
-import { 
-  BanknotesIcon, 
-  InvoiceIcon, 
+import React, { useState, useMemo, useEffect } from 'react';
+import apiClient from '@/api/axios';
+import CustomButton from '@/components/ui/CustomButton';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import EmptyState from '@/components/ui/EmptyState';
+import {
+  BanknotesIcon,
+  InvoiceIcon,
   PrinterIcon,
   ShieldCheckIcon,
-  QrCodeIcon
-} from '../../../../components/ui/Icons';
-import { useToast } from '../../../../context/ToastContext';
+  SearchIcon,
+} from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
+import { useTenant } from '@/context/TenantContext';
+import { useFinanceTranslation } from '../../locales';
+import type { StudentInvoice, MoneyReceipt, PaymentMethod } from '../../types';
+
+interface StudentOptionRaw {
+  id: string;
+  name_en?: string;
+  name_bn?: string;
+  uniq_id?: string;
+  roll?: number;
+  class_name?: string;
+}
 
 interface QuickPosCashDeskProps {
   invoices: StudentInvoice[];
+  preselectedInvoice?: StudentInvoice | null;
   onCollectPayment: (payload: {
     student_id: string;
     amount_paid: number | string;
@@ -26,14 +42,17 @@ interface QuickPosCashDeskProps {
 
 export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
   invoices,
+  preselectedInvoice = null,
   onCollectPayment,
   onOpenReceiptPrint,
 }) => {
-  const { t, formatNumber } = useTranslation('finance');
-  const { showToast } = useToast();
+  const { t, formatNumber } = useFinanceTranslation();
+  const { showToast } = useToast() as any;
+  const { activeTenantId } = useTenant() as any;
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedInvoice, setSelectedInvoice] = useState<StudentInvoice | null>(null);
+  const [students, setStudents] = useState<StudentOptionRaw[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
   const [amountPaid, setAmountPaid] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [transactionRef, setTransactionRef] = useState<string>('');
@@ -42,229 +61,336 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [lastReceipt, setLastReceipt] = useState<MoneyReceipt | null>(null);
 
-  // Filter invoices with dues based on search query
-  const matchingInvoices = invoices.filter((inv) => {
-    if (!searchQuery.trim()) return false;
-    const q = searchQuery.toLowerCase();
-    const nameMatch = (inv.student_name || '').toLowerCase().includes(q);
-    const idMatch = (inv.student_uniq_id || '').toLowerCase().includes(q);
-    const invMatch = (inv.invoice_number || '').toLowerCase().includes(q);
-    const rollMatch = String(inv.student_roll || '').includes(q);
-    return (nameMatch || idMatch || invMatch || rollMatch) && Number(inv.due_amount) > 0;
-  });
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get('/api/v1/students/', { params: { page_size: 250 } })
+      .then((res) => {
+        if (!active) return;
+        const raw = Array.isArray(res.data) ? res.data : res.data?.results || [];
+        setStudents(raw);
+      })
+      .catch(() => {
+        if (active) setStudents([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTenantId]);
 
-  const handleSelectInvoice = (inv: StudentInvoice) => {
-    setSelectedInvoice(inv);
-    setAmountPaid(String(inv.due_amount));
-    setSearchQuery('');
+  useEffect(() => {
+    if (preselectedInvoice) {
+      setSelectedStudentId(preselectedInvoice.student);
+      setSelectedInvoiceId(preselectedInvoice.id);
+      setAmountPaid(String(preselectedInvoice.due_amount || preselectedInvoice.total_payable || ''));
+    }
+  }, [preselectedInvoice]);
+
+  const studentOptions = useMemo(() => {
+    const map = new Map<string, { value: string; label: string; description?: string }>();
+    students.forEach((s) => {
+      map.set(s.id, {
+        value: s.id,
+        label: s.name_en || s.name_bn || s.uniq_id || 'Student',
+        description: [s.uniq_id, s.class_name].filter(Boolean).join(' • '),
+      });
+    });
+    invoices.forEach((inv) => {
+      if (inv.student && !map.has(inv.student)) {
+        map.set(inv.student, {
+          value: inv.student,
+          label: inv.student_name || inv.student_uniq_id || 'Student',
+          description: [inv.student_uniq_id, inv.class_name].filter(Boolean).join(' • '),
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [students, invoices]);
+
+  const pendingStudentInvoices = useMemo(() => {
+    if (!selectedStudentId) return [];
+    return invoices.filter(
+      (inv) =>
+        inv.student === selectedStudentId &&
+        ['UNPAID', 'PARTIAL', 'OVERDUE'].includes(inv.status) &&
+        Number(inv.due_amount || 0) > 0
+    );
+  }, [invoices, selectedStudentId]);
+
+  const selectedInvoice = useMemo(
+    () => invoices.find((inv) => inv.id === selectedInvoiceId) || null,
+    [invoices, selectedInvoiceId]
+  );
+
+  const invoiceOptions = useMemo(
+    () => [
+      { value: '', label: 'Advance / Direct Deposit (No Invoice Link)' },
+      ...pendingStudentInvoices.map((inv) => ({
+        value: inv.id,
+        label: `${inv.invoice_number} • ${inv.billing_month}`,
+        description: `Due: ৳ ${formatNumber(Number(inv.due_amount || 0))}`,
+      })),
+    ],
+    [pendingStudentInvoices, formatNumber]
+  );
+
+  const methodOptions = useMemo(
+    () => [
+      { value: 'CASH', label: 'Cash Counter' },
+      { value: 'BANK', label: 'Bank Deposit / Transfer' },
+      { value: 'BKASH', label: 'bKash Merchant' },
+      { value: 'NAGAD', label: 'Nagad Pay' },
+      { value: 'CARD', label: 'POS Card / Debit' },
+    ],
+    []
+  );
+
+  const handleSelectStudent = (id: string) => {
+    setSelectedStudentId(id);
+    const firstPending = invoices.find(
+      (inv) => inv.student === id && ['UNPAID', 'PARTIAL', 'OVERDUE'].includes(inv.status)
+    );
+    if (firstPending) {
+      setSelectedInvoiceId(firstPending.id);
+      setAmountPaid(String(firstPending.due_amount || ''));
+    } else {
+      setSelectedInvoiceId('');
+      setAmountPaid('');
+    }
   };
 
-  const handleProcessCollection = async (e: React.FormEvent) => {
+  const handleSelectInvoice = (invId: string) => {
+    setSelectedInvoiceId(invId);
+    const inv = invoices.find((i) => i.id === invId);
+    if (inv) {
+      setAmountPaid(String(inv.due_amount || inv.total_payable || ''));
+    }
+  };
+
+  const handleCollect = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInvoice) {
-      showToast('Please search and select a student with outstanding dues.', 'error');
+    if (!selectedStudentId) {
+      showToast(t('selectStudentPlaceholder', 'Select student...'), 'error');
       return;
     }
-    const numAmount = parseFloat(amountPaid);
-    if (isNaN(numAmount) || numAmount <= 0) {
-      showToast('Please enter a valid payment amount.', 'error');
+    const parsedAmt = parseFloat(amountPaid);
+    if (Number.isNaN(parsedAmt) || parsedAmt <= 0) {
+      showToast('Enter a valid collection amount', 'error');
       return;
     }
 
     setSubmitting(true);
     try {
       const receipt = await onCollectPayment({
-        student_id: selectedInvoice.student,
-        amount_paid: numAmount,
+        student_id: selectedStudentId,
+        amount_paid: parsedAmt,
         payment_method: paymentMethod,
-        invoice_id: selectedInvoice.id,
-        transaction_ref: transactionRef,
-        cashier_shift: cashierShift,
-        remarks: remarks,
+        invoice_id: selectedInvoiceId || undefined,
+        transaction_ref: transactionRef || undefined,
+        cashier_shift: cashierShift || undefined,
+        remarks: remarks || undefined,
       });
-
       setLastReceipt(receipt);
       showToast(t('collectionSuccess', 'Payment collected and receipt generated'), 'success');
-      
-      // Auto open receipt preview
-      onOpenReceiptPrint(receipt);
-
-      // Reset form
-      setSelectedInvoice(null);
       setAmountPaid('');
+      setSelectedInvoiceId('');
       setTransactionRef('');
       setRemarks('');
-    } catch (err: any) {
-      showToast(err.message || 'Collection failed', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Payment collection failed', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="p-5 rounded-2xl border theme-border bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b theme-border">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <BanknotesIcon className="w-5 h-5" />
+    <div className="@container grid grid-cols-1 @[920px]:grid-cols-12 gap-5">
+      {/* POS Terminal Card */}
+      <form
+        onSubmit={handleCollect}
+        className="@[920px]:col-span-7 p-5 rounded-3xl border-0 theme-bg-surface shadow-xs space-y-5"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <BanknotesIcon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold theme-text-primary truncate">
+                {t('quickPosCashier', 'Quick POS Cash Desk')}
+              </h3>
+              <p className="text-xs theme-text-secondary truncate">
+                {t('quickPosDesc', 'Collect fees and auto-issue QR verified money receipts.')}
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-base font-bold text-primary">{t('quickPosCashier', 'Quick POS Cash Desk')}</h3>
-            <p className="text-xs text-secondary">High-speed counter collection with instant tamper-proof receipt print</p>
-          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-app text-[11px] font-semibold theme-text-secondary shrink-0">
+            <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            POS Live
+          </span>
         </div>
 
-        {lastReceipt && (
-          <button
-            type="button"
-            onClick={() => onOpenReceiptPrint(lastReceipt)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border theme-border bg-surface-sub hover:bg-elevated text-xs font-medium text-primary transition-colors"
-          >
-            <PrinterIcon className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Reprint Last Slip ({lastReceipt.receipt_number})</span>
-          </button>
-        )}
-      </div>
-
-      <form onSubmit={handleProcessCollection} className="space-y-4">
-        {/* Search Input */}
-        <div className="relative">
-          <label className="block text-xs font-semibold text-secondary mb-1.5">
-            Search Student by Name, Roll, or ID Card Number
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="e.g. STU-1002, Abdullah, Roll 12..."
-              className="w-full px-4 py-2.5 rounded-xl border theme-border bg-surface-sub text-primary placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50 text-sm"
-            />
-          </div>
-
-          {/* Search Dropdown Results */}
-          {matchingInvoices.length > 0 && (
-            <div className="absolute z-20 top-full left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border theme-border bg-surface shadow-xl p-1">
-              {matchingInvoices.map((inv) => (
-                <button
-                  key={inv.id}
-                  type="button"
-                  onClick={() => handleSelectInvoice(inv)}
-                  className="w-full p-2.5 rounded-lg text-left hover:bg-surface-sub transition-colors flex items-center justify-between gap-3 text-xs"
-                >
-                  <div>
-                    <div className="font-semibold text-primary">{inv.student_name} ({inv.student_uniq_id})</div>
-                    <div className="text-[11px] text-secondary">Class: {inv.class_name || 'N/A'} • Invoice: {inv.invoice_number}</div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xs font-bold text-amber-400">Due: ৳ {formatNumber(Number(inv.due_amount))}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Selected Student Banner */}
-        {selectedInvoice && (
-          <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-primary">{selectedInvoice.student_name}</span>
-                <span className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono">
-                  {selectedInvoice.student_uniq_id}
-                </span>
-              </div>
-              <div className="text-xs text-secondary mt-1">
-                Class: {selectedInvoice.class_name || 'N/A'} • Billing Month: {selectedInvoice.billing_month} • Total Payable: ৳ {formatNumber(Number(selectedInvoice.total_payable))}
-              </div>
-            </div>
-
-            <div className="text-left sm:text-right shrink-0">
-              <span className="text-[11px] text-secondary block">Current Outstanding Due</span>
-              <span className="text-lg font-bold text-amber-400">
-                ৳ {formatNumber(Number(selectedInvoice.due_amount))}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Payment Amount & Method Matrix */}
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-secondary mb-1.5">
-              Payment Amount (৳) *
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={amountPaid}
-              onChange={(e) => setAmountPaid(e.target.value)}
-              placeholder="0.00"
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl border theme-border bg-surface-sub text-primary text-sm font-bold placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-secondary mb-1.5">
-              Payment Method *
-            </label>
-            <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-              className="w-full px-3.5 py-2.5 rounded-xl border theme-border bg-surface-sub text-primary text-sm focus:outline-none focus:border-emerald-500/50"
-            >
-              <option value="CASH">Cash in Hand (Counter)</option>
-              <option value="BANK">Bank Deposit / Transfer</option>
-              <option value="BKASH">bKash Mobile Money</option>
-              <option value="NAGAD">Nagad Mobile Money</option>
-              <option value="ROCKET">Rocket (DBBL)</option>
-              <option value="CHEQUE">Bank Cheque</option>
-              <option value="CARD">Debit / Credit Card</option>
-            </select>
-          </div>
-        </div>
-
-        {paymentMethod !== 'CASH' && (
-          <div>
-            <label className="block text-xs font-semibold text-secondary mb-1.5">
-              Transaction ID / Cheque / Scroll Number
-            </label>
-            <input
-              type="text"
-              value={transactionRef}
-              onChange={(e) => setTransactionRef(e.target.value)}
-              placeholder="e.g. TRX9928131 or Cheque #019283"
-              className="w-full px-3.5 py-2.5 rounded-xl border theme-border bg-surface-sub text-primary text-sm placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50"
-            />
-          </div>
-        )}
-
-        <div>
-          <label className="block text-xs font-semibold text-secondary mb-1.5">
-            Internal Note / Remarks (Optional)
-          </label>
-          <input
-            type="text"
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-            placeholder="e.g. Paid by Guardian / Received at morning counter"
-            className="w-full px-3.5 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-sm placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50"
+          <CustomSelect
+            label={t('student', 'Student')}
+            value={selectedStudentId}
+            onChange={(val: string) => handleSelectStudent(val)}
+            options={studentOptions}
+            placeholder={t('selectStudentPlaceholder', 'Select student...')}
+            searchable
+            required
+          />
+          <CustomSelect
+            label={t('invoices', 'Pending Invoice')}
+            value={selectedInvoiceId}
+            onChange={(val: string) => handleSelectInvoice(val)}
+            options={invoiceOptions}
+            disabled={!selectedStudentId}
+            searchable
           />
         </div>
 
-        <div className="pt-2 flex items-center justify-end gap-3">
-          <button
+        {selectedInvoice && (
+          <div className="p-3.5 rounded-2xl theme-bg-app flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <InvoiceIcon className="w-4 h-4 theme-accent shrink-0" />
+              <div>
+                <span className="font-bold theme-text-primary block">
+                  {selectedInvoice.invoice_number} ({selectedInvoice.billing_month})
+                </span>
+                <span className="text-[11px] theme-text-secondary">
+                  {t('dueDate', 'Due Date')}: {selectedInvoice.due_date}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <span className="text-[10px] theme-text-secondary block">Total</span>
+                <span className="font-mono font-semibold theme-text-primary">
+                  ৳ {formatNumber(Number(selectedInvoice.total_payable || 0))}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] theme-text-secondary block">{t('due', 'Due')}</span>
+                <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                  ৳ {formatNumber(Number(selectedInvoice.due_amount || 0))}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+          <CustomInput
+            label={`${t('amount', 'Amount')} (৳)`}
+            type="number"
+            min="1"
+            step="0.01"
+            value={amountPaid}
+            onChange={(val: string) => setAmountPaid(String(val ?? ''))}
+            placeholder="0.00"
+            required
+          />
+          <CustomSelect
+            label={t('paymentMethod', 'Payment Method')}
+            value={paymentMethod}
+            onChange={(val: string) => setPaymentMethod(val as PaymentMethod)}
+            options={methodOptions}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+          <CustomInput
+            label={t('transactionRef', 'Transaction Ref / TrxID')}
+            value={transactionRef}
+            onChange={(val: string) => setTransactionRef(String(val ?? ''))}
+            placeholder="Optional TrxID / Cheque #"
+          />
+          <CustomInput
+            label={t('cashier', 'Cashier Shift')}
+            value={cashierShift}
+            onChange={(val: string) => setCashierShift(String(val ?? ''))}
+            placeholder="Morning / Evening"
+          />
+        </div>
+
+        <CustomInput
+          label={t('narration', 'Remarks / Memo')}
+          value={remarks}
+          onChange={(val: string) => setRemarks(String(val ?? ''))}
+          placeholder="Optional payment note..."
+        />
+
+        <div className="flex justify-end pt-1">
+          <CustomButton
             type="submit"
-            disabled={submitting || !selectedInvoice || !amountPaid}
-            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md transition-colors disabled:opacity-50 flex items-center gap-2"
+            variant="primary"
+            icon={BanknotesIcon}
+            loading={submitting}
+            disabled={!selectedStudentId || !amountPaid}
           >
-            <ShieldCheckIcon className="w-4 h-4" />
-            <span>{submitting ? 'Processing...' : 'Collect & Generate Secure Receipt'}</span>
-          </button>
+            {t('collectPaymentTitle', 'Collect & Issue Receipt')}
+          </CustomButton>
         </div>
       </form>
+
+      {/* Live Receipt Preview / Summary Card */}
+      <div className="@[920px]:col-span-5 p-5 rounded-3xl border-0 theme-bg-surface shadow-xs flex flex-col justify-between gap-4">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-bold theme-text-primary">
+              {t('receipts', 'Latest Issued Receipt')}
+            </h4>
+            {lastReceipt && (
+              <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                {lastReceipt.receipt_number}
+              </span>
+            )}
+          </div>
+
+          {lastReceipt ? (
+            <div className="p-4 rounded-2xl theme-bg-app space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="theme-text-secondary">{t('student', 'Student')}</span>
+                <span className="font-bold theme-text-primary">{lastReceipt.student_name}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="theme-text-secondary">{t('paymentMethod', 'Payment Method')}</span>
+                <span className="font-semibold theme-text-primary">{lastReceipt.payment_method}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="theme-text-secondary">{t('paid', 'Paid')}</span>
+                <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  ৳ {formatNumber(Number(lastReceipt.amount_paid || 0))}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2">
+                <span className="text-[10px] font-mono theme-text-secondary truncate max-w-[200px]">
+                  {lastReceipt.security_hash}
+                </span>
+                <span className="text-[11px] theme-text-secondary">{lastReceipt.payment_date}</span>
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              icon={SearchIcon}
+              title={t('receipts', 'Ready for Collection')}
+              description="Select a student and submit payment to generate a verified receipt slip."
+            />
+          )}
+        </div>
+
+        {lastReceipt && (
+          <CustomButton
+            variant="secondary"
+            icon={PrinterIcon}
+            fullWidth
+            onClick={() => onOpenReceiptPrint(lastReceipt)}
+          >
+            {t('printReceipt', 'Print Receipt')}
+          </CustomButton>
+        )}
+      </div>
     </div>
   );
 };

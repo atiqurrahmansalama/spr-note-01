@@ -77,6 +77,7 @@ export interface AttendanceRegisterFilterPanelProps {
   onRefresh?: () => void;
   isRefreshing?: boolean;
   footerActions?: React.ReactNode;
+  actionMenu?: React.ReactNode;
 }
 
 /**
@@ -139,6 +140,7 @@ function AttendanceRegisterFilterPanel({
   onRefresh,
   isRefreshing = false,
   footerActions,
+  actionMenu,
 }: AttendanceRegisterFilterPanelProps): React.JSX.Element {
   const resolvedSlotLabel = slotLabel || t('slotLabel', 'Checkpoint');
   const resolvedAllSlotsLabel = allSlotsLabel || t('allSlots', 'All Checkpoints');
@@ -592,6 +594,7 @@ function AttendanceRegisterFilterPanel({
         isRefreshing={isRefreshing}
         refreshLabel={t('refreshData', 'Refresh Data')}
         footerActions={footerActions}
+        actionMenu={actionMenu}
         moreLabel={t('moreFilters', 'More Filters')}
         hideMoreLabel={t('hideFilters', 'Hide Filters')}
       />

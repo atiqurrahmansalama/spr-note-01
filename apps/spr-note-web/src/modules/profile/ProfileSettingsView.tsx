@@ -17,7 +17,7 @@ import {
   BuildingOfficeIcon,
 } from '../../components/ui/Icons';
 import { ConfirmModal } from '../../components/ui/Modal';
-import RouteLoadingFallback from '../../components/ui/RouteLoadingFallback';
+import { ProfileHubSkeleton } from '../../components/ui/ModuleSkeletons';
 import SettingsMenuList, { type SettingsMenuGroup } from '../../components/common/SettingsMenuList';
 
 import { useProfileSettings } from './hooks/useProfileSettings';
@@ -376,10 +376,9 @@ export const ProfileSettingsView: React.FC = () => {
 
   if (loading) {
     return (
-      <RouteLoadingFallback
-        title={t('loadingProfileTitle', 'Loading Profile Settings...')}
-        subtitle={t('loadingProfileSubtitle', 'Please wait while account settings are being loaded')}
-      />
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 sm:pt-4">
+        <ProfileHubSkeleton />
+      </div>
     );
   }
 

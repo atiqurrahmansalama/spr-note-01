@@ -4,11 +4,13 @@ import {
   TeacherIcon,
   ClassIcon,
   DutyIcon,
+  AttendanceIcon,
   PhoneIcon,
   WhatsAppIcon,
   EditIcon,
   LeaveIcon,
   ChevronLeftIcon,
+  PlusIcon,
 } from '@/components/ui/Icons';
 import ActionMenu from '@/components/ui/ActionMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -20,8 +22,13 @@ export interface StaffProfileHeroProps {
   staff: StaffMember;
   canEditStaff?: boolean;
   canAssignDuties?: boolean;
+  isDutiesEnabled?: boolean;
+  isAttendanceEnabled?: boolean;
   onOpenEditDrawer?: () => void;
   onOpenAssignDrawer?: () => void;
+  onOpenAssignDutyDrawer?: () => void;
+  onOpenDutiesDrawer?: () => void;
+  onOpenAttendanceDrawer?: () => void;
   onOpenLeaveModal?: () => void;
 }
 
@@ -29,8 +36,13 @@ export const StaffProfileHero: React.FC<StaffProfileHeroProps> = ({
   staff,
   canEditStaff = true,
   canAssignDuties = true,
+  isDutiesEnabled = true,
+  isAttendanceEnabled = true,
   onOpenEditDrawer,
   onOpenAssignDrawer,
+  onOpenAssignDutyDrawer,
+  onOpenDutiesDrawer,
+  onOpenAttendanceDrawer,
   onOpenLeaveModal,
 }) => {
   const navigate = useNavigate();
@@ -75,15 +87,47 @@ export const StaffProfileHero: React.FC<StaffProfileHeroProps> = ({
           },
         ]
       : []),
-    ...(canAssignDuties
+    ...(isDutiesEnabled
       ? [
           {
-            label: isTeaching ? 'Assign Classes' : 'Assign Duties',
-            icon: isTeaching ? ClassIcon : DutyIcon,
-            onClick: () => onOpenAssignDrawer?.(),
+            label: isTeaching ? 'Classes & Operational Duties' : 'Operational Duties',
+            icon: DutyIcon,
+            onClick: () => onOpenDutiesDrawer?.(),
           },
         ]
       : []),
+    ...(isAttendanceEnabled
+      ? [
+          {
+            label: 'Attendance Logs',
+            icon: AttendanceIcon,
+            onClick: () => onOpenAttendanceDrawer?.(),
+          },
+        ]
+      : []),
+    ...(canAssignDuties
+      ? [
+          {
+            label: 'Assign Duties',
+            icon: PlusIcon,
+            onClick: () => (onOpenAssignDutyDrawer ? onOpenAssignDutyDrawer() : onOpenAssignDrawer?.()),
+          },
+          ...(isTeaching
+            ? [
+                {
+                  label: 'Assign Classes',
+                  icon: ClassIcon,
+                  onClick: () => onOpenAssignDrawer?.(),
+                },
+              ]
+            : []),
+        ]
+      : []),
+    {
+      label: 'Official Duties Hub',
+      icon: DutyIcon,
+      onClick: () => navigate('/staff/official-duties'),
+    },
     {
       label: 'Apply Leave',
       icon: LeaveIcon,

@@ -764,10 +764,14 @@ function TeacherAttendanceContent({
         >
           {tQr('openQrTerminal', 'QR Check-In')}
         </CustomButton>
-        <ActionMenu items={actionMenuItems} size="sm" />
       </div>
     ),
-    [handleOpenTeacherQrCheckIn, showEmptySlotsState, tQr, actionMenuItems]
+    [handleOpenTeacherQrCheckIn, showEmptySlotsState, tQr]
+  );
+
+  const filterActionMenu = useMemo(
+    () => <ActionMenu items={actionMenuItems} size="sm" align="right" />,
+    [actionMenuItems]
   );
 
   const handleRefresh = useCallback(() => {
@@ -857,6 +861,7 @@ function TeacherAttendanceContent({
           onRefresh={handleRefresh}
           isRefreshing={isLoading}
           footerActions={footerActions}
+          actionMenu={filterActionMenu}
         />
       )}
 

@@ -25,6 +25,8 @@ export interface HeadcountStudentItem {
   name_ur?: string;
   name_i18n?: Record<string, string>;
   group_name?: string | null;
+  class_name?: string | null;
+  section_name?: string | null;
 }
 
 export interface HeadcountClassOption {
@@ -46,3 +48,12 @@ export interface CreateHeadcountSessionPayload {
   groupId: string;
   notes: string;
 }
+
+export interface UpdateHeadcountSessionPayload {
+  id: string | number;
+  title: string;
+  notes: string;
+}
+
+export type HeadcountStudentStatusFilter = 'ALL' | 'VERIFIED' | 'PENDING';
+export type HistorySessionStatusFilter = 'ALL' | 'COMPLETED' | 'IN_PROGRESS';

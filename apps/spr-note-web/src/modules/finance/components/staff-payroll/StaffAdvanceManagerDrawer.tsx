@@ -1,166 +1,142 @@
-import React, { useState } from 'react';
-import { useTranslation } from '../../../../i18n';
+import React, { useState, useEffect, useMemo } from 'react';
+import { getStaffList } from '@/api/staff';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import { WalletIcon } from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
+import { useTenant } from '@/context/TenantContext';
+import { useFinanceTranslation } from '../../locales';
 import type { StaffSalaryAdvance } from '../../types';
-import { WalletIcon } from '../../../../components/ui/Icons';
-import { useToast } from '../../../../context/ToastContext';
 
-interface StaffAdvanceManagerDrawerProps {
-  isOpen: boolean;
+export interface StaffAdvanceManagerDrawerProps {
   onClose: () => void;
-  onRequestAdvance: (payload: Partial<StaffSalaryAdvance>) => Promise<any>;
+  onRequestAdvance: (payload: Partial<StaffSalaryAdvance>) => Promise<unknown>;
 }
 
 export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps> = ({
-  isOpen,
   onClose,
   onRequestAdvance,
 }) => {
-  const { t } = useTranslation('finance');
-  const { showToast } = useToast();
+  const { t } = useFinanceTranslation();
+  const { showToast } = useToast() as any;
+  const { activeTenantId } = useTenant() as any;
 
+  const [staffRows, setStaffRows] = useState<
+    Array<{ id: string; full_name?: string; employee_id?: string; designation?: string }>
+  >([]);
   const [staffId, setStaffId] = useState<string>('');
   const [amount, setAmount] = useState<string>('5000');
   const [installment, setInstallment] = useState<string>('2500');
   const [purpose, setPurpose] = useState<string>('Personal / Emergency');
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    let active = true;
+    getStaffList({ page_size: 200 })
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res) ? res : res?.results || [];
+        setStaffRows(rows);
+      })
+      .catch(() => {
+        if (active) setStaffRows([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTenantId]);
+
+  const staffOptions = useMemo(
+    () =>
+      staffRows.map((s) => ({
+        value: s.id,
+        label: s.full_name || s.employee_id || 'Staff Member',
+        description: [s.employee_id, s.designation].filter(Boolean).join(' • '),
+      })),
+    [staffRows]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!staffId.trim()) {
-      showToast('Please enter Staff UUID', 'error');
+    if (!staffId) {
+      showToast('Please select a staff member', 'error');
       return;
     }
 
     setSubmitting(true);
     try {
+      const principal = parseFloat(amount) || 0;
       await onRequestAdvance({
         staff: staffId,
-        principal_amount: parseFloat(amount) || 0,
+        principal_amount: principal,
         monthly_installment: parseFloat(installment) || 0,
-        remaining_balance: parseFloat(amount) || 0,
-        purpose: purpose,
+        remaining_balance: principal,
+        purpose,
         status: 'APPROVED',
       });
-      showToast('Salary advance application approved', 'success');
+      showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to submit advance', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to submit advance', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end">
-      <div className="w-full max-w-lg bg-surface border-l theme-border h-full flex flex-col justify-between shadow-2xl p-6 @container">
-        <div>
-          {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b theme-border mb-6">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                <WalletIcon className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-primary">{t('salaryAdvance', 'Staff Salary Advance & Loans')}</h3>
-                <p className="text-xs text-secondary">Disburse advance funds with auto monthly payroll installment deduction</p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-surface-sub text-secondary hover:text-primary transition-colors text-sm font-semibold"
-            >
-              ✕
-            </button>
+    <form onSubmit={handleSubmit} className="flex flex-col h-full justify-between">
+      <DrawerContainer padding="none" className="space-y-6 pt-2">
+        <DrawerSection title={t('salaryAdvance', 'Advance & Installment Plan')} icon={WalletIcon}>
+          <CustomSelect
+            label={t('employee', 'Staff Member')}
+            value={staffId}
+            onChange={(val: string) => setStaffId(val)}
+            options={staffOptions}
+            placeholder="Select staff member..."
+            searchable
+            required
+          />
+
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+            <CustomInput
+              label="Principal Amount (৳)"
+              type="number"
+              min="1"
+              step="0.01"
+              value={amount}
+              onChange={(val: string) => setAmount(String(val ?? ''))}
+              required
+            />
+            <CustomInput
+              label="Monthly Installment (৳)"
+              type="number"
+              min="1"
+              step="0.01"
+              value={installment}
+              onChange={(val: string) => setInstallment(String(val ?? ''))}
+              required
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b theme-border text-xs font-semibold text-primary">
-                <span>Advance Parameters</span>
-              </div>
+          <div className="mt-4">
+            <CustomInput
+              label={t('narration', 'Purpose / Memo')}
+              value={purpose}
+              onChange={(val: string) => setPurpose(String(val ?? ''))}
+              required
+            />
+          </div>
+        </DrawerSection>
+      </DrawerContainer>
 
-              <div>
-                <label className="block text-xs font-medium text-secondary mb-1">
-                  Target Staff UUID *
-                </label>
-                <input
-                  type="text"
-                  value={staffId}
-                  onChange={(e) => setStaffId(e.target.value)}
-                  placeholder="Enter staff profile UUID..."
-                  required
-                  className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs focus:outline-none focus:border-rose-500 font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">
-                    Principal Advance Amount (৳) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs font-bold focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">
-                    Monthly Deductible Installment (৳) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={installment}
-                    onChange={(e) => setInstallment(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs font-bold focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-secondary mb-1">
-                  Loan / Advance Purpose *
-                </label>
-                <input
-                  type="text"
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="e.g. Festival Advance, Medical Expense"
-                  required
-                  className="w-full px-3 py-2 rounded-xl border theme-border bg-surface-sub text-primary text-xs focus:outline-none focus:border-rose-500"
-                />
-              </div>
-            </div>
-          </form>
-        </div>
-
-        {/* Footer */}
-        <div className="pt-4 border-t theme-border flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border theme-border bg-surface-sub text-secondary hover:text-primary text-xs font-medium transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md transition-colors disabled:opacity-50"
-          >
-            {submitting ? 'Disbursing...' : 'Disburse Advance'}
-          </button>
-        </div>
-      </div>
-    </div>
+      <DrawerFooter
+        onCancel={onClose}
+        onSubmit={true}
+        saveLabel={t('salaryAdvance', 'Approve Advance')}
+        isSubmitting={submitting}
+        saveIcon={WalletIcon}
+      />
+    </form>
   );
 };

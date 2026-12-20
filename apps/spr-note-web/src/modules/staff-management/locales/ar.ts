@@ -17,6 +17,8 @@ export const ar = {
   editProfile: 'تعديل الملف',
   assignClasses: 'تكليف الفصول',
   assignDuties: 'تكليف الواجبات',
+  operationalDuties: 'الواجبات التشغيلية',
+  attendanceLogs: 'سجلات الحضور',
   resetPassword: 'إعادة تعيين كلمة المرور',
   whatsappMessage: 'رسالة واتساب',
   deleteRecord: 'حذف السجل',

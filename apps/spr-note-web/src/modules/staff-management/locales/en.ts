@@ -17,6 +17,8 @@ export const en = {
   editProfile: 'Edit Profile',
   assignClasses: 'Assign Classes',
   assignDuties: 'Assign Duties',
+  operationalDuties: 'Operational Duties',
+  attendanceLogs: 'Attendance Logs',
   resetPassword: 'Reset Password',
   whatsappMessage: 'WhatsApp Message',
   deleteRecord: 'Delete Record',

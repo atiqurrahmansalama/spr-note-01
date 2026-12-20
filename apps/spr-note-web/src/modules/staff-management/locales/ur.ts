@@ -17,6 +17,8 @@ export const ur = {
   editProfile: 'پروفائل تبدیل کریں',
   assignClasses: 'کلاسز تفویض کریں',
   assignDuties: 'فرائض تفویض کریں',
+  operationalDuties: 'آپریشنل فرائض',
+  attendanceLogs: 'حاضری کا ریکارڈ',
   resetPassword: 'پاس ورڈ ری سیٹ کریں',
   whatsappMessage: 'واٹس ایپ پیغام',
   deleteRecord: 'ریکارڈ حذف کریں',

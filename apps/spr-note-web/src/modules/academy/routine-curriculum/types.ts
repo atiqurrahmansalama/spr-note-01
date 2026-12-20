@@ -70,6 +70,8 @@ export interface PeriodSlot {
   section_name?: string;
   branch?: string | number | null;
   teacher?: string | number | null;
+  teacher_name?: string;
+  teacher_designation?: string;
   is_active?: boolean;
   is_deleted?: boolean;
 }

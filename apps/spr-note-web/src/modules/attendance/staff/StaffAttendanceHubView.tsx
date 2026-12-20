@@ -5,12 +5,13 @@ import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import AccessDeniedView from '@/components/common/AccessDeniedView';
 import { useFeatureControl } from '@/context/FeatureControlContext';
-import { ClassIcon, DutyIcon } from '@/components/ui/Icons';
+import { ClassIcon, ClockIcon, DutyIcon } from '@/components/ui/Icons';
 import { useStaffTranslation } from '@/modules/staff-management/locales';
+import { EntryExitLogPanel } from '@/modules/attendance/entry-exit';
 import StaffDailyAttendanceView from './StaffDailyAttendanceView';
 import TeacherAttendanceView from './TeacherAttendanceView';
 
-export type StaffAttendanceTabId = 'daily' | 'conduction';
+export type StaffAttendanceTabId = 'daily' | 'conduction' | 'entry_exit';
 
 export interface StaffAttendanceHubViewProps {
   defaultTab?: StaffAttendanceTabId;
@@ -50,6 +51,13 @@ export default function StaffAttendanceHubView({
         id: 'conduction',
         label: t('attendanceHub.tabConduction', 'Teacher Class Conduction'),
         icon: ClassIcon,
+      });
+    }
+    if (canViewDaily || canViewConduction) {
+      items.push({
+        id: 'entry_exit',
+        label: t('attendanceHub.tabEntryExit', 'Entry & Exit'),
+        icon: ClockIcon,
       });
     }
     return items;
@@ -112,6 +120,12 @@ export default function StaffAttendanceHubView({
         <div className="min-w-0">
           {activeTab === 'conduction' ? (
             <TeacherAttendanceView isEmbedded={true} />
+          ) : activeTab === 'entry_exit' ? (
+            <EntryExitLogPanel
+              entityScope="STAFF"
+              title={t('attendanceHub.tabEntryExit', 'Entry & Exit')}
+              subtitle="Staff gate movement check-in, check-out, and QR verification logs."
+            />
           ) : (
             <StaffDailyAttendanceView isEmbedded={true} />
           )}

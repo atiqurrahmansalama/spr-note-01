@@ -1,16 +1,15 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useFeatureControl } from '@/context/FeatureControlContext';
-import { useRightSidebar } from '@/context/RightSidebarContext';
-import { PageContainer } from '@/components/layout';
+import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { DrawerContainer, PageContainer } from '@/components/layout';
 import AccessDeniedView from '@/components/common/AccessDeniedView';
-import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import { ProfileHubSkeleton } from '@/components/ui/ModuleSkeletons';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import {
   TeacherIcon,
-  ClassIcon,
   DutyIcon,
   AttendanceIcon,
   BankIcon,
@@ -27,7 +26,7 @@ import {
 } from '@/api/staff';
 import StaffDrawerForm from '../StaffDrawerForm';
 import TeacherAssignmentDrawerForm from '../TeacherAssignmentDrawerForm';
-import GeneralDutyDrawerForm from '../GeneralDutyDrawerForm';
+import { OfficialDutyDrawerForm } from '@/modules/academy/calendar-events/components';
 import type { StaffMember, StaffAttendanceRecord, StaffLeaveRequest } from '@/types/staff';
 
 import { StaffProfileHero } from './StaffProfileHero';
@@ -60,7 +59,7 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { isSectionEnabled } = useFeatureControl();
-  const { openRightSidebar, closeRightSidebar } = useRightSidebar();
+  const { openRightSidebar, closeRightSidebar, openDrawer, closeDrawer } = useRightSidebar();
 
   // Feature Flag switches
   const canViewProfile =
@@ -79,6 +78,7 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
   const [staff, setStaff] = useState<StaffMember | null>(null);
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
   const [duties, setDuties] = useState<GeneralDutyItem[]>([]);
+  const [institutionalDuties, setInstitutionalDuties] = useState<any[]>([]);
   const [attendanceLogs, setAttendanceLogs] = useState<StaffAttendanceRecord[]>([]);
   const [leaves, setLeaves] = useState<StaffLeaveRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -115,14 +115,20 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
           }
         }
 
-        // Concurrently fetch assignments, duties, attendance logs, and leaves using canonical ID
+        // Concurrently fetch assignments, duties, institutional official duties, attendance logs, and leaves
         const staffCanonicalId = data.id || id;
-        const [assignRes, dutyRes, attRes, leaveRes] = await Promise.allSettled([
+        const staffUserId = (data as any).user_id || (typeof (data as any).user === 'object' ? (data as any).user?.id : (data as any).user);
+        const [assignRes, dutyRes, instDutyRes, attRes, leaveRes] = await Promise.allSettled([
           data.staff_type === 'TEACHING'
             ? getTeacherAssignments({ teacher: staffCanonicalId })
             : Promise.resolve([]),
           data.staff_type !== 'TEACHING'
             ? getStaffDuties({ staff: staffCanonicalId })
+            : Promise.resolve([]),
+          staffUserId
+            ? fetchWithAuth(`/api/v1/institutional-tasks/?assigned_to=${staffUserId}`).then((r) =>
+                r.ok ? r.json() : []
+              )
             : Promise.resolve([]),
           getStaffAttendance({ staff: staffCanonicalId }),
           getLeaveRequests({ staff: staffCanonicalId }),
@@ -135,6 +141,14 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
         if (dutyRes.status === 'fulfilled') {
           const dVal = dutyRes.value;
           setDuties(Array.isArray(dVal) ? dVal : dVal?.results || []);
+        }
+        if (instDutyRes.status === 'fulfilled') {
+          const idVal = instDutyRes.value;
+          const allTasks = Array.isArray(idVal) ? idVal : idVal?.results || [];
+          const filteredTasks = staffUserId
+            ? allTasks.filter((task: any) => String(task.assigned_to) === String(staffUserId))
+            : [];
+          setInstitutionalDuties(filteredTasks);
         }
         if (attRes.status === 'fulfilled') {
           const attVal = attRes.value;
@@ -164,6 +178,16 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
     if (id) {
       loadStaffData(true);
     }
+  }, [id, loadStaffData]);
+
+  useEffect(() => {
+    const handleDutiesSync = () => {
+      if (id) loadStaffData(false);
+    };
+    window.addEventListener('spr_institutional_duties_updated', handleDutiesSync);
+    return () => {
+      window.removeEventListener('spr_institutional_duties_updated', handleDutiesSync);
+    };
   }, [id, loadStaffData]);
 
   const handleTabChange = (nextTab: string) => {
@@ -199,46 +223,177 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
 
   const handleOpenAssignDrawer = () => {
     if (!staff) return;
-    const isTeaching = staff.staff_type === 'TEACHING';
-
-    if (isTeaching) {
-      openRightSidebar({
-        drawerKey: 'teaching_assignments',
-        syncUrl: true,
-        title: 'Class & Subject Assignments',
-        subtitle: `Manage assigned academic classes and groups for ${staff.user_name || staff.employee_id}`,
-        width: 'md',
-        content: (
-          <TeacherAssignmentDrawerForm
-            key={`assign_drawer_${staff.id}`}
-            teacher={staff}
-            onUpdated={() => {
-              loadStaffData(false);
-            }}
-            onCancel={() => closeRightSidebar()}
-          />
-        ),
-      });
-    } else {
-      openRightSidebar({
-        drawerKey: 'general_duties',
-        syncUrl: true,
-        title: 'General & Campus Duties',
-        subtitle: `Assign residential, dining, or gate duties for ${staff.user_name || staff.employee_id}`,
-        width: 'md',
-        content: (
-          <GeneralDutyDrawerForm
-            key={`duty_drawer_${staff.id}`}
-            staff={staff}
-            onUpdated={() => {
-              loadStaffData(false);
-            }}
-            onCancel={() => closeRightSidebar()}
-          />
-        ),
-      });
-    }
+    openRightSidebar({
+      drawerKey: 'teaching_assignments',
+      syncUrl: true,
+      title: 'Class & Subject Assignments',
+      subtitle: `Manage assigned academic classes and groups for ${staff.user_name || staff.employee_id}`,
+      width: 'md',
+      content: (
+        <TeacherAssignmentDrawerForm
+          key={`assign_drawer_${staff.id}`}
+          teacher={staff}
+          onUpdated={() => {
+            loadStaffData(false);
+          }}
+          onCancel={() => closeRightSidebar()}
+        />
+      ),
+    });
   };
+
+  const staffRef = useRef(staff);
+  staffRef.current = staff;
+  const assignmentsRef = useRef(assignments);
+  assignmentsRef.current = assignments;
+  const dutiesRef = useRef(duties);
+  dutiesRef.current = duties;
+  const instDutiesRef = useRef(institutionalDuties);
+  instDutiesRef.current = institutionalDuties;
+  const attendanceLogsRef = useRef(attendanceLogs);
+  attendanceLogsRef.current = attendanceLogs;
+  const loadStaffRef = useRef(loadStaffData);
+  loadStaffRef.current = loadStaffData;
+
+  const handleOpenAssignDutyDrawer = useCallback(() => {
+    openDrawer('staff-official-duty');
+  }, [openDrawer]);
+
+  const handleOpenDutiesDrawer = useCallback(() => {
+    openDrawer('staff-duties-drawer');
+  }, [openDrawer]);
+
+  const handleOpenAttendanceDrawer = useCallback(() => {
+    openDrawer('staff-attendance-drawer');
+  }, [openDrawer]);
+
+  // Official Duty Drawer connected directly with `/staff/official-duties` (/api/v1/institutional-tasks/)
+  useDrawerRegistration(
+    'staff-official-duty',
+    useCallback(() => {
+      const s = staffRef.current;
+      if (!s) return null;
+      const targetUserId = (s as any).user_id || (typeof (s as any).user === 'object' ? (s as any).user?.id : (s as any).user);
+      const displayName = s.user_name || s.name_en || s.employee_id || 'Staff Member';
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      return {
+        title: 'Assign Official Duty',
+        subtitle: `Assign duty for ${displayName} • Synced with /staff/official-duties`,
+        category: 'Official Duties',
+        icon: DutyIcon,
+        size: 'md' as const,
+        content: (
+          <OfficialDutyDrawerForm
+            key={`staff-profile-official-duty-${s.id}-${todayStr}`}
+            duty={
+              {
+                assigned_to: targetUserId ? String(targetUserId) : '',
+                assigned_to_name: displayName,
+              } as any
+            }
+            initialDate={todayStr}
+            initialEditMode={true}
+            canEdit={canAssignDuties}
+            onSave={async (savedDuty) => {
+              try {
+                const res = await fetchWithAuth('/api/v1/institutional-tasks/', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(savedDuty),
+                });
+                if (res.ok) {
+                  showToast('Official duty assigned successfully!', 'success');
+                  window.dispatchEvent(
+                    new CustomEvent('spr_institutional_duties_updated', { detail: { reload: true } })
+                  );
+                  loadStaffRef.current(false);
+                  closeDrawer();
+                } else {
+                  const errPayload = await res.json().catch(() => ({}));
+                  const errMsg =
+                    errPayload?.detail ||
+                    errPayload?.error ||
+                    errPayload?.message ||
+                    (typeof errPayload === 'object'
+                      ? Object.values(errPayload).flat().filter(Boolean)[0]
+                      : null) ||
+                    'Failed to save official duty.';
+                  showToast(String(errMsg), 'error');
+                }
+              } catch {
+                showToast('Error saving official duty.', 'error');
+              }
+            }}
+            onCancel={closeDrawer}
+          />
+        ),
+      };
+    }, [canAssignDuties, closeDrawer, showToast]),
+    [staff?.id, canAssignDuties]
+  );
+
+  // Operational Duties Drawer (Moved from tabs into 3-dot ActionMenu)
+  useDrawerRegistration(
+    'staff-duties-drawer',
+    useCallback(() => {
+      const s = staffRef.current;
+      if (!s) return null;
+      return {
+        title: s.staff_type === 'TEACHING' ? 'Classes & Operational Duties' : 'Operational Duties',
+        subtitle: s.user_name || s.employee_id || 'Staff Member',
+        category: 'Staff Profile',
+        icon: DutyIcon,
+        width: 640,
+        content: (
+          <DrawerContainer padding="none">
+            <StaffDutiesTab
+              staff={s}
+              assignments={assignmentsRef.current}
+              duties={dutiesRef.current}
+              institutionalDuties={instDutiesRef.current}
+              canAssignDuties={canAssignDuties}
+              inDrawer={true}
+              onOpenAssignDrawer={handleOpenAssignDutyDrawer}
+              onOpenAssignClassDrawer={handleOpenAssignDrawer}
+              onOpenOfficialDutiesPage={() => {
+                closeDrawer();
+                navigate('/staff/official-duties');
+              }}
+            />
+          </DrawerContainer>
+        ),
+      };
+    }, [canAssignDuties, closeDrawer, handleOpenAssignDutyDrawer, navigate]),
+    [staff?.id, assignments.length, duties.length, institutionalDuties.length, canAssignDuties]
+  );
+
+  // Attendance Logs Drawer (Moved from tabs into 3-dot ActionMenu)
+  useDrawerRegistration(
+    'staff-attendance-drawer',
+    useCallback(() => {
+      const s = staffRef.current;
+      if (!s) return null;
+      return {
+        title: 'Attendance Logs',
+        subtitle: s.user_name || s.employee_id || 'Staff Member',
+        category: 'Staff Profile',
+        icon: AttendanceIcon,
+        width: 660,
+        content: (
+          <DrawerContainer padding="none">
+            <StaffAttendanceTab
+              attendanceLogs={attendanceLogsRef.current}
+              staffId={s.id}
+              staffName={s.user_name || s.name_en || s.employee_id || 'Staff Member'}
+              inDrawer={true}
+            />
+          </DrawerContainer>
+        ),
+      };
+    }, []),
+    [staff?.id, attendanceLogs.length]
+  );
 
   // Direct file download handler
   const handleDownloadFile = async (fileUrl: string, title?: string) => {
@@ -347,29 +502,11 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
     }
   };
 
-  // Dynamic Tabs with Feature Control Switches
-  const isTeaching = staff?.staff_type === 'TEACHING';
-
+  // Dynamic Tabs (Operational Duties & Attendance Logs moved into 3-dot ActionMenu drawers)
   const availableTabs = useMemo(() => {
     const list = [];
     if (isPersonalEnabled) {
       list.push({ id: 'personal', label: 'Personal & Biographical', icon: TeacherIcon });
-    }
-    if (isDutiesEnabled) {
-      list.push({
-        id: 'duties',
-        label: isTeaching ? 'Assigned Classes' : 'Operational Duties',
-        badge: isTeaching ? assignments.length : duties.length,
-        icon: isTeaching ? ClassIcon : DutyIcon,
-      });
-    }
-    if (isAttendanceEnabled) {
-      list.push({
-        id: 'attendance',
-        label: 'Attendance Logs',
-        badge: attendanceLogs.length,
-        icon: AttendanceIcon,
-      });
     }
     if (isPayrollEnabled) {
       list.push({ id: 'payroll', label: 'Payroll & Banking', icon: BankIcon });
@@ -389,15 +526,9 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
     return list;
   }, [
     isPersonalEnabled,
-    isDutiesEnabled,
-    isAttendanceEnabled,
     isPayrollEnabled,
     isVaultEnabled,
     isTimelineEnabled,
-    isTeaching,
-    assignments.length,
-    duties.length,
-    attendanceLogs.length,
     staff,
   ]);
 
@@ -423,10 +554,7 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
   if (loading) {
     return (
       <PageContainer maxWidth="6xl">
-        <RouteLoadingFallback
-          title="Loading Staff Profile..."
-          subtitle="Fetching biographical, assignment, attendance, and payroll records"
-        />
+        <ProfileHubSkeleton />
       </PageContainer>
     );
   }
@@ -458,8 +586,13 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
           staff={staff}
           canEditStaff={canEditStaff}
           canAssignDuties={canAssignDuties}
+          isDutiesEnabled={isDutiesEnabled}
+          isAttendanceEnabled={isAttendanceEnabled}
           onOpenEditDrawer={handleOpenEditDrawer}
           onOpenAssignDrawer={handleOpenAssignDrawer}
+          onOpenAssignDutyDrawer={handleOpenAssignDutyDrawer}
+          onOpenDutiesDrawer={handleOpenDutiesDrawer}
+          onOpenAttendanceDrawer={handleOpenAttendanceDrawer}
           onOpenLeaveModal={() => setIsLeaveModalOpen(true)}
         />
 
@@ -475,20 +608,6 @@ export const StaffProfileHubView: React.FC<StaffProfileHubViewProps> = ({
         {/* 3. Tab Contents */}
         {activeTab === 'personal' && isPersonalEnabled && (
           <StaffPersonalTab staff={staff} />
-        )}
-
-        {activeTab === 'duties' && isDutiesEnabled && (
-          <StaffDutiesTab
-            staff={staff}
-            assignments={assignments}
-            duties={duties}
-            canAssignDuties={canAssignDuties}
-            onOpenAssignDrawer={handleOpenAssignDrawer}
-          />
-        )}
-
-        {activeTab === 'attendance' && isAttendanceEnabled && (
-          <StaffAttendanceTab attendanceLogs={attendanceLogs} />
         )}
 
         {activeTab === 'payroll' && isPayrollEnabled && (

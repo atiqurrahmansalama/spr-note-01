@@ -29,6 +29,7 @@ export const ur = {
   colActions: 'کارروائیاں',
   viewProfile: 'مکمل پروفائل دیکھیں',
   editGuardian: 'ترمیم کریں',
+  entryExit: 'انٹری اور ایگزٹ',
   resetPassword: 'پاس ورڈ ری سیٹ',
   enablePortal: 'پورٹل فعال کریں',
   disablePortal: 'پورٹل بند کریں',

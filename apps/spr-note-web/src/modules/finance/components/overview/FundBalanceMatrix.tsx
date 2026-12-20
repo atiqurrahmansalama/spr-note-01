@@ -1,60 +1,87 @@
 import React from 'react';
-import { useTranslation } from '../../../../i18n';
+import { BuildingLibraryIcon } from '@/components/ui/Icons';
+import EmptyState from '@/components/ui/EmptyState';
+import { SkeletonBlock } from '@/components/ui/ModuleSkeletons';
+import { useFinanceTranslation } from '../../locales';
 import type { InstitutionalFund } from '../../types';
-import { BuildingLibraryIcon } from '../../../../components/ui/Icons';
 
 interface FundBalanceMatrixProps {
   funds: InstitutionalFund[];
   loading?: boolean;
+  onManageFunds?: () => void;
 }
 
-export const FundBalanceMatrix: React.FC<FundBalanceMatrixProps> = ({ funds, loading = false }) => {
-  const { t, formatNumber } = useTranslation('finance');
+export const FundBalanceMatrix: React.FC<FundBalanceMatrixProps> = ({
+  funds,
+  loading = false,
+}) => {
+  const { t, formatNumber } = useFinanceTranslation();
 
   return (
-    <div className="p-4 rounded-2xl border theme-border bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b theme-border">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+    <div className="@container p-5 rounded-3xl border-0 theme-bg-surface shadow-xs space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
             <BuildingLibraryIcon className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-primary">Institutional Funds & Capital</h3>
-            <p className="text-xs text-secondary">Multi-fund segregated capital accounts</p>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold theme-text-primary truncate">
+              {t('fundAllocation', 'Institutional Funds & Capital')}
+            </h3>
+            <p className="text-xs theme-text-secondary truncate">
+              {t('activeFundsLabel', 'Active Restricted Funds')}
+            </p>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {loading ? (
-          [1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-20 bg-zinc-800/40 animate-pulse rounded-xl" />
-          ))
-        ) : funds.length === 0 ? (
-          <div className="col-span-full py-6 text-center text-xs text-secondary">
-            No segregated funds registered.
-          </div>
-        ) : (
-          funds.map((fund) => (
+      {loading ? (
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-4 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonBlock key={i} className="h-24 rounded-2xl" />
+          ))}
+        </div>
+      ) : funds.length === 0 ? (
+        <EmptyState
+          icon={BuildingLibraryIcon}
+          title={t('noRecordsFound', 'No segregated funds registered')}
+          description={t('fundAllocation', 'Add an institutional fund in General Ledger to track balances.')}
+        />
+      ) : (
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-4 gap-3">
+          {funds.map((fund) => (
             <div
               key={fund.id}
-              className="p-3.5 rounded-xl border theme-border bg-surface-sub hover:border-zinc-700 transition-colors flex flex-col justify-between"
+              className="p-4 rounded-2xl border-0 theme-bg-app hover:theme-bg-elevated/40 transition-colors flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-medium text-primary line-clamp-1">{fund.name}</span>
-                <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-secondary border border-zinc-700/60 shrink-0">
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold theme-text-primary block truncate">
+                    {fund.name}
+                  </span>
+                  <span className="text-[11px] theme-text-secondary block mt-0.5">
+                    {fund.fund_type}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-lg theme-bg-surface theme-text-secondary shrink-0">
                   {fund.fund_code}
                 </span>
               </div>
-              <div className="mt-3">
-                <span className="text-base font-bold text-primary">
-                  ৳ {formatNumber(Number(fund.current_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }))}
+
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-base font-bold font-mono theme-text-primary">
+                  ৳ {formatNumber(Number(fund.current_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}
                 </span>
+                {fund.fund_type !== 'GENERAL' && (
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-600 dark:text-amber-400">
+                    {fund.fund_type}
+                  </span>
+                )}
               </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

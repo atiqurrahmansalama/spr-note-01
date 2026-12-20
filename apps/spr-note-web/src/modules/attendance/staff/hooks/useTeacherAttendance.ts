@@ -210,12 +210,36 @@ export function useTeacherAttendance({
         params.teacher_id = selectedTeacherId;
       }
 
-      const res = await getTeacherAttendanceMatrix(params);
+      // Extract deduplicated teacher-period assignments configured in Class Routine so Teacher
+      // Class Conduction syncs seamlessly with both Period Slots and Weekly Class Routines.
+      const routineAssignments: Array<Record<string, any>> = [];
+      try {
+        const rawRoutine = localStorage.getItem(`spr_class_routines_${activeTenantId || 'default'}_v1`);
+        const entries = rawRoutine ? JSON.parse(rawRoutine) : [];
+        if (Array.isArray(entries)) {
+          const seenPairs = new Set<string>();
+          for (const entry of entries) {
+            const pId = entry?.periodId ? String(entry.periodId) : '';
+            const tId = entry?.teacherId ? String(entry.teacherId) : '';
+            if (!pId || !tId) continue;
+            const pairKey = `${pId}__${tId}__${entry.classId || ''}__${entry.sectionId || ''}`;
+            if (seenPairs.has(pairKey)) continue;
+            seenPairs.add(pairKey);
+            routineAssignments.push({
+              period_slot_id: pId,
+              period_order: entry.periodNumber || null,
+              class_id: entry.classId || null,
+              section_id: entry.sectionId && entry.sectionId !== 'ALL' ? entry.sectionId : null,
+              teacher_id: tId,
+              subject_name: entry.subjectName || '',
+            });
+          }
+        }
+      } catch {}
+
+      const res = await getTeacherAttendanceMatrix(params, routineAssignments);
       if (reqId === activeReqRef.current) {
         setMatrixData(res || { days_header: [], teachers_matrix: [] });
-        if (Array.isArray(res?.periods)) {
-          onSlotsDiscovered?.(res.periods);
-        }
       }
     } catch (err) {
       if (reqId === activeReqRef.current) {
@@ -269,10 +293,14 @@ export function useTeacherAttendance({
   useEffect(() => {
     const handleSync = () => void loadMatrix();
     window.addEventListener('spr_attendance_updated', handleSync);
+    window.addEventListener('spr_period_slots_updated', handleSync);
+    window.addEventListener('spr_class_routines_updated', handleSync);
     window.addEventListener('spr_tenant_changed', handleSync);
     window.addEventListener('spr_universal_sync_completed', handleSync);
     return () => {
       window.removeEventListener('spr_attendance_updated', handleSync);
+      window.removeEventListener('spr_period_slots_updated', handleSync);
+      window.removeEventListener('spr_class_routines_updated', handleSync);
       window.removeEventListener('spr_tenant_changed', handleSync);
       window.removeEventListener('spr_universal_sync_completed', handleSync);
     };
@@ -374,6 +402,7 @@ export function useTeacherAttendance({
       return {
         ...row,
         period_name: formatClassPeriodShortName(localizedPeriodName, resolvedOrder),
+        slot_context: [row.class_name, row.section_name].filter(Boolean).join(' • '),
         time: undefined,
         effective_from:
           row.effective_from || row.joining_date || t('teacherAttendance.sessionStart', 'Session Start'),

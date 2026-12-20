@@ -1,6 +1,6 @@
 import React from 'react';
 import { PageContainer } from '@/components/layout';
-import RouteLoadingFallback from '@/components/ui/RouteLoadingFallback';
+import { ProfileHubSkeleton } from '@/components/ui/ModuleSkeletons';
 import { CheckCircleIcon } from '@/components/ui/Icons';
 import { useAuth } from '@/context/AuthContext';
 import { useDrawerRegistration, useRightSidebar } from '@/context/RightSidebarContext';
@@ -61,9 +61,9 @@ export const AcademyProfileView: React.FC<AcademyProfileViewProps> = ({
 
   if (isLoading) {
     return (
-      <RouteLoadingFallback
-        title={t('loadingProfile', 'Loading Academy Profile...')}
-      />
+      <PageContainer isEmbedded={isEmbedded} className="pb-12">
+        <ProfileHubSkeleton />
+      </PageContainer>
     );
   }
 

@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import RouteLoadingFallback from "./components/ui/RouteLoadingFallback";
+import { WorkspaceRouteSkeleton } from "./components/ui/ModuleSkeletons";
 import { auth as authStore } from "./utils/localStore";
 import { FeatureGuard } from "./components/common/FeatureGuard";
 import { UndoRedoProvider } from "./context/UndoRedoContext";
@@ -52,6 +53,7 @@ const AttendanceSettingsView = lazy(() => import("./modules/attendance/Attendanc
 const ResidentialAttendanceView = lazy(() => import("./modules/attendance/ResidentialAttendanceView"));
 const AdHocHeadcountView = lazy(() => import("./modules/attendance/AdHocHeadcountView"));
 const QrAttendanceHubView = lazy(() => import("./modules/attendance/qr-scanner/QrAttendanceHubView"));
+const EntryExitLogView = lazy(() => import("./modules/attendance/entry-exit/EntryExitLogView"));
 
 // ─── Protected Academy & Campus Structure Views (Lazy Loaded with Auto-Retry) ─
 const DepartmentManagementView = lazy(() => import("./modules/academy/classes-sections/departments/DepartmentManagementView"));
@@ -218,7 +220,7 @@ export default function App(): React.ReactElement {
                 <Route path="/guardians/credentials" element={<FeatureGuard sectionKey="guardian_credentials"><GuardianCredentialsView /></FeatureGuard>} />
                 <Route path="/guardians/communications" element={<FeatureGuard sectionKey="guardian_communications"><GuardianCommunicationsView /></FeatureGuard>} />
                 <Route path="/guardians/:id" element={<FeatureGuard sectionKey={["guardian_roster", "guardian_roster_view_profile"]} matchMode="any"><GuardianProfileHubView /></FeatureGuard>} />
-                <Route path="/print-studio" element={<FeatureGuard sectionKey="nav_print_studio"><Suspense fallback={<RouteLoadingFallback title="Loading DocLab Studio..." subtitle="Preparing workspace and layout engine..." />}><PrintStudioHubView /></Suspense></FeatureGuard>} />
+                <Route path="/print-studio" element={<FeatureGuard sectionKey="nav_print_studio"><Suspense fallback={<WorkspaceRouteSkeleton />}><PrintStudioHubView /></Suspense></FeatureGuard>} />
                 
                 {/* Student Attendance Multi-Dimensional Routes */}
                 <Route path="/attendance/students/roll-call" element={<Navigate to="/attendance/students/monthly-matrix" replace />} />
@@ -228,6 +230,8 @@ export default function App(): React.ReactElement {
                 <Route path="/attendance/student" element={<Navigate to="/attendance/students/monthly-matrix" replace />} />
                 <Route path="/attendance/monthly-register" element={<FeatureGuard sectionKey="monthly_attendance_matrix"><ClassAttendanceView /></FeatureGuard>} />
                 <Route path="/attendance/qr-scanner" element={<FeatureGuard sectionKey={["monthly_attendance_matrix", "residential_attendance", "staff_daily_attendance", "student_adhoc_headcount"]} matchMode="any"><QrAttendanceHubView /></FeatureGuard>} />
+                <Route path="/attendance/entry-exit" element={<FeatureGuard sectionKey={["monthly_attendance_matrix", "residential_attendance", "staff_daily_attendance", "student_adhoc_headcount"]} matchMode="any"><EntryExitLogView /></FeatureGuard>} />
+                <Route path="/attendance/gate-logs" element={<Navigate to="/attendance/entry-exit" replace />} />
 
                 {/* Attendance Settings Route */}
                 <Route path="/attendance/settings" element={<FeatureGuard sectionKey="attendance_policies_slots"><AttendanceSettingsView /></FeatureGuard>} />
