@@ -343,11 +343,21 @@ export function DrawerFooter({
 
   if (!hasStandardActions && children) {
     return (
-      <div className={`pt-4 border-t theme-border w-full flex items-center justify-between gap-2.5 ${className}`} {...rest}>
-        <div className="flex items-center gap-2 min-w-0 flex-wrap w-full">
-          {showAutoSave && (
-            <AutoSaveBadge status={autoSaveStatus || 'saved'} lastSavedAt={formattedLastSavedAt} size="sm" variant="badge" />
-          )}
+      <div
+        className={`mt-8 sm:mt-10 pt-5 border-t theme-border w-full flex flex-col gap-3.5 ${className}`}
+        {...rest}
+      >
+        {showAutoSave && (
+          <div className="flex items-center justify-start">
+            <AutoSaveBadge
+              status={autoSaveStatus || 'saved'}
+              lastSavedAt={formattedLastSavedAt}
+              size="sm"
+              variant="badge"
+            />
+          </div>
+        )}
+        <div className="flex items-center gap-3 min-w-0 flex-wrap w-full">
           {extraButtons}
           {children}
         </div>
@@ -367,42 +377,52 @@ export function DrawerFooter({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2.5 pt-4 border-t theme-border w-full ${className}`}
+      className={`mt-8 sm:mt-10 pt-5 border-t theme-border w-full flex flex-col gap-3.5 ${className}`}
       {...rest}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-        {onCancel && (
-          <CustomButton
-            type="button"
-            variant="sub"
-            size="md"
-            onClick={onCancel}
-            disabled={resolvedIsSubmitting}
-          >
-            {resolvedCancelLabel}
-          </CustomButton>
-        )}
-        {showAutoSave && (
-          <AutoSaveBadge status={autoSaveStatus || 'saved'} lastSavedAt={formattedLastSavedAt} size="sm" variant="badge" />
-        )}
-        {extraButtons}
-        {children}
-      </div>
+      {showAutoSave && (
+        <div className="flex items-center justify-start pb-0.5">
+          <AutoSaveBadge
+            status={autoSaveStatus || 'saved'}
+            lastSavedAt={formattedLastSavedAt}
+            size="sm"
+            variant="badge"
+          />
+        </div>
+      )}
 
-      <div className="flex items-center gap-2 ml-auto shrink-0">
-        {hasSaveAction && (
-          <CustomButton
-            type={typeof onSubmit === "function" ? "submit" : (onSubmit || (!onSave && !onConfirm) ? "submit" : "button")}
-            variant="primary"
-            size="md"
-            icon={resolvedSaveIcon}
-            onClick={handleSaveClick}
-            loading={resolvedIsSubmitting}
-            disabled={resolvedIsSaveDisabled}
-          >
-            {resolvedSaveLabel}
-          </CustomButton>
-        )}
+      <div className="flex items-center justify-between gap-3 w-full">
+        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+          {onCancel && (
+            <CustomButton
+              type="button"
+              variant="sub"
+              size="md"
+              onClick={onCancel}
+              disabled={resolvedIsSubmitting}
+            >
+              {resolvedCancelLabel}
+            </CustomButton>
+          )}
+          {extraButtons}
+          {children}
+        </div>
+
+        <div className="flex items-center gap-2 ml-auto shrink-0">
+          {hasSaveAction && (
+            <CustomButton
+              type={typeof onSubmit === "function" ? "submit" : (onSubmit || (!onSave && !onConfirm) ? "submit" : "button")}
+              variant="primary"
+              size="md"
+              icon={resolvedSaveIcon}
+              onClick={handleSaveClick}
+              loading={resolvedIsSubmitting}
+              disabled={resolvedIsSaveDisabled}
+            >
+              {resolvedSaveLabel}
+            </CustomButton>
+          )}
+        </div>
       </div>
     </div>
   );

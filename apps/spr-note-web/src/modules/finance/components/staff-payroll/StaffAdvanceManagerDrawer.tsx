@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { getStaffList } from '@/api/staff';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
@@ -6,6 +6,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import { WalletIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type { StaffSalaryAdvance } from '../../types';
 
@@ -30,6 +31,28 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
   const [installment, setInstallment] = useState<string>('2500');
   const [purpose, setPurpose] = useState<string>('Personal / Emergency');
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  const formDraft = useMemo(
+    () => ({ staffId, amount, installment, purpose }),
+    [staffId, amount, installment, purpose]
+  );
+
+  const restoreDraft = useCallback(
+    (updater: (prev: typeof formDraft) => typeof formDraft) => {
+      const next = updater(formDraft);
+      if (next.staffId !== undefined) setStaffId(next.staffId);
+      if (next.amount !== undefined) setAmount(next.amount);
+      if (next.installment !== undefined) setInstallment(next.installment);
+      if (next.purpose !== undefined) setPurpose(next.purpose);
+    },
+    [formDraft]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: 'staff_salary_advance',
+  });
 
   useEffect(() => {
     let active = true;
@@ -75,6 +98,7 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
         purpose,
         status: 'APPROVED',
       });
+      autoSave.clearDraft();
       showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -136,6 +160,9 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
         saveLabel={t('salaryAdvance', 'Approve Advance')}
         isSubmitting={submitting}
         saveIcon={WalletIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

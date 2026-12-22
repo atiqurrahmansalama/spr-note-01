@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -6,6 +6,7 @@ import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { DepartmentSelect } from '@/components/selectors';
 import { ScaleIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type {
   AccountCategory,
@@ -69,6 +70,75 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
   const [thresholdPct, setThresholdPct] = useState('80');
 
   const [submitting, setSubmitting] = useState(false);
+
+  const formDraft = useMemo(() => {
+    if (mode === 'account') {
+      return { accCode, accNameEn, accNameBn, accCategory, accParent, accFund, accIsGroup };
+    }
+    if (mode === 'fund') {
+      return { fundCode, fundName, fundType, fundDesc };
+    }
+    if (mode === 'fiscal_year') {
+      return { fyName, fyStart, fyEnd };
+    }
+    return { deptId, budgetFyId, allocatedAmt, thresholdPct };
+  }, [
+    mode,
+    accCode,
+    accNameEn,
+    accNameBn,
+    accCategory,
+    accParent,
+    accFund,
+    accIsGroup,
+    fundCode,
+    fundName,
+    fundType,
+    fundDesc,
+    fyName,
+    fyStart,
+    fyEnd,
+    deptId,
+    budgetFyId,
+    allocatedAmt,
+    thresholdPct,
+  ]);
+
+  const restoreDraft = useCallback(
+    (updater: (prev: any) => any) => {
+      const next = updater(formDraft);
+      if (mode === 'account') {
+        if (next.accCode !== undefined) setAccCode(next.accCode);
+        if (next.accNameEn !== undefined) setAccNameEn(next.accNameEn);
+        if (next.accNameBn !== undefined) setAccNameBn(next.accNameBn);
+        if (next.accCategory !== undefined) setAccCategory(next.accCategory);
+        if (next.accParent !== undefined) setAccParent(next.accParent);
+        if (next.accFund !== undefined) setAccFund(next.accFund);
+        if (next.accIsGroup !== undefined) setAccIsGroup(Boolean(next.accIsGroup));
+      } else if (mode === 'fund') {
+        if (next.fundCode !== undefined) setFundCode(next.fundCode);
+        if (next.fundName !== undefined) setFundName(next.fundName);
+        if (next.fundType !== undefined) setFundType(next.fundType);
+        if (next.fundDesc !== undefined) setFundDesc(next.fundDesc);
+      } else if (mode === 'fiscal_year') {
+        if (next.fyName !== undefined) setFyName(next.fyName);
+        if (next.fyStart !== undefined) setFyStart(next.fyStart);
+        if (next.fyEnd !== undefined) setFyEnd(next.fyEnd);
+      } else {
+        if (next.deptId !== undefined) setDeptId(next.deptId);
+        if (next.budgetFyId !== undefined) setBudgetFyId(next.budgetFyId);
+        if (next.allocatedAmt !== undefined) setAllocatedAmt(next.allocatedAmt);
+        if (next.thresholdPct !== undefined) setThresholdPct(next.thresholdPct);
+      }
+    },
+    [formDraft, mode]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: `ledger_setup_${mode}`,
+  });
 
   const parentAccountOptions = useMemo(
     () => [
@@ -143,6 +213,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
           is_active: true,
         });
       }
+      autoSave.clearDraft();
       showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -340,6 +411,9 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
         saveLabel="Save"
         isSubmitting={submitting}
         saveIcon={ScaleIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

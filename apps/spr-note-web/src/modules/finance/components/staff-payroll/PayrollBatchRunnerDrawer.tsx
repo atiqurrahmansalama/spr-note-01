@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
 import { CalculatorIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 
 export interface PayrollBatchRunnerDrawerProps {
@@ -23,6 +24,21 @@ export const PayrollBatchRunnerDrawer: React.FC<PayrollBatchRunnerDrawerProps> =
   });
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  const formDraft = useMemo(() => ({ payrollMonth }), [payrollMonth]);
+  const restoreDraft = useCallback(
+    (updater: (prev: typeof formDraft) => typeof formDraft) => {
+      const next = updater(formDraft);
+      if (next.payrollMonth !== undefined) setPayrollMonth(next.payrollMonth);
+    },
+    [formDraft]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: 'payroll_batch_runner',
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payrollMonth) {
@@ -33,6 +49,7 @@ export const PayrollBatchRunnerDrawer: React.FC<PayrollBatchRunnerDrawerProps> =
     setSubmitting(true);
     try {
       await onProcessMonth(payrollMonth);
+      autoSave.clearDraft();
       showToast(t('payrollSuccess', 'Payroll processed successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -69,6 +86,9 @@ export const PayrollBatchRunnerDrawer: React.FC<PayrollBatchRunnerDrawerProps> =
         saveLabel={t('processPayroll', 'Run Monthly Payroll')}
         isSubmitting={submitting}
         saveIcon={CalculatorIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

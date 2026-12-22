@@ -155,6 +155,7 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
       {data && (
         <MetricsGrid
           items={summaryItems}
+          variant="kpi"
           cols={3}
           className="grid-cols-1 @[520px]:grid-cols-3 gap-3.5"
         />

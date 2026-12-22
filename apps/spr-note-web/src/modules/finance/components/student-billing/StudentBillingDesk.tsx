@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import CustomInput from '@/components/ui/custom-input';
@@ -203,25 +204,21 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (inv) => (
-          <div className="flex items-center justify-end gap-2">
-            {inv.status !== 'PAID' && Number(inv.due_amount || 0) > 0 && (
-              <CustomButton
-                size="xs"
-                variant="primary"
-                icon={BanknotesIcon}
-                onClick={() => onOpenCollect(inv)}
-              >
-                {t('collectFee', 'Collect')}
-              </CustomButton>
-            )}
-            <CustomButton
-              size="xs"
-              variant="sub"
-              onClick={() => onOpenLedger(inv.student, inv.student_name || 'Student')}
-            >
-              Ledger
-            </CustomButton>
-          </div>
+          <ActionMenu
+            items={[
+              {
+                label: t('collectFee', 'Collect'),
+                icon: BanknotesIcon,
+                hidden: inv.status === 'PAID' || Number(inv.due_amount || 0) <= 0,
+                onClick: () => onOpenCollect(inv),
+              },
+              {
+                label: t('studentLedger', 'Student Ledger'),
+                icon: InvoiceIcon,
+                onClick: () => onOpenLedger(inv.student, inv.student_name || 'Student'),
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -293,26 +290,22 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (rec) => (
-          <div className="flex items-center justify-end gap-2">
-            <CustomButton
-              size="xs"
-              variant="sub"
-              icon={PrinterIcon}
-              onClick={() => onPrintReceipt(rec)}
-            >
-              {t('printReceipt', 'Print')}
-            </CustomButton>
-            {rec.status === 'VALID' && (
-              <CustomButton
-                size="xs"
-                variant="danger"
-                icon={BanIcon}
-                onClick={() => setCancelTarget(rec)}
-              >
-                {t('cancelReceipt', 'Cancel')}
-              </CustomButton>
-            )}
-          </div>
+          <ActionMenu
+            items={[
+              {
+                label: t('printReceipt', 'Print Receipt'),
+                icon: PrinterIcon,
+                onClick: () => onPrintReceipt(rec),
+              },
+              {
+                label: t('cancelReceipt', 'Cancel Receipt'),
+                icon: BanIcon,
+                danger: true,
+                hidden: rec.status !== 'VALID',
+                onClick: () => setCancelTarget(rec),
+              },
+            ]}
+          />
         ),
       },
     ],

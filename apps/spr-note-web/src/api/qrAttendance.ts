@@ -159,6 +159,19 @@ export const createAttendanceDevice = async (data: BiometricDevicePayload) => {
   return res.data;
 };
 
+export const updateAttendanceDevice = async (
+  deviceId: string,
+  data: Partial<BiometricDevicePayload>
+) => {
+  const res = await axiosInstance.patch(`/api/v1/attendance/devices/${deviceId}/`, data);
+  return res.data;
+};
+
+export const deleteAttendanceDevice = async (deviceId: string) => {
+  const res = await axiosInstance.delete(`/api/v1/attendance/devices/${deviceId}/`);
+  return res.data;
+};
+
 export const pingAttendanceDevice = async (deviceId: string) => {
   const res = await axiosInstance.post(`/api/v1/attendance/devices/${deviceId}/ping/`);
   return res.data;

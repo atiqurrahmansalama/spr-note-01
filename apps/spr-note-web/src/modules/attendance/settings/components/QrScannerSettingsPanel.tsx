@@ -1,49 +1,26 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   QrCodeIcon,
   RefreshIcon,
   SaveIcon,
-  PlusIcon,
-  ServerStackIcon,
-  CheckCircleIcon,
-  CloseIcon,
   BarcodeScannerIcon,
 } from '@/components/ui/Icons';
 import { qrHardwareScannerSettings } from '@/stores/coreStore';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import CustomInput from '@/components/ui/custom-input';
-import CustomSelect from '@/components/ui/CustomSelect';
-import EmptyState from '@/components/ui/EmptyState';
 import { useToast } from '@/context/ToastContext';
-import { useTranslation } from '@/i18n';
 import {
   attendanceTimingPolicyStore,
   DEFAULT_ATTENDANCE_TIMING_POLICY,
   type AttendanceTimingPolicy,
 } from '@/stores/calendar';
-import {
-  fetchAttendanceDevices,
-  createAttendanceDevice,
-  pingAttendanceDevice,
-  type BiometricDevicePayload,
-} from '@/api/qrAttendance';
 import { useAttendanceSettingsTranslation } from '../locales';
 import type { QrScannerSettingsPanelProps } from '../types';
 
-const DEVICE_TYPE_OPTIONS: Array<{ value: BiometricDevicePayload['device_type']; label: string }> = [
-  { value: 'QR_KIOSK', label: 'QR Kiosk Terminal' },
-  { value: 'USB_HID_SCANNER', label: 'USB HID / Bluetooth Reader' },
-  { value: 'RFID_GATE', label: 'RFID / Turnstile Gate' },
-  { value: 'ZKTECO', label: 'ZKTeco Biometric' },
-  { value: 'HIKVISION', label: 'Hikvision Access Terminal' },
-  { value: 'ANVIZ', label: 'Anviz Terminal' },
-  { value: 'GENERIC_REST', label: 'Generic REST Gateway' },
-];
-
 /**
  * QR & Hardware Scanner Policies Panel
- * Manages tenant-isolated QR verification rules and registered kiosk/scanner devices
+ * Manages tenant-isolated QR verification rules, cooldowns, and scanner listeners
  * directly under Institution Settings -> Attendance Policies.
  */
 export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
@@ -51,7 +28,6 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
 }) => {
   const { showToast } = useToast() as any;
   const { t } = useAttendanceSettingsTranslation();
-  const { formatDate } = useTranslation('attendanceSettings');
   const resolvedTenantKey = activeTenantId || undefined;
 
   const [savedPolicy, setSavedPolicy] = useState<AttendanceTimingPolicy>(() =>
@@ -65,39 +41,6 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
   );
   const [isSaving, setIsSaving] = useState(false);
 
-  // Registered Devices State
-  const [devices, setDevices] = useState<BiometricDevicePayload[]>([]);
-  const [loadingDevices, setLoadingDevices] = useState(false);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [submittingDevice, setSubmittingDevice] = useState(false);
-  const [pingingDeviceId, setPingingDeviceId] = useState<string | null>(null);
-
-  const [newDevice, setNewDevice] = useState<{
-    device_name: string;
-    device_serial: string;
-    device_type: BiometricDevicePayload['device_type'];
-    location: string;
-    device_ip: string;
-  }>({
-    device_name: '',
-    device_serial: '',
-    device_type: 'QR_KIOSK',
-    location: '',
-    device_ip: '',
-  });
-
-  const loadDevices = useCallback(async () => {
-    setLoadingDevices(true);
-    try {
-      const list = await fetchAttendanceDevices();
-      setDevices(Array.isArray(list) ? list : []);
-    } catch {
-      setDevices([]);
-    } finally {
-      setLoadingDevices(false);
-    }
-  }, []);
-
   useEffect(() => {
     let mounted = true;
     const localCached = attendanceTimingPolicyStore.getPolicy(resolvedTenantKey);
@@ -110,8 +53,6 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
       setDraft(policy);
     });
 
-    loadDevices();
-
     const handleUpdated = () => {
       const latest = attendanceTimingPolicyStore.getPolicy(resolvedTenantKey);
       setSavedPolicy(latest);
@@ -119,7 +60,7 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
     };
     const handleTenantChanged = () => {
       handleUpdated();
-      loadDevices();
+      setUsbHidEnabled(qrHardwareScannerSettings.isUsbScannerEnabled(resolvedTenantKey));
     };
 
     window.addEventListener('spr_attendance_timing_policy_updated', handleUpdated);
@@ -134,7 +75,7 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
       window.removeEventListener('spr_tenant_changed', handleTenantChanged);
       window.removeEventListener('spr_qr_usb_scanner_updated', handleUsbUpdated);
     };
-  }, [resolvedTenantKey, loadDevices]);
+  }, [resolvedTenantKey]);
 
   const hasChanges = useMemo(() => {
     return (
@@ -189,57 +130,6 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
       showToast(t('saveErrorToast', 'Failed to save attendance policy settings.'), 'error');
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const handleRegisterDevice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDevice.device_name.trim() || !newDevice.device_serial.trim()) {
-      showToast(
-        t('deviceValidationError', 'Device name and serial number are required.'),
-        'error'
-      );
-      return;
-    }
-
-    setSubmittingDevice(true);
-    try {
-      await createAttendanceDevice({
-        device_name: newDevice.device_name.trim(),
-        device_serial: newDevice.device_serial.trim(),
-        device_type: newDevice.device_type,
-        location: newDevice.location.trim() || undefined,
-        device_ip: newDevice.device_ip.trim() || null,
-        is_active: true,
-      });
-      setNewDevice({
-        device_name: '',
-        device_serial: '',
-        device_type: 'QR_KIOSK',
-        location: '',
-        device_ip: '',
-      });
-      setShowAddForm(false);
-      showToast(t('deviceRegisteredToast', 'Scanner device registered successfully!'), 'success');
-      await loadDevices();
-    } catch {
-      showToast(t('saveErrorToast', 'Failed to save attendance policy settings.'), 'error');
-    } finally {
-      setSubmittingDevice(false);
-    }
-  };
-
-  const handlePingDevice = async (deviceId?: string) => {
-    if (!deviceId) return;
-    setPingingDeviceId(deviceId);
-    try {
-      await pingAttendanceDevice(deviceId);
-      showToast(t('devicePingSuccessToast', 'Device heartbeat recorded!'), 'success');
-      await loadDevices();
-    } catch {
-      showToast(t('saveErrorToast', 'Failed to save attendance policy settings.'), 'error');
-    } finally {
-      setPingingDeviceId(null);
     }
   };
 
@@ -314,7 +204,8 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
           <div className="p-3.5 rounded-2xl theme-bg-sub border-0">
             <CustomInput
               type="number"
-              label={t('qrCooldownLabel', 'Duplicate Scan Cooldown (Seconds)')}
+              label={t('qrCooldownTitle', 'Duplicate Scan Cooldown')}
+              suffix={t('secondsUnit', 'seconds')}
               value={String(draft.qr_cooldown_seconds ?? 60)}
               onChange={(val) =>
                 setDraft((prev) => ({
@@ -331,7 +222,8 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
           <div className="p-3.5 rounded-2xl theme-bg-sub border-0">
             <CustomInput
               type="number"
-              label={t('qrDynamicTtlLabel', 'Dynamic Rotating QR Validity (Seconds)')}
+              label={t('qrDynamicTtlTitle', 'Dynamic Rotating QR Validity')}
+              suffix={t('secondsUnit', 'seconds')}
               value={String(draft.qr_dynamic_ttl_seconds ?? 60)}
               onChange={(val) =>
                 setDraft((prev) => ({
@@ -409,194 +301,6 @@ export const QrScannerSettingsPanel: React.FC<QrScannerSettingsPanelProps> = ({
             />
           </div>
         </div>
-      </div>
-
-      {/* Registered Hardware Scanners & Gateways */}
-      <div className="p-4 @[520px]:p-5 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-4">
-        <div className="flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
-            <h4 className="text-xs @[520px]:text-sm font-bold theme-text-primary flex items-center gap-2">
-              <ServerStackIcon className="w-4 h-4 theme-accent shrink-0" />
-              <span>{t('registeredDevicesTitle', 'Registered Scanners & Biometric Gateways')}</span>
-            </h4>
-            <p className="text-[11px] theme-text-secondary">
-              {t(
-                'registeredDevicesDesc',
-                'Manage USB HID readers, QR kiosks, and campus gate terminals authorized to push attendance scans.'
-              )}
-            </p>
-          </div>
-
-          <CustomButton
-            type="button"
-            variant={showAddForm ? 'sub' : 'secondary'}
-            size="sm"
-            icon={showAddForm ? CloseIcon : PlusIcon}
-            onClick={() => setShowAddForm((prev) => !prev)}
-          >
-            {showAddForm
-              ? t('cancelAddDevice', 'Close')
-              : t('addDeviceButton', 'Add Device')}
-          </CustomButton>
-        </div>
-
-        {showAddForm && (
-          <form
-            onSubmit={handleRegisterDevice}
-            className="p-4 rounded-2xl theme-bg-app border-0 space-y-4 animate-fade-in"
-          >
-            <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3">
-              <CustomInput
-                label={t('deviceNameLabel', 'Device Name')}
-                required
-                placeholder="Main Gate Kiosk #1"
-                value={newDevice.device_name}
-                onChange={(val) =>
-                  setNewDevice((prev) => ({ ...prev, device_name: String(val ?? '') }))
-                }
-                size="sm"
-                fullWidth
-              />
-              <CustomInput
-                label={t('deviceSerialLabel', 'Serial / Hardware ID')}
-                required
-                placeholder="KIOSK-DS-001"
-                value={newDevice.device_serial}
-                onChange={(val) =>
-                  setNewDevice((prev) => ({ ...prev, device_serial: String(val ?? '') }))
-                }
-                size="sm"
-                fullWidth
-              />
-              <CustomSelect
-                label={t('deviceTypeLabel', 'Hardware Type')}
-                value={newDevice.device_type}
-                onChange={(val) =>
-                  setNewDevice((prev) => ({
-                    ...prev,
-                    device_type: (val || 'QR_KIOSK') as BiometricDevicePayload['device_type'],
-                  }))
-                }
-                options={DEVICE_TYPE_OPTIONS}
-              />
-              <CustomInput
-                label={t('deviceLocationLabel', 'Gate / Room Location')}
-                placeholder="Main Entrance Gate"
-                value={newDevice.location}
-                onChange={(val) =>
-                  setNewDevice((prev) => ({ ...prev, location: String(val ?? '') }))
-                }
-                size="sm"
-                fullWidth
-              />
-              <CustomInput
-                label={t('deviceIpLabel', 'Local IP (Optional)')}
-                placeholder="192.168.1.50"
-                value={newDevice.device_ip}
-                onChange={(val) =>
-                  setNewDevice((prev) => ({ ...prev, device_ip: String(val ?? '') }))
-                }
-                size="sm"
-                fullWidth
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <CustomButton
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={submittingDevice}
-              >
-                {t('registerDeviceSubmit', 'Register Device')}
-              </CustomButton>
-            </div>
-          </form>
-        )}
-
-        {loadingDevices ? (
-          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
-            {[1, 2].map((idx) => (
-              <div
-                key={idx}
-                className="h-20 rounded-2xl theme-bg-sub border-0 animate-pulse"
-              />
-            ))}
-          </div>
-        ) : devices.length === 0 ? (
-          <EmptyState
-            icon={ServerStackIcon}
-            title={t('emptyDevicesTitle', 'No Hardware Scanners Registered')}
-            description={t(
-              'emptyDevicesDesc',
-              'Device camera and browser USB HID readers work automatically. Register dedicated kiosk terminals or biometric gateways here for audit tracking.'
-            )}
-            variant="sub"
-            size="sm"
-          />
-        ) : (
-          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
-            {devices.map((device) => {
-              const typeMeta = DEVICE_TYPE_OPTIONS.find((opt) => opt.value === device.device_type);
-              return (
-                <div
-                  key={device.id || device.device_serial}
-                  className="p-3.5 rounded-2xl theme-bg-app border-0 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold theme-text-primary truncate">
-                        {device.device_name}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border-0 ${
-                          device.is_active !== false
-                            ? 'theme-bg-accent-soft theme-accent'
-                            : 'theme-bg-sub theme-text-secondary'
-                        }`}
-                      >
-                        <CheckCircleIcon className="w-3 h-3" />
-                        {device.is_active !== false
-                          ? t('deviceOnlineStatus', 'Online')
-                          : t('deviceInactiveStatus', 'Inactive')}
-                      </span>
-                    </div>
-                    <div className="text-[11px] theme-text-secondary flex items-center gap-2 flex-wrap">
-                      <span className="font-mono">{device.device_serial}</span>
-                      <span>•</span>
-                      <span>{typeMeta?.label || device.device_type}</span>
-                      {device.location && (
-                        <>
-                          <span>•</span>
-                          <span>{device.location}</span>
-                        </>
-                      )}
-                    </div>
-                    {device.last_heartbeat && (
-                      <div className="text-[10px] theme-text-muted">
-                        {formatDate(device.last_heartbeat, {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {device.id && (
-                    <CustomButton
-                      type="button"
-                      variant="sub"
-                      size="xs"
-                      loading={pingingDeviceId === device.id}
-                      onClick={() => handlePingDevice(device.id)}
-                    >
-                      {t('pingDeviceButton', 'Test Ping')}
-                    </CustomButton>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );

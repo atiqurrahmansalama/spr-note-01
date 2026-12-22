@@ -8,6 +8,8 @@ export interface GuardianWardSummary {
   name_en?: string;
   bangla_name?: string;
   name_i18n?: LocalizedValue;
+  department_id?: number | string | null;
+  department_name?: string;
   class_id?: number | string | null;
   class_name?: string;
   section_id?: number | string | null;
@@ -130,6 +132,6 @@ export interface GuardianDirectoryFilterState {
   search: string;
   portal_status: string;
   ward_filter: string;
-  branch_id: string;
+  department_id: string;
   class_id: string;
 }

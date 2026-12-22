@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageContainer } from '@/components/layout';
+import ActionMenu from '@/components/ui/ActionMenu';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomInput from '@/components/ui/custom-input';
 import {
   BanknotesIcon,
-  ChevronLeftIcon,
   ClockIcon,
   EditIcon,
   IdentificationIcon,
@@ -212,25 +212,10 @@ export const GuardianProfileHubView: React.FC = () => {
 
   return (
     <PageContainer className="@container space-y-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <CustomButton
-          type="button"
-          variant="ghost"
-          size="sm"
-          icon={ChevronLeftIcon}
-          onClick={() => navigate('/guardians/roster')}
-        >
-          {t('backToDirectory', 'Back to Directory')}
+      <div className="flex items-center justify-end gap-2">
+        <CustomButton type="button" variant="secondary" size="sm" icon={RefreshIcon} onClick={loadProfile}>
+          Refresh
         </CustomButton>
-
-        <div className="flex items-center gap-2">
-          <CustomButton type="button" variant="secondary" size="sm" icon={RefreshIcon} onClick={loadProfile}>
-            Refresh
-          </CustomButton>
-          <CustomButton type="button" variant="primary" size="sm" icon={EditIcon} onClick={openEditDrawer}>
-            {t('editGuardian', 'Edit Profile')}
-          </CustomButton>
-        </div>
       </div>
 
       {/* Hero Card */}
@@ -266,19 +251,26 @@ export const GuardianProfileHubView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <CustomButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            icon={KeyIcon}
-            onClick={async () => {
-              const creds = await resetGuardianCredentials(guardian.id);
-              setSlipPayload(creds);
-            }}
-          >
-            {t('resetPassword', 'Reset Credentials')}
-          </CustomButton>
+        <div className="flex items-center justify-end gap-2 shrink-0">
+          <ActionMenu
+            items={[
+              {
+                id: 'edit-profile',
+                label: t('editGuardian', 'Edit Profile'),
+                icon: EditIcon,
+                onClick: openEditDrawer,
+              },
+              {
+                id: 'reset-credentials',
+                label: t('resetPassword', 'Reset Credentials'),
+                icon: KeyIcon,
+                onClick: async () => {
+                  const creds = await resetGuardianCredentials(guardian.id);
+                  setSlipPayload(creds);
+                },
+              },
+            ]}
+          />
         </div>
       </div>
 

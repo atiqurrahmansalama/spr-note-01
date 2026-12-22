@@ -164,6 +164,7 @@ export const GuardianCredentialsView: React.FC = () => {
       />
 
       <MetricsGrid
+        variant="kpi"
         cols={3}
         items={[
           {

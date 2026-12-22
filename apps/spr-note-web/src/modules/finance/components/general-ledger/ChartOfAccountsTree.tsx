@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
+import FilterBox from '@/components/ui/FilterBox';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   ScaleIcon,
@@ -15,6 +17,7 @@ import type { ChartOfAccount, AccountCategory } from '../../types';
 interface ChartOfAccountsTreeProps {
   accounts: ChartOfAccount[];
   loading?: boolean;
+  onRefresh?: () => void;
   onSelectAccount?: (account: ChartOfAccount) => void;
   onOpenCreateAccount?: () => void;
 }
@@ -30,6 +33,7 @@ const CATEGORY_TONES: Record<AccountCategory, string> = {
 export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
   accounts,
   loading = false,
+  onRefresh,
   onSelectAccount,
   onOpenCreateAccount,
 }) => {
@@ -46,13 +50,18 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
   };
 
   const categories: Array<{ id: AccountCategory | 'ALL'; label: string }> = [
-    { id: 'ALL', label: t('allStatuses', 'All Categories') },
+    { id: 'ALL', label: t('allCategories', 'All Categories') },
     { id: 'ASSET', label: `1000 ${t('assets', 'Assets')}` },
     { id: 'LIABILITY', label: `2000 ${t('liabilities', 'Liabilities')}` },
     { id: 'EQUITY', label: `3000 ${t('equity', 'Equity & Funds')}` },
     { id: 'REVENUE', label: `4000 ${t('revenue', 'Revenue')}` },
     { id: 'EXPENSE', label: `5000 ${t('expense', 'Expenses')}` },
   ];
+
+  const categoryOptions = useMemo(
+    () => categories.map((cat) => ({ value: cat.id, label: cat.label })),
+    [categories]
+  );
 
   const filteredAccounts = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -68,31 +77,36 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
   }, [accounts, selectedCategory, searchQuery]);
 
   return (
-    <div className="@container rounded-3xl border-0 theme-bg-surface shadow-xs p-5 space-y-4">
-      <div className="flex flex-col @[760px]:flex-row @[760px]:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl theme-bg-purple-soft text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-            <ScaleIcon className="w-4 h-4" />
+    <div className="@container space-y-4">
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchQuery}
+              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
+              placeholder="Search GL code or account name..."
+            />
+            <CustomSelect
+              label={t('voucherType', 'Category')}
+              value={selectedCategory}
+              onChange={(val: string) =>
+                setSelectedCategory((val as AccountCategory | 'ALL') || 'ALL')
+              }
+              options={categoryOptions}
+            />
           </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
-              {t('chartOfAccounts', 'Chart of Accounts (COA)')}
-            </h3>
-            <p className="text-xs theme-text-secondary">
-              Hierarchical double-entry general ledger accounts
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <CustomInput
-            icon={SearchIcon}
-            value={searchQuery}
-            onChange={(val: string) => setSearchQuery(String(val ?? ''))}
-            placeholder="Code or name..."
-            className="w-44"
-          />
-          {onOpenCreateAccount && (
+        }
+        hasActiveFilters={Boolean(searchQuery || selectedCategory !== 'ALL')}
+        onResetFilters={() => {
+          setSearchQuery('');
+          setSelectedCategory('ALL');
+        }}
+        onRefresh={onRefresh}
+        isRefreshing={loading}
+        footerActions={
+          onOpenCreateAccount ? (
             <CustomButton
               size="sm"
               variant="primary"
@@ -101,29 +115,9 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
             >
               {t('newAccount', 'New GL Account')}
             </CustomButton>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        {categories.map((cat) => {
-          const isActive = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors border-0 cursor-pointer ${
-                isActive
-                  ? 'bg-[var(--accent-main)]/15 theme-accent font-semibold'
-                  : 'theme-bg-app theme-text-secondary hover:theme-text-primary'
-              }`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
-      </div>
+          ) : null
+        }
+      />
 
       {loading ? (
         <FinanceSkeleton compact />
@@ -134,7 +128,7 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
           description="Try clearing the category filter or add a new ledger account."
         />
       ) : (
-        <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
+        <div className="rounded-3xl border-0 theme-bg-surface shadow-xs p-4 space-y-2 max-h-[580px] overflow-y-auto">
           {filteredAccounts.map((acc) => {
             const isGroup = acc.is_group;
             const isExpanded = expandedNodes[acc.code] !== false;

@@ -61,22 +61,6 @@ declare module '@/components/ui/TabSwitcher' {
   export default TabSwitcher;
 }
 
-declare module '@/components/ui/PageHeader' {
-  export interface PageHeaderProps {
-    icon?: React.ComponentType<{ className?: string }>;
-    title?: React.ReactNode;
-    subtitle?: React.ReactNode;
-    badge?: React.ReactNode;
-    actions?: React.ReactNode;
-    breadcrumbs?: any[];
-    children?: React.ReactNode;
-    className?: string;
-    [key: string]: any;
-  }
-  const PageHeader: React.ComponentType<PageHeaderProps>;
-  export default PageHeader;
-}
-
 declare module '@/components/ui/DataCardGrid' {
   export interface DataCardGridProps<T = any> {
     data?: T[];

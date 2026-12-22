@@ -413,7 +413,7 @@ class FinanceBillingService:
 
         primary_invoice = target_invoices[0] if target_invoices else None
 
-        # 1. Create Money Receipt with Tamper-Proof Cryptographic Hash
+        # 1. Create Money Receipt with server-generated TrxID & Tamper-Proof Cryptographic Hash
         receipt = MoneyReceipt.objects.create(
             institution=institution,
             branch=branch or student.branch,
@@ -421,7 +421,7 @@ class FinanceBillingService:
             student=student,
             amount_paid=amount,
             payment_method=payment_method,
-            transaction_ref=transaction_ref,
+            transaction_ref="",
             collected_by=collected_by,
             cashier_shift=cashier_shift,
             status=ReceiptStatus.VALID,

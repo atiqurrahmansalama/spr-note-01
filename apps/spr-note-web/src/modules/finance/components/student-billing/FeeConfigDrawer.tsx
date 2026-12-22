@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -6,6 +6,7 @@ import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { ClassSelect, DepartmentSelect, GroupSelect } from '@/components/selectors';
 import { InvoiceIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type { ChartOfAccount, FeeFrequency, FeeHead, FeeStructure } from '../../types';
 
@@ -55,6 +56,59 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
   const [isActive, setIsActive] = useState(initialStructure?.is_active ?? true);
 
   const [submitting, setSubmitting] = useState(false);
+
+  const draftData = useMemo(
+    () =>
+      mode === 'head'
+        ? { code, name, nameBn, frequency, defaultAmount, glAccountId, isOptional }
+        : { feeHeadId, departmentId, classId, groupId, structureAmount, isActive },
+    [
+      mode,
+      code,
+      name,
+      nameBn,
+      frequency,
+      defaultAmount,
+      glAccountId,
+      isOptional,
+      feeHeadId,
+      departmentId,
+      classId,
+      groupId,
+      structureAmount,
+      isActive,
+    ]
+  );
+
+  const restoreDraft = useCallback(
+    (updater: (prev: any) => any) => {
+      const next = updater(draftData);
+      if (mode === 'head') {
+        if (next.code !== undefined) setCode(next.code);
+        if (next.name !== undefined) setName(next.name);
+        if (next.nameBn !== undefined) setNameBn(next.nameBn);
+        if (next.frequency !== undefined) setFrequency(next.frequency);
+        if (next.defaultAmount !== undefined) setDefaultAmount(next.defaultAmount);
+        if (next.glAccountId !== undefined) setGlAccountId(next.glAccountId);
+        if (next.isOptional !== undefined) setIsOptional(Boolean(next.isOptional));
+      } else {
+        if (next.feeHeadId !== undefined) setFeeHeadId(next.feeHeadId);
+        if (next.departmentId !== undefined) setDepartmentId(next.departmentId);
+        if (next.classId !== undefined) setClassId(next.classId);
+        if (next.groupId !== undefined) setGroupId(next.groupId);
+        if (next.structureAmount !== undefined) setStructureAmount(next.structureAmount);
+        if (next.isActive !== undefined) setIsActive(Boolean(next.isActive));
+      }
+    },
+    [draftData, mode]
+  );
+
+  const editTargetId = mode === 'head' ? initialHead?.id : initialStructure?.id;
+  const autoSave = useFinanceAutoSave({
+    formData: draftData,
+    setFormData: restoreDraft,
+    formKey: `fee_config_${mode}_${editTargetId || 'new'}`,
+  });
 
   const revenueAccounts = useMemo(
     () => [
@@ -120,6 +174,7 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
           initialStructure?.id
         );
       }
+      autoSave.clearDraft();
       showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -280,6 +335,9 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
         saveLabel="Save Configuration"
         isSubmitting={submitting}
         saveIcon={InvoiceIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

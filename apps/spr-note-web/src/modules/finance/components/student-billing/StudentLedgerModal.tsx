@@ -177,6 +177,7 @@ export const StudentLedgerModal: React.FC<StudentLedgerModalProps> = ({
       <div className="@container space-y-5">
         <MetricsGrid
           items={summaryItems}
+          variant="kpi"
           cols={3}
           className="grid-cols-1 @[480px]:grid-cols-3 gap-3"
         />

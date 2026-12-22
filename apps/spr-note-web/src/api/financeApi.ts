@@ -224,7 +224,6 @@ export const financeApi = {
     amount_paid: number | string;
     payment_method: string;
     invoice_id?: string;
-    transaction_ref?: string;
     cashier_shift?: string;
     remarks?: string;
   }): Promise<MoneyReceipt> =>

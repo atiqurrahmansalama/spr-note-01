@@ -337,7 +337,6 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         amount_paid = request.data.get('amount_paid')
         payment_method = request.data.get('payment_method', 'CASH')
         invoice_id = request.data.get('invoice_id')
-        transaction_ref = request.data.get('transaction_ref', '')
         cashier_shift = request.data.get('cashier_shift', 'Morning')
         remarks = request.data.get('remarks', '')
 
@@ -352,7 +351,6 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
                 amount_paid=amount_paid,
                 payment_method=payment_method,
                 invoice_id=invoice_id,
-                transaction_ref=transaction_ref,
                 collected_by=request.user,
                 cashier_shift=cashier_shift,
                 remarks=remarks

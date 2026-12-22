@@ -1,10 +1,14 @@
 import React, { useState, useMemo } from 'react';
+import ActionMenu from '@/components/ui/ActionMenu';
+import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmModal } from '@/components/ui/Modal';
-import { InvoiceIcon, PlusIcon, TrashIcon, EditIcon } from '@/components/ui/Icons';
+import { InvoiceIcon, PlusIcon, SearchIcon, TrashIcon, EditIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -14,6 +18,7 @@ interface FeeSetupDeskProps {
   feeHeads: FeeHead[];
   feeStructures: FeeStructure[];
   loading?: boolean;
+  onRefresh?: () => void;
   onOpenCreateFeeHead: (editItem?: FeeHead) => void;
   onOpenCreateFeeStructure: (editItem?: FeeStructure) => void;
   onDeleteFeeHead: (id: string) => Promise<void>;
@@ -24,6 +29,7 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
   feeHeads,
   feeStructures,
   loading = false,
+  onRefresh,
   onOpenCreateFeeHead,
   onOpenCreateFeeStructure,
   onDeleteFeeHead,
@@ -33,8 +39,41 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
   const { showToast } = useToast() as any;
 
   const [mode, setMode] = useState<'structures' | 'heads'>('structures');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [secondaryFilter, setSecondaryFilter] = useState<string>('ALL');
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'head' | 'structure'; id: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const filteredHeads = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return feeHeads.filter((fh) => {
+      const freqOk = secondaryFilter === 'ALL' || fh.frequency === secondaryFilter;
+      const searchOk =
+        !q ||
+        fh.code.toLowerCase().includes(q) ||
+        fh.name.toLowerCase().includes(q) ||
+        (fh.name_bn || '').toLowerCase().includes(q) ||
+        (fh.gl_account_name || '').toLowerCase().includes(q);
+      return freqOk && searchOk;
+    });
+  }, [feeHeads, searchTerm, secondaryFilter]);
+
+  const filteredStructures = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return feeStructures.filter((fs) => {
+      const statusOk =
+        secondaryFilter === 'ALL' ||
+        (secondaryFilter === 'ACTIVE' && fs.is_active) ||
+        (secondaryFilter === 'INACTIVE' && !fs.is_active);
+      const searchOk =
+        !q ||
+        (fs.fee_head_name || '').toLowerCase().includes(q) ||
+        (fs.class_name || '').toLowerCase().includes(q) ||
+        (fs.department_name || '').toLowerCase().includes(q) ||
+        (fs.group_name || '').toLowerCase().includes(q);
+      return statusOk && searchOk;
+    });
+  }, [feeStructures, searchTerm, secondaryFilter]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -102,24 +141,21 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (fh) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <CustomButton
-              size="xs"
-              variant="sub"
-              icon={EditIcon}
-              onClick={() => onOpenCreateFeeHead(fh)}
-            >
-              Edit
-            </CustomButton>
-            <CustomButton
-              size="xs"
-              variant="danger"
-              icon={TrashIcon}
-              onClick={() => setDeleteTarget({ type: 'head', id: fh.id, label: fh.name })}
-            >
-              Delete
-            </CustomButton>
-          </div>
+          <ActionMenu
+            items={[
+              {
+                label: t('editAction', 'Edit'),
+                icon: EditIcon,
+                onClick: () => onOpenCreateFeeHead(fh),
+              },
+              {
+                label: t('deleteAction', 'Delete'),
+                icon: TrashIcon,
+                danger: true,
+                onClick: () => setDeleteTarget({ type: 'head', id: fh.id, label: fh.name }),
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -180,62 +216,91 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (fs) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <CustomButton
-              size="xs"
-              variant="sub"
-              icon={EditIcon}
-              onClick={() => onOpenCreateFeeStructure(fs)}
-            >
-              Edit
-            </CustomButton>
-            <CustomButton
-              size="xs"
-              variant="danger"
-              icon={TrashIcon}
-              onClick={() =>
-                setDeleteTarget({
-                  type: 'structure',
-                  id: fs.id,
-                  label: `${fs.fee_head_name || 'Schedule'} (${fs.class_name || 'All'})`,
-                })
-              }
-            >
-              Delete
-            </CustomButton>
-          </div>
+          <ActionMenu
+            items={[
+              {
+                label: t('editAction', 'Edit'),
+                icon: EditIcon,
+                onClick: () => onOpenCreateFeeStructure(fs),
+              },
+              {
+                label: t('deleteAction', 'Delete'),
+                icon: TrashIcon,
+                danger: true,
+                onClick: () =>
+                  setDeleteTarget({
+                    type: 'structure',
+                    id: fs.id,
+                    label: `${fs.fee_head_name || 'Schedule'} (${fs.class_name || 'All'})`,
+                  }),
+              },
+            ]}
+          />
         ),
       },
     ],
     [t, formatNumber, onOpenCreateFeeStructure]
   );
 
-  return (
-    <div className="@container rounded-3xl border-0 theme-bg-surface shadow-xs p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
-            <InvoiceIcon className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
-              {t('feeSetup', 'Fee Heads & Class Schedules')}
-            </h3>
-            <p className="text-xs theme-text-secondary">
-              Configure recurring tuition heads and class-level pricing
-            </p>
-          </div>
-        </div>
+  const secondaryFilterOptions = useMemo(() => {
+    if (mode === 'heads') {
+      return [
+        { value: 'ALL', label: t('allFrequencies', 'All Frequencies') },
+        { value: 'MONTHLY', label: 'Monthly' },
+        { value: 'ONCE', label: 'One-Time / Admission' },
+        { value: 'TERMLY', label: 'Termly' },
+        { value: 'ANNUAL', label: 'Annual' },
+        { value: 'AD_HOC', label: 'Ad-Hoc' },
+      ];
+    }
+    return [
+      { value: 'ALL', label: t('allStatuses', 'All Statuses') },
+      { value: 'ACTIVE', label: 'Active' },
+      { value: 'INACTIVE', label: 'Inactive' },
+    ];
+  }, [mode, t]);
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SegmentedSwitch
-            value={mode}
-            onChange={(v: any) => setMode(v)}
-            options={[
-              { value: 'structures', label: `${t('feeStructures', 'Schedules')} (${feeStructures.length})` },
-              { value: 'heads', label: `${t('feeHeads', 'Fee Heads')} (${feeHeads.length})` },
-            ]}
-          />
+  return (
+    <div className="@container space-y-4">
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[580px]:grid-cols-3 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchTerm}
+              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
+              placeholder="Search fee heads, classes, or accounts..."
+            />
+            <CustomSelect
+              label={mode === 'heads' ? t('frequency', 'Frequency') : t('status', 'Status')}
+              value={secondaryFilter}
+              onChange={(val: string) => setSecondaryFilter(val || 'ALL')}
+              options={secondaryFilterOptions}
+            />
+            <div className="flex items-end">
+              <SegmentedSwitch
+                value={mode}
+                onChange={(v: any) => {
+                  setMode(v);
+                  setSecondaryFilter('ALL');
+                }}
+                options={[
+                  { value: 'structures', label: `${t('feeStructures', 'Schedules')} (${feeStructures.length})` },
+                  { value: 'heads', label: `${t('feeHeads', 'Fee Heads')} (${feeHeads.length})` },
+                ]}
+              />
+            </div>
+          </div>
+        }
+        hasActiveFilters={Boolean(searchTerm || secondaryFilter !== 'ALL')}
+        onResetFilters={() => {
+          setSearchTerm('');
+          setSecondaryFilter('ALL');
+        }}
+        onRefresh={onRefresh}
+        isRefreshing={loading}
+        footerActions={
           <CustomButton
             size="sm"
             variant="primary"
@@ -246,32 +311,32 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
           >
             {mode === 'heads' ? t('feeHeads', 'Add Fee Head') : t('configureFee', 'Add Schedule')}
           </CustomButton>
-        </div>
-      </div>
+        }
+      />
 
       {loading ? (
         <FinanceSkeleton compact />
       ) : mode === 'heads' ? (
-        feeHeads.length === 0 ? (
+        filteredHeads.length === 0 ? (
           <EmptyState
             icon={InvoiceIcon}
             title={t('noRecordsFound', 'No fee heads configured')}
             description="Create fee heads (Tuition, Exam, Admission, Hostel) linked to Revenue accounts."
           />
         ) : (
-          <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-            <DataTable data={feeHeads} columns={headColumns} rowKey="id" />
+          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+            <DataTable data={filteredHeads} columns={headColumns} rowKey="id" />
           </div>
         )
-      ) : feeStructures.length === 0 ? (
+      ) : filteredStructures.length === 0 ? (
         <EmptyState
           icon={InvoiceIcon}
           title={t('noRecordsFound', 'No fee schedules defined')}
           description="Assign fee amounts to classes and groups for automated batch billing."
         />
       ) : (
-        <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-          <DataTable data={feeStructures} columns={structureColumns} rowKey="id" />
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+          <DataTable data={filteredStructures} columns={structureColumns} rowKey="id" />
         </div>
       )}
 

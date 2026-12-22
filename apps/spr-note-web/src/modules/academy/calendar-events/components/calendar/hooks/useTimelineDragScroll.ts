@@ -72,13 +72,18 @@ export function useTimelineDragScroll({
     const targetEl = (el.querySelector(`[data-datestr="${targetStr}"]`) as HTMLElement | null) ||
                      (el.querySelector(`[data-date="${targetStr}"]`) as HTMLElement | null);
     if (targetEl) {
-      const targetCenter = targetEl.offsetLeft - (el.clientWidth / 2) + (targetEl.offsetWidth / 2);
-      const distance = Math.abs(el.scrollLeft - targetCenter);
+      const elRect = el.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      const targetCenter =
+        el.scrollLeft + (targetRect.left - elRect.left) - (el.clientWidth / 2) + (targetRect.width / 2);
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const clampedTarget = Math.min(maxScroll, Math.max(0, targetCenter));
+      const distance = Math.abs(el.scrollLeft - clampedTarget);
 
       if (behavior === 'auto' || distance > 800) {
-        el.scrollLeft = Math.max(0, targetCenter);
+        el.scrollLeft = clampedTarget;
       } else {
-        targetEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        el.scrollTo({ left: clampedTarget, behavior: 'smooth' });
       }
     }
 
@@ -197,8 +202,10 @@ export function useTimelineDragScroll({
 
     const attachIntersectionObserver = () => {
       if (!el || displayMode !== 'timeline') return;
+      const now = new Date();
+      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const todayEl = (el.querySelector('[data-today="true"]') as HTMLElement | null) ||
-                      (el.querySelector(`[data-datestr="${new Date().toISOString().split('T')[0]}"]`) as HTMLElement | null);
+                      (el.querySelector(`[data-datestr="${localToday}"]`) as HTMLElement | null);
       if (!todayEl) {
         setIsTodayScrolledOutOfView(true);
         return;
@@ -257,6 +264,12 @@ export function useTimelineDragScroll({
     if (displayMode === 'timeline' && dayStripRef.current) {
       const targetDate = selectedDateObj || currentDate;
       scrollToTimelineDate(targetDate, 'auto');
+      const raf = requestAnimationFrame(() => scrollToTimelineDate(targetDate, 'auto'));
+      const t = setTimeout(() => scrollToTimelineDate(targetDate, 'auto'), 120);
+      return () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(t);
+      };
     }
   }, [displayMode, scrollToTimelineDate, selectedDateObj, currentDate]);
 

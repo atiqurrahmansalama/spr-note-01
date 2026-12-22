@@ -1,10 +1,14 @@
 import React, { useState, useMemo } from 'react';
+import ActionMenu from '@/components/ui/ActionMenu';
+import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmModal } from '@/components/ui/Modal';
-import { CalculatorIcon, PlusIcon, TrashIcon } from '@/components/ui/Icons';
+import { CalculatorIcon, PlusIcon, SearchIcon, TrashIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -14,6 +18,7 @@ interface SalaryStructureDeskProps {
   payHeads: StaffPayHead[];
   salaryStructures: StaffSalaryStructureItem[];
   loading?: boolean;
+  onRefresh?: () => void;
   onOpenCreatePayHead: () => void;
   onOpenCreateSalaryItem: () => void;
   onDeletePayHead: (id: string) => Promise<void>;
@@ -24,6 +29,7 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
   payHeads,
   salaryStructures,
   loading = false,
+  onRefresh,
   onOpenCreatePayHead,
   onOpenCreateSalaryItem,
   onDeletePayHead,
@@ -33,8 +39,34 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
   const { showToast } = useToast() as any;
 
   const [mode, setMode] = useState<'structures' | 'pay_heads'>('structures');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'head' | 'item'; id: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const filteredPayHeads = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return payHeads.filter((ph) => {
+      const typeOk = typeFilter === 'ALL' || ph.head_type === typeFilter;
+      const qOk =
+        !q ||
+        ph.code.toLowerCase().includes(q) ||
+        ph.name.toLowerCase().includes(q);
+      return typeOk && qOk;
+    });
+  }, [payHeads, searchTerm, typeFilter]);
+
+  const filteredStructures = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return salaryStructures.filter((item) => {
+      const typeOk = typeFilter === 'ALL' || item.calculation_type === typeFilter;
+      const qOk =
+        !q ||
+        (item.pay_head_name || '').toLowerCase().includes(q) ||
+        (item.pay_head_type || '').toLowerCase().includes(q);
+      return typeOk && qOk;
+    });
+  }, [salaryStructures, searchTerm, typeFilter]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -86,14 +118,16 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (ph) => (
-          <CustomButton
-            size="xs"
-            variant="danger"
-            icon={TrashIcon}
-            onClick={() => setDeleteTarget({ type: 'head', id: ph.id, label: ph.name })}
-          >
-            Delete
-          </CustomButton>
+          <ActionMenu
+            items={[
+              {
+                label: t('deleteAction', 'Delete'),
+                icon: TrashIcon,
+                danger: true,
+                onClick: () => setDeleteTarget({ type: 'head', id: ph.id, label: ph.name }),
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -140,55 +174,86 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (item) => (
-          <CustomButton
-            size="xs"
-            variant="danger"
-            icon={TrashIcon}
-            onClick={() =>
-              setDeleteTarget({
-                type: 'item',
-                id: item.id,
-                label: item.pay_head_name || 'Salary Item',
-              })
-            }
-          >
-            Delete
-          </CustomButton>
+          <ActionMenu
+            items={[
+              {
+                label: t('deleteAction', 'Delete'),
+                icon: TrashIcon,
+                danger: true,
+                onClick: () =>
+                  setDeleteTarget({
+                    type: 'item',
+                    id: item.id,
+                    label: item.pay_head_name || 'Salary Item',
+                  }),
+              },
+            ]}
+          />
         ),
       },
     ],
     [t, formatNumber]
   );
 
-  return (
-    <div className="@container rounded-3xl border-0 theme-bg-surface shadow-xs p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl theme-bg-sky-soft text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <CalculatorIcon className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
-              {t('salaryStructures', 'Salary Components & Pay Heads')}
-            </h3>
-            <p className="text-xs theme-text-secondary">
-              Configure recurring staff allowances, provident deductions, and fixed pay rules
-            </p>
-          </div>
-        </div>
+  const typeFilterOptions = useMemo(() => {
+    if (mode === 'pay_heads') {
+      return [
+        { value: 'ALL', label: t('allTypes', 'All Types') },
+        { value: 'EARNING', label: 'Earning / Allowance' },
+        { value: 'DEDUCTION', label: 'Deduction' },
+      ];
+    }
+    return [
+      { value: 'ALL', label: t('allTypes', 'All Types') },
+      { value: 'FIXED', label: 'Fixed Amount' },
+      { value: 'PERCENTAGE_OF_BASIC', label: '% of Basic' },
+    ];
+  }, [mode, t]);
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SegmentedSwitch
-            value={mode}
-            onChange={(v: any) => setMode(v)}
-            options={[
-              {
-                value: 'structures',
-                label: `${t('salaryStructures', 'Staff Rules')} (${salaryStructures.length})`,
-              },
-              { value: 'pay_heads', label: `${t('payHeads', 'Pay Heads')} (${payHeads.length})` },
-            ]}
-          />
+  return (
+    <div className="@container space-y-4">
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[580px]:grid-cols-3 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchTerm}
+              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
+              placeholder="Search pay head or rule..."
+            />
+            <CustomSelect
+              label={t('calculationType', 'Filter Type')}
+              value={typeFilter}
+              onChange={(val: string) => setTypeFilter(val || 'ALL')}
+              options={typeFilterOptions}
+            />
+            <div className="flex items-end">
+              <SegmentedSwitch
+                value={mode}
+                onChange={(v: any) => {
+                  setMode(v);
+                  setTypeFilter('ALL');
+                }}
+                options={[
+                  {
+                    value: 'structures',
+                    label: `${t('salaryStructures', 'Staff Rules')} (${salaryStructures.length})`,
+                  },
+                  { value: 'pay_heads', label: `${t('payHeads', 'Pay Heads')} (${payHeads.length})` },
+                ]}
+              />
+            </div>
+          </div>
+        }
+        hasActiveFilters={Boolean(searchTerm || typeFilter !== 'ALL')}
+        onResetFilters={() => {
+          setSearchTerm('');
+          setTypeFilter('ALL');
+        }}
+        onRefresh={onRefresh}
+        isRefreshing={loading}
+        footerActions={
           <CustomButton
             size="sm"
             variant="primary"
@@ -201,32 +266,32 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
               ? t('payHeads', 'Add Pay Head')
               : t('configureSalary', 'Add Staff Rule')}
           </CustomButton>
-        </div>
-      </div>
+        }
+      />
 
       {loading ? (
         <FinanceSkeleton compact />
       ) : mode === 'pay_heads' ? (
-        payHeads.length === 0 ? (
+        filteredPayHeads.length === 0 ? (
           <EmptyState
             icon={CalculatorIcon}
             title={t('noRecordsFound', 'No pay heads defined')}
             description="Create Allowance or Deduction heads (e.g. House Rent, Medical, Provident Fund)."
           />
         ) : (
-          <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-            <DataTable data={payHeads} columns={payHeadColumns} rowKey="id" />
+          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+            <DataTable data={filteredPayHeads} columns={payHeadColumns} rowKey="id" />
           </div>
         )
-      ) : salaryStructures.length === 0 ? (
+      ) : filteredStructures.length === 0 ? (
         <EmptyState
           icon={CalculatorIcon}
           title={t('noRecordsFound', 'No staff salary rules configured')}
           description="Attach pay heads to individual staff members for automated monthly payroll."
         />
       ) : (
-        <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-          <DataTable data={salaryStructures} columns={structureColumns} rowKey="id" />
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+          <DataTable data={filteredStructures} columns={structureColumns} rowKey="id" />
         </div>
       )}
 

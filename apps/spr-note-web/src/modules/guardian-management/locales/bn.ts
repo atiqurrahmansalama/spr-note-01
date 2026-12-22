@@ -19,7 +19,7 @@ export const bn = {
   multiWardOnly: 'একাধিক সন্তান (২+)',
   singleWardOnly: 'একজন সন্তান',
   unlinkedOnly: 'সন্তান সংযুক্ত নেই',
-  allBranches: 'সকল শাখা',
+  allDepartments: 'সকল বিভাগ',
   allClasses: 'সকল শ্রেণি',
   colGuardian: 'অভিভাবক',
   colContact: 'যোগাযোগ ও লগইন',

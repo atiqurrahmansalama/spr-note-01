@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { auth as authStore } from "../../utils/localStore";
 import { useFeatureControl } from "../../context/FeatureControlContext";
@@ -613,6 +613,31 @@ function SidebarContainerComponent({
     });
   }, [currentPath, navigate, sidebarMode, isOpen, onClose]);
 
+  const navRef = useRef<HTMLElement | null>(null);
+
+  // Smoothly scroll the sidebar nav container so the active item sits vertically centered
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => {
+      const navEl = navRef.current;
+      if (!navEl) return;
+      const activeEl = navEl.querySelector('[data-sidebar-active="true"]') as HTMLElement | null;
+      if (!activeEl) return;
+      const navRect = navEl.getBoundingClientRect();
+      const itemRect = activeEl.getBoundingClientRect();
+      const offsetWithinNav = itemRect.top - navRect.top + navEl.scrollTop;
+      const targetScrollTop = Math.max(
+        0,
+        offsetWithinNav - navEl.clientHeight / 2 + itemRect.height / 2
+      );
+      navEl.scrollTo({
+        top: targetScrollTop,
+        behavior: "smooth",
+      });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [effectivePath, isOpen, sidebarMode, openSubMenus]);
+
   if (!isOpen) return null;
 
   return (
@@ -652,6 +677,7 @@ function SidebarContainerComponent({
         )}
 
         <nav 
+          ref={navRef}
           className={`flex-1 overflow-y-auto ${isCollapsed ? "px-2 py-4 space-y-3" : "px-3 sm:px-3.5 py-3.5 sm:py-4 space-y-1 sm:space-y-1.5"} text-sm font-medium`}
           style={{ scrollbarGutter: "stable" }}
         >
@@ -702,6 +728,7 @@ function SidebarContainerComponent({
                           <button
                             key={sub.id}
                             type="button"
+                            data-sidebar-active={isSubActive ? "true" : undefined}
                             onClick={() => handleNavigate(sub.path)}
                             onMouseEnter={() => preloadRouteChunk(sub.path)}
                             onFocus={() => preloadRouteChunk(sub.path)}
@@ -730,6 +757,7 @@ function SidebarContainerComponent({
               <button
                 key={item.id}
                 type="button"
+                data-sidebar-active={isActive ? "true" : undefined}
                 onClick={() => handleNavigate(item.path)}
                 onMouseEnter={() => preloadRouteChunk(item.path)}
                 onFocus={() => preloadRouteChunk(item.path)}

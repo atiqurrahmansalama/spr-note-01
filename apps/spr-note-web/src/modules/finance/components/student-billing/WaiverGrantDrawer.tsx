@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import apiClient from '@/api/axios';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
@@ -6,6 +6,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import { ReceiptPercentIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type { StudentFeeWaiver, FeeHead, WaiverType } from '../../types';
 
@@ -33,10 +34,34 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
   const [validFrom, setValidFrom] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  const formDraft = useMemo(
+    () => ({ studentId, feeHeadId, waiverType, discountValue, reason, validFrom }),
+    [studentId, feeHeadId, waiverType, discountValue, reason, validFrom]
+  );
+
+  const restoreDraft = useCallback(
+    (updater: (prev: typeof formDraft) => typeof formDraft) => {
+      const next = updater(formDraft);
+      if (next.studentId !== undefined) setStudentId(next.studentId);
+      if (next.feeHeadId !== undefined) setFeeHeadId(next.feeHeadId);
+      if (next.waiverType !== undefined) setWaiverType(next.waiverType);
+      if (next.discountValue !== undefined) setDiscountValue(next.discountValue);
+      if (next.reason !== undefined) setReason(next.reason);
+      if (next.validFrom !== undefined) setValidFrom(next.validFrom);
+    },
+    [formDraft]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: 'waiver_grant',
+  });
+
   useEffect(() => {
     let active = true;
     apiClient
-      .get('/api/v1/students/', { params: { page_size: 250 } })
+      .get('/api/v1/students/', { params: { all: true, page_size: 500 } })
       .then((res) => {
         if (!active) return;
         setStudents(Array.isArray(res.data) ? res.data : res.data?.results || []);
@@ -87,6 +112,7 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
         reason,
         valid_from: validFrom,
       });
+      autoSave.clearDraft();
       showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -166,6 +192,9 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
         saveLabel={t('grantWaiver', 'Grant Waiver')}
         isSubmitting={submitting}
         saveIcon={ReceiptPercentIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

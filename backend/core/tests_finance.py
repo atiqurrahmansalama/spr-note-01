@@ -76,16 +76,19 @@ class FinanceEngineTestCase(TestCase):
         self.assertEqual(invoice.due_amount, Decimal('1500.00'))
         self.assertEqual(invoice.status, InvoiceStatus.UNPAID)
 
-        # Collect Payment
+        # Collect Payment (passing manual transaction_ref must be ignored in favor of backend TrxID)
         receipt = FinanceBillingService.collect_fee_payment(
             institution=self.institution,
             student_id=self.student.id,
             amount_paid=Decimal('1500.00'),
             payment_method="CASH",
-            invoice_id=invoice.id
+            invoice_id=invoice.id,
+            transaction_ref="MANUAL-FAKE-123"
         )
 
         self.assertEqual(receipt.status, ReceiptStatus.VALID)
+        self.assertTrue(receipt.transaction_ref.startswith("TRX-CSH-"))
+        self.assertNotEqual(receipt.transaction_ref, "MANUAL-FAKE-123")
         self.assertTrue(len(receipt.security_hash) > 16)
         self.assertTrue(len(receipt.qr_verification_token) > 8)
 

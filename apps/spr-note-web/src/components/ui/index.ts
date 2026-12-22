@@ -16,6 +16,7 @@ export { default as AutoSaveBadge } from './AutoSaveBadge';
 export { default as TabSwitcher } from './TabSwitcher';
 export { default as Stepper } from './Stepper';
 export { default as PageHeader } from './PageHeader';
+export type { PageHeaderProps } from './PageHeader';
 export { FilterBar } from './FilterBox';
 export { default as FullscreenButton } from './FullscreenButton';
 export { default as RightSidebarPanel } from './RightSidebarPanel';

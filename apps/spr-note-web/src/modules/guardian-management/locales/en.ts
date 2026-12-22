@@ -19,7 +19,7 @@ export const en = {
   multiWardOnly: 'Multi-Ward (2+)',
   singleWardOnly: 'Single Ward',
   unlinkedOnly: 'No Linked Wards',
-  allBranches: 'All Branches',
+  allDepartments: 'All Departments',
   allClasses: 'All Classes',
   colGuardian: 'Guardian',
   colContact: 'Contact & Login',

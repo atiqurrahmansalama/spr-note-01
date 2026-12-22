@@ -157,26 +157,57 @@ export function useEntryExitLogs({
   const reqRef = useRef<number>(0);
 
   const loadDirectoryLookups = useCallback(async () => {
-    if (personId) return;
+    const cacheKey = `spr_gate_dir_cache_${activeTenantId || 'default'}_v1`;
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed?.students) && parsed.students.length > 0) {
+            setStudents(parsed.students);
+          }
+          if (Array.isArray(parsed?.staff) && parsed.staff.length > 0) {
+            setStaffList(parsed.staff);
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+
     const tenantQ =
       activeTenantId && activeTenantId !== 'ALL' ? `&institution=${activeTenantId}` : '';
     try {
       const [stRes, sfRes] = await Promise.allSettled([
-        fetchWithAuth(`/api/v1/students/?is_active=true&page_size=500${tenantQ}`),
+        fetchWithAuth(`/api/v1/students/?all=true&page_size=500${tenantQ}`),
         fetchWithAuth(`/api/v1/staff/?page_size=500${tenantQ}`),
       ]);
+      let nextStudents: any[] = [];
+      let nextStaff: any[] = [];
       if (stRes.status === 'fulfilled' && stRes.value?.ok) {
         const d = await stRes.value.json();
-        setStudents(Array.isArray(d) ? d : d?.results || []);
+        nextStudents = Array.isArray(d) ? d : d?.results || [];
+        setStudents(nextStudents);
       }
       if (sfRes.status === 'fulfilled' && sfRes.value?.ok) {
         const d = await sfRes.value.json();
-        setStaffList(Array.isArray(d) ? d : d?.results || []);
+        nextStaff = Array.isArray(d) ? d : d?.results || [];
+        setStaffList(nextStaff);
+      }
+      if (typeof window !== 'undefined' && (nextStudents.length > 0 || nextStaff.length > 0)) {
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ students: nextStudents, staff: nextStaff, updatedAt: Date.now() })
+          );
+        } catch {
+          // Ignore quota error
+        }
       }
     } catch {
       // non-blocking lookup fallback
     }
-  }, [activeTenantId, personId]);
+  }, [activeTenantId]);
 
   const fetchLogs = useCallback(async () => {
     const reqId = ++reqRef.current;
@@ -325,6 +356,62 @@ export function useEntryExitLogs({
     [fetchLogs, showToast, t]
   );
 
+  const bulkCheckOutRows = useCallback(
+    async (rows: PairedEntryExitRow[]): Promise<boolean> => {
+      const targets = rows.filter((r) => r.status === 'INSIDE');
+      if (targets.length === 0) return false;
+      setSubmitting(true);
+      try {
+        await Promise.all(
+          targets.map((row) => {
+            const latest = row.rawPunches[row.rawPunches.length - 1];
+            return logGatePunch({
+              person_type: row.personType,
+              student_id: latest?.student ? String(latest.student) : undefined,
+              staff_id: latest?.staff ? String(latest.staff) : undefined,
+              person_name: row.personName,
+              barcode_or_rfid: row.personCode,
+              direction: 'EXIT',
+              device_name: row.deviceName || 'Main Gate',
+              gate_pass_reason: row.remarks !== '—' ? row.remarks : '',
+            });
+          })
+        );
+        showToast(t('toastRecorded', 'Entry / Exit movement recorded.'), 'success');
+        window.dispatchEvent(new CustomEvent('spr_gate_log_updated'));
+        await fetchLogs();
+        return true;
+      } catch (err: any) {
+        showToast(err?.message || t('toastRecordFailed', 'Failed to record gate movement.'), 'error');
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [fetchLogs, showToast, t]
+  );
+
+  const bulkDeleteRows = useCallback(
+    async (rows: PairedEntryExitRow[]): Promise<boolean> => {
+      const punchIds = rows.flatMap((r) => r.rawPunches.map((p) => p.id)).filter(Boolean);
+      if (punchIds.length === 0) return false;
+      setDeleting(true);
+      try {
+        await Promise.all(punchIds.map((pid) => deleteGateEntryExitLog(pid)));
+        showToast(t('toastDeleted', 'Log entry removed.'), 'success');
+        window.dispatchEvent(new CustomEvent('spr_gate_log_updated'));
+        await fetchLogs();
+        return true;
+      } catch (err: any) {
+        showToast(err?.message || t('toastDeleteFailed', 'Failed to remove log entry.'), 'error');
+        return false;
+      } finally {
+        setDeleting(false);
+      }
+    },
+    [fetchLogs, showToast, t]
+  );
+
   const exportCsv = useCallback(() => {
     if (pairedRows.length === 0) {
       showToast(t('toastExportEmpty', 'No logs available to export.'), 'warning');
@@ -393,7 +480,9 @@ export function useEntryExitLogs({
     fetchLogs,
     recordManualPunch,
     quickCheckOutRow,
+    bulkCheckOutRows,
     deletePunch,
+    bulkDeleteRows,
     exportCsv,
   };
 }

@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { PageContainer } from '@/components/layout';
+import PageHeader from '@/components/ui/PageHeader';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
@@ -27,6 +28,7 @@ import {
 } from './hooks';
 import {
   FinanceKpiStats,
+  FinanceTrendsChart,
   FundBalanceMatrix,
   QuickActionToolbar,
   QuickPosCashDesk,
@@ -69,6 +71,16 @@ const VALID_SCREENS: FinanceTabKey[] = [
   'reports',
 ];
 
+const BILLING_SECTIONS = ['desk', 'pos', 'setup'] as const;
+const PAYROLL_SECTIONS = ['roster', 'structures'] as const;
+const LEDGER_SECTIONS = ['vouchers', 'coa', 'funds_budgets'] as const;
+const REPORT_SECTIONS = ['trial_balance', 'income_expense', 'aging', 'audit'] as const;
+
+type BillingSection = (typeof BILLING_SECTIONS)[number];
+type PayrollSection = (typeof PAYROLL_SECTIONS)[number];
+type LedgerSection = (typeof LEDGER_SECTIONS)[number];
+type ReportSection = (typeof REPORT_SECTIONS)[number];
+
 function resolveFinanceScreenFromRoute(
   paramTab?: string,
   queryTab?: string | null,
@@ -93,9 +105,18 @@ function resolveFinanceScreenFromRoute(
   return 'overview';
 }
 
+function resolveAllowedSection<T extends string>(
+  raw: string | null | undefined,
+  allowed: readonly T[],
+  fallback: T
+): T {
+  const clean = String(raw || '').replace(/-/g, '_') as T;
+  return allowed.includes(clean) ? clean : fallback;
+}
+
 export const FinanceHubView: React.FC = () => {
   const { t } = useFinanceTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { tab: routeTab } = useParams<{ tab?: string }>();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -103,23 +124,43 @@ export const FinanceHubView: React.FC = () => {
 
   const activeScreen = resolveFinanceScreenFromRoute(routeTab, searchParams.get('tab'), pathname);
 
-  // Inner workspace tabs inside dedicated sidebar screens
-  const [billingSection, setBillingSection] = useState<'desk' | 'pos' | 'setup'>('desk');
-  const [payrollSection, setPayrollSection] = useState<'roster' | 'structures'>('roster');
-  const [ledgerSection, setLedgerSection] = useState<'vouchers' | 'coa' | 'funds_budgets'>(
-    'vouchers'
+  // URL-authoritative inner section tabs across every Finance screen
+  const rawSection = searchParams.get('section');
+  const billingSection: BillingSection = resolveAllowedSection(rawSection, BILLING_SECTIONS, 'desk');
+  const payrollSection: PayrollSection = resolveAllowedSection(rawSection, PAYROLL_SECTIONS, 'roster');
+  const ledgerSection: LedgerSection = resolveAllowedSection(rawSection, LEDGER_SECTIONS, 'vouchers');
+  const reportSection: ReportSection = resolveAllowedSection(
+    rawSection,
+    REPORT_SECTIONS,
+    'trial_balance'
   );
-  const [reportSection, setReportSection] = useState<
-    'trial_balance' | 'income_expense' | 'aging' | 'audit'
-  >('trial_balance');
 
-  // Hooks
+  const updateUrlSection = useCallback(
+    (nextSection: string, extraParams: Record<string, string | null> = {}) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('section', nextSection);
+          Object.entries(extraParams).forEach(([k, v]) => {
+            if (v) next.set(k, v);
+            else next.delete(k);
+          });
+          return next;
+        },
+        { replace: false }
+      );
+    },
+    [setSearchParams]
+  );
+
+  // Screen-scoped lazy hook activation + 0ms SWR local cache hydration
   const {
     kpis,
     funds: metricFunds,
     loading: loadingMetrics,
+    refreshing: refreshingMetrics,
     refreshMetrics,
-  } = useFinanceMetrics();
+  } = useFinanceMetrics({ enabled: activeScreen === 'overview' });
 
   const {
     invoices,
@@ -128,6 +169,7 @@ export const FinanceHubView: React.FC = () => {
     feeStructures,
     waivers,
     loading: loadingBilling,
+    refreshing: refreshingBilling,
     refreshBilling,
     collectPayment,
     cancelReceipt,
@@ -139,7 +181,12 @@ export const FinanceHubView: React.FC = () => {
     createFeeStructure,
     updateFeeStructure,
     deleteFeeStructure,
-  } = useStudentBilling();
+  } = useStudentBilling({
+    enabled:
+      activeScreen === 'overview' ||
+      activeScreen === 'student_billing' ||
+      (activeScreen === 'reports' && reportSection === 'aging'),
+  });
 
   const {
     payrollRuns,
@@ -148,6 +195,7 @@ export const FinanceHubView: React.FC = () => {
     payHeads,
     salaryStructures,
     loading: loadingPayroll,
+    refreshing: refreshingPayroll,
     refreshPayroll,
     processPayrollMonth,
     requestAdvance,
@@ -156,7 +204,7 @@ export const FinanceHubView: React.FC = () => {
     deletePayHead,
     createSalaryStructure,
     deleteSalaryStructure,
-  } = useStaffPayroll();
+  } = useStaffPayroll({ enabled: activeScreen === 'staff_payroll' });
 
   const {
     accounts,
@@ -168,6 +216,7 @@ export const FinanceHubView: React.FC = () => {
     trialBalance,
     incomeExpense,
     loading: loadingLedger,
+    refreshing: refreshingLedger,
     refreshLedger,
     createVoucher,
     reverseVoucher,
@@ -179,7 +228,13 @@ export const FinanceHubView: React.FC = () => {
     deleteBudget,
     fetchTrialBalance,
     fetchIncomeExpense,
-  } = useGeneralLedger();
+  } = useGeneralLedger({
+    enabled:
+      activeScreen === 'overview' ||
+      activeScreen === 'general_ledger' ||
+      activeScreen === 'reports' ||
+      (activeScreen === 'student_billing' && billingSection === 'setup'),
+  });
 
   const {
     activeReceipt,
@@ -191,27 +246,20 @@ export const FinanceHubView: React.FC = () => {
     triggerPrint,
   } = useReceiptPrinter();
 
-  // Context state for drawers & modals
+  // Context state for URL-linked preselected invoice & modals
+  const urlInvoiceId = searchParams.get('invoiceId');
   const [preselectedInvoice, setPreselectedInvoice] = useState<StudentInvoice | null>(null);
   const [ledgerStudent, setLedgerStudent] = useState<{ id: string; name: string } | null>(null);
   const [activePayslip, setActivePayslip] = useState<StaffPayslip | null>(null);
-  const [feeConfigState, setFeeConfigState] = useState<{
-    mode: 'head' | 'structure';
-    editHead?: FeeHead | null;
-    editStructure?: FeeStructure | null;
-    nonce: number;
-  }>({ mode: 'structure', nonce: 0 });
-  const [ledgerSetupMode, setLedgerSetupMode] = useState<
-    'account' | 'fund' | 'fiscal_year' | 'budget'
-  >('account');
-  const [salaryConfigMode, setSalaryConfigMode] = useState<'pay_head' | 'salary_item'>(
-    'salary_item'
-  );
 
-  // Reset modal/preselection cleanly on screen transitions
   useEffect(() => {
-    setPreselectedInvoice(null);
-  }, [activeScreen]);
+    if (urlInvoiceId && invoices.length > 0) {
+      const found = invoices.find((inv) => inv.id === urlInvoiceId) || null;
+      if (found) setPreselectedInvoice(found);
+    } else if (!urlInvoiceId) {
+      setPreselectedInvoice(null);
+    }
+  }, [urlInvoiceId, invoices]);
 
   // Refs to avoid stale drawer callbacks
   const refs = useRef({
@@ -235,6 +283,7 @@ export const FinanceHubView: React.FC = () => {
     createFeeStructure,
     updateFeeStructure,
     feeHeads,
+    feeStructures,
     accounts,
     funds,
     fiscalYears,
@@ -262,6 +311,7 @@ export const FinanceHubView: React.FC = () => {
     createFeeStructure,
     updateFeeStructure,
     feeHeads,
+    feeStructures,
     accounts,
     funds,
     fiscalYears,
@@ -318,39 +368,49 @@ export const FinanceHubView: React.FC = () => {
   useDrawerRegistration(
     'finance-fee-config',
     useCallback(
-      () => ({
-        title:
-          feeConfigState.mode === 'head'
-            ? t('feeHeads', 'Fee Head Setup')
-            : t('configureFee', 'Configure Fee Schedule'),
-        category: t('tabStudentBilling', 'Student Billing'),
-        icon: InvoiceIcon,
-        width: 540,
-        content: (
-          <FeeConfigDrawer
-            key={`fee-config-${feeConfigState.mode}-${feeConfigState.editHead?.id || ''}-${
-              feeConfigState.editStructure?.id || ''
-            }-${feeConfigState.nonce}`}
-            mode={feeConfigState.mode}
-            initialHead={feeConfigState.editHead}
-            initialStructure={feeConfigState.editStructure}
-            feeHeads={refs.current.feeHeads}
-            accounts={refs.current.accounts}
-            onClose={() => refs.current.closeDrawer()}
-            onSaveFeeHead={async (payload, editId) => {
-              if (editId) return refs.current.updateFeeHead(editId, payload);
-              return refs.current.createFeeHead(payload);
-            }}
-            onSaveFeeStructure={async (payload, editId) => {
-              if (editId) return refs.current.updateFeeStructure(editId, payload);
-              return refs.current.createFeeStructure(payload);
-            }}
-          />
-        ),
-      }),
-      [feeConfigState, t]
+      (params: URLSearchParams) => {
+        const mode = params?.get?.('mode') === 'head' ? 'head' : 'structure';
+        const editId = params?.get?.('id') || '';
+        const editHead =
+          mode === 'head' && editId
+            ? refs.current.feeHeads.find((h) => h.id === editId) || null
+            : null;
+        const editStructure =
+          mode === 'structure' && editId
+            ? refs.current.feeStructures.find((s) => s.id === editId) || null
+            : null;
+        return {
+          title:
+            mode === 'head'
+              ? t('feeHeads', 'Fee Head Setup')
+              : t('configureFee', 'Configure Fee Schedule'),
+          category: t('tabStudentBilling', 'Student Billing'),
+          icon: InvoiceIcon,
+          width: 540,
+          content: (
+            <FeeConfigDrawer
+              key={`fee-config-${mode}-${editId || 'new'}`}
+              mode={mode}
+              initialHead={editHead}
+              initialStructure={editStructure}
+              feeHeads={refs.current.feeHeads}
+              accounts={refs.current.accounts}
+              onClose={() => refs.current.closeDrawer()}
+              onSaveFeeHead={async (payload, saveEditId) => {
+                if (saveEditId) return refs.current.updateFeeHead(saveEditId, payload);
+                return refs.current.createFeeHead(payload);
+              }}
+              onSaveFeeStructure={async (payload, saveEditId) => {
+                if (saveEditId) return refs.current.updateFeeStructure(saveEditId, payload);
+                return refs.current.createFeeStructure(payload);
+              }}
+            />
+          ),
+        };
+      },
+      [t]
     ),
-    [feeConfigState, feeHeads.length, accounts.length]
+    [feeHeads.length, feeStructures.length, accounts.length]
   );
 
   useDrawerRegistration(
@@ -383,40 +443,47 @@ export const FinanceHubView: React.FC = () => {
   useDrawerRegistration(
     'finance-ledger-setup',
     useCallback(
-      () => ({
-        title:
-          ledgerSetupMode === 'account'
-            ? t('newAccount', 'New GL Account')
-            : ledgerSetupMode === 'fund'
-            ? t('newFund', 'New Fund')
-            : ledgerSetupMode === 'fiscal_year'
-            ? t('newFiscalYear', 'New Fiscal Year')
-            : t('newBudget', 'Allocate Budget'),
-        category: t('tabGeneralLedger', 'General Ledger'),
-        icon: ScaleIcon,
-        width: 540,
-        content: (
-          <LedgerSetupDrawer
-            key={`ledger-setup-${ledgerSetupMode}-${refs.current.accounts.length}-${refs.current.fiscalYears.length}`}
-            mode={ledgerSetupMode}
-            accounts={refs.current.accounts}
-            funds={refs.current.funds}
-            fiscalYears={refs.current.fiscalYears}
-            onClose={() => refs.current.closeDrawer()}
-            onCreateAccount={(p) => refs.current.createAccount(p)}
-            onCreateFund={async (p) => {
-              const res = await refs.current.createFund(p);
-              await refreshMetrics();
-              return res;
-            }}
-            onCreateFiscalYear={(p) => refs.current.createFiscalYear(p)}
-            onCreateBudget={(p) => refs.current.createBudget(p)}
-          />
-        ),
-      }),
-      [ledgerSetupMode, t, refreshMetrics]
+      (params: URLSearchParams) => {
+        const rawMode = params?.get?.('mode');
+        const mode: 'account' | 'fund' | 'fiscal_year' | 'budget' =
+          rawMode === 'fund' || rawMode === 'fiscal_year' || rawMode === 'budget'
+            ? rawMode
+            : 'account';
+        return {
+          title:
+            mode === 'account'
+              ? t('newAccount', 'New GL Account')
+              : mode === 'fund'
+              ? t('newFund', 'New Fund')
+              : mode === 'fiscal_year'
+              ? t('newFiscalYear', 'New Fiscal Year')
+              : t('newBudget', 'Allocate Budget'),
+          category: t('tabGeneralLedger', 'General Ledger'),
+          icon: ScaleIcon,
+          width: 540,
+          content: (
+            <LedgerSetupDrawer
+              key={`ledger-setup-${mode}-${refs.current.accounts.length}-${refs.current.fiscalYears.length}`}
+              mode={mode}
+              accounts={refs.current.accounts}
+              funds={refs.current.funds}
+              fiscalYears={refs.current.fiscalYears}
+              onClose={() => refs.current.closeDrawer()}
+              onCreateAccount={(p) => refs.current.createAccount(p)}
+              onCreateFund={async (p) => {
+                const res = await refs.current.createFund(p);
+                await refreshMetrics();
+                return res;
+              }}
+              onCreateFiscalYear={(p) => refs.current.createFiscalYear(p)}
+              onCreateBudget={(p) => refs.current.createBudget(p)}
+            />
+          ),
+        };
+      },
+      [t, refreshMetrics]
     ),
-    [ledgerSetupMode, accounts.length, funds.length, fiscalYears.length]
+    [accounts.length, funds.length, fiscalYears.length]
   );
 
   useDrawerRegistration(
@@ -466,29 +533,32 @@ export const FinanceHubView: React.FC = () => {
   useDrawerRegistration(
     'finance-salary-config',
     useCallback(
-      () => ({
-        title:
-          salaryConfigMode === 'pay_head'
-            ? t('payHeads', 'Pay Head')
-            : t('configureSalary', 'Configure Salary Item'),
-        category: t('tabStaffPayroll', 'Staff Payroll'),
-        icon: CalculatorIcon,
-        width: 520,
-        content: (
-          <SalaryConfigDrawer
-            key={`salary-config-${salaryConfigMode}-${refs.current.payHeads.length}`}
-            mode={salaryConfigMode}
-            payHeads={refs.current.payHeads}
-            accounts={refs.current.accounts}
-            onClose={() => refs.current.closeDrawer()}
-            onCreatePayHead={(p) => refs.current.createPayHead(p)}
-            onCreateSalaryItem={(p) => refs.current.createSalaryStructure(p)}
-          />
-        ),
-      }),
-      [salaryConfigMode, t]
+      (params: URLSearchParams) => {
+        const mode = params?.get?.('mode') === 'pay_head' ? 'pay_head' : 'salary_item';
+        return {
+          title:
+            mode === 'pay_head'
+              ? t('payHeads', 'Pay Head')
+              : t('configureSalary', 'Configure Salary Item'),
+          category: t('tabStaffPayroll', 'Staff Payroll'),
+          icon: CalculatorIcon,
+          width: 520,
+          content: (
+            <SalaryConfigDrawer
+              key={`salary-config-${mode}-${refs.current.payHeads.length}`}
+              mode={mode}
+              payHeads={refs.current.payHeads}
+              accounts={refs.current.accounts}
+              onClose={() => refs.current.closeDrawer()}
+              onCreatePayHead={(p) => refs.current.createPayHead(p)}
+              onCreateSalaryItem={(p) => refs.current.createSalaryStructure(p)}
+            />
+          ),
+        };
+      },
+      [t]
     ),
-    [salaryConfigMode, payHeads.length, accounts.length]
+    [payHeads.length, accounts.length]
   );
 
   const safeKpis = kpis || {
@@ -501,23 +571,15 @@ export const FinanceHubView: React.FC = () => {
   };
 
   const handleOpenFeeConfig = (mode: 'head' | 'structure', editItem?: FeeHead | FeeStructure) => {
-    setFeeConfigState({
-      mode,
-      editHead: mode === 'head' ? (editItem as FeeHead) || null : null,
-      editStructure: mode === 'structure' ? (editItem as FeeStructure) || null : null,
-      nonce: Date.now(),
-    });
-    openDrawer('finance-fee-config');
+    openDrawer('finance-fee-config', { mode, id: editItem?.id || '' });
   };
 
   const handleOpenLedgerSetup = (mode: 'account' | 'fund' | 'fiscal_year' | 'budget') => {
-    setLedgerSetupMode(mode);
-    openDrawer('finance-ledger-setup');
+    openDrawer('finance-ledger-setup', { mode });
   };
 
   const handleOpenSalaryConfig = (mode: 'pay_head' | 'salary_item') => {
-    setSalaryConfigMode(mode);
-    openDrawer('finance-salary-config');
+    openDrawer('finance-salary-config', { mode });
   };
 
   const screenMeta = useMemo(() => {
@@ -528,7 +590,7 @@ export const FinanceHubView: React.FC = () => {
           subtitle: 'POS Cash Counter, Automated Invoices, Verified Money Receipts & Fee Schedules',
           Icon: InvoiceIcon,
           primaryLabel: t('collectFee', 'POS Cash Desk'),
-          onPrimary: () => setBillingSection('pos'),
+          onPrimary: () => updateUrlSection('pos'),
         };
       case 'staff_payroll':
         return {
@@ -563,66 +625,69 @@ export const FinanceHubView: React.FC = () => {
           ),
           Icon: BanknotesIcon,
           primaryLabel: t('collectFee', 'Collect Fee'),
-          onPrimary: () => {
-            setBillingSection('pos');
-            navigate('/finance/student-billing');
-          },
+          onPrimary: () => navigate('/finance/student-billing?section=pos'),
         };
     }
-  }, [activeScreen, t, openDrawer, navigate]);
+  }, [activeScreen, t, openDrawer, navigate, updateUrlSection]);
 
   const HeaderIcon = screenMeta.Icon;
 
   return (
     <ErrorBoundary>
-      <PageContainer maxWidth="full" className="space-y-5">
-        {/* Clean Contextual Screen Header (Dedicated per Sidebar Route — Zero Duplicate Tabs) */}
-        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-5 flex flex-col @[720px]:flex-row @[720px]:items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
-              <HeaderIcon className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg font-bold theme-text-primary truncate">{screenMeta.title}</h1>
-              <p className="text-xs theme-text-secondary truncate mt-0.5">{screenMeta.subtitle}</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <CustomButton
-              size="sm"
-              variant="sub"
-              icon={RefreshIcon}
-              loading={loadingMetrics || loadingBilling || loadingPayroll || loadingLedger}
-              onClick={() => refs.current.refreshAll()}
-            >
-              {t('refreshData', 'Refresh')}
-            </CustomButton>
-            <CustomButton
-              size="sm"
-              variant="primary"
-              icon={PlusIcon}
-              onClick={screenMeta.onPrimary}
-            >
-              {screenMeta.primaryLabel}
-            </CustomButton>
-          </div>
-        </div>
-
+      <PageContainer
+        className="space-y-5"
+        header={
+          <PageHeader
+            icon={HeaderIcon}
+            title={screenMeta.title}
+            subtitle={screenMeta.subtitle}
+            className="print:hidden"
+            actions={
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <CustomButton
+                  size="sm"
+                  variant="sub"
+                  icon={RefreshIcon}
+                  loading={
+                    refreshingMetrics ||
+                    refreshingBilling ||
+                    refreshingPayroll ||
+                    refreshingLedger
+                  }
+                  onClick={() => refs.current.refreshAll()}
+                >
+                  {t('refreshData', 'Refresh')}
+                </CustomButton>
+                <CustomButton
+                  size="sm"
+                  variant="primary"
+                  icon={PlusIcon}
+                  onClick={screenMeta.onPrimary}
+                >
+                  {screenMeta.primaryLabel}
+                </CustomButton>
+              </div>
+            }
+          />
+        }
+      >
         {/* Route 1: Overview Dashboard (/finance) */}
         {activeScreen === 'overview' && (
           <div className="space-y-5">
             <FinanceKpiStats kpis={safeKpis} loading={loadingMetrics} />
             <QuickActionToolbar
-              onOpenQuickPos={() => {
-                setBillingSection('pos');
-                navigate('/finance/student-billing');
-              }}
+              onOpenQuickPos={() => navigate('/finance/student-billing?section=pos')}
               onOpenBatchBilling={() => openDrawer('finance-batch-billing')}
               onOpenCreateVoucher={() => openDrawer('finance-create-voucher')}
               onOpenProcessPayroll={() => openDrawer('finance-run-payroll')}
               onOpenGrantWaiver={() => openDrawer('finance-grant-waiver')}
               onOpenSalaryAdvance={() => openDrawer('finance-salary-advance')}
+            />
+            <FinanceTrendsChart
+              receipts={receipts}
+              vouchers={vouchers}
+              invoices={invoices}
+              funds={metricFunds.length > 0 ? metricFunds : funds}
             />
             <FundBalanceMatrix
               funds={metricFunds.length > 0 ? metricFunds : funds}
@@ -635,12 +700,12 @@ export const FinanceHubView: React.FC = () => {
           </div>
         )}
 
-        {/* Route 2: Student Billing & Fees (/finance/student-billing) */}
+        {/* Route 2: Student Billing & Fees (/finance/student-billing?section=...) */}
         {activeScreen === 'student_billing' && (
           <div className="space-y-5">
             <TabSwitcher
               activeTab={billingSection}
-              onChange={(val: string) => setBillingSection(val as any)}
+              onChange={(val: string) => updateUrlSection(val, { invoiceId: null })}
               tabs={[
                 { id: 'desk', label: t('invoices', 'Invoices & Receipts'), icon: InvoiceIcon },
                 { id: 'pos', label: t('quickPosCashier', 'Quick POS Desk'), icon: BanknotesIcon },
@@ -655,7 +720,7 @@ export const FinanceHubView: React.FC = () => {
                 onCollectPayment={async (payload) => {
                   const rec = await collectPayment(payload);
                   await refreshMetrics();
-                  setPreselectedInvoice(null);
+                  updateUrlSection('pos', { invoiceId: null });
                   return rec;
                 }}
                 onOpenReceiptPrint={(rec) => openPrintModal(rec, 'A4')}
@@ -670,10 +735,7 @@ export const FinanceHubView: React.FC = () => {
                 loading={loadingBilling}
                 onRefresh={() => refreshBilling()}
                 onOpenLedger={(id, name) => setLedgerStudent({ id, name })}
-                onOpenCollect={(inv) => {
-                  setPreselectedInvoice(inv);
-                  setBillingSection('pos');
-                }}
+                onOpenCollect={(inv) => updateUrlSection('pos', { invoiceId: inv.id })}
                 onOpenBatchBilling={() => openDrawer('finance-batch-billing')}
                 onOpenGrantWaiver={() => openDrawer('finance-grant-waiver')}
                 onPrintReceipt={(rec) => openPrintModal(rec, 'A4')}
@@ -691,6 +753,7 @@ export const FinanceHubView: React.FC = () => {
                 feeHeads={feeHeads}
                 feeStructures={feeStructures}
                 loading={loadingBilling}
+                onRefresh={() => refreshBilling()}
                 onOpenCreateFeeHead={(item) => handleOpenFeeConfig('head', item)}
                 onOpenCreateFeeStructure={(item) => handleOpenFeeConfig('structure', item)}
                 onDeleteFeeHead={deleteFeeHead}
@@ -700,12 +763,12 @@ export const FinanceHubView: React.FC = () => {
           </div>
         )}
 
-        {/* Route 3: Staff Payroll (/finance/staff-payroll) */}
+        {/* Route 3: Staff Payroll (/finance/staff-payroll?section=...) */}
         {activeScreen === 'staff_payroll' && (
           <div className="space-y-5">
             <TabSwitcher
               activeTab={payrollSection}
-              onChange={(val: string) => setPayrollSection(val as any)}
+              onChange={(val: string) => updateUrlSection(val)}
               tabs={[
                 { id: 'roster', label: t('payslips', 'Payslips & Advances'), icon: CalculatorIcon },
                 { id: 'structures', label: t('salaryStructures', 'Salary Structures & Heads'), icon: ScaleIcon },
@@ -729,6 +792,7 @@ export const FinanceHubView: React.FC = () => {
                 payHeads={payHeads}
                 salaryStructures={salaryStructures}
                 loading={loadingPayroll}
+                onRefresh={() => refreshPayroll()}
                 onOpenCreatePayHead={() => handleOpenSalaryConfig('pay_head')}
                 onOpenCreateSalaryItem={() => handleOpenSalaryConfig('salary_item')}
                 onDeletePayHead={deletePayHead}
@@ -738,12 +802,12 @@ export const FinanceHubView: React.FC = () => {
           </div>
         )}
 
-        {/* Route 4: General Ledger (/finance/general-ledger) */}
+        {/* Route 4: General Ledger (/finance/general-ledger?section=...) */}
         {activeScreen === 'general_ledger' && (
           <div className="space-y-5">
             <TabSwitcher
               activeTab={ledgerSection}
-              onChange={(val: string) => setLedgerSection(val as any)}
+              onChange={(val: string) => updateUrlSection(val)}
               tabs={[
                 { id: 'vouchers', label: `${t('vouchers', 'Vouchers')} (${vouchers.length})`, icon: ScaleIcon },
                 { id: 'coa', label: `${t('chartOfAccounts', 'Chart of Accounts')} (${accounts.length})`, icon: ChartBarIcon },
@@ -769,6 +833,7 @@ export const FinanceHubView: React.FC = () => {
               <ChartOfAccountsTree
                 accounts={accounts}
                 loading={loadingLedger}
+                onRefresh={() => refreshLedger()}
                 onOpenCreateAccount={() => handleOpenLedgerSetup('account')}
               />
             )}
@@ -779,6 +844,7 @@ export const FinanceHubView: React.FC = () => {
                 fiscalYears={fiscalYears}
                 budgets={budgets}
                 loading={loadingLedger}
+                onRefresh={() => refreshLedger()}
                 onOpenCreateFund={() => handleOpenLedgerSetup('fund')}
                 onOpenCreateFiscalYear={() => handleOpenLedgerSetup('fiscal_year')}
                 onOpenCreateBudget={() => handleOpenLedgerSetup('budget')}
@@ -791,12 +857,12 @@ export const FinanceHubView: React.FC = () => {
           </div>
         )}
 
-        {/* Route 5: Reports & Statements (/finance/reports) */}
+        {/* Route 5: Reports & Statements (/finance/reports?section=...) */}
         {activeScreen === 'reports' && (
           <div className="space-y-5">
             <TabSwitcher
               activeTab={reportSection}
-              onChange={(val: string) => setReportSection(val as any)}
+              onChange={(val: string) => updateUrlSection(val)}
               tabs={[
                 { id: 'trial_balance', label: t('trialBalance', 'Trial Balance'), icon: ScaleIcon },
                 { id: 'income_expense', label: t('profitLoss', 'Income & Expense'), icon: TrendingUpIcon },

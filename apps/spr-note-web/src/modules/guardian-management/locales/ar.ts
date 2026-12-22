@@ -19,7 +19,7 @@ export const ar = {
   multiWardOnly: 'متعدد الأبناء (2+)',
   singleWardOnly: 'طالب واحد',
   unlinkedOnly: 'بدون طلاب مرتبطين',
-  allBranches: 'جميع الفروع',
+  allDepartments: 'جميع الأقسام',
   allClasses: 'جميع الفصول',
   colGuardian: 'ولي الأمر',
   colContact: 'التواصل وتسجيل الدخول',

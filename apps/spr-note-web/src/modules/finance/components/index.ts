@@ -1,5 +1,6 @@
 export * from './FinanceSkeleton';
 export * from './overview/FinanceKpiStats';
+export * from './overview/FinanceTrendsChart';
 export * from './overview/FundBalanceMatrix';
 export * from './overview/QuickActionToolbar';
 export * from './student-billing/QuickPosCashDesk';

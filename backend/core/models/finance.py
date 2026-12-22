@@ -532,6 +532,30 @@ def generate_receipt_security_hash(receipt_number, student_id, amount, date_str)
     return hashlib.sha256(raw_payload.encode('utf-8')).hexdigest()[:32]
 
 
+PAYMENT_METHOD_PREFIX = {
+    PaymentMethod.CASH: "CSH",
+    PaymentMethod.BANK: "BNK",
+    PaymentMethod.CHEQUE: "CHQ",
+    PaymentMethod.BKASH: "BKS",
+    PaymentMethod.NAGAD: "NGD",
+    PaymentMethod.ROCKET: "RKT",
+    PaymentMethod.UPAY: "UPY",
+    PaymentMethod.CARD: "CRD",
+    PaymentMethod.ONLINE_GATEWAY: "ONL",
+}
+
+
+def generate_transaction_ref(payment_method=PaymentMethod.CASH):
+    """Generate unique server-authoritative transaction reference / TrxID."""
+    method_code = PAYMENT_METHOD_PREFIX.get(payment_method, "TRX")
+    date_part = timezone.localdate().strftime("%Y%m%d")
+    for _ in range(8):
+        candidate = f"TRX-{method_code}-{date_part}-{secrets.token_hex(4).upper()}"
+        if not MoneyReceipt.objects.filter(transaction_ref=candidate).exists():
+            return candidate
+    return f"TRX-{method_code}-{date_part}-{uuid.uuid4().hex[:8].upper()}"
+
+
 class MoneyReceipt(models.Model):
     """Official payment receipt with tamper-proof QR verification"""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -600,7 +624,10 @@ class MoneyReceipt(models.Model):
         if not self.receipt_number:
             rand_suffix = secrets.token_hex(3).upper()
             self.receipt_number = f"REC-{timezone.localdate().strftime('%Y%m')}-{rand_suffix}"
-        
+
+        if not self.transaction_ref:
+            self.transaction_ref = generate_transaction_ref(self.payment_method)
+
         if not self.qr_verification_token:
             self.qr_verification_token = f"VRF-{uuid.uuid4().hex[:16].upper()}"
             

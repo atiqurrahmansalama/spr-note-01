@@ -17,6 +17,7 @@ import {
   SparklesIcon,
   ShieldCheckIcon,
   QrCodeIcon,
+  ServerStackIcon,
 } from "@/components/ui/Icons";
 
 // ─── Group 1: Academic Structure ─────────────────────────────────────────────
@@ -180,6 +181,15 @@ export const attendanceQrSettingsSectionConfig: InstitutionSettingsSectionItem =
   featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
 };
 
+export const attendanceHardwareDevicesSectionConfig: InstitutionSettingsSectionItem = {
+  id: "hardware-devices",
+  group: "Attendance Policies",
+  title: "Hardware Devices & Gate Checkpoints",
+  description: "Register external attendance/headcount/gate machines and configure Entry & Exit checkpoints",
+  icon: ServerStackIcon,
+  featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
+};
+
 // ─── Group 5: Admissions & Recruitment ───────────────────────────────────────
 
 export const admissionSettingsSectionConfig: InstitutionSettingsSectionItem = {
@@ -316,6 +326,7 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
   attendanceQrSettingsSectionConfig,
+  attendanceHardwareDevicesSectionConfig,
 
   // Group 5: Admissions & Recruitment
   admissionSettingsSectionConfig,

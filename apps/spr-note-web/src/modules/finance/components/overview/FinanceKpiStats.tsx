@@ -38,13 +38,21 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
       })
     )}`;
 
-  const items: MetricItem[] = useMemo(
-    () => [
+  const items: MetricItem[] = useMemo(() => {
+    const monthInflow = Number(safeKpis.month_collection || 0);
+    const duesTotal = Number(safeKpis.total_outstanding_dues || 0);
+    const totalReceivablePool = monthInflow + duesTotal;
+    const collectionRate =
+      totalReceivablePool > 0 ? Math.round((monthInflow / totalReceivablePool) * 100) : 100;
+    const surplusVal = Number(safeKpis.net_surplus || 0);
+
+    return [
       {
         id: 'today_collection',
         label: t('todayCollection', "Today's Collection"),
         value: fmtAmount(safeKpis.today_collection),
         subLabel: t('collectFee', 'Collect Fee'),
+        badge: Number(safeKpis.today_collection || 0) > 0 ? t('activeToday', 'Active Counter') : undefined,
         icon: BanknotesIcon,
         color: 'emerald',
       },
@@ -53,6 +61,7 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
         label: t('monthCollection', "This Month's Inflow"),
         value: fmtAmount(safeKpis.month_collection),
         subLabel: t('revenue', 'Revenue & Income'),
+        badge: `${formatNumber(collectionRate)}% ${t('collectedLabel', 'Collected')}`,
         icon: TrendingUpIcon,
         color: 'indigo',
       },
@@ -61,6 +70,7 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
         label: t('outstandingDues', 'Outstanding Dues'),
         value: fmtAmount(safeKpis.total_outstanding_dues),
         subLabel: t('invoices', 'Invoices'),
+        badge: duesTotal > 0 ? t('pendingRecovery', 'Pending Recovery') : t('allCleared', 'Cleared'),
         icon: InvoiceIcon,
         color: 'amber',
       },
@@ -84,13 +94,19 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
         id: 'net_surplus',
         label: t('netSurplus', 'Net Surplus / Deficit'),
         value: fmtAmount(safeKpis.net_surplus),
-        subLabel: safeKpis.net_surplus >= 0 ? 'Surplus' : 'Deficit',
+        subLabel:
+          surplusVal >= 0
+            ? t('operatingSurplus', 'Operating Surplus')
+            : t('operatingDeficit', 'Operating Deficit'),
+        badge:
+          surplusVal >= 0
+            ? t('balancedPosition', 'Positive')
+            : t('deficitPosition', 'Deficit'),
         icon: WalletIcon,
-        color: safeKpis.net_surplus >= 0 ? 'emerald' : 'rose',
+        color: surplusVal >= 0 ? 'emerald' : 'rose',
       },
-    ],
-    [safeKpis, t, formatNumber]
-  );
+    ];
+  }, [safeKpis, t, formatNumber]);
 
   if (loading) {
     return <FinanceSkeleton />;
@@ -100,8 +116,9 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
     <div className="@container w-full">
       <MetricsGrid
         items={items}
+        variant="kpi"
         cols={6}
-        className="grid-cols-1 @[480px]:grid-cols-2 @[780px]:grid-cols-3 @[1140px]:grid-cols-6 gap-3.5"
+        className="grid-cols-1 @[480px]:grid-cols-2 @[780px]:grid-cols-3 @[1180px]:grid-cols-6 gap-3.5"
       />
     </div>
   );

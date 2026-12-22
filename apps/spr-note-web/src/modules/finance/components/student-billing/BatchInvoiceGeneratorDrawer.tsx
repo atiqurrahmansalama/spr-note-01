@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
 import { ClassSelect, GroupSelect } from '@/components/selectors';
 import { InvoiceIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 
 export interface BatchInvoiceGeneratorDrawerProps {
@@ -37,6 +38,28 @@ export const BatchInvoiceGeneratorDrawer: React.FC<BatchInvoiceGeneratorDrawerPr
   const [groupId, setGroupId] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  const formDraft = useMemo(
+    () => ({ billingMonth, dueDate, classId, groupId }),
+    [billingMonth, dueDate, classId, groupId]
+  );
+
+  const restoreDraft = useCallback(
+    (updater: (prev: typeof formDraft) => typeof formDraft) => {
+      const next = updater(formDraft);
+      if (next.billingMonth !== undefined) setBillingMonth(next.billingMonth);
+      if (next.dueDate !== undefined) setDueDate(next.dueDate);
+      if (next.classId !== undefined) setClassId(next.classId);
+      if (next.groupId !== undefined) setGroupId(next.groupId);
+    },
+    [formDraft]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: 'batch_invoice_generator',
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!billingMonth || !dueDate) {
@@ -52,6 +75,7 @@ export const BatchInvoiceGeneratorDrawer: React.FC<BatchInvoiceGeneratorDrawerPr
         class_id: classId || undefined,
         group_id: groupId || undefined,
       });
+      autoSave.clearDraft();
       showToast(res.message || t('batchSuccess', 'Batch invoices generated successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -117,6 +141,9 @@ export const BatchInvoiceGeneratorDrawer: React.FC<BatchInvoiceGeneratorDrawerPr
         saveLabel={t('batchInvoicing', 'Generate Invoices')}
         isSubmitting={submitting}
         saveIcon={InvoiceIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer, DrawerContainer } from '@/components/layout';
 import PageHeader from '@/components/ui/PageHeader';
+import { DepartmentSelect } from '@/components/selectors';
 import MetricsGrid from '@/components/ui/MetricsGrid';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
@@ -50,22 +51,14 @@ export const GuardianDirectoryView: React.FC = () => {
   const navigate = useNavigate();
   const { t, language, formatNumber } = useGuardianTranslation();
   const { openRightSidebar, closeRightSidebar } = useRightSidebar();
-  const [branches, setBranches] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [brRes, clsRes] = await Promise.all([
-          fetchWithAuth('/api/v1/branches/'),
-          fetchWithAuth('/api/v1/classes/'),
-        ]);
+        const clsRes = await fetchWithAuth('/api/v1/classes/');
         if (!active) return;
-        if (brRes.ok) {
-          const data = await brRes.json();
-          setBranches(Array.isArray(data) ? data : data?.results || []);
-        }
         if (clsRes.ok) {
           const data = await clsRes.json();
           setClasses(Array.isArray(data) ? data : data?.results || []);
@@ -78,6 +71,17 @@ export const GuardianDirectoryView: React.FC = () => {
       active = false;
     };
   }, []);
+
+  const classDepartmentMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    classes.forEach((c: any) => {
+      const deptId = c.department_id || c.department;
+      if (c.id && deptId) {
+        map[String(c.id)] = String(deptId);
+      }
+    });
+    return map;
+  }, [classes]);
 
   const {
     guardians,
@@ -95,7 +99,7 @@ export const GuardianDirectoryView: React.FC = () => {
     handleTogglePortal,
     handleDeleteGuardian,
     handleSyncAdmissionAccounts,
-  } = useGuardianDirectory();
+  } = useGuardianDirectory({ classDepartmentMap });
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -113,27 +117,21 @@ export const GuardianDirectoryView: React.FC = () => {
     return filteredGuardians.slice(start, start + pageSize);
   }, [filteredGuardians, currentPage, pageSize]);
 
-  const branchOptions = useMemo(
-    () => [
-      { value: 'ALL', label: t('allBranches', 'All Branches') },
-      ...branches.map((b: any) => ({
-        value: String(b.id),
-        label: getLocalizedValue(b.name_i18n, language) || b.name || 'Branch',
-      })),
-    ],
-    [branches, language, t]
-  );
-
-  const classOptions = useMemo(
-    () => [
+  const classOptions = useMemo(() => {
+    const scoped =
+      filters.department_id !== 'ALL'
+        ? classes.filter(
+            (c: any) => String(c.department_id || c.department || '') === String(filters.department_id)
+          )
+        : classes;
+    return [
       { value: 'ALL', label: t('allClasses', 'All Classes') },
-      ...classes.map((c: any) => ({
+      ...scoped.map((c: any) => ({
         value: String(c.id),
         label: getLocalizedValue(c.name_i18n, language) || c.name || 'Class',
       })),
-    ],
-    [classes, language, t]
-  );
+    ];
+  }, [classes, filters.department_id, language, t]);
 
   const openGuardianDrawer = (target?: GuardianRecord | null) => {
     openRightSidebar({
@@ -430,6 +428,7 @@ export const GuardianDirectoryView: React.FC = () => {
       />
 
       <MetricsGrid
+        variant="kpi"
         cols={4}
         items={[
           {
@@ -477,7 +476,11 @@ export const GuardianDirectoryView: React.FC = () => {
           </CustomButton>
         }
         primaryRow={
-          <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-5 gap-3 w-full">
+          <div
+            className={`grid grid-cols-1 @[520px]:grid-cols-2 ${
+              classOptions.length > 1 ? '@[920px]:grid-cols-6' : '@[920px]:grid-cols-5'
+            } gap-3 w-full items-end`}
+          >
             <div className="@[520px]:col-span-2">
               <CustomInput
                 type="search"
@@ -507,10 +510,17 @@ export const GuardianDirectoryView: React.FC = () => {
                 { value: 'unlinked', label: t('unlinkedOnly', 'No Linked Wards') },
               ]}
             />
-            <CustomSelect
-              value={filters.branch_id}
-              onChange={(val: string) => setFilter('branch_id', val)}
-              options={branchOptions}
+            <DepartmentSelect
+              label=""
+              value={filters.department_id}
+              onChange={(val: string) => {
+                setFilter('department_id', val || 'ALL');
+                setFilter('class_id', 'ALL');
+              }}
+              allowAll
+              allValue="ALL"
+              allLabel={t('allDepartments', 'All Departments')}
+              searchable
             />
             {classOptions.length > 1 && (
               <CustomSelect

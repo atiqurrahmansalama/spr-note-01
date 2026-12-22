@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import apiClient from '@/api/axios';
+import AutoSaveBadge from '@/components/ui/AutoSaveBadge';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -7,12 +8,14 @@ import EmptyState from '@/components/ui/EmptyState';
 import {
   BanknotesIcon,
   InvoiceIcon,
+  LockClosedIcon,
   PrinterIcon,
   ShieldCheckIcon,
   SearchIcon,
 } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type { StudentInvoice, MoneyReceipt, PaymentMethod } from '../../types';
 
@@ -33,7 +36,6 @@ interface QuickPosCashDeskProps {
     amount_paid: number | string;
     payment_method: string;
     invoice_id?: string;
-    transaction_ref?: string;
     cashier_shift?: string;
     remarks?: string;
   }) => Promise<MoneyReceipt>;
@@ -55,16 +57,47 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
   const [amountPaid, setAmountPaid] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
-  const [transactionRef, setTransactionRef] = useState<string>('');
   const [cashierShift, setCashierShift] = useState<string>('Morning');
   const [remarks, setRemarks] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [lastReceipt, setLastReceipt] = useState<MoneyReceipt | null>(null);
 
+  const posDraft = useMemo(
+    () => ({
+      selectedStudentId,
+      selectedInvoiceId,
+      amountPaid,
+      paymentMethod,
+      cashierShift,
+      remarks,
+    }),
+    [selectedStudentId, selectedInvoiceId, amountPaid, paymentMethod, cashierShift, remarks]
+  );
+
+  const restorePosDraft = useCallback(
+    (updater: (prev: typeof posDraft) => typeof posDraft) => {
+      const next = updater(posDraft);
+      if (next.selectedStudentId !== undefined) setSelectedStudentId(next.selectedStudentId);
+      if (next.selectedInvoiceId !== undefined) setSelectedInvoiceId(next.selectedInvoiceId);
+      if (next.amountPaid !== undefined) setAmountPaid(next.amountPaid);
+      if (next.paymentMethod !== undefined) setPaymentMethod(next.paymentMethod);
+      if (next.cashierShift !== undefined) setCashierShift(next.cashierShift);
+      if (next.remarks !== undefined) setRemarks(next.remarks);
+    },
+    [posDraft]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: posDraft,
+    setFormData: restorePosDraft,
+    formKey: 'pos_cash_desk',
+    autoRestore: !preselectedInvoice,
+  });
+
   useEffect(() => {
     let active = true;
     apiClient
-      .get('/api/v1/students/', { params: { page_size: 250 } })
+      .get('/api/v1/students/', { params: { all: true, page_size: 500 } })
       .then((res) => {
         if (!active) return;
         const raw = Array.isArray(res.data) ? res.data : res.data?.results || [];
@@ -186,15 +219,14 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
         amount_paid: parsedAmt,
         payment_method: paymentMethod,
         invoice_id: selectedInvoiceId || undefined,
-        transaction_ref: transactionRef || undefined,
         cashier_shift: cashierShift || undefined,
         remarks: remarks || undefined,
       });
       setLastReceipt(receipt);
+      autoSave.clearDraft();
       showToast(t('collectionSuccess', 'Payment collected and receipt generated'), 'success');
       setAmountPaid('');
       setSelectedInvoiceId('');
-      setTransactionRef('');
       setRemarks('');
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Payment collection failed', 'error');
@@ -224,10 +256,13 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-app text-[11px] font-semibold theme-text-secondary shrink-0">
-            <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            POS Live
-          </span>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <AutoSaveBadge status={autoSave.status} lastSavedAt={autoSave.lastSavedAt} size="sm" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-app text-[11px] font-semibold theme-text-secondary shrink-0">
+              <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              POS Live
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
@@ -299,13 +334,25 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-          <CustomInput
-            label={t('transactionRef', 'Transaction Ref / TrxID')}
-            value={transactionRef}
-            onChange={(val: string) => setTransactionRef(String(val ?? ''))}
-            placeholder="Optional TrxID / Cheque #"
-          />
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-end">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold theme-text-secondary">
+                {t('transactionRef', 'Transaction Ref / TrxID')}
+              </label>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold theme-bg-accent-soft theme-accent">
+                <LockClosedIcon className="w-3 h-3" />
+                {t('serverGeneratedBadge', 'System TrxID')}
+              </span>
+            </div>
+            <div className="min-h-[42px] px-3.5 py-2.5 rounded-2xl theme-bg-app flex items-center gap-2 select-none">
+              <LockClosedIcon className="w-4 h-4 theme-text-secondary shrink-0" />
+              <span className="text-xs font-mono theme-text-secondary truncate">
+                {lastReceipt?.transaction_ref ||
+                  t('autoGeneratedByServer', 'Auto-generated by server upon payment')}
+              </span>
+            </div>
+          </div>
           <CustomInput
             label={t('cashier', 'Cashier Shift')}
             value={cashierShift}
@@ -358,6 +405,16 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
                 <span className="theme-text-secondary">{t('paymentMethod', 'Payment Method')}</span>
                 <span className="font-semibold theme-text-primary">{lastReceipt.payment_method}</span>
               </div>
+              {lastReceipt.transaction_ref && (
+                <div className="flex items-center justify-between">
+                  <span className="theme-text-secondary">
+                    {t('transactionRef', 'Transaction Ref / TrxID')}
+                  </span>
+                  <span className="font-mono font-bold theme-accent">
+                    {lastReceipt.transaction_ref}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="theme-text-secondary">{t('paid', 'Paid')}</span>
                 <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">

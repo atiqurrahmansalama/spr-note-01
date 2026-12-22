@@ -19,7 +19,7 @@ export const ur = {
   multiWardOnly: 'ایک سے زیادہ طلبہ (2+)',
   singleWardOnly: 'ایک طالب علم',
   unlinkedOnly: 'بغیر طالب علم',
-  allBranches: 'تمام شاخیں',
+  allDepartments: 'تمام شعبہ جات',
   allClasses: 'تمام درجات',
   colGuardian: 'سرپرست',
   colContact: 'رابطہ و لاگ ان',

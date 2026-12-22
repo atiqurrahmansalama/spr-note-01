@@ -41,15 +41,22 @@ const DEFAULT_FILTERS: GuardianDirectoryFilterState = {
   search: '',
   portal_status: 'ALL',
   ward_filter: 'ALL',
-  branch_id: 'ALL',
+  department_id: 'ALL',
   class_id: 'ALL',
 };
+
+export interface UseGuardianDirectoryOptions {
+  classDepartmentMap?: Record<string, string>;
+}
 
 /**
  * Shared stateful hook powering Guardian Directory, Credential Center,
  * KPI aggregation, filtering, portal toggling, credential resets, and backfill sync.
  */
-export function useGuardianDirectory(): UseGuardianDirectoryResult {
+export function useGuardianDirectory(
+  options: UseGuardianDirectoryOptions = {}
+): UseGuardianDirectoryResult {
+  const { classDepartmentMap = {} } = options;
   const { showToast } = useToast();
   const [guardians, setGuardians] = useState<GuardianRecord[]>([]);
   const [kpis, setKpis] = useState<GuardianKpis>({
@@ -106,7 +113,7 @@ export function useGuardianDirectory(): UseGuardianDirectoryResult {
     if (filters.search.trim()) count++;
     if (filters.portal_status !== 'ALL') count++;
     if (filters.ward_filter !== 'ALL') count++;
-    if (filters.branch_id !== 'ALL') count++;
+    if (filters.department_id !== 'ALL') count++;
     if (filters.class_id !== 'ALL') count++;
     return count;
   }, [filters]);
@@ -141,11 +148,13 @@ export function useGuardianDirectory(): UseGuardianDirectoryResult {
       if (filters.ward_filter === 'single' && g.wards_count !== 1) return false;
       if (filters.ward_filter === 'unlinked' && g.wards_count > 0) return false;
 
-      if (filters.branch_id !== 'ALL') {
-        const hasBranch = (g.wards || []).some(
-          (w) => String(w.branch_id || '') === String(filters.branch_id)
-        );
-        if (!hasBranch) return false;
+      if (filters.department_id !== 'ALL') {
+        const hasDepartment = (g.wards || []).some((w) => {
+          const resolvedDeptId =
+            w.department_id || (w.class_id ? classDepartmentMap[String(w.class_id)] : undefined);
+          return String(resolvedDeptId || '') === String(filters.department_id);
+        });
+        if (!hasDepartment) return false;
       }
 
       if (filters.class_id !== 'ALL') {
@@ -157,7 +166,7 @@ export function useGuardianDirectory(): UseGuardianDirectoryResult {
 
       return true;
     });
-  }, [guardians, filters]);
+  }, [guardians, filters, classDepartmentMap]);
 
   const handleTogglePortal = useCallback(
     async (guardian: GuardianRecord) => {

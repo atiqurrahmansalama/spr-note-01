@@ -1,13 +1,14 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import SettingsSplitLayout from '@/components/common/SettingsSplitLayout';
-import { CalendarIcon, ClockIcon, SettingsIcon, QrCodeIcon } from '@/components/ui/Icons';
+import { CalendarIcon, ClockIcon, SettingsIcon, QrCodeIcon, ServerStackIcon } from '@/components/ui/Icons';
 import { useTenant } from '@/context/TenantContext';
 import ClassAttendanceOffEventsPanel from './components/ClassAttendanceOffEventsPanel';
 import {
   AttendanceDefaultViewPanel,
   AttendanceTimingPoliciesPanel,
   QrScannerSettingsPanel,
+  HardwareDevicesAndGatesPanel,
   useAttendanceSettingsTranslation,
   type AttendanceSettingsSectionItem,
   type AttendanceSettingsViewProps,
@@ -49,11 +50,21 @@ export const attendanceQrSettingsSectionConfig: AttendanceSettingsSectionItem = 
   icon: QrCodeIcon,
 };
 
+export const attendanceHardwareDevicesSectionConfig: AttendanceSettingsSectionItem = {
+  id: 'hardware-devices',
+  group: 'Attendance Policies',
+  title: 'Hardware Devices & Gate Checkpoints',
+  description:
+    'Register external biometric/QR machines for Attendance, Headcount & Staff, and configure Campus Entry & Exit gates',
+  icon: ServerStackIcon,
+};
+
 const SECTIONS: AttendanceSettingsSectionItem[] = [
   attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
   attendanceEventRestrictionsSectionConfig,
   attendanceQrSettingsSectionConfig,
+  attendanceHardwareDevicesSectionConfig,
 ];
 
 /**
@@ -116,6 +127,14 @@ export default function AttendanceSettingsView({
         description: t('sectionQrSettingsDesc', sec.description),
       };
     }
+    if (sec.id === 'hardware-devices') {
+      return {
+        ...sec,
+        group: t('groupAttendancePolicies', sec.group),
+        title: t('sectionHardwareDevicesTitle', sec.title),
+        description: t('sectionHardwareDevicesDesc', sec.description),
+      };
+    }
     return {
       ...sec,
       group: t('groupAttendancePolicies', sec.group),
@@ -137,6 +156,9 @@ export default function AttendanceSettingsView({
       )}
       {activeSection === 'qr-settings' && (
         <QrScannerSettingsPanel activeTenantId={activeTenantId} />
+      )}
+      {activeSection === 'hardware-devices' && (
+        <HardwareDevicesAndGatesPanel activeTenantId={activeTenantId} />
       )}
     </div>
   );

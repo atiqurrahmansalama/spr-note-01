@@ -145,6 +145,13 @@ class MoneyReceiptSerializer(serializers.ModelSerializer):
     class Meta:
         model = MoneyReceipt
         fields = '__all__'
+        read_only_fields = (
+            'receipt_number',
+            'transaction_ref',
+            'security_hash',
+            'qr_verification_token',
+            'verification_url',
+        )
 
 
 class StaffPayHeadSerializer(serializers.ModelSerializer):

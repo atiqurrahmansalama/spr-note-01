@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { getStaffList } from '@/api/staff';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
@@ -7,6 +7,7 @@ import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { CalculatorIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type {
   CalculationType,
@@ -54,6 +55,39 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
   const [amountOrPercent, setAmountOrPercent] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+
+  const formDraft = useMemo(
+    () =>
+      mode === 'pay_head'
+        ? { code, name, headType, glAccountId, isTaxable }
+        : { staffId, payHeadId, calcType, amountOrPercent },
+    [mode, code, name, headType, glAccountId, isTaxable, staffId, payHeadId, calcType, amountOrPercent]
+  );
+
+  const restoreDraft = useCallback(
+    (updater: (prev: any) => any) => {
+      const next = updater(formDraft);
+      if (mode === 'pay_head') {
+        if (next.code !== undefined) setCode(next.code);
+        if (next.name !== undefined) setName(next.name);
+        if (next.headType !== undefined) setHeadType(next.headType);
+        if (next.glAccountId !== undefined) setGlAccountId(next.glAccountId);
+        if (next.isTaxable !== undefined) setIsTaxable(Boolean(next.isTaxable));
+      } else {
+        if (next.staffId !== undefined) setStaffId(next.staffId);
+        if (next.payHeadId !== undefined) setPayHeadId(next.payHeadId);
+        if (next.calcType !== undefined) setCalcType(next.calcType);
+        if (next.amountOrPercent !== undefined) setAmountOrPercent(next.amountOrPercent);
+      }
+    },
+    [formDraft, mode]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: `salary_config_${mode}`,
+  });
 
   useEffect(() => {
     if (mode !== 'salary_item') return;
@@ -128,6 +162,7 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
           is_active: true,
         });
       }
+      autoSave.clearDraft();
       showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -238,6 +273,9 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
         saveLabel="Save"
         isSubmitting={submitting}
         saveIcon={CalculatorIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

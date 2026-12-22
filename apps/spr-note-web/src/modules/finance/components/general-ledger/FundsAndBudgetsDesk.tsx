@@ -1,6 +1,9 @@
 import React, { useState, useMemo } from 'react';
+import ActionMenu from '@/components/ui/ActionMenu';
+import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import ProgressBar from '@/components/ui/ProgressBar';
+import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import EmptyState from '@/components/ui/EmptyState';
@@ -12,6 +15,7 @@ import {
   LockIcon,
   LockOpenIcon,
   PlusIcon,
+  SearchIcon,
   TrashIcon,
 } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
@@ -24,6 +28,7 @@ interface FundsAndBudgetsDeskProps {
   fiscalYears: FiscalYear[];
   budgets: DepartmentBudget[];
   loading?: boolean;
+  onRefresh?: () => void;
   onOpenCreateFund: () => void;
   onOpenCreateFiscalYear: () => void;
   onOpenCreateBudget: () => void;
@@ -36,6 +41,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
   fiscalYears,
   budgets,
   loading = false,
+  onRefresh,
   onOpenCreateFund,
   onOpenCreateFiscalYear,
   onOpenCreateBudget,
@@ -46,9 +52,36 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
   const { showToast } = useToast() as any;
 
   const [subView, setSubView] = useState<'funds' | 'budgets' | 'fiscal_years'>('funds');
+  const [searchTerm, setSearchTerm] = useState<string>('');
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DepartmentBudget | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const filteredFunds = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return funds.filter(
+      (f) =>
+        !q ||
+        f.fund_code.toLowerCase().includes(q) ||
+        f.name.toLowerCase().includes(q) ||
+        (f.fund_type || '').toLowerCase().includes(q)
+    );
+  }, [funds, searchTerm]);
+
+  const filteredBudgets = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return budgets.filter(
+      (b) =>
+        !q ||
+        (b.department_name || '').toLowerCase().includes(q) ||
+        (b.fiscal_year_name || '').toLowerCase().includes(q)
+    );
+  }, [budgets, searchTerm]);
+
+  const filteredFiscalYears = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return fiscalYears.filter((fy) => !q || fy.name.toLowerCase().includes(q));
+  }, [fiscalYears, searchTerm]);
 
   const handleToggleLock = async (fy: FiscalYear) => {
     setTogglingId(fy.id);
@@ -190,14 +223,16 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
         header: t('action', 'Action'),
         align: 'right',
         render: (b) => (
-          <CustomButton
-            size="xs"
-            variant="danger"
-            icon={TrashIcon}
-            onClick={() => setDeleteTarget(b)}
-          >
-            Delete
-          </CustomButton>
+          <ActionMenu
+            items={[
+              {
+                label: t('deleteAction', 'Delete'),
+                icon: TrashIcon,
+                danger: true,
+                onClick: () => setDeleteTarget(b),
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -270,73 +305,76 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
       : t('newFiscalYear', 'New Fiscal Year');
 
   return (
-    <div className="@container rounded-3xl border-0 theme-bg-surface shadow-xs p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
-            <ChartBarIcon className="w-4 h-4" />
+    <div className="@container space-y-4">
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchTerm}
+              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
+              placeholder="Search fund, department budget, or fiscal year..."
+            />
+            <div className="flex items-end">
+              <SegmentedSwitch
+                value={subView}
+                onChange={(v: any) => setSubView(v)}
+                options={[
+                  { value: 'funds', label: `${t('fundAllocation', 'Funds')} (${funds.length})` },
+                  { value: 'budgets', label: `${t('departmentBudgets', 'Budgets')} (${budgets.length})` },
+                  { value: 'fiscal_years', label: `${t('fiscalYears', 'Fiscal Years')} (${fiscalYears.length})` },
+                ]}
+              />
+            </div>
           </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
-              {t('fundsAndBudgets', 'Funds, Budgets & Fiscal Years')}
-            </h3>
-            <p className="text-xs theme-text-secondary">
-              Multi-fund capital isolation, department budgets, and period closing controls
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SegmentedSwitch
-            value={subView}
-            onChange={(v: any) => setSubView(v)}
-            options={[
-              { value: 'funds', label: `${t('fundAllocation', 'Funds')} (${funds.length})` },
-              { value: 'budgets', label: `${t('departmentBudgets', 'Budgets')} (${budgets.length})` },
-              { value: 'fiscal_years', label: `${t('fiscalYears', 'Fiscal Years')} (${fiscalYears.length})` },
-            ]}
-          />
+        }
+        hasActiveFilters={Boolean(searchTerm)}
+        onResetFilters={() => setSearchTerm('')}
+        onRefresh={onRefresh}
+        isRefreshing={loading}
+        footerActions={
           <CustomButton size="sm" variant="primary" icon={PlusIcon} onClick={handlePrimaryAdd}>
             {addLabel}
           </CustomButton>
-        </div>
-      </div>
+        }
+      />
 
       {loading ? (
         <FinanceSkeleton compact />
       ) : subView === 'funds' ? (
-        funds.length === 0 ? (
+        filteredFunds.length === 0 ? (
           <EmptyState
             icon={BuildingLibraryIcon}
             title={t('noRecordsFound', 'No segregated funds created')}
             description="Create Zakat, General, Waqf, or Examination funds for strict capital tracking."
           />
         ) : (
-          <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-            <DataTable data={funds} columns={fundColumns} rowKey="id" />
+          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+            <DataTable data={filteredFunds} columns={fundColumns} rowKey="id" />
           </div>
         )
       ) : subView === 'budgets' ? (
-        budgets.length === 0 ? (
+        filteredBudgets.length === 0 ? (
           <EmptyState
             icon={ChartBarIcon}
             title={t('noRecordsFound', 'No department budgets allocated')}
             description="Allocate departmental spending limits per fiscal year."
           />
         ) : (
-          <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-            <DataTable data={budgets} columns={budgetColumns} rowKey="id" />
+          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+            <DataTable data={filteredBudgets} columns={budgetColumns} rowKey="id" />
           </div>
         )
-      ) : fiscalYears.length === 0 ? (
+      ) : filteredFiscalYears.length === 0 ? (
         <EmptyState
           icon={CalendarIcon}
           title={t('noRecordsFound', 'No fiscal years configured')}
           description="Define accounting fiscal years and closing locks."
         />
       ) : (
-        <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-          <DataTable data={fiscalYears} columns={fyColumns} rowKey="id" />
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
+          <DataTable data={filteredFiscalYears} columns={fyColumns} rowKey="id" />
         </div>
       )}
 

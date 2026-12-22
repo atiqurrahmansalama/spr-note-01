@@ -1,42 +1,51 @@
 import React from 'react';
-import { InfoIcon } from '@/components/ui/Icons';
+import { CheckIcon, InfoIcon } from '@/components/ui/Icons';
 
-const COLOR_MAP: Record<string, { icon: string; value: string }> = {
+const COLOR_MAP: Record<string, { icon: string; value: string; badge: string }> = {
   accent: {
-    icon: 'theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20',
+    icon: 'theme-bg-accent-soft theme-accent border-0',
     value: 'theme-accent',
+    badge: 'theme-bg-accent-soft theme-accent',
   },
   default: {
-    icon: 'theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20',
+    icon: 'theme-bg-accent-soft theme-accent border-0',
     value: 'theme-text-primary',
+    badge: 'theme-bg-app theme-text-secondary',
   },
   primary: {
-    icon: 'theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20',
+    icon: 'theme-bg-accent-soft theme-accent border-0',
     value: 'theme-text-primary',
+    badge: 'theme-bg-accent-soft theme-accent',
   },
   sky: {
-    icon: 'theme-bg-sky-soft text-sky-600 dark:text-sky-400 border border-sky-500/20',
+    icon: 'theme-bg-sky-soft text-sky-600 dark:text-sky-400 border-0',
     value: 'text-sky-600 dark:text-sky-400',
+    badge: 'theme-bg-sky-soft text-sky-600 dark:text-sky-400',
   },
   emerald: {
-    icon: 'theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
+    icon: 'theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400 border-0',
     value: 'text-emerald-600 dark:text-emerald-400',
+    badge: 'theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400',
   },
   purple: {
-    icon: 'theme-bg-purple-soft text-purple-600 dark:text-purple-400 border border-purple-500/20',
+    icon: 'theme-bg-purple-soft text-purple-600 dark:text-purple-400 border-0',
     value: 'text-purple-600 dark:text-purple-400',
+    badge: 'theme-bg-purple-soft text-purple-600 dark:text-purple-400',
   },
   amber: {
-    icon: 'theme-bg-amber-soft text-amber-600 dark:text-amber-400 border border-amber-500/20',
+    icon: 'theme-bg-amber-soft text-amber-600 dark:text-amber-400 border-0',
     value: 'text-amber-600 dark:text-amber-400',
+    badge: 'theme-bg-amber-soft text-amber-600 dark:text-amber-400',
   },
   rose: {
-    icon: 'theme-bg-rose-soft text-rose-600 dark:text-rose-400 border border-rose-500/20',
+    icon: 'theme-bg-rose-soft text-rose-600 dark:text-rose-400 border-0',
     value: 'text-rose-600 dark:text-rose-400',
+    badge: 'theme-bg-rose-soft text-rose-600 dark:text-rose-400',
   },
   indigo: {
-    icon: 'theme-bg-indigo-soft text-indigo-600 dark:text-indigo-400 border border-indigo-500/20',
+    icon: 'theme-bg-indigo-soft text-indigo-600 dark:text-indigo-400 border-0',
     value: 'text-indigo-600 dark:text-indigo-400',
+    badge: 'theme-bg-indigo-soft text-indigo-600 dark:text-indigo-400',
   },
 };
 
@@ -57,6 +66,7 @@ export interface MetricItem {
   color?: 'accent' | 'default' | 'primary' | 'sky' | 'emerald' | 'purple' | 'amber' | 'rose' | 'indigo' | string;
   density?: MetricCardDensity;
   variant?: MetricCardVariant;
+  active?: boolean;
   onClick?: () => void;
   className?: string;
   title?: string;
@@ -80,6 +90,7 @@ export interface MetricCardProps {
   color?: string;
   density?: MetricCardDensity;
   variant?: MetricCardVariant;
+  active?: boolean;
   onClick?: () => void;
   className?: string;
   title?: string;
@@ -103,6 +114,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   color = 'default',
   density = 'default',
   variant = 'surface',
+  active = false,
   onClick,
   className = '',
   title,
@@ -113,23 +125,42 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   iconWrapperClassName = '',
   children,
 }) => {
+  const colorConfig = COLOR_MAP[color] || COLOR_MAP.default;
+
   // Enterprise KPI Card Variant (Borderless soft surface per Rule 14, clean typography & subtle hover elevation)
   if (variant === 'kpi') {
+    const kpiSurfaceClass = active
+      ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 border-0 ring-0 shadow-xs'
+      : 'theme-bg-surface border-0 ring-0 shadow-xs';
     return (
       <div
         onClick={onClick}
         title={title}
-        className={`theme-bg-surface border-0 ring-0 shadow-xs rounded-2xl p-2.5 @[480px]:p-3 @[1100px]:p-3.5 space-y-1.5 @[1100px]:space-y-2 transition-all duration-200 select-none min-w-0 ${
-          onClick ? 'cursor-pointer hover:theme-bg-sub/30 hover:shadow-sm active:scale-[0.99]' : ''
+        className={`${kpiSurfaceClass} rounded-2xl @[1100px]:rounded-3xl p-3 @[480px]:p-3.5 @[1100px]:p-4 space-y-2 transition-all duration-200 select-none min-w-0 flex flex-col justify-between ${
+          onClick
+            ? 'cursor-pointer hover:bg-[var(--accent-main)]/10 hover:shadow-sm active:scale-[0.99]'
+            : ''
         } ${className}`}
       >
-        {/* 1. Header: Label + Info Indicator / Icon */}
-        <div className="flex items-center justify-between text-[10px] @[1100px]:text-[11px] font-bold tracking-wider uppercase theme-text-secondary">
-          <span className={`truncate ${labelClassName}`}>{label}</span>
-          {Icon ? (
-            <Icon className={`w-3.5 h-3.5 theme-text-secondary opacity-50 shrink-0 ml-1 ${iconClassName}`} />
+        {/* 1. Header: Label + Soft Borderless Icon Badge or Selection Check */}
+        <div className="flex items-start justify-between gap-2">
+          <span
+            className={`text-[10px] @[1100px]:text-[11px] font-bold tracking-wider uppercase theme-text-secondary line-clamp-2 pt-0.5 ${labelClassName}`}
+          >
+            {label}
+          </span>
+          {active ? (
+            <span className="w-6 h-6 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0">
+              <CheckIcon className="w-3.5 h-3.5" />
+            </span>
+          ) : Icon ? (
+            <div
+              className={`w-7 h-7 @[1100px]:w-8 @[1100px]:h-8 rounded-xl flex items-center justify-center shrink-0 ${colorConfig.icon} ${iconWrapperClassName}`}
+            >
+              <Icon className={`w-3.5 h-3.5 @[1100px]:w-4 @[1100px]:h-4 ${iconClassName}`} />
+            </div>
           ) : (
-            <InfoIcon className="w-3.5 h-3.5 theme-text-secondary opacity-50 shrink-0 ml-1" />
+            <InfoIcon className="w-3.5 h-3.5 theme-text-secondary opacity-50 shrink-0 mt-0.5" />
           )}
         </div>
 
@@ -137,7 +168,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <div className="flex items-end justify-between gap-2 @[1100px]:gap-3">
           <div className="space-y-0.5 min-w-0 flex-1">
             <span
-              className={`text-lg @[480px]:text-xl @[1100px]:text-2xl font-extrabold theme-text-primary tracking-tight font-mono block truncate ${valueClassName}`}
+              className={`text-lg @[480px]:text-xl @[1100px]:text-2xl font-extrabold tracking-tight font-mono block truncate ${
+                color !== 'default' && color !== 'primary' ? colorConfig.value : 'theme-text-primary'
+              } ${valueClassName}`}
             >
               {value ?? 0}
             </span>
@@ -155,56 +188,60 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
         {/* 3. Footer: Trend Delta Indicator or Badge */}
         {(badge || footer) && (
-          <div className="flex items-center gap-1.5 pt-1 @[1100px]:pt-1.5 text-[10px] @[1100px]:text-[11px] font-mono truncate">
-            {footer || (
-              typeof badge === 'string' ? (
-                <span className="theme-accent font-bold truncate">{badge}</span>
+          <div className="flex items-center gap-1.5 pt-0.5 text-[10px] @[1100px]:text-[11px] font-medium truncate">
+            {footer ||
+              (typeof badge === 'string' ? (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold truncate ${colorConfig.badge}`}>
+                  {badge}
+                </span>
               ) : (
                 badge
-              )
-            )}
+              ))}
           </div>
         )}
       </div>
     );
   }
-  const colorConfig = COLOR_MAP[color] || COLOR_MAP.default;
 
   // Density configurations
   const densityStyles = {
     compact: {
-      card: 'p-2.5 @sm:p-3 rounded-xl gap-2',
+      card: 'p-2.5 @[480px]:p-3 rounded-2xl gap-2',
       label: 'text-[10px] uppercase font-bold tracking-wider',
-      value: 'text-sm @sm:text-base font-bold',
+      value: 'text-sm @[480px]:text-base font-bold',
       subLabel: 'text-[9px]',
-      iconBox: 'w-7 h-7 @sm:w-8 @sm:h-8 rounded-lg',
-      icon: 'w-3.5 h-3.5 @sm:w-4 @sm:h-4',
+      iconBox: 'w-7 h-7 @[480px]:w-8 @[480px]:h-8 rounded-xl',
+      icon: 'w-3.5 h-3.5 @[480px]:w-4 @[480px]:h-4',
     },
     minimal: {
-      card: 'p-2 rounded-lg gap-1.5',
+      card: 'p-2 rounded-xl gap-1.5',
       label: 'text-[9px] uppercase font-semibold tracking-wide',
-      value: 'text-xs @sm:text-sm font-bold',
+      value: 'text-xs @[480px]:text-sm font-bold',
       subLabel: 'text-[8px]',
-      iconBox: 'w-6 h-6 rounded-md',
+      iconBox: 'w-6 h-6 rounded-lg',
       icon: 'w-3 h-3',
     },
     default: {
-      card: 'p-3 @sm:p-4 rounded-2xl gap-2.5',
-      label: 'text-[10px] @sm:text-[11px] font-semibold',
-      value: 'text-base @sm:text-lg font-bold',
-      subLabel: 'text-[9px] @sm:text-[10px]',
-      iconBox: 'w-8 h-8 @sm:w-10 @sm:h-10 rounded-xl',
-      icon: 'w-4 h-4 @sm:w-5 @sm:h-5',
+      card: 'p-3.5 @[480px]:p-4 rounded-2xl @[480px]:rounded-3xl gap-2.5',
+      label: 'text-[10px] @[480px]:text-[11px] font-semibold',
+      value: 'text-base @[480px]:text-lg font-bold font-mono',
+      subLabel: 'text-[9px] @[480px]:text-[10px]',
+      iconBox: 'w-8 h-8 @[480px]:w-10 @[480px]:h-10 rounded-xl',
+      icon: 'w-4 h-4 @[480px]:w-5 @[480px]:h-5',
     },
   }[density];
 
-  // Variant surface styles
+  // Variant surface styles (100% Borderless soft-surface per Rule 14)
   const variantStyles = {
-    surface: 'theme-bg-surface border theme-border shadow-xs',
-    sub: 'theme-bg-sub/25 border theme-border shadow-2xs',
-    outline: 'bg-transparent border theme-border',
-    flat: 'theme-bg-sub/35 border-0',
+    surface: 'theme-bg-surface border-0 ring-0 shadow-xs',
+    sub: 'theme-bg-app border-0 ring-0',
+    outline: 'theme-bg-app/60 border-0 ring-0',
+    flat: 'theme-bg-sub/35 border-0 ring-0',
   }[variant];
+
+  const cardHighlight = active
+    ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 border-0 ring-0 shadow-xs'
+    : variantStyles;
 
   // Layout arrangement based on iconPosition
   const isLeftIcon = iconPosition === 'left';
@@ -214,7 +251,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     <div
       onClick={onClick}
       title={title}
-      className={`transition-all min-w-0 ${variantStyles} ${densityStyles.card} ${
+      className={`transition-all min-w-0 ${cardHighlight} ${densityStyles.card} ${
         isTopIcon
           ? 'flex flex-col'
           : isLeftIcon
@@ -360,6 +397,7 @@ export const MetricsGrid: React.FC<MetricsGridProps> = ({
           color={item.color || 'default'}
           density={item.density || density}
           variant={item.variant || variant}
+          active={item.active}
           onClick={item.onClick}
           className={item.className}
           title={item.title}

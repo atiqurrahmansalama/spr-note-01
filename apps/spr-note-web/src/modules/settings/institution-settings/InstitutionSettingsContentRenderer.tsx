@@ -172,6 +172,13 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
         </div>
       )}
 
+      {/* Section 2.85: Hardware Devices & Gate Checkpoints */}
+      {currentRenderSection === "hardware-devices" && (
+        <div className="w-full animate-fade-in">
+          <AttendanceSettingsView isEmbedded={true} activeSectionOverride="hardware-devices" />
+        </div>
+      )}
+
       {/* Section: Admission Policies & Field Controls */}
       {currentRenderSection === "admission-settings" && (
         <div className="w-full animate-fade-in">

@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import { ScaleIcon, PlusIcon, TrashIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
+import { useFinanceAutoSave } from '../../hooks';
 import { useFinanceTranslation } from '../../locales';
 import type { ChartOfAccount, InstitutionalFund, VoucherType, EntryType } from '../../types';
 
@@ -42,6 +43,29 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
     { id: '2', account_id: '', entry_type: 'CREDIT', amount: '', description: '', fund_id: '' },
   ]);
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  const formDraft = useMemo(
+    () => ({ voucherType, dateVal, referenceNo, narration, lines }),
+    [voucherType, dateVal, referenceNo, narration, lines]
+  );
+
+  const restoreDraft = useCallback(
+    (updater: (prev: typeof formDraft) => typeof formDraft) => {
+      const next = updater(formDraft);
+      if (next.voucherType !== undefined) setVoucherType(next.voucherType);
+      if (next.dateVal !== undefined) setDateVal(next.dateVal);
+      if (next.referenceNo !== undefined) setReferenceNo(next.referenceNo);
+      if (next.narration !== undefined) setNarration(next.narration);
+      if (Array.isArray(next.lines) && next.lines.length >= 2) setLines(next.lines);
+    },
+    [formDraft]
+  );
+
+  const autoSave = useFinanceAutoSave({
+    formData: formDraft,
+    setFormData: restoreDraft,
+    formKey: 'create_voucher',
+  });
 
   const accountOptions = useMemo(
     () =>
@@ -135,6 +159,7 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
         narration,
         entries: formattedEntries,
       });
+      autoSave.clearDraft();
       showToast(t('savedSuccess', 'Saved successfully'), 'success');
       onClose();
     } catch (err: unknown) {
@@ -171,7 +196,7 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
             <CustomInput
-              label={t('transactionRef', 'Reference #')}
+              label={t('externalBillRef', 'External Bill / Cheque Ref')}
               value={referenceNo}
               onChange={(val: string) => setReferenceNo(String(val ?? ''))}
               placeholder="Bill / Cheque #"
@@ -189,7 +214,7 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
         <DrawerSection
           title="Double-Entry Journal Lines"
           icon={ScaleIcon}
-          action={
+          headerRight={
             <CustomButton size="xs" variant="sub" icon={PlusIcon} onClick={handleAddLine}>
               Add Line
             </CustomButton>
@@ -301,6 +326,9 @@ export const CreateVoucherDrawer: React.FC<CreateVoucherDrawerProps> = ({
         isSubmitting={submitting}
         isSaveDisabled={!isBalanced}
         saveIcon={ScaleIcon}
+        showAutoSave
+        autoSaveStatus={autoSave.status}
+        lastSavedAt={autoSave.lastSavedAt}
       />
     </form>
   );

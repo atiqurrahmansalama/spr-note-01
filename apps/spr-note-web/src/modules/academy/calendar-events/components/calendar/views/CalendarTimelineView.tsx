@@ -93,7 +93,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
             onSetCurrentDate(new Date(y, m, d));
           }
         }}
-        className={`flex items-stretch overflow-x-auto scrollbar-none select-none min-w-0 cursor-grab active:cursor-grabbing border-0 gap-1.5 ${
+        className={`relative flex items-stretch overflow-x-auto scrollbar-none select-none min-w-0 cursor-grab active:cursor-grabbing border-0 gap-1.5 ${
           embeddedSurface ? 'pb-2' : 'p-2 sm:p-3 theme-bg-surface'
         }`}
       >
@@ -146,9 +146,6 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               </span>
             )}
           </div>
-          <span className="text-[11px] font-mono theme-text-secondary">
-            {selectedDayEvents.length} {selectedDayEvents.length === 1 ? 'entry' : 'entries'}
-          </span>
         </div>
 
         {/* Timeline Cards Container */}

@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import FilterBox from '@/components/ui/FilterBox';
 import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
+import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   TrendingUpIcon,
   TrendingDownIcon,
   WalletIcon,
-  RefreshIcon,
   PrinterIcon,
   DownloadIcon,
+  SearchIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -27,10 +30,28 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
   onFetch,
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sectionFilter, setSectionFilter] = useState<'ALL' | 'REVENUE' | 'EXPENSE'>('ALL');
 
   useEffect(() => {
     onFetch();
   }, [onFetch]);
+
+  const filteredRevenues = useMemo(() => {
+    if (sectionFilter === 'EXPENSE') return [];
+    const q = searchQuery.toLowerCase().trim();
+    return (data?.revenues || []).filter(
+      (r) => !q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)
+    );
+  }, [data, searchQuery, sectionFilter]);
+
+  const filteredExpenses = useMemo(() => {
+    if (sectionFilter === 'REVENUE') return [];
+    const q = searchQuery.toLowerCase().trim();
+    return (data?.expenses || []).filter(
+      (ex) => !q || ex.code.toLowerCase().includes(q) || ex.name.toLowerCase().includes(q)
+    );
+  }, [data, searchQuery, sectionFilter]);
 
   const metrics: MetricItem[] = useMemo(() => {
     if (!data) return [];
@@ -53,7 +74,10 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
         id: 'net_surplus',
         label: t('netSurplus', 'Net Surplus / Deficit'),
         value: `৳ ${formatNumber(data.net_surplus)}`,
-        subLabel: data.net_surplus >= 0 ? 'Operating Surplus' : 'Operating Deficit',
+        subLabel:
+          data.net_surplus >= 0
+            ? t('operatingSurplus', 'Operating Surplus')
+            : t('operatingDeficit', 'Operating Deficit'),
         icon: WalletIcon,
         color: data.net_surplus >= 0 ? 'emerald' : 'rose',
       },
@@ -64,8 +88,8 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
     if (!data) return;
     const rows = [
       ['Type', 'Code', 'Account', 'Amount'],
-      ...data.revenues.map((r) => ['REVENUE', r.code, `"${r.name}"`, r.amount]),
-      ...data.expenses.map((ex) => ['EXPENSE', ex.code, `"${ex.name}"`, ex.amount]),
+      ...filteredRevenues.map((r) => ['REVENUE', r.code, `"${r.name}"`, r.amount]),
+      ...filteredExpenses.map((ex) => ['EXPENSE', ex.code, `"${ex.name}"`, ex.amount]),
     ];
     const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], {
       type: 'text/csv;charset=utf-8;',
@@ -105,58 +129,80 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
   );
 
   return (
-    <div className="@container space-y-5">
-      <div className="rounded-3xl border-0 theme-bg-surface shadow-xs p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <TrendingUpIcon className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
-              {t('profitLoss', 'Income & Expense Statement')}
-            </h3>
-            <p className="text-xs theme-text-secondary">
-              Operating revenues against institutional expenses
-            </p>
-          </div>
-        </div>
+    <div className="@container space-y-4">
+      {data && (
+        <MetricsGrid
+          items={metrics}
+          variant="kpi"
+          cols={3}
+          className="grid-cols-1 @[520px]:grid-cols-3 gap-3.5"
+        />
+      )}
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <CustomButton size="sm" variant="sub" icon={RefreshIcon} onClick={onFetch}>
-            {t('refreshData', 'Refresh')}
-          </CustomButton>
-          <CustomButton
-            size="sm"
-            variant="sub"
-            icon={DownloadIcon}
-            disabled={!data}
-            onClick={handleExportCsv}
-          >
-            Export CSV
-          </CustomButton>
-          <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-            {t('printReceipt', 'Print')}
-          </CustomButton>
-        </div>
-      </div>
+      <FilterBox
+        primaryRow={
+          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
+            <CustomInput
+              label={t('searchPlaceholder', 'Search')}
+              icon={SearchIcon}
+              value={searchQuery}
+              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
+              placeholder="Search revenue or expense account..."
+            />
+            <CustomSelect
+              label={t('voucherType', 'Statement Section')}
+              value={sectionFilter}
+              onChange={(val: string) =>
+                setSectionFilter((val as 'ALL' | 'REVENUE' | 'EXPENSE') || 'ALL')
+              }
+              options={[
+                { value: 'ALL', label: t('allCategories', 'All Categories') },
+                { value: 'REVENUE', label: t('revenue', 'Revenue & Income') },
+                { value: 'EXPENSE', label: t('expense', 'Expenses') },
+              ]}
+            />
+          </div>
+        }
+        hasActiveFilters={Boolean(searchQuery || sectionFilter !== 'ALL')}
+        onResetFilters={() => {
+          setSearchQuery('');
+          setSectionFilter('ALL');
+        }}
+        onRefresh={onFetch}
+        isRefreshing={loading}
+        footerActions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <CustomButton
+              size="sm"
+              variant="sub"
+              icon={DownloadIcon}
+              disabled={!data}
+              onClick={handleExportCsv}
+            >
+              Export CSV
+            </CustomButton>
+            <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
+              {t('printReceipt', 'Print')}
+            </CustomButton>
+          </div>
+        }
+      />
 
       {loading || !data ? (
         <FinanceSkeleton compact />
-      ) : data.revenues.length === 0 && data.expenses.length === 0 ? (
+      ) : filteredRevenues.length === 0 && filteredExpenses.length === 0 ? (
         <EmptyState
           icon={TrendingUpIcon}
           title={t('noRecordsFound', 'No revenue or expense activity yet')}
           description="Income and expense statement populates automatically from posted vouchers and fee receipts."
         />
       ) : (
-        <>
-          <MetricsGrid
-            items={metrics}
-            cols={3}
-            className="grid-cols-1 @[520px]:grid-cols-3 gap-3.5"
-          />
-
-          <div className="grid grid-cols-1 @[820px]:grid-cols-2 gap-5">
+        <div
+          className={`grid grid-cols-1 ${
+            sectionFilter === 'ALL' ? '@[820px]:grid-cols-2' : ''
+          } gap-5`}
+        >
+          {sectionFilter !== 'EXPENSE' && (
             <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-4 space-y-3">
               <div className="flex items-center justify-between px-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
@@ -166,9 +212,11 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
                   ৳ {formatNumber(data.total_revenue)}
                 </span>
               </div>
-              <DataTable data={data.revenues} columns={columns} rowKey="id" />
+              <DataTable data={filteredRevenues} columns={columns} rowKey="id" />
             </div>
+          )}
 
+          {sectionFilter !== 'REVENUE' && (
             <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-4 space-y-3">
               <div className="flex items-center justify-between px-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
@@ -178,10 +226,10 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
                   ৳ {formatNumber(data.total_expense)}
                 </span>
               </div>
-              <DataTable data={data.expenses} columns={columns} rowKey="id" />
+              <DataTable data={filteredExpenses} columns={columns} rowKey="id" />
             </div>
-          </div>
-        </>
+          )}
+        </div>
       )}
     </div>
   );
