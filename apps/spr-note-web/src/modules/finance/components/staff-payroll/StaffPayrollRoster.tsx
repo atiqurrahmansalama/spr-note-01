@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -11,7 +10,6 @@ import { ConfirmModal } from '@/components/ui/Modal';
 import {
   CalculatorIcon,
   PrinterIcon,
-  SearchIcon,
   WalletIcon,
   CheckCircleIcon,
   TrendingDownIcon,
@@ -64,7 +62,6 @@ export const StaffPayrollRoster: React.FC<StaffPayrollRosterProps> = ({
   const { showToast } = useToast() as any;
 
   const [subView, setSubView] = useState<'expenses' | 'payslips' | 'runs' | 'advances' | 'waivers'>('expenses');
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -78,51 +75,14 @@ export const StaffPayrollRoster: React.FC<StaffPayrollRosterProps> = ({
   );
 
   const filteredExpenses = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return institutionalExpenseVouchers.filter((v) => {
-      const statusOk = statusFilter === 'ALL' || v.status === statusFilter;
-      const searchOk =
-        !q ||
-        v.voucher_number.toLowerCase().includes(q) ||
-        (v.narration || '').toLowerCase().includes(q) ||
-        (v.reference_no || '').toLowerCase().includes(q) ||
-        (v.entries || []).some((e) => (e.account_name || '').toLowerCase().includes(q));
-      return statusOk && searchOk;
-    });
-  }, [institutionalExpenseVouchers, searchTerm, statusFilter]);
-
-  const filteredPayslips = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return payslips.filter(
-      (slip) =>
-        !q ||
-        (slip.staff_name || '').toLowerCase().includes(q) ||
-        (slip.staff_employee_id || '').toLowerCase().includes(q) ||
-        (slip.payslip_number || '').toLowerCase().includes(q)
+    return institutionalExpenseVouchers.filter(
+      (v) => statusFilter === 'ALL' || v.status === statusFilter
     );
-  }, [payslips, searchTerm]);
+  }, [institutionalExpenseVouchers, statusFilter]);
 
-  const filteredAdvances = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return advances.filter(
-      (a) =>
-        !q ||
-        (a.staff_name || '').toLowerCase().includes(q) ||
-        (a.staff_employee_id || '').toLowerCase().includes(q) ||
-        (a.purpose || '').toLowerCase().includes(q)
-    );
-  }, [advances, searchTerm]);
-
-  const filteredWaivers = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return waivers.filter(
-      (w) =>
-        !q ||
-        (w.student_name || '').toLowerCase().includes(q) ||
-        (w.fee_head_name || '').toLowerCase().includes(q) ||
-        (w.reason || '').toLowerCase().includes(q)
-    );
-  }, [waivers, searchTerm]);
+  const filteredPayslips = payslips;
+  const filteredAdvances = advances;
+  const filteredWaivers = waivers;
 
   const handleDisburse = async (advId: string) => {
     setDisbursingId(advId);
@@ -561,20 +521,7 @@ export const StaffPayrollRoster: React.FC<StaffPayrollRosterProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-3 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => {
-                setSearchTerm(String(val ?? ''));
-                setCurrentPage(1);
-              }}
-              placeholder={t(
-                'searchExpensePlaceholder',
-                'Search expense, payee, bill #, employee, or waiver...'
-              )}
-            />
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
             <CustomSelect
               label={t('registerTypeLabel', 'Register Type')}
               value={subView}
@@ -602,13 +549,12 @@ export const StaffPayrollRoster: React.FC<StaffPayrollRosterProps> = ({
                 ]}
               />
             ) : (
-              <div className="hidden @[560px]:block" />
+              <div className="hidden @[520px]:block" />
             )}
           </div>
         }
-        hasActiveFilters={Boolean(searchTerm || statusFilter !== 'ALL')}
+        hasActiveFilters={statusFilter !== 'ALL'}
         onResetFilters={() => {
-          setSearchTerm('');
           setStatusFilter('ALL');
           setCurrentPage(1);
         }}

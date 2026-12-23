@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../../../../i18n';
 import { CalendarIcon } from '../../../../../components/ui/Icons';
 import useDashboardCalendarSync from '../../../hooks/useDashboardCalendarSync';
 
@@ -29,9 +30,10 @@ export interface AgendaScheduleWidgetProps {
 }
 
 export default function AgendaScheduleWidget({
-  title = 'Daily Agenda & Schedule',
+  title,
   className = '',
 }: AgendaScheduleWidgetProps) {
+  const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { events, handleSaveEvent, handleDeleteEvent } = useDashboardCalendarSync('ALL');
 
@@ -51,7 +53,7 @@ export default function AgendaScheduleWidget({
           </div>
           <div className="min-w-0">
             <h3 className="text-xs @sm:text-sm font-bold theme-text-primary leading-tight truncate">
-              {title}
+              {title || t('dailyAgendaScheduleTitle', 'Daily Agenda & Schedule')}
             </h3>
           </div>
         </div>
@@ -62,7 +64,7 @@ export default function AgendaScheduleWidget({
           onClick={handleNavigateToHub}
           className="px-1.5 py-1 text-[11px] @sm:text-xs font-semibold theme-text-secondary hover:theme-text-primary hover:underline transition-colors cursor-pointer border-0 bg-transparent select-none shrink-0"
         >
-          Detail View
+          {t('detailView', 'Detail View')}
         </button>
       </div>
 

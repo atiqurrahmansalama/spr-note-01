@@ -504,6 +504,7 @@ function SidebarContainerComponent({
   const { isMultiTenantAdmin, isAcademyAdmin } = useTenant();
   // Parent options are collapsed by default
   const [openSubMenus, setOpenSubMenus] = useState<Record<string, boolean>>({});
+  const lastToggledParentIdRef = useRef<string | null>(null);
 
   // Optimistic active path for 0ms instantaneous active state feedback on click
   const [optimisticActivePath, setOptimisticActivePath] = useState<string | null>(null);
@@ -515,6 +516,7 @@ function SidebarContainerComponent({
   const effectivePath = optimisticActivePath || currentPath;
 
   const toggleSubMenu = useCallback((menuName: string, currentEffectiveOpen?: boolean) => {
+    lastToggledParentIdRef.current = menuName;
     setOpenSubMenus((prev) => {
       const isCurrentlyOpen = currentEffectiveOpen !== undefined 
         ? currentEffectiveOpen 
@@ -615,12 +617,42 @@ function SidebarContainerComponent({
 
   const navRef = useRef<HTMLElement | null>(null);
 
-  // Smoothly scroll the sidebar nav container so the active item sits vertically centered
+  // Smoothly scroll the sidebar nav container so either the clicked parent group or active route sits centered
   useEffect(() => {
     if (!isOpen) return;
     const timer = window.setTimeout(() => {
       const navEl = navRef.current;
       if (!navEl) return;
+
+      const toggledParentId = lastToggledParentIdRef.current;
+      if (toggledParentId) {
+        lastToggledParentIdRef.current = null;
+        const safeId =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(toggledParentId)
+            : toggledParentId.replace(/"/g, '\\"');
+        const groupEl = navEl.querySelector(`[data-sidebar-group="${safeId}"]`) as HTMLElement | null;
+        const parentBtnEl = navEl.querySelector(`[data-sidebar-parent="${safeId}"]`) as HTMLElement | null;
+        const targetEl = groupEl || parentBtnEl;
+        if (targetEl) {
+          const navRect = navEl.getBoundingClientRect();
+          const groupRect = targetEl.getBoundingClientRect();
+          const parentRect = (parentBtnEl || targetEl).getBoundingClientRect();
+          const groupTopWithinNav = groupRect.top - navRect.top + navEl.scrollTop;
+          const parentTopWithinNav = parentRect.top - navRect.top + navEl.scrollTop;
+          const centeredGroupTop = Math.max(
+            0,
+            groupTopWithinNav - navEl.clientHeight / 2 + groupRect.height / 2
+          );
+          const targetScrollTop = Math.min(centeredGroupTop, Math.max(0, parentTopWithinNav - 20));
+          navEl.scrollTo({
+            top: targetScrollTop,
+            behavior: "smooth",
+          });
+          return;
+        }
+      }
+
       const activeEl = navEl.querySelector('[data-sidebar-active="true"]') as HTMLElement | null;
       if (!activeEl) return;
       const navRect = navEl.getBoundingClientRect();
@@ -661,15 +693,17 @@ function SidebarContainerComponent({
           <div className="px-4 py-3.5 border-b theme-border flex justify-between items-center shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl theme-bg-accent theme-accent-text flex items-center justify-center font-bold text-xs shadow-sm">
-                TO
+                {t('brandShort', 'TO')}
               </div>
-              <span className="font-bold theme-text-primary text-base tracking-normal">TaleemOS</span>
+              <span className="font-bold theme-text-primary text-base tracking-normal">
+                {t('brandName', 'TaleemOS')}
+              </span>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="p-2 rounded-xl theme-text-secondary hover:theme-text-primary hover:theme-bg-sub transition-colors cursor-pointer flex items-center justify-center text-sm"
-              title="Close Navigation"
+              title={t('closeNavigation', 'Close Navigation')}
             >
               ✕
             </button>
@@ -691,9 +725,10 @@ function SidebarContainerComponent({
 
             if (item.hasSub && item.subItems) {
               return (
-                <div key={item.id} className="space-y-1">
+                <div key={item.id} data-sidebar-group={item.id} className="space-y-1">
                   <button
                     type="button"
+                    data-sidebar-parent={item.id}
                     onClick={() => toggleSubMenu(item.id, isSubOpen)}
                     title={t(item.i18nKey, item.name)}
                     className={`w-full flex items-center ${isCollapsed ? "justify-center p-2.5" : "justify-between px-3 sm:px-3.5 py-2.5 sm:py-2.5"} rounded-xl transition-colors duration-150 cursor-pointer select-none ${
@@ -813,7 +848,7 @@ function SidebarContainerComponent({
 
           {!isCollapsed ? (
             <div className="flex items-center justify-between px-1.5 pt-0.5 text-[11px] theme-text-secondary select-none">
-              <span className="font-medium tracking-tight">TaleemOS Ecosystem</span>
+              <span className="font-medium tracking-tight">{t('ecosystemTag', 'TaleemOS Ecosystem')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -821,7 +856,7 @@ function SidebarContainerComponent({
                   navigate('/version-control');
                 }}
                 className="font-mono font-semibold px-2 py-0.5 rounded-lg theme-bg-sub/80 hover:theme-bg-elevated border-0 ring-0 hover:theme-accent transition-colors duration-150 cursor-pointer select-none"
-                title="View Release Notes"
+                title={t('viewReleaseNotes', 'View Release Notes')}
               >
                 v1.4.0
               </button>
@@ -835,7 +870,7 @@ function SidebarContainerComponent({
                   navigate('/version-control');
                 }}
                 className="font-mono text-[9px] font-semibold px-1 py-0.5 rounded-md theme-bg-sub/80 border-0 ring-0 hover:theme-accent transition-colors duration-150 cursor-pointer select-none"
-                title="v1.4.0 • Release Notes"
+                title={t('versionBadgeTooltip', 'v1.4.0 • Release Notes')}
               >
                 v1.4
               </button>

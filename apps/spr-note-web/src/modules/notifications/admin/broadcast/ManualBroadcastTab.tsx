@@ -3,6 +3,7 @@ import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TemplateTextarea from '@/components/ui/TemplateTextarea';
+import ReusableDateTimePicker from '@/components/common/ReusableDateTimePicker';
 import {
   SendIcon,
   RadioTowerIcon,
@@ -391,8 +392,7 @@ export default function ManualBroadcastTab() {
                   </span>
                 </div>
               </div>
-              <CustomInput
-                type="datetime-local"
+              <ReusableDateTimePicker
                 size="sm"
                 value={payload.scheduled_for || ''}
                 onChange={(val: string) =>

@@ -34,7 +34,7 @@ export function useTranslation(namespace?: TranslationNamespace) {
         const rootKey = key.split('.')[0];
         if (key.startsWith(`${namespace}.`)) {
           fullKey = key;
-        } else if (GLOBAL_NAMESPACES.has(rootKey)) {
+        } else if (key.includes('.') && GLOBAL_NAMESPACES.has(rootKey)) {
           fullKey = key;
         } else {
           fullKey = `${namespace}.${key}`;

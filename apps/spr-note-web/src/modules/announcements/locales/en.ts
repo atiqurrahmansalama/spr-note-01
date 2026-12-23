@@ -122,4 +122,11 @@ export default {
   pinSuccess: "Pin status updated.",
   archiveSuccess: "Archive status updated.",
   publishSuccess: "Publish status updated.",
+  externalChannelsHeading: "Also notify via external channels (Optional)",
+  channelSms: "SMS",
+  channelWhatsapp: "WhatsApp",
+  channelEmail: "Email",
+  channelTelegram: "Telegram",
+  broadcastDispatchedSuccess: "Also dispatched via {{channels}}",
+  broadcastDispatchedFailed: "Announcement saved, but external channel broadcast failed.",
 };

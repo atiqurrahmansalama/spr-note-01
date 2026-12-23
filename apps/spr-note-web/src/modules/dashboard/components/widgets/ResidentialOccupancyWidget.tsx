@@ -58,7 +58,7 @@ export default function ResidentialOccupancyWidget({
       {/* Progress Bar */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold theme-text-secondary">Occupancy Level</span>
+          <span className="font-semibold theme-text-secondary">{t('occupancyLevel', 'Occupancy Level')}</span>
           <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
             {formatNumber(residential.occupancyRate)}%
           </span>
@@ -74,14 +74,14 @@ export default function ResidentialOccupancyWidget({
       {/* Quick Status Pill */}
       <div className="grid grid-cols-1 @[320px]:grid-cols-2 gap-2 pt-1 text-xs">
         <div className="p-2.5 rounded-xl theme-bg-sub/70 flex items-center justify-between">
-          <span className="theme-text-secondary">Present Tonight:</span>
+          <span className="theme-text-secondary">{t('presentTonight', 'Present Tonight:')}</span>
           <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
             {formatNumber(residential.presentTonight)}
           </span>
         </div>
 
         <div className="p-2.5 rounded-xl theme-bg-sub/70 flex items-center justify-between">
-          <span className="theme-text-secondary">On Leave:</span>
+          <span className="theme-text-secondary">{t('onLeaveColon', 'On Leave:')}</span>
           <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
             {formatNumber(residential.onLeave)}
           </span>

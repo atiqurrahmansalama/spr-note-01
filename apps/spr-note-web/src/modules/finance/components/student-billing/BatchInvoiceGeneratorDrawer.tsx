@@ -215,15 +215,33 @@ export const BatchInvoiceGeneratorDrawer: React.FC<BatchInvoiceGeneratorDrawerPr
 
         <DrawerSection title={t('billingCycleLabel', 'Billing Period & Due Date')} icon={InvoiceIcon}>
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-            <CustomInput
+            <ReusableCalendar
+              pickerMode={billingCycle === 'full_year' ? 'year' : 'month'}
               label={
                 billingCycle === 'full_year'
-                  ? `${t('billingMonth', 'Start Month')} (12 Months)`
+                  ? t('billingYearLabel', 'Billing Year (12 Months)')
                   : t('billingMonth', 'Billing Month')
               }
-              type="month"
-              value={billingMonth}
-              onChange={(val: string) => setBillingMonth(String(val ?? ''))}
+              selectedDate={
+                billingCycle === 'full_year'
+                  ? billingMonth.slice(0, 4)
+                  : billingMonth
+              }
+              onSelectDate={(val: string) => {
+                const clean = String(val ?? '').trim();
+                if (!clean) {
+                  setBillingMonth('');
+                  return;
+                }
+                if (billingCycle === 'full_year') {
+                  setBillingMonth(`${clean.slice(0, 4)}-01`);
+                } else {
+                  setBillingMonth(clean.slice(0, 7));
+                }
+              }}
+              placeholder={
+                billingCycle === 'full_year' ? 'Select Year' : 'Select Month & Year'
+              }
               required
             />
             <ReusableCalendar

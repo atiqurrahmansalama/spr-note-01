@@ -11,6 +11,7 @@ import {
   SearchIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { ChartOfAccount, AccountCategory } from '../../types';
 
@@ -37,7 +38,8 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
   onSelectAccount,
   onOpenCreateAccount,
 }) => {
-  const { t, formatNumber } = useFinanceTranslation();
+  const { t } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const [selectedCategory, setSelectedCategory] = useState<AccountCategory | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
@@ -64,29 +66,33 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
   );
 
   const filteredAccounts = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const q = searchQuery.trim().toLowerCase();
     return accounts.filter((acc) => {
-      const catOk = selectedCategory === 'ALL' || acc.category === selectedCategory;
-      const searchOk =
+      const matchesCat = selectedCategory === 'ALL' || acc.category === selectedCategory;
+      const matchesSearch =
         !q ||
-        acc.code.toLowerCase().includes(q) ||
-        acc.name_en.toLowerCase().includes(q) ||
+        (acc.code || '').toLowerCase().includes(q) ||
+        (acc.name_en || '').toLowerCase().includes(q) ||
         (acc.name_bn || '').toLowerCase().includes(q);
-      return catOk && searchOk;
+      return matchesCat && matchesSearch;
     });
   }, [accounts, selectedCategory, searchQuery]);
 
   return (
     <div className="@container space-y-4">
       <FilterBox
+        collapsible
+        defaultExpanded={false}
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
             <CustomInput
-              label={t('searchPlaceholder', 'Search')}
+              label={t('searchLabel', 'Search')}
               icon={SearchIcon}
               value={searchQuery}
               onChange={(val: string) => setSearchQuery(String(val ?? ''))}
-              placeholder="Search GL code or account name..."
+              placeholder={t('searchAccountPlaceholder', 'Search account code or name...')}
+              size="sm"
+              clearable
             />
             <CustomSelect
               label={t('voucherType', 'Category')}
@@ -95,13 +101,14 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
                 setSelectedCategory((val as AccountCategory | 'ALL') || 'ALL')
               }
               options={categoryOptions}
+              size="sm"
             />
           </div>
         }
-        hasActiveFilters={Boolean(searchQuery || selectedCategory !== 'ALL')}
+        hasActiveFilters={Boolean(selectedCategory !== 'ALL' || searchQuery)}
         onResetFilters={() => {
-          setSearchQuery('');
           setSelectedCategory('ALL');
+          setSearchQuery('');
         }}
         onRefresh={onRefresh}
         isRefreshing={loading}
@@ -125,7 +132,10 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
         <EmptyState
           icon={ScaleIcon}
           title={t('noRecordsFound', 'No accounts found')}
-          description="Try clearing the category filter or add a new ledger account."
+          description={t(
+            'coaEmptyDesc',
+            'Try clearing the category or search filter, or add a new ledger account.'
+          )}
         />
       ) : (
         <div className="rounded-3xl border-0 theme-bg-surface shadow-xs p-4 space-y-2 max-h-[580px] overflow-y-auto">
@@ -177,7 +187,7 @@ export const ChartOfAccountsTree: React.FC<ChartOfAccountsTreeProps> = ({
                     {acc.category}
                   </span>
                   <span className="font-mono text-xs font-bold theme-text-primary min-w-[90px] text-right">
-                    ৳ {formatNumber(Number(acc.current_balance || 0))}
+                    {formatMoney(acc.current_balance || 0)}
                   </span>
                 </div>
               </div>

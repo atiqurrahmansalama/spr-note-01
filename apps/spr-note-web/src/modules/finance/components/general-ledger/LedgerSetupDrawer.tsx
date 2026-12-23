@@ -48,6 +48,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
   const [accCode, setAccCode] = useState('');
   const [accNameEn, setAccNameEn] = useState('');
   const [accNameBn, setAccNameBn] = useState('');
+  const [accNameI18n, setAccNameI18n] = useState<Record<string, string>>({});
   const [accCategory, setAccCategory] = useState<AccountCategory>('EXPENSE');
   const [accParent, setAccParent] = useState('');
   const [accFund, setAccFund] = useState('');
@@ -56,8 +57,10 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
   // Fund state
   const [fundCode, setFundCode] = useState('');
   const [fundName, setFundName] = useState('');
+  const [fundNameI18n, setFundNameI18n] = useState<Record<string, string>>({});
   const [fundType, setFundType] = useState<FundType>('GENERAL');
   const [fundDesc, setFundDesc] = useState('');
+  const [fundDescI18n, setFundDescI18n] = useState<Record<string, string>>({});
 
   // Fiscal Year state
   const [fyName, setFyName] = useState('');
@@ -143,20 +146,20 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
 
   const parentAccountOptions = useMemo(
     () => [
-      { value: '', label: 'Top-Level Root Account' },
+      { value: '', label: t('topLevelAccountLabel', 'Top-Level Root Account') },
       ...accounts
         .filter((a) => a.is_group)
         .map((a) => ({ value: a.id, label: a.name_en })),
     ],
-    [accounts]
+    [accounts, t]
   );
 
   const fundOptions = useMemo(
     () => [
-      { value: '', label: 'No Specific Fund' },
+      { value: '', label: t('noSpecificFundLabel', 'No Specific Fund') },
       ...funds.map((f) => ({ value: f.id, label: f.name })),
     ],
-    [funds]
+    [funds, t]
   );
 
   const fyOptions = useMemo(
@@ -238,7 +241,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
                 required
               />
               <CustomSelect
-                label="Category"
+                label={t('accountCategoryLabel', 'Category')}
                 value={accCategory}
                 onChange={(val: string) => setAccCategory(val as AccountCategory)}
                 options={[
@@ -251,24 +254,25 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+            <div className="mt-4">
               <CustomInput
-                label="Account Name (EN)"
-                value={accNameEn}
-                onChange={(val: string) => setAccNameEn(String(val ?? ''))}
+                multiLanguage={true}
+                label={t('accountLabel', 'Account Name')}
+                value={accNameI18n}
+                onChange={(val: any) => {
+                  const obj = typeof val === 'object' && val ? val : { en: String(val ?? '') };
+                  setAccNameI18n(obj);
+                  setAccNameEn(String(obj.en || obj.bn || obj.ar || obj.ur || ''));
+                  setAccNameBn(String(obj.bn || ''));
+                }}
                 placeholder="Electricity & Utilities"
                 required
-              />
-              <CustomInput
-                label="Localized Label (Optional)"
-                value={accNameBn}
-                onChange={(val: string) => setAccNameBn(String(val ?? ''))}
               />
             </div>
 
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
               <CustomSelect
-                label="Parent Group"
+                label={t('parentGroupLabel', 'Parent Group')}
                 value={accParent}
                 onChange={(val: string) => setAccParent(val || '')}
                 options={parentAccountOptions}
@@ -284,7 +288,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
 
             <div className="pt-3">
               <CustomCheckbox
-                label="Summary Group Account (cannot post direct voucher lines)"
+                label={t('summaryGroupLabel', 'Summary Group Account (cannot post direct voucher lines)')}
                 checked={accIsGroup}
                 onChange={(checked: boolean) => setAccIsGroup(checked)}
               />
@@ -307,29 +311,39 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
                 value={fundType}
                 onChange={(val: string) => setFundType(val as FundType)}
                 options={[
-                  { value: 'GENERAL', label: 'General Operational' },
-                  { value: 'ZAKAT_SADAQAH', label: 'Zakat & Sadaqah' },
-                  { value: 'WAQF_BUILDING', label: 'Waqf / Building Fund' },
-                  { value: 'STUDENT_WELFARE', label: 'Student Welfare' },
-                  { value: 'EXAMINATION', label: 'Examination Fund' },
-                  { value: 'ORPHAN_SUPPORT', label: 'Orphan Support' },
-                  { value: 'CUSTOM', label: 'Custom Restricted' },
+                  { value: 'GENERAL', label: t('fundGeneral', 'General Operational') },
+                  { value: 'ZAKAT_SADAQAH', label: t('fundZakat', 'Zakat & Sadaqah') },
+                  { value: 'WAQF_BUILDING', label: t('fundWaqf', 'Waqf / Building Fund') },
+                  { value: 'STUDENT_WELFARE', label: t('fundWelfare', 'Student Welfare') },
+                  { value: 'EXAMINATION', label: t('fundExam', 'Examination Fund') },
+                  { value: 'ORPHAN_SUPPORT', label: t('fundOrphan', 'Orphan Support') },
+                  { value: 'CUSTOM', label: t('fundCustom', 'Custom Restricted') },
                 ]}
               />
             </div>
 
             <div className="mt-4 space-y-4">
               <CustomInput
-                label="Fund Name"
-                value={fundName}
-                onChange={(val: string) => setFundName(String(val ?? ''))}
+                multiLanguage={true}
+                label={t('fundNameLabel', 'Fund Name')}
+                value={fundNameI18n}
+                onChange={(val: any) => {
+                  const obj = typeof val === 'object' && val ? val : { en: String(val ?? '') };
+                  setFundNameI18n(obj);
+                  setFundName(String(obj.en || obj.bn || obj.ar || obj.ur || ''));
+                }}
                 placeholder="Zakat & Poor Student Aid Fund"
                 required
               />
               <CustomInput
+                multiLanguage={true}
                 label={t('narration', 'Description')}
-                value={fundDesc}
-                onChange={(val: string) => setFundDesc(String(val ?? ''))}
+                value={fundDescI18n}
+                onChange={(val: any) => {
+                  const obj = typeof val === 'object' && val ? val : { en: String(val ?? '') };
+                  setFundDescI18n(obj);
+                  setFundDesc(String(obj.en || obj.bn || obj.ar || obj.ur || ''));
+                }}
                 placeholder="Purpose and utilization rules..."
               />
             </div>
@@ -347,13 +361,13 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
             />
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
               <ReusableCalendar
-                label="Start Date"
+                label={t('startDateLabel', 'Start Date')}
                 selectedDate={fyStart}
                 onSelectDate={(val: string) => setFyStart(String(val || ''))}
                 required
               />
               <ReusableCalendar
-                label="End Date"
+                label={t('endDateLabel', 'End Date')}
                 selectedDate={fyEnd}
                 onSelectDate={(val: string) => setFyEnd(String(val || ''))}
                 required
@@ -391,7 +405,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
                 required
               />
               <CustomInput
-                label="Alert Threshold (%)"
+                label={t('alertThresholdLabel', 'Alert Threshold (%)')}
                 type="number"
                 min="10"
                 max="100"
@@ -406,7 +420,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
       <DrawerFooter
         onCancel={onClose}
         onSubmit={true}
-        saveLabel="Save"
+        saveLabel={t('saveBtn', 'Save')}
         isSubmitting={submitting}
         saveIcon={ScaleIcon}
         showAutoSave

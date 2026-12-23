@@ -104,7 +104,7 @@ export default function CustomInputMultiLangField({
                 className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text resize-none leading-5 ${
                   isRTL ? "text-right" : "text-left"
                 }`}
-                style={{ fontFamily: lang.fontFamily }}
+                style={{ fontFamily: `var(--font-${lang.code}, ${lang.fontFamily})` }}
               />
             ) : (
               <input
@@ -129,7 +129,7 @@ export default function CustomInputMultiLangField({
                 className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-xs sm:text-sm select-text ${
                   isRTL ? "text-right" : "text-left"
                 }`}
-                style={{ fontFamily: lang.fontFamily }}
+                style={{ fontFamily: `var(--font-${lang.code}, ${lang.fontFamily})` }}
               />
             )}
 

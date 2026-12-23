@@ -109,10 +109,10 @@ export default function DashboardHeader({
         label: r.name,
         icon: OptIcon,
         onClick: () => onRoleChange?.((normalizedItemCode || r.code) as DashboardRole),
-        badge: isCurrent ? 'Active' : undefined,
+        badge: isCurrent ? t('activeBadge', 'Active') : undefined,
       };
     });
-  }, [roles, normalizedEffectiveRole, onRoleChange]);
+  }, [roles, normalizedEffectiveRole, onRoleChange, t]);
 
   const managementMenuItems = useMemo<ActionMenuItem[]>(() => {
     const list: ActionMenuItem[] = [];
@@ -153,7 +153,7 @@ export default function DashboardHeader({
               icon={MoreVerticalIcon}
               variant="ghost"
               align="right"
-              header="Dashboard Management"
+              header={t('dashboardManagement', 'Dashboard Management')}
               items={managementMenuItems}
             />
           </div>
@@ -161,7 +161,7 @@ export default function DashboardHeader({
 
         {/* Line 2: Comprehensive Time-Based Greeting */}
         <h1 className="text-xl @[640px]:text-2xl font-bold tracking-tight theme-text-primary truncate">
-          {t(greetingKey, defaultGreeting, { name: userName || 'Administrator' })}
+          {t(greetingKey, defaultGreeting, { name: userName || t('administrator', 'Administrator') })}
         </h1>
       </div>
 
@@ -201,7 +201,7 @@ export default function DashboardHeader({
             type="button"
             onClick={onToggleEditMode}
             className="px-3 py-1.5 rounded-xl theme-bg-accent text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm animate-pulse"
-            title="Done Customizing Grid"
+            title={t('doneCustomizingGrid', 'Done Customizing Grid')}
           >
             <CheckCircleIcon className="w-3.5 h-3.5" />
             <span>{t('doneCustomizing', 'Done Customizing')}</span>
@@ -214,7 +214,7 @@ export default function DashboardHeader({
             icon={MoreVerticalIcon}
             variant="ghost"
             align="right"
-            header="Dashboard Management"
+            header={t('dashboardManagement', 'Dashboard Management')}
             items={managementMenuItems}
           />
         </div>

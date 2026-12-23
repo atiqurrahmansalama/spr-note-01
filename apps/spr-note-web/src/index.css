@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Fira+Code:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Tajawal:wght@400;500;700&display=swap');
 @import "tailwindcss";
 @source "../../../packages/ui/src";
 
@@ -64,11 +64,51 @@
     --shadow-popover: 0 0 18px 0 rgba(0, 0, 0, 0.45), 0 16px 32px -4px rgba(0, 0, 0, 0.60);
     --shadow-modal: 0 0 28px 0 rgba(0, 0, 0, 0.55), 0 24px 48px -8px rgba(0, 0, 0, 0.70);
     --shadow-floating: 0 0 16px 0 rgba(0, 0, 0, 0.40), 0 14px 30px -4px rgba(0, 0, 0, 0.55);
+
+    /* Centralized Border & Border-Radius Design Tokens (Single Source of Truth) */
+    --radius-xs: 0.5rem;
+    --radius-sm: 0.75rem;
+    --radius-md: 1rem;
+    --radius-lg: 1.25rem;
+    --radius-xl: 1.5rem;
+    --radius-pill: 9999px;
+
+    --radius-input-xs: var(--radius-xs);
+    --radius-input-sm: var(--radius-sm);
+    --radius-input-md: var(--radius-md);
+    --radius-input-lg: var(--radius-md);
+    --radius-dropdown: var(--radius-md);
+    --radius-dropdown-item: var(--radius-sm);
+    --radius-card: var(--radius-xl);
+    --radius-card-inner: var(--radius-md);
+    --radius-modal: var(--radius-xl);
+    --radius-button-xs: var(--radius-xs);
+    --radius-button-sm: var(--radius-sm);
+    --radius-button-md: var(--radius-sm);
+    --radius-button-lg: var(--radius-md);
+
+    --border-width-surface: 0px;
+    --border-width-input: 0px;
+    --border-width-dropdown: 0px;
+    --border-surface-stroke: transparent;
+    --border-input-rest: transparent;
+    --border-input-hover: transparent;
+    --border-input-focus: var(--accent-soft);
+    --border-input-focus-width: 2px;
+    --bg-input-rest: color-mix(in srgb, #94a3b8 11%, var(--bg-surface));
+    --bg-input-hover: color-mix(in srgb, #94a3b8 16%, var(--bg-surface));
+    --bg-input-focus: color-mix(in srgb, #94a3b8 18%, var(--bg-surface));
+    --border-dropdown-stroke: transparent;
+    --ring-error-focus: rgba(239, 68, 68, 0.22);
+    --ring-success-focus: rgba(16, 185, 129, 0.24);
   }
 
   html[data-mode="light"] {
     --bg-tile: var(--bg-app);
     --bg-tile-muted: color-mix(in srgb, var(--bg-app) 55%, transparent);
+    --bg-input-rest: color-mix(in srgb, #64748b 9%, var(--bg-surface));
+    --bg-input-hover: color-mix(in srgb, #64748b 13.5%, var(--bg-surface));
+    --bg-input-focus: color-mix(in srgb, #64748b 6%, var(--bg-surface));
     --accent-soft: color-mix(in srgb, var(--accent-main) 12%, transparent);
     --danger-soft: color-mix(in srgb, var(--color-danger, #e11d48) 12%, transparent);
     --danger-hover: color-mix(in srgb, var(--color-danger, #e11d48) 18%, transparent);
@@ -130,7 +170,7 @@ button:focus-visible,
 body {
   margin: 0;
   padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: var(--font-active, var(--font-sans, 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif));
   background-color: var(--bg-app);
   color: var(--text-primary);
   min-height: 100vh;
@@ -187,6 +227,58 @@ body {
 }
 @utility theme-bg-tile {
   background-color: var(--bg-tile);
+}
+@utility theme-input-surface {
+  background-color: var(--bg-input-rest);
+  border: var(--border-width-input) solid var(--border-input-rest);
+  box-shadow: none;
+}
+@utility theme-input-hover {
+  background-color: var(--bg-input-hover);
+  border: var(--border-width-input) solid var(--border-input-hover);
+  box-shadow: none;
+}
+@utility theme-input-focus {
+  background-color: var(--bg-input-focus);
+  box-shadow: 0 0 0 var(--border-input-focus-width) var(--border-input-focus);
+}
+@utility theme-input-error {
+  background-color: color-mix(in srgb, var(--danger-main) 5%, var(--bg-surface));
+  box-shadow: none;
+}
+@utility theme-input-error-focus {
+  background-color: color-mix(in srgb, var(--danger-main) 7%, var(--bg-surface));
+  box-shadow: 0 0 0 var(--border-input-focus-width) var(--ring-error-focus);
+}
+@utility theme-input-success-focus {
+  background-color: color-mix(in srgb, var(--color-success, #10b981) 7.5%, var(--bg-surface));
+  box-shadow: 0 0 0 var(--border-input-focus-width) var(--ring-success-focus);
+}
+
+/* Centralized Radius & Surface Stroke Utilities */
+@utility theme-radius-xs { border-radius: var(--radius-xs); }
+@utility theme-radius-sm { border-radius: var(--radius-sm); }
+@utility theme-radius-md { border-radius: var(--radius-md); }
+@utility theme-radius-lg { border-radius: var(--radius-lg); }
+@utility theme-radius-xl { border-radius: var(--radius-xl); }
+@utility theme-radius-input-xs { border-radius: var(--radius-input-xs); }
+@utility theme-radius-input-sm { border-radius: var(--radius-input-sm); }
+@utility theme-radius-input-md { border-radius: var(--radius-input-md); }
+@utility theme-radius-input-lg { border-radius: var(--radius-input-lg); }
+@utility theme-radius-dropdown { border-radius: var(--radius-dropdown); }
+@utility theme-radius-dropdown-item { border-radius: var(--radius-dropdown-item); }
+@utility theme-radius-card { border-radius: var(--radius-card); }
+@utility theme-radius-card-inner { border-radius: var(--radius-card-inner); }
+@utility theme-radius-modal { border-radius: var(--radius-modal); }
+@utility theme-radius-button-xs { border-radius: var(--radius-button-xs); }
+@utility theme-radius-button-sm { border-radius: var(--radius-button-sm); }
+@utility theme-radius-button-md { border-radius: var(--radius-button-md); }
+@utility theme-radius-button-lg { border-radius: var(--radius-button-lg); }
+@utility theme-border-surface {
+  border: var(--border-width-surface) solid var(--border-surface-stroke);
+}
+@utility theme-border-dropdown {
+  border: var(--border-width-dropdown) solid var(--border-dropdown-stroke);
 }
 @utility theme-bg-tile-muted {
   background-color: var(--bg-tile-muted);
@@ -762,23 +854,52 @@ html[dir="rtl"] {
   direction: rtl;
 }
 
+html[lang="en"] {
+  --font-sans: var(--font-en, 'Outfit', system-ui, sans-serif);
+}
+
+html[lang="bn"] {
+  --font-sans: var(--font-bn, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif);
+}
+
+html[lang="ar"] {
+  --font-sans: var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', sans-serif);
+}
+
+html[lang="ur"] {
+  --font-sans: var(--font-ur, 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif);
+  line-height: 1.75;
+}
+
+html[lang="en"] body,
+html[lang="en"] .font-sans,
+html[lang="en"] input,
+html[lang="en"] textarea,
+html[lang="en"] select,
+html[lang="en"] button {
+  font-family: var(--font-en, 'Outfit', system-ui, sans-serif);
+}
+
 html[lang="bn"] body,
+html[lang="bn"] .font-sans,
 html[lang="bn"] input,
 html[lang="bn"] textarea,
 html[lang="bn"] select,
 html[lang="bn"] button {
-  font-family: var(--font-bn, 'Hind Siliguri', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--font-bn, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif);
 }
 
 html[lang="ar"] body,
+html[lang="ar"] .font-sans,
 html[lang="ar"] input,
 html[lang="ar"] textarea,
 html[lang="ar"] select,
 html[lang="ar"] button {
-  font-family: var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', sans-serif);
 }
 
 html[lang="ur"] body,
+html[lang="ur"] .font-sans,
 html[lang="ur"] input,
 html[lang="ur"] textarea,
 html[lang="ur"] select,

@@ -1,3 +1,5 @@
+from decimal import Decimal
+from django.conf import settings
 from django.db import models
 from django.db.models import Sum, Q, Count
 from django.utils import timezone
@@ -432,6 +434,103 @@ class StudentFeeWaiver(models.Model):
         return f"{self.student.name_en or self.student.uniq_id} - {self.waiver_type} ({self.discount_value})"
 
 
+class StudentMonthlyFeePlan(models.Model):
+    """Per-student agreed monthly billing plan configured during admission or fee revision."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        related_name='student_fee_plans'
+    )
+    student = models.ForeignKey(
+        'core.Student',
+        on_delete=models.CASCADE,
+        related_name='monthly_fee_plans'
+    )
+    academic_session = models.ForeignKey(
+        'core.Session',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='student_fee_plans'
+    )
+    session_year = models.CharField(max_length=32, blank=True, default='')
+    effective_from = models.DateField(default=timezone.localdate)
+    effective_until = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        'core.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_student_fee_plans'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-is_active', '-effective_from', '-created_at']
+        indexes = [
+            models.Index(fields=['institution', 'student', 'is_active']),
+        ]
+
+    def __str__(self):
+        return f"FeePlan({self.student.uniq_id or self.student_id}) - {self.session_year or self.effective_from}"
+
+    @property
+    def total_agreed_amount(self):
+        return sum(
+            (Decimal(str(item.agreed_amount or '0.00')) for item in self.items.all() if item.is_enabled),
+            Decimal('0.00')
+        )
+
+    @property
+    def total_discount_amount(self):
+        return sum(
+            (Decimal(str(item.discount_amount or '0.00')) for item in self.items.all() if item.is_enabled),
+            Decimal('0.00')
+        )
+
+    @property
+    def total_net_monthly(self):
+        return max(Decimal('0.00'), self.total_agreed_amount - self.total_discount_amount)
+
+
+class StudentFeePlanItem(models.Model):
+    """Fee-head level monthly commitment inside a student's agreed fee plan."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    plan = models.ForeignKey(
+        StudentMonthlyFeePlan,
+        on_delete=models.CASCADE,
+        related_name='items'
+    )
+    fee_head = models.ForeignKey(
+        FeeHead,
+        on_delete=models.PROTECT,
+        related_name='student_plan_items'
+    )
+    standard_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    agreed_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    is_enabled = models.BooleanField(default=True)
+    remarks = models.CharField(max_length=255, blank=True, default='')
+
+    class Meta:
+        ordering = ['fee_head__name']
+        unique_together = ('plan', 'fee_head')
+
+    def __str__(self):
+        return f"{self.fee_head.name}: {self.net_amount} (enabled={self.is_enabled})"
+
+    @property
+    def net_amount(self):
+        return max(
+            Decimal('0.00'),
+            Decimal(str(self.agreed_amount or '0.00')) - Decimal(str(self.discount_amount or '0.00'))
+        )
+
+
 class StudentInvoice(models.Model):
     """Institutional student fee bill / invoice for a billing cycle"""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -482,14 +581,18 @@ class StudentInvoice(models.Model):
         return f"{self.invoice_number} - {self.student.name_en or self.student.uniq_id} ({self.status})"
 
     def recalculate_balances(self):
-        """Recalculate invoice payable, paid and remaining dues"""
-        self.due_amount = max(0, float(self.total_payable) - float(self.paid_amount))
-        if self.paid_amount <= 0:
-            if timezone.localdate() > self.due_date and self.due_amount > 0:
+        """Recalculate invoice payable, paid and remaining dues using exact Decimal math"""
+        total_payable = Decimal(str(self.total_payable or '0.00'))
+        paid_amount = Decimal(str(self.paid_amount or '0.00'))
+        self.due_amount = max(Decimal('0.00'), total_payable - paid_amount)
+        if paid_amount <= Decimal('0.00'):
+            if self.due_amount == Decimal('0.00'):
+                self.status = InvoiceStatus.WAIVED
+            elif timezone.localdate() > self.due_date and self.due_amount > Decimal('0.00'):
                 self.status = InvoiceStatus.OVERDUE
             else:
                 self.status = InvoiceStatus.UNPAID
-        elif self.paid_amount < self.total_payable:
+        elif paid_amount < total_payable:
             self.status = InvoiceStatus.PARTIAL
         else:
             self.status = InvoiceStatus.PAID
@@ -526,10 +629,10 @@ class StudentInvoiceItem(models.Model):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def generate_receipt_security_hash(receipt_number, student_id, amount, date_str):
-    """Generate tamper-proof cryptographic verification hash for receipts"""
-    salt = "SPR_FINANCE_SECURE_TOKEN_2026"
-    raw_payload = f"{receipt_number}|{student_id}|{amount}|{date_str}|{salt}"
-    return hashlib.sha256(raw_payload.encode('utf-8')).hexdigest()[:32]
+    """Generate tamper-proof HMAC-SHA256 verification hash keyed with Django SECRET_KEY."""
+    secret_key = str(getattr(settings, 'SECRET_KEY', '') or 'spr-finance-default-key').encode('utf-8')
+    raw_payload = f"{receipt_number}|{student_id}|{amount}|{date_str}".encode('utf-8')
+    return hmac.new(secret_key, raw_payload, hashlib.sha256).hexdigest()[:32]
 
 
 PAYMENT_METHOD_PREFIX = {
@@ -769,7 +872,7 @@ class StaffSalaryAdvance(models.Model):
         ordering = ['-request_date']
 
     def save(self, *args, **kwargs):
-        if not self.remaining_balance:
+        if self.remaining_balance is None:
             self.remaining_balance = self.principal_amount
         super().save(*args, **kwargs)
 
@@ -857,9 +960,9 @@ class StaffPayslip(models.Model):
         if not self.qr_verification_token:
             self.qr_verification_token = f"PAYVRF-{uuid.uuid4().hex[:16].upper()}"
         if not self.security_hash:
-            self.security_hash = hashlib.sha256(
-                f"{self.payslip_number}|{self.staff.employee_id}|{self.net_payable}|SPR_PAYROLL_SECURE".encode('utf-8')
-            ).hexdigest()[:32]
+            secret_key = str(getattr(settings, 'SECRET_KEY', '') or 'spr-payroll-default-key').encode('utf-8')
+            payload = f"{self.payslip_number}|{self.staff.employee_id}|{self.net_payable}".encode('utf-8')
+            self.security_hash = hmac.new(secret_key, payload, hashlib.sha256).hexdigest()[:32]
         super().save(*args, **kwargs)
 
     def __str__(self):

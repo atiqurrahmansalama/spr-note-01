@@ -812,6 +812,7 @@ class StaffOnboardingApplicationSerializer(serializers.Serializer):
     bank_accounts = serializers.JSONField(required=False, default=list)
     mobile_banking_no = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
     mobile_banking_accounts = serializers.JSONField(required=False, default=list)
+    salary_structure_items = serializers.JSONField(required=False, default=list)
 
     def to_internal_value(self, data):
         # Coerce empty string date/nullable values to None so optional blank fields (e.g. dob="")

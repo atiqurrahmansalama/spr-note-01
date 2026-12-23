@@ -1,10 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import EmptyState from '@/components/ui/EmptyState';
-import { HistoryIcon, SearchIcon } from '@/components/ui/Icons';
+import { HistoryIcon } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { FinancialAuditLog } from '../../types';
@@ -21,7 +20,6 @@ export const FinancialAuditTrail: React.FC<FinancialAuditTrailProps> = ({
   onRefresh,
 }) => {
   const { t } = useFinanceTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
   const [entityFilter, setEntityFilter] = useState('ALL');
 
   const entityTypes = useMemo(() => {
@@ -33,18 +31,10 @@ export const FinancialAuditTrail: React.FC<FinancialAuditTrailProps> = ({
   }, [logs, t]);
 
   const filteredLogs = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return logs.filter((l) => {
-      const entOk = entityFilter === 'ALL' || l.entity_type === entityFilter;
-      const searchOk =
-        !q ||
-        l.entity_type.toLowerCase().includes(q) ||
-        l.action.toLowerCase().includes(q) ||
-        (l.performed_by_name || '').toLowerCase().includes(q) ||
-        JSON.stringify(l.details || {}).toLowerCase().includes(q);
-      return entOk && searchOk;
-    });
-  }, [logs, entityFilter, searchQuery]);
+    return logs.filter(
+      (l) => entityFilter === 'ALL' || l.entity_type === entityFilter
+    );
+  }, [logs, entityFilter]);
 
   const columns: Column<FinancialAuditLog>[] = useMemo(
     () => [
@@ -101,14 +91,7 @@ export const FinancialAuditTrail: React.FC<FinancialAuditTrailProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchQuery}
-              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
-              placeholder="Search audit events, receipts, vouchers..."
-            />
+          <div className="max-w-xs">
             <CustomSelect
               label={t('entityType', 'Entity')}
               value={entityFilter}
@@ -117,11 +100,8 @@ export const FinancialAuditTrail: React.FC<FinancialAuditTrailProps> = ({
             />
           </div>
         }
-        hasActiveFilters={Boolean(searchQuery || entityFilter !== 'ALL')}
-        onResetFilters={() => {
-          setSearchQuery('');
-          setEntityFilter('ALL');
-        }}
+        hasActiveFilters={entityFilter !== 'ALL'}
+        onResetFilters={() => setEntityFilter('ALL')}
         onRefresh={onRefresh}
         isRefreshing={loading}
       />

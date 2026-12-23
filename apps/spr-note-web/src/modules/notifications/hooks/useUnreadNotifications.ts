@@ -5,10 +5,15 @@ import { triggerNotificationAlert } from '../services/notificationSoundService';
 /**
  * Shared reactive hook for header badge unread summary, sound chime triggers,
  * visibility-aware polling (60s), and cross-drawer `spr_notification_refresh` sync.
+ *
+ * Ensures audio/alert fires ONLY when unread count genuinely increases and the
+ * notification ID has not been seen before — preventing spurious sound playback
+ * when marking a notification as read causes an older unread item to become `latest_id`.
  */
 export function useUnreadNotifications() {
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const lastAlertedIdRef = useRef<string | number | null>(null);
+  const prevUnreadCountRef = useRef<number>(0);
+  const seenIdsRef = useRef<Set<string>>(new Set());
   const isInitialLoadRef = useRef<boolean>(true);
 
   const checkUnreadNotifications = useCallback(async (triggerAlerts: boolean = true) => {
@@ -18,22 +23,31 @@ export function useUnreadNotifications() {
 
     try {
       const summary = await getUnreadNotificationSummary();
-      setUnreadCount(summary.unread_count);
+      const nextCount = Number(summary.unread_count || 0);
+      const latestIdKey = summary.latest_id != null ? String(summary.latest_id) : null;
 
-      if (!isInitialLoadRef.current && triggerAlerts && summary.latest_id) {
-        if (lastAlertedIdRef.current !== summary.latest_id) {
-          lastAlertedIdRef.current = summary.latest_id;
-          triggerNotificationAlert(
-            summary.latest_title || 'New Notification',
-            summary.latest_message || '',
-            summary.latest_action_url || '',
-            String(summary.latest_id)
-          );
-        }
-      } else if (summary.latest_id) {
-        lastAlertedIdRef.current = summary.latest_id;
+      setUnreadCount(nextCount);
+
+      const isNewUnreadArrival =
+        !isInitialLoadRef.current &&
+        triggerAlerts &&
+        latestIdKey !== null &&
+        nextCount > prevUnreadCountRef.current &&
+        !seenIdsRef.current.has(latestIdKey);
+
+      if (isNewUnreadArrival) {
+        seenIdsRef.current.add(latestIdKey);
+        triggerNotificationAlert(
+          summary.latest_title || 'New Notification',
+          summary.latest_message || '',
+          summary.latest_action_url || '',
+          latestIdKey
+        );
+      } else if (latestIdKey) {
+        seenIdsRef.current.add(latestIdKey);
       }
 
+      prevUnreadCountRef.current = nextCount;
       isInitialLoadRef.current = false;
     } catch (err) {
       console.warn('[useUnreadNotifications] Summary check error:', err);

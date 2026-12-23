@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../i18n';
 import { auth as authStore } from '../../utils/localStore';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant } from '../../context/TenantContext';
@@ -31,8 +32,9 @@ const StudentDashboardView = React.lazy(() => import('./views/StudentDashboardVi
 const GuardianDashboardView = React.lazy(() => import('./views/GuardianDashboardView'));
 
 function DashboardLoadingSkeleton() {
+  const { t } = useTranslation('dashboard');
   return (
-    <div className="w-full space-y-4 animate-pulse select-none" aria-busy="true" aria-label="Loading workspace">
+    <div className="w-full space-y-4 animate-pulse select-none" aria-busy="true" aria-label={t('loadingWorkspace', 'Loading workspace')}>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-28 rounded-3xl theme-bg-surface shadow-xs border-0" />
@@ -102,6 +104,7 @@ function resolveViewComponent(
 }
 
 export default function DashboardHubView() {
+  const { t } = useTranslation('dashboard');
   const { isMultiTenantAdmin, isAcademyAdmin, activeTenant, activeTenantId } = useTenant();
   const { config: featureConfig, isFeatureEnabled, refetchConfig, fetchPreviewFlagsForRole } = useFeatureControl();
   const { user: authUser } = useAuth() as { user?: any };
@@ -319,8 +322,10 @@ export default function DashboardHubView() {
   useDrawerRegistration(
     'dashboard-customizer',
     () => ({
-      title: `Customize ${effectiveRole.replace('_', ' ')} Workspace`,
-      category: 'Workspace Customizer',
+      title: t('customizeWorkspaceTitle', 'Customize {role} Workspace', {
+        role: effectiveRole.replace('_', ' '),
+      }),
+      category: t('workspaceCustomizer', 'Workspace Customizer'),
       size: 'lg',
       content: (
         <DashboardCustomizerPanel
@@ -335,7 +340,7 @@ export default function DashboardHubView() {
         />
       ),
     }),
-    [effectiveRole, currentRoleLayout, isSuperAdmin, effectiveFeatureEnabled, handleSaveLayout, handleResetLayout, closeDrawer]
+    [effectiveRole, currentRoleLayout, isSuperAdmin, effectiveFeatureEnabled, handleSaveLayout, handleResetLayout, closeDrawer, t]
   );
 
   const displayName =
@@ -343,7 +348,7 @@ export default function DashboardHubView() {
     currentUser.full_name ||
     (currentUser.first_name
       ? `${currentUser.first_name} ${currentUser.last_name || ''}`.trim()
-      : currentUser.username || currentUser.phone_number || 'Administrator');
+      : currentUser.username || currentUser.phone_number || t('administrator', 'Administrator'));
 
   const academicSessionName = activeTenant?.academic_year || '2026-2027';
 
@@ -383,8 +388,8 @@ export default function DashboardHubView() {
       {/* 3. Reusable Floating Action Dock when Layout Customization is Active */}
       <FloatingActionDock
         visible={isEditMode}
-        title="Customize Workspace Layout"
-        subtitle="Drag handles to reorder, borders to resize"
+        title={t('customizeLayoutTitle', 'Customize Workspace Layout')}
+        subtitle={t('customizeLayoutSubtitle', 'Drag handles to reorder, borders to resize')}
         showPulseDot
         extraActions={
           <CustomButton
@@ -394,10 +399,10 @@ export default function DashboardHubView() {
             onClick={handleOpenCustomizer}
             className="rounded-xl px-3.5"
           >
-            Add More Widgets
+            {t('addMoreWidgets', 'Add More Widgets')}
           </CustomButton>
         }
-        primaryLabel="Save Changes"
+        primaryLabel={t('saveChanges', 'Save Changes')}
         primaryIcon={CheckIcon}
         onPrimaryClick={() => setIsEditMode(false)}
       />

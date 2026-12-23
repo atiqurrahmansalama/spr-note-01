@@ -358,6 +358,7 @@ export const MetricsGrid: React.FC<MetricsGridProps> = ({
     if (cols === 1 || items.length === 1) gridColsClass = 'grid-cols-1';
     else if (cols === 2 || items.length === 2) gridColsClass = 'grid-cols-2';
     else if (cols === 3 || items.length === 3) gridColsClass = 'grid-cols-2 @[580px]:grid-cols-3';
+    else if (cols === 6 || (!cols && items.length === 6)) gridColsClass = 'grid-cols-2 @[580px]:grid-cols-3 @[1100px]:grid-cols-6';
     else gridColsClass = 'grid-cols-2 @[580px]:grid-cols-4';
   } else {
     if (cols === 1) gridColsClass = 'grid-cols-1';

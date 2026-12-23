@@ -119,6 +119,13 @@ export const common = {
   autoSaved: 'تم الحفظ تلقائياً',
   autoSavedAt: 'تم الحفظ تلقائياً عند {{time}}',
   autoSavingHint: 'جارٍ الحفظ التلقائي في الخلفية...',
+  changesSavedAutomatically: 'تم حفظ التغييرات تلقائياً',
   loadingWorkspace: 'جارٍ التحميل...',
   loadingSubtitle: 'يرجى الانتظار بينما يتم تجهيز البيانات',
+  firstPage: 'الصفحة الأولى',
+  previousPage: 'الصفحة السابقة',
+  nextPage: 'الصفحة التالية',
+  lastPage: 'الصفحة الأخيرة',
+  rows: 'صفوف',
+  thisYear: 'هذا العام',
 };

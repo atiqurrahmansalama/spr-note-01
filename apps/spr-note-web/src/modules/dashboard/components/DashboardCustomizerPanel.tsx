@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../../i18n';
 import type { DashboardRole, DashboardLayoutItem, WidgetDefinition } from '../types';
 import { 
   getAvailableWidgets, 
@@ -103,6 +104,7 @@ export default function DashboardCustomizerPanel({
   isFeatureEnabledOverride,
   onClose,
 }: DashboardCustomizerPanelProps) {
+  const { t } = useTranslation('dashboard');
   const [draftLayout, setDraftLayout] = useState<DashboardLayoutItem[]>(currentLayout);
   const [expandedWidgetId, setExpandedWidgetId] = useState<string | null>(null);
 
@@ -291,7 +293,11 @@ export default function DashboardCustomizerPanel({
               <CustomCheckbox
                 checked={saveAsDefault}
                 onChange={handleSaveAsDefaultToggle}
-                label={`Save as institutional default layout for all ${roleDisplayName}s`}
+                label={t(
+                  'saveInstitutionalDefault',
+                  'Save as institutional default layout for all {role}s',
+                  { role: roleDisplayName }
+                )}
                 size="sm"
               />
             </div>
@@ -307,7 +313,7 @@ export default function DashboardCustomizerPanel({
               onClick={handleReset}
               className="rounded-xl px-4"
             >
-              Reset Defaults
+              {t('resetDefaults', 'Reset Defaults')}
             </CustomButton>
 
             <CustomButton
@@ -318,7 +324,7 @@ export default function DashboardCustomizerPanel({
               onClick={handleSafeClose}
               className="rounded-xl px-6"
             >
-              Done
+              {t('done', 'Done')}
             </CustomButton>
           </div>
         </div>
@@ -327,10 +333,12 @@ export default function DashboardCustomizerPanel({
       {/* 1. Top Description Header - Flush with start margin */}
       <div className="space-y-1 pb-1">
         <h3 className="text-xs font-bold theme-text-primary">
-          Workspace Customizer for {roleDisplayName}
+          {t('workspaceCustomizerFor', 'Workspace Customizer for {role}', {
+            role: roleDisplayName,
+          })}
         </h3>
         <p className="text-[11px] theme-text-secondary leading-relaxed">
-          Changes reflect live on your workspace in real-time
+          {t('customizerLiveSubtitle', 'Changes reflect live on your workspace in real-time')}
         </p>
       </div>
 
@@ -342,10 +350,15 @@ export default function DashboardCustomizerPanel({
           </div>
           <div className="space-y-1">
             <div className="text-xs font-bold theme-text-primary">
-              No Widgets Permitted for {roleDisplayName}
+              {t('noWidgetsPermittedRole', 'No Widgets Permitted for {role}', {
+                role: roleDisplayName,
+              })}
             </div>
             <p className="text-[11px] theme-text-secondary max-w-xs leading-relaxed">
-              No widgets are currently enabled for this role under App Management &rarr; Feature &amp; Module Control. Enable widgets there to customize them here.
+              {t(
+                'noWidgetsPermittedRoleDesc',
+                'No widgets are currently enabled for this role under App Management → Feature & Module Control. Enable widgets there to customize them here.'
+              )}
             </p>
           </div>
           {isSuperAdmin && (
@@ -360,7 +373,7 @@ export default function DashboardCustomizerPanel({
               }}
               className="mt-2 rounded-xl"
             >
-              Configure in Feature Control
+              {t('configureInFeatureControl', 'Configure in Feature Control')}
             </CustomButton>
           )}
         </div>
@@ -378,7 +391,7 @@ export default function DashboardCustomizerPanel({
             return (
               <DrawerSection
                 key={moduleCat.id}
-                title={moduleCat.title}
+                title={t(`categoryTitle_${moduleCat.id}`, moduleCat.title)}
                 icon={ModuleIcon}
                 className="first:pt-0 pt-4"
               >
@@ -393,7 +406,7 @@ export default function DashboardCustomizerPanel({
           {/* Safeguard: Uncategorized Widgets Section */}
           {uncategorizedWidgets.length > 0 && (
             <DrawerSection
-              title="Additional Widgets"
+              title={t('additionalWidgets', 'Additional Widgets')}
               icon={SparklesIcon}
               className="pt-4"
             >

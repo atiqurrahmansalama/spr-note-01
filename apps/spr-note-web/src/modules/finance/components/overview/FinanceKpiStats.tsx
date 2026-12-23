@@ -9,6 +9,7 @@ import {
   BuildingLibraryIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { FinanceKpis } from '../../types';
 
@@ -28,15 +29,10 @@ const EMPTY_KPIS: FinanceKpis = {
 
 export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading = false }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const safeKpis = kpis ?? EMPTY_KPIS;
 
-  const fmtAmount = (val: number) =>
-    `৳ ${formatNumber(
-      Number(val || 0).toLocaleString(undefined, {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      })
-    )}`;
+  const fmtAmount = (val: number) => formatMoney(val, { decimals: 0 });
 
   const items: MetricItem[] = useMemo(() => {
     const monthInflow = Number(safeKpis.month_collection || 0);
@@ -106,7 +102,7 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
         color: surplusVal >= 0 ? 'emerald' : 'rose',
       },
     ];
-  }, [safeKpis, t, formatNumber]);
+  }, [safeKpis, t, formatNumber, formatMoney]);
 
   if (loading) {
     return <FinanceSkeleton />;
@@ -114,12 +110,7 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
 
   return (
     <div className="@container w-full">
-      <MetricsGrid
-        items={items}
-        variant="kpi"
-        cols={6}
-        className="grid-cols-1 @[480px]:grid-cols-2 @[780px]:grid-cols-3 @[1180px]:grid-cols-6 gap-3.5"
-      />
+      <MetricsGrid items={items} variant="kpi" cols={6} />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../../../i18n';
 
 export interface WidgetSkeletonProps {
   title?: string;
@@ -15,11 +16,17 @@ export default function WidgetSkeleton({
   minHeight = 'min-h-[220px]',
   className = '',
 }: WidgetSkeletonProps) {
+  const { t } = useTranslation('dashboard');
+
   return (
     <div
       className={`p-4 @sm:p-5 rounded-3xl theme-bg-surface shadow-xs border-0 ring-0 flex flex-col justify-between select-none min-w-0 ${minHeight} animate-pulse ${className}`}
       aria-busy="true"
-      aria-label={title ? `Loading ${title}` : 'Loading widget'}
+      aria-label={
+        title
+          ? t('loadingNamedWidget', 'Loading {title}', { title })
+          : t('loadingWidget', 'Loading widget')
+      }
     >
       {/* Top Header Placeholder */}
       <div className="flex items-center justify-between gap-3 pb-3">

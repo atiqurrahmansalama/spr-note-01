@@ -58,15 +58,19 @@ const ACTION_COLOR_STYLES: Record<string, { bg: string; text: string }> = {
   },
 };
 
-function formatRelativeTime(timestamp: number): string {
+function formatRelativeTime(
+  timestamp: number,
+  t: (key: string, defaultText?: string, params?: Record<string, any>) => string,
+  formatNumber: (v: number) => string
+): string {
   const diffSec = Math.floor((Date.now() - timestamp) / 1000);
-  if (diffSec < 60) return 'Just now';
+  if (diffSec < 60) return t('justNow', 'Just now');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return t('minutesAgo', '{count}m ago', { count: formatNumber(diffMin) });
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour}h ago`;
+  if (diffHour < 24) return t('hoursAgo', '{count}h ago', { count: formatNumber(diffHour) });
   const diffDay = Math.floor(diffHour / 24);
-  return `${diffDay}d ago`;
+  return t('daysAgo', '{count}d ago', { count: formatNumber(diffDay) });
 }
 
 function getShortcutIcon(path: string): React.ComponentType<{ className?: string }> {
@@ -86,7 +90,7 @@ export default function QuickActionsWidget({
   title,
   className = '',
 }: QuickActionsWidgetProps) {
-  const { t } = useTranslation('dashboard');
+  const { t, formatNumber } = useTranslation('dashboard');
   const navigate = useNavigate();
 
   const {
@@ -192,8 +196,8 @@ export default function QuickActionsWidget({
             variant="ghost"
             size="sm"
             active={isMenuOpen || isEditingItems}
-            title="Quick Command Desk Options"
-            ariaLabel="Quick Command Desk Options"
+            title={t('quickCommandDeskOptions', 'Quick Command Desk Options')}
+            ariaLabel={t('quickCommandDeskOptions', 'Quick Command Desk Options')}
             onClick={() => setIsMenuOpen((prev) => !prev)}
           />
 
@@ -261,9 +265,12 @@ export default function QuickActionsWidget({
 
         {visiblePinnedPages.length === 0 ? (
           <div className="py-4 text-center text-xs theme-text-secondary theme-bg-app rounded-2xl p-3 shadow-2xs space-y-1">
-            <p className="font-semibold theme-text-primary">No Pinned Pages Yet</p>
+            <p className="font-semibold theme-text-primary">{t('noPinnedPagesTitle', 'No Pinned Pages Yet')}</p>
             <p className="text-[11px] max-w-sm mx-auto">
-              Pin frequently visited pages using the Quick Access Tool at the bottom-right corner of the screen.
+              {t(
+                'noPinnedPagesDesc',
+                'Pin frequently visited pages using the Quick Access Tool at the bottom-right corner of the screen.'
+              )}
             </p>
           </div>
         ) : (
@@ -305,8 +312,8 @@ export default function QuickActionsWidget({
                       icon={CloseIcon}
                       variant="ghost"
                       size="xs"
-                      title="Unpin page"
-                      ariaLabel="Unpin page"
+                      title={t('unpinPage', 'Unpin page')}
+                      ariaLabel={t('unpinPage', 'Unpin page')}
                       className="opacity-100 theme-bg-surface text-rose-500 shadow-2xs hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -332,9 +339,12 @@ export default function QuickActionsWidget({
 
         {visibleRecentPages.length === 0 ? (
           <div className="py-4 text-center text-xs theme-text-secondary theme-bg-app rounded-2xl p-3 shadow-2xs space-y-1">
-            <p className="font-semibold theme-text-primary">No Recent Pages Tracked Yet</p>
+            <p className="font-semibold theme-text-primary">{t('noRecentPagesTitle', 'No Recent Pages Tracked Yet')}</p>
             <p className="text-[11px] max-w-sm mx-auto">
-              As you navigate across students, classes, and reports, your recently visited unpinned pages will appear here.
+              {t(
+                'noRecentPagesDesc',
+                'As you navigate across students, classes, and reports, your recently visited unpinned pages will appear here.'
+              )}
             </p>
           </div>
         ) : (
@@ -365,7 +375,7 @@ export default function QuickActionsWidget({
                     <div className="hidden @[480px]:flex items-center justify-between text-[10px] theme-text-secondary mt-0.5 leading-tight">
                       <span className="truncate">{recent.category}</span>
                       <span className="font-mono shrink-0 ml-1 opacity-75">
-                        {formatRelativeTime(recent.visitedAt)}
+                        {formatRelativeTime(recent.visitedAt, t, formatNumber)}
                       </span>
                     </div>
                   </div>
@@ -377,8 +387,8 @@ export default function QuickActionsWidget({
                         icon={PinIcon}
                         variant="ghost"
                         size="xs"
-                        title="Pin to desk"
-                        ariaLabel="Pin to desk"
+                        title={t('pinToDesk', 'Pin to desk')}
+                        ariaLabel={t('pinToDesk', 'Pin to desk')}
                         className="opacity-100 theme-bg-surface theme-accent shadow-2xs hover:theme-accent hover:theme-bg-surface transition-all shrink-0"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -395,8 +405,8 @@ export default function QuickActionsWidget({
                         icon={CloseIcon}
                         variant="ghost"
                         size="xs"
-                        title="Remove from recents"
-                        ariaLabel="Remove from recents"
+                        title={t('removeFromRecents', 'Remove from recents')}
+                        ariaLabel={t('removeFromRecents', 'Remove from recents')}
                         className="opacity-100 theme-bg-surface text-rose-500 shadow-2xs hover:text-rose-500 hover:theme-bg-surface transition-all shrink-0"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -452,7 +462,9 @@ export default function QuickActionsWidget({
                 </span>
               </div>
               <span className="text-[11px] font-mono theme-text-secondary">
-                {Number(draftMaxPinned) > 0 ? `${draftMaxPinned} items` : 'Show All'}
+                {Number(draftMaxPinned) > 0
+                  ? t('itemsCount', '{count} items', { count: formatNumber(Number(draftMaxPinned)) })
+                  : t('showAll', 'Show All')}
               </span>
             </div>
 
@@ -470,7 +482,7 @@ export default function QuickActionsWidget({
                         : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
                     }`}
                   >
-                    {preset === 0 ? 'All' : preset}
+                    {preset === 0 ? t('allOption', 'All') : formatNumber(preset)}
                   </button>
                 );
               })}
@@ -495,7 +507,9 @@ export default function QuickActionsWidget({
                 </span>
               </div>
               <span className="text-[11px] font-mono theme-text-secondary">
-                {Number(draftMaxRecents) > 0 ? `${draftMaxRecents} items` : 'Show All'}
+                {Number(draftMaxRecents) > 0
+                  ? t('itemsCount', '{count} items', { count: formatNumber(Number(draftMaxRecents)) })
+                  : t('showAll', 'Show All')}
               </span>
             </div>
 
@@ -513,7 +527,7 @@ export default function QuickActionsWidget({
                         : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
                     }`}
                   >
-                    {preset === 0 ? 'All' : preset}
+                    {preset === 0 ? t('allOption', 'All') : formatNumber(preset)}
                   </button>
                 );
               })}

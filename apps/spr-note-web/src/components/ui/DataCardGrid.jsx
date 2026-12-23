@@ -14,7 +14,7 @@ export default function DataCardGrid({
 }) {
   if (isLoading) {
     return (
-      <div className={`theme-bg-surface border theme-border rounded-2xl p-12 text-center shadow-xs ${wrapperClassName}`}>
+      <div className={`theme-bg-surface theme-border-surface theme-radius-card p-12 text-center shadow-xs ${wrapperClassName}`}>
         <div className="flex flex-col items-center justify-center gap-3">
           <div className="w-8 h-8 border-2 border-current border-t-transparent rounded-full animate-spin theme-accent"></div>
           <span className="text-xs font-semibold theme-text-secondary">{loadingMessage}</span>
@@ -25,9 +25,9 @@ export default function DataCardGrid({
 
   if (!data || data.length === 0) {
     return (
-      <div className={`theme-bg-surface border theme-border rounded-2xl p-12 text-center shadow-xs space-y-3 ${wrapperClassName}`}>
+      <div className={`theme-bg-surface theme-border-surface theme-radius-card p-12 text-center shadow-xs space-y-3 ${wrapperClassName}`}>
         {EmptyIcon && (
-          <div className="w-12 h-12 rounded-2xl theme-bg-sub border theme-border flex items-center justify-center mx-auto theme-text-muted">
+          <div className="w-12 h-12 theme-radius-card-inner theme-bg-sub border-0 flex items-center justify-center mx-auto theme-text-muted">
             <EmptyIcon className="w-6 h-6" />
           </div>
         )}

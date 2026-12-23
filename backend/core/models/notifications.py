@@ -84,30 +84,38 @@ class NotificationTemplate(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     institution = models.ForeignKey('core.AcademicInstitution',
+        null=True,
+        blank=True,
         on_delete=models.CASCADE,
         related_name='notification_templates'
     )
     name = models.CharField(max_length=150)
+    name_i18n = models.JSONField(default=dict, blank=True)
     event_type = models.CharField(max_length=40, choices=EVENT_TYPE_CHOICES, default='CUSTOM', db_index=True)
     scope_id = models.CharField(max_length=60, blank=True, default='', db_index=True)
     subject = models.CharField(max_length=255, blank=True, default='')
+    subject_i18n = models.JSONField(default=dict, blank=True)
     body = models.TextField()
+    body_i18n = models.JSONField(default=dict, blank=True)
     available_tags = models.JSONField(default=list, blank=True)
     default_channels = models.JSONField(default=list, blank=True)
     channel_overrides = models.JSONField(default=dict, blank=True)
+    channel_overrides_i18n = models.JSONField(default=dict, blank=True)
     notification_type = models.CharField(max_length=20, choices=NOTIFICATION_TYPE_CHOICES, default='INFO')
     is_quick_action = models.BooleanField(default=True)
+    is_global_default = models.BooleanField(default=False, db_index=True)
     is_system_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-is_system_default', 'name']
+        ordering = ['-is_global_default', '-is_system_default', 'name']
         verbose_name = "Notification Template"
         verbose_name_plural = "Notification Templates"
 
     def __str__(self):
-        return f"{self.name} [{self.get_event_type_display()}] - {self.institution.name}"
+        owner = "GLOBAL" if (self.is_global_default or not self.institution_id) else self.institution.name
+        return f"{self.name} [{self.get_event_type_display()}] - {owner}"
 
 
 class NotificationTriggerRule(models.Model):

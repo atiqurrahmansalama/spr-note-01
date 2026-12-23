@@ -646,13 +646,13 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
 
   let sizeContainerClasses =
     {
-      xs: isCompactNumber ? "h-[30px]" : "min-h-[28px] sm:min-h-[30px] h-[30px] px-2.5 py-1 text-xs rounded-lg",
-      sm: isCompactNumber ? "h-[36px] sm:h-[38px]" : "min-h-[38px] px-3 py-1.5 text-xs rounded-xl",
+      xs: isCompactNumber ? "h-[30px]" : "min-h-[30px] h-[30px] px-2.5 py-1 text-xs theme-radius-input-xs",
+      sm: isCompactNumber ? "h-[38px]" : "min-h-[38px] px-3 py-1.5 text-xs theme-radius-input-sm",
       md: isCompactNumber
-        ? "h-[42px] sm:h-[46px]"
-        : "min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl",
-      lg: isCompactNumber ? "h-[48px] sm:h-[54px]" : "min-h-[54px] px-5 py-3.5 text-sm sm:text-base rounded-2xl",
-    }[size] || "min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl";
+        ? "h-[44px]"
+        : "min-h-[44px] px-4 py-2 text-xs @[560px]:text-sm theme-radius-input-md",
+      lg: isCompactNumber ? "h-[52px]" : "min-h-[52px] px-5 py-3 text-sm @[560px]:text-base theme-radius-input-lg",
+    }[size] || "min-h-[44px] px-4 py-2 text-xs @[560px]:text-sm theme-radius-input-md";
 
   if (isBorderless) sizeContainerClasses = "w-full h-full p-0 min-h-0";
 
@@ -661,29 +661,30 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
   const hasValue = isMultiLang ? hasAnyLanguageContent(localizedMap) : stringValue.trim() !== "";
   const isValid = Boolean(explicitSuccess || (showSuccessState && touched && !isInvalid && hasValue));
 
-  let variantClasses = "theme-bg-sub theme-border border";
+  let variantClasses = "theme-input-surface border-0 ring-0 transition-all duration-150";
   if (variant === "filled" || variant === "elevated") {
-    variantClasses = "theme-bg-elevated theme-border border";
+    variantClasses = "theme-bg-elevated border-0 ring-0 transition-all duration-150";
   } else if (variant === "app") {
-    variantClasses = "theme-bg-app border-0 ring-0 hover:theme-bg-elevated/40";
+    variantClasses = "theme-input-surface border-0 ring-0 transition-all duration-150";
   } else if (variant === "card") {
-    variantClasses = "theme-bg-surface border-0 ring-0 shadow-2xs hover:theme-bg-elevated/40";
+    variantClasses = "theme-bg-surface border-0 ring-0 shadow-2xs transition-all duration-150 hover:theme-input-hover";
   } else if (isBorderless) {
     variantClasses = "bg-transparent border-0 outline-none shadow-none";
   }
 
   let stateClasses = "";
   if (!isBorderless) {
-    if (disabled) stateClasses = "opacity-50 cursor-not-allowed theme-bg-sub theme-border";
-    else if (readOnly) stateClasses = "cursor-default theme-bg-sub/70 theme-border";
+    if (disabled) stateClasses = "opacity-55 cursor-not-allowed theme-input-surface border-0";
+    else if (readOnly) stateClasses = "cursor-default theme-input-surface opacity-85 border-0";
     else if (isInvalid) {
       stateClasses =
-        "border-[var(--danger-text)]/40 hover:border-[var(--danger-text)]/60 focus-within:border-[var(--danger-text)]/75";
+        "theme-input-error focus-within:theme-input-error-focus";
     } else if (isValid) {
       stateClasses =
-        "border-[var(--color-success)]/40 hover:border-[var(--color-success)]/60 focus-within:border-[var(--color-success)]/75";
+        "hover:theme-input-hover focus-within:theme-input-success-focus";
     } else {
-      stateClasses = "hover:border-[var(--border-hover)] focus-within:border-[var(--accent-main)]";
+      stateClasses =
+        "hover:theme-input-hover focus-within:theme-input-focus";
     }
   }
 
@@ -716,10 +717,10 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
         const ok = count === targetLen;
         return (
           <span
-            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 transition-all ${
+            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 transition-all border-0 ${
               ok
-                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                : "theme-bg-sub theme-text-secondary border theme-border"
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "theme-bg-app theme-text-secondary"
             }`}
           >
             <HashIcon className="w-2.5 h-2.5 opacity-70" />
@@ -745,10 +746,10 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
             : count === 10 || count === 13 || count === 17;
         return (
           <span
-            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 transition-all ${
+            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 transition-all border-0 ${
               ok
-                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                : "theme-bg-sub theme-text-secondary border theme-border"
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "theme-bg-app theme-text-secondary"
             }`}
           >
             <HashIcon className="w-2.5 h-2.5 opacity-70" />
@@ -854,7 +855,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
                   <GlobeIcon className="w-3.5 h-3.5 shrink-0" />
                   <span>MultiLang</span>
                   {multiLangFilledCount > 1 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold theme-bg-accent-soft theme-accent border theme-border font-mono leading-none">
+                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold theme-bg-accent-soft theme-accent border-0 font-mono leading-none">
                       {multiLangFilledCount}
                     </span>
                   )}
@@ -916,7 +917,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
               )}
 
               {badge && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border theme-border">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border-0">
                   {badge}
                 </span>
               )}
@@ -1034,7 +1035,10 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
               dir={isMultiLang && primaryLang ? primaryLang.dir : undefined}
               style={
                 isMultiLang && primaryLang
-                  ? { fontFamily: primaryLang.fontFamily, ...restProps.style }
+                  ? {
+                      fontFamily: `var(--font-${primaryLang.code}, ${primaryLang.fontFamily})`,
+                      ...restProps.style,
+                    }
                   : restProps.style
               }
               className={`w-full bg-transparent border-none outline-none resize-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text leading-5 ${inputClassName}`}
@@ -1070,7 +1074,10 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
               dir={isMultiLang && primaryLang ? primaryLang.dir : undefined}
               style={
                 isMultiLang && primaryLang
-                  ? { fontFamily: primaryLang.fontFamily, ...restProps.style }
+                  ? {
+                      fontFamily: `var(--font-${primaryLang.code}, ${primaryLang.fontFamily})`,
+                      ...restProps.style,
+                    }
                   : restProps.style
               }
               className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text ${

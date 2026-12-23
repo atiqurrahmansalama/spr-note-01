@@ -32,7 +32,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   onMetricChange,
   metricOptions = [],
   title = "Analytical Trends",
-  subtitle = "Chronological metrics driven by date criteria",
   emptyMessage = "No data points found for this range.",
   emptyIcon: EmptyIcon = TrendingUpIcon,
   kpiItems = [],
@@ -143,11 +142,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                   </h4>
                   <InfoIcon className="w-3.5 h-3.5 theme-text-secondary opacity-60 shrink-0" />
                 </div>
-                {subtitle && (
-                  <p className="text-[11px] theme-text-secondary truncate hidden xl:block">
-                    {subtitle}
-                  </p>
-                )}
               </div>
             </div>
           </div>

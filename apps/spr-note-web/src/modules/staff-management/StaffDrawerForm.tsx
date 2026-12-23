@@ -14,6 +14,7 @@ import {
 import { useStaffTranslation } from './locales';
 import { useStaffOnboardingForm } from './onboarding/hooks/useStaffOnboardingForm';
 import {
+  StaffOnboardingStepAddress,
   StaffOnboardingStepDocs,
   StaffOnboardingStepPayroll,
   StaffOnboardingStepProfile,
@@ -279,15 +280,21 @@ export const StaffDrawerForm: React.FC<StaffDrawerFormProps> = ({
         )}
 
         {activeTab === 'payroll' && (
-          <StaffOnboardingStepPayroll
-            formData={formData}
-            sameAsPresent={sameAsPresent}
-            showPayroll={true}
-            isPublic={false}
-            errors={errors}
-            onSameAsPresentChange={setSameAsPresent}
-            onChange={handleChange}
-          />
+          <div className="space-y-5">
+            <StaffOnboardingStepAddress
+              formData={formData}
+              sameAsPresent={sameAsPresent}
+              errors={errors}
+              onSameAsPresentChange={setSameAsPresent}
+              onChange={handleChange}
+            />
+            <StaffOnboardingStepPayroll
+              formData={formData}
+              isPublic={false}
+              errors={errors}
+              onChange={handleChange}
+            />
+          </div>
         )}
 
         {activeTab === 'docs' && (

@@ -119,6 +119,13 @@ export const common = {
   autoSaved: 'স্বয়ংক্রিয় সংরক্ষিত',
   autoSavedAt: 'স্বয়ংক্রিয় সংরক্ষিত: {{time}}',
   autoSavingHint: 'ব্যাকগ্রাউন্ডে স্বয়ংক্রিয় সংরক্ষণ চলছে...',
+  changesSavedAutomatically: 'পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে',
   loadingWorkspace: 'লোড হচ্ছে...',
   loadingSubtitle: 'তথ্য প্রস্তুত হওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন',
+  firstPage: 'প্রথম পৃষ্ঠা',
+  previousPage: 'পূর্ববর্তী পৃষ্ঠা',
+  nextPage: 'পরবর্তী পৃষ্ঠা',
+  lastPage: 'শেষ পৃষ্ঠা',
+  rows: 'সারি',
+  thisYear: 'চলতি বছর',
 };

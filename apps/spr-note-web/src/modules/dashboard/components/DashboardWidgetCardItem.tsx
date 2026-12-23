@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from '../../../i18n';
 import type { DashboardRole, WidgetDefinition } from '../types';
 import {
   getKpiCardsForRole,
@@ -27,6 +28,33 @@ export const CONFIGURABLE_WIDGET_IDS = new Set([
   'working_hours',
   'academic_events',
 ]);
+
+const KPI_I18N_KEY_MAP: Record<string, string> = {
+  tenants: 'totalTenants',
+  students_total: 'globalStudentRoster',
+  staff_total: 'activeStaff',
+  system_health: 'saasPlatformHealth',
+  enrolled_students: 'activeEnrollment',
+  attendance_pulse: 'todayAttendance',
+  today_collection: 'todayCollection',
+  pending_admissions: 'pendingApplications',
+  today_recited: 'todayRecited',
+  pages_and_mistakes: 'pagesAndMistakes',
+  error_improvement: 'errorImprovement',
+  class_attendance: 'todayClassPresence',
+  staff_counter_collection: 'todayFeeCollection',
+  staff_admissions: 'pendingAdmissions',
+  staff_dorm_beds: 'allocatedHostelBeds',
+  staff_attendance: 'staffPresenceToday',
+  hifz_juz: 'hifzCompletion',
+  my_attendance: 'myAttendanceRate',
+  sabaq_streak: 'sabaqDailyStreak',
+  exam_standing: 'terminalExamScore',
+  child_hifz: 'childHifzMemorization',
+  child_attendance: 'childAttendancePresence',
+  child_dues: 'childPendingTuition',
+  child_standing: 'childConductTarbiyah',
+};
 
 export interface DashboardWidgetCardItemProps {
   widgetDef: WidgetDefinition;
@@ -59,6 +87,7 @@ export default function DashboardWidgetCardItem({
   onNavigateToFeatureControl,
   disabled = false,
 }: DashboardWidgetCardItemProps) {
+  const { t, formatNumber } = useTranslation('dashboard');
   const { isFeatureEnabled: contextIsFeatureEnabled } = useFeatureControl();
   const isFeatureEnabled = isFeatureEnabledOverride || contextIsFeatureEnabled;
 
@@ -122,7 +151,7 @@ export default function DashboardWidgetCardItem({
                 : 'font-medium theme-text-secondary'
             }`}
           >
-            {widgetDef.title}
+            {t(`widgetTitle_${widgetDef.id}`, widgetDef.title)}
           </div>
         </div>
 
@@ -130,7 +159,7 @@ export default function DashboardWidgetCardItem({
         {isFeatureBlocked && (
           <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-semibold shrink-0">
             <LockClosedIcon className="w-3 h-3" />
-            <span>Disabled in System</span>
+            <span>{t('disabledInSystem', 'Disabled in System')}</span>
             {onNavigateToFeatureControl && (
               <button
                 type="button"
@@ -139,9 +168,9 @@ export default function DashboardWidgetCardItem({
                   onNavigateToFeatureControl();
                 }}
                 className="underline hover:opacity-80 ml-0.5 cursor-pointer flex items-center gap-0.5"
-                title="Configure in Feature Control"
+                title={t('configureInFeatureControl', 'Configure in Feature Control')}
               >
-                <span>Enable</span>
+                <span>{t('enable', 'Enable')}</span>
                 <ExternalLinkIcon className="w-2.5 h-2.5" />
               </button>
             )}
@@ -166,7 +195,7 @@ export default function DashboardWidgetCardItem({
             } ${
               checked ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
             }`}
-            title={checked ? 'Disable Widget' : 'Enable Widget'}
+            title={checked ? t('disableWidget', 'Disable Widget') : t('enableWidget', 'Enable Widget')}
           >
             <span
               className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out ${
@@ -186,7 +215,7 @@ export default function DashboardWidgetCardItem({
               className={`p-1 rounded-lg theme-text-secondary hover:theme-text-primary transition-transform duration-200 cursor-pointer ${
                 isCardExpanded ? 'rotate-180' : ''
               }`}
-              title={isCardExpanded ? 'Collapse' : 'Configure Sub-settings'}
+              title={isCardExpanded ? t('collapse', 'Collapse') : t('configureSubSettings', 'Configure Sub-settings')}
             >
               <ChevronIcon className="w-3.5 h-3.5" />
             </button>
@@ -223,16 +252,16 @@ export default function DashboardWidgetCardItem({
                 <div className="flex items-center justify-between pb-1 border-0">
                   <div className="text-xs font-bold theme-text-primary flex items-center gap-1.5">
                     <SparklesIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                    <span>Included Executive KPI Cards</span>
+                    <span>{t('includedKpiCards', 'Included Executive KPI Cards')}</span>
                   </div>
                   <span className="text-[10px] theme-text-secondary font-mono">
-                    {currentIds.length} Active
+                    {t('activeCountLabel', '{count} Active', { count: formatNumber(currentIds.length) })}
                   </span>
                 </div>
 
                 {permittedKpis.length === 0 ? (
                   <div className="p-3 text-center text-xs theme-text-secondary">
-                    No executive KPI cards are enabled for this role under Feature &amp; Module Control.
+                    {t('noKpiCardsPermitted', 'No executive KPI cards are enabled for this role under Feature & Module Control.')}
                   </div>
                 ) : (
                   <div className="space-y-3 pr-1">
@@ -245,7 +274,8 @@ export default function DashboardWidgetCardItem({
                             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider theme-text-secondary pt-2 pb-1 border-0 select-none">
                               <span>{modTitle}</span>
                               <span className="ml-auto text-[9px] font-mono theme-text-secondary/70 font-semibold">
-                                {items.length} {items.length === 1 ? 'card' : 'cards'}
+                                {formatNumber(items.length)}{' '}
+                                {items.length === 1 ? t('cardSingular', 'card') : t('cardsPlural', 'cards')}
                               </span>
                             </div>
                           )}
@@ -264,7 +294,7 @@ export default function DashboardWidgetCardItem({
                                         : currentIds.filter((id: string) => id !== kpiItem.id);
                                       onUpdateSettings({ visibleMetricIds: nextIds });
                                     }}
-                                    label={kpiItem.label}
+                                    label={t(KPI_I18N_KEY_MAP[kpiItem.id] || kpiItem.id, kpiItem.label)}
                                     disabled={disabled}
                                     size="sm"
                                   />
@@ -287,10 +317,10 @@ export default function DashboardWidgetCardItem({
               <div className="font-bold theme-text-primary flex items-center justify-between pb-1 border-0">
                 <div className="flex items-center gap-1.5">
                   <ClockIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                  <span>Display View Mode</span>
+                  <span>{t('displayViewMode', 'Display View Mode')}</span>
                 </div>
                 <span className="text-[10px] font-mono theme-text-secondary capitalize">
-                  {settings.displayMode || 'grid'} View
+                  {t('viewModeSuffix', '{mode} View', { mode: settings.displayMode || 'grid' })}
                 </span>
               </div>
 
@@ -298,8 +328,8 @@ export default function DashboardWidgetCardItem({
               <div className="pt-0.5">
                 <SegmentedSwitch
                   options={[
-                    { value: 'grid', label: 'Grid (Month)', icon: GridIcon },
-                    { value: 'timeline', label: 'Timeline (Hours)', icon: TimelineIcon },
+                    { value: 'grid', label: t('gridMonthLabel', 'Grid (Month)'), icon: GridIcon },
+                    { value: 'timeline', label: t('timelineHoursLabel', 'Timeline (Hours)'), icon: TimelineIcon },
                   ]}
                   value={settings.displayMode || 'grid'}
                   onChange={(val) => onUpdateSettings?.({ displayMode: val })}
@@ -314,10 +344,12 @@ export default function DashboardWidgetCardItem({
                 <div className="min-w-0">
                   <div className="text-xs font-bold theme-text-primary flex items-center gap-1.5">
                     <CheckCircleIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                    <span>Personal Tasks</span>
+                    <span>{t('personalTasksLabel', 'Personal Tasks')}</span>
                   </div>
                   <p className="text-[10px] theme-text-secondary mt-0.5">
-                    {isMyTasksFeatureEnabled ? 'Show personal checklist in calendar' : 'Disabled in Feature Control'}
+                    {isMyTasksFeatureEnabled
+                      ? t('showPersonalChecklist', 'Show personal checklist in calendar')
+                      : t('disabledInFeatureControl', 'Disabled in Feature Control')}
                   </p>
                 </div>
                 <CustomCheckbox
@@ -338,10 +370,10 @@ export default function DashboardWidgetCardItem({
               <div className="font-bold theme-text-primary flex items-center justify-between pb-1 border-0">
                 <div className="flex items-center gap-1.5">
                   <CalendarIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                  <span>Display View Mode</span>
+                  <span>{t('displayViewMode', 'Display View Mode')}</span>
                 </div>
                 <span className="text-[10px] font-mono theme-text-secondary capitalize">
-                  {settings.displayMode || 'grid'} View
+                  {t('viewModeSuffix', '{mode} View', { mode: settings.displayMode || 'grid' })}
                 </span>
               </div>
 
@@ -349,8 +381,8 @@ export default function DashboardWidgetCardItem({
               <div className="pt-0.5">
                 <SegmentedSwitch
                   options={[
-                    { value: 'grid', label: 'Grid (Month)', icon: GridIcon },
-                    { value: 'timeline', label: 'Timeline (Hours)', icon: TimelineIcon },
+                    { value: 'grid', label: t('gridMonthLabel', 'Grid (Month)'), icon: GridIcon },
+                    { value: 'timeline', label: t('timelineHoursLabel', 'Timeline (Hours)'), icon: TimelineIcon },
                   ]}
                   value={settings.displayMode || 'grid'}
                   onChange={(val) => onUpdateSettings?.({ displayMode: val })}
@@ -365,10 +397,12 @@ export default function DashboardWidgetCardItem({
                 <div className="min-w-0">
                   <div className="text-xs font-bold theme-text-primary flex items-center gap-1.5">
                     <CheckCircleIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                    <span>Personal Tasks</span>
+                    <span>{t('personalTasksLabel', 'Personal Tasks')}</span>
                   </div>
                   <p className="text-[10px] theme-text-secondary mt-0.5">
-                    {isMyTasksFeatureEnabled ? 'Show personal checklist in calendar' : 'Disabled in Feature Control'}
+                    {isMyTasksFeatureEnabled
+                      ? t('showPersonalChecklist', 'Show personal checklist in calendar')
+                      : t('disabledInFeatureControl', 'Disabled in Feature Control')}
                   </p>
                 </div>
                 <CustomCheckbox

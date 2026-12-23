@@ -131,12 +131,12 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           onSetDisplayMode('timeline');
                         }
                       }}
-                      className={`border-0 w-full p-1 @sm:p-1.5 @xl:p-2 flex flex-col justify-start transition-colors cursor-pointer group select-none rounded-md relative overflow-hidden aspect-square @[480px]:min-h-[120px] @[480px]:@xl:min-h-[128px] ${
+                      className={`border-0 w-full p-0.5 @sm:p-1 @[480px]:p-1.5 @[480px]:@xl:p-2 flex flex-col items-center justify-center gap-0.5 @[480px]:items-stretch @[480px]:justify-start @[480px]:gap-0 transition-colors cursor-pointer group select-none relative overflow-hidden aspect-square @[480px]:min-h-[120px] @[480px]:@xl:min-h-[128px] ${
                         isToday
-                          ? 'bg-transparent @[480px]:bg-[var(--accent-main)]/15 @[480px]:dark:bg-[var(--accent-main)]/25 @[480px]:hover:bg-[var(--accent-main)]/30'
+                          ? 'rounded-full @[480px]:rounded-md bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 hover:bg-[var(--accent-main)]/25 @[480px]:hover:bg-[var(--accent-main)]/30'
                           : cell.isCurrentMonth
-                          ? 'bg-transparent @[380px]:theme-bg-tile @[380px]:dark:bg-white/[0.14] @[380px]:dark:hover:bg-white/[0.18] @[380px]:hover:theme-bg-elevated/80'
-                          : 'bg-transparent opacity-40 @[380px]:theme-bg-tile-muted @[380px]:dark:bg-white/[0.05] @[380px]:hover:opacity-80'
+                          ? 'rounded-md bg-transparent @[380px]:theme-bg-tile @[380px]:dark:bg-white/[0.14] @[380px]:dark:hover:bg-white/[0.18] @[380px]:hover:theme-bg-elevated/80'
+                          : 'rounded-md bg-transparent opacity-40 @[380px]:theme-bg-tile-muted @[380px]:dark:bg-white/[0.05] @[380px]:hover:opacity-80'
                       }`}
                       title={
                         dayEvents.length > 0 || cellTasks.length > 0
@@ -145,12 +145,12 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                       }
                     >
                       {/* Top Header: Day Number & Hijri */}
-                      <div className="flex flex-col @[480px]:flex-row items-center @[480px]:justify-between relative w-full mb-0.5 shrink-0 pointer-events-auto">
+                      <div className="flex flex-col @[480px]:flex-row items-center @[480px]:justify-between relative w-full mb-0 @[480px]:mb-0.5 shrink-0 pointer-events-auto">
                         <div className="flex items-center justify-center @[480px]:justify-start min-w-0">
                           <span
-                            className={`text-[10px] @sm:text-[11px] @xl:text-xs font-bold inline-flex items-center justify-center transition border-0 ${
+                            className={`text-[10px] @sm:text-[11px] @xl:text-xs font-bold leading-none @[480px]:leading-normal inline-flex items-center justify-center transition border-0 ${
                               isToday
-                                ? 'w-5 h-5 rounded-full bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 text-[var(--accent-main)] @[480px]:w-auto @[480px]:h-auto @[480px]:rounded-none @[480px]:bg-transparent'
+                                ? 'text-[var(--accent-main)] font-mono bg-transparent'
                                 : 'theme-text-primary group-hover:theme-accent font-mono bg-transparent'
                             }`}
                           >
@@ -160,7 +160,9 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
 
                         {isHijriEnabled && (
                           <span
-                            className="text-[8.5px] @[480px]:text-[9.5px] font-mono theme-accent font-medium leading-none select-none opacity-85 shrink-0 text-center @[480px]:text-right bg-transparent border-0 mt-0.5 @[480px]:mt-0"
+                            className={`text-[8px] @[480px]:text-[9.5px] font-mono font-medium leading-none select-none opacity-85 shrink-0 text-center @[480px]:text-right bg-transparent border-0 mt-0.5 @[480px]:mt-0 ${
+                              isToday ? 'text-[var(--accent-main)] @[480px]:theme-accent' : 'theme-accent'
+                            }`}
                             title={`Hijri: ${hijriCellStr}`}
                           >
                             {hijriCellStr.split(' ')[0]}
@@ -190,10 +192,10 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                         </div>
                       )}
 
-                      {/* Narrow Container (<480px): Unified Event & Task Badges (Max 2 Badges, Identical Small Size) */}
+                      {/* Narrow Container (<480px): Unified Event & Task Badges (Max 2 Badges, Ultra-Compact Dot Size) */}
                       {(dayEvents.length > 0 || cellTasks.length > 0) && (
-                        <div className="flex @[480px]:hidden items-center justify-center gap-1 mt-auto pb-0.5 shrink-0 z-20 pointer-events-auto">
-                          {/* Badge 1: Event or Shift (Small Dot w-1.5 h-1.5) */}
+                        <div className="flex @[480px]:hidden items-center justify-center gap-0.5 mt-0.5 shrink-0 z-20 pointer-events-auto">
+                          {/* Badge 1: Event or Shift (Compact Dot w-1 h-1) */}
                           {dayEvents.length > 0 && topStyle && (
                             <button
                               type="button"
@@ -208,18 +210,18 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                                   onSetDisplayMode('timeline');
                                 }
                               }}
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${topStyle.dot} border-0 p-0 cursor-pointer shadow-none hover:scale-125 transition-transform`}
+                              className={`w-1 h-1 rounded-full shrink-0 ${topStyle.dot} border-0 p-0 cursor-pointer shadow-none hover:scale-125 transition-transform`}
                               title={`${dayEvents.length} event/shift item(s). Click to view.`}
                               aria-label={`${dayEvents.length} event/shift item(s)`}
                             />
                           )}
 
-                          {/* Badge 2: Task (Identical Small Dot w-1.5 h-1.5) */}
+                          {/* Badge 2: Task (Identical Compact Dot w-1 h-1) */}
                           {cellTasks.length > 0 && (
                             <button
                               type="button"
                               onClick={(e) => handleTaskClick(e, cellTasks, cell.dateStr, cell.dayNum)}
-                              className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0 border-0 p-0 cursor-pointer shadow-none hover:scale-125 transition-transform"
+                              className="w-1 h-1 rounded-full bg-indigo-500 shrink-0 border-0 p-0 cursor-pointer shadow-none hover:scale-125 transition-transform"
                               title={`${cellTasks.length} task(s). Click to view task details in sidebar.`}
                               aria-label={`${cellTasks.length} task(s)`}
                             />

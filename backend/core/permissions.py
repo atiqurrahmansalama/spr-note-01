@@ -354,3 +354,64 @@ class IsStaffSelfOrAdmin(BasePermission):
         return False
 
 
+class HasFinanceAccess(BasePermission):
+    """
+    Enterprise RBAC Permission Class for all Finance & Accounts endpoints.
+    - SUPER_ADMIN / is_superuser: full platform access.
+    - STUDENT / GUARDIAN: denied from internal treasury, ledger, payroll & billing APIs.
+    - ADMIN / STAFF / TEACHER: evaluated against feature flags (`nav_finance` and
+      view-specific `required_finance_key`), defaulting to True only for ADMIN / is_staff / STAFF
+      when flags are not yet configured in a test or fresh tenant.
+    - Elevated financial mutations (reversals, cancellations, payroll runs, approvals)
+      require ADMIN / SUPER_ADMIN / is_staff / STAFF (never TEACHER).
+    """
+    _ELEVATED_ACTIONS = {
+        'reverse_voucher',
+        'cancel_receipt',
+        'approve_voucher',
+        'reject_voucher',
+        'process_month',
+        'disburse',
+        'destroy',
+    }
+
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if not user or not user.is_authenticated:
+            return False
+
+        user_type = str(getattr(user, 'user_type', '') or '').upper()
+
+        # Super Admin / Superuser always allowed
+        if user.is_superuser or user_type == 'SUPER_ADMIN':
+            return True
+
+        # Students and Guardians must never access internal institutional finance endpoints
+        if user_type in ('STUDENT', 'GUARDIAN'):
+            return False
+
+        action = getattr(view, 'action', None)
+        if action in self._ELEVATED_ACTIONS:
+            if not (user.is_staff or user_type in ('ADMIN', 'STAFF')):
+                return False
+
+        required_key = getattr(view, 'required_finance_key', 'nav_finance')
+        try:
+            from core.services import get_resolved_feature_flags_for_user
+            flags, _ = get_resolved_feature_flags_for_user(user)
+            if isinstance(flags, dict) and flags:
+                # If parent nav_finance is explicitly disabled, block access
+                if 'nav_finance' in flags and not flags.get('nav_finance'):
+                    return False
+                if required_key in flags:
+                    return bool(flags.get(required_key))
+                if 'nav_finance' in flags:
+                    return bool(flags.get('nav_finance'))
+        except Exception as err:
+            logger.warning(f"[HasFinanceAccess] Feature flag check fallback: {err}")
+
+        # Role fallback when feature flag row does not exist yet
+        return bool(user.is_staff or user_type in ('ADMIN', 'STAFF'))
+
+
+

@@ -203,11 +203,11 @@ export default function CustomSelect({
   };
 
   const sizeClasses = {
-    xs: 'min-h-[28px] sm:min-h-[30px] h-[30px] px-2.5 py-1 text-xs rounded-lg',
-    sm: 'min-h-[38px] px-3 py-1.5 text-xs rounded-xl',
-    md: 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl',
-    lg: 'min-h-[54px] px-5 py-3.5 text-sm sm:text-base rounded-2xl',
-  }[size] || 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl';
+    xs: 'min-h-[30px] h-[30px] px-2.5 py-1 text-xs theme-radius-input-xs',
+    sm: 'min-h-[38px] px-3 py-1.5 text-xs theme-radius-input-sm',
+    md: 'min-h-[44px] px-4 py-2 text-xs @[560px]:text-sm theme-radius-input-md',
+    lg: 'min-h-[52px] px-5 py-3 text-sm @[560px]:text-base theme-radius-input-lg',
+  }[size] || 'min-h-[44px] px-4 py-2 text-xs @[560px]:text-sm theme-radius-input-md';
 
   return (
     <div
@@ -231,7 +231,7 @@ export default function CustomSelect({
               </label>
             )}
             {badge && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border theme-border">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border-0">
                 {badge}
               </span>
             )}
@@ -274,10 +274,10 @@ export default function CustomSelect({
           type="button"
           disabled={disabled}
           onClick={handleToggle}
-          className={`w-full h-full theme-bg-sub rounded-lg border overflow-hidden relative flex items-center justify-center cursor-pointer transition-all hover:theme-bg-elevated focus:outline-none ${
+          className={`w-full h-full rounded-lg border-0 ring-0 overflow-hidden relative flex items-center justify-center cursor-pointer transition-all duration-150 focus:outline-none ${
             isOpen
-              ? 'border-[var(--accent-main)]'
-              : 'theme-border hover:border-[var(--border-hover)]'
+              ? 'theme-input-focus'
+              : 'theme-input-surface hover:theme-input-hover'
           }`}
         >
           <span className="w-full text-center text-[12px] sm:text-[14px] font-mono font-semibold theme-text-primary pointer-events-none">
@@ -294,14 +294,14 @@ export default function CustomSelect({
           type="button"
           disabled={disabled}
           onClick={handleToggle}
-          className={`w-full ${sizeClasses} border transition-all duration-150 flex items-center justify-between font-medium cursor-pointer ${
+          className={`w-full ${sizeClasses} border-0 ring-0 transition-all duration-150 flex items-center justify-between font-medium cursor-pointer ${
             disabled
-              ? 'opacity-50 cursor-not-allowed theme-bg-sub theme-border theme-text-secondary'
+              ? 'opacity-55 cursor-not-allowed theme-input-surface theme-text-secondary'
               : isOpen
-              ? 'theme-bg-elevated border-[var(--accent-main)]'
+              ? 'theme-input-focus theme-text-primary'
               : error
-              ? 'border-[var(--danger-text)]/40 hover:border-[var(--danger-text)]/60 theme-bg-sub theme-text-primary'
-              : 'theme-bg-sub hover:theme-bg-elevated/70 theme-border hover:border-[var(--border-hover)] theme-text-primary'
+              ? 'theme-input-error focus-within:theme-input-error-focus theme-text-primary'
+              : 'theme-input-surface hover:theme-input-hover theme-text-primary'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -350,7 +350,7 @@ export default function CustomSelect({
               <div className="flex items-center justify-between gap-2 w-full min-w-0 pr-1">
                 <span className="truncate theme-text-primary font-medium">{selectedLabel}</span>
                 {showBadge && typeof selectedOption === 'object' && selectedOption !== null && (selectedOption.typeLabel || selectedOption.badge) && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md font-mono shrink-0 theme-bg-app theme-text-secondary border theme-border">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md font-mono shrink-0 theme-bg-surface theme-text-secondary border-0">
                     {selectedOption.typeLabel || selectedOption.badge}
                   </span>
                 )}
@@ -378,11 +378,11 @@ export default function CustomSelect({
         isOpen={isOpen}
         coords={coords}
         dropdownRef={dropdownRef}
-        className={compactMode || size === 'xs' ? 'rounded-xl p-1' : size === 'sm' ? 'rounded-xl p-1' : 'rounded-2xl p-1.5'}
+        className={compactMode || size === 'xs' ? 'theme-radius-input-sm p-1' : 'theme-radius-dropdown p-1.5'}
         listClassName={compactMode ? 'p-0.5 space-y-1' : 'space-y-0.5'}
         header={
           !compactMode && (searchable || allowCustom) ? (
-            <div className="p-2 border-b theme-border theme-bg-sub/60">
+            <div className="p-2 border-0 theme-bg-surface">
               <CustomInput
                 type="search"
                 size="sm"
@@ -428,10 +428,10 @@ export default function CustomSelect({
                   key={idx}
                   type="button"
                   onClick={() => handleSelect(opt)}
-                  className={`w-full py-1.5 px-1 rounded-lg text-center text-[12px] sm:text-[14px] font-mono font-semibold transition-all cursor-pointer block ${
+                  className={`w-full py-1.5 px-1 theme-radius-dropdown-item text-center text-[12px] sm:text-[14px] font-mono font-semibold transition-all cursor-pointer block border-0 ${
                     isSelected
-                      ? 'theme-bg-accent theme-accent-text font-bold border border-[var(--accent-main)]/30 shadow-xs'
-                      : 'hover:bg-[var(--accent-main)]/15 hover:theme-accent theme-text-primary border border-transparent'
+                      ? 'theme-bg-accent theme-accent-text font-bold shadow-xs'
+                      : 'hover:bg-[var(--accent-main)]/15 hover:theme-accent theme-text-primary'
                   }`}
                 >
                   {optLabel}
@@ -440,18 +440,18 @@ export default function CustomSelect({
             }
 
             const itemPaddingClass = {
-              xs: 'px-2 py-1.5 rounded-lg text-xs',
-              sm: 'px-2.5 py-1.5 rounded-lg text-xs',
-              md: 'px-3 py-2 rounded-xl text-xs sm:text-sm',
-              lg: 'px-3.5 py-2.5 rounded-xl text-sm',
-            }[size] || 'px-3 py-2 rounded-xl text-xs';
+              xs: 'px-2 py-1.5 theme-radius-xs text-xs',
+              sm: 'px-2.5 py-1.5 theme-radius-dropdown-item text-xs',
+              md: 'px-3 py-2 theme-radius-dropdown-item text-xs sm:text-sm',
+              lg: 'px-3.5 py-2.5 theme-radius-dropdown-item text-sm',
+            }[size] || 'px-3 py-2 theme-radius-dropdown-item text-xs';
 
             return (
               <button
                 key={idx}
                 type="button"
                 onClick={() => handleSelect(opt)}
-                className={`w-full ${itemPaddingClass} transition-colors flex items-center justify-between cursor-pointer group/item ${
+                className={`w-full ${itemPaddingClass} transition-colors flex items-center justify-between cursor-pointer group/item border-0 ${
                   isSelected
                     ? 'theme-bg-accent theme-accent-text font-bold shadow-xs'
                     : 'hover:bg-[var(--accent-main)]/15 hover:theme-accent theme-text-primary'
@@ -461,10 +461,10 @@ export default function CustomSelect({
                   {/* Checkbox Icon for Multi-Select */}
                   {isMultiple && (
                     <div
-                      className={`w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0 ${
+                      className={`w-4 h-4 rounded-md border-0 flex items-center justify-center transition-colors shrink-0 ${
                         isSelected
-                          ? 'theme-bg-accent border-[var(--accent-main)] text-white shadow-xs'
-                          : 'theme-bg-sub theme-border'
+                          ? 'theme-bg-accent text-white shadow-xs'
+                          : 'theme-input-surface'
                       }`}
                     >
                       {isSelected && <SleekCheckIcon className="w-3 h-3 text-white" />}
@@ -476,10 +476,10 @@ export default function CustomSelect({
                       <span className="truncate font-medium">{optLabel}</span>
                       {showBadge && typeof opt === 'object' && opt !== null && (opt.typeLabel || opt.badge) && (
                         <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono shrink-0 border ${
+                          className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono shrink-0 border-0 ${
                             isSelected
-                              ? 'theme-bg-surface/80 border-[var(--accent-main)]/30 theme-accent font-semibold'
-                              : 'theme-bg-sub theme-text-secondary border-current/10'
+                              ? 'theme-bg-surface/85 theme-accent font-semibold'
+                              : 'theme-input-surface theme-text-secondary'
                           }`}
                         >
                           {opt.typeLabel || opt.badge}

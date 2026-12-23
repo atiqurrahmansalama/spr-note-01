@@ -51,7 +51,7 @@ export default function CustomInputCollapsible({
   expandableContentClassName = "",
   bodyClassName = "",
 }: CustomInputCollapsibleProps) {
-  const cardRadius = size === "xs" || size === "sm" ? "rounded-xl" : "rounded-2xl";
+  const cardRadius = size === "xs" || size === "sm" ? "theme-radius-input-sm" : "theme-radius-input-md";
   const bodyPadding =
     size === "xs"
       ? "p-2.5 space-y-2.5"
@@ -121,7 +121,7 @@ export default function CustomInputCollapsible({
   if (isExpanded) {
     return (
       <div
-        className={`w-full ${cardRadius} border theme-border theme-bg-sub/10 shadow-2xs overflow-hidden transition-all text-left`}
+        className={`w-full ${cardRadius} border-0 theme-input-surface shadow-2xs overflow-hidden transition-all text-left`}
       >
         <div
           role="button"
@@ -129,10 +129,10 @@ export default function CustomInputCollapsible({
           style={style}
           className={`relative flex items-center justify-between w-full ${
             effectiveDescription ? "p-2.5 sm:p-3 min-h-[38px]" : sizeContainerClasses
-          } ${cardRadius} rounded-b-none border-0 border-b theme-border theme-bg-surface shadow-none ${
+          } ${cardRadius} rounded-b-none border-0 theme-bg-surface/60 shadow-none ${
             disabled
               ? "opacity-60 cursor-not-allowed select-none"
-              : "cursor-pointer hover:theme-bg-sub/30 select-none"
+              : "cursor-pointer hover:theme-input-hover select-none"
           } ${className}`}
         >
           {renderHeaderSummary(true)}
@@ -173,10 +173,10 @@ export default function CustomInputCollapsible({
       style={style}
       className={`relative flex items-center justify-between w-full ${
         effectiveDescription ? "p-2.5 sm:p-3 min-h-[38px]" : sizeContainerClasses
-      } ${cardRadius} ${variantClasses} hover:border-[var(--accent-main)]/40 ${
+      } ${cardRadius} ${variantClasses} ${
         disabled
-          ? "opacity-60 cursor-not-allowed select-none"
-          : "cursor-pointer hover:theme-bg-sub/30 select-none"
+          ? "opacity-55 cursor-not-allowed select-none"
+          : "cursor-pointer hover:theme-input-hover select-none"
       } ${className}`}
     >
       {renderHeaderSummary(false)}

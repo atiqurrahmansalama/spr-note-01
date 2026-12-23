@@ -2,9 +2,9 @@ import React, { useEffect, useState, useMemo } from 'react';
 import FilterBox from '@/components/ui/FilterBox';
 import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
+import DateRangePicker from '@/components/selectors/DateRangePicker';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   TrendingUpIcon,
@@ -12,16 +12,16 @@ import {
   WalletIcon,
   PrinterIcon,
   DownloadIcon,
-  SearchIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { IncomeExpenseReportData, IncomeExpenseLineItem } from '../../types';
 
 interface IncomeExpenseReportProps {
   data: IncomeExpenseReportData | null;
   loading?: boolean;
-  onFetch: () => void;
+  onFetch: (params?: Record<string, unknown>) => void;
 }
 
 export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
@@ -29,29 +29,33 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
   loading = false,
   onFetch,
 }) => {
-  const { t, formatNumber } = useFinanceTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
+  const { t } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const [sectionFilter, setSectionFilter] = useState<'ALL' | 'REVENUE' | 'EXPENSE'>('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  const buildParams = () => {
+    const params: Record<string, unknown> = {};
+    if (startDate) params.start_date = startDate;
+    if (endDate) params.end_date = endDate;
+    return params;
+  };
 
   useEffect(() => {
-    onFetch();
-  }, [onFetch]);
+    onFetch(buildParams());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onFetch, startDate, endDate]);
 
   const filteredRevenues = useMemo(() => {
     if (sectionFilter === 'EXPENSE') return [];
-    const q = searchQuery.toLowerCase().trim();
-    return (data?.revenues || []).filter(
-      (r) => !q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)
-    );
-  }, [data, searchQuery, sectionFilter]);
+    return data?.revenues || [];
+  }, [data, sectionFilter]);
 
   const filteredExpenses = useMemo(() => {
     if (sectionFilter === 'REVENUE') return [];
-    const q = searchQuery.toLowerCase().trim();
-    return (data?.expenses || []).filter(
-      (ex) => !q || ex.code.toLowerCase().includes(q) || ex.name.toLowerCase().includes(q)
-    );
-  }, [data, searchQuery, sectionFilter]);
+    return data?.expenses || [];
+  }, [data, sectionFilter]);
 
   const metrics: MetricItem[] = useMemo(() => {
     if (!data) return [];
@@ -59,21 +63,21 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
       {
         id: 'rev_total',
         label: t('totalRevenue', 'Total Revenue'),
-        value: `৳ ${formatNumber(data.total_revenue)}`,
+        value: formatMoney(data.total_revenue),
         icon: TrendingUpIcon,
         color: 'emerald',
       },
       {
         id: 'exp_total',
         label: t('totalExpense', 'Total Expenses'),
-        value: `৳ ${formatNumber(data.total_expense)}`,
+        value: formatMoney(data.total_expense),
         icon: TrendingDownIcon,
         color: 'rose',
       },
       {
         id: 'net_surplus',
         label: t('netSurplus', 'Net Surplus / Deficit'),
-        value: `৳ ${formatNumber(data.net_surplus)}`,
+        value: formatMoney(data.net_surplus),
         subLabel:
           data.net_surplus >= 0
             ? t('operatingSurplus', 'Operating Surplus')
@@ -82,7 +86,7 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
         color: data.net_surplus >= 0 ? 'emerald' : 'rose',
       },
     ];
-  }, [data, t, formatNumber]);
+  }, [data, t, formatMoney]);
 
   const handleExportCsv = () => {
     if (!data) return;
@@ -120,12 +124,12 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
         align: 'right',
         render: (item) => (
           <span className="font-mono font-bold theme-text-primary">
-            ৳ {formatNumber(item.amount)}
+            {formatMoney(item.amount)}
           </span>
         ),
       },
     ],
-    [t, formatNumber]
+    [t, formatMoney]
   );
 
   return (
@@ -140,17 +144,23 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
       )}
 
       <FilterBox
+        collapsible
+        defaultExpanded={false}
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchQuery}
-              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
-              placeholder="Search revenue or expense account..."
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
+            <DateRangePicker
+              label={t('dateRangeLabel', 'Date Range')}
+              startDate={startDate}
+              endDate={endDate}
+              onRangeSelect={(s, e) => {
+                setStartDate(s || '');
+                setEndDate(e || '');
+              }}
+              size="sm"
+              allowAllTime
             />
             <CustomSelect
-              label={t('voucherType', 'Statement Section')}
+              label={t('statementSectionLabel', 'Statement Section')}
               value={sectionFilter}
               onChange={(val: string) =>
                 setSectionFilter((val as 'ALL' | 'REVENUE' | 'EXPENSE') || 'ALL')
@@ -160,15 +170,17 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
                 { value: 'REVENUE', label: t('revenue', 'Revenue & Income') },
                 { value: 'EXPENSE', label: t('expense', 'Expenses') },
               ]}
+              size="sm"
             />
           </div>
         }
-        hasActiveFilters={Boolean(searchQuery || sectionFilter !== 'ALL')}
+        hasActiveFilters={Boolean(sectionFilter !== 'ALL' || startDate || endDate)}
         onResetFilters={() => {
-          setSearchQuery('');
           setSectionFilter('ALL');
+          setStartDate('');
+          setEndDate('');
         }}
-        onRefresh={onFetch}
+        onRefresh={() => onFetch(buildParams())}
         isRefreshing={loading}
         footerActions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -179,7 +191,7 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
               disabled={!data}
               onClick={handleExportCsv}
             >
-              Export CSV
+              {t('exportCsv', 'Export CSV')}
             </CustomButton>
             <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
               {t('printReceipt', 'Print')}
@@ -194,7 +206,10 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
         <EmptyState
           icon={TrendingUpIcon}
           title={t('noRecordsFound', 'No revenue or expense activity yet')}
-          description="Income and expense statement populates automatically from posted vouchers and fee receipts."
+          description={t(
+            'incomeExpenseEmptyDesc',
+            'Income and expense statement populates automatically from posted vouchers and fee receipts.'
+          )}
         />
       ) : (
         <div
@@ -209,7 +224,7 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
                   {t('revenue', 'Revenue & Income')}
                 </span>
                 <span className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                  ৳ {formatNumber(data.total_revenue)}
+                  {formatMoney(data.total_revenue)}
                 </span>
               </div>
               <DataTable data={filteredRevenues} columns={columns} rowKey="id" />
@@ -223,7 +238,7 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
                   {t('expense', 'Expenses')}
                 </span>
                 <span className="font-mono text-sm font-bold text-rose-600 dark:text-rose-400">
-                  ৳ {formatNumber(data.total_expense)}
+                  {formatMoney(data.total_expense)}
                 </span>
               </div>
               <DataTable data={filteredExpenses} columns={columns} rowKey="id" />

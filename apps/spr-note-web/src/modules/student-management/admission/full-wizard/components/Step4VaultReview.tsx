@@ -288,6 +288,49 @@ export default function Step4VaultReview({
               />
             </div>
           </div>
+
+          {/* Card 4: Fee Plan & Billing Summary */}
+          <div className="rounded-2xl theme-bg-app p-4 border-0 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <span className="text-xs font-bold theme-text-primary uppercase tracking-wider">
+                {t('steps.feePlan', 'Fee Plan & Billing')}
+              </span>
+              <CustomButton
+                type="button"
+                variant="sub"
+                size="xs"
+                icon={EditIcon}
+                onClick={() => onJumpToStep(4)}
+              >
+                {t('common.edit', 'Edit')}
+              </CustomButton>
+            </div>
+            <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-2.5 text-xs">
+              <ReviewRow
+                label={t('step4Fee.enabledHeads', 'Selected Fee Heads')}
+                value={formatNumber(
+                  (sharedData.fee_plan_items || []).filter((i) => i.is_enabled).length
+                )}
+              />
+              <ReviewRow
+                label={t('step4Fee.netMonthly', 'Net Monthly Payable')}
+                value={`৳ ${formatNumber(
+                  (sharedData.fee_plan_items || []).reduce(
+                    (acc, item) =>
+                      item.is_enabled
+                        ? acc +
+                          Math.max(
+                            0,
+                            Number(item.agreed_amount || 0) - Number(item.discount_amount || 0)
+                          )
+                        : acc,
+                    0
+                  )
+                )}`}
+                mono
+              />
+            </div>
+          </div>
         </div>
       </div>
 

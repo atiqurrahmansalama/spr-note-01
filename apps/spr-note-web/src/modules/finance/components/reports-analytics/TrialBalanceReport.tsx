@@ -2,26 +2,26 @@ import React, { useEffect, useState, useMemo } from 'react';
 import FilterBox from '@/components/ui/FilterBox';
 import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
+import DateRangePicker from '@/components/selectors/DateRangePicker';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   ScaleIcon,
   PrinterIcon,
   DownloadIcon,
-  SearchIcon,
   CheckCircleIcon,
   AlertTriangleIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { TrialBalanceReportData, TrialBalanceItem } from '../../types';
 
 interface TrialBalanceReportProps {
   data: TrialBalanceReportData | null;
   loading?: boolean;
-  onFetch: () => void;
+  onFetch: (params?: Record<string, unknown>) => void;
 }
 
 export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
@@ -29,24 +29,30 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
   loading = false,
   onFetch,
 }) => {
-  const { t, formatNumber } = useFinanceTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
+  const { t } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  const buildParams = () => {
+    const params: Record<string, unknown> = {};
+    if (startDate) params.start_date = startDate;
+    if (endDate) params.end_date = endDate;
+    return params;
+  };
 
   useEffect(() => {
-    onFetch();
-  }, [onFetch]);
+    onFetch(buildParams());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onFetch, startDate, endDate]);
 
   const filteredAccounts = useMemo(() => {
     const rows = data?.accounts || [];
-    const q = searchQuery.toLowerCase().trim();
-    return rows.filter((acc) => {
-      const catOk = categoryFilter === 'ALL' || acc.category === categoryFilter;
-      const qOk =
-        !q || acc.code.toLowerCase().includes(q) || acc.name.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
-  }, [data, searchQuery, categoryFilter]);
+    return rows.filter(
+      (acc) => categoryFilter === 'ALL' || acc.category === categoryFilter
+    );
+  }, [data, categoryFilter]);
 
   const summaryItems: MetricItem[] = useMemo(() => {
     if (!data) return [];
@@ -55,14 +61,14 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
       {
         id: 'total_dr',
         label: t('debit', 'Total Debit (Dr)'),
-        value: `৳ ${formatNumber(data.total_debit)}`,
+        value: formatMoney(data.total_debit),
         icon: ScaleIcon,
         color: 'indigo',
       },
       {
         id: 'total_cr',
         label: t('credit', 'Total Credit (Cr)'),
-        value: `৳ ${formatNumber(data.total_credit)}`,
+        value: formatMoney(data.total_credit),
         icon: ScaleIcon,
         color: 'purple',
       },
@@ -71,15 +77,15 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
         label: t('status', 'Verification'),
         value: data.is_balanced
           ? t('balanced', 'Books Balanced')
-          : `৳ ${formatNumber(variance)}`,
+          : formatMoney(variance),
         subLabel: data.is_balanced
-          ? 'Double-Entry Validated'
+          ? t('doubleEntryValidated', 'Double-Entry Validated')
           : t('unbalanced', 'Variance Detected'),
         icon: data.is_balanced ? CheckCircleIcon : AlertTriangleIcon,
         color: data.is_balanced ? 'emerald' : 'rose',
       },
     ];
-  }, [data, t, formatNumber]);
+  }, [data, t, formatMoney]);
 
   const handleExportCsv = () => {
     if (!filteredAccounts.length) return;
@@ -132,7 +138,7 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
         align: 'right',
         render: (acc) => (
           <span className="font-mono font-semibold theme-text-primary">
-            {acc.debit > 0 ? `৳ ${formatNumber(acc.debit)}` : '—'}
+            {acc.debit > 0 ? formatMoney(acc.debit) : '—'}
           </span>
         ),
       },
@@ -142,12 +148,12 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
         align: 'right',
         render: (acc) => (
           <span className="font-mono font-semibold theme-text-primary">
-            {acc.credit > 0 ? `৳ ${formatNumber(acc.credit)}` : '—'}
+            {acc.credit > 0 ? formatMoney(acc.credit) : '—'}
           </span>
         ),
       },
     ],
-    [t, formatNumber]
+    [t, formatMoney]
   );
 
   return (
@@ -162,14 +168,20 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
       )}
 
       <FilterBox
+        collapsible
+        defaultExpanded={false}
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchQuery}
-              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
-              placeholder="Search account code or name..."
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
+            <DateRangePicker
+              label={t('dateRangeLabel', 'Date Range')}
+              startDate={startDate}
+              endDate={endDate}
+              onRangeSelect={(s, e) => {
+                setStartDate(s || '');
+                setEndDate(e || '');
+              }}
+              size="sm"
+              allowAllTime
             />
             <CustomSelect
               label={t('voucherType', 'Category')}
@@ -183,15 +195,17 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
                 { value: 'REVENUE', label: t('revenue', 'Revenue & Income') },
                 { value: 'EXPENSE', label: t('expense', 'Expenses') },
               ]}
+              size="sm"
             />
           </div>
         }
-        hasActiveFilters={Boolean(searchQuery || categoryFilter !== 'ALL')}
+        hasActiveFilters={Boolean(categoryFilter !== 'ALL' || startDate || endDate)}
         onResetFilters={() => {
-          setSearchQuery('');
           setCategoryFilter('ALL');
+          setStartDate('');
+          setEndDate('');
         }}
-        onRefresh={onFetch}
+        onRefresh={() => onFetch(buildParams())}
         isRefreshing={loading}
         footerActions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -202,7 +216,7 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
               disabled={!filteredAccounts.length}
               onClick={handleExportCsv}
             >
-              Export CSV
+              {t('exportCsv', 'Export CSV')}
             </CustomButton>
             <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
               {t('printReceipt', 'Print')}
@@ -217,7 +231,10 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
         <EmptyState
           icon={ScaleIcon}
           title={t('noRecordsFound', 'No active accounts found')}
-          description="Post transactions or configure chart of accounts to view Trial Balance."
+          description={t(
+            'trialBalanceEmptyDesc',
+            'Post transactions or configure chart of accounts to view Trial Balance.'
+          )}
         />
       ) : (
         <DataTable data={filteredAccounts} columns={columns} rowKey="id" />

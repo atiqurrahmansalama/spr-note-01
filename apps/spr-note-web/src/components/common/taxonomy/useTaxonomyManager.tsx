@@ -22,7 +22,7 @@ export function useTaxonomyManager({
   typeOptions = null,
   typeLabel = 'Type',
   hideStatus = false,
-  multiLanguage = false,
+  multiLanguage = true,
   refreshEvents = [],
   extraFields = null,
   onManageTypes = null,

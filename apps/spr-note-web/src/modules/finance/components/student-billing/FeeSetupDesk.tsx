@@ -2,13 +2,12 @@ import React, { useState, useMemo } from 'react';
 import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmModal } from '@/components/ui/Modal';
-import { InvoiceIcon, PlusIcon, SearchIcon, TrashIcon, EditIcon } from '@/components/ui/Icons';
+import { InvoiceIcon, PlusIcon, TrashIcon, EditIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -39,41 +38,24 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
   const { showToast } = useToast() as any;
 
   const [mode, setMode] = useState<'structures' | 'heads'>('structures');
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [secondaryFilter, setSecondaryFilter] = useState<string>('ALL');
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'head' | 'structure'; id: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const filteredHeads = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return feeHeads.filter((fh) => {
-      const freqOk = secondaryFilter === 'ALL' || fh.frequency === secondaryFilter;
-      const searchOk =
-        !q ||
-        fh.code.toLowerCase().includes(q) ||
-        fh.name.toLowerCase().includes(q) ||
-        (fh.name_bn || '').toLowerCase().includes(q) ||
-        (fh.gl_account_name || '').toLowerCase().includes(q);
-      return freqOk && searchOk;
-    });
-  }, [feeHeads, searchTerm, secondaryFilter]);
+    return feeHeads.filter(
+      (fh) => secondaryFilter === 'ALL' || fh.frequency === secondaryFilter
+    );
+  }, [feeHeads, secondaryFilter]);
 
   const filteredStructures = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return feeStructures.filter((fs) => {
-      const statusOk =
+    return feeStructures.filter(
+      (fs) =>
         secondaryFilter === 'ALL' ||
         (secondaryFilter === 'ACTIVE' && fs.is_active) ||
-        (secondaryFilter === 'INACTIVE' && !fs.is_active);
-      const searchOk =
-        !q ||
-        (fs.fee_head_name || '').toLowerCase().includes(q) ||
-        (fs.class_name || '').toLowerCase().includes(q) ||
-        (fs.department_name || '').toLowerCase().includes(q) ||
-        (fs.group_name || '').toLowerCase().includes(q);
-      return statusOk && searchOk;
-    });
-  }, [feeStructures, searchTerm, secondaryFilter]);
+        (secondaryFilter === 'INACTIVE' && !fs.is_active)
+    );
+  }, [feeStructures, secondaryFilter]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -264,14 +246,7 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[580px]:grid-cols-3 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
-              placeholder="Search fee heads, classes, or accounts..."
-            />
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
             <CustomSelect
               label={mode === 'heads' ? t('frequency', 'Frequency') : t('status', 'Status')}
               value={secondaryFilter}
@@ -293,11 +268,8 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
             </div>
           </div>
         }
-        hasActiveFilters={Boolean(searchTerm || secondaryFilter !== 'ALL')}
-        onResetFilters={() => {
-          setSearchTerm('');
-          setSecondaryFilter('ALL');
-        }}
+        hasActiveFilters={secondaryFilter !== 'ALL'}
+        onResetFilters={() => setSecondaryFilter('ALL')}
         onRefresh={onRefresh}
         isRefreshing={loading}
         footerActions={

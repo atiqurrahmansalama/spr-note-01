@@ -87,13 +87,13 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
 
   const feeHeadOptions = useMemo(
     () => [
-      { value: '', label: 'All Applicable Fee Heads' },
+      { value: '', label: t('allFeeHeadsOption', 'All Applicable Fee Heads') },
       ...feeHeads.map((fh) => ({
         value: fh.id,
         label: fh.name,
       })),
     ],
-    [feeHeads]
+    [feeHeads, t]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -149,17 +149,21 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
         <DrawerSection title={t('waivers', 'Discount Rules & Validity')} icon={ReceiptPercentIcon}>
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
             <CustomSelect
-              label="Waiver Type"
+              label={t('waiverTypeLabel', 'Waiver Type')}
               value={waiverType}
               onChange={(val: string) => setWaiverType(val as WaiverType)}
               options={[
-                { value: 'PERCENTAGE', label: 'Percentage Discount (%)' },
-                { value: 'FIXED_AMOUNT', label: 'Fixed Amount (৳)' },
-                { value: 'FULL_SCHOLARSHIP', label: '100% Full Scholarship' },
+                { value: 'PERCENTAGE', label: t('waiverPercentOption', 'Percentage Discount (%)') },
+                { value: 'FIXED_AMOUNT', label: t('waiverFixedOption', 'Fixed Amount (৳)') },
+                { value: 'FULL_SCHOLARSHIP', label: t('waiverFullOption', '100% Full Scholarship') },
               ]}
             />
             <CustomInput
-              label={waiverType === 'PERCENTAGE' ? 'Discount (%)' : 'Discount Amount (৳)'}
+              label={
+                waiverType === 'PERCENTAGE'
+                  ? t('discountPercentLabel', 'Discount (%)')
+                  : t('discountAmountLabel', 'Discount Amount (৳)')
+              }
               type="number"
               min="0"
               step="0.01"
@@ -177,9 +181,16 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
               required
             />
             <CustomInput
-              label="Reason / Justification"
+              multiLanguage={true}
+              label={t('reasonJustificationLabel', 'Reason / Justification')}
               value={reason}
-              onChange={(val: string) => setReason(String(val ?? ''))}
+              onChange={(val: any) => {
+                const text =
+                  typeof val === 'string'
+                    ? val
+                    : val?.en || val?.bn || val?.ar || val?.ur || '';
+                setReason(String(text));
+              }}
               required
             />
           </div>

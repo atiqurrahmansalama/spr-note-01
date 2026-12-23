@@ -8,6 +8,7 @@ import { useStaffOnboardingForm } from './hooks/useStaffOnboardingForm';
 import {
   StaffOnboardingStepProfile,
   StaffOnboardingStepRole,
+  StaffOnboardingStepAddress,
   StaffOnboardingStepPayroll,
   StaffOnboardingStepReview,
 } from './components';
@@ -148,7 +149,7 @@ export function StaffOnboardingWizard({
         />
       </div>
 
-      {/* Active Step Body (Clean 4-Step Separation) */}
+      {/* Active Step Body (Clean 5-Step Separation; 4 Steps when payroll hidden) */}
       <div className="w-full">
         {currentStep === 1 && (
           <StaffOnboardingStepProfile
@@ -177,18 +178,25 @@ export function StaffOnboardingWizard({
         )}
 
         {currentStep === 3 && (
-          <StaffOnboardingStepPayroll
+          <StaffOnboardingStepAddress
             formData={formData}
             sameAsPresent={sameAsPresent}
-            showPayroll={showPayroll}
-            isPublic={isPublic}
             errors={errors}
             onSameAsPresentChange={setSameAsPresent}
             onChange={handleChange}
           />
         )}
 
-        {currentStep === 4 && (
+        {showPayroll && currentStep === 4 && (
+          <StaffOnboardingStepPayroll
+            formData={formData}
+            isPublic={isPublic}
+            errors={errors}
+            onChange={handleChange}
+          />
+        )}
+
+        {currentStep === (showPayroll ? 5 : 4) && (
           <StaffOnboardingStepReview
             formData={formData}
             departmentsList={departmentsList}

@@ -2,13 +2,12 @@ import React, { useState, useMemo } from 'react';
 import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmModal } from '@/components/ui/Modal';
-import { CalculatorIcon, PlusIcon, SearchIcon, TrashIcon } from '@/components/ui/Icons';
+import { CalculatorIcon, PlusIcon, TrashIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -39,34 +38,19 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
   const { showToast } = useToast() as any;
 
   const [mode, setMode] = useState<'structures' | 'pay_heads'>('structures');
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'head' | 'item'; id: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const filteredPayHeads = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return payHeads.filter((ph) => {
-      const typeOk = typeFilter === 'ALL' || ph.head_type === typeFilter;
-      const qOk =
-        !q ||
-        ph.code.toLowerCase().includes(q) ||
-        ph.name.toLowerCase().includes(q);
-      return typeOk && qOk;
-    });
-  }, [payHeads, searchTerm, typeFilter]);
+    return payHeads.filter((ph) => typeFilter === 'ALL' || ph.head_type === typeFilter);
+  }, [payHeads, typeFilter]);
 
   const filteredStructures = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return salaryStructures.filter((item) => {
-      const typeOk = typeFilter === 'ALL' || item.calculation_type === typeFilter;
-      const qOk =
-        !q ||
-        (item.pay_head_name || '').toLowerCase().includes(q) ||
-        (item.pay_head_type || '').toLowerCase().includes(q);
-      return typeOk && qOk;
-    });
-  }, [salaryStructures, searchTerm, typeFilter]);
+    return salaryStructures.filter(
+      (item) => typeFilter === 'ALL' || item.calculation_type === typeFilter
+    );
+  }, [salaryStructures, typeFilter]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -214,14 +198,7 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[580px]:grid-cols-3 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
-              placeholder="Search pay head or rule..."
-            />
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
             <CustomSelect
               label={t('calculationType', 'Filter Type')}
               value={typeFilter}
@@ -246,11 +223,8 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
             </div>
           </div>
         }
-        hasActiveFilters={Boolean(searchTerm || typeFilter !== 'ALL')}
-        onResetFilters={() => {
-          setSearchTerm('');
-          setTypeFilter('ALL');
-        }}
+        hasActiveFilters={typeFilter !== 'ALL'}
+        onResetFilters={() => setTypeFilter('ALL')}
         onRefresh={onRefresh}
         isRefreshing={loading}
         footerActions={

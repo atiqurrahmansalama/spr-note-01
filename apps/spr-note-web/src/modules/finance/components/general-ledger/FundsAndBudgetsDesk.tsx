@@ -3,7 +3,6 @@ import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import ProgressBar from '@/components/ui/ProgressBar';
-import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import EmptyState from '@/components/ui/EmptyState';
@@ -15,11 +14,11 @@ import {
   LockIcon,
   LockOpenIcon,
   PlusIcon,
-  SearchIcon,
   TrashIcon,
 } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { InstitutionalFund, FiscalYear, DepartmentBudget } from '../../types';
 
@@ -49,39 +48,17 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
   onDeleteBudget,
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const { showToast } = useToast() as any;
 
   const [subView, setSubView] = useState<'funds' | 'budgets' | 'fiscal_years'>('funds');
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DepartmentBudget | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const filteredFunds = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return funds.filter(
-      (f) =>
-        !q ||
-        f.fund_code.toLowerCase().includes(q) ||
-        f.name.toLowerCase().includes(q) ||
-        (f.fund_type || '').toLowerCase().includes(q)
-    );
-  }, [funds, searchTerm]);
-
-  const filteredBudgets = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return budgets.filter(
-      (b) =>
-        !q ||
-        (b.department_name || '').toLowerCase().includes(q) ||
-        (b.fiscal_year_name || '').toLowerCase().includes(q)
-    );
-  }, [budgets, searchTerm]);
-
-  const filteredFiscalYears = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return fiscalYears.filter((fy) => !q || fy.name.toLowerCase().includes(q));
-  }, [fiscalYears, searchTerm]);
+  const filteredFunds = funds;
+  const filteredBudgets = budgets;
+  const filteredFiscalYears = fiscalYears;
 
   const handleToggleLock = async (fy: FiscalYear) => {
     setTogglingId(fy.id);
@@ -143,19 +120,19 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
         align: 'right',
         render: (f) => (
           <span className="font-mono font-bold theme-text-primary">
-            ৳ {formatNumber(Number(f.current_balance || 0))}
+            {formatMoney(f.current_balance || 0)}
           </span>
         ),
       },
     ],
-    [t, formatNumber]
+    [t, formatMoney]
   );
 
   const budgetColumns: Column<DepartmentBudget>[] = useMemo(
     () => [
       {
         key: 'department_name',
-        header: 'Department',
+        header: t('departmentLabel', 'Department'),
         render: (b) => (
           <div>
             <span className="font-semibold theme-text-primary block">
@@ -171,7 +148,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
         align: 'right',
         render: (b) => (
           <span className="font-mono font-semibold theme-text-primary">
-            ৳ {formatNumber(Number(b.allocated_amount || 0))}
+            {formatMoney(b.allocated_amount || 0)}
           </span>
         ),
       },
@@ -190,7 +167,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
                 value={pct}
                 size="sm"
                 variant={variant}
-                label={`৳ ${formatNumber(spent)}`}
+                label={formatMoney(spent)}
                 valueLabel={`${formatNumber(pct)}%`}
               />
             </div>
@@ -213,7 +190,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
                   : 'text-rose-600 dark:text-rose-400'
               }`}
             >
-              ৳ {formatNumber(rem)}
+              {formatMoney(rem)}
             </span>
           );
         },
@@ -236,7 +213,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
         ),
       },
     ],
-    [t, formatNumber]
+    [t, formatNumber, formatMoney]
   );
 
   const fyColumns: Column<FiscalYear>[] = useMemo(
@@ -248,7 +225,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
       },
       {
         key: 'start_date',
-        header: 'Period',
+        header: t('periodLabel', 'Period'),
         render: (fy) => (
           <span className="text-xs font-mono theme-text-secondary">
             {fy.start_date} — {fy.end_date}
@@ -308,29 +285,18 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
-              placeholder="Search fund, department budget, or fiscal year..."
+          <div className="flex items-center">
+            <SegmentedSwitch
+              value={subView}
+              onChange={(v: any) => setSubView(v)}
+              options={[
+                { value: 'funds', label: `${t('fundAllocation', 'Funds')} (${funds.length})` },
+                { value: 'budgets', label: `${t('departmentBudgets', 'Budgets')} (${budgets.length})` },
+                { value: 'fiscal_years', label: `${t('fiscalYears', 'Fiscal Years')} (${fiscalYears.length})` },
+              ]}
             />
-            <div className="flex items-end">
-              <SegmentedSwitch
-                value={subView}
-                onChange={(v: any) => setSubView(v)}
-                options={[
-                  { value: 'funds', label: `${t('fundAllocation', 'Funds')} (${funds.length})` },
-                  { value: 'budgets', label: `${t('departmentBudgets', 'Budgets')} (${budgets.length})` },
-                  { value: 'fiscal_years', label: `${t('fiscalYears', 'Fiscal Years')} (${fiscalYears.length})` },
-                ]}
-              />
-            </div>
           </div>
         }
-        hasActiveFilters={Boolean(searchTerm)}
-        onResetFilters={() => setSearchTerm('')}
         onRefresh={onRefresh}
         isRefreshing={loading}
         footerActions={

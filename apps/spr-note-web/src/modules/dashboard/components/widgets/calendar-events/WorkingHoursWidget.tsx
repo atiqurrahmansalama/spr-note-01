@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../../../../i18n';
 import {
   ClockIcon,
   PlusIcon,
@@ -44,9 +45,10 @@ export default function WorkingHoursWidget({
   displayMode: propDisplayMode,
   initialDisplayMode = 'grid',
   showTasks: propShowTasks,
-  title = 'Working Hours & Shifts',
+  title,
   className = '',
 }: WorkingHoursWidgetProps) {
+  const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { isSectionEnabled } = useFeatureControl();
   // View mode is strictly governed by Workspace Customizer settings
@@ -90,7 +92,7 @@ export default function WorkingHoursWidget({
           </div>
           <div className="min-w-0">
             <h3 className="text-xs @sm:text-sm font-bold theme-text-primary leading-tight truncate">
-              {title}
+              {title || t('workingHoursTitle', 'Working Hours & Shifts')}
             </h3>
           </div>
         </div>
@@ -104,7 +106,7 @@ export default function WorkingHoursWidget({
               onClick={handleNavigateToHub}
               className="px-1.5 py-1 text-[11px] @sm:text-xs font-semibold theme-text-secondary hover:theme-text-primary hover:underline transition-colors cursor-pointer border-0 bg-transparent select-none shrink-0"
             >
-              Full View
+              {t('fullView', 'Full View')}
             </button>
           )}
 
@@ -116,8 +118,8 @@ export default function WorkingHoursWidget({
               className="px-2 py-1 @sm:px-2.5 @sm:py-1.5 rounded-xl text-[11px] @sm:text-xs font-semibold theme-bg-accent theme-accent-text hover:brightness-105 transition-all flex items-center gap-1 cursor-pointer border-0 shadow-2xs shrink-0"
             >
               <PlusIcon className="w-3.5 h-3.5" />
-              <span className="inline @[480px]:hidden">Add</span>
-              <span className="hidden @[480px]:inline">Add Shift</span>
+              <span className="inline @[480px]:hidden">{t('addShort', 'Add')}</span>
+              <span className="hidden @[480px]:inline">{t('addShift', 'Add Shift')}</span>
             </button>
           )}
         </div>

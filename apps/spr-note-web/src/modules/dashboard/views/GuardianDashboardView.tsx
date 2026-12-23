@@ -70,37 +70,49 @@ export default function GuardianDashboardView({
   const metrics: DashboardMetric[] = [
     {
       id: 'child_hifz',
-      label: 'Hifz Memorization',
-      value: selectedChildIndex === 0 ? '17 Juz' : 'Nazira Ampara',
-      subLabel: selectedChildIndex === 0 ? 'Surah Al-Kahf' : 'Juz Amma',
-      trend: { value: 'On Track', isPositive: true },
+      label: t('childHifzMemorization', 'Hifz Memorization'),
+      value:
+        selectedChildIndex === 0
+          ? t('juzCountValue', '{count} Juz', { count: formatNumber(17) })
+          : t('naziraAmpara', 'Nazira Ampara'),
+      subLabel:
+        selectedChildIndex === 0
+          ? t('surahKahf', 'Surah Al-Kahf')
+          : t('juzAmma', 'Juz Amma'),
+      trend: { value: t('onTrackBadge', 'On Track'), isPositive: true },
       icon: BookOpenIcon,
       color: 'purple',
     },
     {
       id: 'child_attendance',
-      label: 'Presence Today',
-      value: 'Present',
-      subLabel: 'Morning Session',
-      trend: { value: '99% Month', isPositive: true },
+      label: t('childAttendancePresence', 'Presence Today'),
+      value: t('presentStatus', 'Present'),
+      subLabel: t('morningSession', 'Morning Session'),
+      trend: { value: t('monthAttendancePct', '{rate}% Month', { rate: formatNumber(99) }), isPositive: true },
       icon: AttendanceIcon,
       color: 'emerald',
     },
     {
       id: 'child_dues',
-      label: 'Pending Monthly Tuition',
-      value: selectedChildIndex === 0 ? '৳ 0' : '৳ 2,500',
-      subLabel: selectedChildIndex === 0 ? 'Cleared through Nov' : 'Due by 15th Nov',
-      trend: { value: selectedChildIndex === 0 ? 'Paid' : 'Unpaid', isPositive: selectedChildIndex === 0 },
+      label: t('childPendingTuition', 'Pending Monthly Tuition'),
+      value: selectedChildIndex === 0 ? `৳ ${formatNumber(0)}` : `৳ ${formatNumber(2500)}`,
+      subLabel:
+        selectedChildIndex === 0
+          ? t('clearedThroughNov', 'Cleared through Nov')
+          : t('dueBy15Nov', 'Due by 15th Nov'),
+      trend: {
+        value: selectedChildIndex === 0 ? t('paidStatus', 'Paid') : t('unpaidStatus', 'Unpaid'),
+        isPositive: selectedChildIndex === 0,
+      },
       icon: BanknotesIcon,
       color: selectedChildIndex === 0 ? 'accent' : 'rose',
     },
     {
       id: 'child_standing',
-      label: 'Conduct & Tarbiyah',
-      value: 'Mumtaz (A+)',
-      subLabel: 'Teacher Remarks: Very attentive',
-      trend: { value: 'Exemplary', isPositive: true },
+      label: t('childConductTarbiyah', 'Conduct & Tarbiyah'),
+      value: t('mumtazGrade', 'Mumtaz (A+)'),
+      subLabel: t('teacherRemarksAttentive', 'Teacher Remarks: Very attentive'),
+      trend: { value: t('exemplaryBadge', 'Exemplary'), isPositive: true },
       icon: UserCheckIcon,
       color: 'sky',
     },
@@ -113,11 +125,11 @@ export default function GuardianDashboardView({
     },
     attendance_pulse: {
       data: pulseData,
-      title: `${currentChild.name}'s Attendance Pulse`,
+      title: t('childAttendancePulseTitle', "{name}'s Attendance Pulse", { name: currentChild.name }),
     },
     upcoming_events: {
       items: upcomingEvents,
-      title: 'Academic Calendar & Exams',
+      title: t('academicCalendarExamsTitle', 'Academic Calendar & Exams'),
     },
     finance_overview: {},
     notice_board: {},
@@ -131,7 +143,7 @@ export default function GuardianDashboardView({
         <div className="flex items-center gap-2">
           <UsersIcon className="w-4 h-4 theme-accent" />
           <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider">
-            Viewing Registered Child:
+            {t('viewingRegisteredChild', 'Viewing Registered Child:')}
           </span>
         </div>
 
@@ -148,7 +160,7 @@ export default function GuardianDashboardView({
               }`}
             >
               <div className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
-                {idx + 1}
+                {formatNumber(idx + 1)}
               </div>
               <span>{child.name}</span>
               <span className="text-[10px] opacity-80 font-normal">({child.class})</span>

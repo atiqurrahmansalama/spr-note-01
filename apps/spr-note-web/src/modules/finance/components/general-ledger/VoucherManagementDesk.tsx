@@ -1,23 +1,30 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
+import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import Pagination from '@/components/ui/Pagination';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
+import DateRangePicker from '@/components/selectors/DateRangePicker';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmModal } from '@/components/ui/Modal';
 import {
   ScaleIcon,
   PlusIcon,
-  SearchIcon,
   UndoIcon,
   BanknotesIcon,
   TrendingDownIcon,
+  CheckCircleIcon,
+  RefreshIcon,
+  BanIcon,
+  SearchIcon,
+  ClockIcon,
 } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { FinancialVoucher, VoucherType } from '../../types';
 
@@ -29,6 +36,9 @@ interface VoucherManagementDeskProps {
   onOpenRecordIncome?: () => void;
   onOpenRecordExpense?: () => void;
   onReverseVoucher: (voucherId: string) => Promise<unknown>;
+  onApproveVoucher?: (voucherId: string) => Promise<unknown>;
+  onRejectVoucher?: (voucherId: string) => Promise<unknown>;
+  onReconcileBalances?: () => Promise<unknown>;
 }
 
 const VOUCHER_TYPE_BADGE: Record<VoucherType, { cls: string; label: string }> = {
@@ -46,36 +56,91 @@ export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
   onOpenRecordIncome,
   onOpenRecordExpense,
   onReverseVoucher,
+  onApproveVoucher,
+  onRejectVoucher,
+  onReconcileBalances,
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const { showToast } = useToast() as any;
 
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [reverseTarget, setReverseTarget] = useState<FinancialVoucher | null>(null);
   const [reversing, setReversing] = useState<boolean>(false);
+  const [reconciling, setReconciling] = useState<boolean>(false);
+
+  const handleReconcile = async () => {
+    if (!onReconcileBalances) return;
+    setReconciling(true);
+    try {
+      await onReconcileBalances();
+      showToast(t('reconcileSuccess', 'All ledger, fund & budget balances reconciled'), 'success');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Reconciliation failed', 'error');
+    } finally {
+      setReconciling(false);
+    }
+  };
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [typeFilter, statusFilter, searchTerm]);
+  }, [typeFilter, statusFilter, searchQuery, startDate, endDate]);
 
   const filteredVouchers = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
+    const q = searchQuery.trim().toLowerCase();
     return vouchers.filter((v) => {
       const matchesType = typeFilter === 'ALL' || v.voucher_type === typeFilter;
       const matchesStatus = statusFilter === 'ALL' || v.status === statusFilter;
+      const matchesStart = !startDate || (v.date || '') >= startDate;
+      const matchesEnd = !endDate || (v.date || '') <= endDate;
       const matchesSearch =
         !q ||
-        v.voucher_number.toLowerCase().includes(q) ||
-        (v.narration || '').toLowerCase().includes(q) ||
+        (v.voucher_number || '').toLowerCase().includes(q) ||
         (v.reference_no || '').toLowerCase().includes(q) ||
-        (v.entries || []).some((e) => (e.account_name || '').toLowerCase().includes(q));
-      return matchesType && matchesStatus && matchesSearch;
+        (v.narration || '').toLowerCase().includes(q) ||
+        (v.entries || []).some(
+          (e) =>
+            (e.account_name || '').toLowerCase().includes(q) ||
+            (e.account_code || '').toLowerCase().includes(q)
+        );
+      return matchesType && matchesStatus && matchesStart && matchesEnd && matchesSearch;
     });
-  }, [vouchers, typeFilter, statusFilter, searchTerm]);
+  }, [vouchers, typeFilter, statusFilter, searchQuery, startDate, endDate]);
+
+  const kpiItems: MetricItem[] = useMemo(() => {
+    const posted = filteredVouchers.filter((v) => v.status === 'POSTED');
+    const drafts = filteredVouchers.filter((v) => v.status === 'DRAFT');
+    const totalVol = posted.reduce((acc, v) => acc + Number(v.total_amount || 0), 0);
+    return [
+      {
+        id: 'posted_count',
+        label: t('statusPosted', 'Posted Vouchers'),
+        value: formatNumber(posted.length),
+        icon: CheckCircleIcon,
+        color: 'emerald',
+      },
+      {
+        id: 'draft_count',
+        label: t('statusDraftPending', 'Pending Drafts'),
+        value: formatNumber(drafts.length),
+        icon: ClockIcon,
+        color: 'amber',
+      },
+      {
+        id: 'total_volume',
+        label: t('voucherVolumeLabel', 'Posted Volume'),
+        value: formatMoney(totalVol),
+        icon: ScaleIcon,
+        color: 'indigo',
+      },
+    ];
+  }, [filteredVouchers, t, formatNumber, formatMoney]);
 
   const paginatedVouchers = useMemo(() => {
     const startIdx = (currentPage - 1) * pageSize;
@@ -158,7 +223,7 @@ export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
         align: 'right',
         render: (v) => (
           <span className="font-mono font-bold theme-text-primary">
-            ৳ {formatNumber(Number(v.total_amount || 0))}
+            {formatMoney(v.total_amount || 0)}
           </span>
         ),
       },
@@ -196,55 +261,127 @@ export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
                 },
               ]}
             />
+          ) : v.status === 'DRAFT' && (onApproveVoucher || onRejectVoucher) ? (
+            <ActionMenu
+              items={[
+                ...(onApproveVoucher
+                  ? [
+                      {
+                        label: t('approvePostVoucher', 'Approve & Post'),
+                        icon: CheckCircleIcon,
+                        onClick: async () => {
+                          try {
+                            await onApproveVoucher(v.id);
+                            showToast(t('voucherApproved', 'Voucher approved and posted'), 'success');
+                          } catch (err: unknown) {
+                            showToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+                          }
+                        },
+                      },
+                    ]
+                  : []),
+                ...(onRejectVoucher
+                  ? [
+                      {
+                        label: t('rejectDraftVoucher', 'Reject Draft'),
+                        icon: BanIcon,
+                        danger: true,
+                        onClick: async () => {
+                          try {
+                            await onRejectVoucher(v.id);
+                            showToast(t('voucherRejected', 'Draft voucher rejected'), 'success');
+                          } catch (err: unknown) {
+                            showToast(err instanceof Error ? err.message : 'Rejection failed', 'error');
+                          }
+                        },
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           ) : (
             <span className="text-[11px] theme-text-secondary">—</span>
           ),
       },
     ],
-    [t, formatNumber]
+    [t, formatMoney, onApproveVoucher, onRejectVoucher, showToast]
   );
 
   return (
     <div className="@container space-y-4">
+      <MetricsGrid
+        items={kpiItems}
+        variant="kpi"
+        cols={3}
+        className="grid-cols-1 @[520px]:grid-cols-3 gap-3.5"
+      />
+
       <FilterBox
+        collapsible
+        defaultExpanded={false}
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-3 gap-3 items-end">
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-3 gap-3 items-end">
             <CustomInput
-              label={t('searchPlaceholder', 'Search')}
+              label={t('searchLabel', 'Search')}
               icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
-              placeholder="Search voucher #, account, memo, or reference..."
+              value={searchQuery}
+              onChange={(val: string) => setSearchQuery(String(val ?? ''))}
+              placeholder={t('searchVoucherPlaceholder', 'Search voucher #, ref, account...')}
+              size="sm"
+              clearable
+            />
+            <DateRangePicker
+              label={t('dateRangeLabel', 'Date Range')}
+              startDate={startDate}
+              endDate={endDate}
+              onRangeSelect={(s, e) => {
+                setStartDate(s || '');
+                setEndDate(e || '');
+              }}
+              size="sm"
+              allowAllTime
             />
             <CustomSelect
               label={t('voucherType', 'Voucher Type')}
               value={typeFilter}
               onChange={(val: string) => setTypeFilter(val || 'ALL')}
               options={[
-                { value: 'ALL', label: 'All Voucher Types' },
-                { value: 'RV', label: 'Institutional Income Receipt' },
-                { value: 'PV', label: 'Institutional Expense Payment' },
-                { value: 'JV', label: 'Journal Adjustment Entry' },
-                { value: 'CV', label: 'Cash & Bank Contra Transfer' },
+                { value: 'ALL', label: t('allVoucherTypes', 'All Voucher Types') },
+                { value: 'RV', label: t('incomeReceiptType', 'Institutional Income Receipt') },
+                { value: 'PV', label: t('expensePaymentType', 'Institutional Expense Payment') },
+                { value: 'JV', label: t('journalEntryType', 'Journal Adjustment Entry') },
+                { value: 'CV', label: t('contraTransferType', 'Cash & Bank Contra Transfer') },
               ]}
+              size="sm"
             />
+          </div>
+        }
+        secondaryRow={
+          <div className="max-w-xs">
             <CustomSelect
               label={t('status', 'Status')}
               value={statusFilter}
               onChange={(val: string) => setStatusFilter(val || 'ALL')}
               options={[
                 { value: 'ALL', label: t('allStatuses', 'All Statuses') },
-                { value: 'POSTED', label: 'Posted' },
-                { value: 'REVERSED', label: 'Reversed' },
+                { value: 'DRAFT', label: t('statusDraftPending', 'Draft (Pending Approval)') },
+                { value: 'POSTED', label: t('statusPosted', 'Posted') },
+                { value: 'REVERSED', label: t('statusReversed', 'Reversed') },
+                { value: 'CANCELLED', label: t('statusCancelled', 'Cancelled') },
               ]}
+              size="sm"
             />
           </div>
         }
-        hasActiveFilters={Boolean(searchTerm || typeFilter !== 'ALL' || statusFilter !== 'ALL')}
+        hasActiveFilters={Boolean(
+          typeFilter !== 'ALL' || statusFilter !== 'ALL' || searchQuery || startDate || endDate
+        )}
         onResetFilters={() => {
-          setSearchTerm('');
           setTypeFilter('ALL');
           setStatusFilter('ALL');
+          setSearchQuery('');
+          setStartDate('');
+          setEndDate('');
         }}
         onRefresh={onRefresh}
         isRefreshing={loading}
@@ -270,6 +407,17 @@ export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
                 {t('recordExpenseBtn', 'Record Expense')}
               </CustomButton>
             )}
+            {onReconcileBalances && (
+              <CustomButton
+                size="sm"
+                variant="sub"
+                icon={RefreshIcon}
+                loading={reconciling}
+                onClick={handleReconcile}
+              >
+                {t('reconcileBalancesBtn', 'Reconcile Balances')}
+              </CustomButton>
+            )}
             <CustomButton
               size="sm"
               variant="primary"
@@ -288,7 +436,10 @@ export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
         <EmptyState
           icon={ScaleIcon}
           title={t('noRecordsFound', 'No vouchers posted yet')}
-          description="Create a balanced double-entry Journal, Payment, Receipt, or Contra voucher."
+          description={t(
+            'voucherEmptyDesc',
+            'Create a balanced double-entry Journal, Payment, Receipt, or Contra voucher.'
+          )}
         />
       ) : (
         <div className="space-y-4">
@@ -302,7 +453,7 @@ export const VoucherManagementDesk: React.FC<VoucherManagementDeskProps> = ({
               setPageSize(size);
               setCurrentPage(1);
             }}
-            itemLabel="vouchers"
+            itemLabel={t('vouchers', 'vouchers')}
           />
         </div>
       )}

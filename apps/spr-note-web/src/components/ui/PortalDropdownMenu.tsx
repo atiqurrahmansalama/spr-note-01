@@ -47,7 +47,7 @@ export default function PortalDropdownMenu({
         width: `${coords.width}px`,
         zIndex,
       }}
-      className={`theme-bg-surface border theme-border shadow-[0_16px_36px_-6px_rgba(0,0,0,0.35),0_6px_16px_rgba(0,0,0,0.15)] overflow-hidden rounded-xl p-1 transition-opacity duration-150 ease-out ${
+      className={`theme-bg-surface theme-border-dropdown theme-shadow-popover theme-radius-dropdown overflow-hidden p-1.5 transition-opacity duration-150 ease-out ${
         coords.openUpward ? 'origin-bottom animate-dropdown-up' : 'origin-top animate-dropdown-down'
       } ${className}`}
     >

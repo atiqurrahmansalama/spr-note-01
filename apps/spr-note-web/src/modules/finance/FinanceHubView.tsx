@@ -1,10 +1,10 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { PageContainer } from '@/components/layout';
-import PageHeader from '@/components/ui/PageHeader';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
+import IconButton from '@/components/ui/IconButton';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import {
   BanknotesIcon,
@@ -17,6 +17,7 @@ import {
   HistoryIcon,
   TrendingUpIcon,
   BuildingLibraryIcon,
+  ArrowsRightLeftIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from './locales';
 import {
@@ -31,7 +32,7 @@ import {
   FinanceTrendsChart,
   FinanceDistributionBreakdown,
   FundBalanceMatrix,
-  QuickActionToolbar,
+  CashflowFilterBox,
   QuickPosCashDesk,
   PosMoneyReceiptsDrawer,
   StudentBillingDesk,
@@ -51,10 +52,18 @@ import {
   ReceiptPrintPreviewModal,
   TrialBalanceReport,
   IncomeExpenseReport,
+  BalanceSheetReport,
+  CashFlowStatementReport,
+  DayBookReport,
   DuesAgingAnalysisReport,
   FinancialAuditTrail,
 } from './components';
 import type { ExpenseVoucherMode } from './components/staff-payroll/QuickExpenseVoucherDesk';
+import {
+  DEFAULT_CASHFLOW_FILTERS,
+  filterCashflowDataset,
+  type CashflowFilterState,
+} from './utils/cashflowFilterUtils';
 import type {
   FinanceTabKey,
   StudentInvoice,
@@ -71,8 +80,16 @@ const VALID_SCREENS: FinanceTabKey[] = [
 
 const BILLING_SECTIONS = ['pos', 'desk'] as const;
 const PAYROLL_SECTIONS = ['voucher', 'register'] as const;
-const LEDGER_SECTIONS = ['vouchers', 'coa', 'funds_budgets'] as const;
-const REPORT_SECTIONS = ['trial_balance', 'income_expense', 'aging', 'audit'] as const;
+const LEDGER_SECTIONS = ['vouchers', 'journal_contra', 'coa', 'funds_budgets'] as const;
+const REPORT_SECTIONS = [
+  'trial_balance',
+  'income_expense',
+  'balance_sheet',
+  'cash_flow',
+  'day_book',
+  'aging',
+  'audit',
+] as const;
 
 type BillingSection = (typeof BILLING_SECTIONS)[number];
 type PayrollSection = (typeof PAYROLL_SECTIONS)[number];
@@ -193,7 +210,9 @@ export const FinanceHubView: React.FC = () => {
     processPayrollMonth,
     requestAdvance,
     disburseAdvance,
-  } = useStaffPayroll({ enabled: activeScreen === 'staff_payroll' });
+  } = useStaffPayroll({
+    enabled: activeScreen === 'overview' || activeScreen === 'staff_payroll',
+  });
 
   const {
     accounts,
@@ -204,11 +223,17 @@ export const FinanceHubView: React.FC = () => {
     auditLogs,
     trialBalance,
     incomeExpense,
+    balanceSheet,
+    cashFlow,
+    dayBook,
     loading: loadingLedger,
     refreshing: refreshingLedger,
     refreshLedger,
     createVoucher,
     reverseVoucher,
+    approveVoucher,
+    rejectVoucher,
+    reconcileBalances,
     createAccount,
     createFund,
     createFiscalYear,
@@ -217,6 +242,9 @@ export const FinanceHubView: React.FC = () => {
     deleteBudget,
     fetchTrialBalance,
     fetchIncomeExpense,
+    fetchBalanceSheet,
+    fetchCashFlow,
+    fetchDayBook,
   } = useGeneralLedger({
     enabled:
       activeScreen === 'overview' ||
@@ -236,11 +264,30 @@ export const FinanceHubView: React.FC = () => {
     triggerPrint,
   } = useReceiptPrinter();
 
-  // Context state for URL-linked preselected invoice & modals
+  // Context state for URL-linked preselected invoice, cashflow filters & modals
   const urlInvoiceId = searchParams.get('invoiceId');
+  const [cashflowFilters, setCashflowFilters] = useState<CashflowFilterState>(
+    DEFAULT_CASHFLOW_FILTERS
+  );
   const [preselectedInvoice, setPreselectedInvoice] = useState<StudentInvoice | null>(null);
   const [ledgerStudent, setLedgerStudent] = useState<{ id: string; name: string } | null>(null);
   const [activePayslip, setActivePayslip] = useState<StaffPayslip | null>(null);
+
+  const activeFunds = metricFunds.length > 0 ? metricFunds : funds;
+
+  const filteredCashflow = useMemo(
+    () =>
+      filterCashflowDataset({
+        filters: cashflowFilters,
+        receipts,
+        vouchers,
+        invoices,
+        payslips,
+        payrollRuns,
+        funds: activeFunds,
+      }),
+    [cashflowFilters, receipts, vouchers, invoices, payslips, payrollRuns, activeFunds]
+  );
 
   useEffect(() => {
     if (urlInvoiceId && invoices.length > 0) {
@@ -310,8 +357,8 @@ export const FinanceHubView: React.FC = () => {
     useCallback(
       () => ({
         title: `${t('receipts', 'Money Receipts')} (${totalCombinedReceiptsCount})`,
-        category: t('quickPosTitle', 'Money Receipt (Quick POS)'),
-        icon: BanknotesIcon,
+        category: t('quickPosTitle', 'Money Receipt'),
+        icon: TrendingUpIcon,
         width: 560,
         content: (
           <PosMoneyReceiptsDrawer
@@ -328,7 +375,7 @@ export const FinanceHubView: React.FC = () => {
   );
 
   const totalExpenseVouchersCount = useMemo(
-    () => vouchers.filter((v) => v.voucher_type !== 'RV').length,
+    () => vouchers.filter((v) => v.voucher_type === 'PV').length,
     [vouchers]
   );
 
@@ -503,71 +550,13 @@ export const FinanceHubView: React.FC = () => {
     openDrawer('finance-ledger-setup', { mode });
   };
 
-  const screenMeta = useMemo(() => {
-    switch (activeScreen) {
-      case 'student_billing':
-        return {
-          title: t('tabStudentBilling', 'Income & Billing'),
-          subtitle: t(
-            'incomeScreenSubtitle',
-            'Institutional Donations, Grants, POS Cash Counter, Student Invoices & Verified Receipts'
-          ),
-          Icon: InvoiceIcon,
-          primaryLabel: t('collectFee', 'POS Cash Desk'),
-          onPrimary: () => updateUrlSection('pos'),
-        };
-      case 'staff_payroll':
-        return {
-          title: t('tabStaffPayroll', 'Expenses & Payroll'),
-          subtitle: t(
-            'expenseScreenSubtitle',
-            'Operational Campus Bills, Vendor Vouchers, Staff Payroll Runs, Payslips & Salary Advances'
-          ),
-          Icon: CalculatorIcon,
-          primaryLabel: t('expenseVoucherTab', 'Expense Voucher'),
-          onPrimary: () => updateUrlSection('voucher'),
-        };
-      case 'general_ledger':
-        return {
-          title: t('tabGeneralLedger', 'General Ledger'),
-          subtitle: 'Double-Entry Vouchers, 5-Tier Chart of Accounts, Institutional Funds & Budgets',
-          Icon: ScaleIcon,
-          primaryLabel: t('newVoucher', 'Create Voucher'),
-          onPrimary: () => navigate('/finance/staff-payroll?section=voucher&voucherMode=JV'),
-        };
-      case 'reports':
-        return {
-          title: t('tabReports', 'Reports & Statements'),
-          subtitle: 'Trial Balance, Income & Expense Statement, Dues Aging & Immutable Audit Trail',
-          Icon: ChartBarIcon,
-          primaryLabel: t('newVoucher', 'Create Voucher'),
-          onPrimary: () => navigate('/finance/staff-payroll?section=voucher&voucherMode=JV'),
-        };
-      default:
-        return {
-          title: t('title', 'Finance & Accounts'),
-          subtitle: t(
-            'subtitle',
-            'Institutional Double-Entry Bookkeeping, Student Billing, Staff Payroll & Verified Receipts'
-          ),
-          Icon: BanknotesIcon,
-          primaryLabel: t('collectFee', 'Collect Fee'),
-          onPrimary: () => navigate('/finance/student-billing?section=pos'),
-        };
-    }
-  }, [activeScreen, t, openDrawer, navigate, updateUrlSection]);
-
-  const HeaderIcon = screenMeta.Icon;
-
   const renderTabRightActions = (
     primaryLabel: string,
     onPrimary: () => void,
     primaryIcon: React.ComponentType<{ className?: string }> = PlusIcon
   ) => (
     <div className="flex items-center gap-1.5 shrink-0 pb-1 print:hidden">
-      <CustomButton
-        size="sm"
-        variant="sub"
+      <IconButton
         icon={RefreshIcon}
         loading={
           refreshingMetrics ||
@@ -576,9 +565,11 @@ export const FinanceHubView: React.FC = () => {
           refreshingLedger
         }
         onClick={() => refs.current.refreshAll()}
-      >
-        {t('refreshData', 'Refresh')}
-      </CustomButton>
+        size="sm"
+        variant="sub"
+        title={t('refreshData', 'Refresh')}
+        ariaLabel={t('refreshData', 'Refresh')}
+      />
       <CustomButton
         size="sm"
         variant="primary"
@@ -592,72 +583,48 @@ export const FinanceHubView: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      <PageContainer
-        className="space-y-5"
-        header={
-          activeScreen === 'overview' ? (
-            <PageHeader
-              icon={HeaderIcon}
-              title={screenMeta.title}
-              subtitle={screenMeta.subtitle}
-              className="print:hidden"
-              actions={
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <CustomButton
-                    size="sm"
-                    variant="sub"
-                    icon={RefreshIcon}
-                    loading={
-                      refreshingMetrics ||
-                      refreshingBilling ||
-                      refreshingPayroll ||
-                      refreshingLedger
-                    }
-                    onClick={() => refs.current.refreshAll()}
-                  >
-                    {t('refreshData', 'Refresh')}
-                  </CustomButton>
-                  <CustomButton
-                    size="sm"
-                    variant="primary"
-                    icon={PlusIcon}
-                    onClick={screenMeta.onPrimary}
-                  >
-                    {screenMeta.primaryLabel}
-                  </CustomButton>
-                </div>
-              }
-            />
-          ) : undefined
-        }
-      >
+      <PageContainer className="space-y-5">
         {/* Route 1: Overview Dashboard (/finance) */}
         {activeScreen === 'overview' && (
           <div className="space-y-5">
             <FinanceKpiStats kpis={safeKpis} loading={loadingMetrics} />
-            <QuickActionToolbar
-              onOpenRecordIncome={() => navigate('/finance/student-billing?section=pos')}
+            <CashflowFilterBox
+              filters={cashflowFilters}
+              onChange={setCashflowFilters}
+              receipts={receipts}
+              invoices={invoices}
+              payslips={payslips}
+              funds={activeFunds}
+              onRefresh={() => refs.current.refreshAll()}
+              isRefreshing={
+                refreshingMetrics ||
+                refreshingBilling ||
+                refreshingPayroll ||
+                refreshingLedger
+              }
               onOpenRecordExpense={() => navigate('/finance/staff-payroll?section=voucher')}
-              onOpenQuickPos={() => navigate('/finance/student-billing?section=pos')}
               onOpenBatchBilling={() => openDrawer('finance-batch-billing')}
               onOpenProcessPayroll={() => openDrawer('finance-run-payroll')}
-              onOpenCreateVoucher={() => navigate('/finance/staff-payroll?section=voucher&voucherMode=JV')}
             />
             <div className="@container grid grid-cols-1 @[1024px]:grid-cols-12 gap-4 items-stretch">
               <div className="@[1024px]:col-span-8 flex flex-col">
                 <FinanceTrendsChart
-                  receipts={receipts}
-                  vouchers={vouchers}
-                  invoices={invoices}
-                  funds={metricFunds.length > 0 ? metricFunds : funds}
+                  receipts={filteredCashflow.receipts}
+                  vouchers={filteredCashflow.vouchers}
+                  invoices={filteredCashflow.invoices}
+                  funds={activeFunds}
+                  payslips={filteredCashflow.payslips}
+                  payrollRuns={payrollRuns}
+                  showAllDates={!filteredCashflow.isDefaultRange}
                   className="h-full flex flex-col justify-between"
                 />
               </div>
               <div className="@[1024px]:col-span-4 flex flex-col">
                 <FinanceDistributionBreakdown
-                  receipts={receipts}
-                  vouchers={vouchers}
-                  funds={metricFunds.length > 0 ? metricFunds : funds}
+                  receipts={filteredCashflow.receipts}
+                  vouchers={filteredCashflow.vouchers}
+                  funds={activeFunds}
+                  payslips={filteredCashflow.payslips}
                   className="h-full flex flex-col justify-between"
                 />
               </div>
@@ -681,18 +648,18 @@ export const FinanceHubView: React.FC = () => {
               onChange={(val: string) => updateUrlSection(val, { invoiceId: null })}
               keepRightContentInline
               tabs={[
-                { id: 'pos', label: t('quickPosTitle', 'Money Receipt (Quick POS)'), icon: BanknotesIcon },
+                { id: 'pos', label: t('quickPosTitle', 'Money Receipt'), icon: TrendingUpIcon },
                 { id: 'desk', label: t('incomeAndReceiptsTab', 'Income & Fee Register'), icon: InvoiceIcon },
               ]}
               rightContent={renderTabRightActions(
                 billingSection === 'pos'
                   ? t('invoiceGeneratorAction', 'Single / Batch Invoice')
-                  : t('quickPosTitle', 'Money Receipt (Quick POS)'),
+                  : t('quickPosTitle', 'Money Receipt'),
                 () =>
                   billingSection === 'pos'
                     ? openDrawer('finance-batch-billing')
                     : updateUrlSection('pos'),
-                billingSection === 'pos' ? InvoiceIcon : BanknotesIcon
+                billingSection === 'pos' ? InvoiceIcon : TrendingUpIcon
               )}
             />
 
@@ -773,10 +740,11 @@ export const FinanceHubView: React.FC = () => {
 
             {payrollSection === 'voucher' && (
               <QuickExpenseVoucherDesk
+                scope="expense"
                 vouchers={vouchers}
                 accounts={accounts}
                 funds={funds}
-                initialMode={voucherModeParam}
+                initialMode="PV"
                 onCreateExpenseVoucher={async (payload) => {
                   const res = await createVoucher(payload);
                   await refreshMetrics();
@@ -820,12 +788,18 @@ export const FinanceHubView: React.FC = () => {
               keepRightContentInline
               tabs={[
                 { id: 'vouchers', label: `${t('vouchers', 'Vouchers')} (${vouchers.length})`, icon: ScaleIcon },
+                { id: 'journal_contra', label: t('journalContraTab', 'Journal & Contra'), icon: ArrowsRightLeftIcon },
                 { id: 'coa', label: `${t('chartOfAccounts', 'Chart of Accounts')} (${accounts.length})`, icon: ChartBarIcon },
                 { id: 'funds_budgets', label: t('fundsAndBudgets', 'Funds & Budgets'), icon: BuildingLibraryIcon },
               ]}
               rightContent={renderTabRightActions(
-                t('newVoucher', 'Create Voucher'),
-                () => navigate('/finance/staff-payroll?section=voucher&voucherMode=JV')
+                ledgerSection === 'journal_contra'
+                  ? t('vouchers', 'Vouchers')
+                  : t('journalContraTab', 'Journal & Contra'),
+                () =>
+                  updateUrlSection(
+                    ledgerSection === 'journal_contra' ? 'vouchers' : 'journal_contra'
+                  )
               )}
             />
 
@@ -834,7 +808,7 @@ export const FinanceHubView: React.FC = () => {
                 vouchers={vouchers}
                 loading={loadingLedger}
                 onRefresh={() => refreshLedger()}
-                onOpenCreateVoucher={() => navigate('/finance/staff-payroll?section=voucher&voucherMode=JV')}
+                onOpenCreateVoucher={() => updateUrlSection('journal_contra', { voucherMode: 'JV' })}
                 onOpenRecordIncome={() => navigate('/finance/student-billing?section=pos')}
                 onOpenRecordExpense={() => navigate('/finance/staff-payroll?section=voucher')}
                 onReverseVoucher={async (id) => {
@@ -842,6 +816,37 @@ export const FinanceHubView: React.FC = () => {
                   await refreshMetrics();
                   return res;
                 }}
+                onApproveVoucher={async (id) => {
+                  const res = await approveVoucher(id);
+                  await refreshMetrics();
+                  return res;
+                }}
+                onRejectVoucher={async (id) => {
+                  const res = await rejectVoucher(id);
+                  await refreshMetrics();
+                  return res;
+                }}
+                onReconcileBalances={async () => {
+                  const res = await reconcileBalances();
+                  await refreshMetrics();
+                  return res;
+                }}
+              />
+            )}
+
+            {ledgerSection === 'journal_contra' && (
+              <QuickExpenseVoucherDesk
+                scope="ledger"
+                vouchers={vouchers}
+                accounts={accounts}
+                funds={funds}
+                initialMode={voucherModeParam === 'CV' ? 'CV' : 'JV'}
+                onCreateExpenseVoucher={async (payload) => {
+                  const res = await createVoucher(payload);
+                  await refreshMetrics();
+                  return res;
+                }}
+                onOpenVoucherPrint={(item) => openPrintModal(item, 'A4')}
               />
             )}
 
@@ -883,12 +888,15 @@ export const FinanceHubView: React.FC = () => {
               tabs={[
                 { id: 'trial_balance', label: t('trialBalance', 'Trial Balance'), icon: ScaleIcon },
                 { id: 'income_expense', label: t('profitLoss', 'Income & Expense'), icon: TrendingUpIcon },
+                { id: 'balance_sheet', label: t('balanceSheet', 'Balance Sheet'), icon: BuildingLibraryIcon },
+                { id: 'cash_flow', label: t('cashFlowStatement', 'Cash Flow'), icon: BanknotesIcon },
+                { id: 'day_book', label: t('dayBookLabel', 'Day Book'), icon: HistoryIcon },
                 { id: 'aging', label: t('duesAging', 'Dues Aging'), icon: InvoiceIcon },
                 { id: 'audit', label: t('auditTrail', 'Audit Trail'), icon: HistoryIcon },
               ]}
               rightContent={renderTabRightActions(
                 t('newVoucher', 'Create Voucher'),
-                () => navigate('/finance/staff-payroll?section=voucher&voucherMode=JV')
+                () => navigate('/finance/general-ledger?section=journal_contra&voucherMode=JV')
               )}
             />
 
@@ -904,6 +912,27 @@ export const FinanceHubView: React.FC = () => {
                 data={incomeExpense}
                 loading={loadingLedger}
                 onFetch={fetchIncomeExpense}
+              />
+            )}
+            {reportSection === 'balance_sheet' && (
+              <BalanceSheetReport
+                data={balanceSheet}
+                loading={loadingLedger}
+                onFetch={fetchBalanceSheet}
+              />
+            )}
+            {reportSection === 'cash_flow' && (
+              <CashFlowStatementReport
+                data={cashFlow}
+                loading={loadingLedger}
+                onFetch={fetchCashFlow}
+              />
+            )}
+            {reportSection === 'day_book' && (
+              <DayBookReport
+                data={dayBook}
+                loading={loadingLedger}
+                onFetch={fetchDayBook}
               />
             )}
             {reportSection === 'aging' && (

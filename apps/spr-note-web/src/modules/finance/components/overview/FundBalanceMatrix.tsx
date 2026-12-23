@@ -3,6 +3,7 @@ import { BuildingLibraryIcon } from '@/components/ui/Icons';
 import EmptyState from '@/components/ui/EmptyState';
 import { SkeletonBlock } from '@/components/ui/ModuleSkeletons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import type { InstitutionalFund } from '../../types';
 
 interface FundBalanceMatrixProps {
@@ -15,7 +16,8 @@ export const FundBalanceMatrix: React.FC<FundBalanceMatrixProps> = ({
   funds,
   loading = false,
 }) => {
-  const { t, formatNumber } = useFinanceTranslation();
+  const { t } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
 
   return (
     <div className="@container p-5 rounded-3xl border-0 theme-bg-surface shadow-xs space-y-4">
@@ -70,7 +72,7 @@ export const FundBalanceMatrix: React.FC<FundBalanceMatrixProps> = ({
 
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-base font-bold font-mono theme-text-primary">
-                  ৳ {formatNumber(Number(fund.current_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}
+                  {formatMoney(fund.current_balance, { decimals: 2 })}
                 </span>
                 {fund.fund_type !== 'GENERAL' && (
                   <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-600 dark:text-amber-400">

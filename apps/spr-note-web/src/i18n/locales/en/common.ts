@@ -119,6 +119,13 @@ export const common = {
   autoSaved: 'Auto-saved',
   autoSavedAt: 'Auto-saved at {{time}}',
   autoSavingHint: 'Auto-saving in background...',
+  changesSavedAutomatically: 'Changes saved automatically',
   loadingWorkspace: 'Loading...',
   loadingSubtitle: 'Please wait while workspace data is being prepared',
+  firstPage: 'First Page',
+  previousPage: 'Previous Page',
+  nextPage: 'Next Page',
+  lastPage: 'Last Page',
+  rows: 'Rows',
+  thisYear: 'This Year',
 };

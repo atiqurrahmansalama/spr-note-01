@@ -1,5 +1,6 @@
 export * from './StaffOnboardingStepProfile';
 export * from './StaffOnboardingStepRole';
+export * from './StaffOnboardingStepAddress';
 export * from './StaffOnboardingStepDocs';
 export * from './StaffOnboardingStepPayroll';
 export * from './StaffOnboardingStepReview';

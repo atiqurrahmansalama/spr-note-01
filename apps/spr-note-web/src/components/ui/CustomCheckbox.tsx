@@ -97,10 +97,10 @@ export default function CustomCheckbox({
           className="sr-only"
         />
         <div
-          className={`flex items-center justify-center border transition-all duration-150 shadow-2xs ${sizeBoxClasses} ${
+          className={`flex items-center justify-center border-0 transition-all duration-150 ${sizeBoxClasses} ${
             isFilled
-              ? 'theme-bg-accent theme-accent-text border-[var(--accent-main)] shadow-xs scale-100'
-              : 'theme-bg-surface theme-border group-hover:border-[var(--accent-main)]/60'
+              ? 'theme-bg-accent theme-accent-text shadow-xs scale-100'
+              : 'theme-input-surface group-hover:theme-input-hover'
           } ${boxClassName}`}
         >
           {indeterminate ? (

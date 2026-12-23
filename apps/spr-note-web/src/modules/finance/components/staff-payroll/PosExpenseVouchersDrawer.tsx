@@ -70,7 +70,7 @@ export const PosExpenseVouchersDrawer: React.FC<PosExpenseVouchersDrawerProps> =
 
   const expenseItems = useMemo(() => {
     const outgoingList = vouchers
-      .filter((v) => v.voucher_type !== 'RV')
+      .filter((v) => v.voucher_type === 'PV')
       .map(mapExpenseVoucherToPrintItem);
     outgoingList.sort((a, b) => {
       const timeA = new Date(a.created_at || a.payment_date || 0).getTime() || 0;

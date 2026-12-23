@@ -358,7 +358,7 @@ export default function FilterBox({
   if (showCardWrapper) {
     return (
       <div
-        className={`@container p-3 sm:p-4 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3 w-full min-w-0 ${className}`}
+        className={`@container p-3 sm:p-4 theme-radius-card theme-bg-surface theme-border-surface shadow-xs space-y-3 w-full min-w-0 ${className}`}
       >
         {content}
       </div>

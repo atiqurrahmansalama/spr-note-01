@@ -5,12 +5,12 @@ import { readFinanceCache, writeFinanceCache } from '../../utils/financeCache';
 import FilterBox from '@/components/ui/FilterBox';
 import MetricsGrid, { type MetricItem } from '@/components/ui/MetricsGrid';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
-import { InvoiceIcon, ClockIcon, AlertTriangleIcon, SearchIcon } from '@/components/ui/Icons';
+import { InvoiceIcon, ClockIcon, AlertTriangleIcon } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
 import type { DuesAgingReportData, StudentInvoice } from '../../types';
 
@@ -24,13 +24,13 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
   onOpenLedger,
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const { formatMoney } = useFinanceCurrency();
   const { activeTenantId } = useTenant() as any;
 
   const [agingData, setAgingData] = useState<DuesAgingReportData | null>(
     () => readFinanceCache(activeTenantId).duesAging || null
   );
   const [selectedBucket, setSelectedBucket] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(
     () => !readFinanceCache(activeTenantId).duesAging
   );
@@ -58,7 +58,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
       {
         id: '0_30',
         label: '0 - 30 Days',
-        value: `৳ ${formatNumber(agingData?.days_0_30?.amount || 0)}`,
+        value: formatMoney(agingData?.days_0_30?.amount || 0),
         subLabel: `${formatNumber(agingData?.days_0_30?.count || 0)} Invoices`,
         icon: ClockIcon,
         color: 'emerald',
@@ -68,7 +68,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
       {
         id: '31_60',
         label: '31 - 60 Days',
-        value: `৳ ${formatNumber(agingData?.days_31_60?.amount || 0)}`,
+        value: formatMoney(agingData?.days_31_60?.amount || 0),
         subLabel: `${formatNumber(agingData?.days_31_60?.count || 0)} Invoices`,
         icon: ClockIcon,
         color: 'sky',
@@ -78,7 +78,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
       {
         id: '61_90',
         label: '61 - 90 Days',
-        value: `৳ ${formatNumber(agingData?.days_61_90?.amount || 0)}`,
+        value: formatMoney(agingData?.days_61_90?.amount || 0),
         subLabel: `${formatNumber(agingData?.days_61_90?.count || 0)} Invoices`,
         icon: AlertTriangleIcon,
         color: 'amber',
@@ -88,7 +88,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
       {
         id: '90_plus',
         label: '90+ Days (Critical)',
-        value: `৳ ${formatNumber(agingData?.days_90_plus?.amount || 0)}`,
+        value: formatMoney(agingData?.days_90_plus?.amount || 0),
         subLabel: `${formatNumber(agingData?.days_90_plus?.count || 0)} Invoices`,
         icon: AlertTriangleIcon,
         color: 'rose',
@@ -96,12 +96,11 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
         onClick: () => setSelectedBucket((b) => (b === '90_plus' ? 'ALL' : '90_plus')),
       },
     ],
-    [agingData, formatNumber, selectedBucket]
+    [agingData, formatNumber, formatMoney, selectedBucket]
   );
 
   const overdueInvoices = useMemo(() => {
     const now = Date.now();
-    const q = searchQuery.toLowerCase().trim();
     return invoices
       .filter((inv) => ['UNPAID', 'PARTIAL', 'OVERDUE'].includes(inv.status) && Number(inv.due_amount || 0) > 0)
       .map((inv) => {
@@ -111,16 +110,8 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
           days <= 30 ? '0_30' : days <= 60 ? '31_60' : days <= 90 ? '61_90' : '90_plus';
         return { ...inv, daysOverdue: days, bucket };
       })
-      .filter((row) => {
-        const bucketOk = selectedBucket === 'ALL' || row.bucket === selectedBucket;
-        const qOk =
-          !q ||
-          (row.student_name || '').toLowerCase().includes(q) ||
-          (row.student_uniq_id || '').toLowerCase().includes(q) ||
-          (row.invoice_number || '').toLowerCase().includes(q);
-        return bucketOk && qOk;
-      });
-  }, [invoices, selectedBucket, searchQuery]);
+      .filter((row) => selectedBucket === 'ALL' || row.bucket === selectedBucket);
+  }, [invoices, selectedBucket]);
 
   const columns: Column<StudentInvoice & { daysOverdue: number; bucket: string }>[] = useMemo(
     () => [
@@ -166,7 +157,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
         align: 'right',
         render: (inv) => (
           <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-            ৳ {formatNumber(Number(inv.due_amount || 0))}
+            {formatMoney(inv.due_amount || 0)}
           </span>
         ),
       },
@@ -208,14 +199,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
           {invoices.length > 0 && (
             <FilterBox
               primaryRow={
-                <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 items-end">
-                  <CustomInput
-                    label={t('searchPlaceholder', 'Search')}
-                    icon={SearchIcon}
-                    value={searchQuery}
-                    onChange={(val: string) => setSearchQuery(String(val ?? ''))}
-                    placeholder="Search overdue invoice or student..."
-                  />
+                <div className="max-w-xs">
                   <CustomSelect
                     label={t('agingBucket', 'Aging Bucket')}
                     value={selectedBucket}
@@ -230,11 +214,8 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
                   />
                 </div>
               }
-              hasActiveFilters={Boolean(searchQuery || selectedBucket !== 'ALL')}
-              onResetFilters={() => {
-                setSearchQuery('');
-                setSelectedBucket('ALL');
-              }}
+              hasActiveFilters={selectedBucket !== 'ALL'}
+              onResetFilters={() => setSelectedBucket('ALL')}
               onRefresh={load}
               isRefreshing={loading}
               footerActions={
@@ -243,7 +224,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
                     {t('outstandingDues', 'Outstanding Dues')}:
                   </span>
                   <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                    ৳ {formatNumber(agingData?.total_due || 0)}
+                    {formatMoney(agingData?.total_due || 0)}
                   </span>
                 </div>
               }

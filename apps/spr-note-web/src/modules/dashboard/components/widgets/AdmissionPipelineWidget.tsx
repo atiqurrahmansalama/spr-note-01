@@ -27,10 +27,10 @@ export default function AdmissionPipelineWidget({
   };
 
   const stages = [
-    { label: 'Under Review', count: pipeline.underReview, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10' },
-    { label: 'Interview', count: pipeline.interviewScheduled, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/10' },
-    { label: 'Approved', count: pipeline.approved, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-500/10' },
-    { label: 'Enrolled', count: pipeline.enrolled, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/10' },
+    { label: t('underReview', 'Under Review'), count: pipeline.underReview, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10' },
+    { label: t('interviewStage', 'Interview'), count: pipeline.interviewScheduled, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/10' },
+    { label: t('approvedStage', 'Approved'), count: pipeline.approved, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-500/10' },
+    { label: t('enrolledStage', 'Enrolled'), count: pipeline.enrolled, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/10' },
   ];
 
   return (

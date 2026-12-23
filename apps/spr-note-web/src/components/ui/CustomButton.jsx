@@ -61,23 +61,23 @@ const CustomButton = forwardRef(function CustomButton(
   const sizeClasses = useMemo(() => {
     switch (size) {
       case 'xs':
-        return 'px-2.5 py-1 text-[11px] font-bold rounded-lg gap-1.5';
+        return 'px-2.5 py-1 text-[11px] font-bold theme-radius-button-xs gap-1.5';
       case 'sm':
-        return 'px-3.5 py-1.5 text-xs font-bold rounded-xl gap-1.5';
+        return 'px-3.5 py-1.5 text-xs font-bold theme-radius-button-sm gap-1.5';
       case 'lg':
-        return 'px-6 py-3 text-sm font-bold rounded-2xl gap-2.5';
+        return 'px-6 py-3 text-sm font-bold theme-radius-button-lg gap-2.5';
       case 'icon-xs':
-        return 'p-1.5 rounded-lg';
+        return 'p-1.5 theme-radius-button-xs';
       case 'icon-sm':
-        return 'p-2 rounded-xl';
+        return 'p-2 theme-radius-button-sm';
       case 'icon-lg':
-        return 'p-3 rounded-2xl';
+        return 'p-3 theme-radius-button-lg';
       case 'icon-md':
       case 'icon':
-        return 'p-2.5 rounded-xl';
+        return 'p-2.5 theme-radius-button-md';
       case 'md':
       default:
-        return 'px-5 py-2.5 text-xs font-bold rounded-xl gap-2';
+        return 'px-5 py-2.5 text-xs font-bold theme-radius-button-md gap-2';
     }
   }, [size]);
 

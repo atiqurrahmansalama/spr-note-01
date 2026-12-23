@@ -10,6 +10,8 @@ export { default as DeleteImpactModal } from './DeleteImpactModal';
 export { default as FeatureGuard, FeatureGuard as NamedFeatureGuard } from './FeatureGuard';
 export { default as QrCodeBadge } from './QrCodeBadge';
 export { default as ReusableCalendar } from './ReusableCalendar';
+export { default as ReusableDateTimePicker } from './ReusableDateTimePicker';
+export type { ReusableDateTimePickerProps } from './ReusableDateTimePicker';
 export { default as RoutineScheduleModePicker } from './RoutineScheduleModePicker';
 export { default as SaveStatusBadge } from './SaveStatusBadge';
 export { default as ScheduleTimelineDrawer } from './ScheduleTimelineDrawer';

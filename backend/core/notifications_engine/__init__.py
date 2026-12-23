@@ -21,6 +21,12 @@ from .catalog import (
     DEFAULT_SYSTEM_TEMPLATES,
     NOTIFICATION_KEY_CATALOG,
 )
+from .localization import (
+    SUPPORTED_TEMPLATE_LOCALES,
+    normalize_template_locale,
+    get_template_available_locales,
+    resolve_template_localized_content,
+)
 
 __all__ = [
     "render_template_text",
@@ -33,4 +39,8 @@ __all__ = [
     "build_sample_context_for_scope",
     "DEFAULT_SYSTEM_TEMPLATES",
     "NOTIFICATION_KEY_CATALOG",
+    "SUPPORTED_TEMPLATE_LOCALES",
+    "normalize_template_locale",
+    "get_template_available_locales",
+    "resolve_template_localized_content",
 ]

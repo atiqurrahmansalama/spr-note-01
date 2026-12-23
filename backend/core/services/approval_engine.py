@@ -601,6 +601,18 @@ class StaffOnboardingApprovalHandler(BaseApprovalHandler):
             is_active=True,
         )
 
+        salary_items = data.get("salary_structure_items") or []
+        if salary_items:
+            try:
+                from core.services.finance_service import FinancePayrollService
+                FinancePayrollService.sync_staff_salary_structure(
+                    staff=staff_profile,
+                    institution=institution,
+                    salary_structure_items=salary_items,
+                )
+            except Exception:
+                pass
+
         if staff_type == "TEACHING":
             TeacherDetail.objects.create(
                 staff=staff_profile,
@@ -814,6 +826,23 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
 
         student = Student.objects.create(**student_kwargs)
 
+        # Sync per-student monthly fee plan committed during admission
+        fee_plan_items = data.get("fee_plan_items") or (data.get("fee_plan_data") or {}).get("items") or []
+        if fee_plan_items:
+            try:
+                from core.services.finance_service import FinanceBillingService
+                FinanceBillingService.sync_student_fee_plan(
+                    student=student,
+                    institution=inst,
+                    fee_plan_items=fee_plan_items,
+                    session_year=(data.get("academic_data") or {}).get("session_year") or data.get("session_year") or "",
+                    effective_from=student.admission_date,
+                    notes=data.get("fee_plan_notes") or (data.get("fee_plan_data") or {}).get("notes") or "",
+                    created_by=reviewer or approval_request.submitted_by,
+                )
+            except Exception:
+                pass
+
         # Create Academic Detail if provided
         academic_data = data.get("academic_data") or data.get("academic") or {}
         if academic_data or data.get("session_year"):
@@ -924,6 +953,12 @@ class StudentAdmissionApprovalHandler(BaseApprovalHandler):
                     and str(approval_request.form_mode or "").upper() != "QUICK"
                 ),
             )
+        except Exception:
+            pass
+
+        try:
+            from core.notifications import notify_new_admission
+            notify_new_admission(student)
         except Exception:
             pass
 

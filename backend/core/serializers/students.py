@@ -455,6 +455,8 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
     permanent_address_data = AddressSerializer(write_only=True, required=False, allow_null=True)
     academic_data = StudentAcademicDetailSerializer(write_only=True, required=False, allow_null=True)
     guardian_data = StudentGuardianSerializer(write_only=True, required=False, allow_null=True)
+    fee_plan_items = serializers.JSONField(write_only=True, required=False)
+    fee_plan_notes = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
 
     class Meta:
         model = Student
@@ -462,6 +464,7 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
             'id', 'name', 'name_en', 'bangla_name', 'name_i18n', 'email', 'student_id_card_number', 'gender', 'dob',
             'blood_group', 'admission_date', 'birth_certificate_no', 'nid_no', 'photo', 'present_address_data',
             'permanent_address_data', 'academic_data', 'guardian_data',
+            'fee_plan_items', 'fee_plan_notes',
             'latitude', 'longitude', 'map_place_id',
             'admission_mode', 'status', 'target_status', 'group_name', 'roll_number', 'education_status',
             'student_class', 'section', 'student_group', 'branch'
@@ -535,6 +538,8 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
         permanent_address_data = validated_data.pop('permanent_address_data', None)
         academic_data = validated_data.pop('academic_data', None)
         guardian_data = validated_data.pop('guardian_data', None)
+        fee_plan_items = validated_data.pop('fee_plan_items', None)
+        fee_plan_notes = validated_data.pop('fee_plan_notes', '')
 
         # Create Addresses if supplied
         present_address = None
@@ -647,6 +652,22 @@ class StudentAdmissionSerializer(serializers.ModelSerializer):
         guardian_kwargs['student'] = student
         guardian_kwargs['created_by'] = user
         StudentGuardian.objects.create(**guardian_kwargs)
+
+        # Sync per-student monthly fee plan committed during admission
+        if fee_plan_items and student.institution_id:
+            try:
+                from core.services.finance_service import FinanceBillingService
+                FinanceBillingService.sync_student_fee_plan(
+                    student=student,
+                    institution=student.institution,
+                    fee_plan_items=fee_plan_items,
+                    session_year=(academic_data or {}).get('session_year', ''),
+                    effective_from=student.admission_date,
+                    notes=fee_plan_notes,
+                    created_by=user,
+                )
+            except Exception:
+                pass
 
         # Auto-create legacy StudentDetail for backward compatibility
         try:
@@ -897,6 +918,8 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
         permanent_address_data = validated_data.pop('permanent_address_data', None)
         academic_data = validated_data.pop('academic_data', None)
         guardian_data = validated_data.pop('guardian_data', None)
+        fee_plan_items = validated_data.pop('fee_plan_items', None)
+        fee_plan_notes = validated_data.pop('fee_plan_notes', '')
 
         # Protect immutable primary ID and unique ID
         validated_data.pop('id', None)
@@ -1000,6 +1023,21 @@ class StudentFullProfileSerializer(serializers.ModelSerializer):
         except Exception as acc_err:
             import logging
             logging.getLogger('core').warning(f"[Student Profile Account Provisioning] {acc_err}")
+
+        if fee_plan_items and instance.institution_id:
+            try:
+                from core.services.finance_service import FinanceBillingService
+                FinanceBillingService.sync_student_fee_plan(
+                    student=instance,
+                    institution=instance.institution,
+                    fee_plan_items=fee_plan_items,
+                    session_year=(academic_data or {}).get('session_year', ''),
+                    effective_from=instance.admission_date,
+                    notes=fee_plan_notes,
+                    created_by=creator,
+                )
+            except Exception:
+                pass
 
         return instance
 

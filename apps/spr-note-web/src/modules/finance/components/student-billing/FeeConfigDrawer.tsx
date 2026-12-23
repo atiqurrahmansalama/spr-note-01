@@ -38,6 +38,10 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
   const [code, setCode] = useState(initialHead?.code || '');
   const [name, setName] = useState(initialHead?.name || '');
   const [nameBn, setNameBn] = useState(initialHead?.name_bn || '');
+  const [nameI18n, setNameI18n] = useState<Record<string, string>>(() => ({
+    en: initialHead?.name || '',
+    bn: initialHead?.name_bn || '',
+  }));
   const [frequency, setFrequency] = useState<FeeFrequency>(initialHead?.frequency || 'MONTHLY');
   const [defaultAmount, setDefaultAmount] = useState(
     initialHead ? String(initialHead.default_amount || '') : ''
@@ -202,34 +206,34 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
                 value={frequency}
                 onChange={(val: string) => setFrequency(val as FeeFrequency)}
                 options={[
-                  { value: 'MONTHLY', label: 'Monthly' },
-                  { value: 'ONCE', label: 'One-Time / Admission' },
-                  { value: 'TERMLY', label: 'Termly / Semester' },
-                  { value: 'ANNUAL', label: 'Annual' },
-                  { value: 'AD_HOC', label: 'Ad-Hoc' },
+                  { value: 'MONTHLY', label: t('frequencyMonthly', 'Monthly') },
+                  { value: 'ONCE', label: t('frequencyOnce', 'One-Time / Admission') },
+                  { value: 'TERMLY', label: t('frequencyTermly', 'Termly / Semester') },
+                  { value: 'ANNUAL', label: t('frequencyAnnual', 'Annual') },
+                  { value: 'AD_HOC', label: t('frequencyAdHoc', 'Ad-Hoc') },
                 ]}
               />
             </div>
 
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
+            <div className="mt-4">
               <CustomInput
-                label={t('feeHeadName', 'Fee Head Name (EN)')}
-                value={name}
-                onChange={(val: string) => setName(String(val ?? ''))}
-                placeholder="Monthly Tuition Fee"
+                multiLanguage={true}
+                label={t('feeHeadName', 'Fee Head Name')}
+                value={nameI18n}
+                onChange={(val: any) => {
+                  const obj = typeof val === 'object' && val ? val : { en: String(val ?? '') };
+                  setNameI18n(obj);
+                  setName(String(obj.en || obj.bn || obj.ar || obj.ur || ''));
+                  setNameBn(String(obj.bn || ''));
+                }}
+                placeholder={t('feeHeadNamePlaceholder', 'Monthly Tuition Fee')}
                 required
-              />
-              <CustomInput
-                label="Fee Head Label (Optional Alt)"
-                value={nameBn}
-                onChange={(val: string) => setNameBn(String(val ?? ''))}
-                placeholder="Localized display name"
               />
             </div>
 
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
               <CustomInput
-                label="Default Amount"
+                label={t('defaultAmountLabel', 'Default Amount')}
                 type="currency"
                 currencySymbol="৳"
                 value={defaultAmount}
@@ -247,7 +251,7 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
 
             <div className="pt-3">
               <CustomCheckbox
-                label="Optional Fee Head (exclude from mandatory batch billing)"
+                label={t('optionalFeeHeadLabel', 'Optional Fee Head (exclude from mandatory batch billing)')}
                 checked={isOptional}
                 onChange={(checked: boolean) => setIsOptional(checked)}
               />
@@ -317,7 +321,7 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
               />
               <div className="pt-5">
                 <CustomCheckbox
-                  label="Schedule Active"
+                  label={t('scheduleActiveLabel', 'Schedule Active')}
                   checked={isActive}
                   onChange={(checked: boolean) => setIsActive(checked)}
                 />

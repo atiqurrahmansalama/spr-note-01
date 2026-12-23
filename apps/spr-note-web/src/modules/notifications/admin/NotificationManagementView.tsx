@@ -11,7 +11,6 @@ import {
   MailIcon,
   SparklesIcon,
   TemplateIcon,
-  SendIcon,
   MessageSquareIcon,
   PlusIcon,
 } from '@/components/ui/Icons';
@@ -35,18 +34,15 @@ import {
   TemplateEditorDrawer,
 } from './templates';
 import {
-  ManualBroadcastTab,
-} from './broadcast';
-import {
   DeliveryLogsTab,
   LogDetailDrawer,
 } from './logs';
-import { QuickNotificationModal } from './quick-send';
 import {
   getGateways,
   deleteGateway,
   getTemplates,
   deleteTemplate,
+  sendTemplateQuickTestToSelf,
   getDeliveryLogs,
   getDeliveryLogAnalytics,
   retryDeliveryLog,
@@ -77,7 +73,7 @@ export default function NotificationManagementView() {
   const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
   const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
-  const { t } = useNotificationsAdminTranslation();
+  const { t, language } = useNotificationsAdminTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tabs = useMemo(
@@ -88,7 +84,6 @@ export default function NotificationManagementView() {
         : []),
       { id: 'triggers', label: t('hub.tabs.triggers', 'Trigger Rules'), icon: SparklesIcon },
       { id: 'templates', label: t('hub.tabs.templates', 'Template Studio'), icon: TemplateIcon },
-      { id: 'broadcast', label: t('hub.tabs.broadcast', 'Broadcast'), icon: SendIcon },
       { id: 'logs', label: t('hub.tabs.logs', 'Delivery Logs'), icon: MessageSquareIcon },
     ],
     [isSuperAdmin, t]
@@ -123,11 +118,39 @@ export default function NotificationManagementView() {
   const [logFilters, setLogFilters] = useState<DeliveryLogFilterParams>({});
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Modals
+  // Modals & self-test state
   const [pingingGateway, setPingingGateway] = useState<NotificationGateway | null>(null);
   const [deletingItem, setDeletingItem] = useState<DeletingItem | null>(null);
-  const [quickTestTemplate, setQuickTestTemplate] = useState<NotificationTemplate | null>(null);
+  const [testingTemplateId, setTestingTemplateId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  const handleQuickTestToSelf = useCallback(
+    async (tpl: NotificationTemplate) => {
+      if (!tpl?.id || testingTemplateId) return;
+      setTestingTemplateId(tpl.id);
+      try {
+        const res = await sendTemplateQuickTestToSelf(tpl.id, undefined, language);
+        window.dispatchEvent(new CustomEvent('spr_notification_refresh'));
+        const chList = Array.isArray(res?.channels) ? res.channels.join(', ') : 'IN_APP';
+        showToast(
+          t(
+            'templates.quickTestSuccess',
+            'Test notification sent to you ({{channels}}). Check your bell icon.',
+            { channels: chList }
+          ),
+          'success'
+        );
+      } catch (err: any) {
+        showToast(
+          err?.message || t('templates.quickTestFailed', 'Failed to send test notification to you'),
+          'error'
+        );
+      } finally {
+        setTestingTemplateId(null);
+      }
+    },
+    [testingTemplateId, showToast, t, language]
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -223,6 +246,7 @@ export default function NotificationManagementView() {
         <TemplateEditorDrawer
           key={`tpl_editor_${mode}_${tplId || 'new'}`}
           template={found}
+          isSuperAdmin={isSuperAdmin}
           onSaveSuccess={() => {
             closeDrawer();
             loadData();
@@ -362,8 +386,10 @@ export default function NotificationManagementView() {
         <TemplateStudioTab
           templates={templates}
           loading={loading}
+          isSuperAdmin={isSuperAdmin}
+          testingTemplateId={testingTemplateId}
           onOpenTemplateDrawer={handleOpenTemplateDrawer}
-          onQuickTestTemplate={(tpl) => setQuickTestTemplate(tpl)}
+          onQuickTestTemplate={handleQuickTestToSelf}
           onDeleteTemplate={(tpl) =>
             setDeletingItem({
               id: tpl.id,
@@ -374,8 +400,6 @@ export default function NotificationManagementView() {
           onRefreshData={loadData}
         />
       )}
-
-      {activeTab === 'broadcast' && <ManualBroadcastTab />}
 
       {activeTab === 'logs' && (
         <DeliveryLogsTab
@@ -398,17 +422,7 @@ export default function NotificationManagementView() {
         />
       )}
 
-      {/* â”€â”€â”€ Quick Test Modal from Template Studio â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <QuickNotificationModal
-        isOpen={Boolean(quickTestTemplate)}
-        onClose={() => setQuickTestTemplate(null)}
-        scopeId={quickTestTemplate?.scope_id || 'general_broadcast'}
-        eventType={quickTestTemplate?.event_type}
-        defaultTemplateId={quickTestTemplate?.id || null}
-        defaultChannels={quickTestTemplate?.default_channels}
-      />
-
-      {/* â”€â”€â”€ Gateway Ping Test Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* Gateway Ping Test Modal */}
       {pingingGateway && (
         <GatewayPingModal
           isOpen={Boolean(pingingGateway)}

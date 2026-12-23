@@ -3,11 +3,9 @@ import AutoSaveBadge from '@/components/ui/AutoSaveBadge';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
-import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import QrCodeBadge from '@/components/common/QrCodeBadge';
 import {
-  ArrowsRightLeftIcon,
   CalculatorIcon,
   LockClosedIcon,
   PlusIcon,
@@ -46,6 +44,7 @@ interface JournalLineInput {
 }
 
 interface QuickExpenseVoucherDeskProps {
+  scope?: 'expense' | 'ledger';
   vouchers?: FinancialVoucher[];
   accounts?: ChartOfAccount[];
   funds?: InstitutionalFund[];
@@ -76,10 +75,11 @@ function generateVoucherTrxCode(mode: ExpenseVoucherMode, method: string, dateVa
  * Enforces internal control: no funds leave or transfer without an authorized voucher.
  */
 export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = ({
+  scope = 'expense',
   vouchers = [],
   accounts = [],
   funds = [],
-  initialMode = 'PV',
+  initialMode,
   onCreateExpenseVoucher,
   onOpenVoucherPrint,
   onOpenAllVouchersDrawer,
@@ -114,10 +114,18 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
     Math.random().toString(36).slice(2, 6).toUpperCase()
   );
 
-  const [voucherMode, setVoucherMode] = useState<ExpenseVoucherMode>(initialMode);
+  const defaultModeForScope: ExpenseVoucherMode =
+    scope === 'ledger' ? (initialMode === 'CV' ? 'CV' : 'JV') : 'PV';
+  const [voucherMode, setVoucherMode] = useState<ExpenseVoucherMode>(defaultModeForScope);
   useEffect(() => {
-    if (initialMode) setVoucherMode(initialMode);
-  }, [initialMode]);
+    if (scope === 'expense') {
+      setVoucherMode('PV');
+    } else if (initialMode === 'CV' || initialMode === 'JV') {
+      setVoucherMode(initialMode);
+    } else {
+      setVoucherMode('JV');
+    }
+  }, [scope, initialMode]);
 
   const [voucherDate, setVoucherDate] = useState<string>(todayIso);
   const [payeeName, setPayeeName] = useState<string>('');
@@ -148,8 +156,11 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
   const currencySymbol = policy.currency_symbol || '৳';
 
   const outgoingVouchersCount = useMemo(
-    () => vouchers.filter((v) => v.voucher_type !== 'RV').length,
-    [vouchers]
+    () =>
+      vouchers.filter((v) =>
+        scope === 'expense' ? v.voucher_type === 'PV' : v.voucher_type === 'JV' || v.voucher_type === 'CV'
+      ).length,
+    [vouchers, scope]
   );
 
   const expenseDraft = useMemo(
@@ -201,7 +212,7 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
   const autoSave = useFinanceAutoSave({
     formData: expenseDraft,
     setFormData: restoreDraft,
-    formKey: 'quick_expense_voucher',
+    formKey: `quick_expense_voucher_${scope}`,
   });
 
   const markDraftEdited = () => {
@@ -607,21 +618,33 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
       : Boolean(amount && parseFloat(amount) > 0 && payeeName.trim());
 
   return (
-    <div className="@container grid grid-cols-1 @[920px]:grid-cols-12 gap-5">
-      {/* Left 7 Cols: Unified Voucher Terminal (Payment / Contra / Journal) */}
+    <div className="@container grid grid-cols-1 @[920px]:grid-cols-12 gap-5 items-start">
+      {/* Left 8 Cols: Unified Voucher Terminal (Payment / Contra / Journal) */}
       <form
         onSubmit={handleSubmit}
-        className="@[920px]:col-span-7 p-5 rounded-3xl border-0 theme-bg-surface shadow-xs flex flex-col justify-between gap-5"
+        className="@[920px]:col-span-8 p-5 rounded-3xl border-0 theme-bg-surface shadow-xs flex flex-col justify-between gap-5"
       >
         <div className="space-y-4">
           {/* Clean Header Strip (Zero Subtitle) */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                <TrendingDownIcon className="w-5 h-5" />
+              <div
+                className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                  scope === 'ledger'
+                    ? 'theme-bg-accent-soft theme-accent'
+                    : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {scope === 'ledger' ? (
+                  <ScaleIcon className="w-5 h-5" />
+                ) : (
+                  <TrendingDownIcon className="w-5 h-5" />
+                )}
               </div>
               <h3 className="text-sm font-bold theme-text-primary truncate">
-                {t('expenseVoucherTab', 'Expense Voucher')}
+                {scope === 'ledger'
+                  ? t('journalContraTab', 'Journal & Contra')
+                  : t('expenseVoucherTab', 'Expense Voucher')}
               </h3>
             </div>
 
@@ -632,51 +655,71 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-app text-[11px] font-semibold theme-text-secondary shrink-0">
                 <ShieldCheckIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                Voucher Control
+                {t('voucherControlBadge', 'Voucher Control')}
               </span>
             </div>
           </div>
 
-          {/* Top Bar: Mode Switch on LEFT (Payment / Contra / Journal) + Date on RIGHT */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-end">
-            <SegmentedSwitch<ExpenseVoucherMode>
-              size="sm"
-              value={voucherMode}
-              onChange={(m) => {
-                setVoucherMode(m);
-                setIssuedVoucherItem(null);
-              }}
-              options={[
-                { value: 'PV', label: t('paymentVoucherShort', 'Expense (PV)'), icon: TrendingDownIcon },
-                { value: 'CV', label: t('contraShort', 'Contra (CV)'), icon: ArrowsRightLeftIcon },
-                { value: 'JV', label: t('journalShort', 'Journal (JV)'), icon: ScaleIcon },
-              ]}
-            />
+          {/* Top Bar: Mode Switch + Date ONLY in General Ledger; Expense (PV) pairs Payee + Date seamlessly */}
+          {scope === 'ledger' ? (
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-end">
+              <CustomSelect
+                label={t('voucherType', 'Voucher Type')}
+                value={voucherMode}
+                onChange={(val: string) => {
+                  const nextMode = val === 'CV' ? 'CV' : 'JV';
+                  setVoucherMode(nextMode);
+                  setIssuedVoucherItem(null);
+                }}
+                options={[
+                  { value: 'JV', label: t('journalShort', 'Journal (JV)') },
+                  { value: 'CV', label: t('contraShort', 'Contra (CV)') },
+                ]}
+                required
+              />
 
-            <ReusableCalendar
-              label={t('voucherDate', 'Voucher Date')}
-              selectedDate={voucherDate}
-              onSelectDate={(val: string) => {
-                markDraftEdited();
-                setVoucherDate(val || todayIso);
-              }}
-              required
-            />
-          </div>
+              <ReusableCalendar
+                label={t('voucherDate', 'Voucher Date')}
+                selectedDate={voucherDate}
+                onSelectDate={(val: string) => {
+                  markDraftEdited();
+                  setVoucherDate(val || todayIso);
+                }}
+                required
+              />
+            </div>
+          ) : null}
 
           {voucherMode === 'PV' && (
             <>
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-end">
                 <CustomInput
+                  multiLanguage={true}
                   label={t('payeeNameLabel', 'Payee or Vendor Name')}
                   value={payeeName}
-                  onChange={(val: string) => {
+                  onChange={(val: any) => {
                     markDraftEdited();
-                    setPayeeName(String(val ?? ''));
+                    const text =
+                      typeof val === 'string'
+                        ? val
+                        : val?.en || val?.bn || val?.ar || val?.ur || '';
+                    setPayeeName(String(text));
                   }}
                   placeholder={t('payeeNamePlaceholder', 'Enter vendor, utility, or recipient name...')}
                   required
                 />
+                <ReusableCalendar
+                  label={t('voucherDate', 'Voucher Date')}
+                  selectedDate={voucherDate}
+                  onSelectDate={(val: string) => {
+                    markDraftEdited();
+                    setVoucherDate(val || todayIso);
+                  }}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
                 <CustomSelect
                   label={t('expenseCategory', 'Expense Category')}
                   value={resolvedExpenseAccId}
@@ -688,9 +731,6 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                   searchable
                   required
                 />
-              </div>
-
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
                 <CustomSelect
                   label={t('paidFromAccount', 'Paid From Account')}
                   value={resolvedTreasuryAccId}
@@ -702,6 +742,9 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                   searchable
                   required
                 />
+              </div>
+
+              <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-4 items-end">
                 <CustomSelect
                   label={t('fund', 'Fund')}
                   value={fundId}
@@ -711,9 +754,6 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                   }}
                   options={fundOptions}
                 />
-              </div>
-
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-end">
                 <CustomInput
                   label={t('amount', 'Amount')}
                   type="currency"
@@ -809,12 +849,12 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                 </CustomButton>
               </div>
 
-              <div className="space-y-2.5 max-h-[290px] overflow-y-auto pr-1 custom-scrollbar">
+              <div className="space-y-2.5">
                 {journalLines.map((line, index) => (
                   <div key={line.id} className="p-3.5 rounded-2xl theme-bg-app space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-                        Line #{formatNumber(index + 1)}
+                        {t('lineHashLabel', 'Line')} #{formatNumber(index + 1)}
                       </span>
                       {journalLines.length > 2 && (
                         <CustomButton
@@ -824,7 +864,7 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                           icon={TrashIcon}
                           onClick={() => handleRemoveJournalLine(line.id)}
                         >
-                          Remove
+                          {t('removeLineBtn', 'Remove')}
                         </CustomButton>
                       )}
                     </div>
@@ -838,7 +878,7 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                         required
                       />
                       <CustomSelect
-                        label="Dr / Cr"
+                        label={t('drCrLabel', 'Dr / Cr')}
                         value={line.entry_type}
                         onChange={(val: string) => handleJournalLineChange(line.id, 'entry_type', val)}
                         options={[
@@ -884,7 +924,9 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
                       : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {isJournalBalanced ? 'BALANCED' : 'UNBALANCED'}
+                  {isJournalBalanced
+                    ? t('balancedBadge', 'Balanced')
+                    : t('unbalancedBadge', 'Unbalanced')}
                 </span>
               </div>
             </div>
@@ -906,11 +948,16 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
           <div className="grid grid-cols-1 @[480px]:grid-cols-12 gap-4 items-end">
             <div className="@[480px]:col-span-8">
               <CustomInput
+                multiLanguage={true}
                 label={t('paymentNoteLabel', 'Payment Note (Memo)')}
                 value={remarks}
-                onChange={(val: string) => {
+                onChange={(val: any) => {
                   markDraftEdited();
-                  setRemarks(String(val ?? ''));
+                  const text =
+                    typeof val === 'string'
+                      ? val
+                      : val?.en || val?.bn || val?.ar || val?.ur || '';
+                  setRemarks(String(text));
                 }}
                 placeholder={t(
                   'expenseNotePlaceholder',
@@ -952,56 +999,52 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
         </div>
       </form>
 
-      {/* Right 5 Cols: Live Official Payment / Contra / Journal Voucher Preview */}
-      <div className="@[920px]:col-span-5 p-5 rounded-3xl border-0 theme-bg-surface shadow-xs flex flex-col justify-between gap-4">
+      {/* Right 4 Cols: Compact Live Payment / Contra / Journal Voucher Preview */}
+      <div className="@[920px]:col-span-4 p-4 rounded-3xl border-0 theme-bg-surface shadow-xs flex flex-col justify-between gap-4 @container">
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 min-w-0">
-              <h4 className="text-sm font-bold theme-text-primary truncate">
-                {voucherMode === 'JV'
-                  ? t('journalVoucherLabel', 'Journal Voucher')
-                  : voucherMode === 'CV'
-                  ? t('contraShort', 'Contra Transfer')
-                  : t('liveExpenseVoucherTitle', 'Payment Voucher')}
-              </h4>
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                  isDraftMode
-                    ? 'theme-bg-accent-soft theme-accent'
-                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {isDraftMode
-                  ? t('liveDraftBadge', 'Live Preview')
-                  : t('verifiedAuthentic', 'Issued & Posted')}
-              </span>
-            </div>
-            <span className="text-[11px] font-mono font-bold theme-text-secondary">
-              {livePreviewItem.receipt_number}
+            <h4 className="text-sm font-bold theme-text-primary truncate">
+              {voucherMode === 'JV'
+                ? t('journalVoucherLabel', 'Journal Voucher')
+                : voucherMode === 'CV'
+                ? t('contraShort', 'Contra Transfer')
+                : t('liveExpenseVoucherTitle', 'Payment Voucher')}
+            </h4>
+            <span
+              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shrink-0 ${
+                isDraftMode
+                  ? 'theme-bg-accent-soft theme-accent'
+                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {isDraftMode
+                ? t('liveDraftBadge', 'Live Preview')
+                : t('verifiedAuthentic', 'Issued & Posted')}
             </span>
           </div>
 
           <div className="rounded-2xl theme-bg-app p-4 space-y-3.5 text-xs shadow-2xs">
-            <div className="flex items-start justify-between gap-3 pb-3 border-b theme-border">
-              <div className="min-w-0">
-                <div className="font-extrabold text-sm theme-text-primary truncate">
-                  {institutionName}
-                </div>
-                <span className="text-[10px] uppercase tracking-wider theme-text-secondary font-semibold block mt-0.5">
+            <div className="space-y-1.5 pb-3 border-b theme-border">
+              <div className="font-extrabold text-sm theme-text-primary leading-snug break-words">
+                {institutionName}
+              </div>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10px] uppercase tracking-wider theme-text-secondary font-semibold">
                   {voucherMode === 'JV'
-                    ? 'Official Journal Voucher'
+                    ? t('officialJournalVoucher', 'Official Journal Voucher')
                     : voucherMode === 'CV'
-                    ? 'Official Contra Transfer Voucher'
+                    ? t('officialContraVoucher', 'Official Contra Transfer Voucher')
                     : t('officialPaymentVoucher', 'Official Expense Payment Voucher')}
                 </span>
-              </div>
-              <div className="text-right shrink-0 space-y-0.5">
-                <span className="block font-mono text-[10px] font-bold theme-accent">
-                  {liveTrxRef}
-                </span>
-                <span className="block text-[10px] font-mono theme-text-secondary">
-                  {livePreviewItem.payment_date}
-                </span>
+                <div className="flex items-center gap-1.5 font-mono text-[10px] shrink-0">
+                  <span className="font-bold theme-accent">
+                    {livePreviewItem.receipt_number}
+                  </span>
+                  <span className="theme-text-muted">·</span>
+                  <span className="theme-text-secondary">
+                    {livePreviewItem.payment_date}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1030,7 +1073,9 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
               <div className="flex items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
                   <span className="text-[10px] uppercase tracking-wider theme-text-secondary block">
-                    {voucherMode === 'JV' ? 'Entry Summary' : t('paidFromAccount', 'Paid From Account')}
+                    {voucherMode === 'JV'
+                      ? t('entrySummaryLabel', 'Entry Summary')
+                      : t('paidFromAccount', 'Paid From Account')}
                   </span>
                   <span className="font-semibold theme-text-primary block truncate">
                     {livePreviewItem.paid_from_name} · {livePreviewItem.payment_method}
@@ -1073,8 +1118,8 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
           </div>
         </div>
 
-        {/* Single-Line Action Footer */}
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
+        {/* Single-Line / Container-Responsive Action Footer */}
+        <div className="grid grid-cols-1 @[300px]:grid-cols-2 gap-2 pt-1">
           <CustomButton
             type="button"
             variant="primary"
@@ -1086,7 +1131,7 @@ export const QuickExpenseVoucherDesk: React.FC<QuickExpenseVoucherDeskProps> = (
             {t('printVoucher', 'Print Voucher')}
           </CustomButton>
 
-          {onOpenAllVouchersDrawer && (
+          {onOpenAllVouchersDrawer && scope === 'expense' && (
             <CustomButton
               type="button"
               variant="sub"

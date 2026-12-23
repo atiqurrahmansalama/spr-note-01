@@ -68,12 +68,12 @@ export const FinanceGeneralPoliciesPanel: React.FC<FinanceGeneralPoliciesPanelPr
   );
 
   const methodOptions: Array<{ value: PaymentMethod; label: string }> = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK', label: 'Bank Transfer' },
-    { value: 'BKASH', label: 'bKash' },
-    { value: 'NAGAD', label: 'Nagad' },
-    { value: 'ROCKET', label: 'Rocket' },
-    { value: 'CARD', label: 'Card' },
+    { value: 'CASH', label: t('methodCash', 'Cash') },
+    { value: 'BANK', label: t('methodBank', 'Bank Transfer') },
+    { value: 'BKASH', label: t('methodBkash', 'bKash') },
+    { value: 'NAGAD', label: t('methodNagad', 'Nagad') },
+    { value: 'ROCKET', label: t('methodRocket', 'Rocket') },
+    { value: 'CARD', label: t('methodCard', 'Card') },
   ];
 
   const handleCurrencyChange = (code: string) => {
@@ -255,11 +255,13 @@ export const FinanceGeneralPoliciesPanel: React.FC<FinanceGeneralPoliciesPanelPr
         </div>
 
         <CustomInput
+          multiLanguage={true}
           label={t('receiptFooterNoteLabel', 'Official Receipt Footer Declaration')}
           value={policy.receipt_footer_note}
-          onChange={(v: string) =>
-            setPolicy((p) => ({ ...p, receipt_footer_note: String(v ?? '') }))
-          }
+          onChange={(v: any) => {
+            const text = typeof v === 'string' ? v : v?.en || v?.bn || v?.ar || v?.ur || '';
+            setPolicy((p) => ({ ...p, receipt_footer_note: String(text) }));
+          }}
           placeholder="Official Verified Receipt — Recorded in Institutional Digital Ledger"
         />
 

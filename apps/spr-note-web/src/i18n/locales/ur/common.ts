@@ -119,6 +119,13 @@ export const common = {
   autoSaved: 'خودکار محفوظ شدہ',
   autoSavedAt: 'خودکار محفوظ شدہ: {{time}}',
   autoSavingHint: 'پس منظر میں خودکار محفوظ ہو رہا ہے...',
+  changesSavedAutomatically: 'تبدیلیاں خودکار طور پر محفوظ ہو گئیں',
   loadingWorkspace: 'لوڈ ہو رہا ہے...',
   loadingSubtitle: 'براہ کرم انتظار کریں، ڈیٹا تیار ہو رہا ہے',
+  firstPage: 'پہلا صفحہ',
+  previousPage: 'پچھلا صفحہ',
+  nextPage: 'اگلا صفحہ',
+  lastPage: 'آخری صفحہ',
+  rows: 'قطاریں',
+  thisYear: 'اس سال',
 };

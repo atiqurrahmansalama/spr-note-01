@@ -87,6 +87,8 @@ export interface FinancialVoucher {
   status: VoucherStatus;
   created_by?: string;
   created_by_name?: string;
+  approved_by?: string | null;
+  approved_by_name?: string;
   entries: VoucherEntry[];
   created_at?: string;
 }
@@ -334,6 +336,7 @@ export interface FinanceKpis {
   month_expenses: number;
   cash_bank_balance: number;
   net_surplus: number;
+  pending_drafts_count?: number;
 }
 
 export interface TrialBalanceItem {
@@ -373,6 +376,64 @@ export interface IncomeExpenseReportData {
   total_revenue: number;
   total_expense: number;
   net_surplus: number;
+  start_date?: string | null;
+  end_date?: string | null;
+}
+
+export interface BalanceSheetReportData {
+  as_of_date: string;
+  assets: IncomeExpenseLineItem[];
+  liabilities: IncomeExpenseLineItem[];
+  equity: IncomeExpenseLineItem[];
+  retained_surplus: number;
+  total_assets: number;
+  total_liabilities: number;
+  total_equity: number;
+  total_liabilities_and_equity: number;
+  is_balanced: boolean;
+}
+
+export interface CashFlowStatementData {
+  start_date: string;
+  end_date: string;
+  opening_balance: number;
+  total_inflows: number;
+  total_outflows: number;
+  net_cash_change: number;
+  closing_balance: number;
+  breakdown: {
+    student_fee_inflow: number;
+    donations_and_other_inflow: number;
+    payroll_outflow: number;
+    operational_expense_outflow: number;
+    contra_transfer_net: number;
+  };
+}
+
+export interface DayBookEntryItem {
+  id: string;
+  date: string;
+  voucher_number: string;
+  voucher_type: VoucherType;
+  reference_no?: string;
+  narration: string;
+  debit_accounts: string;
+  credit_accounts: string;
+  amount: number;
+  status: VoucherStatus;
+}
+
+export interface DayBookReportData {
+  entries: DayBookEntryItem[];
+  total_debit: number;
+  total_credit: number;
+  count: number;
+}
+
+export interface ReconcileBalancesResult {
+  accounts_reconciled: number;
+  funds_reconciled: number;
+  status: string;
 }
 
 export interface FinancialAuditLog {

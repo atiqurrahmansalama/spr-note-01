@@ -16,31 +16,43 @@ import { useTranslation } from '../../i18n';
 import { Link } from 'react-router-dom';
 import { getTodayInTimezone, getEnrichedTimezoneList, getTimezoneOffsetString } from '../../constants/calendarConstants';
 
-// â”€â”€â”€ LOCALIZED MONTH & WEEKDAY DICTIONARIES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const INTL_LOCALE_BY_LANG: Record<string, string> = {
+  en: 'en-US',
+  bn: 'bn-BD',
+  ar: 'ar-EG',
+  ur: 'ur-PK',
+};
+
+function buildLocalizedCalendarLabels(langCode: string) {
+  const locale = INTL_LOCALE_BY_LANG[langCode] || 'en-US';
+  const fullFormatter = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+  const shortFormatter = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+  const weekdayFormatter = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+
+  const full = Array.from({ length: 12 }, (_, m) =>
+    fullFormatter.format(new Date(Date.UTC(2026, m, 1)))
+  );
+  const short = Array.from({ length: 12 }, (_, m) =>
+    shortFormatter.format(new Date(Date.UTC(2026, m, 1)))
+  );
+  const weekdays = Array.from({ length: 7 }, (_, d) =>
+    weekdayFormatter.format(new Date(Date.UTC(2026, 2, 1 + d)))
+  );
+  return { full, short, weekdays };
+}
+
 const LOCALIZED_MONTHS: Record<string, { full: string[]; short: string[] }> = {
-  en: {
-    full: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-    short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-  },
-  bn: {
-    full: ['à¦œà¦¾à¦¨à§à§Ÿà¦¾à¦°à¦¿', 'à¦«à§‡à¦¬à§à¦°à§à§Ÿà¦¾à¦°à¦¿', 'à¦®à¦¾à¦°à§à¦š', 'à¦à¦ªà§à¦°à¦¿à¦²', 'à¦®à§‡', 'à¦œà§à¦¨', 'à¦œà§à¦²à¦¾à¦‡', 'à¦†à¦—à¦¸à§à¦Ÿ', 'à¦¸à§‡à¦ªà§à¦Ÿà§‡à¦®à§à¦¬à¦°', 'à¦…à¦•à§à¦Ÿà§‹à¦¬à¦°', 'à¦¨à¦­à§‡à¦®à§à¦¬à¦°', 'à¦¡à¦¿à¦¸à§‡à¦®à§à¦¬à¦°'],
-    short: ['à¦œà¦¾à¦¨à§', 'à¦«à§‡à¦¬à§à¦°à§', 'à¦®à¦¾à¦°à§à¦š', 'à¦à¦ªà§à¦°à¦¿à¦²', 'à¦®à§‡', 'à¦œà§à¦¨', 'à¦œà§à¦²à¦¾à¦‡', 'à¦†à¦—à¦¸à§à¦Ÿ', 'à¦¸à§‡à¦ªà§à¦Ÿà§‡', 'à¦…à¦•à§à¦Ÿà§‹', 'à¦¨à¦­à§‡', 'à¦¡à¦¿à¦¸à§‡'],
-  },
-  ar: {
-    full: ['ÙŠÙ†Ø§ÙŠØ±', 'ÙØ¨Ø±Ø§ÙŠØ±', 'Ù…Ø§Ø±Ø³', 'Ø£Ø¨Ø±ÙŠÙ„', 'Ù…Ø§ÙŠÙˆ', 'ÙŠÙˆÙ†ÙŠÙˆ', 'ÙŠÙˆÙ„ÙŠÙˆ', 'Ø£ØºØ³Ø·Ø³', 'Ø³Ø¨ØªÙ…Ø¨Ø±', 'Ø£ÙƒØªÙˆØ¨Ø±', 'Ù†ÙˆÙÙ…Ø¨Ø±', 'Ø¯ÙŠØ³Ù…Ø¨Ø±'],
-    short: ['ÙŠÙ†Ø§ÙŠØ±', 'ÙØ¨Ø±Ø§ÙŠØ±', 'Ù…Ø§Ø±Ø³', 'Ø£Ø¨Ø±ÙŠÙ„', 'Ù…Ø§ÙŠÙˆ', 'ÙŠÙˆÙ†ÙŠÙˆ', 'ÙŠÙˆÙ„ÙŠÙˆ', 'Ø£ØºØ³Ø·Ø³', 'Ø³Ø¨ØªÙ…Ø¨Ø±', 'Ø£ÙƒØªÙˆØ¨Ø±', 'Ù†ÙˆÙÙ…Ø¨Ø±', 'Ø¯ÙŠØ³Ù…Ø¨Ø±'],
-  },
-  ur: {
-    full: ['Ø¬Ù†ÙˆØ±ÛŒ', 'ÙØ±ÙˆØ±ÛŒ', 'Ù…Ø§Ø±Ú†', 'Ø§Ù¾Ø±ÛŒÙ„', 'Ù…Ø¦ÛŒ', 'Ø¬ÙˆÙ†', 'Ø¬ÙˆÙ„Ø§Ø¦ÛŒ', 'Ø§Ú¯Ø³Øª', 'Ø³ØªÙ…Ø¨Ø±', 'Ø§Ú©ØªÙˆØ¨Ø±', 'Ù†ÙˆÙ…Ø¨Ø±', 'Ø¯Ø³Ù…Ø¨Ø±'],
-    short: ['Ø¬Ù†ÙˆØ±ÛŒ', 'ÙØ±ÙˆØ±ÛŒ', 'Ù…Ø§Ø±Ú†', 'Ø§Ù¾Ø±ÛŒÙ„', 'Ù…Ø¦ÛŒ', 'Ø¬ÙˆÙ†', 'Ø¬ÙˆÙ„Ø§Ø¦ÛŒ', 'Ø§Ú¯Ø³Øª', 'Ø³ØªÙ…Ø¨Ø±', 'Ø§Ú©ØªÙˆØ¨Ø±', 'Ù†ÙˆÙ…Ø¨Ø±', 'Ø¯Ø³Ù…Ø¨Ø±'],
-  },
+  en: { full: buildLocalizedCalendarLabels('en').full, short: buildLocalizedCalendarLabels('en').short },
+  bn: { full: buildLocalizedCalendarLabels('bn').full, short: buildLocalizedCalendarLabels('bn').short },
+  ar: { full: buildLocalizedCalendarLabels('ar').full, short: buildLocalizedCalendarLabels('ar').short },
+  ur: { full: buildLocalizedCalendarLabels('ur').full, short: buildLocalizedCalendarLabels('ur').short },
 };
 
 const LOCALIZED_WEEKDAYS: Record<string, string[]> = {
-  en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
-  bn: ['à¦°à¦¬à¦¿', 'à¦¸à§‹à¦®', 'à¦®à¦™à§à¦—à¦²', 'à¦¬à§à¦§', 'à¦¬à§ƒà¦¹à¦ƒ', 'à¦¶à§à¦•à§à¦°', 'à¦¶à¦¨à¦¿'],
-  ar: ['Ø£Ø­Ø¯', 'Ø¥Ø«Ù†', 'Ø«Ù„Ø§', 'Ø£Ø±Ø¨', 'Ø®Ù…ÙŠ', 'Ø¬Ù…Ø¹', 'Ø³Ø¨Øª'],
-  ur: ['Ø§ØªÙˆØ§Ø±', 'Ù¾ÛŒØ±', 'Ù…Ù†Ú¯Ù„', 'Ø¨Ø¯Ú¾', 'Ø¬Ù…Ø¹Ø±Ø§Øª', 'Ø¬Ù…Ø¹Û', 'ÛÙØªÛ'],
+  en: buildLocalizedCalendarLabels('en').weekdays,
+  bn: buildLocalizedCalendarLabels('bn').weekdays,
+  ar: buildLocalizedCalendarLabels('ar').weekdays,
+  ur: buildLocalizedCalendarLabels('ur').weekdays,
 };
 
 function isoToDMY(isoStr?: string): string {
@@ -58,10 +70,10 @@ function isoToDMY(isoStr?: string): string {
 function isoToDigits(isoStr?: string): string {
   if (!isoStr) return '';
   const parts = String(isoStr).split('-');
-  if (parts.length === 3) {
+  if (parts.length >= 3) {
     const [y, m, d] = parts;
     if (y && m && d) {
-      return `${d.padStart(2, '0')}${m.padStart(2, '0')}${y}`;
+      return `${d.slice(0, 2).padStart(2, '0')}${m.padStart(2, '0')}${y}`;
     }
   }
   return '';
@@ -79,6 +91,17 @@ function formatMaskedDate(digits: string): string {
   const y3 = d[6] || 'y';
   const y4 = d[7] || 'y';
   return `${d1}${d2}-${m1}${m2}-${y1}${y2}${y3}${y4}`;
+}
+
+/** Parses YYYY, YYYY-MM, or YYYY-MM-DD safely without UTC timezone shift */
+function parseIsoYearMonth(raw?: string): { year: number; month: number } | null {
+  const clean = String(raw || '').trim();
+  const match = clean.match(/^(\d{4})(?:-(\d{1,2}))?/);
+  if (!match) return null;
+  const year = parseInt(match[1], 10);
+  const month = match[2] ? parseInt(match[2], 10) - 1 : 0;
+  if (Number.isNaN(year) || month < 0 || month > 11) return null;
+  return { year, month };
 }
 
 function getMaskCursorPos(digitCount: number): number {
@@ -100,6 +123,8 @@ export interface DisabledRangeItem {
 }
 
 export interface ReusableCalendarProps {
+  /** Picker granularity: full date (default), month+year only, or year only */
+  pickerMode?: 'date' | 'month' | 'year';
   selectedDate?: string;
   startDate?: string;
   endDate?: string;
@@ -161,6 +186,7 @@ type CalendarViewMode = 'days' | 'months' | 'years';
  * - Zero hardcoded colors; 100% theme token integration
  */
 export default function ReusableCalendar({
+  pickerMode = 'date',
   selectedDate = '',
   startDate = '',
   endDate = '',
@@ -211,8 +237,11 @@ export default function ReusableCalendar({
 }: ReusableCalendarProps) {
   const { t, language, isRTL } = useTranslation('common');
 
+  const initialPopupView: CalendarViewMode =
+    pickerMode === 'year' ? 'years' : pickerMode === 'month' ? 'months' : 'days';
+
   const [isOpen, setIsOpen] = useState<boolean>(defaultOpen);
-  const [viewMode, setViewMode] = useState<CalendarViewMode>('days');
+  const [viewMode, setViewMode] = useState<CalendarViewMode>(initialPopupView);
   const [tempStart, setTempStart] = useState<string>(startDate || selectedDate);
   const [tempEnd, setTempEnd] = useState<string>(endDate);
   const [hoverDate, setHoverDate] = useState<string>('');
@@ -222,25 +251,38 @@ export default function ReusableCalendar({
     return digits.length === 8 ? isoToDMY(selectedDate || startDate) : formatMaskedDate(digits);
   });
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const internalTypingRef = useRef<boolean>(false);
 
   useEffect(() => {
+    if (internalTypingRef.current) {
+      internalTypingRef.current = false;
+      return;
+    }
+    if (pickerMode !== 'date') return;
     const digits = isoToDigits(selectedDate || startDate);
     setRawDigits(digits);
     setTypedValue(digits.length === 8 ? isoToDMY(selectedDate || startDate) : formatMaskedDate(digits));
-  }, [selectedDate, startDate]);
+  }, [selectedDate, startDate, pickerMode]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (disabled || isRange) return;
+    if (disabled || isRange || pickerMode !== 'date') return;
 
     if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
       if (rawDigits.length > 0) {
-        const nextDigits = rawDigits.slice(0, -1);
+        const el = inputRef.current;
+        const isAllSelected =
+          Boolean(el) &&
+          el!.selectionStart === 0 &&
+          el!.selectionEnd === typedValue.length &&
+          typedValue.length > 0;
+        const nextDigits = isAllSelected ? '' : rawDigits.slice(0, -1);
         setRawDigits(nextDigits);
         const nextDisplay = formatMaskedDate(nextDigits);
         setTypedValue(nextDisplay);
         if (nextDigits.length < 8) {
           setTempStart('');
+          internalTypingRef.current = true;
           onSelectDate?.('');
         }
         setTimeout(() => {
@@ -254,7 +296,13 @@ export default function ReusableCalendar({
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       if (rawDigits.length < 8) {
-        const nextDigits = rawDigits + e.key;
+        const el = inputRef.current;
+        const isAllSelected =
+          Boolean(el) &&
+          el!.selectionStart === 0 &&
+          el!.selectionEnd === typedValue.length &&
+          typedValue.length > 0;
+        const nextDigits = isAllSelected ? e.key : rawDigits + e.key;
         setRawDigits(nextDigits);
         const nextDisplay = formatMaskedDate(nextDigits);
         setTypedValue(nextDisplay);
@@ -274,6 +322,7 @@ export default function ReusableCalendar({
             if (day >= 1 && day <= maxDays) {
               const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
               setTempStart(iso);
+              internalTypingRef.current = true;
               onSelectDate?.(iso);
               setViewYear(year);
               setViewMonth(month - 1);
@@ -294,15 +343,25 @@ export default function ReusableCalendar({
   };
 
   const handleFocus = () => {
-    if (isRange || disabled) return;
+    if (isRange || disabled || pickerMode !== 'date') return;
     setTimeout(() => {
       const pos = getMaskCursorPos(rawDigits.length);
       inputRef.current?.setSelectionRange(pos, pos);
     }, 0);
   };
 
+  const handleInputBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    if (isRange || disabled || pickerMode !== 'date') return;
+    const nextFocused = e.relatedTarget as Node | null;
+    if (nextFocused && popupRef.current?.contains(nextFocused)) return;
+    if (rawDigits.length > 0 && rawDigits.length < 8) {
+      setRawDigits('');
+      setTypedValue('');
+    }
+  };
+
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    if (disabled || isRange) return;
+    if (disabled || isRange || pickerMode !== 'date') return;
     e.preventDefault();
     const pasteText = e.clipboardData.getData('text') || '';
     const pastedDigits = pasteText.replace(/\D/g, '').slice(0, 8);
@@ -326,6 +385,7 @@ export default function ReusableCalendar({
           if (day >= 1 && day <= maxDays) {
             const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             setTempStart(iso);
+            internalTypingRef.current = true;
             onSelectDate?.(iso);
             setViewYear(year);
             setViewMonth(month - 1);
@@ -401,18 +461,14 @@ export default function ReusableCalendar({
   }, [headerAction, showTimezone, timeZone, timezoneLink]);
 
   const activeDate = selectedDate || startDate || todayStr;
-  const initDate = new Date(activeDate);
-  const [viewYear, setViewYear] = useState<number>(
-    isNaN(initDate.getFullYear()) ? new Date().getFullYear() : initDate.getFullYear()
-  );
-  const [viewMonth, setViewMonth] = useState<number>(
-    isNaN(initDate.getMonth()) ? new Date().getMonth() : initDate.getMonth()
-  );
+  const parsedYm = parseIsoYearMonth(activeDate);
+  const initYear = parsedYm ? parsedYm.year : new Date().getFullYear();
+  const initMonth = parsedYm ? parsedYm.month : new Date().getMonth();
+  const [viewYear, setViewYear] = useState<number>(initYear);
+  const [viewMonth, setViewMonth] = useState<number>(initMonth);
 
   // Decade pagination start (e.g. 2020 for 2020-2031)
-  const [decadeStart, setDecadeStart] = useState<number>(
-    Math.floor((isNaN(initDate.getFullYear()) ? new Date().getFullYear() : initDate.getFullYear()) / 12) * 12
-  );
+  const [decadeStart, setDecadeStart] = useState<number>(Math.floor(initYear / 12) * 12);
 
   const [coords, setCoords] = useState<{
     top: number;
@@ -442,13 +498,11 @@ export default function ReusableCalendar({
   useEffect(() => {
     setTempStart(startDate || selectedDate);
     setTempEnd(endDate);
-    if (selectedDate || startDate) {
-      const d = new Date(selectedDate || startDate);
-      if (!isNaN(d.getFullYear())) {
-        setViewYear(d.getFullYear());
-        setViewMonth(d.getMonth());
-        setDecadeStart(Math.floor(d.getFullYear() / 12) * 12);
-      }
+    const ym = parseIsoYearMonth(selectedDate || startDate);
+    if (ym) {
+      setViewYear(ym.year);
+      setViewMonth(ym.month);
+      setDecadeStart(Math.floor(ym.year / 12) * 12);
     }
   }, [selectedDate, startDate, endDate]);
 
@@ -503,7 +557,7 @@ export default function ReusableCalendar({
   const handleToggle = () => {
     if (disabled) return;
     if (!isOpen) {
-      setViewMode('days');
+      setViewMode(initialPopupView);
       updatePosition();
       setIsOpen(true);
     } else {
@@ -542,14 +596,14 @@ export default function ReusableCalendar({
         !popupRef.current.contains(e.target as Node)
       ) {
         setIsOpen(false);
-        setViewMode('days');
+        setViewMode(initialPopupView);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsOpen(false);
-        setViewMode('days');
+        setViewMode(initialPopupView);
       }
     };
 
@@ -643,8 +697,29 @@ export default function ReusableCalendar({
     const parts = todayStr.split('-');
     const tYear = parseInt(parts[0], 10);
     const tMonth = parseInt(parts[1], 10) - 1;
-    setViewYear(isNaN(tYear) ? new Date().getFullYear() : tYear);
-    setViewMonth(isNaN(tMonth) ? new Date().getMonth() : tMonth);
+    const safeYear = isNaN(tYear) ? new Date().getFullYear() : tYear;
+    const safeMonth = isNaN(tMonth) ? new Date().getMonth() : tMonth;
+    setViewYear(safeYear);
+    setViewMonth(safeMonth);
+
+    if (pickerMode === 'year') {
+      const yStr = String(safeYear);
+      setTempStart(yStr);
+      onSelectDate?.(yStr);
+      setViewMode('years');
+      setIsOpen(false);
+      return;
+    }
+
+    if (pickerMode === 'month') {
+      const ymStr = `${safeYear}-${String(safeMonth + 1).padStart(2, '0')}`;
+      setTempStart(ymStr);
+      onSelectDate?.(ymStr);
+      setViewMode('months');
+      setIsOpen(false);
+      return;
+    }
+
     setViewMode('days');
 
     if (!isRange) {
@@ -767,15 +842,15 @@ export default function ReusableCalendar({
       }
       className={
         isInline
-          ? 'w-full max-w-[280px] p-2 space-y-2 select-none mx-auto'
-          : `w-[280px] max-w-[calc(100vw-24px)] p-3 theme-bg-surface border-0 ring-0 rounded-2xl shadow-2xl space-y-2.5 animate-fade-in select-none overflow-y-auto ${popupClassName}`
+          ? 'w-[280px] sm:w-[300px] max-w-full p-1 space-y-2 select-none mx-auto'
+          : `w-[280px] max-w-[calc(100vw-24px)] p-3 theme-bg-surface theme-border-dropdown theme-radius-lg theme-shadow-popover space-y-2.5 animate-fade-in select-none overflow-y-auto ${popupClassName}`
       }
     >
       {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 1. MONTH SELECTOR (3x4 Grid) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {viewMode === 'months' && (
         <div className="space-y-2 animate-fade-in">
           {/* Header with Year Stepper */}
-          <div className="flex items-center justify-between pb-1.5 border-b theme-border">
+          <div className="flex items-center justify-between pb-1.5">
             <button
               type="button"
               onClick={() => {
@@ -810,7 +885,11 @@ export default function ReusableCalendar({
           {/* 3x4 Month Grid */}
           <div className="grid grid-cols-3 gap-1.5 py-1">
             {monthShortNames.map((mShort, idx) => {
-              const isSelected = viewMonth === idx;
+              const selectedYm = parseIsoYearMonth(selectedDate);
+              const isSelected =
+                pickerMode === 'month'
+                  ? Boolean(selectedYm && selectedYm.year === viewYear && selectedYm.month === idx)
+                  : viewMonth === idx;
               const monthStartStr = `${viewYear}-${String(idx + 1).padStart(2, '0')}-01`;
               const monthLastDay = new Date(viewYear, idx + 1, 0).getDate();
               const monthEndStr = `${viewYear}-${String(idx + 1).padStart(2, '0')}-${String(monthLastDay).padStart(2, '0')}`;
@@ -827,14 +906,21 @@ export default function ReusableCalendar({
                   disabled={isMonthDisabled}
                   onClick={() => {
                     setViewMonth(idx);
-                    setViewMode('days');
+                    if (pickerMode === 'month') {
+                      const nextYm = `${viewYear}-${String(idx + 1).padStart(2, '0')}`;
+                      setTempStart(nextYm);
+                      onSelectDate?.(nextYm);
+                      setIsOpen(false);
+                    } else {
+                      setViewMode('days');
+                    }
                   }}
-                  className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
+                  className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer border-0 ${
                     isSelected
-                      ? 'theme-bg-accent theme-accent-text font-bold shadow-xs scale-102 ring-1 ring-[var(--accent-main)]/30'
+                      ? 'theme-bg-accent theme-accent-text font-bold shadow-xs scale-102'
                       : isMonthDisabled
                       ? 'opacity-25 cursor-not-allowed line-through'
-                      : 'theme-bg-sub/50 hover:theme-bg-elevated theme-text-primary active:scale-95'
+                      : 'theme-bg-app hover:theme-bg-elevated theme-text-primary active:scale-95'
                   }`}
                 >
                   {mShort}
@@ -845,11 +931,11 @@ export default function ReusableCalendar({
         </div>
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 2. YEAR SELECTOR (3x4 Grid) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* 2. YEAR SELECTOR (3x4 Grid) */}
       {viewMode === 'years' && (
         <div className="space-y-2 animate-fade-in">
           {/* Decade Stepper Header */}
-          <div className="flex items-center justify-between pb-1.5 border-b theme-border">
+          <div className="flex items-center justify-between pb-1.5">
             <span className="text-xs font-bold theme-text-primary pl-1">
               {decadeStart} - {decadeStart + 11}
             </span>
@@ -875,7 +961,11 @@ export default function ReusableCalendar({
           {/* 3x4 Years Grid */}
           <div className="grid grid-cols-3 gap-1.5 py-1">
             {yearsGrid.map((yr) => {
-              const isSelected = viewYear === yr;
+              const selectedYm = parseIsoYearMonth(selectedDate);
+              const isSelected =
+                pickerMode === 'year'
+                  ? selectedYm?.year === yr || String(selectedDate).trim() === String(yr)
+                  : viewYear === yr;
               const yearStartStr = `${yr}-01-01`;
               const yearEndStr = `${yr}-12-31`;
 
@@ -891,14 +981,21 @@ export default function ReusableCalendar({
                   disabled={isYearDisabled}
                   onClick={() => {
                     setViewYear(yr);
-                    setViewMode('months');
+                    if (pickerMode === 'year') {
+                      const nextY = String(yr);
+                      setTempStart(nextY);
+                      onSelectDate?.(nextY);
+                      setIsOpen(false);
+                    } else {
+                      setViewMode('months');
+                    }
                   }}
-                  className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
+                  className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer border-0 ${
                     isSelected
-                      ? 'theme-bg-accent theme-accent-text font-bold shadow-xs scale-102 ring-1 ring-[var(--accent-main)]/30'
+                      ? 'theme-bg-accent theme-accent-text font-bold shadow-xs scale-102'
                       : isYearDisabled
                       ? 'opacity-25 cursor-not-allowed line-through'
-                      : 'theme-bg-sub/50 hover:theme-bg-elevated theme-text-primary active:scale-95'
+                      : 'theme-bg-app hover:theme-bg-elevated theme-text-primary active:scale-95'
                   }`}
                 >
                   {yr}
@@ -909,11 +1006,11 @@ export default function ReusableCalendar({
         </div>
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 3. STANDARD DAYS VIEW MODE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      {viewMode === 'days' && (
+      {/* 3. STANDARD DAYS VIEW MODE */}
+      {viewMode === 'days' && pickerMode === 'date' && (
         <>
           {/* Clean Minimal Header */}
-          <div className="flex items-center justify-between pb-1.5 border-b theme-border">
+          <div className="flex items-center justify-between pb-1.5">
             <div className="flex flex-col gap-0.5">
               {/* Clickable Month + Year to open Fast Selector */}
               <button
@@ -1059,9 +1156,21 @@ export default function ReusableCalendar({
                 disabled={isTodayDisabled}
                 onClick={handleSelectToday}
                 className="text-xs font-semibold theme-text-secondary hover:theme-text-primary px-2 py-0.5 rounded-md hover:theme-bg-elevated transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                title={isTodayDisabled ? 'Today is outside valid date range' : 'Select Today'}
+                title={
+                  pickerMode === 'year'
+                    ? 'Select Current Year'
+                    : pickerMode === 'month'
+                    ? 'Select Current Month'
+                    : isTodayDisabled
+                    ? 'Today is outside valid date range'
+                    : 'Select Today'
+                }
               >
-                {t('today', 'Today')}
+                {pickerMode === 'year'
+                  ? t('thisYear', 'This Year')
+                  : pickerMode === 'month'
+                  ? t('thisMonth', 'This Month')
+                  : t('today', 'Today')}
               </button>
             );
           })()}
@@ -1097,6 +1206,17 @@ export default function ReusableCalendar({
   );
 
   const IconToRender = CustomIcon || CalendarIcon;
+  const isInteractiveTyping = !isRange && pickerMode === 'date';
+
+  const displayNonTypingValue = (() => {
+    if (isRange) return getLabel() === placeholder ? '' : getLabel();
+    if (pickerMode === 'year') return String(selectedDate || '').slice(0, 4);
+    if (pickerMode === 'month') {
+      const ym = parseIsoYearMonth(selectedDate);
+      return ym ? `${monthNames[ym.month]} ${ym.year}` : String(selectedDate || '');
+    }
+    return typedValue;
+  })();
 
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
@@ -1104,7 +1224,7 @@ export default function ReusableCalendar({
         <div
           className="w-full"
           onClick={() => {
-            if (!disabled && isRange) {
+            if (!disabled && !isInteractiveTyping) {
               handleToggle();
             }
           }}
@@ -1126,12 +1246,23 @@ export default function ReusableCalendar({
             actionTitle={actionTitle}
             manageLabel={manageLabel}
             manageTitle={manageTitle}
-            placeholder={placeholder || (isRange ? "Select Date Range" : "dd-mm-yyyy")}
-            value={isRange ? (getLabel() === placeholder ? '' : getLabel()) : typedValue}
-            onKeyDown={!isRange ? handleKeyDown : undefined}
-            onFocus={!isRange ? handleFocus : undefined}
-            onPaste={!isRange ? handlePaste : undefined}
-            readOnly={isRange || disabled}
+            placeholder={
+              placeholder !== 'Select Date'
+                ? placeholder
+                : isRange
+                ? 'Select Date Range'
+                : pickerMode === 'month'
+                ? 'Select Month & Year'
+                : pickerMode === 'year'
+                ? 'Select Year'
+                : 'dd-mm-yyyy'
+            }
+            value={isInteractiveTyping ? typedValue : displayNonTypingValue}
+            onKeyDown={isInteractiveTyping ? handleKeyDown : undefined}
+            onFocus={isInteractiveTyping ? handleFocus : undefined}
+            onBlur={isInteractiveTyping ? handleInputBlur : undefined}
+            onPaste={isInteractiveTyping ? handlePaste : undefined}
+            readOnly={!isInteractiveTyping || disabled}
             disabled={disabled}
             error={error}
             helperText={helperText}
@@ -1139,7 +1270,11 @@ export default function ReusableCalendar({
             variant={variant}
             icon={IconToRender}
             className={inputClassName}
-            inputClassName={isRange ? "cursor-pointer select-none" : "font-mono tracking-wider font-semibold"}
+            inputClassName={
+              isInteractiveTyping
+                ? 'font-mono tracking-wider font-semibold'
+                : 'cursor-pointer select-none font-semibold'
+            }
             wrapperClassName={wrapperClassName}
             endAdornment={
               <div className="flex items-center gap-1 shrink-0">

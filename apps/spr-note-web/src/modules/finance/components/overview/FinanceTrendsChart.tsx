@@ -19,11 +19,14 @@ import {
   BuildingLibraryIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import type {
   MoneyReceipt,
   FinancialVoucher,
   StudentInvoice,
   InstitutionalFund,
+  StaffPayslip,
+  StaffPayrollRun,
 } from '../../types';
 
 export interface FinanceTrendsChartProps {
@@ -31,6 +34,9 @@ export interface FinanceTrendsChartProps {
   vouchers: FinancialVoucher[];
   invoices?: StudentInvoice[];
   funds?: InstitutionalFund[];
+  payslips?: StaffPayslip[];
+  payrollRuns?: StaffPayrollRun[];
+  showAllDates?: boolean;
   className?: string;
 }
 
@@ -44,9 +50,13 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
   vouchers = [],
   invoices = [],
   funds = [],
+  payslips = [],
+  payrollRuns = [],
+  showAllDates = false,
   className = '',
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const { symbol } = useFinanceCurrency();
   const [activeMetric, setActiveMetric] = useState<MetricType>('combined');
   const [viewMode, setViewMode] = useState<ChartViewMode>('bars');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -102,8 +112,13 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
         if (rec.payment_method) b.methods.add(rec.payment_method);
       });
 
+      const hasPayslips = payslips.length > 0;
       vouchers.forEach((v) => {
         if (v.status !== 'POSTED') return;
+        // Skip batch payroll voucher when individual payslips are active to prevent double counting
+        if (hasPayslips && String(v.reference_no || '').toUpperCase().startsWith('PAYROLL-')) {
+          return;
+        }
         const b = ensureBucket(v.date);
         if (!b) return;
         const amt = Number(v.total_amount || 0);
@@ -125,7 +140,28 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
         b.billed += Number(inv.total_payable || 0);
       });
 
-      const sortedDates = Array.from(bucketMap.keys()).sort().slice(-14);
+      // Include individual staff payslips when filtered by Staff / Payroll party
+      if (payslips.length > 0) {
+        const payrollDateMap = new Map<string, string>();
+        payrollRuns.forEach((run) => {
+          if (run.id && run.processed_date) {
+            payrollDateMap.set(run.id, String(run.processed_date).slice(0, 10));
+          }
+        });
+        // Avoid double-counting batch payroll voucher when individual payslips are provided
+        payslips.forEach((slip) => {
+          const slipDate =
+            payrollDateMap.get(slip.payroll_run) || String(slip.created_at || '').slice(0, 10);
+          const b = ensureBucket(slipDate);
+          if (!b) return;
+          b.expense += Number(slip.net_payable || 0);
+          b.voucherCount += 1;
+          if (slip.payment_method) b.methods.add(slip.payment_method);
+        });
+      }
+
+      const allSortedDates = Array.from(bucketMap.keys()).sort();
+      const sortedDates = showAllDates ? allSortedDates : allSortedDates.slice(-14);
       const points: TrendDataPoint[] = sortedDates.map((d) => {
         const item = bucketMap.get(d)!;
         const parsed = new Date(d);
@@ -168,12 +204,12 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
         avgDailyInflow: Math.round(sumInflow / activeInflowDays),
         peakDayInflow: peak,
       };
-    }, [receipts, vouchers, invoices]);
+    }, [receipts, vouchers, invoices, payslips, payrollRuns, showAllDates]);
 
   const metricOptions: SegmentedSwitchOption[] = useMemo(
     () => [
-      { value: 'combined', id: 'combined', label: 'All', icon: TrendingUpIcon },
-      { value: 'inflow', id: 'inflow', label: t('revenue', 'Inflow'), icon: BanknotesIcon },
+      { value: 'combined', id: 'combined', label: t('allMetrics', 'All'), icon: TrendingUpIcon },
+      { value: 'inflow', id: 'inflow', label: t('incomeShort', 'Income'), icon: BanknotesIcon },
       { value: 'expense', id: 'expense', label: t('expense', 'Expenses'), icon: TrendingDownIcon },
     ],
     [t]
@@ -228,7 +264,7 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
         {
           id: 'exp',
           label: t('monthlyExpenses', 'Period Expenses'),
-          value: `৳ ${formatNumber(formatCompactCount(totalExpense))}`,
+          value: `${symbol} ${formatNumber(formatCompactCount(totalExpense))}`,
           variant: 'rose',
         },
         {
@@ -240,7 +276,7 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
         {
           id: 'net',
           label: t('netSurplus', 'Net Cashflow'),
-          value: `৳ ${formatNumber(formatCompactCount(netDelta))}`,
+          value: `${symbol} ${formatNumber(formatCompactCount(netDelta))}`,
           variant: netDelta >= 0 ? 'accent' : 'rose',
         },
       ];
@@ -250,19 +286,19 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
         {
           id: 'inf',
           label: t('monthCollection', 'Period Collection'),
-          value: `৳ ${formatNumber(formatCompactCount(totalInflow))}`,
+          value: `${symbol} ${formatNumber(formatCompactCount(totalInflow))}`,
           variant: 'accent',
         },
         {
           id: 'avg',
           label: 'Daily Average',
-          value: `৳ ${formatNumber(formatCompactCount(avgDailyInflow))}`,
+          value: `${symbol} ${formatNumber(formatCompactCount(avgDailyInflow))}`,
           variant: 'indigo',
         },
         {
           id: 'peak',
           label: 'Peak Collection Day',
-          value: `৳ ${formatNumber(formatCompactCount(peakDayInflow))}`,
+          value: `${symbol} ${formatNumber(formatCompactCount(peakDayInflow))}`,
           variant: 'default',
         },
       ];
@@ -271,25 +307,25 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
       {
         id: 'inf',
         label: t('monthCollection', 'Period Collection'),
-        value: `৳ ${formatNumber(formatCompactCount(totalInflow))}`,
+        value: `${symbol} ${formatNumber(formatCompactCount(totalInflow))}`,
         variant: 'accent',
       },
       {
         id: 'exp',
         label: t('monthlyExpenses', 'Period Expenses'),
-        value: `৳ ${formatNumber(formatCompactCount(totalExpense))}`,
+        value: `${symbol} ${formatNumber(formatCompactCount(totalExpense))}`,
         variant: 'rose',
       },
       {
         id: 'bil',
         label: t('invoices', 'Period Billed'),
-        value: `৳ ${formatNumber(formatCompactCount(totalBilled))}`,
+        value: `${symbol} ${formatNumber(formatCompactCount(totalBilled))}`,
         variant: 'amber',
       },
       {
         id: 'net',
         label: t('netSurplus', 'Net Cashflow'),
-        value: `৳ ${formatNumber(formatCompactCount(netDelta))}`,
+        value: `${symbol} ${formatNumber(formatCompactCount(netDelta))}`,
         variant: netDelta >= 0 ? 'accent' : 'rose',
       },
     ];
@@ -303,6 +339,7 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
     vouchers,
     t,
     formatNumber,
+    symbol,
   ]);
 
   const activePoint = hoveredIndex !== null ? trendPoints[hoveredIndex] : null;
@@ -374,10 +411,6 @@ export const FinanceTrendsChart: React.FC<FinanceTrendsChartProps> = ({
   return (
     <TrendChart
       title={t('financialTrendsTitle', 'Cashflow & Collection Trends')}
-      subtitle={t(
-        'financialTrendsSubtitle',
-        'Chronological fee collections, posted expenses, and invoice billing'
-      )}
       emptyMessage={t(
         'noRecordsFound',
         'Collect fees or post vouchers to populate the financial trend chart.'

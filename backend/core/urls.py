@@ -173,6 +173,7 @@ from .views import (
     FeeHeadViewSet,
     FeeStructureViewSet,
     StudentFeeWaiverViewSet,
+    StudentMonthlyFeePlanViewSet,
     StudentInvoiceViewSet,
     MoneyReceiptViewSet,
     PublicReceiptVerificationView,
@@ -276,6 +277,7 @@ router.register(r'finance/vouchers', FinancialVoucherViewSet, basename='finance-
 router.register(r'finance/fee-heads', FeeHeadViewSet, basename='finance-fee-heads')
 router.register(r'finance/fee-structures', FeeStructureViewSet, basename='finance-fee-structures')
 router.register(r'finance/waivers', StudentFeeWaiverViewSet, basename='finance-waivers')
+router.register(r'finance/student-fee-plans', StudentMonthlyFeePlanViewSet, basename='finance-student-fee-plans')
 router.register(r'finance/invoices', StudentInvoiceViewSet, basename='finance-invoices')
 router.register(r'finance/receipts', MoneyReceiptViewSet, basename='finance-receipts')
 router.register(r'finance/pay-heads', StaffPayHeadViewSet, basename='finance-pay-heads')

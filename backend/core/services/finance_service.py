@@ -29,6 +29,8 @@ from core.models.finance import (
     FeeHead,
     FeeStructure,
     StudentFeeWaiver,
+    StudentMonthlyFeePlan,
+    StudentFeePlanItem,
     StudentInvoice,
     StudentInvoiceItem,
     MoneyReceipt,
@@ -43,7 +45,7 @@ from core.models.finance import (
     generate_receipt_security_hash,
 )
 from core.models.students import Student
-from core.models.staff import StaffProfile
+from core.models.staff import StaffProfile, StaffAttendance
 from core.models.institutions import AcademicInstitution
 
 
@@ -79,6 +81,7 @@ class FinanceLedgerService:
             ("1120", "Main Bank Account", AccountCategory.ASSET, "1100", False),
             ("1130", "bKash / Mobile Money Gateway", AccountCategory.ASSET, "1100", False),
             ("1140", "Student Accounts Receivable (Dues)", AccountCategory.ASSET, "1100", False),
+            ("1150", "Staff Salary Advances Receivable", AccountCategory.ASSET, "1100", False),
             ("1200", "Fixed Assets", AccountCategory.ASSET, "1000", True),
             ("1210", "Campus Furniture & Equipment", AccountCategory.ASSET, "1200", False),
             ("1220", "Books & Library Assets", AccountCategory.ASSET, "1200", False),
@@ -203,10 +206,16 @@ class FinanceLedgerService:
             category=AccountCategory.ASSET,
             code__in=['1110', '1120', '1130']
         )
-        total_cash_bank = sum([acc.current_balance for acc in cash_accounts]) if cash_accounts.exists() else month_total_income - month_expenses
+        total_cash_bank = sum((acc.current_balance for acc in cash_accounts), Decimal('0.00')) if cash_accounts.exists() else month_total_income - month_expenses
 
         # 5. Net Surplus / Deficit
         net_surplus = month_total_income - month_expenses
+
+        # 6. Pending Maker-Checker Draft Vouchers Count
+        pending_drafts_count = FinancialVoucher.objects.filter(
+            institution=institution,
+            status=VoucherStatus.DRAFT,
+        ).count()
 
         return {
             "today_collection": float(today_total_income),
@@ -215,86 +224,759 @@ class FinanceLedgerService:
             "month_expenses": float(month_expenses),
             "cash_bank_balance": float(total_cash_bank),
             "net_surplus": float(net_surplus),
+            "pending_drafts_count": pending_drafts_count,
         }
 
     @staticmethod
+    def _apply_entry_balance(account: ChartOfAccount, entry_type: str, amount: Decimal, reverse: bool = False):
+        """Authoritative single-source balance mutation for a Chart of Account leg."""
+        signed_amount = -amount if reverse else amount
+        if account.category in (AccountCategory.ASSET, AccountCategory.EXPENSE):
+            delta = signed_amount if entry_type == EntryType.DEBIT else -signed_amount
+        else:
+            delta = signed_amount if entry_type == EntryType.CREDIT else -signed_amount
+        ChartOfAccount.objects.filter(id=account.id).update(
+            current_balance=F('current_balance') + delta
+        )
+
+    @staticmethod
+    def _apply_fund_balance(fund_id, account_category: str, entry_type: str, amount: Decimal, reverse: bool = False):
+        """
+        Update InstitutionalFund reserve strictly on Revenue / Expense / Equity legs
+        to avoid double-counting against Asset/Liability balancing legs (e.g. Dr Cash / Cr Revenue).
+        """
+        if not fund_id:
+            return
+        delta = None
+        if account_category in (AccountCategory.REVENUE, AccountCategory.EQUITY):
+            delta = amount if entry_type == EntryType.CREDIT else -amount
+        elif account_category == AccountCategory.EXPENSE:
+            delta = -amount if entry_type == EntryType.DEBIT else amount
+        if delta is None:
+            return
+        if reverse:
+            delta = -delta
+        InstitutionalFund.objects.filter(id=fund_id).update(
+            current_balance=F('current_balance') + delta
+        )
+
+    @staticmethod
+    def _resolve_fiscal_year_for_date(institution: AcademicInstitution, target_date):
+        if not target_date:
+            return None
+        return FiscalYear.objects.filter(
+            institution=institution,
+            start_date__lte=target_date,
+            end_date__gte=target_date,
+        ).first()
+
+    @staticmethod
+    def _sync_budget_for_voucher(institution: AcademicInstitution, voucher: FinancialVoucher):
+        """Recalculate spent_amount for matching active DepartmentBudgets based on posted expense vouchers."""
+        fy = voucher.fiscal_year or FinanceLedgerService._resolve_fiscal_year_for_date(institution, voucher.date)
+        if not fy:
+            return
+        budgets_qs = DepartmentBudget.objects.filter(
+            institution=institution,
+            fiscal_year=fy,
+            is_active=True,
+        )
+        if voucher.branch_id:
+            budgets_qs = budgets_qs.filter(Q(branch_id=voucher.branch_id) | Q(branch__isnull=True))
+        for budget in budgets_qs:
+            exp_filter = Q(
+                voucher__institution=institution,
+                voucher__status=VoucherStatus.POSTED,
+                voucher__date__gte=fy.start_date,
+                voucher__date__lte=fy.end_date,
+                account__category=AccountCategory.EXPENSE,
+                entry_type=EntryType.DEBIT,
+            )
+            if budget.branch_id:
+                exp_filter &= Q(voucher__branch_id=budget.branch_id)
+            spent = VoucherEntry.objects.filter(exp_filter).aggregate(
+                total=Coalesce(Sum('amount'), Value(Decimal('0.00')))
+            )['total']
+            # Deduct expense credits (reversals/refunds posted directly as Cr Expense)
+            credited = VoucherEntry.objects.filter(
+                voucher__institution=institution,
+                voucher__status=VoucherStatus.POSTED,
+                voucher__date__gte=fy.start_date,
+                voucher__date__lte=fy.end_date,
+                account__category=AccountCategory.EXPENSE,
+                entry_type=EntryType.CREDIT,
+                **({"voucher__branch_id": budget.branch_id} if budget.branch_id else {}),
+            ).aggregate(total=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['total']
+            net_spent = max(Decimal('0.00'), spent - credited)
+            DepartmentBudget.objects.filter(id=budget.id).update(spent_amount=net_spent)
+
+    @staticmethod
     @transaction.atomic
-    def create_voucher(institution, voucher_type, date_val, narration, entries_data, created_by=None, reference_no='', branch=None):
-        """Create and post a validated Double-Entry financial voucher"""
+    def create_voucher(
+        institution,
+        voucher_type,
+        date_val,
+        narration,
+        entries_data,
+        created_by=None,
+        reference_no='',
+        branch=None,
+        voucher_status=VoucherStatus.POSTED,
+        approved_by=None,
+    ):
+        """Create and optionally post a validated Double-Entry financial voucher (supports DRAFT Maker-Checker)."""
+        if not entries_data or len(entries_data) < 2:
+            raise ValueError("A double-entry voucher must contain at least two entries.")
+
         total_debit = Decimal('0.00')
         total_credit = Decimal('0.00')
+        parsed_entries = []
 
         for entry in entries_data:
             amount = Decimal(str(entry['amount']))
-            if entry['entry_type'] == EntryType.DEBIT:
+            if amount <= Decimal('0.00'):
+                raise ValueError("All voucher entry amounts must be strictly greater than zero.")
+            etype = str(entry['entry_type']).upper()
+            if etype == EntryType.DEBIT:
                 total_debit += amount
-            elif entry['entry_type'] == EntryType.CREDIT:
+            elif etype == EntryType.CREDIT:
                 total_credit += amount
+            else:
+                raise ValueError(f"Invalid entry type: {etype}")
+            account = ChartOfAccount.objects.get(id=entry['account_id'], institution=institution)
+            if account.is_group:
+                raise ValueError(f"Cannot post directly to group account '{account.code} - {account.name_en}'.")
+            fund_id = entry.get('fund_id')
+            if fund_id:
+                if not InstitutionalFund.objects.filter(id=fund_id, institution=institution).exists():
+                    raise ValueError("Selected institutional fund does not belong to this institution.")
+            parsed_entries.append((entry, account, etype, amount, fund_id))
 
         if total_debit != total_credit:
             raise ValueError(f"Debit ({total_debit}) and Credit ({total_credit}) amounts must be strictly equal.")
 
+        resolved_date = date_val or timezone.localdate()
+        if isinstance(resolved_date, str):
+            resolved_date = datetime.strptime(resolved_date[:10], '%Y-%m-%d').date()
+
+        fiscal_year = FinanceLedgerService._resolve_fiscal_year_for_date(institution, resolved_date)
         prefix = voucher_type
         rand_id = secrets.token_hex(3).upper()
-        voucher_no = f"{prefix}-{timezone.localdate().strftime('%Y%m')}-{rand_id}"
+        voucher_no = f"{prefix}-{resolved_date.strftime('%Y%m')}-{rand_id}"
+        target_status = VoucherStatus.DRAFT if voucher_status == VoucherStatus.DRAFT else VoucherStatus.POSTED
 
         voucher = FinancialVoucher.objects.create(
             institution=institution,
             branch=branch,
+            fiscal_year=fiscal_year,
             voucher_number=voucher_no,
             voucher_type=voucher_type,
-            date=date_val or timezone.localdate(),
+            date=resolved_date,
             reference_no=reference_no,
             narration=narration,
             total_amount=total_debit,
-            status=VoucherStatus.POSTED,
-            created_by=created_by
+            status=target_status,
+            created_by=created_by,
+            approved_by=approved_by if target_status == VoucherStatus.POSTED else None,
         )
 
-        for entry in entries_data:
-            acc_id = entry['account_id']
-            account = ChartOfAccount.objects.get(id=acc_id, institution=institution)
-            amount = Decimal(str(entry['amount']))
-            
+        has_expense_leg = False
+        for entry, account, etype, amount, fund_id in parsed_entries:
             VoucherEntry.objects.create(
                 voucher=voucher,
                 account=account,
-                entry_type=entry['entry_type'],
+                entry_type=etype,
                 amount=amount,
-                fund_id=entry.get('fund_id'),
+                fund_id=fund_id,
                 description=entry.get('description', ''),
                 subledger_type=entry.get('subledger_type', ''),
                 subledger_id=entry.get('subledger_id', '')
             )
+            if target_status == VoucherStatus.POSTED:
+                FinanceLedgerService._apply_entry_balance(account, etype, amount, reverse=False)
+                FinanceLedgerService._apply_fund_balance(fund_id, account.category, etype, amount, reverse=False)
+                if account.category == AccountCategory.EXPENSE:
+                    has_expense_leg = True
 
-            # Update live balance on Chart of Account
-            if account.category in [AccountCategory.ASSET, AccountCategory.EXPENSE]:
-                if entry['entry_type'] == EntryType.DEBIT:
-                    account.current_balance = F('current_balance') + amount
-                else:
-                    account.current_balance = F('current_balance') - amount
-            else: # LIABILITY, EQUITY, REVENUE
-                if entry['entry_type'] == EntryType.CREDIT:
-                    account.current_balance = F('current_balance') + amount
-                else:
-                    account.current_balance = F('current_balance') - amount
-            account.save()
+        if target_status == VoucherStatus.POSTED and has_expense_leg:
+            FinanceLedgerService._sync_budget_for_voucher(institution, voucher)
 
-        # Audit Log
         FinancialAuditLog.objects.create(
             institution=institution,
             entity_type="VOUCHER",
             entity_id=str(voucher.id),
-            action="CREATED",
+            action="CREATED_DRAFT" if target_status == VoucherStatus.DRAFT else "CREATED",
             performed_by=created_by,
-            details={"voucher_number": voucher_no, "total_amount": str(total_debit)}
+            details={
+                "voucher_number": voucher_no,
+                "total_amount": str(total_debit),
+                "status": target_status,
+            }
         )
 
         return voucher
 
+    @staticmethod
+    @transaction.atomic
+    def post_draft_voucher(voucher: FinancialVoucher, approved_by=None):
+        """Approve and post a DRAFT voucher (Maker-Checker workflow)."""
+        if voucher.status != VoucherStatus.DRAFT:
+            raise ValueError("Only DRAFT vouchers can be approved and posted.")
+
+        has_expense_leg = False
+        for entry in voucher.entries.select_related('account').all():
+            FinanceLedgerService._apply_entry_balance(entry.account, entry.entry_type, Decimal(str(entry.amount)), reverse=False)
+            FinanceLedgerService._apply_fund_balance(entry.fund_id, entry.account.category, entry.entry_type, Decimal(str(entry.amount)), reverse=False)
+            if entry.account.category == AccountCategory.EXPENSE:
+                has_expense_leg = True
+
+        voucher.status = VoucherStatus.POSTED
+        voucher.approved_by = approved_by
+        voucher.save(update_fields=['status', 'approved_by', 'updated_at'])
+
+        if has_expense_leg:
+            FinanceLedgerService._sync_budget_for_voucher(voucher.institution, voucher)
+
+        FinancialAuditLog.objects.create(
+            institution=voucher.institution,
+            entity_type="VOUCHER",
+            entity_id=str(voucher.id),
+            action="APPROVED",
+            performed_by=approved_by,
+            details={"voucher_number": voucher.voucher_number, "total_amount": str(voucher.total_amount)},
+        )
+        return voucher
+
+    @staticmethod
+    @transaction.atomic
+    def reverse_voucher_with_entry(voucher: FinancialVoucher, performed_by=None, reason=''):
+        """
+        Audit-compliant reversal: preserves original voucher record as REVERSED and posts
+        an immutable mirrored reversing Journal Voucher (swapping Debit <-> Credit legs).
+        """
+        if voucher.status == VoucherStatus.REVERSED:
+            raise ValueError("Voucher is already reversed.")
+        if voucher.status == VoucherStatus.DRAFT:
+            voucher.status = VoucherStatus.CANCELLED
+            voucher.save(update_fields=['status', 'updated_at'])
+            FinancialAuditLog.objects.create(
+                institution=voucher.institution,
+                entity_type="VOUCHER",
+                entity_id=str(voucher.id),
+                action="CANCELLED",
+                performed_by=performed_by,
+                details={"voucher_number": voucher.voucher_number, "reason": reason},
+            )
+            return voucher
+
+        reversing_entries = []
+        for entry in voucher.entries.select_related('account').all():
+            flipped = EntryType.CREDIT if entry.entry_type == EntryType.DEBIT else EntryType.DEBIT
+            reversing_entries.append({
+                "account_id": entry.account_id,
+                "entry_type": flipped,
+                "amount": Decimal(str(entry.amount)),
+                "fund_id": entry.fund_id,
+                "description": f"Reversal of {voucher.voucher_number}" + (f": {reason}" if reason else ""),
+                "subledger_type": entry.subledger_type,
+                "subledger_id": entry.subledger_id,
+            })
+
+        reversing_voucher = FinanceLedgerService.create_voucher(
+            institution=voucher.institution,
+            voucher_type=VoucherType.JOURNAL,
+            date_val=voucher.date,
+            narration=f"REVERSAL of {voucher.voucher_number}" + (f" — {reason}" if reason else ""),
+            entries_data=reversing_entries,
+            created_by=performed_by,
+            reference_no=f"REV-{voucher.voucher_number}",
+            branch=voucher.branch,
+            voucher_status=VoucherStatus.POSTED,
+            approved_by=performed_by,
+        )
+
+        voucher.status = VoucherStatus.REVERSED
+        voucher.save(update_fields=['status', 'updated_at'])
+
+        FinancialAuditLog.objects.create(
+            institution=voucher.institution,
+            entity_type="VOUCHER",
+            entity_id=str(voucher.id),
+            action="REVERSED",
+            performed_by=performed_by,
+            details={
+                "voucher_number": voucher.voucher_number,
+                "reversing_voucher_number": reversing_voucher.voucher_number,
+                "reason": reason,
+            }
+        )
+        return voucher
+
+    @staticmethod
+    @transaction.atomic
+    def reconcile_all_balances(institution: AcademicInstitution):
+        """
+        Rebuild ChartOfAccount, InstitutionalFund, and DepartmentBudget balances purely
+        from POSTED VoucherEntry records to guarantee 100% single-source mathematical parity.
+        """
+        FinanceLedgerService.ensure_default_accounts(institution)
+
+        # 1. Reset & rebuild COA balances
+        accounts = list(ChartOfAccount.objects.filter(institution=institution))
+        acc_totals = {acc.id: Decimal('0.00') for acc in accounts}
+        acc_cats = {acc.id: acc.category for acc in accounts}
+
+        posted_entries = VoucherEntry.objects.filter(
+            voucher__institution=institution,
+            voucher__status__in=[VoucherStatus.POSTED, VoucherStatus.REVERSED],
+        ).select_related('account')
+
+        # 2. Reset & rebuild Fund balances
+        funds = list(InstitutionalFund.objects.filter(institution=institution))
+        fund_totals = {f.id: Decimal('0.00') for f in funds}
+
+        # Note: REVERSED original vouchers have a mirrored reversing JV in POSTED,
+        # so including both original REVERSED + reversing POSTED nets out to exact zero!
+        for entry in posted_entries:
+            amt = Decimal(str(entry.amount))
+            cat = acc_cats.get(entry.account_id, entry.account.category)
+            if cat in (AccountCategory.ASSET, AccountCategory.EXPENSE):
+                delta = amt if entry.entry_type == EntryType.DEBIT else -amt
+            else:
+                delta = amt if entry.entry_type == EntryType.CREDIT else -amt
+            if entry.account_id in acc_totals:
+                acc_totals[entry.account_id] += delta
+
+            if entry.fund_id and entry.fund_id in fund_totals:
+                if cat in (AccountCategory.REVENUE, AccountCategory.EQUITY):
+                    f_delta = amt if entry.entry_type == EntryType.CREDIT else -amt
+                elif cat == AccountCategory.EXPENSE:
+                    f_delta = -amt if entry.entry_type == EntryType.DEBIT else amt
+                else:
+                    f_delta = Decimal('0.00')
+                fund_totals[entry.fund_id] += f_delta
+
+        for acc in accounts:
+            new_bal = acc_totals[acc.id]
+            if acc.current_balance != new_bal:
+                ChartOfAccount.objects.filter(id=acc.id).update(current_balance=new_bal)
+
+        for fund in funds:
+            new_fbal = fund_totals[fund.id]
+            if fund.current_balance != new_fbal:
+                InstitutionalFund.objects.filter(id=fund.id).update(current_balance=new_fbal)
+
+        # 3. Rebuild DepartmentBudgets
+        for budget in DepartmentBudget.objects.filter(institution=institution, is_active=True).select_related('fiscal_year'):
+            fy = budget.fiscal_year
+            base_qs = VoucherEntry.objects.filter(
+                voucher__institution=institution,
+                voucher__status__in=[VoucherStatus.POSTED, VoucherStatus.REVERSED],
+                voucher__date__gte=fy.start_date,
+                voucher__date__lte=fy.end_date,
+                account__category=AccountCategory.EXPENSE,
+            )
+            if budget.branch_id:
+                base_qs = base_qs.filter(voucher__branch_id=budget.branch_id)
+            dr = base_qs.filter(entry_type=EntryType.DEBIT).aggregate(t=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['t']
+            cr = base_qs.filter(entry_type=EntryType.CREDIT).aggregate(t=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['t']
+            DepartmentBudget.objects.filter(id=budget.id).update(spent_amount=max(Decimal('0.00'), dr - cr))
+
+        return {
+            "accounts_reconciled": len(accounts),
+            "funds_reconciled": len(funds),
+            "status": "reconciled",
+        }
+
+    @staticmethod
+    def _compute_account_balances_by_period(institution: AcademicInstitution, start_date=None, end_date=None, branch_id=None, fund_id=None):
+        """Compute exact account balances directly from ledger entries for any date/branch/fund scope."""
+        accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True).order_by('code')
+        entries_qs = VoucherEntry.objects.filter(
+            voucher__institution=institution,
+            voucher__status__in=[VoucherStatus.POSTED, VoucherStatus.REVERSED],
+        )
+        if start_date:
+            entries_qs = entries_qs.filter(voucher__date__gte=start_date)
+        if end_date:
+            entries_qs = entries_qs.filter(voucher__date__lte=end_date)
+        if branch_id:
+            entries_qs = entries_qs.filter(voucher__branch_id=branch_id)
+        if fund_id:
+            entries_qs = entries_qs.filter(fund_id=fund_id)
+
+        dr_map = {}
+        cr_map = {}
+        for row in entries_qs.values('account_id', 'entry_type').annotate(total=Coalesce(Sum('amount'), Value(Decimal('0.00')))):
+            if row['entry_type'] == EntryType.DEBIT:
+                dr_map[row['account_id']] = row['total']
+            else:
+                cr_map[row['account_id']] = row['total']
+
+        balances = {}
+        for acc in accounts:
+            dr = dr_map.get(acc.id, Decimal('0.00'))
+            cr = cr_map.get(acc.id, Decimal('0.00'))
+            if acc.category in (AccountCategory.ASSET, AccountCategory.EXPENSE):
+                balances[acc.id] = dr - cr
+            else:
+                balances[acc.id] = cr - dr
+        return accounts, balances
+
+    @staticmethod
+    def get_trial_balance(institution, start_date=None, end_date=None, branch_id=None):
+        use_period = bool(start_date or end_date or branch_id)
+        if use_period:
+            accounts, balances = FinanceLedgerService._compute_account_balances_by_period(
+                institution, start_date=start_date, end_date=end_date, branch_id=branch_id
+            )
+        else:
+            accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True).order_by('code')
+            balances = {acc.id: Decimal(str(acc.current_balance or '0.00')) for acc in accounts}
+
+        data = []
+        total_dr = Decimal('0.00')
+        total_cr = Decimal('0.00')
+        for acc in accounts:
+            if acc.is_group:
+                continue
+            bal = balances.get(acc.id, Decimal('0.00'))
+            if acc.category in (AccountCategory.ASSET, AccountCategory.EXPENSE):
+                dr = bal if bal > 0 else Decimal('0.00')
+                cr = abs(bal) if bal < 0 else Decimal('0.00')
+            else:
+                cr = bal if bal > 0 else Decimal('0.00')
+                dr = abs(bal) if bal < 0 else Decimal('0.00')
+            total_dr += dr
+            total_cr += cr
+            data.append({
+                "id": str(acc.id),
+                "code": acc.code,
+                "name": acc.name_en,
+                "category": acc.category,
+                "debit": float(dr),
+                "credit": float(cr),
+            })
+
+        return {
+            "accounts": data,
+            "total_debit": float(total_dr),
+            "total_credit": float(total_cr),
+            "is_balanced": total_dr == total_cr,
+            "start_date": str(start_date) if start_date else None,
+            "end_date": str(end_date) if end_date else None,
+        }
+
+    @staticmethod
+    def get_income_expense(institution, start_date=None, end_date=None, branch_id=None, fund_id=None):
+        use_period = bool(start_date or end_date or branch_id or fund_id)
+        if use_period:
+            accounts, balances = FinanceLedgerService._compute_account_balances_by_period(
+                institution, start_date=start_date, end_date=end_date, branch_id=branch_id, fund_id=fund_id
+            )
+        else:
+            accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True, is_group=False).order_by('code')
+            balances = {acc.id: Decimal(str(acc.current_balance or '0.00')) for acc in accounts}
+
+        rev_items = []
+        exp_items = []
+        for a in accounts:
+            if a.is_group:
+                continue
+            bal = float(balances.get(a.id, Decimal('0.00')))
+            if a.category == AccountCategory.REVENUE:
+                rev_items.append({"id": str(a.id), "code": a.code, "name": a.name_en, "amount": bal})
+            elif a.category == AccountCategory.EXPENSE:
+                exp_items.append({"id": str(a.id), "code": a.code, "name": a.name_en, "amount": bal})
+
+        total_rev = sum(i["amount"] for i in rev_items)
+        total_exp = sum(i["amount"] for i in exp_items)
+        return {
+            "revenues": rev_items,
+            "expenses": exp_items,
+            "total_revenue": total_rev,
+            "total_expense": total_exp,
+            "net_surplus": total_rev - total_exp,
+            "start_date": str(start_date) if start_date else None,
+            "end_date": str(end_date) if end_date else None,
+        }
+
+    @staticmethod
+    def get_balance_sheet(institution, as_of_date=None, branch_id=None):
+        """Standard institutional Balance Sheet: Assets = Liabilities + Equity + Retained Surplus."""
+        if as_of_date or branch_id:
+            accounts, balances = FinanceLedgerService._compute_account_balances_by_period(
+                institution, end_date=as_of_date, branch_id=branch_id
+            )
+        else:
+            accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True).order_by('code')
+            balances = {acc.id: Decimal(str(acc.current_balance or '0.00')) for acc in accounts}
+
+        assets, liabilities, equity = [], [], []
+        total_rev = Decimal('0.00')
+        total_exp = Decimal('0.00')
+
+        for a in accounts:
+            if a.is_group:
+                continue
+            bal = balances.get(a.id, Decimal('0.00'))
+            item = {"id": str(a.id), "code": a.code, "name": a.name_en, "amount": float(bal)}
+            if a.category == AccountCategory.ASSET:
+                assets.append(item)
+            elif a.category == AccountCategory.LIABILITY:
+                liabilities.append(item)
+            elif a.category == AccountCategory.EQUITY:
+                equity.append(item)
+            elif a.category == AccountCategory.REVENUE:
+                total_rev += bal
+            elif a.category == AccountCategory.EXPENSE:
+                total_exp += bal
+
+        retained_surplus = total_rev - total_exp
+        total_assets = sum(Decimal(str(i["amount"])) for i in assets)
+        total_liabilities = sum(Decimal(str(i["amount"])) for i in liabilities)
+        total_equity = sum(Decimal(str(i["amount"])) for i in equity) + retained_surplus
+
+        return {
+            "as_of_date": str(as_of_date) if as_of_date else str(timezone.localdate()),
+            "assets": assets,
+            "liabilities": liabilities,
+            "equity": equity,
+            "retained_surplus": float(retained_surplus),
+            "total_assets": float(total_assets),
+            "total_liabilities": float(total_liabilities),
+            "total_equity": float(total_equity),
+            "total_liabilities_and_equity": float(total_liabilities + total_equity),
+            "is_balanced": abs(total_assets - (total_liabilities + total_equity)) < Decimal('0.01'),
+        }
+
+    @staticmethod
+    def get_cash_flow_statement(institution, start_date=None, end_date=None, branch_id=None):
+        """Cash Flow Statement derived from movements on Cash, Bank & Mobile Money accounts (1110, 1120, 1130)."""
+        today = timezone.localdate()
+        eff_start = start_date or today.replace(day=1)
+        eff_end = end_date or today
+
+        cash_accounts = list(
+            ChartOfAccount.objects.filter(
+                institution=institution,
+                is_active=True,
+                code__in=['1110', '1120', '1130'],
+            ).order_by('code')
+        )
+        cash_acc_ids = [a.id for a in cash_accounts]
+
+        def net_cash_movement(date_filter_q):
+            qs = VoucherEntry.objects.filter(
+                voucher__institution=institution,
+                voucher__status__in=[VoucherStatus.POSTED, VoucherStatus.REVERSED],
+                account_id__in=cash_acc_ids,
+            ).filter(date_filter_q)
+            if branch_id:
+                qs = qs.filter(voucher__branch_id=branch_id)
+            dr = qs.filter(entry_type=EntryType.DEBIT).aggregate(t=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['t']
+            cr = qs.filter(entry_type=EntryType.CREDIT).aggregate(t=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['t']
+            return dr, cr
+
+        open_dr, open_cr = net_cash_movement(Q(voucher__date__lt=eff_start))
+        opening_balance = open_dr - open_cr
+
+        period_dr, period_cr = net_cash_movement(Q(voucher__date__gte=eff_start, voucher__date__lte=eff_end))
+        net_change = period_dr - period_cr
+        closing_balance = opening_balance + net_change
+
+        # Breakdown by voucher type for operational transparency
+        period_qs = VoucherEntry.objects.filter(
+            voucher__institution=institution,
+            voucher__status__in=[VoucherStatus.POSTED, VoucherStatus.REVERSED],
+            voucher__date__gte=eff_start,
+            voucher__date__lte=eff_end,
+            account_id__in=cash_acc_ids,
+        ).select_related('voucher')
+        if branch_id:
+            period_qs = period_qs.filter(voucher__branch_id=branch_id)
+
+        fee_inflow = Decimal('0.00')
+        other_inflow = Decimal('0.00')
+        payroll_outflow = Decimal('0.00')
+        expense_outflow = Decimal('0.00')
+        contra_net = Decimal('0.00')
+
+        for en in period_qs:
+            amt = Decimal(str(en.amount))
+            ref = str(en.voucher.reference_no or '').upper()
+            vtype = en.voucher.voucher_type
+            if vtype == VoucherType.CONTRA:
+                contra_net += amt if en.entry_type == EntryType.DEBIT else -amt
+            elif en.entry_type == EntryType.DEBIT:
+                if ref.startswith('REC-'):
+                    fee_inflow += amt
+                else:
+                    other_inflow += amt
+            else:
+                if ref.startswith('PAYROLL-'):
+                    payroll_outflow += amt
+                else:
+                    expense_outflow += amt
+
+        return {
+            "start_date": str(eff_start),
+            "end_date": str(eff_end),
+            "opening_balance": float(opening_balance),
+            "total_inflows": float(period_dr),
+            "total_outflows": float(period_cr),
+            "net_cash_change": float(net_change),
+            "closing_balance": float(closing_balance),
+            "breakdown": {
+                "student_fee_inflow": float(fee_inflow),
+                "donations_and_other_inflow": float(other_inflow),
+                "payroll_outflow": float(payroll_outflow),
+                "operational_expense_outflow": float(expense_outflow),
+                "contra_transfer_net": float(contra_net),
+            },
+        }
+
+    @staticmethod
+    def get_day_book(institution, start_date=None, end_date=None, branch_id=None, voucher_type=None):
+        """Chronological Day Book / General Ledger Journal Register."""
+        qs = FinancialVoucher.objects.filter(
+            institution=institution,
+            status__in=[VoucherStatus.POSTED, VoucherStatus.REVERSED],
+        ).prefetch_related('entries__account', 'entries__fund').order_by('date', 'created_at')
+        if start_date:
+            qs = qs.filter(date__gte=start_date)
+        if end_date:
+            qs = qs.filter(date__lte=end_date)
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
+        if voucher_type and voucher_type != 'ALL':
+            qs = qs.filter(voucher_type=voucher_type)
+
+        rows = []
+        total_dr = Decimal('0.00')
+        total_cr = Decimal('0.00')
+        for v in qs[:500]:
+            debit_legs = []
+            credit_legs = []
+            for e in v.entries.all():
+                amt = Decimal(str(e.amount))
+                if e.entry_type == EntryType.DEBIT:
+                    total_dr += amt
+                    debit_legs.append(f"{e.account.code} {e.account.name_en}")
+                else:
+                    total_cr += amt
+                    credit_legs.append(f"{e.account.code} {e.account.name_en}")
+            rows.append({
+                "id": str(v.id),
+                "date": str(v.date),
+                "voucher_number": v.voucher_number,
+                "voucher_type": v.voucher_type,
+                "reference_no": v.reference_no,
+                "narration": v.narration,
+                "debit_accounts": ", ".join(debit_legs),
+                "credit_accounts": ", ".join(credit_legs),
+                "amount": float(v.total_amount),
+                "status": v.status,
+            })
+
+        return {
+            "entries": rows,
+            "total_debit": float(total_dr),
+            "total_credit": float(total_cr),
+            "count": len(rows),
+        }
+
 
 class FinanceBillingService:
     """Student Fee Billing, Batch Invoicing, Waivers & Money Receipt Collections"""
+
+    @staticmethod
+    @transaction.atomic
+    def sync_student_fee_plan(
+        student,
+        institution,
+        fee_plan_items,
+        session_year='',
+        effective_from=None,
+        notes='',
+        created_by=None,
+    ):
+        """Create or replace a student's active monthly fee plan from admission or settings."""
+        if not student or not institution or not isinstance(fee_plan_items, (list, tuple)):
+            return None
+
+        valid_entries = []
+        for raw in fee_plan_items:
+            if not isinstance(raw, dict):
+                continue
+            head_id = raw.get('fee_head') or raw.get('fee_head_id') or raw.get('id')
+            if not head_id:
+                continue
+            fee_head = FeeHead.objects.filter(id=head_id, institution=institution).first()
+            if not fee_head:
+                continue
+            try:
+                standard_amt = Decimal(str(raw.get('standard_amount') or raw.get('default_amount') or fee_head.default_amount or '0.00'))
+            except Exception:
+                standard_amt = Decimal('0.00')
+            try:
+                agreed_amt = Decimal(str(raw.get('agreed_amount') if raw.get('agreed_amount') not in (None, '') else standard_amt))
+            except Exception:
+                agreed_amt = standard_amt
+            try:
+                discount_amt = Decimal(str(raw.get('discount_amount') or '0.00'))
+            except Exception:
+                discount_amt = Decimal('0.00')
+            is_enabled = bool(raw.get('is_enabled', True))
+            remarks = str(raw.get('remarks') or '')[:255]
+            valid_entries.append((
+                fee_head,
+                max(Decimal('0.00'), standard_amt),
+                max(Decimal('0.00'), agreed_amt),
+                max(Decimal('0.00'), min(agreed_amt, discount_amt)),
+                is_enabled,
+                remarks,
+            ))
+
+        if not valid_entries:
+            return None
+
+        eff_date = effective_from or getattr(student, 'admission_date', None) or timezone.localdate()
+        if isinstance(eff_date, str):
+            try:
+                eff_date = date.fromisoformat(eff_date[:10])
+            except Exception:
+                eff_date = timezone.localdate()
+
+        # Deactivate prior active plans for this student so only one plan governs billing
+        StudentMonthlyFeePlan.objects.filter(
+            institution=institution,
+            student=student,
+            is_active=True,
+        ).update(is_active=False)
+
+        plan = StudentMonthlyFeePlan.objects.create(
+            institution=institution,
+            student=student,
+            session_year=str(session_year or '')[:32],
+            effective_from=eff_date,
+            notes=str(notes or ''),
+            is_active=True,
+            created_by=created_by,
+        )
+
+        for fee_head, standard_amt, agreed_amt, discount_amt, is_enabled, remarks in valid_entries:
+            StudentFeePlanItem.objects.create(
+                plan=plan,
+                fee_head=fee_head,
+                standard_amount=standard_amt,
+                agreed_amount=agreed_amt,
+                discount_amount=discount_amt,
+                is_enabled=is_enabled,
+                remarks=remarks,
+            )
+
+        return plan
 
     @staticmethod
     @transaction.atomic
@@ -367,25 +1049,52 @@ class FinanceBillingService:
                     skipped_count += 1
                     continue
 
-                # Find matching fee structures
-                fee_structures = FeeStructure.objects.filter(
-                    institution=institution,
-                    is_active=True
-                ).filter(
-                    Q(student_class=student.student_class) | Q(student_class__isnull=True)
-                )
-
-                if not fee_structures.exists():
-                    fee_heads = FeeHead.objects.filter(
+                # Resolve student's active committed monthly fee plan FIRST (agreed at admission/revision)
+                active_plan = (
+                    StudentMonthlyFeePlan.objects.filter(
                         institution=institution,
+                        student=student,
                         is_active=True,
-                        frequency=FeeFrequency.MONTHLY
+                        effective_from__lte=month_due_date,
                     )
-                    if not fee_heads.exists() and agreed_amount is not None:
-                        fee_heads = FeeHead.objects.filter(institution=institution, is_active=True)[:1]
-                    items_to_bill = [(head, head.default_amount) for head in fee_heads]
+                    .filter(Q(effective_until__isnull=True) | Q(effective_until__gte=month_due_date))
+                    .prefetch_related('items__fee_head')
+                    .first()
+                )
+                plan_items = (
+                    [it for it in active_plan.items.all() if it.is_enabled]
+                    if active_plan
+                    else []
+                )
+                using_student_plan = False
+
+                if plan_items and agreed_amount is None:
+                    using_student_plan = True
+                    items_to_bill = [
+                        (it.fee_head, it.agreed_amount, it.discount_amount)
+                        for it in plan_items
+                    ]
                 else:
-                    items_to_bill = [(struct.fee_head, struct.amount) for struct in fee_structures]
+                    fee_structures = FeeStructure.objects.filter(
+                        institution=institution,
+                        is_active=True
+                    ).filter(
+                        Q(student_class=student.student_class) | Q(student_class__isnull=True)
+                    )
+
+                    if plan_items:
+                        items_to_bill = [(it.fee_head, it.agreed_amount, Decimal('0.00')) for it in plan_items]
+                    elif not fee_structures.exists():
+                        fee_heads = FeeHead.objects.filter(
+                            institution=institution,
+                            is_active=True,
+                            frequency=FeeFrequency.MONTHLY
+                        )
+                        if not fee_heads.exists() and agreed_amount is not None:
+                            fee_heads = FeeHead.objects.filter(institution=institution, is_active=True)[:1]
+                        items_to_bill = [(head, head.default_amount, Decimal('0.00')) for head in fee_heads]
+                    else:
+                        items_to_bill = [(struct.fee_head, struct.amount, Decimal('0.00')) for struct in fee_structures]
 
                 if not items_to_bill and agreed_amount is None:
                     continue
@@ -417,7 +1126,7 @@ class FinanceBillingService:
 
                 if agreed_amount is not None and len(items_to_bill) > 0:
                     # Allocate student's annual/agreed fixed monthly rate accurately
-                    raw_total = sum(Decimal(str(amt)) for _, amt in items_to_bill)
+                    raw_total = sum(Decimal(str(amt)) for _, amt, _ in items_to_bill)
                     if raw_total <= 0:
                         primary_head = items_to_bill[0][0]
                         subtotal = agreed_amount
@@ -431,7 +1140,7 @@ class FinanceBillingService:
                         )
                     elif agreed_amount <= raw_total:
                         remaining_net = agreed_amount
-                        for idx, (fee_head, gross_amount) in enumerate(items_to_bill):
+                        for idx, (fee_head, gross_amount, _plan_disc) in enumerate(items_to_bill):
                             gross = Decimal(str(gross_amount))
                             subtotal += gross
                             if idx == len(items_to_bill) - 1:
@@ -451,7 +1160,7 @@ class FinanceBillingService:
                                 paid_amount=0
                             )
                     else:
-                        first_head, _ = items_to_bill[0]
+                        first_head, _, _ = items_to_bill[0]
                         subtotal = agreed_amount
                         StudentInvoiceItem.objects.create(
                             invoice=invoice,
@@ -462,20 +1171,22 @@ class FinanceBillingService:
                             paid_amount=0
                         )
                 else:
-                    for fee_head, gross_amount in items_to_bill:
+                    for fee_head, gross_amount, plan_discount in items_to_bill:
                         gross = Decimal(str(gross_amount))
                         subtotal += gross
 
-                        head_waiver = waivers.filter(Q(fee_head=fee_head) | Q(fee_head__isnull=True)).first()
-                        waiver_val = Decimal('0.00')
-                        if head_waiver:
-                            if head_waiver.waiver_type == WaiverType.FULL_SCHOLARSHIP:
-                                waiver_val = gross
-                            elif head_waiver.waiver_type == WaiverType.PERCENTAGE:
-                                waiver_val = (gross * Decimal(str(head_waiver.discount_value))) / Decimal('100.00')
-                            elif head_waiver.waiver_type == WaiverType.FIXED_AMOUNT:
-                                waiver_val = min(gross, Decimal(str(head_waiver.discount_value)))
+                        waiver_val = Decimal(str(plan_discount or '0.00')) if using_student_plan else Decimal('0.00')
+                        if not using_student_plan or waiver_val <= Decimal('0.00'):
+                            head_waiver = waivers.filter(Q(fee_head=fee_head) | Q(fee_head__isnull=True)).first()
+                            if head_waiver:
+                                if head_waiver.waiver_type == WaiverType.FULL_SCHOLARSHIP:
+                                    waiver_val = gross
+                                elif head_waiver.waiver_type == WaiverType.PERCENTAGE:
+                                    waiver_val = (gross * Decimal(str(head_waiver.discount_value))) / Decimal('100.00')
+                                elif head_waiver.waiver_type == WaiverType.FIXED_AMOUNT:
+                                    waiver_val = min(gross, Decimal(str(head_waiver.discount_value)))
 
+                        waiver_val = min(gross, max(Decimal('0.00'), waiver_val))
                         total_waiver += waiver_val
                         net = max(Decimal('0.00'), gross - waiver_val)
 
@@ -544,55 +1255,93 @@ class FinanceBillingService:
             remarks=remarks
         )
 
-        # 2. Allocate payment across invoice items
+        # 2. Allocate payment across invoice items and track GL account credit splits
         remaining_to_allocate = amount
+        revenue_splits = {}
+        default_fee_rev = ChartOfAccount.objects.filter(institution=institution, code='4100').first()
+        advance_fee_liab = ChartOfAccount.objects.filter(institution=institution, code='2120').first()
+
         for inv in target_invoices:
             if remaining_to_allocate <= 0:
                 break
             
-            for item in inv.items.all():
-                item_due = item.net_amount - item.paid_amount
+            for item in inv.items.select_related('fee_head__gl_account').all():
+                item_due = Decimal(str(item.net_amount)) - Decimal(str(item.paid_amount))
                 if item_due > 0 and remaining_to_allocate > 0:
                     alloc_amt = min(remaining_to_allocate, item_due)
-                    item.paid_amount += alloc_amt
-                    item.save()
+                    item.paid_amount = Decimal(str(item.paid_amount)) + alloc_amt
+                    item.save(update_fields=['paid_amount'])
 
                     ReceiptItemAllocation.objects.create(
                         receipt=receipt,
                         invoice_item=item,
                         allocated_amount=alloc_amt
                     )
+                    target_rev_acc = item.fee_head.gl_account if (item.fee_head and item.fee_head.gl_account_id) else default_fee_rev
+                    if target_rev_acc:
+                        revenue_splits[target_rev_acc.id] = revenue_splits.get(target_rev_acc.id, Decimal('0.00')) + alloc_amt
                     remaining_to_allocate -= alloc_amt
 
-            inv.paid_amount = sum([it.paid_amount for it in inv.items.all()])
+            inv.paid_amount = sum((Decimal(str(it.paid_amount)) for it in inv.items.all()), Decimal('0.00'))
             inv.recalculate_balances()
 
-        # 3. Post Automatic General Ledger Voucher (Dr Cash/Bank, Cr Tuition Revenue / Accounts Receivable)
+        # 3. Post Automatic General Ledger Voucher (Dr Cash/Bank, Cr FeeHead GL Accounts + Advance Fees if overpaid)
         FinanceLedgerService.ensure_default_accounts(institution)
+        default_fund = InstitutionalFund.objects.filter(institution=institution, fund_code='GEN-01').first()
+        default_fund_id = default_fund.id if default_fund else None
         
         cash_acc_code = '1110' if payment_method == PaymentMethod.CASH else '1120'
-        if payment_method in [PaymentMethod.BKASH, PaymentMethod.NAGAD, PaymentMethod.ROCKET]:
+        if payment_method in [PaymentMethod.BKASH, PaymentMethod.NAGAD, PaymentMethod.ROCKET, PaymentMethod.UPAY]:
             cash_acc_code = '1130'
 
         debit_account = ChartOfAccount.objects.filter(institution=institution, code=cash_acc_code).first()
-        credit_account = ChartOfAccount.objects.filter(institution=institution, code='4100').first() # Academic Revenue
+        if not default_fee_rev:
+            default_fee_rev = ChartOfAccount.objects.filter(institution=institution, code='4100').first()
+        if not advance_fee_liab:
+            advance_fee_liab = ChartOfAccount.objects.filter(institution=institution, code='2120').first()
 
-        if debit_account and credit_account:
+        # Any unallocated amount (overpayment or payment without invoice) goes to Advance Fees Liability (2120) or Revenue (4100)
+        if remaining_to_allocate > Decimal('0.00'):
+            if primary_invoice and advance_fee_liab:
+                revenue_splits[advance_fee_liab.id] = revenue_splits.get(advance_fee_liab.id, Decimal('0.00')) + remaining_to_allocate
+            elif default_fee_rev:
+                revenue_splits[default_fee_rev.id] = revenue_splits.get(default_fee_rev.id, Decimal('0.00')) + remaining_to_allocate
+
+        if debit_account and revenue_splits:
+            entries_data = [
+                {
+                    "account_id": debit_account.id,
+                    "entry_type": EntryType.DEBIT,
+                    "amount": amount,
+                    "fund_id": default_fund_id,
+                    "description": f"Receipt #{receipt.receipt_number}",
+                    "subledger_type": "STUDENT",
+                    "subledger_id": str(student.id),
+                }
+            ]
+            for acc_id, split_amt in revenue_splits.items():
+                if split_amt > Decimal('0.00'):
+                    entries_data.append({
+                        "account_id": acc_id,
+                        "entry_type": EntryType.CREDIT,
+                        "amount": split_amt,
+                        "fund_id": default_fund_id,
+                        "description": f"Fee allocation from {student.uniq_id}",
+                        "subledger_type": "STUDENT",
+                        "subledger_id": str(student.id),
+                    })
             voucher = FinanceLedgerService.create_voucher(
                 institution=institution,
                 voucher_type=VoucherType.RECEIPT,
                 date_val=resolved_payment_date,
                 narration=f"Student Fee Collection - Receipt #{receipt.receipt_number} for {student.name_en or student.uniq_id}",
-                entries_data=[
-                    {"account_id": debit_account.id, "entry_type": EntryType.DEBIT, "amount": amount, "description": f"Receipt #{receipt.receipt_number}"},
-                    {"account_id": credit_account.id, "entry_type": EntryType.CREDIT, "amount": amount, "description": f"Fee income from {student.uniq_id}"},
-                ],
+                entries_data=entries_data,
                 created_by=collected_by,
                 reference_no=receipt.receipt_number,
                 branch=branch or student.branch
             )
             receipt.voucher = voucher
-            receipt.save()
+            receipt.save(update_fields=['voucher', 'updated_at'])
 
         # Audit Log
         FinancialAuditLog.objects.create(
@@ -612,7 +1361,50 @@ class FinancePayrollService:
 
     @staticmethod
     @transaction.atomic
-    def process_monthly_payroll(institution, payroll_month, processed_by=None):
+    def sync_staff_salary_structure(staff, institution, salary_structure_items):
+        """Persist staff pay head allowances/deductions into Finance salary structure."""
+        if not staff or not institution or not isinstance(salary_structure_items, (list, tuple)):
+            return []
+
+        created_items = []
+        seen_head_ids = set()
+        for raw in salary_structure_items:
+            if not isinstance(raw, dict):
+                continue
+            head_id = raw.get('pay_head') or raw.get('pay_head_id') or raw.get('id')
+            if not head_id:
+                continue
+            pay_head = StaffPayHead.objects.filter(id=head_id, institution=institution).first()
+            if not pay_head:
+                continue
+            is_active = bool(raw.get('is_active', True))
+            calc_type = str(raw.get('calculation_type') or 'FIXED').upper()
+            if calc_type not in ('FIXED', 'PERCENTAGE_OF_BASIC'):
+                calc_type = 'FIXED'
+            try:
+                val = Decimal(str(raw.get('amount_or_percent') or '0.00'))
+            except Exception:
+                val = Decimal('0.00')
+            if val < Decimal('0.00'):
+                val = Decimal('0.00')
+
+            item, _ = StaffSalaryStructureItem.objects.update_or_create(
+                staff=staff,
+                pay_head=pay_head,
+                defaults={
+                    'calculation_type': calc_type,
+                    'amount_or_percent': val,
+                    'is_active': is_active,
+                },
+            )
+            seen_head_ids.add(pay_head.id)
+            created_items.append(item)
+
+        return created_items
+
+    @staticmethod
+    @transaction.atomic
+    def process_monthly_payroll(institution, payroll_month, processed_by=None, payment_method='BANK', treasury_account_id=None, deduct_absents=True):
         """1-Click Institutional Payroll Batch Processor with Attendance and Advance Deductions"""
         staff_qs = StaffProfile.objects.filter(
             institution=institution,
@@ -626,6 +1418,18 @@ class FinancePayrollService:
         ).first()
         if existing_run and existing_run.status == PayrollStatus.DISBURSED:
             raise ValueError(f"Payroll for {payroll_month} has already been disbursed.")
+
+        # Resolve payroll month calendar bounds for attendance penalties
+        month_start, month_end, days_in_month = None, None, 30
+        try:
+            parts = str(payroll_month).split('-')
+            if len(parts) == 2:
+                y, m = int(parts[0]), int(parts[1])
+                days_in_month = calendar.monthrange(y, m)[1]
+                month_start = date(y, m, 1)
+                month_end = date(y, m, days_in_month)
+        except Exception:
+            month_start = None
 
         payroll_run, _ = StaffPayrollRun.objects.get_or_create(
             institution=institution,
@@ -662,32 +1466,49 @@ class FinancePayrollService:
                 else:
                     deductions += amt
 
+            # Real attendance absent / half-day deduction (when attendance records exist)
+            attendance_penalty = Decimal('0.00')
+            if deduct_absents and month_start and month_end:
+                att_qs = StaffAttendance.objects.filter(
+                    staff=staff,
+                    date__gte=month_start,
+                    date__lte=month_end,
+                    status__in=['ABSENT', 'HALF_DAY'],
+                )
+                absent_count = att_qs.filter(status='ABSENT').count()
+                half_day_count = att_qs.filter(status='HALF_DAY').count()
+                unpaid_days = Decimal(str(absent_count)) + (Decimal(str(half_day_count)) * Decimal('0.5'))
+                if unpaid_days > Decimal('0.00'):
+                    daily_rate = base_salary / Decimal(str(days_in_month))
+                    attendance_penalty = (daily_rate * unpaid_days).quantize(Decimal('0.01'))
+
             # Check active salary advances for monthly installment deduction
             advances = staff.salary_advances.filter(status=AdvanceStatus.DISBURSED, remaining_balance__gt=0)
             advance_deduction = Decimal('0.00')
             for adv in advances:
-                inst_amt = min(adv.remaining_balance, adv.monthly_installment)
+                inst_amt = min(Decimal(str(adv.remaining_balance)), Decimal(str(adv.monthly_installment)))
                 advance_deduction += inst_amt
-                adv.remaining_balance -= inst_amt
-                adv.total_repaid += inst_amt
-                if adv.remaining_balance <= 0:
+                adv.remaining_balance = max(Decimal('0.00'), Decimal(str(adv.remaining_balance)) - inst_amt)
+                adv.total_repaid = Decimal(str(adv.total_repaid)) + inst_amt
+                if adv.remaining_balance <= Decimal('0.00'):
                     adv.status = AdvanceStatus.REPAID
-                adv.save()
+                adv.save(update_fields=['remaining_balance', 'total_repaid', 'status', 'updated_at'])
 
             gross = base_salary + allowances
-            total_staff_deductions = deductions + advance_deduction
+            total_staff_deductions = deductions + attendance_penalty + advance_deduction
             net_payable = max(Decimal('0.00'), gross - total_staff_deductions)
 
-            payslip = StaffPayslip.objects.create(
+            StaffPayslip.objects.create(
                 payroll_run=payroll_run,
                 staff=staff,
                 base_salary=base_salary,
                 total_allowances=allowances,
                 total_deductions=total_staff_deductions,
-                attendance_penalty=0,
+                attendance_penalty=attendance_penalty,
                 advance_deduction=advance_deduction,
                 net_payable=net_payable,
                 payment_status='PAID',
+                payment_method=payment_method or PaymentMethod.BANK,
                 bank_account_no=staff.bank_account_no or '',
                 bank_name=staff.bank_name or 'Institutional Bank Transfer'
             )
@@ -703,25 +1524,95 @@ class FinancePayrollService:
         payroll_run.status = PayrollStatus.DISBURSED
         payroll_run.save()
 
-        # Post Salary Expense GL Voucher (Dr 5100 Staff Salary Expense, Cr 1120 Bank)
+        # Post Salary Expense GL Voucher (Dr 5100 Staff Salary Expense, Cr Selected Treasury/Bank/Cash)
         FinanceLedgerService.ensure_default_accounts(institution)
+        default_fund = InstitutionalFund.objects.filter(institution=institution, fund_code='GEN-01').first()
+        default_fund_id = default_fund.id if default_fund else None
         salary_exp_acc = ChartOfAccount.objects.filter(institution=institution, code='5100').first()
-        bank_acc = ChartOfAccount.objects.filter(institution=institution, code='1120').first()
+        payout_acc = None
+        if treasury_account_id:
+            payout_acc = ChartOfAccount.objects.filter(id=treasury_account_id, institution=institution, is_group=False).first()
+        if not payout_acc:
+            payout_code = '1110' if payment_method == PaymentMethod.CASH else '1120'
+            payout_acc = ChartOfAccount.objects.filter(institution=institution, code=payout_code).first()
+        if not payout_acc:
+            payout_acc = ChartOfAccount.objects.filter(institution=institution, code='1110').first()
 
-        if salary_exp_acc and bank_acc and total_net_batch > 0:
+        if salary_exp_acc and payout_acc and total_net_batch > 0:
             voucher = FinanceLedgerService.create_voucher(
                 institution=institution,
                 voucher_type=VoucherType.PAYMENT,
                 date_val=timezone.localdate(),
                 narration=f"Monthly Staff Payroll Disbursement for {payroll_month} ({payroll_run.total_staff_count} Staff)",
                 entries_data=[
-                    {"account_id": salary_exp_acc.id, "entry_type": EntryType.DEBIT, "amount": total_net_batch, "description": f"Staff Payroll {payroll_month}"},
-                    {"account_id": bank_acc.id, "entry_type": EntryType.CREDIT, "amount": total_net_batch, "description": f"Bank Payout {payroll_month}"},
+                    {"account_id": salary_exp_acc.id, "entry_type": EntryType.DEBIT, "amount": total_net_batch, "fund_id": default_fund_id, "description": f"Staff Payroll {payroll_month}"},
+                    {"account_id": payout_acc.id, "entry_type": EntryType.CREDIT, "amount": total_net_batch, "fund_id": default_fund_id, "description": f"Payroll Payout {payroll_month}"},
                 ],
                 created_by=processed_by,
                 reference_no=f"PAYROLL-{payroll_month}"
             )
             payroll_run.voucher = voucher
-            payroll_run.save()
+            payroll_run.save(update_fields=['voucher', 'updated_at'])
 
         return payroll_run
+
+    @staticmethod
+    @transaction.atomic
+    def disburse_salary_advance(advance: StaffSalaryAdvance, disbursed_by=None, treasury_account_id=None):
+        """Approve & disburse a staff salary advance with automated GL voucher posting."""
+        if advance.status == AdvanceStatus.DISBURSED:
+            raise ValueError("Salary advance has already been disbursed.")
+        if advance.status == AdvanceStatus.REPAID:
+            raise ValueError("Salary advance is already repaid.")
+
+        institution = advance.institution
+        FinanceLedgerService.ensure_default_accounts(institution)
+        advance_acc = ChartOfAccount.objects.filter(institution=institution, code='1150').first()
+        payout_acc = None
+        if treasury_account_id:
+            payout_acc = ChartOfAccount.objects.filter(id=treasury_account_id, institution=institution, is_group=False).first()
+        if not payout_acc:
+            payout_acc = ChartOfAccount.objects.filter(institution=institution, code='1110').first()
+
+        amt = Decimal(str(advance.principal_amount))
+        if advance_acc and payout_acc and amt > Decimal('0.00'):
+            FinanceLedgerService.create_voucher(
+                institution=institution,
+                voucher_type=VoucherType.PAYMENT,
+                date_val=timezone.localdate(),
+                narration=f"Staff Salary Advance Disbursement - {advance.staff.employee_id} ({advance.purpose or 'Advance'})",
+                entries_data=[
+                    {
+                        "account_id": advance_acc.id,
+                        "entry_type": EntryType.DEBIT,
+                        "amount": amt,
+                        "description": f"Advance to {advance.staff.employee_id}",
+                        "subledger_type": "STAFF",
+                        "subledger_id": str(advance.staff_id),
+                    },
+                    {
+                        "account_id": payout_acc.id,
+                        "entry_type": EntryType.CREDIT,
+                        "amount": amt,
+                        "description": f"Cash/Bank payout for advance {advance.staff.employee_id}",
+                        "subledger_type": "STAFF",
+                        "subledger_id": str(advance.staff_id),
+                    },
+                ],
+                created_by=disbursed_by,
+                reference_no=f"ADV-{str(advance.id)[:8].upper()}",
+            )
+
+        advance.status = AdvanceStatus.DISBURSED
+        advance.approved_by = disbursed_by
+        advance.save(update_fields=['status', 'approved_by', 'updated_at'])
+
+        FinancialAuditLog.objects.create(
+            institution=institution,
+            entity_type="SALARY_ADVANCE",
+            entity_id=str(advance.id),
+            action="DISBURSED",
+            performed_by=disbursed_by,
+            details={"staff_id": str(advance.staff_id), "amount": str(amt)},
+        )
+        return advance

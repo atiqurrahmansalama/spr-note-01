@@ -11,7 +11,7 @@ from django.utils import timezone
 def get_student_guardian_info(student):
     """
     Extracts primary guardian name, phone number, and linked User model for a Student.
-    Checks guardian_detail (primary/father/mother), student.detail, and linked GuardianProfile.
+    Checks guardian_detail (primary/father/mother), student.details, and linked GuardianProfile.
     """
     if not student:
         return ("Guardian", None, None)
@@ -36,7 +36,7 @@ def get_student_guardian_info(student):
             or guardian_name
         )
 
-    s_detail = getattr(student, "detail", None)
+    s_detail = getattr(student, "details", None)
     if s_detail:
         guardian_phone = (
             guardian_phone
@@ -99,7 +99,7 @@ def build_erp_notification_context(
         cls_obj = getattr(student, "student_class", None)
         sec_obj = getattr(student, "section", None)
         dept_obj = getattr(cls_obj, "department", None) if cls_obj else None
-        s_detail = getattr(student, "detail", None)
+        s_detail = getattr(student, "details", None)
         g_detail = getattr(student, "guardian_detail", None)
 
         ctx.update({
@@ -180,7 +180,7 @@ def build_sample_context_for_scope(institution, scope_id: str = "", student_id=N
 
     if institution:
         stu_qs = Student.objects.filter(institution=institution, is_deleted=False).select_related(
-            "student_class", "student_class__department", "section", "detail", "guardian_detail"
+            "student_class", "student_class__department", "section", "details", "guardian_detail"
         )
         if student_id:
             student = stu_qs.filter(id=student_id).first()

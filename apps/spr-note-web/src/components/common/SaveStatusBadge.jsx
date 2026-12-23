@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CheckCircleIcon, AlertCircleIcon } from '../ui/Icons';
+import { useTranslation } from '../../i18n';
 
 /**
  * SaveStatusBadge
@@ -12,6 +13,7 @@ import { CheckCircleIcon, AlertCircleIcon } from '../ui/Icons';
  * - Zero busy/spinning state (silent background persistence)
  */
 export default function SaveStatusBadge() {
+  const { t } = useTranslation('common');
   const [state, setState] = useState(null);
   const [visible, setVisible] = useState(false);
   const [isRendered, setIsRendered] = useState(false);
@@ -67,17 +69,21 @@ export default function SaveStatusBadge() {
           ? 'text-rose-500'
           : 'theme-accent'
       }`}
-      title={state.timestamp ? `Auto-saved at ${state.timestamp}` : 'Changes saved automatically'}
+      title={
+        state.timestamp
+          ? t('autoSavedAt', 'Auto-saved at {{time}}', { time: state.timestamp })
+          : t('changesSavedAutomatically', 'Changes saved automatically')
+      }
     >
       {state.status === 'error' ? (
         <>
           <AlertCircleIcon className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-          <span>{state.message || 'Save failed'}</span>
+          <span>{state.message || t('saveFailed', 'Save failed')}</span>
         </>
       ) : (
         <>
           <CheckCircleIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>{state.message || 'Auto-saved'}</span>
+          <span>{state.message || t('autoSaved', 'Auto-saved')}</span>
         </>
       )}
     </div>

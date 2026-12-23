@@ -10,7 +10,7 @@ import {
 import IconButton from "../ui/IconButton";
 import ActionMenu, { ActionMenuItem, ActionMenuHeader } from "../ui/ActionMenu";
 import SaveStatusBadge from "../common/SaveStatusBadge";
-import { LanguageSelector } from "../../i18n";
+import { LanguageSelector, useTranslation } from "../../i18n";
 import { NotificationBellDropdown } from "@/modules/notifications";
 import { useTheme } from "../../context/useTheme";
 import { useTenant } from "../../context/TenantContext";
@@ -51,6 +51,7 @@ export default function AppHeader({
   versionControl,
 }: AppHeaderProps) {
   const navigate = useNavigate();
+  const { t, formatNumber } = useTranslation("navigation");
   const themeContext = useTheme();
   const {
     availableInstitutions,
@@ -71,7 +72,8 @@ export default function AppHeader({
       return;
     }
     switchInstitution(targetId);
-    showToast(`Switched academic workspace to ${inst.name_en || inst.name}`, "success");
+    const instLabel = inst.name_en || inst.name || t("headerAcademicInstitution", "Academic Institution");
+    showToast(t("headerSwitchedWorkspace", "Switched academic workspace to {name}", { name: instLabel }), "success");
   };
 
   const handleSelectBranch = (inst: any, branch: any) => {
@@ -80,8 +82,13 @@ export default function AppHeader({
       switchInstitution(instId);
     }
     setActiveBranch?.(branch);
-    const branchLabel = getBranchDisplayName(branch) || branch.branch_name || branch.name_en || branch.name || "Branch";
-    showToast(`Switched campus branch to ${branchLabel}`, "success");
+    const branchLabel =
+      getBranchDisplayName(branch) ||
+      branch.branch_name ||
+      branch.name_en ||
+      branch.name ||
+      t("headerBranch", "Branch");
+    showToast(t("headerSwitchedBranch", "Switched campus branch to {name}", { name: branchLabel }), "success");
   };
 
   const handleSelectGlobal = () => {
@@ -89,7 +96,7 @@ export default function AppHeader({
       return;
     }
     switchInstitution("ALL");
-    showToast("Switched to Global All-Institutions view", "success");
+    showToast(t("headerSwitchedGlobal", "Switched to Global All-Institutions view"), "success");
   };
 
   const canSwitchHeaderContext = hasMultipleInstitutions || availableBranches.length > 0;
@@ -99,8 +106,8 @@ export default function AppHeader({
 
     if (isMultiTenantAdmin) {
       items.push({
-        label: "All Academies (Global Scope)",
-        subtitle: "Aggregate multi-campus workspace",
+        label: t("headerAllAcademies", "All Academies (Global Scope)"),
+        subtitle: t("headerAllAcademiesSub", "Aggregate multi-campus workspace"),
         active: activeTenantId === "ALL",
         icon: BuildingOfficeIcon,
         iconClassName: "theme-accent",
@@ -111,7 +118,7 @@ export default function AppHeader({
 
     availableInstitutions.forEach((inst: any) => {
       const isActive = String(inst.id) === String(activeTenantId);
-      const englishName = inst.name_en || inst.name || "Academic Institution";
+      const englishName = inst.name_en || inst.name || t("headerAcademicInstitution", "Academic Institution");
       const subParts: string[] = [];
       if (inst.code) subParts.push(inst.code);
       if (inst.district || inst.city) subParts.push(inst.district || inst.city);
@@ -153,7 +160,7 @@ export default function AppHeader({
                   branch.branch_name ||
                   branch.name_en ||
                   branch.name ||
-                  "Branch";
+                  t("headerBranch", "Branch");
 
                 return (
                   <button
@@ -184,7 +191,7 @@ export default function AppHeader({
     });
 
     return items;
-  }, [availableInstitutions, availableBranches, activeBranch, activeTenantId, isMultiTenantAdmin]);
+  }, [availableInstitutions, availableBranches, activeBranch, activeTenantId, isMultiTenantAdmin, t]);
 
   const institutionDisplayName =
     currentInstitution?.name_en ||
@@ -192,28 +199,28 @@ export default function AppHeader({
     user?.institution_name ||
     user?.institution_details?.name_en ||
     user?.institution_details?.name ||
-    (user?.staff_profile ? "Darus Salam Islamic School (DS)" : "");
+    (user?.staff_profile ? t("headerDefaultInstitution", "Campus Workspace") : "");
 
   return (
-    <header className="theme-bg-surface border-b theme-border px-4 py-2.5 flex justify-between items-center z-30 shadow-md shrink-0 relative">
+    <header className="theme-bg-surface border-0 px-4 py-2.5 flex justify-between items-center z-30 shadow-md shrink-0 relative">
       <div className="flex items-center gap-3 z-10 shrink-0">
         <IconButton
           icon={MenuIcon}
           size="md"
           variant="ghost"
           onClick={onToggleMenu}
-          title="Toggle Navigation Menu (Ctrl+M)"
-          ariaLabel="Toggle Navigation Menu"
+          title={t("headerToggleNavTooltip", "Toggle Navigation Menu (Ctrl+M)")}
+          ariaLabel={t("headerToggleNavAria", "Toggle Navigation Menu")}
         />
         
         <button 
           type="button"
           onClick={() => navigate("/dashboard")}
           className="flex items-center gap-2 cursor-pointer text-left group"
-          title="TaleemOS"
+          title={t("brandName", "TaleemOS")}
         >
           <span className="font-bold theme-text-primary text-lg tracking-wide group-hover:theme-accent transition-colors">
-            TaleemOS
+            {t("brandName", "TaleemOS")}
           </span>
         </button>
       </div>
@@ -227,13 +234,14 @@ export default function AppHeader({
               showChevron={false}
               size="md"
               variant="ghost"
-              menuClassName="w-80 sm:w-96 rounded-3xl p-2.5 shadow-2xl border theme-border"
-              buttonClassName="group/inst flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-2xl hover:theme-bg-elevated/40 active:scale-[0.98] transition cursor-pointer max-w-full border-0 shadow-none bg-transparent outline-hidden focus:outline-hidden ring-0"
+              borderless={true}
+              menuClassName="w-80 sm:w-96 theme-radius-card p-2.5 theme-shadow-popover theme-border-dropdown"
+              buttonClassName="group/inst flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 theme-radius-md hover:theme-bg-elevated/40 active:scale-[0.98] transition cursor-pointer max-w-full border-0 shadow-none bg-transparent outline-hidden focus:outline-hidden ring-0"
               header={
                 <ActionMenuHeader
-                  title="Switch Academy"
+                  title={t("headerSwitchAcademy", "Switch Academy")}
                   icon={BuildingOfficeIcon}
-                  count={availableInstitutions.length}
+                  count={formatNumber(availableInstitutions.length)}
                 />
               }
               label={
@@ -327,12 +335,17 @@ export default function AppHeader({
             }}
             title={
               themeContext.modeId === "light"
-                ? "Theme: Light (Click for Dark Mode)"
+                ? t("headerThemeLight", "Theme: Light (Click for Dark Mode)")
                 : themeContext.modeId === "dark"
-                ? "Theme: Dark (Click for System Theme)"
-                : `Theme: System (${themeContext.effectiveMode === "dark" ? "Dark" : "Light"} active - Click for Light Mode)`
+                ? t("headerThemeDark", "Theme: Dark (Click for System Theme)")
+                : t("headerThemeSystem", "Theme: System ({mode} active - Click for Light Mode)", {
+                    mode:
+                      themeContext.effectiveMode === "dark"
+                        ? t("headerDarkWord", "Dark")
+                        : t("headerLightWord", "Light"),
+                  })
             }
-            ariaLabel="Toggle Theme Mode (Light / Dark / System)"
+            ariaLabel={t("headerToggleThemeAria", "Toggle Theme Mode (Light / Dark / System)")}
             className="theme-accent"
           />
         )}
@@ -352,13 +365,17 @@ export default function AppHeader({
           type="button"
           onClick={() => navigate("/profile-settings")}
           className="p-0 bg-transparent border-0 cursor-pointer active:scale-95 group focus:outline-none flex items-center justify-center"
-          title="Open User Profile Settings"
-          aria-label="Open User Profile Settings"
+          title={t("headerProfileSettingsTooltip", "Open User Profile Settings")}
+          aria-label={t("headerProfileSettingsTooltip", "Open User Profile Settings")}
         >
           <div className="relative">
             <div className="w-8 h-8 rounded-full theme-bg-accent theme-accent-text text-xs font-bold flex items-center justify-center shadow-sm group-hover:opacity-90 transition-opacity overflow-hidden">
               {user?.avatar_url ? (
-                <img src={user.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                <img
+                  src={user.avatar_url}
+                  alt={t("headerAvatarAlt", "User Avatar")}
+                  className="w-full h-full object-cover"
+                />
               ) : (
                 avatarChar
               )}

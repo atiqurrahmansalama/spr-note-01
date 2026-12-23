@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
-import CustomInput from '@/components/ui/custom-input';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { CalculatorIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceAutoSave } from '../../hooks';
@@ -63,11 +63,12 @@ export const PayrollBatchRunnerDrawer: React.FC<PayrollBatchRunnerDrawerProps> =
     <form onSubmit={handleSubmit} className="flex flex-col h-full justify-between">
       <DrawerContainer padding="none" className="space-y-6 pt-2">
         <DrawerSection title={t('processPayroll', 'Payroll Execution Cycle')} icon={CalculatorIcon}>
-          <CustomInput
+          <ReusableCalendar
+            pickerMode="month"
             label={t('billingMonth', 'Target Payroll Month')}
-            type="month"
-            value={payrollMonth}
-            onChange={(val: string) => setPayrollMonth(String(val ?? ''))}
+            selectedDate={payrollMonth}
+            onSelectDate={(val: string) => setPayrollMonth(String(val ?? '').slice(0, 7))}
+            placeholder="Select Payroll Month & Year"
             required
           />
           <div className="mt-4 p-4 rounded-2xl theme-bg-app text-xs theme-text-secondary space-y-1.5">

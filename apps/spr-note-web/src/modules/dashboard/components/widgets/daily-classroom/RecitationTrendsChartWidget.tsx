@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../../../../i18n';
 import { useCanonicalProgressReports } from '../../../hooks/useCanonicalProgressReports';
 import { useRecent7DaysRange } from '../../../hooks/useRecent7DaysRange';
 import { useProgressAnalyticsEngine } from '../../../../learning/daily-classroom/components/progress-analytics/useProgressAnalyticsEngine';
@@ -25,10 +26,11 @@ export interface RecitationTrendsChartWidgetProps {
 export default function RecitationTrendsChartWidget({
   reports: propReports,
   defaultMetric = 'combined',
-  title = 'Daily Recitation Progress',
+  title,
   subtitle = '',
   className = '',
 }: RecitationTrendsChartWidgetProps) {
+  const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const [activeMetric, setActiveMetric] = useState<MetricType>(defaultMetric);
   const { reports: canonicalReports } = useCanonicalProgressReports();
@@ -42,7 +44,7 @@ export default function RecitationTrendsChartWidget({
     () => [
       {
         id: 'view-progress-reports',
-        label: 'View Detailed Reports',
+        label: t('viewDetailedReports', 'View Detailed Reports'),
         icon: DocumentTextIcon,
         onClick: () => navigate('/studies/progress-reports/records'),
       },
@@ -50,7 +52,7 @@ export default function RecitationTrendsChartWidget({
         divider: true,
       },
     ],
-    [navigate]
+    [navigate, t]
   );
 
   return (
@@ -69,7 +71,7 @@ export default function RecitationTrendsChartWidget({
         maxMetricValue={analytics.maxMetricValue}
         totalReports={analytics.totalReports}
         extraMenuItems={extraMenuItems}
-        title={title}
+        title={title || t('dailyRecitationProgressTitle', 'Daily Recitation Progress')}
         subtitle={subtitle}
         className="h-full flex-1"
       />

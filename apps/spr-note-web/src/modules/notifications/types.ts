@@ -76,36 +76,50 @@ export interface AvailableTag {
   description?: string;
 }
 
+export type TemplateLocaleCode = 'en' | 'bn' | 'ar' | 'ur';
+
 export interface NotificationTemplate {
   id: string;
   institution?: string;
   name: string;
+  name_i18n?: Partial<Record<TemplateLocaleCode, string>>;
   event_type: EventType;
   event_type_display?: string;
   scope_id?: string;
   subject?: string;
+  subject_i18n?: Partial<Record<TemplateLocaleCode, string>>;
   body: string;
+  body_i18n?: Partial<Record<TemplateLocaleCode, string>>;
   available_tags?: string[];
   default_channels?: TriggerChannel[];
   channel_overrides?: Record<string, string>;
+  channel_overrides_i18n?: Partial<Record<TemplateLocaleCode, Record<string, string>>>;
+  available_locales?: TemplateLocaleCode[];
   notification_type?: NotificationType;
   is_quick_action?: boolean;
+  is_global_default?: boolean;
   is_system_default?: boolean;
+  is_locked?: boolean;
   created_at?: string;
   updated_at?: string;
 }
 
 export interface TemplateFormData {
   name: string;
+  name_i18n: Partial<Record<TemplateLocaleCode, string>>;
   event_type: EventType;
   scope_id: string;
   subject: string;
+  subject_i18n: Partial<Record<TemplateLocaleCode, string>>;
   body: string;
+  body_i18n: Partial<Record<TemplateLocaleCode, string>>;
   available_tags: string[];
   default_channels: TriggerChannel[];
   channel_overrides: Record<string, string>;
+  channel_overrides_i18n: Partial<Record<TemplateLocaleCode, Record<string, string>>>;
   notification_type: NotificationType;
   is_quick_action: boolean;
+  is_global_default?: boolean;
 }
 
 export interface NotificationTriggerRule {
@@ -210,6 +224,7 @@ export interface ManualBroadcastPayload {
 export interface TemplatePreviewPayload {
   subject?: string;
   body: string;
+  language?: TemplateLocaleCode;
   channel_overrides?: Record<string, string>;
   scope_id?: string;
   student_id?: number | null;

@@ -278,6 +278,34 @@ export const seedDefaultTemplates = async (): Promise<{ status: string; message:
   return await response.json();
 };
 
+export interface TemplateSelfTestResponse {
+  status: string;
+  message: string;
+  recipient_name: string;
+  recipient_id: string;
+  channels: string[];
+  results: Record<string, { status?: string; error?: string; id?: string }>;
+}
+
+export const sendTemplateQuickTestToSelf = async (
+  id: string,
+  channels?: string[],
+  language?: string
+): Promise<TemplateSelfTestResponse> => {
+  const payload: Record<string, any> = {};
+  if (channels && channels.length > 0) payload.channels = channels;
+  if (language) payload.language = language;
+  const response = await fetchWithAuth(`/api/v1/notifications/templates/${id}/test-send-self/`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(extractErrorMessage(errData, `Failed to send self-test notification (Status: ${response.status})`));
+  }
+  return await response.json();
+};
+
 // ==========================================
 // 4. AUTOMATED TRIGGER RULES
 // ==========================================

@@ -100,7 +100,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   const modalContent = (
     <div
-      className={`fixed inset-0 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/60 dark:bg-black/80 animate-fade-in text-left font-sans ${overlayClassName}`}
+      className={`fixed inset-0 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/60 dark:bg-black/80 animate-fade-in text-start font-sans ${overlayClassName}`}
       style={{ zIndex }}
       onClick={(e) => {
         if (closeOnOverlayClick && e.target === e.currentTarget) {
@@ -109,7 +109,7 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
-        className={`w-full ${currentSizeClass} rounded-2xl sm:rounded-3xl theme-bg-surface border theme-border shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[88vh] transform transition-all animate-scale-up ${className}`}
+        className={`w-full ${currentSizeClass} theme-radius-modal theme-bg-surface theme-border-surface theme-shadow-modal overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[88vh] transform transition-all animate-scale-up ${className}`}
         role="dialog"
         aria-modal="true"
       >

@@ -5,6 +5,7 @@ import CustomInput from '@/components/ui/custom-input';
 import CustomButton from '@/components/ui/CustomButton';
 import IconButton from '@/components/ui/IconButton';
 import TemplateTextarea from '@/components/ui/TemplateTextarea';
+import ReusableDateTimePicker from '@/components/common/ReusableDateTimePicker';
 import {
   SendIcon,
   SparklesIcon,
@@ -149,7 +150,6 @@ export default function QuickNotificationModal({
 
         const matched =
           (defaultTemplateId && list.find((tpl) => tpl.id === defaultTemplateId)) ||
-          list.find((tpl) => tpl.scope_id === scopeId && tpl.is_quick_action) ||
           list.find((tpl) => tpl.scope_id === scopeId) ||
           list.find((tpl) => tpl.event_type === (eventType || scopeBlueprint.eventType)) ||
           list[0];
@@ -496,9 +496,8 @@ export default function QuickNotificationModal({
               />
             </div>
 
-            <CustomInput
+            <ReusableDateTimePicker
               label={t('broadcast.scheduleLabel', 'Schedule Dispatch Time (Optional)')}
-              type="datetime-local"
               size="sm"
               value={scheduledFor}
               onChange={(val: string) => setScheduledFor(val)}

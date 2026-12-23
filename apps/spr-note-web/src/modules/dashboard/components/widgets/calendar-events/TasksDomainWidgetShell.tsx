@@ -7,6 +7,7 @@
 
 import React, { Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../../../../i18n';
 import {
   CheckCircleIcon,
   DutyIcon,
@@ -48,6 +49,7 @@ export default function TasksDomainWidgetShell({
   title,
   className = '',
 }: TasksDomainWidgetShellProps) {
+  const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { openDrawer } = useRightSidebar();
   const { isSectionEnabled } = useFeatureControl();
@@ -58,7 +60,11 @@ export default function TasksDomainWidgetShell({
   const canViewOfficialDuties = isTasksTabEnabled && isSectionEnabled('calendar_view_official_duties');
   const canManageOfficialDuties = canViewOfficialDuties && isSectionEnabled('calendar_manage_official_duties');
 
-  const resolvedTitle = title || (viewScope === 'duties' ? 'Official Duties' : 'My Tasks');
+  const resolvedTitle =
+    title ||
+    (viewScope === 'duties'
+      ? t('officialDutiesTitle', 'Official Duties')
+      : t('myTasksTitle', 'My Tasks'));
   const todayStr = new Date().toISOString().split('T')[0];
 
   const handleOpenTaskDrawer = (task?: UserPersonalTask | null, date?: string) => {
@@ -106,7 +112,7 @@ export default function TasksDomainWidgetShell({
             onClick={handleNavigateToHub}
             className="px-1.5 py-1 text-[11px] @sm:text-xs font-semibold theme-text-secondary hover:theme-text-primary hover:underline transition-colors cursor-pointer border-0 bg-transparent select-none shrink-0"
           >
-            Full View
+            {t('fullView', 'Full View')}
           </button>
 
           {viewScope === 'duties' && canManageOfficialDuties && (
@@ -114,11 +120,11 @@ export default function TasksDomainWidgetShell({
               type="button"
               onClick={() => handleOpenDutyDrawer(null)}
               className="px-2 py-1 @sm:px-2.5 @sm:py-1.5 rounded-xl text-[11px] @sm:text-xs font-semibold theme-bg-accent theme-accent-text hover:brightness-105 transition-all flex items-center gap-1 cursor-pointer border-0 shadow-2xs shrink-0"
-              title="Assign Duty"
+              title={t('assignDuty', 'Assign Duty')}
             >
               <PlusIcon className="w-3.5 h-3.5" />
-              <span className="inline @[480px]:hidden">Add</span>
-              <span className="hidden @[480px]:inline">Assign</span>
+              <span className="inline @[480px]:hidden">{t('addShort', 'Add')}</span>
+              <span className="hidden @[480px]:inline">{t('assign', 'Assign')}</span>
             </button>
           )}
 
@@ -127,11 +133,11 @@ export default function TasksDomainWidgetShell({
               type="button"
               onClick={() => handleOpenTaskDrawer(null)}
               className="px-2 py-1 @sm:px-2.5 @sm:py-1.5 rounded-xl text-[11px] @sm:text-xs font-semibold theme-bg-accent theme-accent-text hover:brightness-105 transition-all flex items-center gap-1 cursor-pointer border-0 shadow-2xs shrink-0"
-              title="Add New Task"
+              title={t('addNewTask', 'Add New Task')}
             >
               <PlusIcon className="w-3.5 h-3.5" />
-              <span className="inline @[480px]:hidden">Add</span>
-              <span className="hidden @[480px]:inline">New Task</span>
+              <span className="inline @[480px]:hidden">{t('addShort', 'Add')}</span>
+              <span className="hidden @[480px]:inline">{t('newTask', 'New Task')}</span>
             </button>
           )}
         </div>

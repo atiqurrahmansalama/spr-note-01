@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../../i18n';
 import type { DashboardLayoutItem, DashboardRole, WidgetColSpan } from '../types';
 import { WIDGET_REGISTRY, isWidgetFeaturePermitted } from '../widgetRegistry';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
@@ -61,6 +62,7 @@ function getWidgetHeightBounds(minHeight?: number, maxHeight?: number) {
 
 interface WidgetErrorBoundaryProps {
   widgetTitle: string;
+  unavailableText: string;
   children: React.ReactNode;
 }
 
@@ -95,7 +97,7 @@ class WidgetErrorBoundary extends React.Component<WidgetErrorBoundaryProps, Widg
             {this.props.widgetTitle}
           </div>
           <p className="text-[11px] theme-text-secondary max-w-xs leading-relaxed">
-            Widget is temporarily unavailable. Check data configuration or reload view.
+            {this.props.unavailableText}
           </p>
         </div>
       );
@@ -496,6 +498,7 @@ export default function DashboardGridEngine({
     onUpdateItems(updated);
   };
 
+  const { t, formatNumber } = useTranslation('dashboard');
   const { isFeatureEnabled: contextIsFeatureEnabled } = useFeatureControl();
   const effectiveIsFeatureEnabled = isFeatureEnabledOverride || contextIsFeatureEnabled;
 
@@ -520,10 +523,14 @@ export default function DashboardGridEngine({
           </div>
           <div className="space-y-1.5">
             <h3 className="text-base font-bold theme-text-primary">
-              No Widgets Permitted for this Workspace
+              {t('noWidgetsPermittedWorkspace', 'No Widgets Permitted for this Workspace')}
             </h3>
             <p className="text-xs theme-text-secondary max-w-md leading-relaxed">
-              No dashboard widgets are currently enabled for &quot;{(normalizeRoleCode(role) || 'USER').replace(/_/g, ' ')}&quot; under App Management &rarr; Feature &amp; Module Control, or all widgets are hidden in Workspace Customizer.
+              {t(
+                'noWidgetsPermittedWorkspaceDesc',
+                'No dashboard widgets are currently enabled for "{role}" under App Management → Feature & Module Control, or all widgets are hidden in Workspace Customizer.',
+                { role: (normalizeRoleCode(role) || 'USER').replace(/_/g, ' ') }
+              )}
             </p>
           </div>
           {(onOpenWidgetCatalog || isSuperAdmin) && (
@@ -535,7 +542,7 @@ export default function DashboardGridEngine({
                   className="px-4 py-2 rounded-xl theme-bg-accent theme-accent-text text-xs font-bold shadow-md hover:opacity-90 transition-all cursor-pointer flex items-center gap-2 border-0 ring-0"
                 >
                   <Squares2X2Icon className="w-4 h-4" />
-                  <span>Open Workspace Customizer</span>
+                  <span>{t('openWorkspaceCustomizer', 'Open Workspace Customizer')}</span>
                 </button>
               )}
               {isSuperAdmin && (
@@ -545,7 +552,7 @@ export default function DashboardGridEngine({
                   className="px-4 py-2 rounded-xl theme-bg-app hover:theme-bg-sub theme-text-primary text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-2 border-0 ring-0"
                 >
                   <ShieldCheckIcon className="w-4 h-4" />
-                  <span>Configure in Feature Control</span>
+                  <span>{t('configureInFeatureControl', 'Configure in Feature Control')}</span>
                 </button>
               )}
             </div>
@@ -619,28 +626,28 @@ export default function DashboardGridEngine({
                       <div className="flex items-center gap-1.5 min-w-0 flex-1 cursor-grab active:cursor-grabbing">
                         <GripVerticalIcon className="w-3.5 h-3.5 theme-text-secondary shrink-0" />
                         <span className="text-[11px] font-bold theme-text-primary truncate">
-                          {widgetDef.title}
+                          {t(`widgetTitle_${widgetDef.id}`, widgetDef.title)}
                         </span>
                         <span
                           className="hidden @[260px]:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded theme-bg-sub theme-text-secondary shrink-0 whitespace-nowrap"
                           title={
                             isDesktopLayout
                               ? undefined
-                              : 'Auto-sized on smaller screens (desktop custom size preserved)'
+                              : t('autoSizedTooltip', 'Auto-sized on smaller screens (desktop custom size preserved)')
                           }
                         >
                           {isDesktopLayout
-                            ? `${widthPct}% • ${effectiveHeight ? `${effectiveHeight}px` : 'Auto H'}`
-                            : 'Auto'}
+                            ? `${formatNumber(widthPct)}% • ${effectiveHeight ? `${formatNumber(effectiveHeight)}px` : t('autoHeightShort', 'Auto H')}`
+                            : t('autoWidthLabel', 'Auto')}
                         </span>
                         {isDesktopLayout && effectiveHeight !== undefined && !isResizingThis && (
                           <button
                             type="button"
                             onClick={() => handleResetHeight(layoutItem.widgetId)}
                             className="hidden @[300px]:inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded theme-bg-accent-soft theme-accent hover:brightness-105 cursor-pointer border-0 shrink-0 whitespace-nowrap"
-                            title="Reset custom height to automatic content height"
+                            title={t('resetCustomHeightTitle', 'Reset custom height to automatic content height')}
                           >
-                            Auto
+                            {t('autoWidthLabel', 'Auto')}
                           </button>
                         )}
                       </div>
@@ -651,10 +658,10 @@ export default function DashboardGridEngine({
                             type="button"
                             onClick={() => handleCycleWidth(layoutItem.widgetId)}
                             className="px-1.5 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0 whitespace-nowrap"
-                            title="Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border"
+                            title={t('cycleWidthTitle', 'Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border')}
                           >
                             <Squares2X2Icon className="w-3 h-3 theme-accent shrink-0" />
-                            <span>{widthPct}%</span>
+                            <span>{formatNumber(widthPct)}%</span>
                           </button>
                         )}
 
@@ -663,7 +670,7 @@ export default function DashboardGridEngine({
                           disabled={index === 0}
                           onClick={() => handleMoveStep(layoutItem.widgetId, 'UP')}
                           className="p-1 rounded-lg theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary disabled:opacity-40 cursor-pointer border-0"
-                          title="Move Up"
+                          title={t('moveUp', 'Move Up')}
                         >
                           <ArrowUpIcon className="w-3 h-3" />
                         </button>
@@ -673,7 +680,7 @@ export default function DashboardGridEngine({
                           disabled={index === displayItems.length - 1}
                           onClick={() => handleMoveStep(layoutItem.widgetId, 'DOWN')}
                           className="p-1 rounded-lg theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary disabled:opacity-40 cursor-pointer border-0"
-                          title="Move Down"
+                          title={t('moveDown', 'Move Down')}
                         >
                           <ArrowDownIcon className="w-3 h-3" />
                         </button>
@@ -695,7 +702,7 @@ export default function DashboardGridEngine({
                         )
                       }
                       className="absolute -right-2 top-0 w-4 h-full cursor-col-resize z-30 flex items-center justify-center group/resize select-none touch-none"
-                      title="Drag horizontally to resize width smoothly"
+                      title={t('dragHorizResize', 'Drag horizontally to resize width smoothly')}
                     >
                       <div className="w-1.5 h-10 rounded-full theme-bg-surface shadow-md group-hover/resize:theme-bg-accent group-hover/resize:h-14 transition-all" />
                     </div>
@@ -716,7 +723,9 @@ export default function DashboardGridEngine({
                         )
                       }
                       className="absolute left-0 -bottom-2 w-full h-4 cursor-row-resize z-30 flex items-center justify-center group/resize-bottom select-none touch-none"
-                      title={`Drag vertically to resize height (min ${minH}px)`}
+                      title={t('dragVertResize', 'Drag vertically to resize height (min {minH}px)', {
+                        minH: formatNumber(minH),
+                      })}
                     >
                       <div className="h-1.5 w-16 rounded-full theme-bg-surface shadow-md group-hover/resize-bottom:theme-bg-accent group-hover/resize-bottom:w-24 transition-all" />
                     </div>
@@ -737,7 +746,10 @@ export default function DashboardGridEngine({
                         )
                       }
                       className="absolute -right-2.5 -bottom-2.5 w-6 h-6 cursor-se-resize z-40 flex items-center justify-center group/resize-corner select-none touch-none"
-                      title="Drag corner diagonally to resize proportionally (hold Shift for freeform)"
+                      title={t(
+                        'dragCornerResize',
+                        'Drag corner diagonally to resize proportionally (hold Shift for freeform)'
+                      )}
                     >
                       <div className="w-3 h-3 rounded-full theme-bg-accent/70 shadow-md border-0 group-hover/resize-corner:scale-125 group-hover/resize-corner:theme-bg-accent transition-all" />
                     </div>
@@ -765,10 +777,16 @@ export default function DashboardGridEngine({
                         : '[&>*]:!h-auto'
                     }`}
                   >
-                    <WidgetErrorBoundary widgetTitle={widgetDef.title}>
+                    <WidgetErrorBoundary
+                      widgetTitle={t(`widgetTitle_${widgetDef.id}`, widgetDef.title)}
+                      unavailableText={t(
+                        'widgetUnavailableDesc',
+                        'Widget is temporarily unavailable. Check data configuration or reload view.'
+                      )}
+                    >
                       <DeferredWidgetMount
                         isImmediate={index < 3 || isEditMode}
-                        title={widgetDef.title}
+                        title={t(`widgetTitle_${widgetDef.id}`, widgetDef.title)}
                       >
                         <WidgetComponent {...widgetProps} />
                       </DeferredWidgetMount>

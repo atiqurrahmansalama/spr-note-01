@@ -18,6 +18,8 @@ from core.models.finance import (
     FeeHead,
     FeeStructure,
     StudentFeeWaiver,
+    StudentMonthlyFeePlan,
+    StudentFeePlanItem,
     StudentInvoice,
     StudentInvoiceItem,
     MoneyReceipt,
@@ -44,6 +46,8 @@ from core.serializers.finance import (
     FeeHeadSerializer,
     FeeStructureSerializer,
     StudentFeeWaiverSerializer,
+    StudentMonthlyFeePlanSerializer,
+    StudentFeePlanItemSerializer,
     StudentInvoiceSerializer,
     StudentInvoiceItemSerializer,
     MoneyReceiptSerializer,
@@ -60,9 +64,19 @@ from core.services.finance_service import (
     FinanceBillingService,
     FinancePayrollService,
 )
+from core.permissions import HasFinanceAccess
 from core.services import get_scoped_tenant_id
 from core.models.institutions import AcademicInstitution
 from core.models.students import Student
+
+
+def _parse_iso_date(raw_val):
+    if not raw_val:
+        return None
+    try:
+        return datetime.strptime(str(raw_val).strip()[:10], '%Y-%m-%d').date()
+    except ValueError:
+        return None
 
 
 def _resolve_finance_institution(request):
@@ -103,7 +117,10 @@ def _ensure_fiscal_year_open(institution, target_date):
 
 
 class TenantFinanceBaseMixin:
-    """Ensures strict multi-tenant isolation for all finance operations"""
+    """Ensures strict multi-tenant isolation and RBAC for all finance operations"""
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'nav_finance'
+
     def get_queryset(self):
         user = self.request.user
         if not user.is_authenticated:
@@ -120,7 +137,8 @@ class TenantFinanceBaseMixin:
 
 class FinanceDashboardKpiView(views.APIView):
     """Aggregate high-level financial KPIs and metrics"""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_dashboard'
 
     def get(self, request):
         institution = _resolve_finance_institution(request)
@@ -128,14 +146,17 @@ class FinanceDashboardKpiView(views.APIView):
             return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         
         FinanceLedgerService.ensure_default_accounts(institution)
-        kpis = FinanceLedgerService.get_financial_kpis(institution)
+        start_date = _parse_iso_date(request.query_params.get('start_date'))
+        end_date = _parse_iso_date(request.query_params.get('end_date'))
+        kpis = FinanceLedgerService.get_financial_kpis(institution, start_date=start_date, end_date=end_date)
         return Response(kpis, status=status.HTTP_200_OK)
 
 
 class InstitutionalFundViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = InstitutionalFund.objects.all()
     serializer_class = InstitutionalFundSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_general_ledger'
     filterset_fields = ['fund_type', 'is_active']
     search_fields = ['name', 'fund_code']
 
@@ -143,13 +164,15 @@ class InstitutionalFundViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 class FiscalYearViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = FiscalYear.objects.all()
     serializer_class = FiscalYearSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_general_ledger'
 
 
 class ChartOfAccountViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = ChartOfAccount.objects.all().select_related('parent_account', 'fund')
     serializer_class = ChartOfAccountSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_general_ledger'
     filterset_fields = ['category', 'fund', 'is_group', 'is_active']
     search_fields = ['code', 'name_en', 'name_bn']
 
@@ -166,11 +189,22 @@ class ChartOfAccountViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 
 
 class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
-    queryset = FinancialVoucher.objects.all().select_related('branch', 'created_by').prefetch_related('entries__account')
+    queryset = FinancialVoucher.objects.all().select_related('branch', 'created_by', 'approved_by').prefetch_related('entries__account', 'entries__fund')
     serializer_class = FinancialVoucherSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_general_ledger'
     filterset_fields = ['voucher_type', 'status', 'branch', 'date']
     search_fields = ['voucher_number', 'reference_no', 'narration']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        start_date = _parse_iso_date(self.request.query_params.get('start_date'))
+        end_date = _parse_iso_date(self.request.query_params.get('end_date'))
+        if start_date:
+            qs = qs.filter(date__gte=start_date)
+        if end_date:
+            qs = qs.filter(date__lte=end_date)
+        return qs
 
     def create(self, request, *args, **kwargs):
         institution = _resolve_finance_institution(request)
@@ -182,6 +216,8 @@ class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         reference_no = request.data.get('reference_no', '')
         entries = request.data.get('entries', [])
         branch_id = request.data.get('branch')
+        requested_status = str(request.data.get('status', VoucherStatus.POSTED)).upper()
+        target_status = VoucherStatus.DRAFT if requested_status == VoucherStatus.DRAFT else VoucherStatus.POSTED
 
         if not entries or len(entries) < 2:
             return Response({"error": "A double-entry voucher must contain at least two entries."}, status=status.HTTP_400_BAD_REQUEST)
@@ -202,55 +238,74 @@ class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
                 created_by=request.user,
                 reference_no=reference_no,
                 branch=branch_obj,
+                voucher_status=target_status,
+                approved_by=request.user if target_status == VoucherStatus.POSTED else None,
             )
             serializer = self.get_serializer(voucher)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['post'], url_path='reverse-voucher')
-    @transaction.atomic
-    def reverse_voucher(self, request, pk=None):
+    @action(detail=True, methods=['post'], url_path='approve-voucher')
+    def approve_voucher(self, request, pk=None):
+        """Maker-Checker approval: post a DRAFT voucher to General Ledger, Funds & Budgets."""
         voucher = self.get_object()
-        if voucher.status == VoucherStatus.REVERSED:
-            return Response({"error": "Voucher is already reversed."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             _ensure_fiscal_year_open(voucher.institution, voucher.date)
+            posted = FinanceLedgerService.post_draft_voucher(voucher, approved_by=request.user)
+            return Response(self.get_serializer(posted).data, status=status.HTTP_200_OK)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-        for entry in voucher.entries.select_related('account').all():
-            acc = entry.account
-            amt = Decimal(str(entry.amount))
-            if acc.category in [AccountCategory.ASSET, AccountCategory.EXPENSE]:
-                if entry.entry_type == EntryType.DEBIT:
-                    acc.current_balance = F('current_balance') - amt
-                else:
-                    acc.current_balance = F('current_balance') + amt
-            else:
-                if entry.entry_type == EntryType.CREDIT:
-                    acc.current_balance = F('current_balance') - amt
-                else:
-                    acc.current_balance = F('current_balance') + amt
-            acc.save(update_fields=['current_balance'])
-
-        voucher.status = VoucherStatus.REVERSED
-        voucher.save(update_fields=['status'])
+    @action(detail=True, methods=['post'], url_path='reject-voucher')
+    def reject_voucher(self, request, pk=None):
+        """Maker-Checker rejection: cancel a DRAFT voucher without affecting ledger balances."""
+        voucher = self.get_object()
+        if voucher.status != VoucherStatus.DRAFT:
+            return Response({"error": "Only DRAFT vouchers can be rejected."}, status=status.HTTP_400_BAD_REQUEST)
+        reason = request.data.get('reason', '')
+        voucher.status = VoucherStatus.CANCELLED
+        voucher.save(update_fields=['status', 'updated_at'])
         FinancialAuditLog.objects.create(
             institution=voucher.institution,
             entity_type="VOUCHER",
             entity_id=str(voucher.id),
-            action="REVERSED",
+            action="REJECTED",
             performed_by=request.user,
-            details={"voucher_number": voucher.voucher_number}
+            details={"voucher_number": voucher.voucher_number, "reason": reason},
         )
         return Response(self.get_serializer(voucher).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='reverse-voucher')
+    def reverse_voucher(self, request, pk=None):
+        """Audit-compliant reversal via immutable mirrored Journal Voucher."""
+        voucher = self.get_object()
+        try:
+            _ensure_fiscal_year_open(voucher.institution, voucher.date)
+            reversed_vch = FinanceLedgerService.reverse_voucher_with_entry(
+                voucher,
+                performed_by=request.user,
+                reason=request.data.get('reason', ''),
+            )
+            return Response(self.get_serializer(reversed_vch).data, status=status.HTTP_200_OK)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'], url_path='reconcile-balances')
+    def reconcile_balances(self, request):
+        """Rebuild all COA, Fund & DepartmentBudget balances strictly from posted ledger entries."""
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
+        result = FinanceLedgerService.reconcile_all_balances(institution)
+        return Response(result, status=status.HTTP_200_OK)
 
 
 class FeeHeadViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = FeeHead.objects.all().select_related('gl_account')
     serializer_class = FeeHeadSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_student_billing'
     filterset_fields = ['frequency', 'is_optional', 'is_active']
     search_fields = ['name', 'code']
 
@@ -258,14 +313,16 @@ class FeeHeadViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 class FeeStructureViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = FeeStructure.objects.all().select_related('fee_head', 'student_class', 'student_group', 'department', 'branch')
     serializer_class = FeeStructureSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_student_billing'
     filterset_fields = ['fee_head', 'student_class', 'student_group', 'branch', 'is_active']
 
 
 class StudentFeeWaiverViewSet(viewsets.ModelViewSet):
     queryset = StudentFeeWaiver.objects.all().select_related('student', 'fee_head', 'approved_by')
     serializer_class = StudentFeeWaiverSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_student_billing'
     filterset_fields = ['waiver_type', 'fee_head', 'is_active']
     search_fields = ['student__name_en', 'student__uniq_id', 'reason']
 
@@ -279,10 +336,44 @@ class StudentFeeWaiverViewSet(viewsets.ModelViewSet):
         serializer.save(approved_by=self.request.user)
 
 
+class StudentMonthlyFeePlanViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
+    queryset = StudentMonthlyFeePlan.objects.all().select_related('student', 'academic_session').prefetch_related('items__fee_head')
+    serializer_class = StudentMonthlyFeePlanSerializer
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_student_billing'
+    filterset_fields = ['student', 'academic_session', 'is_active']
+
+    def create(self, request, *args, **kwargs):
+        institution = _resolve_finance_institution(request)
+        if not institution:
+            return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
+        student_id = request.data.get('student') or request.data.get('student_id')
+        if not student_id:
+            return Response({"error": "Student ID is required."}, status=status.HTTP_400_BAD_REQUEST)
+        from core.models.students import Student
+        student = Student.objects.filter(id=student_id, institution=institution).first()
+        if not student:
+            return Response({"error": "Student not found."}, status=status.HTTP_404_NOT_FOUND)
+        items = request.data.get('items') or request.data.get('fee_plan_items') or []
+        plan = FinanceBillingService.sync_student_fee_plan(
+            student=student,
+            institution=institution,
+            fee_plan_items=items,
+            session_year=request.data.get('session_year', ''),
+            effective_from=request.data.get('effective_from') or None,
+            notes=request.data.get('notes', ''),
+            created_by=request.user,
+        )
+        if not plan:
+            return Response({"error": "At least one valid fee plan item is required."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(plan).data, status=status.HTTP_201_CREATED)
+
+
 class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = StudentInvoice.objects.all().select_related('student', 'academic_session').prefetch_related('items__fee_head')
     serializer_class = StudentInvoiceSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_student_billing'
     filterset_fields = ['billing_month', 'status', 'student__student_class', 'student__branch']
     search_fields = ['invoice_number', 'student__name_en', 'student__uniq_id']
 
@@ -304,7 +395,14 @@ class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         if (not billing_month and not billing_months) or not due_date_str:
             return Response({"error": "Billing month and due date are required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        due_date = datetime.strptime(due_date_str, '%Y-%m-%d').date()
+        due_date = _parse_iso_date(due_date_str)
+        if not due_date:
+            return Response({"error": "Invalid due_date format (expected YYYY-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            _ensure_fiscal_year_open(institution, due_date)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         result = FinanceBillingService.generate_batch_invoices(
             institution=institution,
@@ -327,11 +425,22 @@ class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 
 
 class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
-    queryset = MoneyReceipt.objects.all().select_related('student', 'invoice', 'collected_by', 'branch').prefetch_related('allocations__invoice_item__fee_head')
+    queryset = MoneyReceipt.objects.all().select_related('student', 'invoice', 'collected_by', 'branch', 'voucher').prefetch_related('allocations__invoice_item__fee_head')
     serializer_class = MoneyReceiptSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_student_billing'
     filterset_fields = ['payment_method', 'status', 'payment_date', 'branch']
     search_fields = ['receipt_number', 'student__name_en', 'student__uniq_id', 'transaction_ref']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        start_date = _parse_iso_date(self.request.query_params.get('start_date'))
+        end_date = _parse_iso_date(self.request.query_params.get('end_date'))
+        if start_date:
+            qs = qs.filter(payment_date__gte=start_date)
+        if end_date:
+            qs = qs.filter(payment_date__lte=end_date)
+        return qs
 
     @action(detail=False, methods=['post'], url_path='collect-pos-payment')
     def collect_pos_payment(self, request):
@@ -394,25 +503,14 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         receipt.status = ReceiptStatus.CANCELLED
         receipt.save(update_fields=['status'])
 
-        # Also reverse linked GL voucher if posted so cash/revenue ledger balances stay identical
+        # Audit-compliant linked GL voucher reversal (posts immutable mirrored reversing JV)
         linked_voucher = getattr(receipt, 'voucher', None)
         if linked_voucher and linked_voucher.status == VoucherStatus.POSTED:
-            for entry in linked_voucher.entries.select_related('account').all():
-                acc = entry.account
-                amt = Decimal(str(entry.amount))
-                if acc.category in [AccountCategory.ASSET, AccountCategory.EXPENSE]:
-                    if entry.entry_type == EntryType.DEBIT:
-                        acc.current_balance = F('current_balance') - amt
-                    else:
-                        acc.current_balance = F('current_balance') + amt
-                else:
-                    if entry.entry_type == EntryType.CREDIT:
-                        acc.current_balance = F('current_balance') - amt
-                    else:
-                        acc.current_balance = F('current_balance') + amt
-                acc.save(update_fields=['current_balance'])
-            linked_voucher.status = VoucherStatus.REVERSED
-            linked_voucher.save(update_fields=['status'])
+            FinanceLedgerService.reverse_voucher_with_entry(
+                linked_voucher,
+                performed_by=request.user,
+                reason=f"Receipt #{receipt.receipt_number} cancelled",
+            )
         FinancialAuditLog.objects.create(
             institution=receipt.institution,
             entity_type="RECEIPT",
@@ -427,10 +525,12 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     def record_print(self, request, pk=None):
         """Audit print count increment on thermal or multi-copy printing"""
         receipt = self.get_object()
-        receipt.print_count = F('print_count') + 1
-        receipt.last_printed_at = timezone.now()
-        receipt.save(update_fields=['print_count', 'last_printed_at'])
-        return Response({"status": "Print audit updated", "print_count": receipt.print_count + 1})
+        MoneyReceipt.objects.filter(id=receipt.id).update(
+            print_count=F('print_count') + 1,
+            last_printed_at=timezone.now(),
+        )
+        receipt.refresh_from_db(fields=['print_count'])
+        return Response({"status": "Print audit updated", "print_count": receipt.print_count})
 
 
 class PublicReceiptVerificationView(views.APIView):
@@ -472,7 +572,8 @@ class PublicReceiptVerificationView(views.APIView):
 class StaffPayHeadViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = StaffPayHead.objects.all().select_related('gl_account')
     serializer_class = StaffPayHeadSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_staff_payroll'
     filterset_fields = ['head_type', 'is_active']
     search_fields = ['name', 'code']
 
@@ -480,7 +581,8 @@ class StaffPayHeadViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 class StaffSalaryStructureItemViewSet(viewsets.ModelViewSet):
     queryset = StaffSalaryStructureItem.objects.all().select_related('staff', 'pay_head')
     serializer_class = StaffSalaryStructureItemSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_staff_payroll'
     filterset_fields = ['staff', 'pay_head', 'calculation_type', 'is_active']
 
     def get_queryset(self):
@@ -493,23 +595,31 @@ class StaffSalaryStructureItemViewSet(viewsets.ModelViewSet):
 class StaffSalaryAdvanceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = StaffSalaryAdvance.objects.all().select_related('staff', 'approved_by')
     serializer_class = StaffSalaryAdvanceSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_staff_payroll'
     filterset_fields = ['status', 'staff']
     search_fields = ['staff__employee_id', 'purpose']
 
     @action(detail=True, methods=['post'], url_path='disburse')
     def disburse(self, request, pk=None):
         advance = self.get_object()
-        advance.status = 'DISBURSED'
-        advance.approved_by = request.user
-        advance.save()
-        return Response({"message": "Salary advance approved and marked disbursed."})
+        try:
+            _ensure_fiscal_year_open(advance.institution, timezone.localdate())
+            disbursed = FinancePayrollService.disburse_salary_advance(
+                advance,
+                disbursed_by=request.user,
+                treasury_account_id=request.data.get('treasury_account_id'),
+            )
+            return Response(self.get_serializer(disbursed).data, status=status.HTTP_200_OK)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class StaffPayrollRunViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = StaffPayrollRun.objects.all().select_related('processed_by', 'voucher').prefetch_related('payslips__staff__department')
     serializer_class = StaffPayrollRunSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_staff_payroll'
     filterset_fields = ['payroll_month', 'status']
 
     @action(detail=False, methods=['post'], url_path='process-month')
@@ -518,16 +628,25 @@ class StaffPayrollRunViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         if not institution:
             return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         payroll_month = request.data.get('payroll_month')
+        payment_method = request.data.get('payment_method', 'BANK')
+        treasury_account_id = request.data.get('treasury_account_id')
+        deduct_absents = bool(request.data.get('deduct_absents', True))
 
         if not payroll_month:
             return Response({"error": "Payroll month is required (e.g. 2026-09)."}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Validate fiscal year lock against the actual payroll month date
+        target_fy_date = _parse_iso_date(f"{str(payroll_month)[:7]}-01") or timezone.localdate()
+
         try:
-            _ensure_fiscal_year_open(institution, timezone.localdate())
+            _ensure_fiscal_year_open(institution, target_fy_date)
             run = FinancePayrollService.process_monthly_payroll(
                 institution=institution,
                 payroll_month=payroll_month,
-                processed_by=request.user
+                processed_by=request.user,
+                payment_method=payment_method,
+                treasury_account_id=treasury_account_id,
+                deduct_absents=deduct_absents,
             )
             serializer = self.get_serializer(run)
             return Response(serializer.data, status=status.HTTP_200_OK)
@@ -538,7 +657,8 @@ class StaffPayrollRunViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 class StaffPayslipViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = StaffPayslip.objects.all().select_related('payroll_run', 'staff__department', 'staff__user')
     serializer_class = StaffPayslipSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_staff_payroll'
     filterset_fields = ['payroll_run', 'staff', 'payment_status']
     search_fields = ['payslip_number', 'staff__employee_id']
 
@@ -552,13 +672,15 @@ class StaffPayslipViewSet(viewsets.ReadOnlyModelViewSet):
 class DepartmentBudgetViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = DepartmentBudget.objects.all().select_related('department', 'branch', 'fiscal_year')
     serializer_class = DepartmentBudgetSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_general_ledger'
     filterset_fields = ['department', 'branch', 'fiscal_year', 'is_active']
 
 
 class FinancialStatementReportsView(views.APIView):
-    """Generate Trial Balance, Income & Expense, and Aging Dues Statements"""
-    permission_classes = [IsAuthenticated]
+    """Generate Trial Balance, Income & Expense, Balance Sheet, Cash Flow, Day Book & Aging Statements"""
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_reports'
 
     def get(self, request, statement_type):
         institution = _resolve_finance_institution(request)
@@ -567,64 +689,63 @@ class FinancialStatementReportsView(views.APIView):
 
         FinanceLedgerService.ensure_default_accounts(institution)
 
+        start_date = _parse_iso_date(request.query_params.get('start_date'))
+        end_date = _parse_iso_date(request.query_params.get('end_date'))
+        as_of_date = _parse_iso_date(request.query_params.get('as_of_date')) or end_date
+        branch_id = request.query_params.get('branch') or None
+        fund_id = request.query_params.get('fund') or None
+        voucher_type = request.query_params.get('voucher_type') or None
+
         if statement_type == 'trial-balance':
-            accounts = ChartOfAccount.objects.filter(institution=institution, is_active=True).order_by('code')
-            data = []
-            total_dr = Decimal('0.00')
-            total_cr = Decimal('0.00')
-
-            for acc in accounts:
-                bal = acc.current_balance
-                if acc.category in [AccountCategory.ASSET, AccountCategory.EXPENSE]:
-                    dr = bal if bal > 0 else Decimal('0.00')
-                    cr = abs(bal) if bal < 0 else Decimal('0.00')
-                else:
-                    cr = bal if bal > 0 else Decimal('0.00')
-                    dr = abs(bal) if bal < 0 else Decimal('0.00')
-
-                total_dr += dr
-                total_cr += cr
-                data.append({
-                    "id": str(acc.id),
-                    "code": acc.code,
-                    "name": acc.name_en,
-                    "category": acc.category,
-                    "debit": float(dr),
-                    "credit": float(cr),
-                })
-
-            return Response({
-                "accounts": data,
-                "total_debit": float(total_dr),
-                "total_credit": float(total_cr),
-                "is_balanced": total_dr == total_cr
-            })
+            return Response(
+                FinanceLedgerService.get_trial_balance(
+                    institution,
+                    start_date=start_date,
+                    end_date=end_date,
+                    branch_id=branch_id,
+                )
+            )
 
         elif statement_type == 'income-expense':
-            revenues = ChartOfAccount.objects.filter(
-                institution=institution, is_active=True, is_group=False, category=AccountCategory.REVENUE
-            ).order_by('code')
-            expenses = ChartOfAccount.objects.filter(
-                institution=institution, is_active=True, is_group=False, category=AccountCategory.EXPENSE
-            ).order_by('code')
+            return Response(
+                FinanceLedgerService.get_income_expense(
+                    institution,
+                    start_date=start_date,
+                    end_date=end_date,
+                    branch_id=branch_id,
+                    fund_id=fund_id,
+                )
+            )
 
-            rev_items = [
-                {"id": str(a.id), "code": a.code, "name": a.name_en, "amount": float(a.current_balance)}
-                for a in revenues
-            ]
-            exp_items = [
-                {"id": str(a.id), "code": a.code, "name": a.name_en, "amount": float(a.current_balance)}
-                for a in expenses
-            ]
-            total_rev = sum(i["amount"] for i in rev_items)
-            total_exp = sum(i["amount"] for i in exp_items)
-            return Response({
-                "revenues": rev_items,
-                "expenses": exp_items,
-                "total_revenue": total_rev,
-                "total_expense": total_exp,
-                "net_surplus": total_rev - total_exp,
-            })
+        elif statement_type == 'balance-sheet':
+            return Response(
+                FinanceLedgerService.get_balance_sheet(
+                    institution,
+                    as_of_date=as_of_date,
+                    branch_id=branch_id,
+                )
+            )
+
+        elif statement_type == 'cash-flow':
+            return Response(
+                FinanceLedgerService.get_cash_flow_statement(
+                    institution,
+                    start_date=start_date,
+                    end_date=end_date,
+                    branch_id=branch_id,
+                )
+            )
+
+        elif statement_type == 'day-book':
+            return Response(
+                FinanceLedgerService.get_day_book(
+                    institution,
+                    start_date=start_date,
+                    end_date=end_date,
+                    branch_id=branch_id,
+                    voucher_type=voucher_type,
+                )
+            )
 
         elif statement_type == 'dues-aging':
             today = timezone.localdate()
@@ -632,6 +753,8 @@ class FinancialStatementReportsView(views.APIView):
                 institution=institution,
                 status__in=[InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL, InvoiceStatus.OVERDUE]
             ).select_related('student__student_class')
+            if branch_id:
+                invoices = invoices.filter(student__branch_id=branch_id)
 
             aging = {
                 "days_0_30": {"count": 0, "amount": 0.0},
@@ -642,22 +765,22 @@ class FinancialStatementReportsView(views.APIView):
             }
 
             for inv in invoices:
-                due_amt = float(inv.due_amount)
+                due_amt = Decimal(str(inv.due_amount or '0.00'))
                 days_overdue = max(0, (today - inv.due_date).days) if today > inv.due_date else 0
-                aging["total_due"] += due_amt
+                aging["total_due"] += float(due_amt)
 
                 if days_overdue <= 30:
                     aging["days_0_30"]["count"] += 1
-                    aging["days_0_30"]["amount"] += due_amt
+                    aging["days_0_30"]["amount"] += float(due_amt)
                 elif days_overdue <= 60:
                     aging["days_31_60"]["count"] += 1
-                    aging["days_31_60"]["amount"] += due_amt
+                    aging["days_31_60"]["amount"] += float(due_amt)
                 elif days_overdue <= 90:
                     aging["days_61_90"]["count"] += 1
-                    aging["days_61_90"]["amount"] += due_amt
+                    aging["days_61_90"]["amount"] += float(due_amt)
                 else:
                     aging["days_90_plus"]["count"] += 1
-                    aging["days_90_plus"]["amount"] += due_amt
+                    aging["days_90_plus"]["amount"] += float(due_amt)
 
             return Response(aging)
 
@@ -667,6 +790,7 @@ class FinancialStatementReportsView(views.APIView):
 class FinancialAuditLogViewSet(TenantFinanceBaseMixin, viewsets.ReadOnlyModelViewSet):
     queryset = FinancialAuditLog.objects.all().select_related('performed_by')
     serializer_class = FinancialAuditLogSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasFinanceAccess]
+    required_finance_key = 'finance_reports'
     filterset_fields = ['entity_type', 'action']
     search_fields = ['entity_id']

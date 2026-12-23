@@ -65,14 +65,18 @@ export default function SystemGatewaysWidget({
                 </div>
                 <div className="space-y-0.5 min-w-0">
                   <div className="text-xs font-bold theme-text-primary truncate">{gw.name}</div>
-                  <div className="text-[10px] font-mono theme-text-muted">Ping: {gw.latency}</div>
+                  <div className="text-[10px] font-mono theme-text-muted">
+                    {t('pingLabel', 'Ping:')} {gw.latency === 'Active' ? t('activeBadge', 'Active') : gw.latency}
+                  </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  {gw.status}
+                  {gw.status === 'SYNCED'
+                    ? t('statusSynced', 'SYNCED')
+                    : t('statusOnline', 'ONLINE')}
                 </span>
               </div>
             </div>

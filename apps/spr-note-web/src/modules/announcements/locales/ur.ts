@@ -114,4 +114,11 @@ export default {
   pinSuccess: "پن کی حیثیت اپ ڈیٹ ہو گئی۔",
   archiveSuccess: "آرکائیو کی حیثیت اپ ڈیٹ ہو گئی۔",
   publishSuccess: "اشاعت کی حیثیت اپ ڈیٹ ہو گئی۔",
+  externalChannelsHeading: "اضافی چینلز کے ذریعے بھی بھیجیں (اختیاری)",
+  channelSms: "SMS",
+  channelWhatsapp: "واٹس ایپ",
+  channelEmail: "ای میل",
+  channelTelegram: "ٹیلیگرام",
+  broadcastDispatchedSuccess: "{{channels}} پر بھی ارسال کر دیا گیا",
+  broadcastDispatchedFailed: "اعلان محفوظ ہو گیا، لیکن اضافی چینلز پر ارسال ناکام رہا۔",
 };

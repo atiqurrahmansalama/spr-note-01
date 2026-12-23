@@ -107,7 +107,24 @@ export interface FullAdmissionFormData {
   perm_longitude: number | null;
   perm_map_place_id: string;
 
+  // Step 4: Fee Plan & Billing Agreement
+  fee_plan_items?: AdmissionFeePlanItem[];
+  fee_plan_notes?: string;
+
   [key: string]: any;
+}
+
+export interface AdmissionFeePlanItem {
+  fee_head: string | number;
+  fee_head_name: string;
+  fee_head_name_bn?: string;
+  fee_head_code?: string;
+  frequency?: string;
+  standard_amount: number;
+  agreed_amount: number;
+  discount_amount: number;
+  is_enabled: boolean;
+  remarks?: string;
 }
 
 export interface AdmissionTokenMeta {
@@ -125,7 +142,7 @@ export interface AdmissionTokenMeta {
 export interface AdmissionValidationIssue {
   id: string;
   fieldKey: string;
-  step: 1 | 2 | 3 | 4;
+  step: 1 | 2 | 3 | 4 | 5;
   stepLabel: string;
   fieldLabel: string;
   message: string;

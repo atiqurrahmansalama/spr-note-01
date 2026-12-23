@@ -8,6 +8,8 @@ from core.models.finance import (
     FeeHead,
     FeeStructure,
     StudentFeeWaiver,
+    StudentMonthlyFeePlan,
+    StudentFeePlanItem,
     StudentInvoice,
     StudentInvoiceItem,
     MoneyReceipt,
@@ -63,10 +65,12 @@ class FinancialVoucherSerializer(serializers.ModelSerializer):
     entries = VoucherEntrySerializer(many=True, read_only=True)
     branch_name = serializers.CharField(source='branch.name', read_only=True)
     created_by_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
+    approved_by_name = serializers.CharField(source='approved_by.get_full_name', read_only=True)
 
     class Meta:
         model = FinancialVoucher
         fields = '__all__'
+        read_only_fields = ('approved_by', 'created_by', 'voucher_number')
 
 
 class FeeHeadSerializer(serializers.ModelSerializer):
@@ -169,6 +173,35 @@ class StaffSalaryStructureItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffSalaryStructureItem
         fields = '__all__'
+
+
+class StudentFeePlanItemSerializer(serializers.ModelSerializer):
+    fee_head_name = serializers.CharField(source='fee_head.name', read_only=True)
+    fee_head_code = serializers.CharField(source='fee_head.code', read_only=True)
+    net_amount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = StudentFeePlanItem
+        fields = [
+            'id', 'plan', 'fee_head', 'fee_head_name', 'fee_head_code',
+            'standard_amount', 'agreed_amount', 'discount_amount',
+            'net_amount', 'is_enabled', 'remarks',
+        ]
+        read_only_fields = ('id', 'plan', 'net_amount')
+
+
+class StudentMonthlyFeePlanSerializer(serializers.ModelSerializer):
+    items = StudentFeePlanItemSerializer(many=True, read_only=True)
+    student_name = serializers.CharField(source='student.name_en', read_only=True)
+    student_uniq_id = serializers.CharField(source='student.uniq_id', read_only=True)
+    total_agreed_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    total_discount_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    total_net_monthly = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = StudentMonthlyFeePlan
+        fields = '__all__'
+        read_only_fields = ('institution', 'created_by', 'created_at', 'updated_at')
 
 
 class StaffSalaryAdvanceSerializer(serializers.ModelSerializer):

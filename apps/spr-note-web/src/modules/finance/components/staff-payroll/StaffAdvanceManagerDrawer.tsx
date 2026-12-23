@@ -117,14 +117,14 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
             value={staffId}
             onChange={(val: string) => setStaffId(val)}
             options={staffOptions}
-            placeholder="Select staff member..."
+            placeholder={t('selectStaffPlaceholder', 'Select staff member...')}
             searchable
             required
           />
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
             <CustomInput
-              label="Principal Amount"
+              label={t('principalAmountLabel', 'Principal Amount')}
               type="currency"
               currencySymbol="৳"
               value={amount}
@@ -132,7 +132,7 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
               required
             />
             <CustomInput
-              label="Monthly Installment"
+              label={t('monthlyInstallmentLabel', 'Monthly Installment')}
               type="currency"
               currencySymbol="৳"
               value={installment}
@@ -143,9 +143,16 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
 
           <div className="mt-4">
             <CustomInput
+              multiLanguage={true}
               label={t('narration', 'Purpose / Memo')}
               value={purpose}
-              onChange={(val: string) => setPurpose(String(val ?? ''))}
+              onChange={(val: any) => {
+                const text =
+                  typeof val === 'string'
+                    ? val
+                    : val?.en || val?.bn || val?.ar || val?.ur || '';
+                setPurpose(String(text));
+              }}
               required
             />
           </div>

@@ -6,12 +6,14 @@ import {
 } from '@/components/analytics';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import { useFinanceTranslation } from '../../locales';
-import type { MoneyReceipt, FinancialVoucher, InstitutionalFund } from '../../types';
+import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
+import type { MoneyReceipt, FinancialVoucher, InstitutionalFund, StaffPayslip } from '../../types';
 
 export interface FinanceDistributionBreakdownProps {
   receipts: MoneyReceipt[];
   vouchers?: FinancialVoucher[];
   funds: InstitutionalFund[];
+  payslips?: StaffPayslip[];
   className?: string;
 }
 
@@ -35,9 +37,11 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
   receipts = [],
   vouchers = [],
   funds = [],
+  payslips = [],
   className = '',
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+  const { symbol } = useFinanceCurrency();
   const [dimension, setDimension] = useState<'income' | 'expenses' | 'funds'>('income');
 
   const { items, insightText } = useMemo(() => {
@@ -70,8 +74,12 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
 
     if (dimension === 'expenses') {
       const expMap = new Map<string, { amount: number; count: number }>();
+      const hasPayslips = payslips.length > 0;
       vouchers.forEach((v) => {
         if (v.status !== 'POSTED' || v.voucher_type !== 'PV') return;
+        if (hasPayslips && String(v.reference_no || '').toUpperCase().startsWith('PAYROLL-')) {
+          return;
+        }
         const debitLeg = (v.entries || []).find((e) => e.entry_type === 'DEBIT');
         const label = debitLeg?.account_name || 'Operational Expense';
         const amt = Number(v.total_amount || 0);
@@ -80,6 +88,17 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
         prev.count += 1;
         expMap.set(label, prev);
       });
+
+      if (hasPayslips) {
+        payslips.forEach((slip) => {
+          const label = slip.staff_name || slip.designation || 'Staff Payroll';
+          const amt = Number(slip.net_payable || 0);
+          const prev = expMap.get(label) || { amount: 0, count: 0 };
+          prev.amount += amt;
+          prev.count += 1;
+          expMap.set(label, prev);
+        });
+      }
 
       const totalExpAmt = Array.from(expMap.values()).reduce((acc, s) => acc + s.amount, 0);
       const mapped: DimensionBreakdownItem[] = Array.from(expMap.entries())
@@ -143,7 +162,7 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
         : 'Record institutional income or collect fees to view revenue distribution.';
 
     return { items: mapped, insightText: text };
-  }, [dimension, receipts, vouchers, funds, formatNumber, t]);
+  }, [dimension, receipts, vouchers, funds, payslips, formatNumber, t]);
 
   return (
     <DimensionBreakdownPanel
@@ -181,8 +200,8 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
           : t('topIncome', 'Top Source:')
       }
       totalLabel={t('totalLabel', 'Total:')}
-      formatItemValue={(val) => `৳ ${formatNumber(formatCompactCount(val))}`}
-      formatTotalValue={(total) => `৳ ${formatNumber(formatCompactCount(total))}`}
+      formatItemValue={(val) => `${symbol} ${formatNumber(formatCompactCount(val))}`}
+      formatTotalValue={(total) => `${symbol} ${formatNumber(formatCompactCount(total))}`}
       className={className}
     />
   );

@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import ActionMenu from '@/components/ui/ActionMenu';
 import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -12,7 +11,6 @@ import {
   BanknotesIcon,
   InvoiceIcon,
   PrinterIcon,
-  SearchIcon,
   BanIcon,
   UndoIcon,
 } from '@/components/ui/Icons';
@@ -66,7 +64,6 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
 
   const [subView, setSubView] = useState<'income' | 'invoices' | 'receipts'>('receipts');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [cancelTarget, setCancelTarget] = useState<MoneyReceipt | null>(null);
@@ -83,68 +80,41 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
   );
 
   const filteredIncomeVouchers = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return institutionalIncomeVouchers.filter((v) => {
-      const matchesStatus = statusFilter === 'ALL' || v.status === statusFilter;
-      const matchesSearch =
-        !q ||
-        v.voucher_number.toLowerCase().includes(q) ||
-        (v.narration || '').toLowerCase().includes(q) ||
-        (v.reference_no || '').toLowerCase().includes(q) ||
-        (v.entries || []).some((e) => (e.account_name || '').toLowerCase().includes(q));
-      return matchesStatus && matchesSearch;
-    });
-  }, [institutionalIncomeVouchers, statusFilter, searchTerm]);
+    return institutionalIncomeVouchers.filter(
+      (v) => statusFilter === 'ALL' || v.status === statusFilter
+    );
+  }, [institutionalIncomeVouchers, statusFilter]);
 
   const filteredInvoices = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return invoices.filter((inv) => {
-      const matchesStatus = statusFilter === 'ALL' || inv.status === statusFilter;
-      const matchesSearch =
-        !q ||
-        (inv.student_name || '').toLowerCase().includes(q) ||
-        (inv.student_uniq_id || '').toLowerCase().includes(q) ||
-        (inv.invoice_number || '').toLowerCase().includes(q);
-      return matchesStatus && matchesSearch;
-    });
-  }, [invoices, statusFilter, searchTerm]);
+    return invoices.filter((inv) => statusFilter === 'ALL' || inv.status === statusFilter);
+  }, [invoices, statusFilter]);
 
   const filteredReceipts = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return receipts.filter((r) => {
-      const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
-      const matchesSearch =
-        !q ||
-        (r.student_name || '').toLowerCase().includes(q) ||
-        (r.student_uniq_id || '').toLowerCase().includes(q) ||
-        (r.receipt_number || '').toLowerCase().includes(q) ||
-        (r.transaction_ref || '').toLowerCase().includes(q);
-      return matchesStatus && matchesSearch;
-    });
-  }, [receipts, statusFilter, searchTerm]);
+    return receipts.filter((r) => statusFilter === 'ALL' || r.status === statusFilter);
+  }, [receipts, statusFilter]);
 
   const statusOptions = useMemo(() => {
     if (subView === 'income') {
       return [
         { value: 'ALL', label: t('allStatuses', 'All Statuses') },
-        { value: 'POSTED', label: 'Posted' },
-        { value: 'REVERSED', label: 'Reversed' },
+        { value: 'POSTED', label: t('statusPosted', 'Posted') },
+        { value: 'REVERSED', label: t('statusReversed', 'Reversed') },
       ];
     }
     if (subView === 'receipts') {
       return [
         { value: 'ALL', label: t('allStatuses', 'All Statuses') },
-        { value: 'VALID', label: 'Valid' },
-        { value: 'CANCELLED', label: 'Cancelled' },
+        { value: 'VALID', label: t('statusValid', 'Valid') },
+        { value: 'CANCELLED', label: t('statusCancelled', 'Cancelled') },
       ];
     }
     return [
       { value: 'ALL', label: t('allStatuses', 'All Statuses') },
-      { value: 'UNPAID', label: 'Unpaid' },
-      { value: 'PARTIAL', label: 'Partial' },
-      { value: 'OVERDUE', label: 'Overdue' },
-      { value: 'PAID', label: 'Paid' },
-      { value: 'WAIVED', label: 'Waived' },
+      { value: 'UNPAID', label: t('statusUnpaid', 'Unpaid') },
+      { value: 'PARTIAL', label: t('statusPartial', 'Partial') },
+      { value: 'OVERDUE', label: t('statusOverdue', 'Overdue') },
+      { value: 'PAID', label: t('statusPaid', 'Paid') },
+      { value: 'WAIVED', label: t('statusWaived', 'Waived') },
     ];
   }, [subView, t]);
 
@@ -460,7 +430,7 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
     [t, formatNumber, onPrintReceipt]
   );
 
-  const hasFilters = Boolean(searchTerm || statusFilter !== 'ALL');
+  const hasFilters = statusFilter !== 'ALL';
 
   const registerOptions = useMemo(
     () => [
@@ -508,20 +478,7 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[560px]:grid-cols-3 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => {
-                setSearchTerm(String(val ?? ''));
-                setCurrentPage(1);
-              }}
-              placeholder={t(
-                'searchIncomePlaceholder',
-                'Search receipt #, donor, student, TrxID, or voucher...'
-              )}
-            />
+          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
             <CustomSelect
               label={t('registerTypeLabel', 'Register Type')}
               value={subView}
@@ -545,7 +502,6 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
         }
         hasActiveFilters={hasFilters}
         onResetFilters={() => {
-          setSearchTerm('');
           setStatusFilter('ALL');
           setCurrentPage(1);
         }}

@@ -18,7 +18,7 @@ export const FinanceSkeleton: React.FC<FinanceSkeletonProps> = ({ compact = fals
       className="@container w-full space-y-5"
     >
       {!compact && (
-        <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[780px]:grid-cols-3 @[1140px]:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-2 @[580px]:grid-cols-3 @[1100px]:grid-cols-6 gap-2 @[480px]:gap-2.5 @[1100px]:gap-3.5">
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}

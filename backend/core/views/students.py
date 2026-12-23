@@ -1343,6 +1343,11 @@ class AuthenticatedOnlineAdmissionApplyView(APIView):
         token_obj.save(update_fields=['applied_count'])
         token_obj.refresh_from_db()
 
+        try:
+            notify_new_admission(student)
+        except Exception as notif_err:
+            logger.error(f"[Full Online Admission Notification Error] {str(notif_err)}")
+
         return Response({
             'success': True,
             'id': student.id,

@@ -119,6 +119,9 @@ export function FontProvider({ children }: FontProviderProps): React.JSX.Element
       root.style.setProperty(`--font-${langCode}`, fontObj.css);
     });
 
+    root.style.setProperty("--font-sans", activeFont.css);
+    root.style.setProperty("--font-active", activeFont.css);
+    root.setAttribute("data-font", activeFont.id);
     root.style.fontFamily = activeFont.css;
     document.body.style.fontFamily = activeFont.css;
   }, [fontId, languageFonts, activeFont, resolveFontById]);

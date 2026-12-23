@@ -298,19 +298,19 @@ export default function AutocompleteDropdown({
     }
   };
 
-  // Size classes matching CustomInput and CustomSelect
+  // Size classes matching CustomInput and CustomSelect centralized radius tokens
   const sizeClasses = {
-    sm: 'min-h-[38px] px-3 py-1.5 text-xs rounded-xl',
-    md: 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl',
-    lg: 'min-h-[54px] px-5 py-3.5 text-sm sm:text-base rounded-2xl',
-  }[size] || 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl';
+    sm: 'min-h-[38px] px-3 py-1.5 text-xs theme-radius-input-sm',
+    md: 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm theme-radius-input-md',
+    lg: 'min-h-[54px] px-5 py-3.5 text-sm sm:text-base theme-radius-input-lg',
+  }[size] || 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm theme-radius-input-md';
 
-  // Variant classes
-  let variantClasses = 'theme-bg-sub theme-border border';
+  // Variant classes (Unified borderless recessed surface matching CustomInput & CustomSelect)
+  let variantClasses = 'theme-input-surface border-0 ring-0';
   if (variant === 'filled') {
-    variantClasses = 'theme-bg-elevated theme-border border';
+    variantClasses = 'theme-bg-elevated border-0 ring-0';
   } else if (variant === 'elevated') {
-    variantClasses = 'theme-bg-elevated theme-border border shadow-sm';
+    variantClasses = 'theme-bg-elevated border-0 ring-0 shadow-sm';
   }
 
   return (
@@ -333,7 +333,7 @@ export default function AutocompleteDropdown({
               </span>
             )}
             {badge && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border theme-border">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border-0">
                 {badge}
               </span>
             )}
@@ -372,14 +372,14 @@ export default function AutocompleteDropdown({
 
       {/* Input Box Trigger matching CustomInput & CustomSelect styling */}
       <div
-        className={`w-full ${sizeClasses} ${variantClasses} transition-all duration-150 flex items-center justify-between font-medium cursor-text ${
+        className={`w-full ${sizeClasses} ${variantClasses} border-0 ring-0 transition-all duration-150 flex items-center justify-between font-medium cursor-text ${
           disabled
-            ? 'opacity-50 cursor-not-allowed theme-bg-sub theme-border theme-text-secondary'
+            ? 'opacity-55 cursor-not-allowed theme-input-surface theme-text-secondary'
             : isOpen
-            ? 'theme-bg-elevated border-[var(--accent-main)]'
+            ? 'theme-input-focus theme-text-primary'
             : error
-            ? 'border-[var(--danger-text)]/40 hover:border-[var(--danger-text)]/60 focus-within:border-[var(--danger-text)]/75 theme-bg-sub theme-text-primary'
-            : 'hover:border-[var(--border-hover)] focus-within:border-[var(--accent-main)] theme-text-primary'
+            ? 'theme-input-error focus-within:theme-input-error-focus theme-text-primary'
+            : 'hover:theme-input-hover focus-within:theme-input-focus theme-text-primary'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 h-full">
@@ -475,7 +475,7 @@ export default function AutocompleteDropdown({
                   e.stopPropagation();
                   handleSelect(item);
                 }}
-                className={`w-full px-3 py-2 rounded-xl text-left text-xs transition-all duration-150 ease-out flex items-center justify-between cursor-pointer group/item active:scale-[0.985] ${
+                className={`w-full px-3 py-2 theme-radius-dropdown-item text-left text-xs transition-all duration-150 ease-out flex items-center justify-between cursor-pointer group/item active:scale-[0.985] border-0 ${
                   isSelected
                     ? 'theme-bg-accent theme-accent-text font-semibold shadow-xs'
                     : isHighlighted
@@ -489,10 +489,10 @@ export default function AutocompleteDropdown({
                       <span className="truncate font-medium">{itemLabel}</span>
                       {itemBadge && (
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-md font-mono shrink-0 border transition-all duration-150 ${
+                          className={`text-[10px] px-2 py-0.5 rounded-md font-mono shrink-0 border-0 transition-all duration-150 ${
                             isSelected || isHighlighted
-                              ? 'theme-bg-surface/85 border-[var(--accent-main)]/40 theme-accent font-semibold shadow-2xs'
-                              : 'theme-bg-sub theme-text-secondary border-current/10 group-hover/item:border-[var(--accent-main)]/20'
+                              ? 'theme-bg-surface/85 theme-accent font-semibold shadow-2xs'
+                              : 'theme-input-surface theme-text-secondary'
                           }`}
                         >
                           {itemBadge}

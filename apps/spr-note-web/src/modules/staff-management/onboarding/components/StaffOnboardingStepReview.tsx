@@ -65,14 +65,20 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
         .join(', ') ||
       t('common.notProvided', 'Not provided');
 
-  const stepLabelByNum: Record<number, string> = {
-    1: t('stepPersonal', 'Identity & Bio'),
-    2: t('stepRoleQualifications', 'Role & Qualifications'),
-    3: showPayroll
-      ? t('stepPayroll', 'Address & Payroll')
-      : t('stepAddressOnly', 'Address & Location'),
-    4: t('stepVaultReview', 'Vault & Review'),
-  };
+  const stepLabelByNum: Record<number, string> = showPayroll
+    ? {
+        1: t('stepPersonal', 'Identity & Bio'),
+        2: t('stepRoleQualifications', 'Role & Qualifications'),
+        3: t('stepAddressOnly', 'Address & Emergency'),
+        4: t('stepPayrollOnly', 'Payroll & Compensation'),
+        5: t('stepVaultReview', 'Vault & Review'),
+      }
+    : {
+        1: t('stepPersonal', 'Identity & Bio'),
+        2: t('stepRoleQualifications', 'Role & Qualifications'),
+        3: t('stepAddressOnly', 'Address & Emergency'),
+        4: t('stepVaultReview', 'Vault & Review'),
+      };
 
   return (
     <div className="@container space-y-6 animate-fade-in border-0">
@@ -232,13 +238,11 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
             </div>
           </div>
 
-          {/* Card 3: Step 3 Address & Payroll */}
-          <div className="@[720px]:col-span-2 theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
+          {/* Card 3: Step 3 Address & Emergency */}
+          <div className={`${showPayroll ? '' : '@[720px]:col-span-2'} theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3`}>
             <div className="flex items-center justify-between gap-2 pb-1">
               <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
-                {showPayroll
-                  ? t('reviewAddressPayroll', 'Address & Payroll')
-                  : t('reviewAddress', 'Address & Location')}
+                {t('reviewAddress', 'Address & Emergency')}
               </h5>
               {onJumpToStep && (
                 <CustomButton
@@ -253,7 +257,7 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
               )}
             </div>
 
-            <div className="grid grid-cols-1 @[720px]:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <ReviewRow
                 label={t('emergencyContactPerson', 'Emergency Person')}
                 value={
@@ -275,61 +279,91 @@ export const StaffOnboardingStepReview: React.FC<StaffOnboardingStepReviewProps>
               />
               <ReviewRow label={t('presentAddress', 'Present Address')} value={presentAddressSummary} />
               <ReviewRow label={t('permanentAddress', 'Permanent Address')} value={permanentAddressSummary} />
-              {showPayroll && (
-                <>
+            </div>
+          </div>
+
+          {/* Card 4: Step 4 Payroll & Compensation */}
+          {showPayroll && (
+            <div className="theme-bg-surface rounded-3xl p-5 @[560px]:p-6 shadow-xs border-0 space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <h5 className="font-bold theme-accent uppercase tracking-wider text-[11px]">
+                  {t('stepPayrollOnly', 'Payroll & Compensation')}
+                </h5>
+                {onJumpToStep && (
+                  <CustomButton
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    icon={EditIcon}
+                    onClick={() => onJumpToStep(4)}
+                  >
+                    {t('common.edit', 'Edit')}
+                  </CustomButton>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                <ReviewRow
+                  label={t('expectedSalaryReview', 'Expected Salary')}
+                  value={
+                    formData.expected_salary
+                      ? `BDT ${formatNumber(formData.expected_salary)} (${
+                          formData.expected_salary_type || 'MONTHLY_FIXED'
+                        })`
+                      : '--'
+                  }
+                  mono
+                />
+                {!isPublic && (
                   <ReviewRow
-                    label={t('expectedSalaryReview', 'Expected Salary')}
+                    label={t('approvedSalaryReview', 'Official Salary')}
                     value={
-                      formData.expected_salary
-                        ? `BDT ${formatNumber(formData.expected_salary)} (${
-                            formData.expected_salary_type || 'MONTHLY_FIXED'
+                      formData.base_salary
+                        ? `BDT ${formatNumber(formData.base_salary)} (${
+                            formData.salary_type || 'MONTHLY_FIXED'
                           })`
                         : '--'
                     }
+                    accent
                     mono
                   />
-                  {!isPublic && (
-                    <ReviewRow
-                      label={t('approvedSalaryReview', 'Official Salary')}
-                      value={
-                        formData.base_salary
-                          ? `BDT ${formatNumber(formData.base_salary)} (${
-                              formData.salary_type || 'MONTHLY_FIXED'
-                            })`
-                          : '--'
-                      }
-                      accent
-                      mono
-                    />
-                  )}
+                )}
+                {!isPublic && Array.isArray(formData.salary_structure_items) && (
                   <ReviewRow
-                    label={t('bankAccountsSection', 'Bank Accounts')}
-                    value={
-                      (formData.bank_accounts || [])
-                        .filter((b) => b.bank_name || b.account_no)
-                        .map((b) => [b.bank_name, b.account_no].filter(Boolean).join(': '))
-                        .join(' | ') ||
-                      ([formData.bank_name, formData.bank_account_no].filter(Boolean).join(': ') ||
-                        '--')
-                    }
+                    label={t('payHeadsReviewLabel', 'Active Pay Heads')}
+                    value={formatNumber(
+                      formData.salary_structure_items.filter((i) => i.is_active).length
+                    )}
                     mono
                   />
-                  <ReviewRow
-                    label={t('mobileAccountsSection', 'Mobile Accounts')}
-                    value={
-                      (formData.mobile_banking_accounts || [])
-                        .filter((m) => m.number || m.note)
-                        .map((m) => (m.note ? `${m.number} (${m.note})` : m.number))
-                        .join(' | ') ||
-                      formData.mobile_banking_no ||
-                      '--'
-                    }
-                    mono
-                  />
-                </>
-              )}
+                )}
+                <ReviewRow
+                  label={t('bankAccountsSection', 'Bank Accounts')}
+                  value={
+                    (formData.bank_accounts || [])
+                      .filter((b) => b.bank_name || b.account_no)
+                      .map((b) => [b.bank_name, b.account_no].filter(Boolean).join(': '))
+                      .join(' | ') ||
+                    ([formData.bank_name, formData.bank_account_no].filter(Boolean).join(': ') ||
+                      '--')
+                  }
+                  mono
+                />
+                <ReviewRow
+                  label={t('mobileAccountsSection', 'Mobile Accounts')}
+                  value={
+                    (formData.mobile_banking_accounts || [])
+                      .filter((m) => m.number || m.note)
+                      .map((m) => (m.note ? `${m.number} (${m.note})` : m.number))
+                      .join(' | ') ||
+                    formData.mobile_banking_no ||
+                    '--'
+                  }
+                  mono
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

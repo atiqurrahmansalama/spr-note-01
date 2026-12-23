@@ -130,14 +130,19 @@ export default function DateRangePicker({
       ? Math.max(120, spaceAbove - 60)
       : Math.max(120, spaceBelow - 16);
 
-    const minPopupW = showCustomCalendar ? 320 : 230;
     const maxScreenW = typeof window !== "undefined" ? window.innerWidth - 16 : 340;
-    const calculatedWidth = Math.min(maxScreenW, Math.max(rect.width, minPopupW));
+    const calculatedDropdownWidth = Math.min(maxScreenW, Math.max(rect.width, 230));
+    // Custom calendar keeps its natural intrinsic content width instead of inheriting the trigger input width
+    const measuredCalendarW =
+      showCustomCalendar && dropdownRef.current?.offsetWidth
+        ? Math.min(maxScreenW, dropdownRef.current.offsetWidth)
+        : Math.min(maxScreenW, 316);
+    const activeClampW = showCustomCalendar ? measuredCalendarW : calculatedDropdownWidth;
 
     let targetLeft = rect.left;
     if (typeof window !== "undefined") {
-      if (targetLeft + calculatedWidth > window.innerWidth - 8) {
-        targetLeft = window.innerWidth - calculatedWidth - 8;
+      if (targetLeft + activeClampW > window.innerWidth - 8) {
+        targetLeft = window.innerWidth - activeClampW - 8;
       }
       if (targetLeft < 8) {
         targetLeft = 8;
@@ -148,14 +153,14 @@ export default function DateRangePicker({
     const nextMaxHeight = Math.min(420, availableHeight);
     setCoords((prev) =>
       prev.left === targetLeft &&
-      prev.width === calculatedWidth &&
+      prev.width === calculatedDropdownWidth &&
       prev.top === nextTop &&
       prev.openUpward === shouldOpenUpward &&
       prev.maxHeight === nextMaxHeight
         ? prev
         : {
             left: targetLeft,
-            width: calculatedWidth,
+            width: calculatedDropdownWidth,
             top: nextTop,
             openUpward: shouldOpenUpward,
             maxHeight: nextMaxHeight,
@@ -419,7 +424,12 @@ export default function DateRangePicker({
     return list;
   }, [isHijriActive, allowAllTime]);
 
-  const heightClass = size === "sm" ? "h-[38px] text-xs py-1.5" : "h-[42px] text-xs py-2";
+  const heightClass =
+    size === "sm"
+      ? "min-h-[38px] h-[38px] text-xs py-1.5 theme-radius-input-sm"
+      : size === "lg"
+      ? "min-h-[52px] h-[52px] text-sm py-3 theme-radius-input-lg"
+      : "min-h-[44px] h-[44px] text-xs @[560px]:text-sm py-2 theme-radius-input-md";
 
   // Dropdown Portal Menu Component
   const dropdownPortal =
@@ -436,7 +446,7 @@ export default function DateRangePicker({
               maxHeight: `${coords.maxHeight}px`,
               zIndex: 99999,
             }}
-            className="theme-bg-surface border theme-border rounded-2xl shadow-2xl p-1.5 space-y-1 animate-fade-in text-xs font-medium select-none overflow-y-auto"
+            className="theme-bg-surface theme-border-dropdown theme-radius-dropdown theme-shadow-popover p-1.5 space-y-1 animate-fade-in text-xs font-medium select-none overflow-y-auto"
           >
             {PRESET_OPTIONS.map((opt) => {
               const isSelected = activeKey === opt.key;
@@ -446,10 +456,10 @@ export default function DateRangePicker({
                   key={opt.key}
                   type="button"
                   onClick={() => handleSelectPreset(opt.key)}
-                  className={`w-full px-3 py-2 rounded-xl flex items-center justify-between transition cursor-pointer text-left ${
+                  className={`w-full px-3 py-2 theme-radius-dropdown-item flex items-center justify-between transition cursor-pointer text-left border-0 ${
                     isSelected
                       ? "theme-bg-accent-soft theme-accent font-bold"
-                      : "hover:theme-bg-elevated theme-text-primary"
+                      : "hover:bg-[var(--accent-main)]/12 hover:theme-accent theme-text-primary"
                   }`}
                 >
                   <span className="truncate">{opt.label}</span>
@@ -470,9 +480,9 @@ export default function DateRangePicker({
         )
       : null;
 
-  // Custom Calendar Portal Component
+  // Custom Calendar Portal Component (Intrinsic self-sizing width independent of trigger input)
   const calendarPortal =
-    showCustomCalendar && coords.width > 0 && typeof document !== "undefined"
+    showCustomCalendar && typeof document !== "undefined"
       ? createPortal(
           <div
             ref={dropdownRef}
@@ -481,11 +491,12 @@ export default function DateRangePicker({
               left: `${coords.left}px`,
               top: coords.openUpward ? "auto" : `${coords.top}px`,
               bottom: coords.openUpward ? `${window.innerHeight - coords.top}px` : "auto",
-              width: `${coords.width}px`,
+              width: "auto",
+              maxWidth: "calc(100vw - 16px)",
               maxHeight: `${coords.maxHeight}px`,
               zIndex: 99999,
             }}
-            className="theme-bg-surface border theme-border rounded-2xl shadow-2xl p-3 animate-fade-in overflow-y-auto"
+            className="w-fit theme-bg-surface theme-border-dropdown theme-radius-lg theme-shadow-popover p-2.5 sm:p-3 animate-fade-in overflow-y-auto"
           >
             <ReusableCalendar
               isInline={true}
@@ -502,7 +513,7 @@ export default function DateRangePicker({
               minDate={minDate}
               maxDate={maxDate}
               placeholder="Pick custom range"
-              className="w-full flex justify-center"
+              className="w-auto flex justify-center"
             />
           </div>,
           document.body
@@ -582,10 +593,10 @@ export default function DateRangePicker({
       <button
         type="button"
         onClick={handleTriggerClick}
-        className={`w-full ${heightClass} flex items-center justify-between px-3.5 rounded-xl border transition-all duration-150 cursor-pointer select-none font-semibold ${
+        className={`w-full ${heightClass} flex items-center justify-between px-3.5 border-0 ring-0 transition-all duration-150 cursor-pointer select-none font-medium ${
           isDropdownOpen || showCustomCalendar
-            ? "theme-bg-elevated border-[var(--accent-main)] theme-text-primary"
-            : "theme-bg-sub hover:theme-bg-elevated/70 theme-border hover:border-[var(--border-hover)] theme-text-primary"
+            ? "theme-input-focus theme-text-primary"
+            : "theme-input-surface hover:theme-input-hover theme-text-primary"
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 text-left">

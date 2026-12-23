@@ -21,6 +21,10 @@ import type {
   FinancialAuditLog,
   TrialBalanceReportData,
   IncomeExpenseReportData,
+  BalanceSheetReportData,
+  CashFlowStatementData,
+  DayBookReportData,
+  ReconcileBalancesResult,
   DuesAgingReportData,
 } from '../modules/finance/types';
 
@@ -97,8 +101,17 @@ export const financeApi = {
   createVoucher: async (payload: Record<string, unknown>): Promise<FinancialVoucher> =>
     runRequest(apiClient.post('/api/v1/finance/vouchers/', payload)),
 
-  reverseVoucher: async (voucherId: string): Promise<FinancialVoucher> =>
-    runRequest(apiClient.post(`/api/v1/finance/vouchers/${voucherId}/reverse-voucher/`)),
+  reverseVoucher: async (voucherId: string, reason = ''): Promise<FinancialVoucher> =>
+    runRequest(apiClient.post(`/api/v1/finance/vouchers/${voucherId}/reverse-voucher/`, { reason })),
+
+  approveVoucher: async (voucherId: string): Promise<FinancialVoucher> =>
+    runRequest(apiClient.post(`/api/v1/finance/vouchers/${voucherId}/approve-voucher/`)),
+
+  rejectVoucher: async (voucherId: string, reason = ''): Promise<FinancialVoucher> =>
+    runRequest(apiClient.post(`/api/v1/finance/vouchers/${voucherId}/reject-voucher/`, { reason })),
+
+  reconcileBalances: async (): Promise<ReconcileBalancesResult> =>
+    runRequest(apiClient.post('/api/v1/finance/vouchers/reconcile-balances/')),
 
   // 4. Funds & Fiscal Years
   getFunds: async (): Promise<InstitutionalFund[]> =>
@@ -312,14 +325,23 @@ export const financeApi = {
     ),
 
   // 11. Financial Statements & Audit Trail
-  getTrialBalance: async (): Promise<TrialBalanceReportData> =>
-    runRequest(apiClient.get('/api/v1/finance/statements/trial-balance/')),
+  getTrialBalance: async (params: Record<string, unknown> = {}): Promise<TrialBalanceReportData> =>
+    runRequest(apiClient.get('/api/v1/finance/statements/trial-balance/', { params })),
 
-  getIncomeExpenseStatement: async (): Promise<IncomeExpenseReportData> =>
-    runRequest(apiClient.get('/api/v1/finance/statements/income-expense/')),
+  getIncomeExpenseStatement: async (params: Record<string, unknown> = {}): Promise<IncomeExpenseReportData> =>
+    runRequest(apiClient.get('/api/v1/finance/statements/income-expense/', { params })),
 
-  getDuesAgingReport: async (): Promise<DuesAgingReportData> =>
-    runRequest(apiClient.get('/api/v1/finance/statements/dues-aging/')),
+  getBalanceSheet: async (params: Record<string, unknown> = {}): Promise<BalanceSheetReportData> =>
+    runRequest(apiClient.get('/api/v1/finance/statements/balance-sheet/', { params })),
+
+  getCashFlowStatement: async (params: Record<string, unknown> = {}): Promise<CashFlowStatementData> =>
+    runRequest(apiClient.get('/api/v1/finance/statements/cash-flow/', { params })),
+
+  getDayBook: async (params: Record<string, unknown> = {}): Promise<DayBookReportData> =>
+    runRequest(apiClient.get('/api/v1/finance/statements/day-book/', { params })),
+
+  getDuesAgingReport: async (params: Record<string, unknown> = {}): Promise<DuesAgingReportData> =>
+    runRequest(apiClient.get('/api/v1/finance/statements/dues-aging/', { params })),
 
   getAuditLogs: async (params: Record<string, unknown> = {}): Promise<FinancialAuditLog[]> =>
     unwrapList(

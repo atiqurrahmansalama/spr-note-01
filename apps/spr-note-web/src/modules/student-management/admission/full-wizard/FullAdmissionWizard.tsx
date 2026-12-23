@@ -9,6 +9,7 @@ import {
   Step1ProfileIdentity,
   Step2AcademicBackground,
   Step3GuardianAddress,
+  Step4FeePlan,
   Step4VaultReview,
 } from './components';
 import type { FullAdmissionWizardProps } from './types';
@@ -108,7 +109,8 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
       { id: 1, label: t('steps.profilePhoto', 'Identity & Campus') },
       { id: 2, label: t('steps.academic', 'Academic') },
       { id: 3, label: t('steps.guardianAddress', 'Guardian & Address') },
-      { id: 4, label: t('steps.vaultReview', 'Vault & Review') },
+      { id: 4, label: t('steps.feePlan', 'Fee Plan & Billing') },
+      { id: 5, label: t('steps.vaultReview', 'Vault & Review') },
     ],
     [t]
   );
@@ -215,6 +217,14 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
         )}
 
         {currentStep === 4 && (
+          <Step4FeePlan
+            sharedData={sharedData}
+            setSharedData={setSharedData}
+            isPublicOnlineMode={props.isPublicOnlineMode}
+          />
+        )}
+
+        {currentStep === 5 && (
           <Step4VaultReview
             sharedData={sharedData}
             branchOptions={branchOptions}
@@ -257,7 +267,7 @@ export default function FullAdmissionWizard(props: FullAdmissionWizardProps) {
         </div>
 
         <div className="ms-auto">
-          {currentStep < 4 ? (
+          {currentStep < 5 ? (
             <CustomButton type="button" variant="primary" onClick={nextStep}>
               {t('common.next', 'Next')}
             </CustomButton>

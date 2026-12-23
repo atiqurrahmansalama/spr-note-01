@@ -56,6 +56,16 @@ export interface StaffMobileBankingItem {
   note: string;
 }
 
+export interface StaffSalaryStructureInput {
+  pay_head: string;
+  pay_head_name: string;
+  pay_head_name_bn?: string;
+  head_type: 'EARNING' | 'DEDUCTION';
+  calculation_type: 'FIXED' | 'PERCENTAGE_OF_BASIC';
+  amount_or_percent: number;
+  is_active: boolean;
+}
+
 export interface StaffOnboardingPayload {
   token?: string;
   user_id?: string | number;
@@ -124,6 +134,7 @@ export interface StaffOnboardingPayload {
   expected_salary?: number;
   salary_type?: SalaryType;
   base_salary?: number;
+  salary_structure_items?: StaffSalaryStructureInput[];
   medical_allowance?: number;
   house_rent?: number;
   bank_name?: string;

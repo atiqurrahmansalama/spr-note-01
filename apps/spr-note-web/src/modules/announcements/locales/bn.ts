@@ -114,4 +114,11 @@ export default {
   pinSuccess: "পিন অবস্থা হালনাগাদ হয়েছে।",
   archiveSuccess: "আর্কাইভ অবস্থা হালনাগাদ হয়েছে।",
   publishSuccess: "প্রকাশনা অবস্থা হালনাগাদ হয়েছে।",
+  externalChannelsHeading: "অতিরিক্ত চ্যানেলেও পাঠান (ঐচ্ছিক)",
+  channelSms: "এসএমএস",
+  channelWhatsapp: "হোয়াটসঅ্যাপ",
+  channelEmail: "ইমেইল",
+  channelTelegram: "টেলিগ্রাম",
+  broadcastDispatchedSuccess: "{{channels}} চ্যানেলেও পাঠানো হয়েছে",
+  broadcastDispatchedFailed: "নোটিশ সংরক্ষিত হয়েছে, তবে অতিরিক্ত চ্যানেলে পাঠানো যায়নি।",
 };

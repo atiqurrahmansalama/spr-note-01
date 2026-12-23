@@ -63,7 +63,7 @@ export default function FinanceCollectionWidget({
       <div className="grid grid-cols-1 @[320px]:grid-cols-2 gap-2.5">
         <div className="p-3.5 rounded-xl theme-bg-sub/70 space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
-            Today's Inflow
+            {t('todaysInflow', "Today's Inflow")}
           </span>
           <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">
             ৳ {formatNumber(finance.todayCollection)}
@@ -72,7 +72,7 @@ export default function FinanceCollectionWidget({
 
         <div className="p-3.5 rounded-xl theme-bg-sub/70 space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
-            Unpaid Tuition
+            {t('unpaidTuition', 'Unpaid Tuition')}
           </span>
           <div className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400">
             ৳ {formatNumber(finance.pendingDues)}
@@ -83,7 +83,7 @@ export default function FinanceCollectionWidget({
       {/* Mini Recent Transactions */}
       <div className="space-y-2 pt-1">
         <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary block">
-          Recent Receipts
+          {t('recentReceipts', 'Recent Receipts')}
         </span>
         <div className="space-y-1.5">
           {finance.recentTransactions.map((tx) => (

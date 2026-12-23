@@ -57,19 +57,23 @@ export function useStaffOnboardingForm({
 
   const showPayroll = !isPublic || Boolean(tokenMeta?.include_payroll);
 
-  // Clean 4-Step Full Wizard mirroring Student Admission workflow symmetry
+  // Clean 5-Step Full Wizard (4 steps if public invite has include_payroll=false)
   const wizardSteps = useMemo(
-    () => [
-      { id: 1, label: t('stepPersonal', 'Identity & Bio') },
-      { id: 2, label: t('stepRoleQualifications', 'Role & Qualifications') },
-      {
-        id: 3,
-        label: showPayroll
-          ? t('stepPayroll', 'Address & Payroll')
-          : t('stepAddressOnly', 'Address & Location'),
-      },
-      { id: 4, label: t('stepVaultReview', 'Vault & Review') },
-    ],
+    () =>
+      showPayroll
+        ? [
+            { id: 1, label: t('stepPersonal', 'Identity & Bio') },
+            { id: 2, label: t('stepRoleQualifications', 'Role & Qualifications') },
+            { id: 3, label: t('stepAddressOnly', 'Address & Emergency') },
+            { id: 4, label: t('stepPayrollOnly', 'Payroll & Compensation') },
+            { id: 5, label: t('stepVaultReview', 'Vault & Review') },
+          ]
+        : [
+            { id: 1, label: t('stepPersonal', 'Identity & Bio') },
+            { id: 2, label: t('stepRoleQualifications', 'Role & Qualifications') },
+            { id: 3, label: t('stepAddressOnly', 'Address & Emergency') },
+            { id: 4, label: t('stepVaultReview', 'Vault & Review') },
+          ],
     [showPayroll, t]
   );
 
@@ -350,7 +354,7 @@ export function useStaffOnboardingForm({
       if (mbErr) {
         issues.push({
           fieldKey: 'mobile_banking_no',
-          step: 3,
+          step: 4,
           label: t('mobileBanking', 'Mobile Banking Account'),
           message: mbErr,
         });
@@ -367,7 +371,7 @@ export function useStaffOnboardingForm({
     if (!hasCvFile && !editStaffId) {
       issues.push({
         fieldKey: 'documents_vault',
-        step: 4,
+        step: showPayroll ? 5 : 4,
         label: t('cvMandatoryTitle', 'Resume / Bio-Data (CV)'),
         message: t('validationCvRequired', 'Mandatory Resume / Bio-Data (CV) file is required'),
       });
@@ -713,6 +717,14 @@ export function useStaffOnboardingForm({
       mobile_banking_accounts: (formData.mobile_banking_accounts || []).filter(
         (m) => m?.number?.trim() || m?.note?.trim()
       ),
+      salary_structure_items: (formData.salary_structure_items || [])
+        .filter((item) => item?.pay_head && item?.is_active)
+        .map((item) => ({
+          pay_head: item.pay_head,
+          calculation_type: item.calculation_type,
+          amount_or_percent: Number(item.amount_or_percent || 0),
+          is_active: true,
+        })),
     };
   }, [formData, sameAsPresent, tokenMeta]);
 
@@ -740,13 +752,14 @@ export function useStaffOnboardingForm({
           err.fieldErrors.staff_type
         ) {
           setCurrentStep(2);
+        } else if (err.fieldErrors.emergency_contact) {
+          setCurrentStep(3);
         } else if (
-          err.fieldErrors.emergency_contact ||
           err.fieldErrors.mobile_banking_no ||
           err.fieldErrors.bank_account_no ||
           err.fieldErrors.base_salary
         ) {
-          setCurrentStep(3);
+          setCurrentStep(showPayroll ? 4 : 3);
         }
         const hasSpecificFieldErrors = Object.keys(err.fieldErrors).some(
           (k) => !['error', 'non_field_errors', 'detail', 'message'].includes(k)

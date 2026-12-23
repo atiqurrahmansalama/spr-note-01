@@ -710,7 +710,8 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       1: t('steps.profilePhoto', 'Identity & Campus'),
       2: t('steps.academic', 'Academic'),
       3: t('steps.guardianAddress', 'Guardian & Address'),
-      4: t('steps.vaultReview', 'Vault & Review'),
+      4: t('steps.feePlan', 'Fee Plan & Billing'),
+      5: t('steps.vaultReview', 'Vault & Review'),
     };
 
     const nameI18n = hydrateI18nField(
@@ -887,8 +888,8 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       issues.push({
         id: `doc_${idx}_${doc.title}`,
         fieldKey: 'documents_vault',
-        step: 4,
-        stepLabel: stepLabels[4],
+        step: 5,
+        stepLabel: stepLabels[5],
         fieldLabel: doc.title,
         message: t('messages.missingSingleDocument', 'Required document file is not attached yet'),
       });
@@ -903,7 +904,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
   }, []);
 
   const nextStep = useCallback(() => {
-    setCurrentStep((prev) => Math.min(prev + 1, 4));
+    setCurrentStep((prev) => Math.min(prev + 1, 5));
   }, []);
 
   const prevStep = useCallback(() => {
@@ -913,7 +914,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
   const handleSubmit = useCallback(async () => {
     setSubmitAttempted(true);
     if (validationIssues.length > 0) {
-      setCurrentStep(4);
+      setCurrentStep(5);
       showToast(
         t('messages.validationBlocked', 'Please resolve the highlighted issues before submitting.'),
         'warning'
@@ -1085,6 +1086,17 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
       permanent_address_data: permanentAddressData,
       academic_data: academicData,
       guardian_data: guardianData,
+      fee_plan_items: Array.isArray(sharedData.fee_plan_items)
+        ? sharedData.fee_plan_items.map((item) => ({
+            fee_head: item.fee_head,
+            standard_amount: Number(item.standard_amount || 0),
+            agreed_amount: Number(item.agreed_amount || 0),
+            discount_amount: Number(item.discount_amount || 0),
+            is_enabled: Boolean(item.is_enabled),
+            remarks: item.remarks || '',
+          }))
+        : [],
+      fee_plan_notes: sharedData.fee_plan_notes || '',
     };
 
     if (token) {
@@ -1100,7 +1112,7 @@ export function useFullAdmissionForm(props: FullAdmissionWizardProps) {
           .join(', ')}`,
         'error'
       );
-      setCurrentStep(4);
+      setCurrentStep(5);
       setLoading(false);
       return;
     }

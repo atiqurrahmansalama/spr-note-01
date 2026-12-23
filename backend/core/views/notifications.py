@@ -70,6 +70,8 @@ from core.notifications_engine import (
     build_branded_email_html,
     build_erp_notification_context,
     build_sample_context_for_scope,
+    normalize_template_locale,
+    resolve_template_localized_content,
     NOTIFICATION_KEY_CATALOG,
 )
 from core.middleware import detect_device_type, detect_device_info, get_client_ip
@@ -167,24 +169,68 @@ class NotificationGatewayViewSet(viewsets.ModelViewSet):
         return Response(bal_res, status=status.HTTP_200_OK)
 
 
+def _is_super_admin_user(user) -> bool:
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    role_code = str(getattr(getattr(user, 'role', None), 'code', '') or '').upper()
+    user_type = str(getattr(user, 'user_type', '') or '').upper()
+    return role_code == 'SUPER_ADMIN' or user_type == 'SUPER_ADMIN'
+
+
 class NotificationTemplateViewSet(viewsets.ModelViewSet):
     serializer_class = NotificationTemplateSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        global_q = Q(is_global_default=True) | Q(institution__isnull=True)
         if not tenant_id:
-            return NotificationTemplate.objects.none()
-        return NotificationTemplate.objects.filter(institution_id=tenant_id).order_by('-is_system_default', 'name')
+            return NotificationTemplate.objects.filter(global_q).order_by('-is_global_default', '-is_system_default', 'name')
+        return NotificationTemplate.objects.filter(
+            Q(institution_id=tenant_id) | global_q
+        ).order_by('-is_global_default', '-is_system_default', 'name')
 
     def perform_create(self, serializer):
+        is_global = bool(self.request.data.get('is_global_default', False))
+        is_super = _is_super_admin_user(self.request.user)
+
+        if is_global:
+            if not is_super:
+                raise PermissionDenied("Only Super Admins can create global default templates.")
+            serializer.save(institution=None, is_global_default=True, is_system_default=True)
+            return
+
         tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
         if not tenant_id:
             raise ValidationError({"error": "Institutional context is required."})
         inst = AcademicInstitution.objects.filter(id=tenant_id).first()
         if not inst:
             raise ValidationError({"error": "Institution not found."})
-        serializer.save(institution=inst)
+        serializer.save(institution=inst, is_global_default=False, is_system_default=False)
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        is_locked = bool(instance.is_global_default or instance.institution_id is None)
+        is_super = _is_super_admin_user(self.request.user)
+        if is_locked and not is_super:
+            raise PermissionDenied("Global default templates are read-only for campus admins. Create your own institution template to customize.")
+        requested_global = self.request.data.get('is_global_default', instance.is_global_default)
+        if bool(requested_global) and not is_super:
+            raise PermissionDenied("Only Super Admins can manage global default templates.")
+        if bool(requested_global) and is_super:
+            serializer.save(institution=None, is_global_default=True, is_system_default=True)
+        else:
+            tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+            target_inst = instance.institution or (AcademicInstitution.objects.filter(id=tenant_id).first() if tenant_id else None)
+            serializer.save(institution=target_inst, is_global_default=False)
+
+    def perform_destroy(self, instance):
+        is_locked = bool(instance.is_global_default or instance.institution_id is None)
+        if is_locked and not _is_super_admin_user(self.request.user):
+            raise PermissionDenied("Global default templates cannot be deleted by campus admins.")
+        instance.delete()
 
     @action(detail=False, methods=['post'], url_path='seed-defaults')
     def seed_defaults(self, request):
@@ -252,16 +298,102 @@ class NotificationTemplateViewSet(viewsets.ModelViewSet):
             "context_used": context,
         }, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['post'], url_path='test-send-self')
+    def test_send_self(self, request, pk=None):
+        """
+        Dispatches a self-test notification rendered from this template STRICTLY
+        to the currently authenticated admin user ("To Me"). Never sends to
+        students, guardians, or any other user.
+        """
+        template = self.get_object()
+        inst = template.institution
+        if not inst:
+            tenant_id = get_scoped_tenant_id(request) or getattr(request.user, 'institution_id', None)
+            inst = AcademicInstitution.objects.filter(id=tenant_id).first() if tenant_id else AcademicInstitution.objects.first()
+        if not inst:
+            return Response({"error": "No institution context available to send test notification."}, status=status.HTTP_400_BAD_REQUEST)
+        admin_user = request.user
+        admin_name = (
+            getattr(admin_user, 'name', '') or
+            admin_user.get_full_name() or
+            getattr(admin_user, 'email', '') or
+            getattr(admin_user, 'phone_number', '') or
+            'Admin'
+        )
+
+        # Build sample preview context enriched with the authenticated admin identity
+        context = build_sample_context_for_scope(inst, scope_id=template.scope_id or '')
+        context.update({
+            "sender_name": admin_name,
+            "admin_name": admin_name,
+            "recipient_name": admin_name,
+            "recipient_email": getattr(admin_user, 'email', '') or '',
+        })
+
+        allowed_channels = {'IN_APP', 'SMS', 'WHATSAPP', 'EMAIL', 'TELEGRAM'}
+        requested_channels = request.data.get('channels')
+        if isinstance(requested_channels, list) and requested_channels:
+            channels = [c for c in requested_channels if c in allowed_channels]
+        else:
+            default_ch = template.default_channels if isinstance(template.default_channels, list) else []
+            channels = [c for c in default_ch if c in allowed_channels]
+        if 'IN_APP' not in channels:
+            channels.insert(0, 'IN_APP')
+
+        admin_identifier = (
+            getattr(admin_user, 'phone_number', None) or
+            getattr(admin_user, 'email', None) or
+            admin_name
+        )
+
+        requested_lang = normalize_template_locale(
+            request.data.get('language') or request.headers.get('Accept-Language') or 'en'
+        )
+        localized_tpl = resolve_template_localized_content(template, language=requested_lang)
+        base_subject = (localized_tpl["subject"] or localized_tpl["name"] or template.name or 'Template Preview').strip()
+        test_subject = base_subject if base_subject.startswith('[TEST]') else f"[TEST] {base_subject}"
+
+        dispatch_result = dispatch_notification(
+            institution=inst,
+            event_type=f"TEST_{template.event_type or 'TEMPLATE'}",
+            recipient_user=admin_user,
+            recipient_identifier=admin_identifier,
+            dynamic_context=context,
+            forced_channels=channels,
+            custom_title=test_subject,
+            custom_message=localized_tpl["body"] or template.body or '',
+            action_url='/app-management/notifications?tab=templates',
+            notification_type=template.notification_type or 'INFO',
+            template_obj=template,
+            channel_overrides=localized_tpl["channel_overrides"],
+            language=requested_lang,
+        )
+
+        return Response({
+            "status": "success",
+            "message": f"Test notification sent directly to {admin_name}.",
+            "recipient_name": admin_name,
+            "recipient_id": str(admin_user.id),
+            "language": requested_lang,
+            "channels": channels,
+            "results": dispatch_result.get("dispatched_channels", {}),
+        }, status=status.HTTP_200_OK)
+
 
 class NotificationTriggerRuleViewSet(viewsets.ModelViewSet):
     serializer_class = NotificationTriggerRuleSerializer
     permission_classes = [IsAuthenticated]
+    # Strict Registry of fully implemented, live production triggers exposed in Trigger Rules
+    LIVE_TRIGGER_EVENT_TYPES = ("NEW_ADMISSION", "DAILY_REPORT_SAVED")
 
     def get_queryset(self):
         tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
         if not tenant_id:
             return NotificationTriggerRule.objects.none()
-        return NotificationTriggerRule.objects.filter(institution_id=tenant_id).order_by('event_type')
+        return NotificationTriggerRule.objects.filter(
+            institution_id=tenant_id,
+            event_type__in=self.LIVE_TRIGGER_EVENT_TYPES,
+        ).order_by('event_type')
 
     @action(detail=False, methods=['get'], url_path='matrix')
     def matrix(self, request):
@@ -273,21 +405,37 @@ class NotificationTriggerRuleViewSet(viewsets.ModelViewSet):
         if not inst:
             return Response({"matrix": []}, status=status.HTTP_200_OK)
 
-        # Ensure default templates exist
+        # Ensure live default templates exist & purge inactive placeholder rules
         seed_default_templates(inst)
+        NotificationTriggerRule.objects.filter(institution=inst).exclude(
+            event_type__in=self.LIVE_TRIGGER_EVENT_TYPES
+        ).delete()
 
-        event_choices = NotificationTriggerRule.EVENT_TYPE_CHOICES
+        default_channels_map = {
+            "NEW_ADMISSION": ["IN_APP", "SMS", "EMAIL"],
+            "DAILY_REPORT_SAVED": ["IN_APP", "WHATSAPP"],
+        }
+
         matrix_list = []
+        for event_key in self.LIVE_TRIGGER_EVENT_TYPES:
+            default_tpl = NotificationTemplate.objects.filter(
+                institution=inst,
+                event_type=event_key,
+            ).order_by('-is_system_default', 'created_at').first()
 
-        for event_key, event_label in event_choices:
-            rule, _ = NotificationTriggerRule.objects.get_or_create(
+            rule, created = NotificationTriggerRule.objects.get_or_create(
                 institution=inst,
                 event_type=event_key,
                 defaults={
-                    "channels": ["IN_APP", "SMS"],
+                    "target_recipient_role": "GUARDIAN",
+                    "channels": default_channels_map.get(event_key, ["IN_APP", "SMS"]),
                     "is_enabled": True,
+                    "template": default_tpl,
                 }
             )
+            if not created and rule.template is None and default_tpl is not None:
+                rule.template = default_tpl
+                rule.save(update_fields=["template"])
             matrix_list.append(NotificationTriggerRuleSerializer(rule).data)
 
         return Response({"matrix": matrix_list}, status=status.HTTP_200_OK)
@@ -308,7 +456,7 @@ class NotificationTriggerRuleViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             for item in rules_data:
                 event_type = item.get('event_type')
-                if not event_type:
+                if not event_type or event_type not in self.LIVE_TRIGGER_EVENT_TYPES:
                     continue
                 channels = item.get('channels', ['IN_APP'])
                 is_enabled = item.get('is_enabled', True)
@@ -432,7 +580,7 @@ def _resolve_broadcast_recipients(inst, audience, department_id=None, class_id=N
 
     if student_ids:
         stu_qs = Student.objects.filter(institution=inst, id__in=student_ids, is_deleted=False).select_related(
-            'student_class', 'student_class__department', 'section', 'detail', 'guardian_detail'
+            'student_class', 'student_class__department', 'section', 'details', 'guardian_detail'
         )
         for stu in stu_qs:
             _, g_phone, g_user = get_student_guardian_info(stu)
@@ -440,7 +588,7 @@ def _resolve_broadcast_recipients(inst, audience, department_id=None, class_id=N
             recipients.append({"user": g_user, "phone": g_phone, "context": ctx})
     elif audience in ['ALL', 'STUDENTS', 'CLASS', 'SECTION']:
         student_qs = Student.objects.filter(institution=inst, is_deleted=False).select_related(
-            'student_class', 'student_class__department', 'section', 'detail', 'guardian_detail'
+            'student_class', 'student_class__department', 'section', 'details', 'guardian_detail'
         )
         if department_id and str(department_id) not in ('', 'ALL'):
             student_qs = student_qs.filter(student_class__department_id=department_id)

@@ -12,7 +12,14 @@ import {
   FileTextIcon,
   SendIcon,
   UsersIcon,
+  MessageSquareIcon,
+  WhatsAppIcon,
+  MailIcon,
+  TelegramIcon,
+  CheckIcon,
 } from '@/components/ui/Icons';
+import { sendManualBroadcast } from '@/modules/notifications/services/notificationApi';
+import type { BroadcastAudience, TriggerChannel } from '@/modules/notifications/types';
 import { useToast } from '@/context/ToastContext';
 import { useTranslation } from '@/i18n';
 import {
@@ -137,7 +144,26 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
   const [notifyInApp, setNotifyInApp] = useState<boolean>(
     initialItem?.notify_in_app ?? !isEditing
   );
+  const [externalChannels, setExternalChannels] = useState<TriggerChannel[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const EXTERNAL_CHANNEL_OPTIONS: Array<{
+    id: TriggerChannel;
+    labelKey: string;
+    fallback: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'SMS', labelKey: 'channelSms', fallback: 'SMS', Icon: MessageSquareIcon },
+    { id: 'WHATSAPP', labelKey: 'channelWhatsapp', fallback: 'WhatsApp', Icon: WhatsAppIcon },
+    { id: 'EMAIL', labelKey: 'channelEmail', fallback: 'Email', Icon: MailIcon },
+    { id: 'TELEGRAM', labelKey: 'channelTelegram', fallback: 'Telegram', Icon: TelegramIcon },
+  ];
+
+  const toggleExternalChannel = (ch: TriggerChannel) => {
+    setExternalChannels((prev) =>
+      prev.includes(ch) ? prev.filter((item) => item !== ch) : [...prev, ch]
+    );
+  };
 
   const priorityOptions = Object.values(ANNOUNCEMENT_PRIORITIES).map((p) => ({
     value: p.value,
@@ -311,6 +337,45 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
         },
         initialItem?.id
       );
+
+      // Dispatch unified external multi-channel broadcast when publishing immediately
+      if (isPublished && externalChannels.length > 0) {
+        let broadcastAudience: BroadcastAudience = 'ALL';
+        if (targetCategory === 'AUDIENCE') {
+          if (audience === 'TEACHERS') broadcastAudience = 'TEACHERS';
+          else if (audience === 'STAFF') broadcastAudience = 'STAFF';
+          else if (audience === 'STUDENTS') broadcastAudience = 'STUDENTS';
+        } else if (targetCategory === 'DEPARTMENT' || targetCategory === 'CLASS') {
+          broadcastAudience = 'CLASS';
+        } else if (targetCategory === 'SECTION') {
+          broadcastAudience = 'SECTION';
+        }
+
+        try {
+          await sendManualBroadcast({
+            target_audience: broadcastAudience,
+            department_id: targetCategory === 'DEPARTMENT' ? targetDepartment || undefined : undefined,
+            class_id: targetCategory === 'CLASS' ? targetClass || undefined : undefined,
+            section_id: targetCategory === 'SECTION' ? targetSection || undefined : undefined,
+            channels: externalChannels,
+            title: title.trim(),
+            message: body.trim(),
+            notification_type: priority === 'URGENT' ? 'ALERT' : priority === 'IMPORTANT' ? 'WARNING' : 'INFO',
+            action_url: '/announcements',
+          });
+          showToast(
+            t('broadcastDispatchedSuccess', 'Also dispatched via {{channels}}', {
+              channels: externalChannels.join(', '),
+            }),
+            'success'
+          );
+        } catch (err: any) {
+          showToast(
+            err?.message || t('broadcastDispatchedFailed', 'Announcement saved, but external channel broadcast failed.'),
+            'warning'
+          );
+        }
+      }
       onClose();
     } finally {
       setIsSubmitting(false);
@@ -496,7 +561,7 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
             )}
           </div>
 
-          <div className="p-3.5 rounded-2xl theme-bg-app border-0">
+          <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-3">
             <CustomCheckbox
               checked={notifyInApp}
               onChange={(checked: boolean) => setNotifyInApp(checked)}
@@ -506,6 +571,45 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
                 'Deliver instant in-app bell notification to matching members'
               )}
             />
+
+            {isPublished && (
+              <div className="pt-2 space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary block">
+                  {t('externalChannelsHeading', 'Also notify via external channels (Optional)')}
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {EXTERNAL_CHANNEL_OPTIONS.map(({ id, labelKey, fallback, Icon }) => {
+                    const isChecked = externalChannels.includes(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => toggleExternalChannel(id)}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-0 ring-0 transition-all cursor-pointer text-start ${
+                          isChecked
+                            ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-semibold'
+                            : 'theme-bg-surface hover:theme-bg-elevated/50 theme-text-secondary'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span className="text-xs truncate">{t(labelKey, fallback)}</span>
+                        </span>
+                        <span
+                          className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                            isChecked
+                              ? 'theme-bg-accent theme-accent-text'
+                              : 'theme-bg-app opacity-60'
+                          }`}
+                        >
+                          {isChecked && <CheckIcon className="w-2.5 h-2.5" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </DrawerSection>
       </form>

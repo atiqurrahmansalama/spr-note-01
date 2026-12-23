@@ -114,4 +114,11 @@ export default {
   pinSuccess: "تم تحديث حالة التثبيت.",
   archiveSuccess: "تم تحديث حالة الأرشفة.",
   publishSuccess: "تم تحديث حالة النشر.",
+  externalChannelsHeading: "الإرسال أيضاً عبر قنوات خارجية (اختياري)",
+  channelSms: "SMS",
+  channelWhatsapp: "واتساب",
+  channelEmail: "البريد الإلكتروني",
+  channelTelegram: "تيليجرام",
+  broadcastDispatchedSuccess: "تم الإرسال أيضاً عبر {{channels}}",
+  broadcastDispatchedFailed: "تم حفظ الإعلان، لكن تعذر الإرسال عبر القنوات الخارجية.",
 };

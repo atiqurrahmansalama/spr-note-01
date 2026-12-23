@@ -11,6 +11,9 @@ import type {
   FinancialAuditLog,
   TrialBalanceReportData,
   IncomeExpenseReportData,
+  BalanceSheetReportData,
+  CashFlowStatementData,
+  DayBookReportData,
   DuesAgingReportData,
 } from '../types';
 
@@ -35,6 +38,15 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
   const [incomeExpense, setIncomeExpense] = useState<IncomeExpenseReportData | null>(
     () => initial.incomeExpense || null
   );
+  const [balanceSheet, setBalanceSheet] = useState<BalanceSheetReportData | null>(
+    () => initial.balanceSheet || null
+  );
+  const [cashFlow, setCashFlow] = useState<CashFlowStatementData | null>(
+    () => initial.cashFlow || null
+  );
+  const [dayBook, setDayBook] = useState<DayBookReportData | null>(
+    () => initial.dayBook || null
+  );
   const [duesAging, setDuesAging] = useState<DuesAgingReportData | null>(
     () => initial.duesAging || null
   );
@@ -52,6 +64,9 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
     setAuditLogs(cached.auditLogs || []);
     setTrialBalance(cached.trialBalance || null);
     setIncomeExpense(cached.incomeExpense || null);
+    setBalanceSheet(cached.balanceSheet || null);
+    setCashFlow(cached.cashFlow || null);
+    setDayBook(cached.dayBook || null);
     setDuesAging(cached.duesAging || null);
     setLoading(!cached.vouchers);
   }, [activeTenantId]);
@@ -116,8 +131,26 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
     return res;
   };
 
-  const reverseVoucher = async (voucherId: string) => {
-    const res = await financeApi.reverseVoucher(voucherId);
+  const reverseVoucher = async (voucherId: string, reason = '') => {
+    const res = await financeApi.reverseVoucher(voucherId, reason);
+    await fetchLedgerData(true);
+    return res;
+  };
+
+  const approveVoucher = async (voucherId: string) => {
+    const res = await financeApi.approveVoucher(voucherId);
+    await fetchLedgerData(true);
+    return res;
+  };
+
+  const rejectVoucher = async (voucherId: string, reason = '') => {
+    const res = await financeApi.rejectVoucher(voucherId, reason);
+    await fetchLedgerData(true);
+    return res;
+  };
+
+  const reconcileBalances = async () => {
+    const res = await financeApi.reconcileBalances();
     await fetchLedgerData(true);
     return res;
   };
@@ -169,17 +202,38 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
     await fetchLedgerData(true);
   };
 
-  const fetchTrialBalance = useCallback(async () => {
-    const data = await financeApi.getTrialBalance();
+  const fetchTrialBalance = useCallback(async (params: Record<string, unknown> = {}) => {
+    const data = await financeApi.getTrialBalance(params);
     setTrialBalance(data);
-    writeFinanceCache(activeTenantId, { trialBalance: data });
+    if (Object.keys(params).length === 0) writeFinanceCache(activeTenantId, { trialBalance: data });
     return data;
   }, [activeTenantId]);
 
-  const fetchIncomeExpense = useCallback(async () => {
-    const data = await financeApi.getIncomeExpenseStatement();
+  const fetchIncomeExpense = useCallback(async (params: Record<string, unknown> = {}) => {
+    const data = await financeApi.getIncomeExpenseStatement(params);
     setIncomeExpense(data);
-    writeFinanceCache(activeTenantId, { incomeExpense: data });
+    if (Object.keys(params).length === 0) writeFinanceCache(activeTenantId, { incomeExpense: data });
+    return data;
+  }, [activeTenantId]);
+
+  const fetchBalanceSheet = useCallback(async (params: Record<string, unknown> = {}) => {
+    const data = await financeApi.getBalanceSheet(params);
+    setBalanceSheet(data);
+    if (Object.keys(params).length === 0) writeFinanceCache(activeTenantId, { balanceSheet: data });
+    return data;
+  }, [activeTenantId]);
+
+  const fetchCashFlow = useCallback(async (params: Record<string, unknown> = {}) => {
+    const data = await financeApi.getCashFlowStatement(params);
+    setCashFlow(data);
+    if (Object.keys(params).length === 0) writeFinanceCache(activeTenantId, { cashFlow: data });
+    return data;
+  }, [activeTenantId]);
+
+  const fetchDayBook = useCallback(async (params: Record<string, unknown> = {}) => {
+    const data = await financeApi.getDayBook(params);
+    setDayBook(data);
+    if (Object.keys(params).length === 0) writeFinanceCache(activeTenantId, { dayBook: data });
     return data;
   }, [activeTenantId]);
 
@@ -199,6 +253,9 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
     auditLogs,
     trialBalance,
     incomeExpense,
+    balanceSheet,
+    cashFlow,
+    dayBook,
     duesAging,
     loading,
     refreshing,
@@ -206,6 +263,9 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
     refreshLedger: () => fetchLedgerData(true),
     createVoucher,
     reverseVoucher,
+    approveVoucher,
+    rejectVoucher,
+    reconcileBalances,
     createAccount,
     createFund,
     updateFund,
@@ -216,6 +276,9 @@ export function useGeneralLedger(options: UseGeneralLedgerOptions = {}) {
     deleteBudget,
     fetchTrialBalance,
     fetchIncomeExpense,
+    fetchBalanceSheet,
+    fetchCashFlow,
+    fetchDayBook,
     fetchDuesAging,
   };
 }

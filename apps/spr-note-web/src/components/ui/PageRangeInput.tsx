@@ -271,19 +271,19 @@ export default function PageRangeInput({
     }
   };
 
-  // Size styling matching Juz input box (compact: h-9, md: h-10)
+  // Size styling matching Juz & centralized input radius tokens
   const sizeClasses = {
-    sm: 'h-9 rounded-lg text-xs sm:text-sm',
-    md: 'h-10 rounded-lg text-xs sm:text-sm',
-    lg: 'h-[44px] rounded-xl text-sm sm:text-base',
-  }[size] || 'h-10 rounded-lg text-xs sm:text-sm';
+    sm: 'h-9 theme-radius-input-xs text-xs sm:text-sm',
+    md: 'h-10 theme-radius-input-xs text-xs sm:text-sm',
+    lg: 'h-[44px] theme-radius-input-sm text-sm sm:text-base',
+  }[size] || 'h-10 theme-radius-input-xs text-xs sm:text-sm';
 
-  // Variant classes (default theme-bg-sub matching Juz input)
-  let variantClasses = 'theme-bg-sub border theme-border';
+  // Variant classes (Unified borderless recessed surface matching CustomInput & CustomSelect)
+  let variantClasses = 'theme-input-surface border-0 ring-0';
   if (variant === 'surface') {
-    variantClasses = 'theme-bg-surface border theme-border';
+    variantClasses = 'theme-bg-surface border-0 ring-0';
   } else if (variant === 'elevated') {
-    variantClasses = 'theme-bg-elevated border theme-border';
+    variantClasses = 'theme-bg-elevated border-0 ring-0';
   }
 
   const handleBackspace = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -303,8 +303,8 @@ export default function PageRangeInput({
 
   return (
     <div
-      className={`flex items-center overflow-hidden transition-all hover:border-[var(--border-hover)] focus-within:border-[var(--accent-main)] ${variantClasses} ${sizeClasses} ${width} ${
-        disabled ? 'opacity-50 cursor-not-allowed' : ''
+      className={`flex items-center overflow-hidden transition-all hover:theme-input-hover focus-within:theme-input-focus ${variantClasses} ${sizeClasses} ${width} ${
+        disabled ? 'opacity-55 cursor-not-allowed' : ''
       } ${className}`}
     >
       {/* Start Page Input */}

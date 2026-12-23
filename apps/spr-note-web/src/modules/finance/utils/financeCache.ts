@@ -23,6 +23,9 @@ export interface FinanceCacheBucket {
   auditLogs?: any[];
   trialBalance?: any;
   incomeExpense?: any;
+  balanceSheet?: any;
+  cashFlow?: any;
+  dayBook?: any;
   duesAging?: any;
   updatedAt?: number;
 }

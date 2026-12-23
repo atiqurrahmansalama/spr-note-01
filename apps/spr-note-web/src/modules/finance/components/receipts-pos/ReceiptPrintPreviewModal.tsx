@@ -83,26 +83,27 @@ export const ReceiptPrintPreviewModal: React.FC<ReceiptPrintPreviewModalProps> =
 
   const renderReceiptSlip = (copyTitle: string) => (
     <div className="p-5 rounded-2xl bg-white text-zinc-900 text-xs space-y-3.5 shadow-xs">
-      <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-zinc-200">
-        <div>
-          <h4 className="font-bold text-sm tracking-tight text-zinc-900">
-            {institutionName}
-          </h4>
+      <div className="space-y-1.5 pb-2.5 border-b border-zinc-200">
+        <h4 className="font-bold text-sm tracking-tight text-zinc-900 leading-snug break-words">
+          {institutionName}
+        </h4>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <p className="text-[10px] text-zinc-500">
             {isPayeeVoucher
               ? `${voucherHeaderTitle} · ${copyTitle}`
               : `${t('officialMoneyReceipt', 'Official Money Receipt')} · ${copyTitle}`}
           </p>
-        </div>
-        <div className="text-right font-mono text-[11px]">
-          <span
-            className={`font-bold block ${
-              isPayeeVoucher ? 'text-rose-700' : 'text-emerald-700'
-            }`}
-          >
-            {receipt.receipt_number}
-          </span>
-          <span className="text-[10px] text-zinc-500 block">{receipt.payment_date}</span>
+          <div className="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
+            <span
+              className={`font-bold ${
+                isPayeeVoucher ? 'text-rose-700' : 'text-emerald-700'
+              }`}
+            >
+              {receipt.receipt_number}
+            </span>
+            <span className="text-zinc-400">·</span>
+            <span className="text-[10px] text-zinc-500">{receipt.payment_date}</span>
+          </div>
         </div>
       </div>
 

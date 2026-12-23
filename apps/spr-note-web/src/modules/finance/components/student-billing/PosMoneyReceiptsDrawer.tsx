@@ -4,7 +4,7 @@ import ActionMenu from '@/components/ui/ActionMenu';
 import CustomInput from '@/components/ui/custom-input';
 import EmptyState from '@/components/ui/EmptyState';
 import QrCodeBadge from '@/components/common/QrCodeBadge';
-import { BanknotesIcon, PrinterIcon, SearchIcon } from '@/components/ui/Icons';
+import { PrinterIcon, SearchIcon, TrendingUpIcon } from '@/components/ui/Icons';
 import { useTenant } from '@/context/TenantContext';
 import { financePoliciesStore } from '@/stores/financePoliciesStore';
 import { useFinanceTranslation } from '../../locales';
@@ -124,7 +124,7 @@ export const PosMoneyReceiptsDrawer: React.FC<PosMoneyReceiptsDrawerProps> = ({
 
       {filteredReceipts.length === 0 ? (
         <EmptyState
-          icon={BanknotesIcon}
+          icon={TrendingUpIcon}
           title={t('noRecordsFound', 'No money receipts recorded yet')}
           description={t(
             'quickPosDesc',
@@ -217,9 +217,9 @@ export const PosMoneyReceiptsDrawer: React.FC<PosMoneyReceiptsDrawerProps> = ({
                   </div>
                 </div>
 
-                {/* Bottom Verification Footer: Type Badge + QR Code */}
-                <div className="flex items-center justify-between gap-3 pt-2.5 border-t theme-border">
-                  <div className="space-y-1 min-w-0">
+                {/* Bottom Verification Footer (Vertical Stacked for Scannable QR) */}
+                <div className="flex flex-col items-center text-center gap-2.5 pt-3 border-t theme-border">
+                  <div className="flex items-center justify-between gap-2 w-full">
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
                         isDonor
@@ -230,14 +230,14 @@ export const PosMoneyReceiptsDrawer: React.FC<PosMoneyReceiptsDrawerProps> = ({
                       {isDonor ? t('donorModeLabel', 'Donor & General') : t('studentFeeModeLabel', 'Student Fee')}
                     </span>
                     {rec.collected_by_name && (
-                      <span className="block text-[10px] theme-text-secondary truncate">
+                      <span className="text-[10px] theme-text-secondary truncate">
                         {t('cashier', 'Cashier')}: {rec.collected_by_name}
                       </span>
                     )}
                   </div>
 
-                  <div className="bg-white p-1 rounded-xl shadow-2xs shrink-0">
-                    <QrCodeBadge value={verificationUrl} size={44} showLabel={false} />
+                  <div className="bg-white p-2.5 rounded-2xl shadow-xs inline-flex items-center justify-center">
+                    <QrCodeBadge value={verificationUrl} size={136} showLabel={false} />
                   </div>
                 </div>
               </div>

@@ -13,6 +13,7 @@ import {
   LockClosedIcon,
   PrinterIcon,
   ShieldCheckIcon,
+  TrendingUpIcon,
   UserIcon,
   UsersIcon,
 } from '@/components/ui/Icons';
@@ -683,11 +684,11 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <BanknotesIcon className="w-5 h-5" />
+                <TrendingUpIcon className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold theme-text-primary truncate">
-                  {t('quickPosTitle', 'Money Receipt (Quick POS)')}
+                  {t('quickPosTitle', 'Money Receipt')}
                 </h3>
               </div>
             </div>
@@ -741,21 +742,31 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
             <>
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
                 <CustomInput
+                  multiLanguage={true}
                   label={t('donorNameLabel', 'Donor Name')}
                   value={donorName}
-                  onChange={(val: string) => {
+                  onChange={(val: any) => {
                     markDraftEdited();
-                    setDonorName(String(val ?? ''));
+                    const text =
+                      typeof val === 'string'
+                        ? val
+                        : val?.en || val?.bn || val?.ar || val?.ur || '';
+                    setDonorName(String(text));
                   }}
                   placeholder={t('donorNamePlaceholder', 'Enter donor or payer name...')}
                   required
                 />
                 <CustomInput
+                  multiLanguage={true}
                   label={t('addressLabel', 'Address')}
                   value={payerAddress}
-                  onChange={(val: string) => {
+                  onChange={(val: any) => {
                     markDraftEdited();
-                    setPayerAddress(String(val ?? ''));
+                    const text =
+                      typeof val === 'string'
+                        ? val
+                        : val?.en || val?.bn || val?.ar || val?.ur || '';
+                    setPayerAddress(String(text));
                   }}
                   placeholder={t('addressPlaceholder', 'House, Road, City...')}
                 />
@@ -803,7 +814,6 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
                     setStudentPurpose(val || 'Monthly Tuition Fee');
                   }}
                   options={studentPurposeOptions}
-                  searchable
                   required
                 />
               </div>
@@ -889,11 +899,16 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
           <div className="grid grid-cols-1 @[480px]:grid-cols-12 gap-4 items-end">
             <div className="@[480px]:col-span-8">
               <CustomInput
+                multiLanguage={true}
                 label={t('paymentNoteLabel', 'Payment Note (Memo)')}
                 value={remarks}
-                onChange={(val: string) => {
+                onChange={(val: any) => {
                   markDraftEdited();
-                  setRemarks(String(val ?? ''));
+                  const text =
+                    typeof val === 'string'
+                      ? val
+                      : val?.en || val?.bn || val?.ar || val?.ur || '';
+                  setRemarks(String(text));
                 }}
                 placeholder={t(
                   'paymentNotePlaceholder',
@@ -936,48 +951,44 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
         <div className="space-y-4">
           {/* Preview Header */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 min-w-0">
-              <h4 className="text-sm font-bold theme-text-primary truncate">
-                {t('liveReceiptPreviewTitle', 'Money Receipt')}
-              </h4>
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                  isDraftMode
-                    ? 'theme-bg-accent-soft theme-accent'
-                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {isDraftMode
-                  ? t('liveDraftBadge', 'Live Preview')
-                  : t('verifiedAuthentic', 'Issued & Verified')}
-              </span>
-            </div>
-            <span className="text-[11px] font-mono font-bold theme-text-secondary">
-              {livePreviewReceipt.receipt_number}
+            <h4 className="text-sm font-bold theme-text-primary truncate">
+              {t('liveReceiptPreviewTitle', 'Money Receipt')}
+            </h4>
+            <span
+              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shrink-0 ${
+                isDraftMode
+                  ? 'theme-bg-accent-soft theme-accent'
+                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {isDraftMode
+                ? t('liveDraftBadge', 'Live Preview')
+                : t('verifiedAuthentic', 'Issued & Verified')}
             </span>
           </div>
 
           {/* Enterprise Structured Official Receipt Card */}
           <div className="rounded-2xl theme-bg-app p-4 space-y-3.5 text-xs shadow-2xs">
-            {/* Institutional Header Strip */}
-            <div className="flex items-start justify-between gap-3 pb-3 border-b theme-border">
-              <div className="min-w-0">
-                <div className="font-extrabold text-sm theme-text-primary truncate">
-                  {institutionName}
-                </div>
-                <span className="text-[10px] uppercase tracking-wider theme-text-secondary font-semibold block mt-0.5">
+            {/* Institutional Header Strip: Full-width institution name, code & date below */}
+            <div className="space-y-1.5 pb-3 border-b theme-border">
+              <div className="font-extrabold text-sm theme-text-primary leading-snug break-words">
+                {institutionName}
+              </div>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10px] uppercase tracking-wider theme-text-secondary font-semibold">
                   {payerMode === 'DONOR'
                     ? t('officialDonorReceipt', 'Official Institutional Receipt')
                     : t('officialFeeReceipt', 'Official Student Fee Receipt')}
                 </span>
-              </div>
-              <div className="text-right shrink-0 space-y-0.5">
-                <span className="block font-mono text-[10px] font-bold theme-accent">
-                  {liveTrxId}
-                </span>
-                <span className="block text-[10px] font-mono theme-text-secondary">
-                  {livePreviewReceipt.payment_date}
-                </span>
+                <div className="flex items-center gap-1.5 font-mono text-[10px] shrink-0">
+                  <span className="font-bold theme-accent">
+                    {livePreviewReceipt.receipt_number}
+                  </span>
+                  <span className="theme-text-muted">·</span>
+                  <span className="theme-text-secondary">
+                    {livePreviewReceipt.payment_date}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1063,8 +1074,11 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
               )}
             </div>
 
-            {/* QR & Verification Footer */}
-            <div className="pt-1 flex items-center justify-between gap-3">
+            {/* QR & Verification Footer (Vertical Stacked for Scannability) */}
+            <div className="pt-2 flex flex-col items-center text-center gap-2.5">
+              <div className="bg-white p-2.5 rounded-2xl shadow-xs inline-flex items-center justify-center">
+                <QrCodeBadge value={verificationUrl} size={136} showLabel={false} />
+              </div>
               <div className="text-[10px] theme-text-secondary space-y-0.5 min-w-0">
                 <span className="font-mono block truncate">
                   {livePreviewReceipt.security_hash}
@@ -1072,9 +1086,6 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
                 <span className="font-semibold theme-accent block truncate">
                   {t('cashier', 'Cashier')}: {livePreviewReceipt.collected_by_name}
                 </span>
-              </div>
-              <div className="shrink-0 bg-white p-1 rounded-xl">
-                <QrCodeBadge value={verificationUrl} size={46} showLabel={false} />
               </div>
             </div>
           </div>

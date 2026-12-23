@@ -41,6 +41,8 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
   // Pay Head state
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [nameBn, setNameBn] = useState('');
+  const [nameI18n, setNameI18n] = useState<Record<string, string>>({});
   const [headType, setHeadType] = useState<PayHeadType>('EARNING');
   const [glAccountId, setGlAccountId] = useState('');
   const [isTaxable, setIsTaxable] = useState(false);
@@ -142,6 +144,7 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
         await onCreatePayHead({
           code: code.trim().toUpperCase(),
           name: name.trim(),
+          name_bn: nameBn.trim(),
           head_type: headType,
           gl_account: glAccountId || null,
           is_taxable: isTaxable,
@@ -189,17 +192,23 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
                 value={headType}
                 onChange={(val: string) => setHeadType(val as PayHeadType)}
                 options={[
-                  { value: 'EARNING', label: 'Earning / Allowance' },
-                  { value: 'DEDUCTION', label: 'Deduction / Contribution' },
+                  { value: 'EARNING', label: t('earningAllowanceOption', 'Earning / Allowance') },
+                  { value: 'DEDUCTION', label: t('deductionOption', 'Deduction / Contribution') },
                 ]}
               />
             </div>
 
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
               <CustomInput
-                label="Pay Head Name"
-                value={name}
-                onChange={(val: string) => setName(String(val ?? ''))}
+                multiLanguage={true}
+                label={t('payHeadNameLabel', 'Pay Head Name')}
+                value={nameI18n}
+                onChange={(val: any) => {
+                  const obj = typeof val === 'object' && val ? val : { en: String(val ?? '') };
+                  setNameI18n(obj);
+                  setName(String(obj.en || obj.bn || obj.ar || obj.ur || ''));
+                  setNameBn(String(obj.bn || ''));
+                }}
                 placeholder="House Rent Allowance"
                 required
               />
@@ -214,7 +223,7 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
 
             <div className="pt-3">
               <CustomCheckbox
-                label="Taxable Component"
+                label={t('taxableComponentLabel', 'Taxable Component')}
                 checked={isTaxable}
                 onChange={(checked: boolean) => setIsTaxable(checked)}
               />
@@ -247,8 +256,8 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
                 value={calcType}
                 onChange={(val: string) => setCalcType(val as CalculationType)}
                 options={[
-                  { value: 'FIXED', label: 'Fixed Amount (৳)' },
-                  { value: 'PERCENTAGE_OF_BASIC', label: '% of Basic Salary' },
+                  { value: 'FIXED', label: t('fixedAmountOption', 'Fixed Amount (৳)') },
+                  { value: 'PERCENTAGE_OF_BASIC', label: t('percentOfBasicOption', '% of Basic Salary') },
                 ]}
               />
               <CustomInput
@@ -269,7 +278,7 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
       <DrawerFooter
         onCancel={onClose}
         onSubmit={true}
-        saveLabel="Save"
+        saveLabel={t('saveBtn', 'Save')}
         isSubmitting={submitting}
         saveIcon={CalculatorIcon}
         showAutoSave

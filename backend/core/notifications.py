@@ -19,9 +19,17 @@ logger = logging.getLogger('core')
 
 def seed_default_templates(institution):
     """
-    Seeds default system templates for an institution and ensures new default event types are added.
+    Seeds live system templates for an institution and removes unused legacy system defaults
+    for triggers not yet activated.
     """
     from core.models import NotificationTemplate
+    live_events = ("NEW_ADMISSION", "DAILY_REPORT_SAVED")
+    # Remove only uncustomized system-default templates for inactive placeholder events
+    NotificationTemplate.objects.filter(
+        institution=institution,
+        is_system_default=True,
+    ).exclude(event_type__in=live_events).delete()
+
     created_count = 0
     for tpl_data in DEFAULT_SYSTEM_TEMPLATES:
         obj, created = NotificationTemplate.objects.get_or_create(
@@ -570,12 +578,14 @@ def dispatch_notification(
     notification_type="INFO",
     template_obj=None,
     channel_overrides=None,
+    language=None,
 ):
     """
     Central Multi-Channel Notification Dispatcher.
     Supports template_obj, per-channel overrides, DocLab-parity merge tags,
     branded HTML email rendering, and immutable NotificationDispatchLog auditing.
     """
+    from django.db.models import Q
     from core.models import (
         NotificationTriggerRule,
         NotificationTemplate,
@@ -593,27 +603,27 @@ def dispatch_notification(
     context.setdefault("date", timezone.now().strftime("%Y-%m-%d"))
     context.setdefault("time", timezone.now().strftime("%I:%M %p"))
 
-    # 1. Determine active channels
-    channels = forced_channels or []
-    trigger_rule = None
+    # 1. Determine active channels & trigger rule gating
+    channels = list(forced_channels) if forced_channels else []
+    trigger_rule = NotificationTriggerRule.objects.select_related('template').filter(
+        institution=institution,
+        event_type=event_type,
+    ).first()
 
     if not forced_channels:
-        trigger_rule = NotificationTriggerRule.objects.filter(
-            institution=institution,
-            event_type=event_type,
-            is_enabled=True
-        ).first()
-
         if trigger_rule:
-            channels = trigger_rule.channels or []
+            if not trigger_rule.is_enabled:
+                return {"status": "skipped", "reason": "Trigger rule is disabled"}
+            channels = list(trigger_rule.channels or [])
         else:
-            # Default fallback channel
+            # Default fallback channel when no trigger rule is configured yet
             channels = ['IN_APP']
 
     if not channels:
         return {"status": "skipped", "reason": "No active channels for event trigger"}
 
     # 2. Resolve Subject, Message Body & Channel Overrides
+    # Hierarchy: explicit template_obj -> trigger_rule.template -> tenant template -> Super Admin global default
     template = template_obj
     if not template:
         if trigger_rule and trigger_rule.template:
@@ -621,16 +631,48 @@ def dispatch_notification(
         else:
             template = NotificationTemplate.objects.filter(
                 institution=institution,
-                event_type=event_type
-            ).first()
+                event_type=event_type,
+                is_global_default=False,
+            ).order_by('-updated_at').first()
+        if not template:
+            template = NotificationTemplate.objects.filter(
+                Q(is_global_default=True) | Q(institution__isnull=True),
+                event_type=event_type,
+            ).order_by('-updated_at').first()
 
-    raw_subject = custom_title or (template.subject if template else f"Notice from {context.get('institution_name')}")
-    raw_body = custom_message or (template.body if template else "You have a new update.")
-    effective_overrides = {}
-    if template and isinstance(getattr(template, 'channel_overrides', None), dict):
-        effective_overrides.update(template.channel_overrides)
+    # Enforce Template Studio as Single Source of Truth (no hardcoded fallback body for automated events)
+    if not template and not custom_message:
+        logger.warning(f"[dispatch_notification] No template configured for event '{event_type}' (inst={institution.id}).")
+        NotificationDispatchLog.objects.create(
+            institution=institution,
+            channel='IN_APP',
+            event_type=event_type,
+            recipient_identifier=str(recipient_identifier or getattr(recipient_user, 'phone_number', '') or getattr(recipient_user, 'email', '') or 'System'),
+            recipient_user=recipient_user,
+            message_title=custom_title or event_type,
+            message_body='',
+            status='FAILED',
+            error_reason='No tenant or global default template configured in Template Studio for this event.',
+        )
+        return {"status": "skipped", "reason": "No template configured for event"}
+
+    from core.notifications_engine.localization import (
+        normalize_template_locale,
+        resolve_template_localized_content,
+    )
+
+    target_lang = normalize_template_locale(
+        language or context.get("language") or getattr(recipient_user, "preferred_language", None) or "en"
+    )
+    localized_tpl = resolve_template_localized_content(template, language=target_lang)
+
+    raw_subject = custom_title or localized_tpl["subject"] or f"Notice from {context.get('institution_name')}"
+    raw_body = custom_message or localized_tpl["body"] or "You have a new update."
+    effective_overrides = dict(localized_tpl["channel_overrides"])
     if isinstance(channel_overrides, dict):
-        effective_overrides.update(channel_overrides)
+        for k, v in channel_overrides.items():
+            if isinstance(v, str) and v.strip():
+                effective_overrides[str(k)] = v
 
     resolved_title = render_template_text(raw_subject, context)
     resolved_body = render_template_text(raw_body, context)
@@ -892,11 +934,107 @@ def notify_student_attendance(student, status_val, date_val, time_val=None):
         logger.error(f"Error in notify_student_attendance: {str(e)}")
 
 
+def _resolve_role_recipients(institution, target_role, student=None):
+    """
+    Resolves concrete (user, phone, email, display_name) recipient targets
+    based on Trigger Rule target_recipient_role across Student, Guardian, Teacher, Staff, Admin.
+    """
+    from core.models import StaffProfile, TeacherAssignment, User
+    from django.db.models import Q
+
+    targets = []
+    seen_keys = set()
+
+    def _add_target(user_obj=None, phone="", email="", display_name=""):
+        clean_phone = (phone or (getattr(user_obj, "phone_number", "") if user_obj else "") or "").strip()
+        clean_email = (email or (getattr(user_obj, "email", "") if user_obj else "") or "").strip()
+        uid = getattr(user_obj, "id", None) if (user_obj and getattr(user_obj, "is_active", True)) else None
+        if not uid and not clean_phone and not clean_email:
+            return
+        dedup_key = f"u:{uid}" if uid else f"p:{clean_phone}|e:{clean_email}"
+        if dedup_key in seen_keys:
+            return
+        seen_keys.add(dedup_key)
+        targets.append({
+            "user": user_obj if uid else None,
+            "phone": clean_phone or None,
+            "email": clean_email or None,
+            "name": display_name or (getattr(user_obj, "name", "") if user_obj else "") or "Recipient",
+        })
+
+    role = str(target_role or "GUARDIAN").upper().strip()
+
+    if role == "STUDENT" and student:
+        stu_user = getattr(student, "user", None)
+        _, g_phone, _ = get_student_guardian_info(student)
+        _add_target(
+            user_obj=stu_user,
+            phone=(getattr(stu_user, "phone_number", "") if stu_user else "") or g_phone or "",
+            email=getattr(student, "email", "") or (getattr(stu_user, "email", "") if stu_user else ""),
+            display_name=getattr(student, "name_en", None) or getattr(student, "name", "Student"),
+        )
+    elif role == "TEACHER" and student:
+        target_cls = getattr(student, "student_class", None)
+        target_sec = getattr(student, "section", None)
+        target_grp = getattr(student, "student_group", None)
+        if target_cls and getattr(target_cls, "class_teacher", None):
+            _add_target(user_obj=target_cls.class_teacher)
+        if target_sec and getattr(target_sec, "class_teacher", None):
+            _add_target(user_obj=getattr(target_sec.class_teacher, "user", None))
+        if target_grp and getattr(target_grp, "mentor_teacher", None):
+            _add_target(user_obj=target_grp.mentor_teacher)
+        if target_cls:
+            for a in TeacherAssignment.objects.select_related("teacher__user").filter(
+                teacher__institution=institution, assigned_class=target_cls, is_active=True
+            ):
+                _add_target(user_obj=getattr(a.teacher, "user", None) if a.teacher else None)
+    elif role in ("STAFF", "ADMIN"):
+        if role == "ADMIN":
+            admin_users = User.objects.filter(
+                Q(institution=institution) | Q(user_memberships__institution=institution),
+                is_active=True,
+                is_staff=True,
+            ).distinct()[:15]
+            for u in admin_users:
+                _add_target(user_obj=u)
+        else:
+            for sp in StaffProfile.objects.select_related("user").filter(
+                institution=institution, is_active=True
+            )[:25]:
+                _add_target(
+                    user_obj=sp.user,
+                    phone=getattr(sp, "emergency_contact", "") or "",
+                    display_name=getattr(sp, "name_en", None) or "",
+                )
+    else:
+        # Default / GUARDIAN
+        if student:
+            g_name, g_phone, g_user = get_student_guardian_info(student)
+            g_detail = getattr(student, "guardian_detail", None)
+            g_email = (getattr(g_detail, "primary_guardian_email", "") if g_detail else "") or (
+                getattr(g_user, "email", "") if g_user else ""
+            )
+            _add_target(user_obj=g_user, phone=g_phone or "", email=g_email, display_name=g_name)
+            if hasattr(student, "guardians"):
+                for gp in student.guardians.select_related("user").filter(is_active=True, is_deleted=False):
+                    _add_target(
+                        user_obj=getattr(gp, "user", None),
+                        phone=g_phone or "",
+                        display_name=getattr(gp, "name_en", "") or g_name,
+                    )
+
+    return targets
+
+
 def notify_new_admission(student):
     """
-    Dispatches admission confirmation voucher notification.
+    Live trigger handler for NEW_ADMISSION.
+    Builds rich DocLab ERP context, honors Trigger Rules (enabled, target role, channels, template),
+    and dispatches admission confirmation notifications.
     """
     try:
+        from core.models import NotificationTriggerRule
+
         if not student:
             return
 
@@ -904,30 +1042,55 @@ def notify_new_admission(student):
         if not institution:
             return
 
-        guardian_name, guardian_phone, guardian_user = get_student_guardian_info(student)
-        student_name = getattr(student, 'name_en', None) or getattr(student, 'name_bn', None) or getattr(student, 'name', 'Student')
-        class_obj = getattr(student, 'student_class', None)
-        class_name = class_obj.name if class_obj else 'General'
-
-        context = {
-            "student_name": student_name,
-            "student_id": getattr(student, 'uniq_id', '') or str(student.id),
-            "roll_number": str(getattr(student, 'roll_number', '') or '--'),
-            "class_name": class_name,
-            "guardian_name": guardian_name,
-            "date": timezone.now().strftime("%Y-%m-%d"),
-            "institution_name": getattr(institution, 'name', 'SPR Note'),
-        }
-
-        dispatch_notification(
+        trigger_rule = NotificationTriggerRule.objects.select_related("template").filter(
             institution=institution,
             event_type="NEW_ADMISSION",
-            recipient_user=guardian_user,
-            recipient_identifier=guardian_phone,
-            dynamic_context=context,
-            notification_type="SUCCESS",
-            action_url=f"/students?id={student.id}"
+        ).first()
+        if trigger_rule and not trigger_rule.is_enabled:
+            return
+
+        base_context = build_erp_notification_context(
+            institution=institution,
+            student=student,
+            extra_context={"action_url": f"/students?id={student.id}"},
         )
+        target_role = trigger_rule.target_recipient_role if trigger_rule else "GUARDIAN"
+        configured_channels = (
+            list(trigger_rule.channels)
+            if (trigger_rule and trigger_rule.channels)
+            else ["IN_APP", "SMS", "EMAIL"]
+        )
+        assigned_template = trigger_rule.template if trigger_rule else None
+
+        recipients = _resolve_role_recipients(institution, target_role, student=student)
+        if not recipients:
+            guardian_name, guardian_phone, guardian_user = get_student_guardian_info(student)
+            recipients = [{
+                "user": guardian_user,
+                "phone": guardian_phone,
+                "email": base_context.get("guardian_email"),
+                "name": guardian_name,
+            }]
+
+        for rec in recipients:
+            rec_ctx = {
+                **base_context,
+                "guardian_name": rec.get("name") or base_context.get("guardian_name", "Guardian"),
+                "guardian_phone": rec.get("phone") or base_context.get("guardian_phone", ""),
+                "guardian_email": rec.get("email") or base_context.get("guardian_email", ""),
+                "recipient_email": rec.get("email") or base_context.get("guardian_email", ""),
+            }
+            dispatch_notification(
+                institution=institution,
+                event_type="NEW_ADMISSION",
+                recipient_user=rec.get("user"),
+                recipient_identifier=rec.get("phone") or rec.get("email"),
+                dynamic_context=rec_ctx,
+                forced_channels=configured_channels,
+                template_obj=assigned_template,
+                notification_type="SUCCESS",
+                action_url=base_context["action_url"],
+            )
     except Exception as e:
         logger.error(f"Error in notify_new_admission: {str(e)}")
 
@@ -1106,27 +1269,33 @@ def notify_report_saved(report, action="CREATED"):
             institution, report, student
         )
 
-        # Resolve configured channels for guardians while guaranteeing IN_APP delivery
-        trigger_rule = NotificationTriggerRule.objects.filter(
+        # Resolve configured Trigger Rule (enabled status, target role, channels & assigned template)
+        trigger_rule = NotificationTriggerRule.objects.select_related("template").filter(
             institution=institution,
             event_type="DAILY_REPORT_SAVED",
-            is_enabled=True,
         ).first()
+        if trigger_rule and not trigger_rule.is_enabled:
+            return
+
         configured_channels = list(trigger_rule.channels) if (trigger_rule and trigger_rule.channels) else ["IN_APP"]
+        assigned_template = trigger_rule.template if trigger_rule else None
+        target_role = (trigger_rule.target_recipient_role if trigger_rule else "GUARDIAN") or "GUARDIAN"
 
         dispatched_user_ids = set()
 
-        # 1. Notify Student Account ID
+        # 1. Notify Student Account ID (full configured channels when Student is primary target, otherwise In-App)
         if student_user and student_user.id not in dispatched_user_ids:
             dispatched_user_ids.add(student_user.id)
+            stu_channels = list(configured_channels) if target_role == "STUDENT" else ["IN_APP"]
             dispatch_notification(
                 institution=institution,
                 event_type="DAILY_REPORT_SAVED",
                 recipient_user=student_user,
                 dynamic_context=base_context,
-                forced_channels=["IN_APP"],
-                custom_title=f"Daily Progress {action_verb.title()} ({session_display})",
-                custom_message=(
+                forced_channels=stu_channels,
+                template_obj=assigned_template if target_role == "STUDENT" else None,
+                custom_title=None if target_role == "STUDENT" else f"Daily Progress {action_verb.title()} ({session_display})",
+                custom_message=None if target_role == "STUDENT" else (
                     f"Assalamu Alaikum {student_display}, your {session_display} progress on {date_display} "
                     f"has been {action_verb} (Pages: {pages_display}, Mistakes: {mistakes_display}, Stuck: {stucks_display})."
                 ),
@@ -1140,14 +1309,16 @@ def notify_report_saved(report, action="CREATED"):
                 continue
             dispatched_user_ids.add(t_user.id)
             t_name = getattr(t_user, "name", None) or t_user.get_full_name() or "Class Teacher"
+            teacher_channels = list(configured_channels) if target_role == "TEACHER" else ["IN_APP"]
             dispatch_notification(
                 institution=institution,
                 event_type="DAILY_REPORT_SAVED",
                 recipient_user=t_user,
                 dynamic_context={**base_context, "teacher_name": t_name},
-                forced_channels=["IN_APP"],
-                custom_title=f"Class Progress Update: {student_display}",
-                custom_message=(
+                forced_channels=teacher_channels,
+                template_obj=assigned_template if target_role == "TEACHER" else None,
+                custom_title=None if target_role == "TEACHER" else f"Class Progress Update: {student_display}",
+                custom_message=None if target_role == "TEACHER" else (
                     f"{student_display}'s {session_display} report for {date_display} was {action_verb} "
                     f"(Pages: {pages_display}, Mistakes: {mistakes_display}, Stuck: {stucks_display})."
                 ),
@@ -1155,7 +1326,7 @@ def notify_report_saved(report, action="CREATED"):
                 action_url=action_url,
             )
 
-        # 3. Notify Linked Guardian ID(s) across In-App & configured alert channels
+        # 3. Notify Linked Guardian ID(s) across configured channels & assigned template
         for g_item in guardian_recipients:
             g_user = g_item.get("user")
             g_phone = g_item.get("phone")
@@ -1164,7 +1335,7 @@ def notify_report_saved(report, action="CREATED"):
             if g_user:
                 dispatched_user_ids.add(g_user.id)
 
-            guardian_channels = list(configured_channels)
+            guardian_channels = list(configured_channels) if target_role == "GUARDIAN" else ["IN_APP"]
             if g_user and "IN_APP" not in guardian_channels:
                 guardian_channels.insert(0, "IN_APP")
 
@@ -1173,6 +1344,7 @@ def notify_report_saved(report, action="CREATED"):
                 "guardian_name": g_item.get("name") or base_context.get("guardian_name", "Guardian"),
                 "guardian_phone": g_phone or base_context.get("guardian_phone", ""),
                 "guardian_email": getattr(g_user, "email", "") if g_user else base_context.get("guardian_email", ""),
+                "recipient_email": getattr(g_user, "email", "") if g_user else base_context.get("guardian_email", ""),
             }
             dispatch_notification(
                 institution=institution,
@@ -1181,8 +1353,33 @@ def notify_report_saved(report, action="CREATED"):
                 recipient_identifier=g_phone,
                 dynamic_context=g_context,
                 forced_channels=guardian_channels,
+                template_obj=assigned_template,
                 notification_type=notif_type,
                 action_url=action_url,
             )
+
+        # 4. If Trigger Rule specifically targets STAFF or ADMIN, dispatch multi-channel alerts to them as well
+        if target_role in ("STAFF", "ADMIN"):
+            role_recipients = _resolve_role_recipients(institution, target_role, student=student)
+            for rec in role_recipients:
+                rec_user = rec.get("user")
+                if rec_user and rec_user.id in dispatched_user_ids:
+                    continue
+                if rec_user:
+                    dispatched_user_ids.add(rec_user.id)
+                dispatch_notification(
+                    institution=institution,
+                    event_type="DAILY_REPORT_SAVED",
+                    recipient_user=rec_user,
+                    recipient_identifier=rec.get("phone") or rec.get("email"),
+                    dynamic_context={
+                        **base_context,
+                        "recipient_email": rec.get("email") or "",
+                    },
+                    forced_channels=configured_channels,
+                    template_obj=assigned_template,
+                    notification_type=notif_type,
+                    action_url=action_url,
+                )
     except Exception as e:
         logger.error(f"Error in notify_report_saved: {str(e)}")

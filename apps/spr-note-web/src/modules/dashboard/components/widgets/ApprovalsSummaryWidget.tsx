@@ -215,7 +215,7 @@ export default function ApprovalsSummaryWidget({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold theme-text-primary truncate">
-                          {item.applicant_name || 'Applicant'}
+                          {item.applicant_name || t('applicantFallback', 'Applicant')}
                         </span>
                         <span className="text-[10px] font-mono theme-text-secondary shrink-0">
                           {item.tracking_code}
@@ -231,7 +231,7 @@ export default function ApprovalsSummaryWidget({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                      Pending
+                      {t('pendingBadge', 'Pending')}
                     </span>
                     <ChevronRightIcon className="w-3.5 h-3.5 theme-text-secondary group-hover:theme-accent transition-transform group-hover:translate-x-0.5" />
                   </div>
