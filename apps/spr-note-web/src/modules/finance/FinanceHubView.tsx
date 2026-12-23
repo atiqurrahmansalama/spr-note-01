@@ -29,9 +29,11 @@ import {
 import {
   FinanceKpiStats,
   FinanceTrendsChart,
+  FinanceDistributionBreakdown,
   FundBalanceMatrix,
   QuickActionToolbar,
   QuickPosCashDesk,
+  PosMoneyReceiptsDrawer,
   StudentBillingDesk,
   BatchInvoiceGeneratorDrawer,
   StudentLedgerModal,
@@ -264,6 +266,7 @@ export const FinanceHubView: React.FC = () => {
   // Refs to avoid stale drawer callbacks
   const refs = useRef({
     closeDrawer,
+    openPrintModal,
     refreshAll: async () => {
       await Promise.all([refreshMetrics(), refreshBilling(), refreshPayroll(), refreshLedger()]);
     },
@@ -282,6 +285,7 @@ export const FinanceHubView: React.FC = () => {
     updateFeeHead,
     createFeeStructure,
     updateFeeStructure,
+    receipts,
     feeHeads,
     feeStructures,
     accounts,
@@ -292,6 +296,7 @@ export const FinanceHubView: React.FC = () => {
 
   refs.current = {
     closeDrawer,
+    openPrintModal,
     refreshAll: async () => {
       await Promise.all([refreshMetrics(), refreshBilling(), refreshPayroll(), refreshLedger()]);
     },
@@ -310,6 +315,7 @@ export const FinanceHubView: React.FC = () => {
     updateFeeHead,
     createFeeStructure,
     updateFeeStructure,
+    receipts,
     feeHeads,
     feeStructures,
     accounts,
@@ -317,6 +323,27 @@ export const FinanceHubView: React.FC = () => {
     fiscalYears,
     payHeads,
   };
+
+  useDrawerRegistration(
+    'finance-pos-receipts',
+    useCallback(
+      () => ({
+        title: `${t('receipts', 'Money Receipts')} (${refs.current.receipts.length})`,
+        category: t('quickPosCashier', 'Quick POS Cash Desk'),
+        icon: BanknotesIcon,
+        width: 560,
+        content: (
+          <PosMoneyReceiptsDrawer
+            key={`pos-receipts-${refs.current.receipts.length}`}
+            receipts={refs.current.receipts}
+            onPrintReceipt={(rec) => refs.current.openPrintModal(rec, 'A4')}
+          />
+        ),
+      }),
+      [t]
+    ),
+    [receipts.length]
+  );
 
   // Register Right Sidebar Drawers
   useDrawerRegistration(
@@ -683,12 +710,24 @@ export const FinanceHubView: React.FC = () => {
               onOpenGrantWaiver={() => openDrawer('finance-grant-waiver')}
               onOpenSalaryAdvance={() => openDrawer('finance-salary-advance')}
             />
-            <FinanceTrendsChart
-              receipts={receipts}
-              vouchers={vouchers}
-              invoices={invoices}
-              funds={metricFunds.length > 0 ? metricFunds : funds}
-            />
+            <div className="@container grid grid-cols-1 @[1024px]:grid-cols-12 gap-4 items-stretch">
+              <div className="@[1024px]:col-span-8 flex flex-col">
+                <FinanceTrendsChart
+                  receipts={receipts}
+                  vouchers={vouchers}
+                  invoices={invoices}
+                  funds={metricFunds.length > 0 ? metricFunds : funds}
+                  className="h-full flex flex-col justify-between"
+                />
+              </div>
+              <div className="@[1024px]:col-span-4 flex flex-col">
+                <FinanceDistributionBreakdown
+                  receipts={receipts}
+                  funds={metricFunds.length > 0 ? metricFunds : funds}
+                  className="h-full flex flex-col justify-between"
+                />
+              </div>
+            </div>
             <FundBalanceMatrix
               funds={metricFunds.length > 0 ? metricFunds : funds}
               loading={loadingMetrics}
@@ -716,6 +755,7 @@ export const FinanceHubView: React.FC = () => {
             {billingSection === 'pos' && (
               <QuickPosCashDesk
                 invoices={invoices}
+                receipts={receipts}
                 preselectedInvoice={preselectedInvoice}
                 onCollectPayment={async (payload) => {
                   const rec = await collectPayment(payload);
@@ -724,6 +764,7 @@ export const FinanceHubView: React.FC = () => {
                   return rec;
                 }}
                 onOpenReceiptPrint={(rec) => openPrintModal(rec, 'A4')}
+                onOpenAllReceiptsDrawer={() => openDrawer('finance-pos-receipts')}
               />
             )}
 

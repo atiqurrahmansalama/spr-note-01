@@ -362,23 +362,26 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[580px]:grid-cols-3 gap-3 items-end">
-            <CustomInput
-              label={t('searchPlaceholder', 'Search')}
-              icon={SearchIcon}
-              value={searchTerm}
-              onChange={(val: string) => setSearchTerm(String(val ?? ''))}
-              placeholder={t('searchPlaceholder', 'Search student, invoice #, or receipt...')}
-            />
-            {subView !== 'waivers' && (
-              <CustomSelect
-                label={t('status', 'Status')}
-                value={statusFilter}
-                onChange={(val: string) => setStatusFilter(val || 'ALL')}
-                options={statusOptions}
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 @[580px]:grid-cols-2 gap-3 items-end">
+              <CustomInput
+                label={t('searchPlaceholder', 'Search')}
+                icon={SearchIcon}
+                value={searchTerm}
+                onChange={(val: string) => setSearchTerm(String(val ?? ''))}
+                placeholder={t('searchPlaceholder', 'Search student, invoice #, or receipt...')}
               />
-            )}
-            <div className="flex items-end">
+              {subView !== 'waivers' && (
+                <CustomSelect
+                  label={t('status', 'Status')}
+                  value={statusFilter}
+                  onChange={(val: string) => setStatusFilter(val || 'ALL')}
+                  options={statusOptions}
+                />
+              )}
+            </div>
+
+            <div className="flex items-center">
               <SegmentedSwitch
                 value={subView}
                 onChange={(val: any) => {

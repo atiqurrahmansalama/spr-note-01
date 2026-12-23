@@ -30,6 +30,7 @@ interface StudentOptionRaw {
 
 interface QuickPosCashDeskProps {
   invoices: StudentInvoice[];
+  receipts?: MoneyReceipt[];
   preselectedInvoice?: StudentInvoice | null;
   onCollectPayment: (payload: {
     student_id: string;
@@ -40,13 +41,16 @@ interface QuickPosCashDeskProps {
     remarks?: string;
   }) => Promise<MoneyReceipt>;
   onOpenReceiptPrint: (receipt: MoneyReceipt) => void;
+  onOpenAllReceiptsDrawer?: () => void;
 }
 
 export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
   invoices,
+  receipts = [],
   preselectedInvoice = null,
   onCollectPayment,
   onOpenReceiptPrint,
+  onOpenAllReceiptsDrawer,
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
   const { showToast } = useToast() as any;
@@ -61,6 +65,19 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
   const [remarks, setRemarks] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [lastReceipt, setLastReceipt] = useState<MoneyReceipt | null>(null);
+
+  const recentReceipts = useMemo(() => {
+    const list = [...receipts];
+    list.sort((a, b) => {
+      const timeA = new Date(a.created_at || a.payment_date || 0).getTime() || 0;
+      const timeB = new Date(b.created_at || b.payment_date || 0).getTime() || 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return String(b.receipt_number || '').localeCompare(String(a.receipt_number || ''));
+    });
+    return list;
+  }, [receipts]);
+
+  const displayedReceipt = lastReceipt || recentReceipts[0] || null;
 
   const posDraft = useMemo(
     () => ({
@@ -384,48 +401,61 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
       {/* Live Receipt Preview / Summary Card */}
       <div className="@[920px]:col-span-5 p-5 rounded-3xl border-0 theme-bg-surface shadow-xs flex flex-col justify-between gap-4">
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-bold theme-text-primary">
-              {t('receipts', 'Latest Issued Receipt')}
-            </h4>
-            {lastReceipt && (
-              <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                {lastReceipt.receipt_number}
-              </span>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 min-w-0">
+              <h4 className="text-sm font-bold theme-text-primary truncate">
+                {t('receipts', 'Money Receipts')}
+              </h4>
+              {displayedReceipt && (
+                <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                  {displayedReceipt.receipt_number}
+                </span>
+              )}
+            </div>
+            {onOpenAllReceiptsDrawer && (
+              <CustomButton
+                type="button"
+                size="xs"
+                variant="sub"
+                icon={InvoiceIcon}
+                onClick={onOpenAllReceiptsDrawer}
+              >
+                {`${t('viewAllReceipts', 'All Receipts')} (${formatNumber(recentReceipts.length)})`}
+              </CustomButton>
             )}
           </div>
 
-          {lastReceipt ? (
+          {displayedReceipt ? (
             <div className="p-4 rounded-2xl theme-bg-app space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="theme-text-secondary">{t('student', 'Student')}</span>
-                <span className="font-bold theme-text-primary">{lastReceipt.student_name}</span>
+                <span className="font-bold theme-text-primary">{displayedReceipt.student_name}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="theme-text-secondary">{t('paymentMethod', 'Payment Method')}</span>
-                <span className="font-semibold theme-text-primary">{lastReceipt.payment_method}</span>
+                <span className="font-semibold theme-text-primary">{displayedReceipt.payment_method}</span>
               </div>
-              {lastReceipt.transaction_ref && (
+              {displayedReceipt.transaction_ref && (
                 <div className="flex items-center justify-between">
                   <span className="theme-text-secondary">
                     {t('transactionRef', 'Transaction Ref / TrxID')}
                   </span>
                   <span className="font-mono font-bold theme-accent">
-                    {lastReceipt.transaction_ref}
+                    {displayedReceipt.transaction_ref}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between">
                 <span className="theme-text-secondary">{t('paid', 'Paid')}</span>
                 <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                  ৳ {formatNumber(Number(lastReceipt.amount_paid || 0))}
+                  ৳ {formatNumber(Number(displayedReceipt.amount_paid || 0))}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-[10px] font-mono theme-text-secondary truncate max-w-[200px]">
-                  {lastReceipt.security_hash}
+                  {displayedReceipt.security_hash}
                 </span>
-                <span className="text-[11px] theme-text-secondary">{lastReceipt.payment_date}</span>
+                <span className="text-[11px] theme-text-secondary">{displayedReceipt.payment_date}</span>
               </div>
             </div>
           ) : (
@@ -437,16 +467,30 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
           )}
         </div>
 
-        {lastReceipt && (
-          <CustomButton
-            variant="secondary"
-            icon={PrinterIcon}
-            fullWidth
-            onClick={() => onOpenReceiptPrint(lastReceipt)}
-          >
-            {t('printReceipt', 'Print Receipt')}
-          </CustomButton>
-        )}
+        <div className="flex flex-col gap-2">
+          {displayedReceipt && (
+            <CustomButton
+              variant="secondary"
+              icon={PrinterIcon}
+              fullWidth
+              onClick={() => onOpenReceiptPrint(displayedReceipt)}
+            >
+              {t('printReceipt', 'Print Receipt')}
+            </CustomButton>
+          )}
+          {onOpenAllReceiptsDrawer && recentReceipts.length > 0 && (
+            <CustomButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={InvoiceIcon}
+              fullWidth
+              onClick={onOpenAllReceiptsDrawer}
+            >
+              {`${t('receipts', 'Money Receipts')} (${formatNumber(recentReceipts.length)})`}
+            </CustomButton>
+          )}
+        </div>
       </div>
     </div>
   );
