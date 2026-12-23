@@ -193,7 +193,10 @@ export const financeApi = {
 
   generateBatchInvoices: async (payload: {
     billing_month: string;
+    billing_months?: string[];
+    custom_monthly_amount?: number | string;
     due_date: string;
+    student_id?: string;
     class_id?: string;
     group_id?: string;
     branch_id?: string;
@@ -223,6 +226,7 @@ export const financeApi = {
     student_id: string;
     amount_paid: number | string;
     payment_method: string;
+    payment_date?: string;
     invoice_id?: string;
     cashier_shift?: string;
     remarks?: string;

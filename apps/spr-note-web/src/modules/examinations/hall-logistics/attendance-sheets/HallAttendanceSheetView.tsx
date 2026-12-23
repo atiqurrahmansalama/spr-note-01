@@ -5,6 +5,7 @@ import {
   CustomSelect,
   CustomInput,
 } from '../../../../components/ui';
+import ReusableCalendar from '../../../../components/common/ReusableCalendar';
 import {
   PrinterIcon,
   CalendarIcon,
@@ -175,11 +176,10 @@ export default function HallAttendanceSheetView({
             placeholder="e.g. Dr. Maulana Abdul Karim"
           />
 
-          <CustomInput
+          <ReusableCalendar
             label="Examination Date"
-            type="date"
-            value={examDate}
-            onChange={(e: any) => setExamDate(e.target.value)}
+            selectedDate={examDate}
+            onSelectDate={setExamDate}
           />
 
           <CustomInput

@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
-import { CollapsiblePageHeader, TabSwitcher } from '@/components/ui';
+import { TabSwitcher } from '@/components/ui';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
+import DailyClassroomFilterControls from './components/DailyClassroomFilterControls';
 import { PageContainer } from '@/components/layout';
 import {
   BookOpenIcon,
@@ -319,6 +320,7 @@ export default function DailyClassroomHubView({
     departments = [],
     classes = [],
     sections = [],
+    groups = [],
     students = [],
     periodSlots = [],
   } = useAcademicData() || {};
@@ -364,6 +366,17 @@ export default function DailyClassroomHubView({
       return '';
     }
   });
+
+  const [selectedGroupId, setSelectedGroupId] = useState(() => {
+    try {
+      const fromUrl = searchParams.get('group');
+      if (fromUrl) return fromUrl;
+      const saved = localStorage.getItem(FILTER_STORAGE_KEY);
+      return saved ? JSON.parse(saved).groupId || '' : '';
+    } catch {
+      return '';
+    }
+  });
   const [activePeriodId, setActivePeriodId] = useState('1');
 
   // Persist filter selections to localStorage across page refreshes
@@ -375,10 +388,11 @@ export default function DailyClassroomHubView({
           departmentId: selectedDepartmentId || '',
           classId: selectedClassId || '',
           sectionId: selectedSectionId || '',
+          groupId: selectedGroupId || '',
         })
       );
     } catch {}
-  }, [selectedDepartmentId, selectedClassId, selectedSectionId, FILTER_STORAGE_KEY]);
+  }, [selectedDepartmentId, selectedClassId, selectedSectionId, selectedGroupId, FILTER_STORAGE_KEY]);
 
   useEffect(() => {
     const handleTimezoneSettingsUpdate = () => {
@@ -411,6 +425,8 @@ export default function DailyClassroomHubView({
     selectedClassObj,
     hasSectionsForClass,
     sectionSelectOptions,
+    hasGroups,
+    groupSelectOptions,
     allPeriodFilterOptions,
     baseFilteredLessons,
     filteredLessons,
@@ -423,6 +439,7 @@ export default function DailyClassroomHubView({
     departments,
     classes,
     sections,
+    groups,
     students,
     periodSlots,
     curriculumBooks,
@@ -430,10 +447,12 @@ export default function DailyClassroomHubView({
     selectedDepartmentId,
     selectedClassId,
     selectedSectionId,
+    selectedGroupId,
     activePeriodId,
     setSelectedDepartmentId,
     setSelectedClassId,
     setSelectedSectionId,
+    setSelectedGroupId,
     setActivePeriodId,
   });
 
@@ -817,20 +836,29 @@ export default function DailyClassroomHubView({
       setSelectedDepartmentId(val || '');
       setSelectedClassId('');
       setSelectedSectionId('');
+      setSelectedGroupId('');
     },
     departmentSelectOptions,
     selectedClassId,
     onClassChange: (val: any) => {
       setSelectedClassId(val || '');
       setSelectedSectionId('');
+      setSelectedGroupId('');
     },
     classSelectOptions,
     hasSectionsForClass,
     selectedSectionId,
     onSectionChange: (val: any) => {
       setSelectedSectionId(val || '');
+      setSelectedGroupId('');
     },
     sectionSelectOptions,
+    hasGroups: true,
+    selectedGroupId,
+    onGroupChange: (val: any) => {
+      setSelectedGroupId(val || '');
+    },
+    groupSelectOptions,
     showPeriodSwitcher: true,
     allPeriodFilterOptions,
     activePeriodId,
@@ -912,6 +940,9 @@ export default function DailyClassroomHubView({
     selectedSectionId,
     setSelectedSectionId,
     sectionSelectOptions,
+    hasGroups,
+    selectedGroupId,
+    groupSelectOptions,
     allPeriodFilterOptions,
     activePeriodId,
     setActivePeriodId,
@@ -998,7 +1029,7 @@ export default function DailyClassroomHubView({
 
   return (
     <PageContainer isEmbedded={isEmbedded} className="space-y-4">
-      {/* 1. Tab Switcher (Previous TabSwitcher for Progress Management without Big Header; CollapsiblePageHeader for Lesson Management) */}
+      {/* 1. Unified Compact Tab Switcher (Zero Big Header & Zero Collapse Button across Lesson & Progress Management) */}
       {!hideHeader && (
         isProgressHub ? (
           <TabSwitcher
@@ -1022,16 +1053,12 @@ export default function DailyClassroomHubView({
             }
           />
         ) : (
-          <CollapsiblePageHeader
-            hideHeader={hideHeader}
-            title={hubTitle}
-            icon={HubIcon}
-            storageKey="lesson_management_header"
+          <TabSwitcher
             tabs={activeTabs}
             activeTab={activeTab}
             onChange={handleTabChange}
-            actionsPlacement="tabs"
-            actions={
+            keepRightContentInline={activeTab === 'LESSON' || activeTab === 'LESSON_ASSESSMENT' || activeTab === 'ASSESSMENT'}
+            rightContent={
               activeTab === 'LESSON' ? (
                 <CustomButton
                   type="button"
@@ -1058,6 +1085,35 @@ export default function DailyClassroomHubView({
         )
       )}
 
+      {/* 1b. Single Shared Top Filter Box for the Entire Lesson Management Module (Auto-synced across Daily Lessons, Assessments & Analytics) */}
+      {!isProgressHub && (
+        <DailyClassroomFilterControls
+          layoutMode="unified_top"
+          showCardWrapper={true}
+          dateLabel="Delivery Date"
+          filterProps={sharedFilterProps}
+          hasTeachers={false}
+          getSlotCount={
+            activeTab === 'LESSON_ASSESSMENT' || activeTab === 'ASSESSMENT'
+              ? getSlotAssessmentCount
+              : getSlotLessonsCount
+          }
+          hasActiveFilters={Boolean(
+            selectedDepartmentId || selectedClassId || selectedSectionId || selectedGroupId
+          )}
+          activeFilterCount={
+            [selectedDepartmentId, selectedClassId, selectedSectionId, selectedGroupId].filter(Boolean)
+              .length
+          }
+          onResetFilters={() => {
+            setSelectedDepartmentId('');
+            setSelectedClassId('');
+            setSelectedSectionId('');
+            setSelectedGroupId('');
+          }}
+        />
+      )}
+
       {/* ── Lesson Management Tabs (with Keep-Alive Memory Retention) ── */}
       {!isProgressHub && visitedTabs.has('LESSON') && (
         <div
@@ -1066,6 +1122,7 @@ export default function DailyClassroomHubView({
         >
           <Suspense fallback={<HubTabSkeletonLoader />}>
             <LessonDeliveryManagementView
+              hideFilters={true}
               filterProps={sharedFilterProps}
               filteredLessons={filteredLessons}
               lessonMetrics={lessonMetrics}
@@ -1090,6 +1147,7 @@ export default function DailyClassroomHubView({
         >
           <Suspense fallback={<HubTabSkeletonLoader />}>
             <StudentAssessmentManagementView
+              hideFilters={true}
               filterProps={sharedFilterProps}
               assessmentRows={assessmentRows}
               assessmentMetrics={assessmentMetrics}
@@ -1109,6 +1167,7 @@ export default function DailyClassroomHubView({
         >
           <Suspense fallback={<HubTabSkeletonLoader />}>
             <LessonAnalyticsView
+              hideFilters={true}
               filterProps={sharedFilterProps}
               filteredLessons={filteredLessons}
               baseFilteredLessons={baseFilteredLessons}

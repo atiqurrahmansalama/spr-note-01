@@ -293,24 +293,30 @@ class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         if not institution:
             return Response({"error": "No associated institution found."}, status=status.HTTP_400_BAD_REQUEST)
         billing_month = request.data.get('billing_month')
+        billing_months = request.data.get('billing_months')
+        custom_monthly_amount = request.data.get('custom_monthly_amount')
         due_date_str = request.data.get('due_date')
+        student_id = request.data.get('student_id')
         class_id = request.data.get('class_id')
         group_id = request.data.get('group_id')
         branch_id = request.data.get('branch_id')
 
-        if not billing_month or not due_date_str:
+        if (not billing_month and not billing_months) or not due_date_str:
             return Response({"error": "Billing month and due date are required."}, status=status.HTTP_400_BAD_REQUEST)
 
         due_date = datetime.strptime(due_date_str, '%Y-%m-%d').date()
 
         result = FinanceBillingService.generate_batch_invoices(
             institution=institution,
-            billing_month=billing_month,
+            billing_month=billing_month or (billing_months[0] if isinstance(billing_months, list) and billing_months else ''),
             due_date=due_date,
             class_id=class_id,
             group_id=group_id,
             branch_id=branch_id,
-            created_by=request.user
+            student_id=student_id,
+            created_by=request.user,
+            billing_months=billing_months,
+            custom_monthly_amount=custom_monthly_amount,
         )
 
         return Response({
@@ -339,12 +345,20 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         invoice_id = request.data.get('invoice_id')
         cashier_shift = request.data.get('cashier_shift', 'Morning')
         remarks = request.data.get('remarks', '')
+        raw_payment_date = request.data.get('payment_date')
+
+        parsed_payment_date = None
+        if raw_payment_date:
+            try:
+                parsed_payment_date = datetime.strptime(str(raw_payment_date), '%Y-%m-%d').date()
+            except ValueError:
+                return Response({"error": "Invalid payment_date format (expected YYYY-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
 
         if not student_id or not amount_paid:
             return Response({"error": "Student ID and Amount are required."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            _ensure_fiscal_year_open(institution, timezone.localdate())
+            _ensure_fiscal_year_open(institution, parsed_payment_date or timezone.localdate())
             receipt = FinanceBillingService.collect_fee_payment(
                 institution=institution,
                 student_id=student_id,
@@ -353,7 +367,8 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
                 invoice_id=invoice_id,
                 collected_by=request.user,
                 cashier_shift=cashier_shift,
-                remarks=remarks
+                remarks=remarks,
+                payment_date=parsed_payment_date,
             )
             serializer = self.get_serializer(receipt)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -378,6 +393,26 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
 
         receipt.status = ReceiptStatus.CANCELLED
         receipt.save(update_fields=['status'])
+
+        # Also reverse linked GL voucher if posted so cash/revenue ledger balances stay identical
+        linked_voucher = getattr(receipt, 'voucher', None)
+        if linked_voucher and linked_voucher.status == VoucherStatus.POSTED:
+            for entry in linked_voucher.entries.select_related('account').all():
+                acc = entry.account
+                amt = Decimal(str(entry.amount))
+                if acc.category in [AccountCategory.ASSET, AccountCategory.EXPENSE]:
+                    if entry.entry_type == EntryType.DEBIT:
+                        acc.current_balance = F('current_balance') - amt
+                    else:
+                        acc.current_balance = F('current_balance') + amt
+                else:
+                    if entry.entry_type == EntryType.CREDIT:
+                        acc.current_balance = F('current_balance') - amt
+                    else:
+                        acc.current_balance = F('current_balance') + amt
+                acc.save(update_fields=['current_balance'])
+            linked_voucher.status = VoucherStatus.REVERSED
+            linked_voucher.save(update_fields=['status'])
         FinancialAuditLog.objects.create(
             institution=receipt.institution,
             entity_type="RECEIPT",

@@ -54,22 +54,22 @@ export default function ClassPeriodSwitcherBar({
               key={opt.value}
               type="button"
               onClick={() => onPeriodChange?.(opt.value)}
-              className={`px-2.5 py-1.5 rounded-xl border transition-all text-left cursor-pointer w-[115px] min-w-[115px] max-w-[115px] shrink-0 select-none ${
+              className={`px-2.5 py-1.5 rounded-xl border-0 transition-all text-left cursor-pointer w-[115px] min-w-[115px] max-w-[115px] shrink-0 select-none ${
                 isSelected
-                  ? 'theme-bg-accent text-white border-transparent shadow-sm'
-                  : 'theme-bg-surface theme-border theme-text-primary hover:theme-bg-sub/60 shadow-2xs'
+                  ? 'theme-bg-accent theme-accent-text shadow-xs'
+                  : 'theme-bg-app theme-text-primary hover:theme-bg-elevated/50'
               }`}
             >
               {/* Row 1: Period Label & Count Badge */}
               <div className="flex items-center justify-between gap-1 min-w-0">
-                <span className={`font-bold text-xs truncate min-w-0 shrink ${isSelected ? 'text-white' : 'theme-text-primary'}`}>
+                <span className={`font-bold text-xs truncate min-w-0 shrink ${isSelected ? 'theme-accent-text' : 'theme-text-primary'}`}>
                   {opt.label}
                 </span>
                 <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 min-w-[17px] text-center leading-none ${
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 min-w-[17px] text-center leading-none border-0 ${
                     isSelected
-                      ? 'bg-white/25 text-white'
-                      : 'theme-bg-sub border theme-border theme-text-secondary'
+                      ? 'bg-white/25 theme-accent-text'
+                      : 'theme-bg-surface theme-text-secondary'
                   }`}
                 >
                   {count}
@@ -79,7 +79,7 @@ export default function ClassPeriodSwitcherBar({
               {/* Row 2: Period Time / Details */}
               <span
                 className={`text-[10px] font-medium truncate block mt-0.5 w-full leading-tight ${
-                  isSelected ? 'text-white/80' : 'theme-text-secondary'
+                  isSelected ? 'opacity-85' : 'theme-text-secondary'
                 }`}
                 title={subtitleText}
               >

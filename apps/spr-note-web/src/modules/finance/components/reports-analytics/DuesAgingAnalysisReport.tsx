@@ -258,9 +258,7 @@ export const DuesAgingAnalysisReport: React.FC<DuesAgingAnalysisReportProps> = (
                 description="All invoices in this aging period have been settled."
               />
             ) : (
-              <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-                <DataTable data={overdueInvoices} columns={columns} rowKey="id" />
-              </div>
+              <DataTable data={overdueInvoices} columns={columns} rowKey="id" />
             )
           )}
         </>

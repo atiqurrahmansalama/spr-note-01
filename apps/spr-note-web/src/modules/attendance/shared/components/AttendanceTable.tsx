@@ -157,9 +157,26 @@ const AttendanceCell = memo(function AttendanceCell({
       : dailyMap[dayHeader.day as number];
   const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
 
+  // Determine earliest explicit activation boundary for this row (admission, joining, or slot start)
+  const rowActivationDates = [row.effective_from, row.admission_date, row.joining_date]
+    .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  const rowActivationDate =
+    rowActivationDates.length > 0 ? rowActivationDates[rowActivationDates.length - 1] : '';
+
+  const isPreStart =
+    status === 'NOT_APPLICABLE' ||
+    Boolean(rowActivationDate && targetDateKey < rowActivationDate && (!status || status === 'NOT_APPLICABLE'));
+
   const hasEvent = Boolean(dayHeader.event_colors);
   const eventTitle =
     dayHeader.event_title || dayHeader.calendar_event?.title || dayHeader.holiday_title;
+
+  const cellTitle = isPreStart
+    ? rowActivationDate
+      ? `Disabled — Attendance starts on ${rowActivationDate}`
+      : 'Disabled — Attendance tracking had not started on this date'
+    : eventTitle || (isHoliday ? dayHeader.holiday_title || 'Scheduled Holiday' : undefined);
 
   return (
     <div
@@ -167,20 +184,30 @@ const AttendanceCell = memo(function AttendanceCell({
       data-date={dateStr}
       data-day={dayHeader.day !== undefined ? String(dayHeader.day) : undefined}
       data-holiday={isHoliday ? '1' : undefined}
-      title={eventTitle || (isHoliday ? dayHeader.holiday_title || 'Scheduled Holiday' : undefined)}
+      data-prestart={isPreStart ? '1' : undefined}
+      data-prestart-date={rowActivationDate || undefined}
+      title={cellTitle}
       className={`min-w-[34px] sm:min-w-[38px] flex-[1_1_34px] sm:flex-[1_1_38px] py-1.5 px-0.5 flex items-center justify-center font-mono text-[10px] border-r theme-border select-none ${
         hasEvent
           ? `${dayHeader.event_colors.bg} ${dayHeader.event_colors.text}`
+          : isPreStart
+          ? 'bg-zinc-500/[0.07] dark:bg-zinc-400/[0.07] opacity-40'
           : isHoliday
           ? 'bg-zinc-500/[0.04] dark:bg-zinc-400/[0.04] opacity-60'
           : ''
       } ${
-        isHoliday
-          ? 'group-data-[editing=true]/sheet:cursor-not-allowed'
+        isHoliday || isPreStart
+          ? 'cursor-not-allowed group-data-[editing=true]/sheet:cursor-not-allowed'
           : 'group-data-[editing=true]/sheet:cursor-pointer group-data-[editing=true]/sheet:hover:bg-[var(--bg-sub)]/60'
-      } ${hasInspectCell || (hasAdminEdit && !isHoliday) ? 'cursor-context-menu hover:bg-[var(--bg-sub)]/40' : 'cursor-default'}`}
+      } ${
+        isPreStart
+          ? ''
+          : hasInspectCell || (hasAdminEdit && !isHoliday)
+          ? 'cursor-context-menu hover:bg-[var(--bg-sub)]/40'
+          : 'cursor-default'
+      }`}
     >
-      {isHoliday ? (
+      {isHoliday || isPreStart ? (
         <span className="text-[9px] opacity-30 font-bold select-none">--</span>
       ) : status === 'PRESENT' ? (
         <span
@@ -949,10 +976,11 @@ function AttendanceTable({
           ? dailyMap[cellEl.dataset.day]
           : undefined;
       const status = typeof statusObj === 'object' ? statusObj?.status : statusObj;
+      const resolvedStatus = cellEl.dataset.prestart === '1' ? 'NOT_APPLICABLE' : status;
       const slotId = row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main';
       const rowId = row.id || row.student_id || rowIdx;
 
-      onToggleCell(rowId, dateStr, status, slotId);
+      onToggleCell(rowId, dateStr, resolvedStatus, slotId);
     },
     [isEditing, onToggleCell, rows]
   );
@@ -978,8 +1006,9 @@ function AttendanceTable({
       if (!cellEl) return;
 
       const isHoliday = cellEl.dataset.holiday === '1';
+      const isPreStart = cellEl.dataset.prestart === '1';
       const canInspect = Boolean(onInspectCell);
-      const canOverride = Boolean(onAdminEditCell) && !isHoliday;
+      const canOverride = Boolean(onAdminEditCell) && !isHoliday && !isPreStart;
       if (!canInspect && !canOverride) return;
 
       e.preventDefault();
@@ -1017,10 +1046,11 @@ function AttendanceTable({
         y: e.clientY,
         row,
         dateStr,
-        status,
+        status: isPreStart ? 'NOT_APPLICABLE' : status,
         slotId,
         matchedDayHeader,
         isHoliday,
+        isPreStart,
         personName,
         slotLabel,
       });

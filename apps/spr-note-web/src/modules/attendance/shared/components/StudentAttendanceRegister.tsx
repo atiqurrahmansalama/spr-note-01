@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/Icons';
 import { useAttendanceRegisterDetailsTranslation } from './register-details/locales';
 import CustomButton from '@/components/ui/CustomButton';
+import FullscreenButton from '@/components/ui/FullscreenButton';
 import { PageContainer } from '@/components/layout';
 import ActionMenu from '@/components/ui/ActionMenu';
 import EmptyState from '@/components/ui/EmptyState';
@@ -947,7 +948,7 @@ export default function StudentAttendanceRegister({
               {title}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <CustomButton
               variant="secondary"
               size="sm"
@@ -964,6 +965,13 @@ export default function StudentAttendanceRegister({
               inactiveLabel={t('takeAttendance', 'Take Attendance')}
               size="sm"
               disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
+            />
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onToggle={handleToggleFullscreenMode}
+              showLabel
+              minimizeLabel={t('closeFullscreen', 'Close')}
+              size="sm"
             />
           </div>
         </div>
@@ -1031,7 +1039,7 @@ export default function StudentAttendanceRegister({
       <div
         className={
           isFullscreen
-            ? 'flex-1 overflow-clip flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md my-2'
+            ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
             : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
         }
       >
@@ -1078,7 +1086,7 @@ export default function StudentAttendanceRegister({
             onToggleFullscreen={handleToggleFullscreenMode}
             tableContainerClass={
               isFullscreen
-                ? 'flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none'
+                ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
                 : 'overflow-auto max-h-[75vh] scrollbar-none'
             }
           />

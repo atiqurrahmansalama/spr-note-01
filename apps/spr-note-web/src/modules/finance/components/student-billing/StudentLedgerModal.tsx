@@ -193,9 +193,7 @@ export const StudentLedgerModal: React.FC<StudentLedgerModalProps> = ({
               description="No invoices have been generated for this student yet."
             />
           ) : (
-            <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-              <DataTable data={studentInvoices} columns={invoiceColumns} rowKey="id" />
-            </div>
+            <DataTable data={studentInvoices} columns={invoiceColumns} rowKey="id" />
           )}
         </div>
 
@@ -210,9 +208,7 @@ export const StudentLedgerModal: React.FC<StudentLedgerModalProps> = ({
               description="Payment receipts will appear once payments are collected."
             />
           ) : (
-            <div className="rounded-2xl theme-bg-app p-2 overflow-hidden">
-              <DataTable data={studentReceipts} columns={receiptColumns} rowKey="id" />
-            </div>
+            <DataTable data={studentReceipts} columns={receiptColumns} rowKey="id" />
           )}
         </div>
       </div>

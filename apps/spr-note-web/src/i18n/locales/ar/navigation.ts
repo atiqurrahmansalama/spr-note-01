@@ -105,8 +105,8 @@ export const navigation = {
   printStudio: 'استوديو الطباعة',
   finance: 'المالية والحسابات',
   financeOverview: 'نظرة عامة',
-  financeStudentBilling: 'رسوم الطلاب والفوترة',
-  financeStaffPayroll: 'رواتب الموظفين',
+  financeStudentBilling: 'الإيرادات والفوترة',
+  financeStaffPayroll: 'المصروفات والرواتب',
   financeGeneralLedger: 'دفتر الأستاذ العام',
   financeReports: 'القوائم المالية',
 };

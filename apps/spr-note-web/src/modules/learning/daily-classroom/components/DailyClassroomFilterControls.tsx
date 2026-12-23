@@ -39,6 +39,19 @@ export interface DailyClassroomFilterProps {
   sectionLabel?: string;
   sectionPlaceholder?: string;
 
+  hasGroups?: boolean;
+  allowAllGroups?: boolean;
+  selectedGroupId?: string;
+  onGroupChange?: (val: any) => void;
+  groupSelectOptions?: Array<{ value: string; label: string; [key: string]: any }>;
+  groupLabel?: string;
+  groupPlaceholder?: string;
+
+  layoutMode?: 'progress_collapsible' | 'unified_top';
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
+  activeFilterCount?: number;
+
   hasTeachers?: boolean;
   allowAllTeachers?: boolean;
   selectedTeacherId?: string;
@@ -135,6 +148,21 @@ export interface DailyClassroomFilterControlsProps {
   sectionLabel?: string;
   sectionPlaceholder?: string;
 
+  // Group configuration
+  hasGroups?: boolean;
+  allowAllGroups?: boolean;
+  selectedGroupId?: string;
+  onGroupChange?: (val: any) => void;
+  groupSelectOptions?: Array<{ value: string; label: string; [key: string]: any }>;
+  groupLabel?: string;
+  groupPlaceholder?: string;
+
+  // Unified top mode for Lesson Management
+  layoutMode?: 'progress_collapsible' | 'unified_top';
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
+  activeFilterCount?: number;
+
   // Teacher configuration
   hasTeachers?: boolean;
   allowAllTeachers?: boolean;
@@ -218,6 +246,21 @@ export default function DailyClassroomFilterControls({
   sectionLabel = filterProps?.sectionLabel ?? 'Section',
   sectionPlaceholder = filterProps?.sectionPlaceholder ?? 'Select Section...',
 
+  // Group
+  hasGroups = filterProps?.hasGroups ?? false,
+  allowAllGroups = filterProps?.allowAllGroups ?? true,
+  selectedGroupId = filterProps?.selectedGroupId ?? '',
+  onGroupChange = filterProps?.onGroupChange,
+  groupSelectOptions = filterProps?.groupSelectOptions ?? [],
+  groupLabel = filterProps?.groupLabel ?? 'Group',
+  groupPlaceholder = filterProps?.groupPlaceholder ?? 'All Groups',
+
+  // Layout mode & reset
+  layoutMode = filterProps?.layoutMode ?? 'progress_collapsible',
+  hasActiveFilters = filterProps?.hasActiveFilters ?? false,
+  onResetFilters = filterProps?.onResetFilters,
+  activeFilterCount = filterProps?.activeFilterCount ?? 0,
+
   // Teacher
   hasTeachers = filterProps?.hasTeachers ?? true,
   allowAllTeachers = filterProps?.allowAllTeachers ?? true,
@@ -298,6 +341,17 @@ export default function DailyClassroomFilterControls({
     return [{ value: '', label: 'All Sections' }];
   }, [sectionSelectOptions, allowAllSections]);
 
+  const effectiveGroupOptions = useMemo(() => {
+    const rawOpts = Array.isArray(groupSelectOptions) ? groupSelectOptions : [];
+    if (!allowAllGroups) {
+      return rawOpts.filter((opt) => !isSyntheticAllOption(opt));
+    }
+    if (rawOpts.length > 0) {
+      return rawOpts;
+    }
+    return [{ value: '', label: 'All Groups' }];
+  }, [groupSelectOptions, allowAllGroups]);
+
   const effectiveTeacherOptions = useMemo(() => {
     const rawOpts = Array.isArray(teacherSelectOptions) ? teacherSelectOptions : [];
     if (!allowAllTeachers) {
@@ -314,6 +368,14 @@ export default function DailyClassroomFilterControls({
     return fromData?.name || '';
   }, [selectedSectionId, effectiveSectionOptions, academicData.sections]);
 
+  const activeGroupLabel = useMemo(() => {
+    if (!selectedGroupId || selectedGroupId === 'ALL') return '';
+    const opt = effectiveGroupOptions.find((g) => String(g.value) === String(selectedGroupId));
+    if (opt) return opt.label;
+    const fromData = (academicData.groups || []).find((g: any) => String(g.id) === String(selectedGroupId));
+    return fromData?.name || '';
+  }, [selectedGroupId, effectiveGroupOptions, academicData.groups]);
+
   const activeTeacherLabel = useMemo(() => {
     if (!selectedTeacherId || selectedTeacherId === 'ALL') return '';
     const opt = teacherSelectOptions.find((t) => String(t.value) === String(selectedTeacherId));
@@ -329,14 +391,89 @@ export default function DailyClassroomFilterControls({
     if (activeDepartmentLabel) items.push({ label: 'Dept', value: activeDepartmentLabel });
     if (activeClassLabel) items.push({ label: 'Class', value: activeClassLabel });
     if (activeSectionLabel) items.push({ label: 'Sec', value: activeSectionLabel });
+    if (activeGroupLabel) items.push({ label: 'Group', value: activeGroupLabel });
     if (activeTeacherLabel) items.push({ label: 'Teacher', value: activeTeacherLabel });
     return items;
-  }, [activeDepartmentLabel, activeClassLabel, activeSectionLabel, activeTeacherLabel]);
+  }, [activeDepartmentLabel, activeClassLabel, activeSectionLabel, activeGroupLabel, activeTeacherLabel]);
 
+  const isUnifiedTop = layoutMode === 'unified_top';
   const effectiveStudent = studentControl || searchControl;
   const effectiveSession = sessionControl || extraFields;
 
   const hasDateControl = Boolean(customDateComponent || showDate);
+  const dateControlNode = hasDateControl ? (
+    customDateComponent ? (
+      typeof customDateComponent === 'function'
+        ? customDateComponent({ isTimezoneEnabled, effectiveTimezone, timezoneLink })
+        : customDateComponent
+    ) : showDate ? (
+      <ReusableCalendar
+        label={dateLabel}
+        showTimezone={isTimezoneEnabled}
+        timezoneLink={timezoneLink}
+        dateFormat={dateFormat}
+        timeZone={effectiveTimezone}
+        showHijri={false}
+        selectedDate={selectedDate}
+        onSelectDate={onDateChange}
+        placeholder={datePlaceholder}
+        actionLabel={dateActionLabel}
+        actionTo={dateActionTo}
+        actionTitle={dateActionTitle}
+        onActionClick={onDateActionClick}
+        headerAction={dateHeaderAction}
+        size="md"
+      />
+    ) : null
+  ) : null;
+
+  const departmentControlNode = (
+    <CustomSelect
+      label={departmentLabel}
+      placeholder={departmentPlaceholder}
+      options={departmentSelectOptions}
+      value={selectedDepartmentId}
+      onChange={onDepartmentChange}
+      size="md"
+      disabled={!hasDepartments}
+    />
+  );
+
+  const classControlNode = (
+    <CustomSelect
+      label={classLabel}
+      placeholder={classPlaceholder}
+      options={effectiveClassOptions}
+      value={selectedClassId}
+      onChange={onClassChange}
+      size="md"
+    />
+  );
+
+  const sectionControlNode = (
+    <CustomSelect
+      label={sectionLabel}
+      placeholder={sectionPlaceholder}
+      options={effectiveSectionOptions}
+      value={selectedSectionId}
+      onChange={onSectionChange}
+      size="md"
+      disabled={Boolean(filterProps?.disabledSection || false)}
+    />
+  );
+
+  const groupControlNode = (
+    <CustomSelect
+      label={groupLabel}
+      placeholder={groupPlaceholder}
+      options={effectiveGroupOptions}
+      value={selectedGroupId}
+      onChange={onGroupChange}
+      size="md"
+      disabled={!hasGroups && effectiveGroupOptions.length <= 1}
+    />
+  );
+
   const primaryActiveCount = [hasDateControl, Boolean(effectiveStudent), Boolean(effectiveSession)].filter(Boolean).length;
 
   const primaryGridClass =
@@ -346,43 +483,27 @@ export default function DailyClassroomFilterControls({
       ? 'grid-cols-1 @[640px]:grid-cols-2'
       : 'grid-cols-1';
 
-  const secondaryFieldCount = [true, true, true, Boolean(teacherControl || hasTeachers)].filter(Boolean).length;
+  const secondaryFieldCount = [true, true, true, Boolean(hasGroups), Boolean(teacherControl || hasTeachers)].filter(Boolean).length;
   const secondaryGridClass =
     secondaryFieldCount <= 3
       ? 'grid-cols-1 @[480px]:grid-cols-3'
-      : 'grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4';
+      : secondaryFieldCount === 4
+      ? 'grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4'
+      : 'grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-5';
 
-  // Primary Row Controls (Always Visible — dynamically adapts to populated slots with zero blank columns)
-  const primaryRow = (
+  // Primary Row Controls
+  const primaryRow = isUnifiedTop ? (
+    <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-5 gap-2.5 sm:gap-3 w-full items-end">
+      <div className="col-span-1">{departmentControlNode}</div>
+      <div className="col-span-1">{classControlNode}</div>
+      <div className="col-span-1">{sectionControlNode}</div>
+      <div className="col-span-1">{groupControlNode}</div>
+      {hasDateControl && <div className="col-span-1 @[480px]:col-span-2 @[880px]:col-span-1">{dateControlNode}</div>}
+    </div>
+  ) : (
     <div className={`grid ${primaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
       {/* Slot 1: Date */}
-      {hasDateControl && (
-        <div className="col-span-1">
-          {customDateComponent ? (
-            typeof customDateComponent === 'function'
-              ? customDateComponent({ isTimezoneEnabled, effectiveTimezone, timezoneLink })
-              : customDateComponent
-          ) : showDate ? (
-            <ReusableCalendar
-              label={dateLabel}
-              showTimezone={isTimezoneEnabled}
-              timezoneLink={timezoneLink}
-              dateFormat={dateFormat}
-              timeZone={effectiveTimezone}
-              showHijri={false}
-              selectedDate={selectedDate}
-              onSelectDate={onDateChange}
-              placeholder={datePlaceholder}
-              actionLabel={dateActionLabel}
-              actionTo={dateActionTo}
-              actionTitle={dateActionTitle}
-              onActionClick={onDateActionClick}
-              headerAction={dateHeaderAction}
-              size="md"
-            />
-          ) : null}
-        </div>
-      )}
+      {hasDateControl && <div className="col-span-1">{dateControlNode}</div>}
 
       {/* Slot 2: Student */}
       {effectiveStudent && (
@@ -400,48 +521,22 @@ export default function DailyClassroomFilterControls({
     </div>
   );
 
-  // Secondary Row Controls (Collapsible)
-  const secondaryRow = (
+  // Secondary Row Controls (Collapsible in Progress mode; omitted in unified_top mode)
+  const secondaryRow = isUnifiedTop ? undefined : (
     <div className={`grid ${secondaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
       {/* Slot 1: Department */}
-      <div className="col-span-1">
-        <CustomSelect
-          label={departmentLabel}
-          placeholder={departmentPlaceholder}
-          options={departmentSelectOptions}
-          value={selectedDepartmentId}
-          onChange={onDepartmentChange}
-          size="md"
-          disabled={!hasDepartments}
-        />
-      </div>
+      <div className="col-span-1">{departmentControlNode}</div>
 
       {/* Slot 2: Class */}
-      <div className="col-span-1">
-        <CustomSelect
-          label={classLabel}
-          placeholder={classPlaceholder}
-          options={effectiveClassOptions}
-          value={selectedClassId}
-          onChange={onClassChange}
-          size="md"
-        />
-      </div>
+      <div className="col-span-1">{classControlNode}</div>
 
       {/* Slot 3: Section */}
-      <div className="col-span-1">
-        <CustomSelect
-          label={sectionLabel}
-          placeholder={sectionPlaceholder}
-          options={effectiveSectionOptions}
-          value={selectedSectionId}
-          onChange={onSectionChange}
-          size="md"
-          disabled={Boolean(filterProps?.disabledSection || false)}
-        />
-      </div>
+      <div className="col-span-1">{sectionControlNode}</div>
 
-      {/* Slot 4: Teacher (Only rendered when teacher filters are active) */}
+      {/* Slot 4: Group (when configured) */}
+      {hasGroups && <div className="col-span-1">{groupControlNode}</div>}
+
+      {/* Slot 5: Teacher (Only rendered when teacher filters are active) */}
       {(teacherControl || hasTeachers) && (
         <div className="col-span-1">
           {teacherControl ? (
@@ -479,15 +574,18 @@ export default function DailyClassroomFilterControls({
     <FilterBox
       className={className}
       showCardWrapper={showCardWrapper}
-      collapsible={collapsible}
+      collapsible={isUnifiedTop ? false : collapsible}
       defaultExpanded={defaultExpanded}
       expanded={controlledExpanded}
       onToggleExpanded={onToggleExpanded}
       storageKey={storageKey}
       primaryRow={primaryRow}
       secondaryRow={secondaryRow}
-      scopeItems={scopeItems}
+      scopeItems={isUnifiedTop ? [] : scopeItems}
       scopeLabel={""}
+      hasActiveFilters={hasActiveFilters}
+      onResetFilters={onResetFilters}
+      activeFilterCount={activeFilterCount}
     >
       {({ moreButton, isExpanded, hasVisibleScope }) => (
         <>
@@ -509,8 +607,8 @@ export default function DailyClassroomFilterControls({
             />
           )}
 
-          {/* Fallback next line for More button if not consumed by children or period switcher */}
-          {!hasVisibleScope && !showPeriodSwitcher && typeof children !== 'function' && moreButton && (
+          {/* Always render More / Hide More button cleanly when collapsible & not handled by period switcher or render-prop children */}
+          {!showPeriodSwitcher && typeof children !== 'function' && moreButton && (
             <div className="pt-1 flex items-center justify-end gap-2 text-xs select-none">
               {moreButton}
             </div>

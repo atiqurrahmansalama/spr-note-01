@@ -4,6 +4,7 @@ import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import { DepartmentSelect } from '@/components/selectors';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { ScaleIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceAutoSave } from '../../hooks';
@@ -145,7 +146,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
       { value: '', label: 'Top-Level Root Account' },
       ...accounts
         .filter((a) => a.is_group)
-        .map((a) => ({ value: a.id, label: `${a.code} • ${a.name_en}` })),
+        .map((a) => ({ value: a.id, label: a.name_en })),
     ],
     [accounts]
   );
@@ -153,7 +154,7 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
   const fundOptions = useMemo(
     () => [
       { value: '', label: 'No Specific Fund' },
-      ...funds.map((f) => ({ value: f.id, label: `${f.fund_code} • ${f.name}` })),
+      ...funds.map((f) => ({ value: f.id, label: f.name })),
     ],
     [funds]
   );
@@ -345,18 +346,16 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
               required
             />
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
-              <CustomInput
+              <ReusableCalendar
                 label="Start Date"
-                type="date"
-                value={fyStart}
-                onChange={(val: string) => setFyStart(String(val ?? ''))}
+                selectedDate={fyStart}
+                onSelectDate={(val: string) => setFyStart(String(val || ''))}
                 required
               />
-              <CustomInput
+              <ReusableCalendar
                 label="End Date"
-                type="date"
-                value={fyEnd}
-                onChange={(val: string) => setFyEnd(String(val ?? ''))}
+                selectedDate={fyEnd}
+                onSelectDate={(val: string) => setFyEnd(String(val || ''))}
                 required
               />
             </div>
@@ -383,13 +382,12 @@ export const LedgerSetupDrawer: React.FC<LedgerSetupDrawerProps> = ({
 
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
               <CustomInput
-                label={`${t('allocated', 'Allocated Amount')} (৳)`}
-                type="number"
-                min="1"
-                step="0.01"
+                label={t('allocated', 'Allocated Amount')}
+                type="currency"
+                currencySymbol="৳"
                 value={allocatedAmt}
                 onChange={(val: string) => setAllocatedAmt(String(val ?? ''))}
-                placeholder="100000"
+                placeholder="1,00,000"
                 required
               />
               <CustomInput

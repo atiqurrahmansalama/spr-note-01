@@ -3,6 +3,7 @@ import apiClient from '@/api/axios';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { ReceiptPercentIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
@@ -89,7 +90,7 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
       { value: '', label: 'All Applicable Fee Heads' },
       ...feeHeads.map((fh) => ({
         value: fh.id,
-        label: `${fh.code} • ${fh.name}`,
+        label: fh.name,
       })),
     ],
     [feeHeads]
@@ -169,11 +170,10 @@ export const WaiverGrantDrawer: React.FC<WaiverGrantDrawerProps> = ({
           </div>
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
-            <CustomInput
+            <ReusableCalendar
               label={t('voucherDate', 'Effective From')}
-              type="date"
-              value={validFrom}
-              onChange={(val: string) => setValidFrom(String(val ?? ''))}
+              selectedDate={validFrom}
+              onSelectDate={(val: string) => setValidFrom(String(val || ''))}
               required
             />
             <CustomInput

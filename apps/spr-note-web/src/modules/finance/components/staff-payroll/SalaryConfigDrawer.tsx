@@ -107,10 +107,10 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
 
   const glOptions = useMemo(
     () => [
-      { value: '', label: 'Default Expense / Liability GL' },
+      { value: '', label: 'Default Expense / Liability Account' },
       ...accounts
         .filter((a) => !a.is_group)
-        .map((a) => ({ value: a.id, label: `${a.code} • ${a.name_en}` })),
+        .map((a) => ({ value: a.id, label: a.name_en })),
     ],
     [accounts]
   );
@@ -120,7 +120,6 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
       staffRows.map((s) => ({
         value: s.id,
         label: s.full_name || s.employee_id || 'Staff Member',
-        description: s.employee_id || '',
       })),
     [staffRows]
   );
@@ -129,7 +128,7 @@ export const SalaryConfigDrawer: React.FC<SalaryConfigDrawerProps> = ({
     () =>
       payHeads.map((ph) => ({
         value: ph.id,
-        label: `${ph.code} • ${ph.name}`,
+        label: ph.name,
         description: ph.head_type,
       })),
     [payHeads]

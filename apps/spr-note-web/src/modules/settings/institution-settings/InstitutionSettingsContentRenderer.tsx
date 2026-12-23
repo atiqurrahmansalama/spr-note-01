@@ -35,6 +35,7 @@ import { SystemEnvironmentPanel } from "./SystemEnvironmentPanel";
 import { EmailTemplatesPreviewPanel } from "./EmailTemplatesPreviewPanel";
 import { ReleaseManagementView } from "@/modules/version-control";
 import AttendanceSettingsView from "@/modules/attendance/AttendanceSettingsView";
+import { FinanceSettingsPanel } from "@/modules/finance/components/settings/FinanceSettingsPanel";
 
 
 export interface InstitutionSettingsContentRendererProps {
@@ -255,6 +256,31 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
         currentRenderSection === "classroom-timezone") && (
         <div className="w-full animate-fade-in">
           <ClassroomTimezoneConfigView />
+        </div>
+      )}
+
+      {/* Section 4.5: Finance & Accounting Policies */}
+      {currentRenderSection === "finance-general-policies" && (
+        <div className="w-full animate-fade-in">
+          <FinanceSettingsPanel section="general-policies" />
+        </div>
+      )}
+
+      {currentRenderSection === "finance-accounts-categories" && (
+        <div className="w-full animate-fade-in">
+          <FinanceSettingsPanel section="accounts-categories" />
+        </div>
+      )}
+
+      {currentRenderSection === "finance-fee-setup" && (
+        <div className="w-full animate-fade-in">
+          <FinanceSettingsPanel section="fee-setup" />
+        </div>
+      )}
+
+      {currentRenderSection === "finance-payroll-setup" && (
+        <div className="w-full animate-fade-in">
+          <FinanceSettingsPanel section="payroll-setup" />
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
+import ReusableCalendar from '../../../../../components/common/ReusableCalendar';
 import { CalendarIcon, ClockIcon } from '../../../../../components/ui/Icons';
 import { SelectOption } from '../types';
 
@@ -59,11 +60,10 @@ export default function SubjectScheduleTimingSection({
               required
             />
           ) : (
-            <CustomInput
-              type="date"
+            <ReusableCalendar
               label="Examination Date"
-              value={formData.examDate}
-              onChange={(val: string) => setFormData((prev: any) => ({ ...prev, examDate: val }))}
+              selectedDate={formData.examDate}
+              onSelectDate={(val: string) => setFormData((prev: any) => ({ ...prev, examDate: val }))}
               required
             />
           )}

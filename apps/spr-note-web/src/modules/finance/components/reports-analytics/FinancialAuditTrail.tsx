@@ -135,9 +135,7 @@ export const FinancialAuditTrail: React.FC<FinancialAuditTrailProps> = ({
           description="Financial mutations, reversals, and cancellations are logged here automatically."
         />
       ) : (
-        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-hidden p-2">
-          <DataTable data={filteredLogs} columns={columns} rowKey="id" />
-        </div>
+        <DataTable data={filteredLogs} columns={columns} rowKey="id" />
       )}
     </div>
   );

@@ -220,9 +220,7 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
           description="Post transactions or configure chart of accounts to view Trial Balance."
         />
       ) : (
-        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-hidden p-2">
-          <DataTable data={filteredAccounts} columns={columns} rowKey="id" />
-        </div>
+        <DataTable data={filteredAccounts} columns={columns} rowKey="id" />
       )}
     </div>
   );

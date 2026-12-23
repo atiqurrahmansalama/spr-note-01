@@ -25,6 +25,7 @@ import type { LessonAssessmentsViewProps, AssessmentRowItem } from './types';
  * recitation & homework scores, and teacher remarks.
  */
 export default function LessonAssessmentsView({
+  hideFilters = false,
   filterProps = null,
   assessmentRows = [],
   assessmentMetrics = [],
@@ -234,14 +235,17 @@ export default function LessonAssessmentsView({
         metrics={assessmentMetrics}
         filterGridClassName="grid-cols-1"
         filters={
-          <DailyClassroomFilterControls
-            showCardWrapper={false}
-            dateLabel="Evaluation Date"
-            filterProps={filterProps}
-            hasTeachers={false}
-            getSlotCount={getSlotAssessmentCount || filterProps?.getSlotCount}
-            {...restFilterProps}
-          />
+          hideFilters ? null : (
+            <DailyClassroomFilterControls
+              showCardWrapper={false}
+              layoutMode="unified_top"
+              dateLabel="Evaluation Date"
+              filterProps={filterProps}
+              hasTeachers={false}
+              getSlotCount={getSlotAssessmentCount || filterProps?.getSlotCount}
+              {...restFilterProps}
+            />
+          )
         }
         data={assessmentRows}
         columns={assessmentColumns}

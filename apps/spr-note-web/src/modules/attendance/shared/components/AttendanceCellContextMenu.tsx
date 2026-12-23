@@ -14,6 +14,7 @@ export interface AttendanceCellContextMenuData {
   slotId: string | number;
   matchedDayHeader?: DayHeaderItem;
   isHoliday: boolean;
+  isPreStart?: boolean;
   personName: string;
   slotLabel?: string;
 }
@@ -40,7 +41,7 @@ export default function AttendanceCellContextMenu({
 
   const menuItems = useMemo<ActionMenuItem[]>(() => {
     if (!contextMenu) return [];
-    const { row, dateStr, status, slotId, matchedDayHeader, isHoliday, slotLabel } = contextMenu;
+    const { row, dateStr, status, slotId, matchedDayHeader, isHoliday, isPreStart, slotLabel } = contextMenu;
     const items: ActionMenuItem[] = [];
 
     if (onInspectCell) {
@@ -54,7 +55,7 @@ export default function AttendanceCellContextMenu({
       });
     }
 
-    if (onAdminEditCell && !isHoliday) {
+    if (onAdminEditCell && !isHoliday && !isPreStart && status !== 'NOT_APPLICABLE') {
       items.push({
         label: slotLabel
           ? t('overridePeriodBtn', 'Admin Period Override')

@@ -198,6 +198,13 @@ export interface MoneyReceipt {
   student: string;
   student_name?: string;
   student_uniq_id?: string;
+  payer_type?: 'DONOR' | 'STUDENT' | 'PAYEE';
+  donor_name?: string;
+  payer_address?: string;
+  category_name?: string;
+  purpose_name?: string;
+  paid_from_name?: string;
+  fund_name?: string;
   student_roll?: number;
   class_name?: string;
   group_name?: string;

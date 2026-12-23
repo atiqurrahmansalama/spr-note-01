@@ -104,8 +104,8 @@ export const navigation = {
   printStudio: 'প্রিন্ট স্টুডিও',
   finance: 'অর্থ ও হিসাব',
   financeOverview: 'সারসংক্ষেপ',
-  financeStudentBilling: 'শিক্ষার্থী বিলিং ও ফি',
-  financeStaffPayroll: 'স্টাফ পে-রোল',
+  financeStudentBilling: 'আয় ও বিলিং',
+  financeStaffPayroll: 'ব্যয় ও পে-রোল',
   financeGeneralLedger: 'সাধারণ খতিয়ান ও ভাউচার',
   financeReports: 'আর্থিক বিবরণী',
 };

@@ -4,6 +4,10 @@ import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import QrCodeBadge from '@/components/common/QrCodeBadge';
 import { PrinterIcon, ShieldCheckIcon } from '@/components/ui/Icons';
+import { useTenant } from '@/context/TenantContext';
+import { useAuth } from '@/context/AuthContext';
+import { financePoliciesStore } from '@/stores/financePoliciesStore';
+import { convertAmountToWords } from '../../utils/amountToWords';
 import { useFinanceTranslation } from '../../locales';
 import type { MoneyReceipt } from '../../types';
 
@@ -24,62 +28,165 @@ export const ReceiptPrintPreviewModal: React.FC<ReceiptPrintPreviewModalProps> =
   onFormatChange,
   onPrint,
 }) => {
-  const { t, formatNumber } = useFinanceTranslation();
+  const { t, formatNumber, language } = useFinanceTranslation();
+  const {
+    activeTenantId,
+    activeTenant,
+    currentInstitution,
+    availableInstitutions,
+    institutions,
+  } = useTenant() as any;
+  const { user } = useAuth() as any;
 
   if (!receipt) return null;
+
+  const policy = financePoliciesStore.getPolicies(activeTenantId);
+  const currencySymbol = policy.currency_symbol || '৳';
+  const institutionName =
+    currentInstitution?.name_en ||
+    currentInstitution?.name ||
+    activeTenant?.name_en ||
+    activeTenant?.name ||
+    user?.institution_name ||
+    user?.institution_details?.name_en ||
+    user?.institution_details?.name ||
+    availableInstitutions?.[0]?.name_en ||
+    availableInstitutions?.[0]?.name ||
+    institutions?.[0]?.name_en ||
+    institutions?.[0]?.name ||
+    t('institutionFallback', 'Institutional Accounts');
+
+  const isDonor = receipt.payer_type === 'DONOR';
+  const isPayeeVoucher = receipt.payer_type === 'PAYEE';
+  const receiptNumUpper = String(receipt.receipt_number || '').toUpperCase();
+  const voucherHeaderTitle = receiptNumUpper.startsWith('CV')
+    ? t('officialContraVoucher', 'Official Contra Transfer Voucher')
+    : receiptNumUpper.startsWith('JV')
+    ? t('officialJournalVoucher', 'Official Journal Voucher')
+    : t('officialPaymentVoucher', 'Official Payment Voucher');
+  const payerDisplay = receipt.donor_name || receipt.student_name || 'Valued Payer';
+  const idOrCategoryDisplay = isPayeeVoucher
+    ? receipt.category_name || 'Institutional Expense'
+    : isDonor
+    ? receipt.category_name || receipt.student_uniq_id || 'Institutional Contribution'
+    : receipt.purpose_name || receipt.category_name || receipt.student_uniq_id || 'Student Fee';
+
+  const amountWords = policy.auto_amount_in_words
+    ? convertAmountToWords(receipt.amount_paid, {
+        language,
+        unitEn: policy.currency_word_unit,
+        subunitEn: policy.currency_word_subunit,
+      })
+    : '';
 
   const verificationUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/verify-receipt/${receipt.receipt_number}?token=${receipt.qr_verification_token}`;
 
   const renderReceiptSlip = (copyTitle: string) => (
-    <div className="p-4 rounded-2xl bg-white text-zinc-900 text-xs space-y-3 shadow-xs">
-      <div className="flex items-start justify-between pb-2">
+    <div className="p-5 rounded-2xl bg-white text-zinc-900 text-xs space-y-3.5 shadow-xs">
+      <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-zinc-200">
         <div>
-          <h4 className="font-bold text-sm tracking-tight">SPR Institutional Academy</h4>
-          <p className="text-[10px] text-zinc-500">Official Money Receipt • {copyTitle}</p>
+          <h4 className="font-bold text-sm tracking-tight text-zinc-900">
+            {institutionName}
+          </h4>
+          <p className="text-[10px] text-zinc-500">
+            {isPayeeVoucher
+              ? `${voucherHeaderTitle} · ${copyTitle}`
+              : `${t('officialMoneyReceipt', 'Official Money Receipt')} · ${copyTitle}`}
+          </p>
         </div>
         <div className="text-right font-mono text-[11px]">
-          <span className="font-bold text-emerald-700">{receipt.receipt_number}</span>
+          <span
+            className={`font-bold block ${
+              isPayeeVoucher ? 'text-rose-700' : 'text-emerald-700'
+            }`}
+          >
+            {receipt.receipt_number}
+          </span>
           <span className="text-[10px] text-zinc-500 block">{receipt.payment_date}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-[11px] bg-zinc-50 p-2.5 rounded-xl">
+      <div className="grid grid-cols-2 gap-2.5 text-[11px] bg-zinc-50 p-3 rounded-xl">
         <div>
-          <span className="text-zinc-500 block">{t('student', 'Student')}:</span>
-          <span className="font-bold">{receipt.student_name}</span>
+          <span className="text-zinc-500 block">
+            {isPayeeVoucher
+              ? t('payeeNameLabel', 'Payee Name')
+              : isDonor
+              ? t('donorNameLabel', 'Donor Name')
+              : t('student', 'Student')}:
+          </span>
+          <span className="font-bold text-zinc-900">{payerDisplay}</span>
         </div>
         <div className="text-right">
-          <span className="text-zinc-500 block">ID:</span>
-          <span className="font-mono font-semibold">{receipt.student_uniq_id}</span>
+          <span className="text-zinc-500 block">
+            {isPayeeVoucher
+              ? t('expenseCategory', 'Expense Category')
+              : isDonor
+              ? t('incomeCategory', 'Income Category')
+              : t('paymentPurposeLabel', 'Payment Purpose')}:
+          </span>
+          <span className="font-semibold text-zinc-800">{idOrCategoryDisplay}</span>
         </div>
+        {isPayeeVoucher && receipt.paid_from_name && (
+          <div className="col-span-2 pt-1 border-t border-zinc-200/70">
+            <span className="text-zinc-500 block">{t('paidFromAccount', 'Paid From Account')}:</span>
+            <span className="font-medium text-zinc-800">{receipt.paid_from_name}</span>
+          </div>
+        )}
+        {isDonor && receipt.payer_address && (
+          <div className="col-span-2 pt-1 border-t border-zinc-200/70">
+            <span className="text-zinc-500 block">{t('addressLabel', 'Address')}:</span>
+            <span className="font-medium text-zinc-800">{receipt.payer_address}</span>
+          </div>
+        )}
       </div>
 
-      <div className="p-2.5 rounded-xl bg-zinc-100 flex items-center justify-between">
-        <div>
-          <span className="text-[10px] text-zinc-500 block">
-            {t('paymentMethod', 'Payment Method')}:
-          </span>
-          <span className="font-semibold">
-            {receipt.payment_method}{' '}
-            {receipt.transaction_ref ? `(${receipt.transaction_ref})` : ''}
-          </span>
+      <div className="p-3 rounded-xl bg-zinc-100 space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <span className="text-[10px] text-zinc-500 block">
+              {t('paymentMethod', 'Payment Method')}:
+            </span>
+            <span className="font-semibold text-zinc-900 block">
+              {receipt.payment_method}
+              {receipt.transaction_ref ? ` · ${receipt.transaction_ref}` : ''}
+            </span>
+            {receipt.remarks && (
+              <span className="text-[10px] text-zinc-600 block">{receipt.remarks}</span>
+            )}
+          </div>
+          <div className="text-right shrink-0">
+            <span className="text-[10px] text-zinc-500 block">
+              {isPayeeVoucher ? t('amount', 'Voucher Amount') : t('paid', 'Amount Paid')}:
+            </span>
+            <span
+              className={`font-bold text-base font-mono ${
+                isPayeeVoucher ? 'text-rose-700' : 'text-emerald-700'
+              }`}
+            >
+              {currencySymbol} {formatNumber(Number(receipt.amount_paid || 0))}
+            </span>
+          </div>
         </div>
-        <div className="text-right">
-          <span className="text-[10px] text-zinc-500 block">{t('paid', 'Amount Paid')}:</span>
-          <span className="font-bold text-sm text-emerald-700 font-mono">
-            ৳ {formatNumber(Number(receipt.amount_paid || 0))}
-          </span>
-        </div>
+        {amountWords && (
+          <div className="pt-1.5 border-t border-zinc-200/80 text-[10px] text-zinc-700">
+            <span className="text-zinc-500 font-semibold">{t('amountInWordsLabel', 'In Words')}: </span>
+            <span className="font-bold italic">{amountWords}</span>
+          </div>
+        )}
       </div>
 
-      <div className="pt-2 flex items-center justify-between">
+      <div className="pt-2 flex items-center justify-between gap-3">
         <div className="text-[9px] text-zinc-500 space-y-0.5">
-          <span className="block font-mono">Hash: {receipt.security_hash?.slice(0, 16)}...</span>
+          <span className="block font-mono">
+            Hash: {receipt.security_hash?.slice(0, 16) || 'VERIFIED-LEDGER'}...
+          </span>
           <span className="block text-emerald-700 font-semibold">
-            ✓ {t('verifiedAuthentic', 'Genuine Verified Receipt')}
+            {policy.receipt_footer_note || t('verifiedAuthentic', 'Genuine Verified Receipt')}
           </span>
           <span className="block">
-            {t('cashier', 'Cashier')}: {receipt.collected_by_name || 'Accounts Desk'}
+            {isPayeeVoucher ? t('authorizedByLabel', 'Authorized By') : t('cashier', 'Cashier')}:{' '}
+            {receipt.collected_by_name || 'Accounts Officer'}
           </span>
         </div>
         <div className="shrink-0">

@@ -10,6 +10,8 @@ import {
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
+import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
+import ProgressBar from '@/components/ui/ProgressBar';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import AcademicScopePicker from '@/components/common/AcademicScopePicker';
 import RoutineScheduleModePicker from '@/components/common/RoutineScheduleModePicker';
@@ -18,11 +20,11 @@ import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layou
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
 import { useAcademicData } from '@/hooks/useAcademicData';
-import { useTranslation } from '@/i18n';
 import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import { curriculumStore, academicYearsStore } from '@/utils/localStore';
 import { weeklyHolidaysStore } from '@/stores/calendar';
 import { fetchWithAuth } from '@/utils/authService';
+import { useRoutineCurriculumTranslation } from '../locales';
 import type { PeriodSlot, SyllabusItem, SyllabusVolume } from '../types';
 
 export interface SyllabusDrawerFormProps {
@@ -81,13 +83,14 @@ export default function SyllabusDrawerForm({
   onCancel,
 }: SyllabusDrawerFormProps) {
   const { showToast } = useToast();
-  const { language } = useTranslation('academy');
+  const { t, formatNumber, language } = useRoutineCurriculumTranslation();
   const { activeTenant, activeTenantId: contextTenantId } = useTenant();
   const effectiveTenantId =
     activeTenantId ||
     (contextTenantId && contextTenantId !== 'ALL' ? String(contextTenantId) : '') ||
     (activeTenant?.id ? String(activeTenant.id) : 'default');
   const isEdit = Boolean(item?.id);
+  const draftStorageKey = `spr_syllabus_draft_${effectiveTenantId}`;
 
   const {
     classes: academicClasses,
@@ -215,6 +218,9 @@ export default function SyllabusDrawerForm({
   const [customSemesterInput, setCustomSemesterInput] = useState<string>('');
   const [showCustomSemester, setShowCustomSemester] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [hasDraftHydrated, setHasDraftHydrated] = useState<boolean>(false);
 
   useEffect(() => {
     if (item) {
@@ -311,8 +317,31 @@ export default function SyllabusDrawerForm({
       const matchedDept = effectiveDepartments.find((d: any) => String(d.id) === String(firstDeptId));
 
       setSectionScope('ALL');
+      try {
+        const savedDraftRaw = localStorage.getItem(draftStorageKey);
+        if (savedDraftRaw) {
+          const parsedDraft = JSON.parse(savedDraftRaw);
+          if (parsedDraft && typeof parsedDraft === 'object') {
+            setFormData((prev) => ({
+              ...prev,
+              ...parsedDraft,
+              departmentId: parsedDraft.departmentId ?? (firstDeptId || ''),
+              departmentName: parsedDraft.departmentName ?? (matchedDept ? matchedDept.name : firstClass?.department_name || ''),
+              classId: parsedDraft.classId ?? (firstClass ? String(firstClass.id) : ''),
+              className: parsedDraft.className ?? (firstClass ? firstClass.name || firstClass.class_name : ''),
+              scheduleDays: Array.isArray(parsedDraft.scheduleDays) && parsedDraft.scheduleDays.length > 0 ? parsedDraft.scheduleDays : defaultWorkingDays,
+            }));
+            if (parsedDraft.sectionId) setSectionScope('SPECIFIC');
+            setAutoSaveStatus('saved');
+            setHasDraftHydrated(true);
+            return;
+          }
+        }
+      } catch {}
+
       setFormData({
         name: '',
+        name_i18n: { en: '', bn: '', ar: '', ur: '' },
         subject: '',
         departmentId: firstDeptId || '',
         departmentName: matchedDept ? matchedDept.name : firstClass?.department_name || '',
@@ -347,9 +376,32 @@ export default function SyllabusDrawerForm({
         currentPage: 0,
         targetDate: '',
         notes: '',
+        notes_i18n: { en: '', bn: '', ar: '', ur: '' },
       });
+      setHasDraftHydrated(true);
     }
-  }, [item, defaultWorkingDays, effectiveClasses, effectiveDepartments]);
+  }, [item, defaultWorkingDays, effectiveClasses, effectiveDepartments, draftStorageKey, language]);
+
+  // Tenant-scoped autosave draft for Add mode
+  useEffect(() => {
+    if (isEdit || !hasDraftHydrated) return;
+    const hasMeaningfulInput = Boolean(
+      formData.name?.trim() || formData.subject?.trim() || formData.notes?.trim()
+    );
+    if (!hasMeaningfulInput) return;
+
+    setAutoSaveStatus('saving');
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(draftStorageKey, JSON.stringify(formData));
+        setAutoSaveStatus('saved');
+        setLastSavedAt(new Date());
+      } catch {
+        setAutoSaveStatus('idle');
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [formData, isEdit, hasDraftHydrated, draftStorageKey]);
 
   const availableSections = useMemo(() => {
     if (!formData.classId) return [];
@@ -402,10 +454,10 @@ export default function SyllabusDrawerForm({
 
   const periodOptions = useMemo(() => {
     return [
-      { value: '', label: 'Unassigned / General Slot' },
+      { value: '', label: t('unassignedGeneralSlot', 'Unassigned / General Slot') },
       ...filteredPeriods.map((p) => {
         const timeStr =
-          p.start_time && p.end_time ? ` (${p.start_time.slice(0, 5)} to ${p.end_time.slice(0, 5)})` : '';
+          p.start_time && p.end_time ? ` (${p.start_time.slice(0, 5)} - ${p.end_time.slice(0, 5)})` : '';
 
         const rawSec = p.section !== undefined ? p.section : p.section_id;
         const secId = rawSec
@@ -417,15 +469,17 @@ export default function SyllabusDrawerForm({
           p.section_name ||
           (typeof rawSec === 'object' ? (rawSec as any)?.section_name : null) ||
           (secId ? effectiveSections.find((s: any) => String(s.id) === secId)?.section_name : null);
-        const secBadge = secName ? ` â€¢ Section: ${secName}` : '';
+        const secBadge = secName ? ` · ${secName}` : '';
+        const localizedPeriodName =
+          getLocalizedValue((p as any).period_name_i18n, language) || p.period_name || t('periodSlotEntityType', 'Period');
 
         return {
           value: String(p.id),
-          label: `${p.period_name || 'Period'}${timeStr}${secBadge}`,
+          label: `${localizedPeriodName}${timeStr}${secBadge}`,
         };
       }),
     ];
-  }, [filteredPeriods, effectiveSections]);
+  }, [filteredPeriods, effectiveSections, language, t]);
 
   const handlePeriodChange = (newPeriodId: string) => {
     const matched = effectivePeriodSlots.find((p) => String(p.id) === String(newPeriodId));
@@ -520,7 +574,7 @@ export default function SyllabusDrawerForm({
   const toggleSemester = (semName: string) => {
     const isSelected = formData.semesters.includes(semName);
     if (isSelected && formData.semesters.length === 1) {
-      showToast('At least one semester must be selected.', 'warning');
+      showToast(t('atLeastOneSemesterToast', 'At least one semester must be selected.'), 'warning');
       return;
     }
 
@@ -616,11 +670,15 @@ export default function SyllabusDrawerForm({
   const handleSubmit = (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
     if (!formData.name.trim()) {
-      showToast('Textbook Title is required.', 'warning');
+      showToast(t('textbookTitleRequiredToast', 'Textbook Title is required.'), 'warning');
       return;
     }
     if (!formData.semesters || formData.semesters.length === 0) {
-      showToast('Please select at least one semester or academic term.', 'warning');
+      showToast(t('atLeastOneSemesterToast', 'At least one semester must be selected.'), 'warning');
+      return;
+    }
+    if (!formData.hasVolumes && Number(formData.endPage || 0) < Number(formData.startPage || 1)) {
+      showToast(t('endPageBeforeStartToast', 'Target end page must be greater than or equal to start page.'), 'warning');
       return;
     }
 
@@ -673,10 +731,19 @@ export default function SyllabusDrawerForm({
 
       if (isEdit && item?.id) {
         curriculumStore.updateItem(effectiveTenantId, item.id, payload);
-        showToast(`Syllabus for "${payload.name}" updated successfully.`, 'success');
+        showToast(
+          t('syllabusUpdatedToast', 'Syllabus for "{{name}}" updated successfully.', { name: payload.name }),
+          'success'
+        );
       } else {
         curriculumStore.addItem(effectiveTenantId, payload);
-        showToast(`Textbook "${payload.name}" added to curriculum.`, 'success');
+        try {
+          localStorage.removeItem(draftStorageKey);
+        } catch {}
+        showToast(
+          t('syllabusAddedToast', 'Textbook "{{name}}" added to curriculum.', { name: payload.name }),
+          'success'
+        );
       }
 
       window.dispatchEvent(new CustomEvent('spr_curriculum_updated'));
@@ -684,23 +751,27 @@ export default function SyllabusDrawerForm({
       onSaved?.();
       onCancel?.();
     } catch (err: any) {
-      showToast(err?.message || 'Failed to save curriculum item.', 'error');
+      showToast(err?.message || t('syllabusSaveErrorToast', 'Failed to save curriculum item.'), 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const canSave = Boolean(formData.name.trim() && formData.semesters.length > 0 && !isSubmitting);
+  const completionPct =
+    aggregateVolumeStats.totalTargetPages > 0
+      ? Math.round((aggregateVolumeStats.covered / aggregateVolumeStats.totalTargetPages) * 100)
+      : 0;
 
   return (
     <DrawerContainer padding="none" spacing="normal">
       <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
         {/* 1. Book & Teacher */}
-        <DrawerSection title="Book & Subject" icon={BookOpenIcon}>
+        <DrawerSection title={t('bookAndSubjectSection', 'Book & Subject')} icon={BookOpenIcon}>
           <CustomInput
             multiLanguage={true}
-            label="Textbook Title"
-            placeholder="e.g. Hidayah, Quduri, Math for Class 5"
+            label={t('textbookTitleLabel', 'Textbook Title')}
+            placeholder={t('textbookTitlePlaceholder', 'e.g. Hidayah, Quduri, Math for Class 5')}
             value={formData.name_i18n}
             onChange={(val: any) => {
               const map = normalizeLocalizedValue(val, language);
@@ -712,14 +783,14 @@ export default function SyllabusDrawerForm({
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <SubjectSelect
-              label="Subject / Domain"
+              label={t('subjectDomainLabel', 'Subject / Domain')}
               value={formData.subject}
               onChange={(val: string) => setFormData((prev) => ({ ...prev, subject: val }))}
-              placeholder="e.g. Fiqh, Nahw, Hifz, Math"
+              placeholder={t('subjectDomainPlaceholder', 'e.g. Fiqh, Nahw, Hifz, Math')}
             />
 
             <TeacherSelect
-              label="Assigned Teacher"
+              label={t('assignedInstructorLabel', 'Assigned Teacher')}
               value={formData.teacherId}
               onChange={handleTeacherChange}
               teachers={teachers.length > 0 ? teachers : undefined}
@@ -727,15 +798,15 @@ export default function SyllabusDrawerForm({
               onlyTeachers={true}
               allowAll={true}
               allValue=""
-              allLabel="Unassigned"
-              placeholder="Select Instructor"
+              allLabel={t('unassignedLabel', 'Unassigned')}
+              placeholder={t('selectInstructorPlaceholder', 'Select Instructor')}
               searchable={true}
             />
           </div>
         </DrawerSection>
 
         {/* 2. Academic Scope */}
-        <DrawerSection title="Class & Routine Scope" icon={TimerIcon}>
+        <DrawerSection title={t('classRoutineScopeSection', 'Class & Routine Scope')} icon={TimerIcon}>
           <AcademicScopePicker
             departmentId={formData.departmentId}
             onDepartmentChange={handleDepartmentChange}
@@ -760,11 +831,11 @@ export default function SyllabusDrawerForm({
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <CustomSelect
-              label="Assigned Routine Period"
+              label={t('assignedRoutinePeriodLabel', 'Assigned Routine Period')}
               options={periodOptions}
               value={formData.periodSlotId}
               onChange={handlePeriodChange}
-              placeholder="Select Routine Period Slot"
+              placeholder={t('selectRoutinePeriodPlaceholder', 'Select Routine Period Slot')}
             />
 
             <RoutineScheduleModePicker
@@ -784,52 +855,55 @@ export default function SyllabusDrawerForm({
 
         {/* 3. Semesters & Page Span */}
         <DrawerSection
-          title="Semesters & Page Span"
+          title={t('semestersPageSpanSection', 'Semesters & Page Span')}
           icon={CalendarIcon}
           headerRight={
-            <button
-              type="button"
-              onClick={() => {
-                setFormData((prev) => {
-                  const nextHasVolumes = !prev.hasVolumes;
-                  return {
-                    ...prev,
-                    hasVolumes: nextHasVolumes,
-                    volumes: nextHasVolumes
-                      ? prev.volumes && prev.volumes.length > 0
-                        ? prev.volumes
-                        : [
-                            {
-                              id: 'vol_1',
-                              name: 'Volume 1',
-                              startPage: prev.startPage,
-                              endPage: prev.endPage,
-                              startChapter: prev.startChapter,
-                              endChapter: prev.endChapter,
-                              semester: prev.semesters[0],
-                            },
-                          ]
-                      : prev.volumes,
-                  };
-                });
+            <SegmentedSwitch<'single' | 'split'>
+              size="xs"
+              value={formData.hasVolumes ? 'split' : 'single'}
+              onChange={(modeVal) => {
+                const nextHasVolumes = modeVal === 'split';
+                setFormData((prev) => ({
+                  ...prev,
+                  hasVolumes: nextHasVolumes,
+                  volumes: nextHasVolumes
+                    ? prev.volumes && prev.volumes.length > 0
+                      ? prev.volumes
+                      : [
+                          {
+                            id: 'vol_1',
+                            name: `${t('volumeLabel', 'Volume')} 1`,
+                            startPage: prev.startPage,
+                            endPage: prev.endPage,
+                            startChapter: prev.startChapter,
+                            endChapter: prev.endChapter,
+                            semester: prev.semesters[0],
+                          },
+                        ]
+                    : prev.volumes,
+                }));
               }}
-              className="text-xs font-semibold theme-accent hover:underline cursor-pointer"
-            >
-              {formData.hasVolumes ? 'Single Volume' : 'Split Volumes'}
-            </button>
+              options={[
+                { value: 'single', label: t('singleVolumeLabel', 'Single Volume') },
+                { value: 'split', label: t('splitVolumesLabel', 'Split Volumes') },
+              ]}
+            />
           }
         >
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-semibold theme-text-primary">
-                Target Semester / Terms <span className="text-rose-500">*</span>
+                {t('targetTermsLabel', 'Target Semester / Terms')}{' '}
+                <span className="theme-danger">*</span>
               </label>
               <button
                 type="button"
                 onClick={() => setShowCustomSemester(!showCustomSemester)}
                 className="text-[11px] font-semibold theme-accent hover:underline cursor-pointer transition-colors"
               >
-                {showCustomSemester ? 'Cancel Custom' : '+ Add Custom Term'}
+                {showCustomSemester
+                  ? t('cancelCustomTermBtn', 'Cancel Custom')
+                  : t('addCustomTermBtn', '+ Add Custom Term')}
               </button>
             </div>
 
@@ -861,7 +935,7 @@ export default function SyllabusDrawerForm({
             {showCustomSemester && (
               <div className="flex items-center gap-2 pt-1.5 animate-fade-in">
                 <CustomInput
-                  placeholder="Type custom term e.g. Midterm 2026..."
+                  placeholder={t('customTermPlaceholder', 'Type custom term e.g. Midterm 2026...')}
                   value={customSemesterInput}
                   onChange={setCustomSemesterInput}
                   className="text-xs"
@@ -872,7 +946,7 @@ export default function SyllabusDrawerForm({
                   size="sm"
                   onClick={handleAddCustomSemester}
                 >
-                  Add
+                  {t('addBtn', 'Add')}
                 </CustomButton>
               </div>
             )}
@@ -882,7 +956,7 @@ export default function SyllabusDrawerForm({
             <div className="space-y-3.5 animate-fade-in">
               <div className="grid grid-cols-2 gap-3.5">
                 <CustomInput
-                  label="Start Page"
+                  label={t('startPageLabel', 'Start Page')}
                   type="number"
                   min={1}
                   value={formData.startPage}
@@ -896,7 +970,7 @@ export default function SyllabusDrawerForm({
                   required
                 />
                 <CustomInput
-                  label="Target End Page"
+                  label={t('targetEndPageLabel', 'Target End Page')}
                   type="number"
                   min={1}
                   value={formData.endPage}
@@ -913,26 +987,24 @@ export default function SyllabusDrawerForm({
 
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
                 <CustomInput
-                  label="Start Chapter"
+                  label={t('startChapterLabel', 'Start Chapter')}
                   value={formData.startChapter}
                   onChange={(val: string) => setFormData((prev) => ({ ...prev, startChapter: val }))}
                   placeholder="e.g. Kitab al-Salah"
                 />
                 <CustomInput
-                  label="End Chapter"
+                  label={t('endChapterLabel', 'End Chapter')}
                   value={formData.endChapter}
                   onChange={(val: string) => setFormData((prev) => ({ ...prev, endChapter: val }))}
                   placeholder="e.g. Kitab al-Sawm"
                 />
               </div>
 
-              <div className="flex items-center justify-between text-xs pt-1 px-1 theme-text-secondary">
-                <span>
-                  Total Target Pages:{' '}
-                  <strong className="theme-text-primary font-bold font-mono text-sm">
-                    {aggregateVolumeStats.totalTargetPages}
-                  </strong>
-                </span>
+              <div className="rounded-2xl theme-bg-app border-0 px-3.5 py-2.5 flex items-center justify-between text-xs theme-text-secondary">
+                <span>{t('totalTargetPagesLabel', 'Total Target Pages')}</span>
+                <strong className="theme-text-primary font-bold font-mono text-sm">
+                  {formatNumber(aggregateVolumeStats.totalTargetPages)} {t('pagesUnit', 'pages')}
+                </strong>
               </div>
             </div>
           ) : (
@@ -944,7 +1016,7 @@ export default function SyllabusDrawerForm({
                 >
                   <div className="flex items-center justify-between pb-1">
                     <span className="text-xs font-extrabold theme-accent uppercase tracking-wider">
-                      Volume {idx + 1}
+                      {t('volumeLabel', 'Volume')} {formatNumber(idx + 1)}
                     </span>
 
                     {(formData.volumes || []).length > 1 && (
@@ -955,14 +1027,14 @@ export default function SyllabusDrawerForm({
                         icon={TrashIcon}
                         onClick={() => handleRemoveVolume(vol.id)}
                       >
-                        Remove
+                        {t('remove', 'Remove')}
                       </CustomButton>
                     )}
                   </div>
 
                   <CustomInput
-                    label="Volume Title"
-                    placeholder={`e.g. Volume ${idx + 1}`}
+                    label={t('volumeTitleLabel', 'Volume Title')}
+                    placeholder={`e.g. ${t('volumeLabel', 'Volume')} ${idx + 1}`}
                     value={vol.name}
                     onChange={(val: string) => handleUpdateVolume(vol.id, 'name', val)}
                     required
@@ -970,7 +1042,7 @@ export default function SyllabusDrawerForm({
 
                   <div className="grid grid-cols-2 gap-3.5">
                     <CustomInput
-                      label="Start Page"
+                      label={t('startPageLabel', 'Start Page')}
                       type="number"
                       min={1}
                       value={vol.startPage}
@@ -978,7 +1050,7 @@ export default function SyllabusDrawerForm({
                       required
                     />
                     <CustomInput
-                      label="Target End Page"
+                      label={t('targetEndPageLabel', 'Target End Page')}
                       type="number"
                       min={1}
                       value={vol.endPage}
@@ -989,13 +1061,13 @@ export default function SyllabusDrawerForm({
 
                   <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
                     <CustomInput
-                      label="Start Chapter"
+                      label={t('startChapterLabel', 'Start Chapter')}
                       value={vol.startChapter || ''}
                       onChange={(val: string) => handleUpdateVolume(vol.id, 'startChapter', val)}
                       placeholder="e.g. Kitab al-Salah"
                     />
                     <CustomInput
-                      label="End Chapter"
+                      label={t('endChapterLabel', 'End Chapter')}
                       value={vol.endChapter || ''}
                       onChange={(val: string) => handleUpdateVolume(vol.id, 'endChapter', val)}
                       placeholder="e.g. Kitab al-Sawm"
@@ -1012,13 +1084,13 @@ export default function SyllabusDrawerForm({
                   icon={PlusIcon}
                   onClick={handleAddVolume}
                 >
-                  Add Volume
+                  {t('addVolumeBtn', 'Add Volume')}
                 </CustomButton>
                 <span className="text-xs theme-text-secondary font-medium">
-                  Total:{' '}
+                  {t('totalTargetPagesLabel', 'Total')}:{' '}
                   <strong className="theme-text-primary font-bold font-mono text-sm">
-                    {formData.volumes?.length || 0} Volumes â€¢ {aggregateVolumeStats.totalTargetPages}{' '}
-                    Pages
+                    {formatNumber(formData.volumes?.length || 0)} {t('volumesCountLabel', 'Volumes')} ·{' '}
+                    {formatNumber(aggregateVolumeStats.totalTargetPages)} {t('pagesUnit', 'pages')}
                   </strong>
                 </span>
               </div>
@@ -1026,60 +1098,62 @@ export default function SyllabusDrawerForm({
           )}
 
           {isEdit && (
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 items-end pt-1">
-              <CustomInput
-                label="Current Completed Page"
-                type="number"
-                min={0}
-                max={aggregateVolumeStats.totalTargetPages || 9999}
-                value={formData.currentPage}
-                onChange={(val: string) => {
-                  if (val === '') {
-                    setFormData((prev) => ({ ...prev, currentPage: '' }));
-                    return;
-                  }
-                  const num = Number(val);
-                  const maxAllowed = aggregateVolumeStats.totalTargetPages || 9999;
-                  if (num > maxAllowed) {
-                    setFormData((prev) => ({ ...prev, currentPage: maxAllowed }));
-                    showToast(
-                      `Current page cannot exceed total target pages (${maxAllowed}).`,
-                      'warning'
-                    );
-                  } else if (num < 0) {
-                    setFormData((prev) => ({ ...prev, currentPage: 0 }));
-                  } else {
-                    setFormData((prev) => ({ ...prev, currentPage: num }));
-                  }
-                }}
-                placeholder="0"
-              />
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 items-end">
+                <CustomInput
+                  label={t('currentCompletedPage', 'Current Completed Page')}
+                  type="number"
+                  min={0}
+                  max={aggregateVolumeStats.totalTargetPages || 9999}
+                  value={formData.currentPage}
+                  onChange={(val: string) => {
+                    if (val === '') {
+                      setFormData((prev) => ({ ...prev, currentPage: '' }));
+                      return;
+                    }
+                    const num = Number(val);
+                    const maxAllowed = aggregateVolumeStats.totalTargetPages || 9999;
+                    if (num > maxAllowed) {
+                      setFormData((prev) => ({ ...prev, currentPage: maxAllowed }));
+                      showToast(
+                        t('currentPageExceedsToast', 'Current page cannot exceed total target pages ({{max}}).', {
+                          max: maxAllowed,
+                        }),
+                        'warning'
+                      );
+                    } else if (num < 0) {
+                      setFormData((prev) => ({ ...prev, currentPage: 0 }));
+                    } else {
+                      setFormData((prev) => ({ ...prev, currentPage: num }));
+                    }
+                  }}
+                  placeholder="0"
+                />
 
-              <div className="p-3 rounded-2xl theme-bg-app border-0 flex items-center justify-between text-xs">
-                <span className="theme-text-secondary font-medium">Progress:</span>
-                <span className="font-bold theme-text-primary font-mono">
-                  {aggregateVolumeStats.covered} / {aggregateVolumeStats.totalTargetPages} pgs (
-                  {aggregateVolumeStats.totalTargetPages > 0
-                    ? Math.round(
-                        (aggregateVolumeStats.covered / aggregateVolumeStats.totalTargetPages) * 100
-                      )
-                    : 0}
-                  %)
-                </span>
+                <div className="p-3 rounded-2xl theme-bg-app border-0 flex items-center justify-between text-xs">
+                  <span className="theme-text-secondary font-medium">
+                    {t('calculatedCompletion', 'Progress')}:
+                  </span>
+                  <span className="font-bold theme-text-primary font-mono">
+                    {formatNumber(aggregateVolumeStats.covered)} / {formatNumber(aggregateVolumeStats.totalTargetPages)}{' '}
+                    ({formatNumber(completionPct)}%)
+                  </span>
+                </div>
               </div>
+              <ProgressBar value={completionPct} max={100} size="sm" />
             </div>
           )}
 
           <ReusableCalendar
-            label="Target Completion Date"
+            label={t('targetCompletionDateLabel', 'Target Completion Date')}
             selectedDate={formData.targetDate || ''}
             onSelectDate={(val: string) => setFormData((prev) => ({ ...prev, targetDate: val }))}
-            placeholder="Select Completion Date"
+            placeholder={t('selectCompletionDatePlaceholder', 'Select Completion Date')}
           />
 
           <CustomInput
             multiLanguage={true}
-            label="Syllabus Scope Notes"
+            label={t('syllabusScopeNotesLabel', 'Syllabus Scope Notes')}
             type="textarea"
             rows={3}
             value={formData.notes_i18n}
@@ -1088,16 +1162,24 @@ export default function SyllabusDrawerForm({
               const primary = map.en || getLocalizedValue(map, language) || '';
               setFormData((prev) => ({ ...prev, notes: primary, notes_i18n: map }));
             }}
-            placeholder="e.g. Volume 1 covers Kitab al-Taharah..."
+            placeholder={t('syllabusScopeNotesPlaceholder', 'e.g. Volume 1 covers Kitab al-Taharah...')}
             maxLength={300}
           />
         </DrawerSection>
 
         <DrawerFooter
           onCancel={onCancel}
+          cancelLabel={t('cancelLabel', 'Cancel')}
           isSubmitting={isSubmitting}
           isSaveDisabled={!canSave}
-          saveLabel={isEdit ? 'Save Changes' : 'Add to Curriculum'}
+          saveLabel={
+            isEdit
+              ? t('saveChanges', 'Save Changes')
+              : t('addToCurriculumBtn', 'Add to Curriculum')
+          }
+          showAutoSave={!isEdit}
+          autoSaveStatus={autoSaveStatus}
+          lastSavedAt={lastSavedAt}
           onSubmit={true}
         />
       </form>

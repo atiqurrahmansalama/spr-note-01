@@ -12,18 +12,18 @@ export const EvaluationStatusBreakdown: React.FC<EvaluationStatusBreakdownProps>
   totalStudents,
 }) => {
   return (
-    <div className="theme-bg-surface border theme-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 @container">
+    <div className="theme-bg-surface border-0 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 @container">
       {/* Header */}
-      <div className="flex items-center justify-between border-b theme-border pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg theme-bg-subtle border theme-border">
-            <ChecklistIcon className="w-4 h-4 text-emerald-400" />
+      <div className="flex items-center justify-between gap-2 pb-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="p-2 rounded-xl theme-bg-accent-soft theme-accent shrink-0">
+            <ChecklistIcon className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold theme-text-primary truncate">
               Student Assessment Status Distribution
             </h3>
-            <p className="text-[11px] theme-text-secondary">
+            <p className="text-[11px] theme-text-secondary truncate">
               Mastery, retake, and preparedness breakdown for {totalStudents} students
             </p>
           </div>
@@ -32,7 +32,7 @@ export const EvaluationStatusBreakdown: React.FC<EvaluationStatusBreakdownProps>
 
       {/* Multi-segment Progress Bar */}
       <div className="space-y-1.5">
-        <div className="w-full bg-slate-700/20 h-3 rounded-full overflow-hidden flex">
+        <div className="w-full theme-bg-elevated h-2.5 rounded-full overflow-hidden flex">
           {statusBreakdown.map((item) => {
             if (item.percentage <= 0) return null;
             return (
@@ -52,7 +52,7 @@ export const EvaluationStatusBreakdown: React.FC<EvaluationStatusBreakdownProps>
         {statusBreakdown.map((item) => (
           <div
             key={item.status}
-            className="theme-bg-subtle border theme-border rounded-xl p-3 flex flex-col justify-between space-y-1"
+            className="theme-bg-app border-0 rounded-2xl p-3 flex flex-col justify-between space-y-1"
           >
             <div className="flex items-center gap-1.5">
               <span className={`w-2 h-2 rounded-full ${item.bgClass}`} />

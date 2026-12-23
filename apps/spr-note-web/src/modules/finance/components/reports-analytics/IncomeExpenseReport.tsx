@@ -203,8 +203,8 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
           } gap-5`}
         >
           {sectionFilter !== 'EXPENSE' && (
-            <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-4 space-y-3">
-              <div className="flex items-center justify-between px-2">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   {t('revenue', 'Revenue & Income')}
                 </span>
@@ -217,8 +217,8 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
           )}
 
           {sectionFilter !== 'REVENUE' && (
-            <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-4 space-y-3">
-              <div className="flex items-center justify-between px-2">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                   {t('expense', 'Expenses')}
                 </span>

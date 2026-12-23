@@ -87,6 +87,18 @@ export default function CustomTimePicker({
   const minutesScrollRef = useRef<HTMLDivElement>(null);
   const clickScrollTimerRef = useRef<number | null>(null);
   const isProgrammaticScrollRef = useRef<boolean>(false);
+  const dragMovedRef = useRef<boolean>(false);
+  const momentumRafRef = useRef<number | null>(null);
+  const dragStateRef = useRef<{
+    kind: 'hour' | 'minute';
+    pointerId: number;
+    startY: number;
+    startScrollTop: number;
+    lastY: number;
+    lastTime: number;
+    velocity: number;
+    moved: boolean;
+  } | null>(null);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
 
   const parsed = useMemo(() => {
@@ -165,36 +177,13 @@ export default function CustomTimePicker({
     return () => {
       window.clearTimeout(timer);
       if (clickScrollTimerRef.current) window.clearTimeout(clickScrollTimerRef.current);
+      if (momentumRafRef.current) window.cancelAnimationFrame(momentumRafRef.current);
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
   }, [isOpen, updatePosition]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleOutsideOrKey = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent) {
-        if (e.key === 'Escape') setIsOpen(false);
-        return;
-      }
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node) &&
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideOrKey);
-    document.addEventListener('keydown', handleOutsideOrKey);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideOrKey);
-      document.removeEventListener('keydown', handleOutsideOrKey);
-    };
-  }, [isOpen]);
-
-  const handleWheelScroll = (kind: 'hour' | 'minute') => {
+  const handleWheelScroll = useCallback((kind: 'hour' | 'minute') => {
     const el = kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
     if (!el || isProgrammaticScrollRef.current) return;
 
@@ -232,7 +221,166 @@ export default function CustomTimePicker({
         commitTime(selHour, nextMin, selPeriod);
       }
     }
+  }, [selHour, selMinute, selPeriod]);
+
+  // Keep refs to latest scroll/commit handlers so pointer swipe works smoothly across frames
+  const latestWheelHandlerRef = useRef(handleWheelScroll);
+  latestWheelHandlerRef.current = handleWheelScroll;
+
+  const snapDrumToNearest = useCallback((kind: 'hour' | 'minute', el: HTMLDivElement) => {
+    const nearestTop = Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT) * WHEEL_ITEM_HEIGHT;
+    isProgrammaticScrollRef.current = true;
+    el.style.scrollSnapType = '';
+    el.scrollTo({ top: nearestTop, behavior: 'smooth' });
+    if (clickScrollTimerRef.current) window.clearTimeout(clickScrollTimerRef.current);
+    clickScrollTimerRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+      latestWheelHandlerRef.current(kind);
+    }, 180);
+  }, []);
+
+  const handleDrumPointerDown = (kind: 'hour' | 'minute', e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
+    if (!el) return;
+
+    if (momentumRafRef.current) {
+      window.cancelAnimationFrame(momentumRafRef.current);
+      momentumRafRef.current = null;
+    }
+
+    dragMovedRef.current = false;
+    dragStateRef.current = {
+      kind,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startScrollTop: el.scrollTop,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      moved: false,
+    };
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      const state = dragStateRef.current;
+      if (!state || e.pointerId !== state.pointerId) return;
+      const el = state.kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
+      if (!el) return;
+
+      const totalDy = e.clientY - state.startY;
+      if (!state.moved && Math.abs(totalDy) > 4) {
+        state.moved = true;
+        dragMovedRef.current = true;
+        el.style.scrollSnapType = 'none';
+      }
+
+      if (state.moved) {
+        e.preventDefault();
+        const now = performance.now();
+        const dt = Math.max(1, now - state.lastTime);
+        const stepDy = state.lastY - e.clientY;
+        state.velocity = stepDy / dt;
+        state.lastY = e.clientY;
+        state.lastTime = now;
+
+        el.scrollTop = state.startScrollTop - totalDy;
+        // Adjust anchor if infinite wrap shifted scrollTop
+        const baseLen = state.kind === 'hour' ? HOURS_LIST.length : MINUTES_LIST.length;
+        const singleSetHeight = baseLen * WHEEL_ITEM_HEIGHT;
+        if (el.scrollTop < singleSetHeight * 0.4) {
+          el.scrollTop += singleSetHeight;
+          state.startScrollTop += singleSetHeight;
+        } else if (el.scrollTop > singleSetHeight * 1.6) {
+          el.scrollTop -= singleSetHeight;
+          state.startScrollTop -= singleSetHeight;
+        }
+        latestWheelHandlerRef.current(state.kind);
+      }
+    };
+
+    const onPointerEnd = (e: PointerEvent) => {
+      const state = dragStateRef.current;
+      if (!state || e.pointerId !== state.pointerId) return;
+      dragStateRef.current = null;
+
+      const el = state.kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
+      if (!el || !state.moved) return;
+
+      // Clear accidental click flag cleanly after pointerup settles
+      window.setTimeout(() => {
+        dragMovedRef.current = false;
+      }, 60);
+
+      let velocity = state.velocity;
+      const kind = state.kind;
+
+      if (Math.abs(velocity) > 0.14) {
+        let lastFrameTime = performance.now();
+        const stepGlide = (now: number) => {
+          const dt = Math.min(32, Math.max(1, now - lastFrameTime));
+          lastFrameTime = now;
+
+          el.scrollTop += velocity * dt;
+          const baseLen = kind === 'hour' ? HOURS_LIST.length : MINUTES_LIST.length;
+          const singleSetHeight = baseLen * WHEEL_ITEM_HEIGHT;
+          if (el.scrollTop < singleSetHeight * 0.4) {
+            el.scrollTop += singleSetHeight;
+          } else if (el.scrollTop > singleSetHeight * 1.6) {
+            el.scrollTop -= singleSetHeight;
+          }
+          latestWheelHandlerRef.current(kind);
+
+          velocity *= Math.pow(0.91, dt / 16);
+          if (Math.abs(velocity) > 0.04) {
+            momentumRafRef.current = window.requestAnimationFrame(stepGlide);
+          } else {
+            momentumRafRef.current = null;
+            snapDrumToNearest(kind, el);
+          }
+        };
+        momentumRafRef.current = window.requestAnimationFrame(stepGlide);
+      } else {
+        snapDrumToNearest(kind, el);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+    };
+  }, [isOpen, snapDrumToNearest]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutsideOrKey = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === 'Escape') setIsOpen(false);
+        return;
+      }
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(e.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideOrKey);
+    document.addEventListener('keydown', handleOutsideOrKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideOrKey);
+      document.removeEventListener('keydown', handleOutsideOrKey);
+    };
+  }, [isOpen]);
 
   const scrollColumnToIndex = (kind: 'hour' | 'minute', index: number) => {
     const el = kind === 'hour' ? hoursScrollRef.current : minutesScrollRef.current;
@@ -367,9 +515,14 @@ export default function CustomTimePicker({
             {/* Hours Scroll Wheel */}
             <div
               ref={hoursScrollRef}
+              onPointerDown={(e) => handleDrumPointerDown('hour', e)}
               onScroll={() => handleWheelScroll('hour')}
-              style={{ paddingTop: WHEEL_SPACER_PADDING, paddingBottom: WHEEL_SPACER_PADDING }}
-              className="relative z-10 h-full overflow-y-auto scrollbar-none snap-y snap-proximity"
+              style={{
+                paddingTop: WHEEL_SPACER_PADDING,
+                paddingBottom: WHEEL_SPACER_PADDING,
+                touchAction: 'none',
+              }}
+              className="relative z-10 h-full overflow-y-auto scrollbar-none snap-y snap-proximity cursor-grab active:cursor-grabbing select-none"
             >
               {REPEATED_HOURS.map((h, idx) => {
                 const isSel = selHour === h;
@@ -379,11 +532,15 @@ export default function CustomTimePicker({
                     type="button"
                     style={{ height: WHEEL_ITEM_HEIGHT }}
                     onClick={() => {
+                      if (dragMovedRef.current) {
+                        dragMovedRef.current = false;
+                        return;
+                      }
                       setSelHour(h);
                       commitTime(h, selMinute, selPeriod);
                       scrollColumnToIndex('hour', idx);
                     }}
-                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-pointer border-0 bg-transparent ${
+                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-grab active:cursor-grabbing border-0 bg-transparent ${
                       isSel
                         ? 'theme-accent-text font-bold scale-105'
                         : 'theme-text-secondary hover:theme-text-primary opacity-75'
@@ -398,9 +555,14 @@ export default function CustomTimePicker({
             {/* Minutes Scroll Wheel */}
             <div
               ref={minutesScrollRef}
+              onPointerDown={(e) => handleDrumPointerDown('minute', e)}
               onScroll={() => handleWheelScroll('minute')}
-              style={{ paddingTop: WHEEL_SPACER_PADDING, paddingBottom: WHEEL_SPACER_PADDING }}
-              className="relative z-10 h-full overflow-y-auto scrollbar-none snap-y snap-proximity"
+              style={{
+                paddingTop: WHEEL_SPACER_PADDING,
+                paddingBottom: WHEEL_SPACER_PADDING,
+                touchAction: 'none',
+              }}
+              className="relative z-10 h-full overflow-y-auto scrollbar-none snap-y snap-proximity cursor-grab active:cursor-grabbing select-none"
             >
               {REPEATED_MINUTES.map((m, idx) => {
                 const isSel = selMinute === m;
@@ -410,11 +572,15 @@ export default function CustomTimePicker({
                     type="button"
                     style={{ height: WHEEL_ITEM_HEIGHT }}
                     onClick={() => {
+                      if (dragMovedRef.current) {
+                        dragMovedRef.current = false;
+                        return;
+                      }
                       setSelMinute(m);
                       commitTime(selHour, m, selPeriod);
                       scrollColumnToIndex('minute', idx);
                     }}
-                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-pointer border-0 bg-transparent ${
+                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-grab active:cursor-grabbing border-0 bg-transparent ${
                       isSel
                         ? 'theme-accent-text font-bold scale-105'
                         : 'theme-text-secondary hover:theme-text-primary opacity-75'

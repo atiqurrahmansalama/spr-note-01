@@ -424,8 +424,11 @@ export default function CurriculumTrackerView({
     }
     openRightSidebar({
       drawerKey: `syllabus-add-${activeTenantId}`,
-      title: t('addBook', 'Add Curriculum Book'),
-      subtitle: 'Setup textbook target pages, assigned teacher, and academic period.',
+      title: t('configureSyllabusTitle', 'Configure Course Syllabus'),
+      subtitle: t(
+        'configureSyllabusSubtitle',
+        'Setup textbook target pages, assigned teachers, and academic terms'
+      ),
       icon: BookOpenIcon,
       width: 'lg',
       content: (
@@ -460,7 +463,7 @@ export default function CurriculumTrackerView({
     (item: SyllabusItem) => {
       openRightSidebar({
         drawerKey: `syllabus-edit-${item.id}`,
-        title: 'Edit Syllabus Item',
+        title: t('editSyllabusTitle', 'Edit Course Syllabus'),
         subtitle: `${item.name} • ${resolveClassDisplayName(classes, item.classId, item.className, language) || 'Class'}`,
         icon: BookOpenIcon,
         width: 'lg',

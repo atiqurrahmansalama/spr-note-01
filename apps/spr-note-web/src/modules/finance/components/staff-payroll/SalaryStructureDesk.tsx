@@ -279,9 +279,7 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
             description="Create Allowance or Deduction heads (e.g. House Rent, Medical, Provident Fund)."
           />
         ) : (
-          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-            <DataTable data={filteredPayHeads} columns={payHeadColumns} rowKey="id" />
-          </div>
+          <DataTable data={filteredPayHeads} columns={payHeadColumns} rowKey="id" />
         )
       ) : filteredStructures.length === 0 ? (
         <EmptyState
@@ -290,9 +288,7 @@ export const SalaryStructureDesk: React.FC<SalaryStructureDeskProps> = ({
           description="Attach pay heads to individual staff members for automated monthly payroll."
         />
       ) : (
-        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-          <DataTable data={filteredStructures} columns={structureColumns} rowKey="id" />
-        </div>
+        <DataTable data={filteredStructures} columns={structureColumns} rowKey="id" />
       )}
 
       <ConfirmModal

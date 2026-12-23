@@ -174,6 +174,38 @@ export function useStudentRegisterActions({
       targetSlotId: string | number | undefined
     ) => {
       const normalizedSlotId = String(targetSlotId || 'main');
+      const matchedRow = rowsRef.current.find(
+        (r: any) =>
+          String(r.id || r.student_id) === String(studentId) &&
+          String(r.checkpoint_id || r.session_slot_id || r.period_slot_id || 'main') ===
+            normalizedSlotId
+      );
+      const rowDates = [matchedRow?.effective_from, matchedRow?.admission_date]
+        .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      const rowActivationDate = rowDates.length > 0 ? rowDates[rowDates.length - 1] : '';
+
+      if (
+        currentStatus === 'NOT_APPLICABLE' ||
+        (rowActivationDate && dateStr < rowActivationDate)
+      ) {
+        showToast(
+          rowActivationDate
+            ? t(
+                'attendanceNotStartedError',
+                'Attendance cannot be marked before {{date}} (activation/admission start date).',
+                { date: rowActivationDate }
+              )
+            : t(
+                'attendanceNotStartedGenericError',
+                'Attendance tracking had not started on {{date}}. Marking is disabled.',
+                { date: dateStr }
+              ),
+          'error'
+        );
+        return;
+      }
+
       if (!isAdmin && ((minDate && dateStr < minDate) || (maxDate && dateStr > maxDate))) {
         showToast(
           t('outsideAcademicYear', 'Attendance cannot be marked outside the active Academic Year.'),
@@ -265,14 +297,44 @@ export function useStudentRegisterActions({
         return rowSlot === normalizedSlotId;
       });
       const candidateRows = scopedRows.length > 0 ? scopedRows : currentRows;
+
+      // Enforce activation/effective_from & student admission_date bounds on bulk mark
+      const slotMeta = activeSlotsRef.current.find((s) => String(s.id) === normalizedSlotId);
+      const slotStart = slotMeta?.effective_from || candidateRows[0]?.effective_from || '';
+      if (slotStart && dateStr < slotStart) {
+        showToast(
+          t(
+            'attendanceNotStartedError',
+            'Attendance cannot be marked before {{date}} (activation/admission start date).',
+            { date: slotStart }
+          ),
+          'error'
+        );
+        return;
+      }
+
+      const eligibleCandidateRows = candidateRows.filter((r: any) => {
+        const adm = r.admission_date || '';
+        const eff = r.effective_from || '';
+        const bound = [adm, eff].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || '';
+        return !bound || dateStr >= bound;
+      });
+
       const distinctStudentIds = Array.from(
         new Set<string>(
-          candidateRows.map((r: any) => String(r.id || r.student_id || '')).filter(Boolean)
+          eligibleCandidateRows.map((r: any) => String(r.id || r.student_id || '')).filter(Boolean)
         )
       );
 
       if (distinctStudentIds.length === 0) {
-        showToast(t('noStudentsForBulkMark', 'No students available in the active filter.'), 'warning');
+        showToast(
+          t(
+            'attendanceNotStartedGenericError',
+            'No active students eligible for attendance on {{date}} (check admission/start dates).',
+            { date: dateStr }
+          ),
+          'error'
+        );
         return;
       }
 

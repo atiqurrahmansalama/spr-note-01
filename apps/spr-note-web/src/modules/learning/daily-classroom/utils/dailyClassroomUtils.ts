@@ -622,6 +622,88 @@ export function doesStudentMatchSection(student: any, targetSectionId: string | 
 }
 
 /**
+ * Extracts normalized student group ID from any entity object (lesson, student, syllabus).
+ */
+export function getGroupId(item: any): string {
+  if (!item) return '';
+  if (typeof item.student_group === 'object' && item.student_group !== null) {
+    return String(item.student_group?.id || '').trim();
+  }
+  if (typeof item.group === 'object' && item.group !== null) {
+    return String(item.group?.id || '').trim();
+  }
+  const raw =
+    item.student_group ??
+    item.student_group_id ??
+    item.group_id ??
+    item.groupId ??
+    item.group;
+  if (raw !== undefined && raw !== null) {
+    const clean = String(raw).trim();
+    if (clean && clean !== 'null' && clean !== 'undefined') return clean;
+  }
+  return '';
+}
+
+/**
+ * Checks if a lesson matches the selected group filter.
+ */
+export function doesLessonMatchGroup(
+  lesson: any,
+  targetGroupId: string | number,
+  groups: any[] = []
+): boolean {
+  if (!targetGroupId || targetGroupId === 'ALL' || targetGroupId === '') return true;
+  if (!lesson) return false;
+  const targetStr = String(targetGroupId).trim();
+  const targetObj = groups.find((g) => String(g.id) === targetStr);
+  const targetName = String(targetObj?.name || '').toLowerCase().trim();
+
+  const lGroupId = getGroupId(lesson);
+  if (lGroupId && lGroupId === targetStr) return true;
+  if (lGroupId) {
+    const lObj = groups.find((g) => String(g.id) === lGroupId);
+    const lObjName = String(lObj?.name || '').toLowerCase().trim();
+    if (targetName && lObjName && lObjName === targetName) return true;
+    return false;
+  }
+
+  const lGroupName = String(lesson.group_name || lesson.student_group_name || '').toLowerCase().trim();
+  if (lGroupName && targetName) return lGroupName === targetName;
+
+  // Placeholder / class-wide routine slot not pinned to another group stays visible cleanly
+  return Boolean(lesson.is_placeholder);
+}
+
+/**
+ * Checks if a student belongs to a target group.
+ */
+export function doesStudentMatchGroup(
+  student: any,
+  targetGroupId: string | number,
+  groups: any[] = []
+): boolean {
+  if (!targetGroupId || targetGroupId === 'ALL' || targetGroupId === '') return true;
+  if (!student) return false;
+  const targetStr = String(targetGroupId).trim();
+  const targetObj = groups.find((g) => String(g.id) === targetStr);
+  const targetName = String(targetObj?.name || '').toLowerCase().trim();
+
+  const stGroupId = getGroupId(student);
+  if (stGroupId && stGroupId === targetStr) return true;
+  if (stGroupId) {
+    const stObj = groups.find((g) => String(g.id) === stGroupId);
+    const stObjName = String(stObj?.name || '').toLowerCase().trim();
+    if (targetName && stObjName && stObjName === targetName) return true;
+    return false;
+  }
+
+  const stGroupName = String(student.group_name || student.student_group_name || '').toLowerCase().trim();
+  if (targetName && stGroupName) return stGroupName === targetName;
+  return false;
+}
+
+/**
  * Checks if a lesson matches a period slot filter.
  */
 export function isLessonInSlot(lesson: any, slotValue: string | number, periodSlots: any[] = []): boolean {

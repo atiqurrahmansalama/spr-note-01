@@ -217,6 +217,16 @@ class ClassPeriodSlotViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsOwnerOrSuperAdmin]
     required_section_key = 'class_period_slots'
 
+    @staticmethod
+    def _is_valid_uuid(raw_val):
+        if not raw_val:
+            return False
+        try:
+            uuid.UUID(str(raw_val))
+            return True
+        except (ValueError, TypeError, AttributeError):
+            return False
+
     def get_queryset(self):
         user = self.request.user
         if not user or not user.is_authenticated:
@@ -227,28 +237,30 @@ class ClassPeriodSlotViewSet(viewsets.ModelViewSet):
 
         tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
         if tenant_id and str(tenant_id).upper() != 'ALL':
+            if not self._is_valid_uuid(tenant_id):
+                return self.queryset.none()
             qs = qs.filter(institution_id=tenant_id)
         elif not (user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'):
             qs = qs.none()
 
         dept_id = self.request.query_params.get('department')
-        if dept_id and dept_id != 'ALL':
+        if dept_id and dept_id != 'ALL' and self._is_valid_uuid(dept_id):
             qs = qs.filter(Q(department_id=dept_id) | Q(student_class__department_id=dept_id))
 
         class_id = self.request.query_params.get('class') or self.request.query_params.get('student_class')
-        if class_id and class_id != 'ALL':
+        if class_id and class_id != 'ALL' and self._is_valid_uuid(class_id):
             qs = qs.filter(student_class_id=class_id)
 
         section_id = self.request.query_params.get('section')
-        if section_id and section_id != 'ALL':
+        if section_id and section_id != 'ALL' and self._is_valid_uuid(section_id):
             qs = qs.filter(section_id=section_id)
 
         branch_id = self.request.query_params.get('branch')
-        if branch_id and branch_id != 'ALL':
+        if branch_id and branch_id != 'ALL' and self._is_valid_uuid(branch_id):
             qs = qs.filter(branch_id=branch_id)
 
         teacher_id = self.request.query_params.get('teacher')
-        if teacher_id and teacher_id != 'ALL':
+        if teacher_id and teacher_id != 'ALL' and self._is_valid_uuid(teacher_id):
             qs = qs.filter(teacher_id=teacher_id)
 
         slot_type = self.request.query_params.get('slot_type')

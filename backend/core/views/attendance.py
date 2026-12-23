@@ -265,6 +265,8 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                 is_holiday = True
 
         created_or_updated = 0
+        rejected_pre_start = 0
+        pre_start_dates_seen = []
         pending_notifications = []
         with transaction.atomic():
             for item in records:
@@ -326,6 +328,34 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                                 slot_uuid = None
                         else:
                             slot_uuid = None
+
+                slot_eff_from = None
+                if session_slot_uuid:
+                    ses_obj = AttendanceSessionSlot.objects.filter(id=session_slot_uuid).first()
+                    if ses_obj and ses_obj.effective_from:
+                        slot_eff_from = ses_obj.effective_from
+                elif slot_uuid:
+                    dps_obj = DynamicPeriodSlot.objects.filter(id=slot_uuid).first()
+                    if dps_obj and getattr(dps_obj, 'effective_from', None):
+                        slot_eff_from = dps_obj.effective_from
+                    else:
+                        cps_eff = ClassPeriodSlot.objects.filter(id=slot_uuid).first()
+                        if cps_eff and getattr(cps_eff, 'effective_from', None):
+                            slot_eff_from = cps_eff.effective_from
+
+                # Block pre-activation / pre-admission dates cleanly
+                activation_date = None
+                if student.admission_date and slot_eff_from:
+                    activation_date = max(student.admission_date, slot_eff_from)
+                elif student.admission_date:
+                    activation_date = student.admission_date
+                elif slot_eff_from:
+                    activation_date = slot_eff_from
+
+                if activation_date and date_val < activation_date:
+                    rejected_pre_start += 1
+                    pre_start_dates_seen.append(str(activation_date))
+                    continue
 
                 # If status is cleared / unmarked
                 if not target_status or str(target_status).upper() in ['', 'UNMARKED', 'CLEAR', 'NONE', 'NULL', 'DELETE']:
@@ -406,6 +436,14 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
                         daemon=True,
                     ).start()
                 )
+
+        if created_or_updated == 0 and rejected_pre_start > 0:
+            earliest_start = max(pre_start_dates_seen) if pre_start_dates_seen else str(date_val)
+            return Response({
+                "error": f"Attendance tracking starts on {earliest_start}. Cannot mark attendance for earlier dates.",
+                "code": "ATTENDANCE_BEFORE_START_DATE",
+                "effective_from": earliest_start,
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
             "status": "success",

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { StudentPerformanceItem } from "../types";
-import { AwardIcon, AlertCircleIcon, StarIcon } from "@/components/ui/Icons";
+import { AwardIcon, AlertCircleIcon, StarIcon, CheckIcon } from "@/components/ui/Icons";
 
 interface LessonStudentLeaderboardProps {
   topPerformers: StudentPerformanceItem[];
@@ -14,31 +14,31 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
   const [activeTab, setActiveTab] = useState<"top" | "remedial">("top");
 
   return (
-    <div className="theme-bg-surface border theme-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 @container">
+    <div className="theme-bg-surface border-0 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 @container">
       {/* Header with Switcher Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b theme-border pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg theme-bg-subtle border theme-border">
-            <AwardIcon className="w-4 h-4 text-amber-400" />
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="p-2 rounded-xl theme-bg-accent-soft theme-accent shrink-0">
+            <AwardIcon className="w-4 h-4" />
           </div>
-          <div>
-            <h3 className="text-sm font-bold theme-text-primary">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold theme-text-primary truncate">
               Student Performance & Action Spectrum
             </h3>
-            <p className="text-[11px] theme-text-secondary">
+            <p className="text-[11px] theme-text-secondary truncate">
               Excellence recognitions and students requiring academic support
             </p>
           </div>
         </div>
 
         {/* Tab Toggle */}
-        <div className="flex items-center p-1 rounded-xl theme-bg-subtle border theme-border">
+        <div className="flex items-center p-1 rounded-xl theme-bg-app border-0 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab("top")}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border-0 ${
               activeTab === "top"
-                ? "bg-emerald-500 text-white shadow-sm"
+                ? "theme-bg-accent theme-accent-text shadow-xs"
                 : "theme-text-secondary hover:theme-text-primary"
             }`}
           >
@@ -47,9 +47,9 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
           <button
             type="button"
             onClick={() => setActiveTab("remedial")}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border-0 ${
               activeTab === "remedial"
-                ? "bg-rose-500 text-white shadow-sm"
+                ? "theme-bg-danger text-white shadow-xs"
                 : "theme-text-secondary hover:theme-text-primary"
             }`}
           >
@@ -61,8 +61,8 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
       {/* Content */}
       {activeTab === "top" ? (
         topPerformers.length === 0 ? (
-          <div className="py-8 text-center space-y-2">
-            <AwardIcon className="w-8 h-8 mx-auto text-amber-400 opacity-40" />
+          <div className="py-8 text-center space-y-2 rounded-2xl theme-bg-app">
+            <AwardIcon className="w-8 h-8 mx-auto theme-accent opacity-45" />
             <p className="text-xs theme-text-secondary">
               No top evaluations recorded yet for this session.
             </p>
@@ -72,30 +72,30 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
             {topPerformers.map((student, idx) => (
               <div
                 key={student.studentId || idx}
-                className="theme-bg-subtle border theme-border rounded-xl p-3.5 space-y-2.5 hover:border-emerald-500/40 transition-all flex items-center justify-between"
+                className="theme-bg-app border-0 rounded-2xl p-3.5 transition-all flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold font-mono text-xs flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-7 h-7 rounded-lg theme-bg-accent-soft theme-accent border-0 font-bold font-mono text-xs flex items-center justify-center shrink-0">
                     #{idx + 1}
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold theme-text-primary">
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-bold theme-text-primary truncate">
                       {student.studentName}
                     </h4>
-                    <span className="text-[10px] font-mono theme-text-secondary block">
+                    <span className="text-[10px] font-mono theme-text-secondary block truncate">
                       Roll: {student.rollNumber || "N/A"}
                     </span>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-sm font-bold font-mono text-emerald-400">
+                  <div className="text-sm font-bold font-mono theme-accent">
                     {student.score} / {student.maxScore}
                   </div>
                   <div className="flex items-center justify-end gap-1 text-[10px] theme-text-secondary font-mono">
-                    <StarIcon className="w-3 h-3 text-amber-400 inline" />
-                    <span>{student.fluencyRating} ★</span>
-                    <span className="opacity-40">|</span>
+                    <StarIcon className="w-3 h-3 text-amber-500 inline" />
+                    <span>{student.fluencyRating}</span>
+                    <span className="opacity-40">·</span>
                     <span>{student.totalMistakes} err</span>
                   </div>
                 </div>
@@ -104,11 +104,11 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
           </div>
         )
       ) : remedialStudents.length === 0 ? (
-        <div className="py-8 text-center space-y-2">
-          <div className="w-8 h-8 mx-auto rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-            ✓
+        <div className="py-8 text-center space-y-2 rounded-2xl theme-bg-app">
+          <div className="w-8 h-8 mx-auto rounded-full theme-bg-accent-soft theme-accent flex items-center justify-center">
+            <CheckIcon className="w-4 h-4" />
           </div>
-          <p className="text-xs text-emerald-400 font-semibold">
+          <p className="text-xs theme-accent font-semibold">
             All students are meeting or exceeding learning benchmarks!
           </p>
           <p className="text-[11px] theme-text-secondary">
@@ -120,19 +120,19 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
           {remedialStudents.map((student, idx) => (
             <div
               key={student.studentId || idx}
-              className="theme-bg-subtle border border-rose-500/30 rounded-xl p-3.5 space-y-2.5 flex items-center justify-between"
+              className="theme-bg-app border-0 rounded-2xl p-3.5 flex items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-7 h-7 rounded-lg theme-bg-danger-soft theme-danger border-0 flex items-center justify-center shrink-0">
                   <AlertCircleIcon className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold theme-text-primary">
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold theme-text-primary truncate">
                     {student.studentName}
                   </h4>
                   <div className="flex items-center gap-2 text-[10px] theme-text-secondary font-mono">
                     <span>Roll: {student.rollNumber || "N/A"}</span>
-                    <span className="text-rose-400 font-semibold uppercase">
+                    <span className="theme-danger font-semibold uppercase">
                       {student.status.replace("_", " ")}
                     </span>
                   </div>
@@ -140,11 +140,11 @@ export const LessonStudentLeaderboard: React.FC<LessonStudentLeaderboardProps> =
               </div>
 
               <div className="text-right shrink-0">
-                <div className="text-sm font-bold font-mono text-rose-400">
+                <div className="text-sm font-bold font-mono theme-danger">
                   {student.score} / {student.maxScore}
                 </div>
                 <div className="text-[10px] theme-text-secondary font-mono">
-                  {student.totalMistakes} M | {student.totalStucks} S
+                  {student.totalMistakes} M · {student.totalStucks} S
                 </div>
               </div>
             </div>

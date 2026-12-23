@@ -568,6 +568,32 @@ export function useStudentRegisterDrawers({
       currentStatus: string | undefined,
       targetSlotId: string | number | undefined
     ) => {
+      const rowDates = [row?.effective_from, row?.admission_date]
+        .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      const rowActivationDate = rowDates.length > 0 ? rowDates[rowDates.length - 1] : '';
+
+      if (
+        currentStatus === 'NOT_APPLICABLE' ||
+        (rowActivationDate && dateStr < rowActivationDate)
+      ) {
+        showToast(
+          rowActivationDate
+            ? t(
+                'attendanceNotStartedError',
+                'Attendance cannot be marked before {{date}} (activation/admission start date).',
+                { date: rowActivationDate }
+              )
+            : t(
+                'attendanceNotStartedGenericError',
+                'Attendance tracking had not started on {{date}}. Marking is disabled.',
+                { date: dateStr }
+              ),
+          'error'
+        );
+        return;
+      }
+
       const resolvedSlotId = String(
         targetSlotId || row.checkpoint_id || row.session_slot_id || row.period_slot_id || 'main'
       );
@@ -579,7 +605,7 @@ export function useStudentRegisterDrawers({
         ...(currentStatus ? { status: currentStatus } : {}),
       });
     },
-    [openDrawer]
+    [openDrawer, showToast, t]
   );
 
   const handleOpenBulkOverride = useCallback(

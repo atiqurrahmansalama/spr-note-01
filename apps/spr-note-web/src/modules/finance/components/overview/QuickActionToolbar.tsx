@@ -4,38 +4,54 @@ import {
   InvoiceIcon,
   ScaleIcon,
   CalculatorIcon,
-  ReceiptPercentIcon,
-  WalletIcon,
+  TrendingDownIcon,
+  PlusIcon,
 } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
 
 interface QuickActionToolbarProps {
+  onOpenRecordIncome: () => void;
+  onOpenRecordExpense: () => void;
   onOpenQuickPos: () => void;
   onOpenBatchBilling: () => void;
-  onOpenCreateVoucher: () => void;
   onOpenProcessPayroll: () => void;
-  onOpenGrantWaiver: () => void;
-  onOpenSalaryAdvance: () => void;
+  onOpenCreateVoucher: () => void;
 }
 
 export const QuickActionToolbar: React.FC<QuickActionToolbarProps> = ({
+  onOpenRecordIncome,
+  onOpenRecordExpense,
   onOpenQuickPos,
   onOpenBatchBilling,
-  onOpenCreateVoucher,
   onOpenProcessPayroll,
-  onOpenGrantWaiver,
-  onOpenSalaryAdvance,
+  onOpenCreateVoucher,
 }) => {
   const { t } = useFinanceTranslation();
 
   const actions = [
+    {
+      id: 'record_income',
+      label: t('recordIncomeBtn', 'Record Income'),
+      description: t('otherIncomeShortDesc', 'Donations, grants & revenue'),
+      Icon: PlusIcon,
+      onClick: onOpenRecordIncome,
+      badgeTone: 'theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400',
+    },
+    {
+      id: 'record_expense',
+      label: t('recordExpenseBtn', 'Record Expense'),
+      description: t('expenseShortDesc', 'Bills, supplies & operational'),
+      Icon: TrendingDownIcon,
+      onClick: onOpenRecordExpense,
+      badgeTone: 'theme-bg-rose-soft text-rose-600 dark:text-rose-400',
+    },
     {
       id: 'quick_pos',
       label: t('quickPosCashier', 'Quick POS Cash Desk'),
       description: t('collectPaymentTitle', 'Collect & Issue Receipt'),
       Icon: BanknotesIcon,
       onClick: onOpenQuickPos,
-      badgeTone: 'theme-bg-emerald-soft text-emerald-600 dark:text-emerald-400',
+      badgeTone: 'theme-bg-accent-soft theme-accent',
     },
     {
       id: 'batch_billing',
@@ -43,7 +59,15 @@ export const QuickActionToolbar: React.FC<QuickActionToolbarProps> = ({
       description: t('billingMonth', 'Monthly fee invoices'),
       Icon: InvoiceIcon,
       onClick: onOpenBatchBilling,
-      badgeTone: 'theme-bg-accent-soft theme-accent',
+      badgeTone: 'theme-bg-amber-soft text-amber-600 dark:text-amber-400',
+    },
+    {
+      id: 'process_payroll',
+      label: t('processPayroll', 'Run Payroll'),
+      description: t('tabStaffPayroll', 'Expenses & Staff Payroll'),
+      Icon: CalculatorIcon,
+      onClick: onOpenProcessPayroll,
+      badgeTone: 'theme-bg-sky-soft text-sky-600 dark:text-sky-400',
     },
     {
       id: 'create_voucher',
@@ -52,30 +76,6 @@ export const QuickActionToolbar: React.FC<QuickActionToolbarProps> = ({
       Icon: ScaleIcon,
       onClick: onOpenCreateVoucher,
       badgeTone: 'theme-bg-purple-soft text-purple-600 dark:text-purple-400',
-    },
-    {
-      id: 'process_payroll',
-      label: t('processPayroll', 'Run Payroll'),
-      description: t('tabStaffPayroll', 'Staff Payroll'),
-      Icon: CalculatorIcon,
-      onClick: onOpenProcessPayroll,
-      badgeTone: 'theme-bg-sky-soft text-sky-600 dark:text-sky-400',
-    },
-    {
-      id: 'grant_waiver',
-      label: t('grantWaiver', 'Grant Waiver'),
-      description: t('waivers', 'Scholarships & Waivers'),
-      Icon: ReceiptPercentIcon,
-      onClick: onOpenGrantWaiver,
-      badgeTone: 'theme-bg-amber-soft text-amber-600 dark:text-amber-400',
-    },
-    {
-      id: 'salary_advance',
-      label: t('salaryAdvance', 'Salary Advance'),
-      description: t('advances', 'Advances & Loans'),
-      Icon: WalletIcon,
-      onClick: onOpenSalaryAdvance,
-      badgeTone: 'theme-bg-rose-soft text-rose-600 dark:text-rose-400',
     },
   ];
 

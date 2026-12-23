@@ -23,6 +23,7 @@ import { useToast } from '@/context/ToastContext';
 import { DailyLessonsViewProps, DailyLessonItem } from './types';
 
 export default function DailyLessonsView({
+  hideFilters = false,
   filterProps = null,
   filteredLessons = [],
   lessonMetrics = [],
@@ -291,14 +292,17 @@ export default function DailyLessonsView({
         metrics={lessonMetrics}
         filterGridClassName="grid-cols-1"
         filters={
-          <DailyClassroomFilterControls
-            showCardWrapper={false}
-            dateLabel="Delivery Date"
-            filterProps={filterProps}
-            hasTeachers={false}
-            getSlotCount={getSlotLessonsCount || filterProps?.getSlotCount}
-            {...restFilterProps}
-          />
+          hideFilters ? null : (
+            <DailyClassroomFilterControls
+              showCardWrapper={false}
+              layoutMode="unified_top"
+              dateLabel="Delivery Date"
+              filterProps={filterProps}
+              hasTeachers={false}
+              getSlotCount={getSlotLessonsCount || filterProps?.getSlotCount}
+              {...restFilterProps}
+            />
+          )
         }
         data={filteredLessons}
         columns={lessonColumns}

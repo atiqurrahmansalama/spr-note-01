@@ -263,25 +263,50 @@ export default function RoutineCurriculumHubView({
   }, [activeTenantId]);
 
   const loadSlots = useCallback(
-    async (isSilent = false) => {
-      if (!isSilent) {
+    async (isManualRefresh = false) => {
+      const cacheKey = `spr_period_slots_cache_${effectiveTenantId}`;
+      if (!isManualRefresh) {
         setLoading(true);
+        try {
+          const cached = localStorage.getItem(cacheKey);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setPeriodSlots(parsed.filter((s: PeriodSlot) => !s?.is_deleted));
+            }
+          }
+        } catch {}
       }
       try {
+        const isValidTenantUuid =
+          Boolean(effectiveTenantId) &&
+          effectiveTenantId !== 'ALL' &&
+          effectiveTenantId !== 'default' &&
+          /^[0-9a-f-]{36}$/i.test(effectiveTenantId);
         const data = await getPeriodSlots({
           page_size: 500,
           all: true,
-          ...(activeTenantId && activeTenantId !== 'ALL' ? { institution: activeTenantId } : {}),
+          ...(isValidTenantUuid ? { institution: effectiveTenantId } : {}),
         });
-        const list = Array.isArray(data) ? data : data.results || [];
-        setPeriodSlots(list.filter((s: PeriodSlot) => !s.is_deleted));
-      } catch {
-        showToast(t('loadPeriodsFailed', 'Failed to load period schedule slots.'), 'error');
+        const list = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : [];
+        const cleanList = list.filter((s: PeriodSlot) => !s?.is_deleted);
+        setPeriodSlots(cleanList);
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(cleanList));
+        } catch {}
+      } catch (err: any) {
+        const msg = String(err?.message || '');
+        const isNotFound = msg.includes('404') || msg.includes('Status: 404');
+        if (isNotFound) {
+          setPeriodSlots([]);
+        } else if (isManualRefresh) {
+          showToast(t('loadPeriodsFailed', 'Failed to load period schedule slots.'), 'error');
+        }
       } finally {
         setLoading(false);
       }
     },
-    [activeTenantId, showToast]
+    [effectiveTenantId, showToast, t]
   );
 
   // Immediately clear stale tenant data when active institution changes
@@ -366,29 +391,42 @@ export default function RoutineCurriculumHubView({
 
   useDrawerRegistration(
     'syllabus_form',
-    () => ({
-      title: 'Configure Course Syllabus',
-      subtitle: 'Setup textbook target pages, assigned teachers, and academic terms',
-      category: 'Curriculum & Syllabi',
-      size: 'lg',
-      content: (
-        <SyllabusDrawerForm
-          key={`syllabus-hub-form-${effectiveTenantId}`}
-          activeTenantId={effectiveTenantId}
-          departments={departments}
-          classes={classes}
-          sections={sections}
-          teachers={teachers}
-          periodSlots={periodSlots}
-          onCancel={closeDrawer}
-          onSaved={() => {
-            closeDrawer();
-            window.dispatchEvent(new CustomEvent('spr_curriculum_updated'));
-          }}
-        />
-      ),
-    }),
-    [closeDrawer, effectiveTenantId, departments, classes, sections, teachers, periodSlots]
+    (params: URLSearchParams) => {
+      const editId = params?.get?.('id');
+      const foundItem = editId
+        ? curriculumItems.find((c) => String(c.id) === String(editId)) || null
+        : null;
+
+      return {
+        title: foundItem
+          ? t('editSyllabusTitle', 'Edit Course Syllabus')
+          : t('configureSyllabusTitle', 'Configure Course Syllabus'),
+        subtitle: t(
+          'configureSyllabusSubtitle',
+          'Setup textbook target pages, assigned teachers, and academic terms'
+        ),
+        category: t('curriculumSyllabiCategory', 'Curriculum & Syllabi'),
+        size: 'lg',
+        content: (
+          <SyllabusDrawerForm
+            key={`syllabus-hub-form-${effectiveTenantId}-${foundItem?.id || 'new'}`}
+            item={foundItem}
+            activeTenantId={effectiveTenantId}
+            departments={departments}
+            classes={classes}
+            sections={sections}
+            teachers={teachers}
+            periodSlots={periodSlots}
+            onCancel={closeDrawer}
+            onSaved={() => {
+              closeDrawer();
+              window.dispatchEvent(new CustomEvent('spr_curriculum_updated'));
+            }}
+          />
+        ),
+      };
+    },
+    [closeDrawer, effectiveTenantId, curriculumItems, departments, classes, sections, teachers, periodSlots, t]
   );
 
   const handleOpenAddSlot = () => openDrawer('period_slot', { mode: 'add' });
@@ -514,7 +552,7 @@ export default function RoutineCurriculumHubView({
                 periodCategories={periodCategories}
                 activeTenantId={effectiveTenantId}
                 loading={loading}
-                onRefresh={() => loadSlots(false)}
+                onRefresh={() => loadSlots(true)}
                 onOpenAddSlot={handleOpenAddSlot}
                 onEditSlot={handleEditSlot}
                 onDeleteSlot={handleDeleteSlot}

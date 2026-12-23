@@ -38,6 +38,7 @@ import { PageContainer } from '@/components/layout';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
 import CustomButton from '@/components/ui/CustomButton';
+import FullscreenButton from '@/components/ui/FullscreenButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ActionMenu from '@/components/ui/ActionMenu';
 import { AcademicYearSelect, DepartmentSelect, DateRangePicker } from '@/components/selectors';
@@ -409,6 +410,30 @@ function StaffDailyAttendanceContent({
   const handleOpenAdminOverride = useCallback(
     (row: any, dateStr: string, status?: string) => {
       const typedRow = row as StaffDailyRowItem;
+      const cellTiming = typedRow.cell_meta?.[dateStr]?.timingState;
+      const joiningBound = typedRow.joining_date || '';
+      if (
+        status === 'NOT_APPLICABLE' ||
+        cellTiming?.state === 'BEFORE_ONBOARDING' ||
+        (joiningBound && dateStr < joiningBound)
+      ) {
+        showToast(
+          joiningBound
+            ? t(
+                'dailyAttendance.beforeJoiningError',
+                'Staff attendance starts on {{date}}. Cannot mark attendance for earlier dates.',
+                { date: joiningBound }
+              )
+            : t(
+                'dailyAttendance.notStartedError',
+                'Attendance tracking had not started on {{date}}.',
+                { date: dateStr }
+              ),
+          'error'
+        );
+        return;
+      }
+
       const cellRec = typedRow.cell_meta?.[dateStr]?.record;
       setDrawerOverrideTarget({
         row: typedRow,
@@ -673,7 +698,7 @@ function StaffDailyAttendanceContent({
               {t('dailyAttendance.title', 'Staff Daily Attendance')}
             </h1>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <CustomButton
               variant="secondary"
               size="sm"
@@ -687,6 +712,13 @@ function StaffDailyAttendanceContent({
               onToggle={() => setIsEditing((prev) => !prev)}
               activeLabel={t('dailyAttendance.finishMarking', 'Finish Marking')}
               inactiveLabel={t('dailyAttendance.markAttendance', 'Mark Attendance')}
+              size="sm"
+            />
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onToggle={() => setIsFullscreen((f: boolean) => !f)}
+              showLabel
+              minimizeLabel={t('dailyAttendance.closeFullscreen', 'Close')}
               size="sm"
             />
           </div>
@@ -818,7 +850,7 @@ function StaffDailyAttendanceContent({
       <div
         className={
           isFullscreen
-            ? 'flex-1 overflow-clip flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md my-2'
+            ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
             : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
         }
       >
@@ -852,7 +884,7 @@ function StaffDailyAttendanceContent({
           onToggleFullscreen={() => setIsFullscreen((f: boolean) => !f)}
           tableContainerClass={
             isFullscreen
-              ? 'flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none'
+              ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
               : 'overflow-auto max-h-[75vh] scrollbar-none'
           }
         />

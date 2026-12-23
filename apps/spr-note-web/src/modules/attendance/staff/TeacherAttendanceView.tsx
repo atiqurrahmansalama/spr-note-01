@@ -31,6 +31,7 @@ import { PageContainer } from '@/components/layout';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { formatFilterScopeValue } from '@/components/ui/FilterBox';
 import CustomButton from '@/components/ui/CustomButton';
+import FullscreenButton from '@/components/ui/FullscreenButton';
 import ActionMenu from '@/components/ui/ActionMenu';
 import EmptyState from '@/components/ui/EmptyState';
 import ScheduleTimelineDrawer from '@/components/common/ScheduleTimelineDrawer';
@@ -241,6 +242,32 @@ function TeacherAttendanceContent({
   // Admin Override & Cell Details Drawers (URL-synced)
   const handleAdminEditCell = useCallback(
     (row: any, dateStr: string, currentStatus?: string, slotId?: string | number) => {
+      const rowDates = [row?.effective_from, row?.joining_date]
+        .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      const rowActivationDate = rowDates.length > 0 ? rowDates[rowDates.length - 1] : '';
+
+      if (
+        currentStatus === 'NOT_APPLICABLE' ||
+        (rowActivationDate && dateStr < rowActivationDate)
+      ) {
+        showToast(
+          rowActivationDate
+            ? t(
+                'teacherAttendance.beforeStartError',
+                'Attendance tracking begins on {{date}}. Cannot modify earlier dates.',
+                { date: rowActivationDate }
+              )
+            : t(
+                'teacherAttendance.notStartedGenericError',
+                'Attendance tracking had not started on {{date}}.',
+                { date: dateStr }
+              ),
+          'error'
+        );
+        return;
+      }
+
       if ((minDate && dateStr < minDate) || (maxDate && dateStr > maxDate)) {
         showToast(
           t(
@@ -789,7 +816,7 @@ function TeacherAttendanceContent({
               {t('teacherAttendance.title', 'Teacher Class Attendance')}
             </h1>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <CustomButton
               variant="secondary"
               size="sm"
@@ -800,6 +827,13 @@ function TeacherAttendanceContent({
               {tQr('openQrTerminal', 'QR Check-In')}
             </CustomButton>
             <ActionMenu items={actionMenuItems} size="sm" />
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onToggle={() => setIsFullscreen((prev: boolean) => !prev)}
+              showLabel
+              minimizeLabel={t('teacherAttendance.closeFullscreen', 'Close')}
+              size="sm"
+            />
           </div>
         </div>
       )}
@@ -869,7 +903,7 @@ function TeacherAttendanceContent({
       <div
         className={
           isFullscreen
-            ? 'flex-1 overflow-clip flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md my-2'
+            ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
             : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
         }
       >
@@ -928,7 +962,7 @@ function TeacherAttendanceContent({
             onToggleFullscreen={() => setIsFullscreen((prev: boolean) => !prev)}
             tableContainerClass={
               isFullscreen
-                ? 'flex-1 overflow-auto max-h-[calc(100vh-130px)] w-full scrollbar-none'
+                ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
                 : 'overflow-auto max-h-[75vh] scrollbar-none'
             }
           />

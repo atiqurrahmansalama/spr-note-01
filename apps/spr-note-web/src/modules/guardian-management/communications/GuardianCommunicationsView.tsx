@@ -9,6 +9,7 @@ import CustomButton from '@/components/ui/CustomButton';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DrawerContainer from '@/components/layout/DrawerContainer';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import { MessageSquareIcon, PlusIcon, RefreshIcon, SearchIcon } from '@/components/ui/Icons';
 import {
   createGuardianCommunication,
@@ -107,11 +108,10 @@ const NewCommunicationDrawer: React.FC<NewCommDrawerProps> = ({
             value={channel}
             onChange={(val: string) => setChannel(val as GuardianCommunicationChannel)}
           />
-          <CustomInput
-            type="date"
+          <ReusableCalendar
             label={t('followUpLabel', 'Follow-Up Date')}
-            value={followUpDate}
-            onChange={setFollowUpDate}
+            selectedDate={followUpDate}
+            onSelectDate={setFollowUpDate}
           />
         </div>
 

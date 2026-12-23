@@ -18,6 +18,10 @@ import {
   ShieldCheckIcon,
   QrCodeIcon,
   ServerStackIcon,
+  InvoiceIcon,
+  CalculatorIcon,
+  BanknotesIcon,
+  ScaleIcon,
 } from "@/components/ui/Icons";
 
 // ─── Group 1: Academic Structure ─────────────────────────────────────────────
@@ -259,6 +263,44 @@ export const classroomTimezoneSectionConfig: InstitutionSettingsSectionItem = {
 
 export const classroomConfigSectionConfig: InstitutionSettingsSectionItem = classroomReportFormatSectionConfig;
 
+// ─── Group 6.5: Finance & Accounting Policies ────────────────────────────────
+
+export const financeGeneralPoliciesSectionConfig: InstitutionSettingsSectionItem = {
+  id: "finance-general-policies",
+  group: "Finance & Accounting Policies",
+  title: "Currency & POS Policies",
+  description: "Configure default institution currency, amount-in-words rules, receipt prefixes, and default treasury/income accounts",
+  icon: BanknotesIcon,
+  featureKey: ["nav_finance", "finance_student_billing"],
+};
+
+export const financeCategoriesAccountsSectionConfig: InstitutionSettingsSectionItem = {
+  id: "finance-accounts-categories",
+  group: "Finance & Accounting Policies",
+  title: "Income, Expense Categories & Funds",
+  description: "Configure income categories, expense heads, cash and bank accounts, institutional funds, and fiscal years",
+  icon: ScaleIcon,
+  featureKey: ["nav_finance", "finance_general_ledger"],
+};
+
+export const financeFeeSetupSectionConfig: InstitutionSettingsSectionItem = {
+  id: "finance-fee-setup",
+  group: "Finance & Accounting Policies",
+  title: "Fee Heads & Class Schedules",
+  description: "Configure institutional fee heads, revenue GL account mappings, and class-wise tuition schedules",
+  icon: InvoiceIcon,
+  featureKey: ["nav_finance", "finance_student_billing"],
+};
+
+export const financePayrollSetupSectionConfig: InstitutionSettingsSectionItem = {
+  id: "finance-payroll-setup",
+  group: "Finance & Accounting Policies",
+  title: "Salary Pay Heads & Rules",
+  description: "Configure staff earning allowances, deduction pay heads, and compensation rules",
+  icon: CalculatorIcon,
+  featureKey: ["nav_finance", "finance_staff_payroll"],
+};
+
 // ─── Group 7: System & Platform Environment ──────────────────────────────────
 
 export const versionControlSectionConfig: InstitutionSettingsSectionItem = {
@@ -338,6 +380,12 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   classroomSessionsSectionConfig,
   classroomReportFormatSectionConfig,
   classroomTimezoneSectionConfig,
+
+  // Group 6.5: Finance & Accounting Policies
+  financeGeneralPoliciesSectionConfig,
+  financeCategoriesAccountsSectionConfig,
+  financeFeeSetupSectionConfig,
+  financePayrollSetupSectionConfig,
 
   // Group 7: System & Runtime
   systemEnvironmentSectionConfig,

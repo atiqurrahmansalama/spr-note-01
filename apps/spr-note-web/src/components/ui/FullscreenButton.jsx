@@ -47,7 +47,7 @@ export default function FullscreenButton({
     <button
       type="button"
       onClick={onToggle}
-      className={`inline-flex items-center justify-center font-semibold theme-bg-sub hover:theme-bg-elevated border theme-border theme-text-primary transition-all cursor-pointer shadow-xs active:scale-95 select-none ${
+      className={`inline-flex items-center justify-center font-semibold theme-bg-sub hover:theme-bg-elevated border-0 theme-text-primary transition-all cursor-pointer shadow-xs active:scale-95 select-none ${
         sizeClasses[size] || sizeClasses.sm
       } ${className}`}
       title={title || defaultTitle}

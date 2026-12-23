@@ -49,19 +49,19 @@ export const FinanceKpiStats: React.FC<FinanceKpiStatsProps> = ({ kpis, loading 
     return [
       {
         id: 'today_collection',
-        label: t('todayCollection', "Today's Collection"),
+        label: t('todayCollection', "Today's Income"),
         value: fmtAmount(safeKpis.today_collection),
-        subLabel: t('collectFee', 'Collect Fee'),
+        subLabel: t('allIncomeSub', 'Fees, Donations & Receipts'),
         badge: Number(safeKpis.today_collection || 0) > 0 ? t('activeToday', 'Active Counter') : undefined,
         icon: BanknotesIcon,
         color: 'emerald',
       },
       {
         id: 'month_collection',
-        label: t('monthCollection', "This Month's Inflow"),
+        label: t('monthCollection', "This Month's Income"),
         value: fmtAmount(safeKpis.month_collection),
         subLabel: t('revenue', 'Revenue & Income'),
-        badge: `${formatNumber(collectionRate)}% ${t('collectedLabel', 'Collected')}`,
+        badge: `${formatNumber(collectionRate)}% ${t('collectedLabel', 'Realized')}`,
         icon: TrendingUpIcon,
         color: 'indigo',
       },

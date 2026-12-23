@@ -324,9 +324,7 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
             description="Create fee heads (Tuition, Exam, Admission, Hostel) linked to Revenue accounts."
           />
         ) : (
-          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-            <DataTable data={filteredHeads} columns={headColumns} rowKey="id" />
-          </div>
+          <DataTable data={filteredHeads} columns={headColumns} rowKey="id" />
         )
       ) : filteredStructures.length === 0 ? (
         <EmptyState
@@ -335,9 +333,7 @@ export const FeeSetupDesk: React.FC<FeeSetupDeskProps> = ({
           description="Assign fee amounts to classes and groups for automated batch billing."
         />
       ) : (
-        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-          <DataTable data={filteredStructures} columns={structureColumns} rowKey="id" />
-        </div>
+        <DataTable data={filteredStructures} columns={structureColumns} rowKey="id" />
       )}
 
       <ConfirmModal

@@ -11,7 +11,7 @@ export function SkeletonBlock({ className = '' }: SkeletonBlockProps): React.JSX
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-xl bg-zinc-500/12 dark:bg-zinc-400/12 ${className}`}
+      className={`animate-pulse rounded-xl bg-[var(--bg-elevated)]/65 ${className}`}
     />
   );
 }
@@ -100,7 +100,7 @@ export function AttendanceMatrixSkeleton({
       className="@container w-full overflow-hidden select-none"
     >
       {/* Sheet Header Row Skeleton */}
-      <div className="flex items-center gap-2 px-3 py-3 theme-bg-sub">
+      <div className="flex items-center gap-2 px-3 py-3 theme-bg-sub rounded-t-2xl border-0">
         <SkeletonBlock className="h-4 w-9 shrink-0 rounded-md" />
         <SkeletonBlock className="h-4 w-28 @[640px]:w-36 shrink-0 rounded-md" />
         {showDescriptor && (
@@ -120,10 +120,13 @@ export function AttendanceMatrixSkeleton({
         </div>
       </div>
 
-      {/* Sheet Body Rows Skeleton */}
-      <div className="divide-y theme-border">
+      {/* Sheet Body Rows Skeleton (Zero hard divider lines, soft borderless surfaces) */}
+      <div className="space-y-1.5 p-2">
         {Array.from({ length: rowCount }).map((_, rIdx) => (
-          <div key={rIdx} className="flex items-center gap-2 px-3 py-3">
+          <div
+            key={rIdx}
+            className="flex items-center gap-2 px-2.5 py-2.5 rounded-2xl theme-bg-app/75 border-0"
+          >
             <SkeletonBlock className="h-4 w-9 shrink-0 rounded-md" />
             <div className="w-28 @[640px]:w-36 shrink-0 space-y-1.5">
               <SkeletonBlock className="h-3.5 w-4/5" />

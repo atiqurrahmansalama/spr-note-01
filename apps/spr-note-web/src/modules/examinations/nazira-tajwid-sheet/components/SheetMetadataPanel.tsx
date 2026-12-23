@@ -1,6 +1,7 @@
 import React from 'react';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomInput from '@/components/ui/custom-input';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import {
   BookOpenIcon,
   CalendarIcon,
@@ -120,14 +121,12 @@ export default function SheetMetadataPanel({
           searchable={true}
         />
 
-        <CustomInput
-          type="date"
+        <ReusableCalendar
           label={t('evaluationDate', 'Evaluation Date')}
-          value={metadata.evaluationDate || ''}
-          onChange={(val: unknown) =>
+          selectedDate={metadata.evaluationDate || ''}
+          onSelectDate={(val: string) =>
             onUpdateMetadata({ evaluationDate: String(val || '') })
           }
-          fullWidth
         />
 
         <CustomInput

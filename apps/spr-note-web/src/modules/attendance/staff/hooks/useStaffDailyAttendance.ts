@@ -654,6 +654,30 @@ export function useStaffDailyAttendance({
       const targetRow = staffRows.find((r) => String(r.id) === String(staffId));
       if (!targetRow) return;
 
+      const cellTiming = targetRow.cell_meta?.[dateStr]?.timingState;
+      const joiningBound = targetRow.joining_date || '';
+      if (
+        currentStatus === 'NOT_APPLICABLE' ||
+        cellTiming?.state === 'BEFORE_ONBOARDING' ||
+        (joiningBound && dateStr < joiningBound)
+      ) {
+        showToast(
+          joiningBound
+            ? t(
+                'dailyAttendance.beforeJoiningError',
+                'Staff attendance starts on {{date}}. Cannot mark attendance for earlier dates.',
+                { date: joiningBound }
+              )
+            : t(
+                'dailyAttendance.notStartedError',
+                'Attendance tracking had not started on {{date}}.',
+                { date: dateStr }
+              ),
+          'error'
+        );
+        return;
+      }
+
       const dayObj = enrichedDaysHeader.find((d) => d.date === dateStr);
       if (dayObj?.is_holiday) {
         showToast(
@@ -689,7 +713,6 @@ export function useStaffDailyAttendance({
         return;
       }
 
-      const cellTiming = targetRow.cell_meta?.[dateStr]?.timingState;
       if (cellTiming && !cellTiming.isEditable) {
         showToast(cellTiming.tooltip || 'This date cell is locked by timing policy.', 'warning');
         return;

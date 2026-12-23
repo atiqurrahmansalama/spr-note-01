@@ -36,7 +36,7 @@ export interface FilterScopeChipsProps {
 export function FilterScopeChips({
   items,
   scopeLabel = '',
-  chipClassName = 'theme-bg-app',
+  chipClassName = '',
   emptyFallback = null,
   className = '',
 }: FilterScopeChipsProps) {
@@ -49,7 +49,7 @@ export function FilterScopeChips({
   }
 
   return (
-    <div className={`flex items-center gap-1.5 flex-wrap min-w-0 ${className}`}>
+    <div className={`flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0 ${className}`}>
       {scopeLabel && (
         <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
           {scopeLabel}
@@ -58,8 +58,13 @@ export function FilterScopeChips({
       {validItems.map((item, idx) => (
         <span
           key={`${item.label}-${idx}`}
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border-0 text-[11px] font-normal theme-text-secondary ${chipClassName}`}
+          className={`inline-flex items-center gap-1 border-0 bg-transparent text-[11px] font-normal theme-text-secondary ${chipClassName}`}
         >
+          {idx > 0 && (
+            <span aria-hidden="true" className="opacity-35 me-1 select-none">
+              ·
+            </span>
+          )}
           <span>{item.label}:</span>
           <strong className="theme-text-primary font-semibold">{item.value}</strong>
         </span>
@@ -282,7 +287,7 @@ export default function FilterBox({
   const renderedChildren =
     typeof children === 'function'
       ? children({
-          moreButton: !hasVisibleScope ? renderMoreButton() : null,
+          moreButton: renderMoreButton(),
           isExpanded,
           hasVisibleScope,
         })

@@ -53,6 +53,25 @@ import CustomInputCollapsible from "./CustomInputCollapsible";
 import CustomInputMultiLangField from "./CustomInputMultiLangField";
 
 /**
+ * Formats a numeric decimal string with South Asian (Lakh / Crore) commas
+ * while preserving partial decimals (e.g., "100000." -> "1,00,000.").
+ */
+function formatSouthAsianCurrencyInput(raw: string): string {
+  if (!raw) return "";
+  const clean = raw.replace(/,/g, "");
+  const dotIdx = clean.indexOf(".");
+  const intRaw = (dotIdx >= 0 ? clean.slice(0, dotIdx) : clean).replace(/[^0-9]/g, "");
+  const decRaw = dotIdx >= 0 ? clean.slice(dotIdx + 1).replace(/[^0-9]/g, "") : "";
+  if (!intRaw && dotIdx < 0) return "";
+  const normalizedInt = intRaw || "0";
+  const formattedInt =
+    normalizedInt.length <= 3
+      ? normalizedInt
+      : `${normalizedInt.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${normalizedInt.slice(-3)}`;
+  return dotIdx >= 0 ? `${formattedInt}.${decRaw}` : formattedInt;
+}
+
+/**
  * Enterprise Modular CustomInput Component (TypeScript)
  *
  * Reusable input orchestrator supporting text, numeric wheel/stepper, phone, NID, BRN,
@@ -354,7 +373,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
           ? sanitizeDecimal(rawInput, allowNegative)
           : sanitizeNumeric(rawInput);
       } else if (normalizedType === "currency") {
-        sanitized = sanitizeDecimal(rawInput, false);
+        sanitized = sanitizeDecimal(rawInput.replace(/,/g, ""), false);
       }
     }
 
@@ -769,6 +788,13 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
       ? placeholder
       : config.defaultPlaceholder || (typeof label === "string" ? `Enter ${label}...` : "");
 
+  const formattedDisplayValue = useMemo(() => {
+    if (normalizedType === "currency") {
+      return formatSouthAsianCurrencyInput(stringValue);
+    }
+    return stringValue;
+  }, [normalizedType, stringValue]);
+
   const handleClear = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1020,7 +1046,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
               id={inputId}
               name={name}
               type={resolvedHtmlType}
-              value={stringValue}
+              value={formattedDisplayValue}
               onChange={handleInputChange}
               onCompositionEnd={(e) => {
                 if (isMultiLang && primaryLang) {

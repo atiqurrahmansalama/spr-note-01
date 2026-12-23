@@ -9,6 +9,10 @@ import {
   doesStudentMatchClass,
   doesStudentMatchDepartment,
   doesStudentMatchSection,
+  doesLessonMatchGroup,
+  doesStudentMatchGroup,
+  getClassId,
+  getSectionId,
   isLessonInSlot,
   harvestSectionsFromStudents,
   mergeEffectiveSections,
@@ -21,6 +25,7 @@ export interface UseDailyClassroomFiltersParams {
   departments?: any[];
   classes?: any[];
   sections?: any[];
+  groups?: any[];
   students?: any[];
   periodSlots?: any[];
   curriculumBooks?: any[];
@@ -28,10 +33,12 @@ export interface UseDailyClassroomFiltersParams {
   selectedDepartmentId?: string;
   selectedClassId?: string;
   selectedSectionId?: string;
+  selectedGroupId?: string;
   activePeriodId?: string;
   setSelectedDepartmentId?: (val: string) => void;
   setSelectedClassId?: (val: string) => void;
   setSelectedSectionId?: (val: string) => void;
+  setSelectedGroupId?: (val: string) => void;
   setActivePeriodId?: (val: string) => void;
 }
 
@@ -44,6 +51,8 @@ export interface UseDailyClassroomFiltersReturn {
   filteredSectionsForClass: any[];
   hasSectionsForClass: boolean;
   sectionSelectOptions: Array<{ value: string; label: string }>;
+  hasGroups: boolean;
+  groupSelectOptions: Array<{ value: string; label: string }>;
   allPeriodFilterOptions: any[];
   baseFilteredLessons: any[];
   filteredLessons: any[];
@@ -62,6 +71,7 @@ export default function useDailyClassroomFilters({
   departments = [],
   classes = [],
   sections = [],
+  groups = [],
   students = [],
   periodSlots = [],
   curriculumBooks = [],
@@ -69,10 +79,12 @@ export default function useDailyClassroomFilters({
   selectedDepartmentId,
   selectedClassId,
   selectedSectionId,
+  selectedGroupId,
   activePeriodId,
   setSelectedDepartmentId,
   setSelectedClassId,
   setSelectedSectionId,
+  setSelectedGroupId,
   setActivePeriodId,
 }: UseDailyClassroomFiltersParams): UseDailyClassroomFiltersReturn {
   const effectiveClassId = selectedClassId;
@@ -165,6 +177,36 @@ export default function useDailyClassroomFilters({
       allLabel: 'All Sections',
     });
   }, [effectiveMergedSections, classes, departments, effectiveClassId, selectedDepartmentId, selectedSectionId]);
+
+  const filteredGroupsList = useMemo(() => {
+    const rawGroups = Array.isArray(groups) ? groups : [];
+    return rawGroups.filter((g) => {
+      if (effectiveClassId) {
+        const gCls = getClassId(g);
+        if (gCls && String(gCls) !== String(effectiveClassId)) return false;
+      }
+      if (selectedSectionId) {
+        const gSec = getSectionId(g);
+        if (gSec && String(gSec) !== String(selectedSectionId)) return false;
+      }
+      return true;
+    });
+  }, [groups, effectiveClassId, selectedSectionId]);
+
+  const groupSelectOptions = useMemo(() => {
+    const opts: Array<{ value: string; label: string }> = [{ value: '', label: 'All Groups' }];
+    const seen = new Set<string>();
+    filteredGroupsList.forEach((g) => {
+      const name = String(g.name || g.group_name || '').trim();
+      const id = String(g.id || '').trim();
+      if (!id || !name || seen.has(name.toLowerCase())) return;
+      seen.add(name.toLowerCase());
+      opts.push({ value: id, label: name });
+    });
+    return opts;
+  }, [filteredGroupsList]);
+
+  const hasGroups = groupSelectOptions.length > 1;
 
   // ── Dynamic Routine Period Slots ──
 
@@ -282,6 +324,15 @@ export default function useDailyClassroomFilters({
     }
   }, [sections, selectedSectionId, setSelectedSectionId]);
 
+  useEffect(() => {
+    if (selectedGroupId && (groups || []).length > 0) {
+      const existsInDb = (groups || []).some((g) => String(g.id) === String(selectedGroupId));
+      if (!existsInDb && setSelectedGroupId) {
+        setSelectedGroupId('');
+      }
+    }
+  }, [groups, selectedGroupId, setSelectedGroupId]);
+
   // ── Period Filter Options ─────────────────────────────────
 
   const allPeriodFilterOptions = useMemo(() => {
@@ -342,9 +393,12 @@ export default function useDailyClassroomFilters({
       if (selectedSectionId) {
         if (!doesLessonMatchSection(l, selectedSectionId, sections)) return false;
       }
+      if (selectedGroupId) {
+        if (!doesLessonMatchGroup(l, selectedGroupId, groups)) return false;
+      }
       return true;
     });
-  }, [lessons, selectedDate, selectedDepartmentId, effectiveClassId, selectedSectionId, departments, classes, sections]);
+  }, [lessons, selectedDate, selectedDepartmentId, effectiveClassId, selectedSectionId, selectedGroupId, departments, classes, sections, groups]);
 
   // ── Delivery Rows Computation ────
 
@@ -552,10 +606,13 @@ export default function useDailyClassroomFilters({
       if (selectedSectionId) {
         if (!doesStudentMatchSection(st, selectedSectionId, sections)) return false;
       }
+      if (selectedGroupId) {
+        if (!doesStudentMatchGroup(st, selectedGroupId, groups)) return false;
+      }
 
       return true;
     });
-  }, [students, effectiveClassId, selectedDepartmentId, selectedSectionId, classes, departments, sections]);
+  }, [students, effectiveClassId, selectedDepartmentId, selectedSectionId, selectedGroupId, classes, departments, sections, groups]);
 
   return {
     hasDepartments,
@@ -566,6 +623,8 @@ export default function useDailyClassroomFilters({
     filteredSectionsForClass,
     hasSectionsForClass,
     sectionSelectOptions,
+    hasGroups,
+    groupSelectOptions,
     allPeriodFilterOptions,
     baseFilteredLessons,
     filteredLessons,

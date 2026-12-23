@@ -105,8 +105,8 @@ export const navigation = {
   printStudio: 'پرنٹ اسٹوڈیو',
   finance: 'مالیات اور اکاؤنٹس',
   financeOverview: 'خلاصہ',
-  financeStudentBilling: 'طلباء بلنگ اور فیس',
-  financeStaffPayroll: 'عملہ پے رول',
+  financeStudentBilling: 'آمدنی اور بلنگ',
+  financeStaffPayroll: 'اخراجات اور پے رول',
   financeGeneralLedger: 'جنرل لیجر اور واؤچرز',
   financeReports: 'مالیاتی گوشوارے',
 };

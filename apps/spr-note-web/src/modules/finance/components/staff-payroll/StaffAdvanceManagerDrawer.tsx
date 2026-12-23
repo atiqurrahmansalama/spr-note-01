@@ -124,19 +124,17 @@ export const StaffAdvanceManagerDrawer: React.FC<StaffAdvanceManagerDrawerProps>
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
             <CustomInput
-              label="Principal Amount (৳)"
-              type="number"
-              min="1"
-              step="0.01"
+              label="Principal Amount"
+              type="currency"
+              currencySymbol="৳"
               value={amount}
               onChange={(val: string) => setAmount(String(val ?? ''))}
               required
             />
             <CustomInput
-              label="Monthly Installment (৳)"
-              type="number"
-              min="1"
-              step="0.01"
+              label="Monthly Installment"
+              type="currency"
+              currencySymbol="৳"
               value={installment}
               onChange={(val: string) => setInstallment(String(val ?? ''))}
               required

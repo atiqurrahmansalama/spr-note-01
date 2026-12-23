@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import CustomInput from '@/components/ui/custom-input';
 import { useToast } from '@/context/ToastContext';
 import { applyLeave } from '@/api/staff';
@@ -81,18 +82,16 @@ export const StaffApplyLeaveModal: React.FC<StaffApplyLeaveModalProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <CustomInput
+          <ReusableCalendar
             label="Start Date"
-            type="date"
-            value={startDate}
-            onChange={setStartDate}
+            selectedDate={startDate}
+            onSelectDate={setStartDate}
             required
           />
-          <CustomInput
+          <ReusableCalendar
             label="End Date"
-            type="date"
-            value={endDate}
-            onChange={setEndDate}
+            selectedDate={endDate}
+            onSelectDate={setEndDate}
             required
           />
         </div>

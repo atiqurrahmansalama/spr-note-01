@@ -350,9 +350,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
             description="Create Zakat, General, Waqf, or Examination funds for strict capital tracking."
           />
         ) : (
-          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-            <DataTable data={filteredFunds} columns={fundColumns} rowKey="id" />
-          </div>
+          <DataTable data={filteredFunds} columns={fundColumns} rowKey="id" />
         )
       ) : subView === 'budgets' ? (
         filteredBudgets.length === 0 ? (
@@ -362,9 +360,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
             description="Allocate departmental spending limits per fiscal year."
           />
         ) : (
-          <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-            <DataTable data={filteredBudgets} columns={budgetColumns} rowKey="id" />
-          </div>
+          <DataTable data={filteredBudgets} columns={budgetColumns} rowKey="id" />
         )
       ) : filteredFiscalYears.length === 0 ? (
         <EmptyState
@@ -373,9 +369,7 @@ export const FundsAndBudgetsDesk: React.FC<FundsAndBudgetsDeskProps> = ({
           description="Define accounting fiscal years and closing locks."
         />
       ) : (
-        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-2 overflow-hidden">
-          <DataTable data={filteredFiscalYears} columns={fyColumns} rowKey="id" />
-        </div>
+        <DataTable data={filteredFiscalYears} columns={fyColumns} rowKey="id" />
       )}
 
       <ConfirmModal

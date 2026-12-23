@@ -3,6 +3,7 @@ from django.db.models import Sum, Q, F, DecimalField, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from datetime import datetime, date
+import calendar
 import uuid
 import secrets
 from decimal import Decimal
@@ -144,12 +145,21 @@ class FinanceLedgerService:
         if not end_date:
             end_date = today
 
-        # 1. Total Collections Today & Month
+        # 1. Total Collections & Direct Institutional Revenue Today & Month
         today_receipts = MoneyReceipt.objects.filter(
             institution=institution,
             payment_date=today,
             status=ReceiptStatus.VALID
         ).aggregate(total=Coalesce(Sum('amount_paid'), Value(Decimal('0.00'))))['total']
+
+        today_other_income = VoucherEntry.objects.filter(
+            voucher__institution=institution,
+            voucher__date=today,
+            voucher__status=VoucherStatus.POSTED,
+            voucher__receipt__isnull=True,
+            account__category=AccountCategory.REVENUE,
+            entry_type=EntryType.CREDIT
+        ).aggregate(total=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['total']
 
         month_receipts = MoneyReceipt.objects.filter(
             institution=institution,
@@ -158,13 +168,26 @@ class FinanceLedgerService:
             status=ReceiptStatus.VALID
         ).aggregate(total=Coalesce(Sum('amount_paid'), Value(Decimal('0.00'))))['total']
 
+        month_other_income = VoucherEntry.objects.filter(
+            voucher__institution=institution,
+            voucher__date__gte=start_date,
+            voucher__date__lte=end_date,
+            voucher__status=VoucherStatus.POSTED,
+            voucher__receipt__isnull=True,
+            account__category=AccountCategory.REVENUE,
+            entry_type=EntryType.CREDIT
+        ).aggregate(total=Coalesce(Sum('amount'), Value(Decimal('0.00'))))['total']
+
+        today_total_income = today_receipts + today_other_income
+        month_total_income = month_receipts + month_other_income
+
         # 2. Total Outstanding Student Dues
         total_dues = StudentInvoice.objects.filter(
             institution=institution,
             status__in=[InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL, InvoiceStatus.OVERDUE]
         ).aggregate(total=Coalesce(Sum('due_amount'), Value(Decimal('0.00'))))['total']
 
-        # 3. Total Monthly Expenses
+        # 3. Total Monthly Expenses (Payroll + All Institutional Operational Expenses)
         month_expenses = VoucherEntry.objects.filter(
             voucher__institution=institution,
             voucher__date__gte=start_date,
@@ -180,14 +203,14 @@ class FinanceLedgerService:
             category=AccountCategory.ASSET,
             code__in=['1110', '1120', '1130']
         )
-        total_cash_bank = sum([acc.current_balance for acc in cash_accounts]) if cash_accounts.exists() else month_receipts - month_expenses
+        total_cash_bank = sum([acc.current_balance for acc in cash_accounts]) if cash_accounts.exists() else month_total_income - month_expenses
 
         # 5. Net Surplus / Deficit
-        net_surplus = month_receipts - month_expenses
+        net_surplus = month_total_income - month_expenses
 
         return {
-            "today_collection": float(today_receipts),
-            "month_collection": float(month_receipts),
+            "today_collection": float(today_total_income),
+            "month_collection": float(month_total_income),
             "total_outstanding_dues": float(total_dues),
             "month_expenses": float(month_expenses),
             "cash_bank_balance": float(total_cash_bank),
@@ -275,12 +298,25 @@ class FinanceBillingService:
 
     @staticmethod
     @transaction.atomic
-    def generate_batch_invoices(institution, billing_month, due_date, class_id=None, group_id=None, branch_id=None, created_by=None):
-        """Automated 1-Click Batch Invoicing for Students with Waiver Engine Integration"""
+    def generate_batch_invoices(
+        institution,
+        billing_month,
+        due_date,
+        class_id=None,
+        group_id=None,
+        branch_id=None,
+        student_id=None,
+        created_by=None,
+        billing_months=None,
+        custom_monthly_amount=None,
+    ):
+        """Automated 1-Click Single/Batch & Full-Year Monthly Invoicing with Waiver & Agreed-Rate Engine"""
         students_qs = Student.objects.filter(
             institution=institution,
             is_deleted=False
         )
+        if student_id:
+            students_qs = students_qs.filter(id=student_id)
         if class_id:
             students_qs = students_qs.filter(student_class_id=class_id)
         if group_id:
@@ -288,102 +324,179 @@ class FinanceBillingService:
         if branch_id:
             students_qs = students_qs.filter(branch_id=branch_id)
 
+        students_list = list(students_qs)
+        months_list = (
+            [str(m).strip() for m in billing_months if str(m).strip()]
+            if isinstance(billing_months, (list, tuple)) and len(billing_months) > 0
+            else [str(billing_month).strip()]
+        )
+
+        agreed_amount = None
+        if custom_monthly_amount not in (None, '', 'null', 'undefined'):
+            try:
+                parsed_agreed = Decimal(str(custom_monthly_amount))
+                if parsed_agreed >= Decimal('0.00'):
+                    agreed_amount = parsed_agreed
+            except Exception:
+                agreed_amount = None
+
         created_invoices = []
         skipped_count = 0
+        today = timezone.localdate()
 
-        for student in students_qs:
-            # Prevent duplicate invoices for same month and student
-            existing = StudentInvoice.objects.filter(
-                institution=institution,
-                student=student,
-                billing_month=billing_month
-            ).first()
-            if existing:
-                skipped_count += 1
-                continue
+        for target_month in months_list:
+            # Resolve valid due_date clamped to target_month days
+            month_due_date = due_date
+            try:
+                m_parts = target_month.split('-')
+                if len(m_parts) == 2:
+                    m_year, m_mon = int(m_parts[0]), int(m_parts[1])
+                    max_day = calendar.monthrange(m_year, m_mon)[1]
+                    month_due_date = date(m_year, m_mon, min(due_date.day, max_day))
+            except Exception:
+                month_due_date = due_date
 
-            # Find matching fee structures
-            fee_structures = FeeStructure.objects.filter(
-                institution=institution,
-                is_active=True
-            ).filter(
-                Q(student_class=student.student_class) | Q(student_class__isnull=True)
-            )
+            for student in students_list:
+                # Prevent duplicate invoices for same month and student
+                existing = StudentInvoice.objects.filter(
+                    institution=institution,
+                    student=student,
+                    billing_month=target_month
+                ).first()
+                if existing:
+                    skipped_count += 1
+                    continue
 
-            if not fee_structures.exists():
-                # Fallback to standard active fee heads
-                fee_heads = FeeHead.objects.filter(institution=institution, is_active=True, frequency=FeeFrequency.MONTHLY)
-                items_to_bill = [(head, head.default_amount) for head in fee_heads]
-            else:
-                items_to_bill = [(struct.fee_head, struct.amount) for struct in fee_structures]
-
-            if not items_to_bill:
-                continue
-
-            # Fetch active student waivers
-            today = timezone.localdate()
-            waivers = StudentFeeWaiver.objects.filter(
-                student=student,
-                is_active=True,
-                valid_from__lte=today
-            ).filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
-
-            invoice_number = f"INV-{billing_month.replace('-', '')}-{student.uniq_id or student.id.hex[:6].upper()}-{secrets.token_hex(2).upper()}"
-            
-            subtotal = Decimal('0.00')
-            total_waiver = Decimal('0.00')
-
-            invoice = StudentInvoice.objects.create(
-                institution=institution,
-                invoice_number=invoice_number,
-                student=student,
-                billing_month=billing_month,
-                issue_date=today,
-                due_date=due_date,
-                subtotal_amount=0,
-                waiver_amount=0,
-                total_payable=0,
-                due_amount=0,
-                status=InvoiceStatus.UNPAID,
-                created_by=created_by
-            )
-
-            for fee_head, gross_amount in items_to_bill:
-                gross = Decimal(str(gross_amount))
-                subtotal += gross
-                
-                # Check fee-specific waiver or global waiver
-                head_waiver = waivers.filter(Q(fee_head=fee_head) | Q(fee_head__isnull=True)).first()
-                waiver_val = Decimal('0.00')
-                if head_waiver:
-                    if head_waiver.waiver_type == WaiverType.FULL_SCHOLARSHIP:
-                        waiver_val = gross
-                    elif head_waiver.waiver_type == WaiverType.PERCENTAGE:
-                        waiver_val = (gross * Decimal(str(head_waiver.discount_value))) / Decimal('100.00')
-                    elif head_waiver.waiver_type == WaiverType.FIXED_AMOUNT:
-                        waiver_val = min(gross, Decimal(str(head_waiver.discount_value)))
-
-                total_waiver += waiver_val
-                net = max(Decimal('0.00'), gross - waiver_val)
-
-                StudentInvoiceItem.objects.create(
-                    invoice=invoice,
-                    fee_head=fee_head,
-                    gross_amount=gross,
-                    waiver_amount=waiver_val,
-                    net_amount=net,
-                    paid_amount=0
+                # Find matching fee structures
+                fee_structures = FeeStructure.objects.filter(
+                    institution=institution,
+                    is_active=True
+                ).filter(
+                    Q(student_class=student.student_class) | Q(student_class__isnull=True)
                 )
 
-            total_payable = max(Decimal('0.00'), subtotal - total_waiver)
-            invoice.subtotal_amount = subtotal
-            invoice.waiver_amount = total_waiver
-            invoice.total_payable = total_payable
-            invoice.due_amount = total_payable
-            invoice.status = InvoiceStatus.WAIVED if total_payable == 0 else InvoiceStatus.UNPAID
-            invoice.save()
+                if not fee_structures.exists():
+                    fee_heads = FeeHead.objects.filter(
+                        institution=institution,
+                        is_active=True,
+                        frequency=FeeFrequency.MONTHLY
+                    )
+                    if not fee_heads.exists() and agreed_amount is not None:
+                        fee_heads = FeeHead.objects.filter(institution=institution, is_active=True)[:1]
+                    items_to_bill = [(head, head.default_amount) for head in fee_heads]
+                else:
+                    items_to_bill = [(struct.fee_head, struct.amount) for struct in fee_structures]
 
-            created_invoices.append(invoice)
+                if not items_to_bill and agreed_amount is None:
+                    continue
+
+                waivers = StudentFeeWaiver.objects.filter(
+                    student=student,
+                    is_active=True,
+                    valid_from__lte=month_due_date
+                ).filter(Q(valid_until__isnull=True) | Q(valid_until__gte=month_due_date))
+
+                invoice_number = f"INV-{target_month.replace('-', '')}-{student.uniq_id or student.id.hex[:6].upper()}-{secrets.token_hex(2).upper()}"
+                subtotal = Decimal('0.00')
+                total_waiver = Decimal('0.00')
+
+                invoice = StudentInvoice.objects.create(
+                    institution=institution,
+                    invoice_number=invoice_number,
+                    student=student,
+                    billing_month=target_month,
+                    issue_date=today,
+                    due_date=month_due_date,
+                    subtotal_amount=0,
+                    waiver_amount=0,
+                    total_payable=0,
+                    due_amount=0,
+                    status=InvoiceStatus.UNPAID,
+                    created_by=created_by
+                )
+
+                if agreed_amount is not None and len(items_to_bill) > 0:
+                    # Allocate student's annual/agreed fixed monthly rate accurately
+                    raw_total = sum(Decimal(str(amt)) for _, amt in items_to_bill)
+                    if raw_total <= 0:
+                        primary_head = items_to_bill[0][0]
+                        subtotal = agreed_amount
+                        StudentInvoiceItem.objects.create(
+                            invoice=invoice,
+                            fee_head=primary_head,
+                            gross_amount=agreed_amount,
+                            waiver_amount=Decimal('0.00'),
+                            net_amount=agreed_amount,
+                            paid_amount=0
+                        )
+                    elif agreed_amount <= raw_total:
+                        remaining_net = agreed_amount
+                        for idx, (fee_head, gross_amount) in enumerate(items_to_bill):
+                            gross = Decimal(str(gross_amount))
+                            subtotal += gross
+                            if idx == len(items_to_bill) - 1:
+                                net = remaining_net
+                            else:
+                                net = (agreed_amount * (gross / raw_total)).quantize(Decimal('0.01'))
+                                net = min(net, remaining_net)
+                                remaining_net -= net
+                            waiver_val = max(Decimal('0.00'), gross - net)
+                            total_waiver += waiver_val
+                            StudentInvoiceItem.objects.create(
+                                invoice=invoice,
+                                fee_head=fee_head,
+                                gross_amount=gross,
+                                waiver_amount=waiver_val,
+                                net_amount=net,
+                                paid_amount=0
+                            )
+                    else:
+                        first_head, _ = items_to_bill[0]
+                        subtotal = agreed_amount
+                        StudentInvoiceItem.objects.create(
+                            invoice=invoice,
+                            fee_head=first_head,
+                            gross_amount=agreed_amount,
+                            waiver_amount=Decimal('0.00'),
+                            net_amount=agreed_amount,
+                            paid_amount=0
+                        )
+                else:
+                    for fee_head, gross_amount in items_to_bill:
+                        gross = Decimal(str(gross_amount))
+                        subtotal += gross
+
+                        head_waiver = waivers.filter(Q(fee_head=fee_head) | Q(fee_head__isnull=True)).first()
+                        waiver_val = Decimal('0.00')
+                        if head_waiver:
+                            if head_waiver.waiver_type == WaiverType.FULL_SCHOLARSHIP:
+                                waiver_val = gross
+                            elif head_waiver.waiver_type == WaiverType.PERCENTAGE:
+                                waiver_val = (gross * Decimal(str(head_waiver.discount_value))) / Decimal('100.00')
+                            elif head_waiver.waiver_type == WaiverType.FIXED_AMOUNT:
+                                waiver_val = min(gross, Decimal(str(head_waiver.discount_value)))
+
+                        total_waiver += waiver_val
+                        net = max(Decimal('0.00'), gross - waiver_val)
+
+                        StudentInvoiceItem.objects.create(
+                            invoice=invoice,
+                            fee_head=fee_head,
+                            gross_amount=gross,
+                            waiver_amount=waiver_val,
+                            net_amount=net,
+                            paid_amount=0
+                        )
+
+                total_payable = max(Decimal('0.00'), subtotal - total_waiver)
+                invoice.subtotal_amount = subtotal
+                invoice.waiver_amount = total_waiver
+                invoice.total_payable = total_payable
+                invoice.due_amount = total_payable
+                invoice.status = InvoiceStatus.WAIVED if total_payable == 0 else InvoiceStatus.UNPAID
+                invoice.save()
+
+                created_invoices.append(invoice)
 
         return {
             "created_count": len(created_invoices),
@@ -393,7 +506,7 @@ class FinanceBillingService:
 
     @staticmethod
     @transaction.atomic
-    def collect_fee_payment(institution, student_id, amount_paid, payment_method, invoice_id=None, transaction_ref='', collected_by=None, cashier_shift='Morning', remarks='', branch=None):
+    def collect_fee_payment(institution, student_id, amount_paid, payment_method, invoice_id=None, transaction_ref='', collected_by=None, cashier_shift='Morning', remarks='', branch=None, payment_date=None):
         """Counter POS Fee Collection, Tamper-Proof QR Receipt & Automated GL Voucher Posting"""
         student = Student.objects.get(id=student_id, institution=institution)
         amount = Decimal(str(amount_paid))
@@ -413,12 +526,15 @@ class FinanceBillingService:
 
         primary_invoice = target_invoices[0] if target_invoices else None
 
+        resolved_payment_date = payment_date or timezone.localdate()
+
         # 1. Create Money Receipt with server-generated TrxID & Tamper-Proof Cryptographic Hash
         receipt = MoneyReceipt.objects.create(
             institution=institution,
             branch=branch or student.branch,
             invoice=primary_invoice,
             student=student,
+            payment_date=resolved_payment_date,
             amount_paid=amount,
             payment_method=payment_method,
             transaction_ref="",
@@ -465,7 +581,7 @@ class FinanceBillingService:
             voucher = FinanceLedgerService.create_voucher(
                 institution=institution,
                 voucher_type=VoucherType.RECEIPT,
-                date_val=timezone.localdate(),
+                date_val=resolved_payment_date,
                 narration=f"Student Fee Collection - Receipt #{receipt.receipt_number} for {student.name_en or student.uniq_id}",
                 entries_data=[
                     {"account_id": debit_account.id, "entry_type": EntryType.DEBIT, "amount": amount, "description": f"Receipt #{receipt.receipt_number}"},

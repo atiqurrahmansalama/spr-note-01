@@ -6,10 +6,11 @@ import {
 } from '@/components/analytics';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import { useFinanceTranslation } from '../../locales';
-import type { MoneyReceipt, InstitutionalFund } from '../../types';
+import type { MoneyReceipt, FinancialVoucher, InstitutionalFund } from '../../types';
 
 export interface FinanceDistributionBreakdownProps {
   receipts: MoneyReceipt[];
+  vouchers?: FinancialVoucher[];
   funds: InstitutionalFund[];
   className?: string;
 }
@@ -27,25 +28,25 @@ const METHOD_LABELS: Record<string, string> = {
 };
 
 /**
- * Finance Overview Channel & Fund Distribution Card.
- * Directly reuses the shared DimensionBreakdownPanel engine (matching ProgressSessionBreakdown).
+ * Institutional Finance Income, Expense & Fund Distribution Card.
+ * Directly reuses the shared DimensionBreakdownPanel engine (matching Session Distribution).
  */
 export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdownProps> = ({
   receipts = [],
+  vouchers = [],
   funds = [],
   className = '',
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
-  const [dimension, setDimension] = useState<'channels' | 'funds'>('channels');
+  const [dimension, setDimension] = useState<'income' | 'expenses' | 'funds'>('income');
 
   const { items, insightText } = useMemo(() => {
     if (dimension === 'funds') {
-      const validFunds = funds.filter((f) => Number(f.current_balance || 0) > 0 || funds.length > 0);
-      const totalFunds = validFunds.reduce(
+      const totalFunds = funds.reduce(
         (acc, f) => acc + Math.max(0, Number(f.current_balance || 0)),
         0
       );
-      const mapped: DimensionBreakdownItem[] = validFunds
+      const mapped: DimensionBreakdownItem[] = funds
         .map((f) => {
           const bal = Math.max(0, Number(f.current_balance || 0));
           return {
@@ -61,55 +62,103 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
       const leader = mapped[0];
       const text =
         mapped.length > 0 && totalFunds > 0
-          ? `${leader.label} currently holds ${formatNumber(leader.percentOfTotal)}% of active treasury reserves across ${formatNumber(mapped.length)} segregated funds.`
-          : 'Create or allocate vouchers across funds to track reserve distribution.';
+          ? `${leader.label} holds ${formatNumber(leader.percentOfTotal)}% of active treasury reserves across ${formatNumber(mapped.length)} funds.`
+          : 'Post receipts or vouchers with funds to track reserve distribution.';
 
       return { items: mapped, insightText: text };
     }
 
-    // Channel distribution from VALID money receipts
-    const channelMap = new Map<string, { amount: number; count: number }>();
+    if (dimension === 'expenses') {
+      const expMap = new Map<string, { amount: number; count: number }>();
+      vouchers.forEach((v) => {
+        if (v.status !== 'POSTED' || v.voucher_type !== 'PV') return;
+        const debitLeg = (v.entries || []).find((e) => e.entry_type === 'DEBIT');
+        const label = debitLeg?.account_name || 'Operational Expense';
+        const amt = Number(v.total_amount || 0);
+        const prev = expMap.get(label) || { amount: 0, count: 0 };
+        prev.amount += amt;
+        prev.count += 1;
+        expMap.set(label, prev);
+      });
+
+      const totalExpAmt = Array.from(expMap.values()).reduce((acc, s) => acc + s.amount, 0);
+      const mapped: DimensionBreakdownItem[] = Array.from(expMap.entries())
+        .map(([label, stats]) => ({
+          id: label,
+          label,
+          primaryValue: stats.amount,
+          totalCount: stats.count,
+          percentOfTotal: totalExpAmt > 0 ? Math.round((stats.amount / totalExpAmt) * 100) : 0,
+        }))
+        .sort((a, b) => Number(b.primaryValue || 0) - Number(a.primaryValue || 0));
+
+      const leader = mapped[0];
+      const text =
+        mapped.length > 0 && totalExpAmt > 0
+          ? `${leader.label} accounts for ${formatNumber(leader.percentOfTotal)}% of institutional expenses across ${formatNumber(mapped.length)} heads.`
+          : 'Record operational expenses or run payroll to see expense breakdown.';
+
+      return { items: mapped, insightText: text };
+    }
+
+    // Income Sources & Channels (Student Receipts + Institutional RV Vouchers)
+    const incMap = new Map<string, { amount: number; count: number }>();
     receipts.forEach((rec) => {
       if (rec.status !== 'VALID') return;
-      const key = String(rec.payment_method || 'CASH').toUpperCase();
-      const prev = channelMap.get(key) || { amount: 0, count: 0 };
+      const methodLabel = METHOD_LABELS[String(rec.payment_method || 'CASH').toUpperCase()] || rec.payment_method;
+      const label = `${t('studentFeesChannel', 'Student Fees')} (${methodLabel})`;
+      const prev = incMap.get(label) || { amount: 0, count: 0 };
       prev.amount += Number(rec.amount_paid || 0);
       prev.count += 1;
-      channelMap.set(key, prev);
+      incMap.set(label, prev);
     });
 
-    const totalChannelAmt = Array.from(channelMap.values()).reduce((acc, v) => acc + v.amount, 0);
-    const mapped: DimensionBreakdownItem[] = Array.from(channelMap.entries())
-      .map(([method, stats]) => ({
-        id: method,
-        label: METHOD_LABELS[method] || method,
+    vouchers.forEach((v) => {
+      if (v.status !== 'POSTED' || v.voucher_type !== 'RV') return;
+      if (String(v.reference_no || '').startsWith('REC-')) return;
+      const creditLeg = (v.entries || []).find((e) => e.entry_type === 'CREDIT');
+      const label = creditLeg?.account_name || 'Institutional Income';
+      const prev = incMap.get(label) || { amount: 0, count: 0 };
+      prev.amount += Number(v.total_amount || 0);
+      prev.count += 1;
+      incMap.set(label, prev);
+    });
+
+    const totalIncAmt = Array.from(incMap.values()).reduce((acc, v) => acc + v.amount, 0);
+    const mapped: DimensionBreakdownItem[] = Array.from(incMap.entries())
+      .map(([label, stats]) => ({
+        id: label,
+        label,
         primaryValue: stats.amount,
         totalCount: stats.count,
-        percentOfTotal: totalChannelAmt > 0 ? Math.round((stats.amount / totalChannelAmt) * 100) : 0,
+        percentOfTotal: totalIncAmt > 0 ? Math.round((stats.amount / totalIncAmt) * 100) : 0,
       }))
       .sort((a, b) => Number(b.primaryValue || 0) - Number(a.primaryValue || 0));
 
     const leader = mapped[0];
-    const totalReceiptsCount = Array.from(channelMap.values()).reduce((acc, v) => acc + v.count, 0);
+    const totalCount = Array.from(incMap.values()).reduce((acc, v) => acc + v.count, 0);
     const text =
-      mapped.length > 0 && totalChannelAmt > 0
-        ? `${leader.label} leads fee collections with ${formatNumber(leader.percentOfTotal)}% share across ${formatNumber(totalReceiptsCount)} verified receipts.`
-        : 'Collect fee receipts via POS Cash Desk to visualize payment channel share.';
+      mapped.length > 0 && totalIncAmt > 0
+        ? `${leader.label} contributes ${formatNumber(leader.percentOfTotal)}% of total inflow across ${formatNumber(totalCount)} income transactions.`
+        : 'Record institutional income or collect fees to view revenue distribution.';
 
     return { items: mapped, insightText: text };
-  }, [dimension, receipts, funds, formatNumber]);
+  }, [dimension, receipts, vouchers, funds, formatNumber, t]);
 
   return (
     <DimensionBreakdownPanel
       items={items}
-      title={t('distributionTitle', 'Collection Distribution')}
+      title={t('distributionTitle', 'Income & Expense Distribution')}
       headerRight={
         <SegmentedSwitch
           size="xs"
           value={dimension}
-          onChange={(v: string) => setDimension((v === 'funds' ? 'funds' : 'channels'))}
+          onChange={(v: string) =>
+            setDimension(v === 'expenses' || v === 'funds' ? v : 'income')
+          }
           options={[
-            { value: 'channels', label: t('channelsLabel', 'Channels') },
+            { value: 'income', label: t('incomeShort', 'Income') },
+            { value: 'expenses', label: t('expenseShort', 'Expenses') },
             { value: 'funds', label: t('fundsLabel', 'Funds') },
           ]}
         />
@@ -119,10 +168,18 @@ export const FinanceDistributionBreakdown: React.FC<FinanceDistributionBreakdown
       listTitle={
         dimension === 'funds'
           ? t('volumeByFund', 'Treasury by Fund')
-          : t('volumeByChannel', 'Collection by Channel')
+          : dimension === 'expenses'
+          ? t('volumeByExpense', 'Expenses by Category')
+          : t('volumeByIncome', 'Income by Source & Channel')
       }
       emptyMessage={t('noRecordsFound', 'No activity recorded yet')}
-      topLabel={dimension === 'funds' ? t('topFund', 'Top Fund:') : t('topChannel', 'Top Channel:')}
+      topLabel={
+        dimension === 'funds'
+          ? t('topFund', 'Top Fund:')
+          : dimension === 'expenses'
+          ? t('topExpense', 'Top Expense:')
+          : t('topIncome', 'Top Source:')
+      }
       totalLabel={t('totalLabel', 'Total:')}
       formatItemValue={(val) => `৳ ${formatNumber(formatCompactCount(val))}`}
       formatTotalValue={(total) => `৳ ${formatNumber(formatCompactCount(total))}`}

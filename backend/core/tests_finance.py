@@ -50,9 +50,33 @@ class FinanceEngineTestCase(TestCase):
         self.assertIn("4100", accounts)
         self.assertIn("5100", accounts)
 
+        # Direct institutional income (donation) & direct operational expense (utilities)
+        FinanceLedgerService.create_voucher(
+            institution=self.institution,
+            voucher_type="RV",
+            date_val=timezone.localdate(),
+            narration="General Donation Received",
+            entries_data=[
+                {"account_id": accounts["1110"].id, "entry_type": "DEBIT", "amount": Decimal("5000.00")},
+                {"account_id": accounts["4600"].id, "entry_type": "CREDIT", "amount": Decimal("5000.00")},
+            ],
+        )
+        FinanceLedgerService.create_voucher(
+            institution=self.institution,
+            voucher_type="PV",
+            date_val=timezone.localdate(),
+            narration="Campus Electricity Bill",
+            entries_data=[
+                {"account_id": accounts["5200"].id, "entry_type": "DEBIT", "amount": Decimal("1200.00")},
+                {"account_id": accounts["1110"].id, "entry_type": "CREDIT", "amount": Decimal("1200.00")},
+            ],
+        )
+
         kpis = FinanceLedgerService.get_financial_kpis(self.institution)
-        self.assertIn("today_collection", kpis)
-        self.assertIn("net_surplus", kpis)
+        self.assertEqual(kpis["today_collection"], 5000.0)
+        self.assertEqual(kpis["month_collection"], 5000.0)
+        self.assertEqual(kpis["month_expenses"], 1200.0)
+        self.assertEqual(kpis["net_surplus"], 3800.0)
 
     def test_student_batch_billing_and_pos_collection(self):
         # Create monthly tuition fee head

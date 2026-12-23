@@ -117,7 +117,7 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
         .filter((a) => !a.is_group && a.category === 'REVENUE')
         .map((a) => ({
           value: a.id,
-          label: `${a.code} • ${a.name_en}`,
+          label: a.name_en,
         })),
     ],
     [accounts]
@@ -127,7 +127,7 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
     () =>
       feeHeads.map((fh) => ({
         value: fh.id,
-        label: `${fh.code} • ${fh.name}`,
+        label: fh.name,
         description: `Default ৳ ${fh.default_amount} (${fh.frequency})`,
       })),
     [feeHeads]
@@ -229,13 +229,12 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
 
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 mt-4">
               <CustomInput
-                label="Default Amount (৳)"
-                type="number"
-                min="0"
-                step="0.01"
+                label="Default Amount"
+                type="currency"
+                currencySymbol="৳"
                 value={defaultAmount}
                 onChange={(val: string) => setDefaultAmount(String(val ?? ''))}
-                placeholder="1500"
+                placeholder="1,500"
               />
               <CustomSelect
                 label={t('glAccount', 'Revenue GL Account')}
@@ -272,10 +271,9 @@ export const FeeConfigDrawer: React.FC<FeeConfigDrawerProps> = ({
                 required
               />
               <CustomInput
-                label={`${t('amount', 'Schedule Amount')} (৳)`}
-                type="number"
-                min="0"
-                step="0.01"
+                label={t('amount', 'Schedule Amount')}
+                type="currency"
+                currencySymbol="৳"
                 value={structureAmount}
                 onChange={(val: string) => setStructureAmount(String(val ?? ''))}
                 placeholder="1500"

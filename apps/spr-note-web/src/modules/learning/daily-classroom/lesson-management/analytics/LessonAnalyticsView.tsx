@@ -13,6 +13,7 @@ import {
 } from "./components";
 
 export interface LessonAnalyticsViewProps {
+  hideFilters?: boolean;
   filterProps?: DailyClassroomFilterProps | null;
   filteredLessons?: any[];
   baseFilteredLessons?: any[];
@@ -30,6 +31,7 @@ export interface LessonAnalyticsViewProps {
 }
 
 export const LessonAnalyticsView: React.FC<LessonAnalyticsViewProps> = ({
+  hideFilters = false,
   filterProps = null,
   filteredLessons = [],
   baseFilteredLessons = [],
@@ -40,7 +42,6 @@ export const LessonAnalyticsView: React.FC<LessonAnalyticsViewProps> = ({
   enrolledStudents = [],
   periodSlots = [],
   getSlotLessonsCount,
-  classes = [],
 }) => {
   const selectedDate = filterProps?.selectedDate || "";
   const activePeriodId = filterProps?.activePeriodId || "1";
@@ -60,24 +61,43 @@ export const LessonAnalyticsView: React.FC<LessonAnalyticsViewProps> = ({
   });
 
   return (
-    <div className="w-full space-y-4 animate-fade-in select-none">
-      {/* 1. Reused Enterprise Classroom Filter Controls (Top Filter Bar) */}
-      <DailyClassroomFilterControls
-        showCardWrapper={true}
-        dateLabel="Delivery Date"
-        filterProps={filterProps}
-        getSlotCount={getSlotLessonsCount || filterProps?.getSlotCount}
-        showPeriodSwitcher={true}
-      />
+    <div className="@container w-full space-y-4 animate-fade-in select-none">
+      {/* 1. Optional Filter Controls (when mounted standalone outside unified Lesson Management Hub) */}
+      {!hideFilters && (
+        <DailyClassroomFilterControls
+          showCardWrapper={true}
+          layoutMode="unified_top"
+          dateLabel="Delivery Date"
+          filterProps={filterProps}
+          getSlotCount={getSlotLessonsCount || filterProps?.getSlotCount}
+          showPeriodSwitcher={true}
+        />
+      )}
 
-      {/* 2. Top KPI Overview Cards with Trend Indicators */}
+      {/* 2. Top KPI Overview Cards (Shared MetricsGrid Borderless Standard matching Progress Analytics) */}
       <LessonKPIOverview kpis={analytics.kpis} />
 
-      {/* 3. 7-Day Performance & Delivery Trend Velocity */}
-      <LessonTrendHistory
-        trendHistory={analytics.trendHistory}
-        selectedDate={selectedDate}
-      />
+      {/* 3. Visual Trends (8-Col) & Curriculum/Subject Distribution Breakdown (4-Col) Split */}
+      <div className="@container grid grid-cols-1 @[1024px]:grid-cols-12 gap-4 items-stretch">
+        <div className="@[1024px]:col-span-8 flex flex-col">
+          <LessonTrendHistory
+            trendHistory={analytics.trendHistory}
+            selectedDate={selectedDate}
+            deliveryRate={analytics.deliveryRate}
+            averageScore={analytics.averageScore}
+            totalSubjectsCount={analytics.subjectCoverage.length}
+            className="h-full flex flex-col justify-between"
+          />
+        </div>
+        <div className="@[1024px]:col-span-4 flex flex-col">
+          <SubjectCoverageMatrix
+            subjectCoverage={analytics.subjectCoverage}
+            deliveryRate={analytics.deliveryRate}
+            evaluationRate={analytics.evaluationRate}
+            className="h-full flex flex-col justify-between"
+          />
+        </div>
+      </div>
 
       {/* 4. Student Assessment Status Distribution */}
       <EvaluationStatusBreakdown
@@ -85,11 +105,8 @@ export const LessonAnalyticsView: React.FC<LessonAnalyticsViewProps> = ({
         totalStudents={assessmentRows.length}
       />
 
-      {/* 5. Subject Coverage & Period Matrix Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SubjectCoverageMatrix subjectCoverage={analytics.subjectCoverage} />
-        <PeriodRoutineMatrix periodRoutines={analytics.periodRoutines} />
-      </div>
+      {/* 5. Period Routine Delivery Matrix */}
+      <PeriodRoutineMatrix periodRoutines={analytics.periodRoutines} />
 
       {/* 6. Student Performance Spectrum (Excellence Board vs Remedial Action) */}
       <LessonStudentLeaderboard
