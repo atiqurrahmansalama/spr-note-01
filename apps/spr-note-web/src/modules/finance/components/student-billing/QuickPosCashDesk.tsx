@@ -68,7 +68,7 @@ interface QuickPosCashDeskProps {
   onOpenAllReceiptsDrawer?: () => void;
 }
 
-function generatePosTrxPreview(method: string, prefix = 'TRX', dateValue?: string, nonce = '01'): string {
+function generatePosTrxPreview(method: string, prefix = 'TRX', _dateValue?: string, nonce = '01'): string {
   const map: Record<string, string> = {
     CASH: 'CSH',
     BANK: 'BNK',
@@ -78,16 +78,7 @@ function generatePosTrxPreview(method: string, prefix = 'TRX', dateValue?: strin
     CARD: 'CRD',
   };
   const code = map[method] || 'TRX';
-  const cleanDate =
-    dateValue && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)
-      ? dateValue.replace(/-/g, '')
-      : (() => {
-          const d = new Date();
-          return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(
-            d.getDate()
-          ).padStart(2, '0')}`;
-        })();
-  return `${prefix || 'TRX'}-${code}-${cleanDate}-${nonce}`;
+  return `${prefix || 'TRX'}-${code}-${nonce}`;
 }
 
 export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
@@ -859,8 +850,8 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
             </>
           )}
 
-          {/* Amount (Inline Currency Symbol + Commas) + Payment Method Row */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4 items-end">
+          {/* Amount (Line 1) & In Words (Line 2) kept together cleanly */}
+          <div className="grid grid-cols-2 gap-3 items-end">
             <CustomInput
               label={t('amount', 'Amount')}
               type="currency"
@@ -886,11 +877,11 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
 
           {/* Live Auto-Converted Amount in Words Banner */}
           {policy.auto_amount_in_words && (
-            <div className="px-3.5 py-2.5 rounded-2xl theme-bg-app flex items-center justify-between gap-3 text-xs">
-              <span className="text-[11px] font-semibold theme-text-secondary shrink-0">
-                {t('amountInWordsLabel', 'In Words')}:
+            <div className="px-3.5 py-2.5 rounded-2xl theme-bg-app space-y-0.5 text-xs">
+              <span className="text-[10px] font-semibold uppercase tracking-wider theme-text-secondary block">
+                {t('amountInWordsLabel', 'In Words')}
               </span>
-              <span className="font-semibold theme-accent text-right truncate">
+              <span className="font-semibold theme-accent block leading-snug">
                 {liveAmountInWords}
               </span>
             </div>
@@ -1034,51 +1025,48 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
               </div>
             )}
 
-            {/* Payment & Amount Summary */}
-            <div className="p-3 rounded-xl theme-bg-surface space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-0.5 min-w-0">
-                  <span className="text-[10px] uppercase tracking-wider theme-text-secondary block">
-                    {t('paymentMethod', 'Payment Method')}
-                  </span>
-                  <span className="font-semibold theme-text-primary block truncate">
-                    {livePreviewReceipt.payment_method}
-                  </span>
-                  {livePreviewReceipt.remarks && (
-                    <span className="text-[10px] theme-text-secondary block truncate">
-                      {livePreviewReceipt.remarks}
+            {/* Payment & Amount Summary (Amount & In Words always stacked together in 2 clean lines) */}
+            <div className="p-3 rounded-xl theme-bg-surface space-y-2.5">
+              <div className="space-y-1">
+                <span className="text-[10px] uppercase tracking-wider theme-text-secondary block">
+                  {t('paid', 'Amount')}
+                </span>
+                <span className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400 block leading-tight">
+                  {currencySymbol} {formatNumber(Number(livePreviewReceipt.amount_paid || 0))}
+                </span>
+                {policy.auto_amount_in_words && (
+                  <div className="text-[11px] theme-text-secondary leading-snug">
+                    <span className="font-semibold">{t('amountInWordsLabel', 'In Words')}: </span>
+                    <span className="font-bold theme-accent">
+                      {convertAmountToWords(livePreviewReceipt.amount_paid, {
+                        language,
+                        unitEn: policy.currency_word_unit,
+                        subunitEn: policy.currency_word_subunit,
+                      })}
                     </span>
-                  )}
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="text-[10px] uppercase tracking-wider theme-text-secondary block">
-                    {t('paid', 'Amount')}
-                  </span>
-                  <span className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-                    {currencySymbol} {formatNumber(Number(livePreviewReceipt.amount_paid || 0))}
-                  </span>
-                </div>
+                  </div>
+                )}
               </div>
 
-              {policy.auto_amount_in_words && (
-                <div className="pt-1.5 border-t theme-border text-[10px] theme-text-secondary">
-                  <span className="font-semibold">{t('amountInWordsLabel', 'In Words')}: </span>
-                  <span className="font-bold theme-accent">
-                    {convertAmountToWords(livePreviewReceipt.amount_paid, {
-                      language,
-                      unitEn: policy.currency_word_unit,
-                      subunitEn: policy.currency_word_subunit,
-                    })}
-                  </span>
+              <div className="pt-2 border-t theme-border flex items-center justify-between gap-2 text-[11px]">
+                <span className="uppercase tracking-wider theme-text-secondary font-semibold">
+                  {t('paymentMethod', 'Payment Method')}
+                </span>
+                <span className="font-bold theme-text-primary">
+                  {livePreviewReceipt.payment_method}
+                </span>
+              </div>
+
+              {livePreviewReceipt.remarks && (
+                <div className="text-[10px] theme-text-secondary leading-snug">
+                  {livePreviewReceipt.remarks}
                 </div>
               )}
             </div>
 
             {/* QR & Verification Footer (Vertical Stacked for Scannability) */}
             <div className="pt-2 flex flex-col items-center text-center gap-2.5">
-              <div className="bg-white p-2.5 rounded-2xl shadow-xs inline-flex items-center justify-center">
-                <QrCodeBadge value={verificationUrl} size={136} showLabel={false} />
-              </div>
+              <QrCodeBadge value={verificationUrl} size={136} showLabel={false} />
               <div className="text-[10px] theme-text-secondary space-y-0.5 min-w-0">
                 <span className="font-mono block truncate">
                   {livePreviewReceipt.security_hash}

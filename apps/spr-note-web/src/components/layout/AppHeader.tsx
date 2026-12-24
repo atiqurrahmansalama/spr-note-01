@@ -309,7 +309,7 @@ export default function AppHeader({
         </div>
       )}
 
-      <div className="flex items-center gap-3 z-10 shrink-0 ml-auto">
+      <div className="flex items-center gap-2 sm:gap-2.5 z-10 shrink-0 ml-auto">
         <SaveStatusBadge />
 
         {/* 3-State Theme Toggle Button: Light -> Dark -> System */}

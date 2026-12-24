@@ -4,11 +4,11 @@ import PageHeader from '@/components/ui/PageHeader';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
 import { PageContainer } from '@/components/layout';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
 import {
   RadioTowerIcon,
   SignalIcon,
-  MailIcon,
   SparklesIcon,
   TemplateIcon,
   MessageSquareIcon,
@@ -19,7 +19,6 @@ import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { isUserSuperAdmin } from '@/utils/roleUtils';
-import { EmailTemplatesPreviewPanel } from '@/modules/settings/institution-settings/EmailTemplatesPreviewPanel';
 import { useNotificationsAdminTranslation } from '../locales';
 import {
   GatewaysTab,
@@ -79,14 +78,11 @@ export default function NotificationManagementView() {
   const tabs = useMemo(
     () => [
       { id: 'gateways', label: t('hub.tabs.pushSmsGateways', 'Push & SMS Gateways'), icon: SignalIcon },
-      ...(isSuperAdmin
-        ? [{ id: 'email-mailer', label: t('hub.tabs.emailMailer', 'Email Templates & Mailer'), icon: MailIcon }]
-        : []),
       { id: 'triggers', label: t('hub.tabs.triggers', 'Trigger Rules'), icon: SparklesIcon },
       { id: 'templates', label: t('hub.tabs.templates', 'Template Studio'), icon: TemplateIcon },
       { id: 'logs', label: t('hub.tabs.logs', 'Delivery Logs'), icon: MessageSquareIcon },
     ],
-    [isSuperAdmin, t]
+    [t]
   );
 
   const rawTab = searchParams.get('tab') || 'gateways';
@@ -179,6 +175,8 @@ export default function NotificationManagementView() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useGlobalRefreshListener(loadData);
 
   // â”€â”€â”€ Drawer Handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleOpenGatewayDrawer = (gwObj: NotificationGateway | null = null) => {
@@ -377,8 +375,6 @@ export default function NotificationManagementView() {
           onRefreshData={loadData}
         />
       )}
-
-      {activeTab === 'email-mailer' && isSuperAdmin && <EmailTemplatesPreviewPanel />}
 
       {activeTab === 'triggers' && <TriggerRulesTab />}
 

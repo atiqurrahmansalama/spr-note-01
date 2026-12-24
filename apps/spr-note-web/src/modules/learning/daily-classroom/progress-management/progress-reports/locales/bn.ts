@@ -51,4 +51,6 @@ export default {
   copyReport: "কপি রিপোর্ট",
   copyReportCount: "কপি রিপোর্ট ({{count}})",
   copyAllReportsCount: "সব রিপোর্ট কপি ({{count}})",
+  details: "বিস্তারিত",
+  hideDetails: "সংক্ষিপ্ত করুন",
 };

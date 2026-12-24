@@ -347,7 +347,7 @@ export class RuntimeVariableResolver {
       sectionPageNumberArabic: this.toArabicNumerals(secPageNum),
       sectionTotalPagesArabic: this.toArabicNumerals(secTotalPages),
       documentTitle: 'Official Document',
-      institutionName: 'SPR Note Academy',
+      institutionName: 'TaleemOS Academy',
       currentDate,
       currentTime,
       ...overrides,

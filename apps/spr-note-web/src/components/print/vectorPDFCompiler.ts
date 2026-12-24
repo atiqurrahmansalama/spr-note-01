@@ -513,7 +513,7 @@ export function compileVectorPDFDocument({
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Generated via SPR Note System • ${printDate}, ${printTime}`, pageMargin, footerY);
+      doc.text(`Generated via TaleemOS • ${printDate}, ${printTime}`, pageMargin, footerY);
 
       doc.text(`Page ${p} of ${totalPages}`, pageWidth - pageMargin, footerY, { align: 'right' });
     }
@@ -763,7 +763,7 @@ export function compileLayoutDocumentToPDF(
       doc.setFontSize(8.5);
       doc.setTextColor(15, 23, 42);
 
-      const instName = (mergedOptions.institutionName || 'SPR Note Official').toUpperCase();
+      const instName = (mergedOptions.institutionName || 'TaleemOS Official').toUpperCase();
       doc.text(instName, marginL, headerY);
 
       if (mergedOptions.title) {

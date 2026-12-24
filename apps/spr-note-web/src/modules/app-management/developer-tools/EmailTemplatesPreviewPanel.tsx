@@ -50,16 +50,16 @@ const DEFAULT_CATALOG: EmailTemplateItem[] = [
     template_path: "emails/password_reset.html",
     category: "Authentication & Recovery",
     description: "Dispatched when a user requests password recovery instructions from the /forgot-password portal.",
-    default_subject: "Reset Your Password - SPR Note Suite",
+    default_subject: "Reset Your Password - TaleemOS",
     fields: [
       { key: "user_name", label: "User Full Name", default: "Atiqur Rahman", type: "text" },
       { key: "reset_url", label: "Password Reset URL", default: "http://localhost:5173/reset-password/sample-uuid-token-f935fec9", type: "url" },
-      { key: "institution_name", label: "Institution Name", default: "SPR NOTE SUITE", type: "text" },
+      { key: "institution_name", label: "Institution Name", default: "TALEEMOS", type: "text" },
     ],
     sample_context: {
       user_name: "Atiqur Rahman",
       reset_url: "http://localhost:5173/reset-password/sample-uuid-token-f935fec9",
-      institution_name: "SPR NOTE SUITE",
+      institution_name: "TALEEMOS",
     },
   },
   {
@@ -68,16 +68,16 @@ const DEFAULT_CATALOG: EmailTemplateItem[] = [
     template_path: "emails/email_verification.html",
     category: "Onboarding & Identity",
     description: "Sent to newly registered accounts to verify and confirm their registered email address.",
-    default_subject: "Verify Your Email Address - SPR Note Suite",
+    default_subject: "Verify Your Email Address - TaleemOS",
     fields: [
       { key: "user_name", label: "User Full Name", default: "Atiqur Rahman", type: "text" },
       { key: "verification_url", label: "Verification URL", default: "http://localhost:5173/verify-email/sample-verification-token-12345", type: "url" },
-      { key: "institution_name", label: "Institution Name", default: "SPR NOTE SUITE", type: "text" },
+      { key: "institution_name", label: "Institution Name", default: "TALEEMOS", type: "text" },
     ],
     sample_context: {
       user_name: "Atiqur Rahman",
       verification_url: "http://localhost:5173/verify-email/sample-verification-token-12345",
-      institution_name: "SPR NOTE SUITE",
+      institution_name: "TALEEMOS",
     },
   },
   {
@@ -86,7 +86,7 @@ const DEFAULT_CATALOG: EmailTemplateItem[] = [
     template_path: "emails/password_changed_notification.html",
     category: "Account Security & Audit",
     description: "Immediate automated security notification dispatched when account password is changed.",
-    default_subject: "Security Alert: Your SPR Note Password Was Changed",
+    default_subject: "Security Alert: Your TaleemOS Password Was Changed",
     fields: [
       { key: "user_name", label: "User Full Name", default: "Atiqur Rahman", type: "text" },
       { key: "change_time", label: "Timestamp & Timezone", default: "October 27, 2026 at 02:30 AM (UTC+06:00)", type: "text" },
@@ -113,7 +113,7 @@ export const EmailTemplatesPreviewPanel: React.FC = () => {
   const [contextData, setContextData] = useState<Record<string, string>>(() => DEFAULT_CATALOG[0].sample_context);
   const [customSubject, setCustomSubject] = useState<string>(DEFAULT_CATALOG[0].default_subject);
   const [renderedHtml, setRenderedHtml] = useState<string>("");
-  const [fromEmail, setFromEmail] = useState<string>("SPR Note Security <security@sprnote.local>");
+  const [fromEmail, setFromEmail] = useState<string>("TaleemOS Security <security@sprnote.local>");
 
   const [loadingRender, setLoadingRender] = useState<boolean>(false);
   const [sendingTest, setSendingTest] = useState<boolean>(false);

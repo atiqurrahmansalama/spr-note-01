@@ -197,7 +197,10 @@ export async function processUniversalOutbox(
       }
     }
 
-    const remainingCount = (await getPendingMutations(tenantId)).length;
+    const remainingAll = await getPendingMutations(tenantId);
+    const remainingCount = options.module
+      ? remainingAll.filter((m) => m.module === options.module).length
+      : remainingAll.length;
 
     const result: SyncExecutionResult = {
       totalProcessed: pendingMutations.length,

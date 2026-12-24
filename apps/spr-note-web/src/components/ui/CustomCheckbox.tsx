@@ -99,9 +99,9 @@ export default function CustomCheckbox({
         <div
           className={`flex items-center justify-center border-0 transition-all duration-150 ${sizeBoxClasses} ${
             isFilled
-              ? 'theme-bg-accent theme-accent-text shadow-xs scale-100'
-              : 'theme-input-surface group-hover:theme-input-hover'
-          } ${boxClassName}`}
+              ? `theme-bg-accent theme-accent-text shadow-xs scale-100 ${boxClassName}`
+              : boxClassName || 'theme-input-surface group-hover:theme-input-hover'
+          }`}
         >
           {indeterminate ? (
             <span className="w-2 h-0.5 bg-current rounded-full" />

@@ -1,7 +1,9 @@
 import React from "react";
 import { createPortal } from "react-dom";
 
-export type PageContainerMaxWidth = "full" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
+export type PageContainerMaxWidth = "full" | "wide" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
+
+export const PAGE_CONTAINER_MAX_WIDTH_CLASS = "max-w-[1600px]";
 
 export interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
   children?: React.ReactNode;
@@ -22,7 +24,7 @@ export interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement>
 export default function PageContainer({
   children,
   header,
-  maxWidth = "7xl",
+  maxWidth = "wide",
   isEmbedded = false,
   isFullscreen = false,
   animate = true,
@@ -31,14 +33,15 @@ export default function PageContainer({
 }: PageContainerProps) {
   const maxWidthClass: Record<PageContainerMaxWidth, string> = {
     full: "max-w-full",
-    "7xl": "max-w-7xl",
+    wide: PAGE_CONTAINER_MAX_WIDTH_CLASS,
+    "7xl": PAGE_CONTAINER_MAX_WIDTH_CLASS,
     "6xl": "max-w-6xl",
     "5xl": "max-w-5xl",
     "4xl": "max-w-4xl",
     "3xl": "max-w-3xl",
   };
 
-  const selectedMaxWidth = maxWidthClass[maxWidth] || "max-w-7xl";
+  const selectedMaxWidth = maxWidthClass[maxWidth] || PAGE_CONTAINER_MAX_WIDTH_CLASS;
 
   // Keep a single unified React element tree for non-embedded pages so toggling
   // fullscreen ("Take Attendance" / "Full Screen View") transitions purely via CSS
@@ -48,8 +51,8 @@ export default function PageContainer({
       <div
         className={
           isFullscreen
-            ? `fixed inset-0 z-[9999] theme-bg-app p-3 sm:p-4 md:p-5 flex flex-col justify-between overflow-hidden shadow-2xl w-screen h-screen min-w-0 @container ${className}`
-            : `w-full ${selectedMaxWidth} mx-auto p-3 sm:p-5 md:p-6 space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
+            ? `fixed inset-0 z-[9999] theme-bg-app px-2 py-2.5 sm:p-4 md:p-5 flex flex-col justify-between overflow-hidden shadow-2xl w-screen h-screen min-w-0 @container ${className}`
+            : `w-full ${selectedMaxWidth} mx-auto px-2 py-2.5 sm:p-4 md:p-6 space-y-3.5 sm:space-y-5 md:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
                 animate ? "animate-fade-in" : ""
               } ${className}`
         }

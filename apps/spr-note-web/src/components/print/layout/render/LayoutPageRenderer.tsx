@@ -56,7 +56,7 @@ export const LayoutPageRenderer: React.FC<LayoutPageRendererProps> = memo(({
   const runtimeVars = RuntimeVariableResolver.buildVariables(page.index, effectiveTotalPages, {
     documentTitle: options.title || 'Official Document',
     documentSubtitle: options.subtitle,
-    institutionName: options.institutionName || 'SPR Note Academy',
+    institutionName: options.institutionName || 'TaleemOS Academy',
     institutionAddress: options.institutionAddress,
     sectionId: page.sectionId,
     sectionIndex: page.sectionIndex,

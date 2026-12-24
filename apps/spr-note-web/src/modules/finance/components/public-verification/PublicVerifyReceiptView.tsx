@@ -62,7 +62,7 @@ export const PublicVerifyReceiptView: React.FC = () => {
               : t('unverifiedWarning', 'Record Not Found or Invalid')}
           </h2>
           <p className="text-xs opacity-80 mt-1">
-            SPR Note Institutional Verification Portal
+            TaleemOS Institutional Verification Portal
           </p>
         </div>
 
@@ -132,7 +132,7 @@ export const PublicVerifyReceiptView: React.FC = () => {
         </div>
 
         <div className="p-4 theme-bg-app text-center text-[11px] theme-text-secondary">
-          SPR Note Enterprise Security Engine • #{receiptNumber}
+          TaleemOS Security Engine • #{receiptNumber}
         </div>
       </div>
     </div>

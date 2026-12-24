@@ -143,22 +143,30 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
         >
           {/* View Mode Toggle (Grid/Timeline) & Today Button Group */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Today Button: Matches Calendar & Events auto-hide behavior; aligns inline with Month Year without expanding bar height */}
-            {showTodayControl && (
-              <CustomButton
-                type="button"
-                variant={navControlVariant}
-                size={isCompactHeaderBar ? 'xs' : 'sm'}
-                icon={CalendarIcon}
-                onClick={onJumpToday}
-                title="Jump to Today"
-                className={`shrink-0 select-none transition-all duration-150 ${
-                  isCompactHeaderBar ? 'h-6 !py-0 px-2.5 text-[11px] leading-none' : ''
-                }`}
-              >
-                <span>Today</span>
-              </CustomButton>
-            )}
+            {/* Dynamic Quick-Jump Button: "This Month" when browsing another month, "Today" when browsing days/timeline */}
+            {showTodayControl && (() => {
+              const now = new Date();
+              const isOtherMonth =
+                viewMode === 'month' &&
+                displayMode === 'grid' &&
+                (viewYear !== now.getFullYear() || viewMonth !== now.getMonth());
+              const jumpLabel = isOtherMonth ? 'This Month' : 'Today';
+              return (
+                <CustomButton
+                  type="button"
+                  variant={navControlVariant}
+                  size={isCompactHeaderBar ? 'xs' : 'sm'}
+                  icon={CalendarIcon}
+                  onClick={onJumpToday}
+                  title={`Jump to ${jumpLabel}`}
+                  className={`shrink-0 select-none transition-all duration-150 ${
+                    isCompactHeaderBar ? 'h-6 !py-0 px-2.5 text-[11px] leading-none' : ''
+                  }`}
+                >
+                  <span>{jumpLabel}</span>
+                </CustomButton>
+              );
+            })()}
 
             {viewMode === 'month' && !hideViewModeToggle && (
               <CustomButton

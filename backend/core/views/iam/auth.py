@@ -446,7 +446,7 @@ class RegisterView(generics.CreateAPIView):
         verify_token = EmailVerificationToken.objects.create(user=user)
         verification_url = f"{settings.FRONTEND_URL}/verify-email/{verify_token.token}"
 
-        inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
+        inst_name = getattr(user, 'institution', None) and user.institution.name or 'TaleemOS'
         context = {
             'user_name': f"{user.first_name} {user.last_name}".strip() or user.email,
             'verification_url': verification_url,
@@ -508,7 +508,7 @@ class ResendVerificationView(APIView):
             verify_token = EmailVerificationToken.objects.create(user=user)
             verification_url = f"{settings.FRONTEND_URL}/verify-email/{verify_token.token}"
 
-            inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
+            inst_name = getattr(user, 'institution', None) and user.institution.name or 'TaleemOS'
             context = {
                 'user_name': f"{user.first_name} {user.last_name}".strip() or user.email,
                 'verification_url': verification_url,
@@ -549,7 +549,7 @@ class RequestEmailChangeView(APIView):
         cache_key = f"email_change_otp_{user.id}"
         cache.set(cache_key, {'new_email': new_email, 'otp': otp}, timeout=900)
 
-        inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
+        inst_name = getattr(user, 'institution', None) and user.institution.name or 'TaleemOS'
         context = {
             'user_name': f"{user.first_name} {user.last_name}".strip() or user.username or 'Valued User',
             'verification_code': otp,
@@ -642,7 +642,7 @@ class SendEmailVerificationCodeView(APIView):
         cache_key = f"email_verify_otp_{user.id}"
         cache.set(cache_key, {'email': user.email, 'otp': otp}, timeout=900)
 
-        inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
+        inst_name = getattr(user, 'institution', None) and user.institution.name or 'TaleemOS'
         context = {
             'user_name': f"{user.first_name} {user.last_name}".strip() or user.username or 'Valued User',
             'verification_code': otp,
@@ -738,7 +738,7 @@ class PasswordResetRequestView(APIView):
             reset_token = PasswordResetToken.objects.create(user=user)
             reset_url = f"{settings.FRONTEND_URL}/reset-password/{reset_token.token}"
 
-            inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
+            inst_name = getattr(user, 'institution', None) and user.institution.name or 'TaleemOS'
             context = {
                 'user_name': user.name or f"{user.first_name} {user.last_name}".strip() or user.email,
                 'reset_url': reset_url,
@@ -822,7 +822,7 @@ class SendPasswordResetOtpView(APIView):
         cache_key = f"password_change_otp_{user.id}"
         cache.set(cache_key, {'email': user.email, 'otp': otp}, timeout=900)
 
-        inst_name = getattr(user, 'institution', None) and user.institution.name or 'SPR Note Suite'
+        inst_name = getattr(user, 'institution', None) and user.institution.name or 'TaleemOS'
         context = {
             'user_name': user.name or f"{getattr(user, 'first_name', '')} {getattr(user, 'last_name', '')}".strip() or user.username or user.email,
             'verification_code': otp,
@@ -956,7 +956,7 @@ class ChangePasswordView(APIView):
                 send_smtp_email(
                     'emails/password_changed_notification.html',
                     context,
-                    'Security Alert: Your SPR Note Password Was Changed',
+                    'Security Alert: Your TaleemOS Password Was Changed',
                     [user.email]
                 )
                 email_dispatched = True

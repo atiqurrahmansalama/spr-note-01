@@ -60,7 +60,7 @@ export default function LandingCreatorSpotlight() {
                   Full-Stack Software Engineer &amp; EdTech Architect
                 </p>
                 <p className="text-[11px] theme-text-secondary mt-1 font-medium">
-                  Lead System Architect of the SPR Note Ecosystem
+                  Lead System Architect of the TaleemOS Ecosystem
                 </p>
               </div>
 
@@ -88,7 +88,7 @@ export default function LandingCreatorSpotlight() {
                   <strong>Atiqur Rahman</strong> is an accomplished software engineer focused on building resilient, high-speed, and human-centric software for schools, colleges, madrasahs, and educational foundations.
                 </p>
                 <p className="text-xs sm:text-sm theme-text-secondary leading-relaxed">
-                  With SPR Note, the goal was ambitious: eliminate paperwork chaos and clumsy spreadsheets by providing educational institutions with an enterprise-grade, privacy-first management suite that operates seamlessly on desktop, tablet, and mobile.
+                  With TaleemOS, the goal was ambitious: eliminate paperwork chaos and clumsy spreadsheets by providing educational institutions with an enterprise-grade, privacy-first management suite that operates seamlessly on desktop, tablet, and mobile.
                 </p>
               </div>
 

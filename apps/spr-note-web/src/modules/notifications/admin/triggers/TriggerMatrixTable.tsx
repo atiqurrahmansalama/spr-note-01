@@ -1,42 +1,57 @@
 ﻿import React, { useMemo } from 'react';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataTable, { type Column } from '@/components/ui/DataTable';
+import DataCardGrid from '@/components/ui/DataCardGrid';
+import ActionMenu from '@/components/ui/ActionMenu';
 import {
   BellIcon,
   MailIcon,
   MessageSquareIcon,
   WhatsAppIcon,
   TelegramIcon,
-  CheckIcon,
-  UsersIcon,
-  TemplateIcon,
   SparklesIcon,
   UserIcon,
+  SettingsIcon,
 } from '@/components/ui/Icons';
+import { useRightSidebar } from '@/context/RightSidebarContext';
 import { useNotificationsAdminTranslation } from '../../locales';
+import { TriggerRuleConfigDrawer } from './TriggerRuleConfigDrawer';
 import type {
+  NotificationGateway,
   NotificationTriggerRule,
   NotificationTemplate,
-  TargetRecipientRole,
   TriggerChannel,
 } from '../../types';
+
+export type TriggerMatrixViewMode = 'table' | 'card';
 
 export interface TriggerMatrixTableProps {
   matrix: NotificationTriggerRule[];
   templates: NotificationTemplate[];
+  gateways?: NotificationGateway[];
+  viewMode?: TriggerMatrixViewMode;
   onChangeMatrix: (newMatrix: NotificationTriggerRule[]) => void;
 }
 
-const CHANNEL_DEFS: {
-  id: TriggerChannel;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'IN_APP', label: 'In-App Bell', Icon: BellIcon },
-  { id: 'SMS', label: 'SMS', Icon: MessageSquareIcon },
-  { id: 'WHATSAPP', label: 'WhatsApp', Icon: WhatsAppIcon },
-  { id: 'EMAIL', label: 'Email', Icon: MailIcon },
-  { id: 'TELEGRAM', label: 'Telegram', Icon: TelegramIcon },
-];
+const CHANNEL_META: Record<
+  TriggerChannel,
+  { label: string; shortLabel: string; Icon: React.ComponentType<{ className?: string }> }
+> = {
+  IN_APP: { label: 'In-App', shortLabel: 'App', Icon: BellIcon },
+  SMS: { label: 'SMS', shortLabel: 'SMS', Icon: MessageSquareIcon },
+  WHATSAPP: { label: 'WhatsApp', shortLabel: 'WA', Icon: WhatsAppIcon },
+  EMAIL: { label: 'Email', shortLabel: 'Mail', Icon: MailIcon },
+  TELEGRAM: { label: 'Telegram', shortLabel: 'TG', Icon: TelegramIcon },
+  PUSH_FCM: { label: 'Push', shortLabel: 'Push', Icon: BellIcon },
+};
+
+const GATEWAY_TYPE_TO_CHANNEL: Record<string, TriggerChannel | undefined> = {
+  SMS: 'SMS',
+  WHATSAPP: 'WHATSAPP',
+  SMTP_EMAIL: 'EMAIL',
+  EMAIL: 'EMAIL',
+  TELEGRAM: 'TELEGRAM',
+  PUSH_FCM: 'PUSH_FCM',
+};
 
 const LIVE_TRIGGER_SET = new Set(['NEW_ADMISSION', 'DAILY_REPORT_SAVED']);
 
@@ -45,273 +60,357 @@ const EVENT_ICONS: Record<string, React.ComponentType<{ className?: string }>> =
   DAILY_REPORT_SAVED: SparklesIcon,
 };
 
-const DEFAULT_EVENT_DESCRIPTIONS: Record<string, string> = {
-  NEW_ADMISSION:
-    'Fires automatically when a new student admission is created, enrolled online, or approved.',
-  DAILY_REPORT_SAVED:
-    'Fires automatically when a daily recitation / progress report is submitted or updated.',
-};
+const CompactSwitch: React.FC<{
+  checked: boolean;
+  disabled?: boolean;
+  ariaLabel: string;
+  onToggle: () => void;
+}> = ({ checked, disabled = false, ariaLabel, onToggle }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={ariaLabel}
+    disabled={disabled}
+    onClick={onToggle}
+    className={`relative inline-flex h-5 w-9 shrink-0 items-center px-0.5 rounded-full border-0 ring-0 transition-colors duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none ${
+      checked ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
+    }`}
+  >
+    <span
+      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition duration-200 ${
+        checked ? 'translate-x-4 rtl:-translate-x-4' : 'translate-x-0'
+      }`}
+    />
+  </button>
+);
 
 /**
  * TriggerMatrixTable
- * Borderless, container-responsive card matrix for live automated notification triggers.
+ * Zero-horizontal-scroll table layout on desktop:
+ * Trigger Event (with recipient/template subtitle) + Status + compact switch-only channel columns
+ * + 3-dot ActionMenu opening TriggerRuleConfigDrawer for Recipient / Template / Default config.
  */
 export default function TriggerMatrixTable({
   matrix,
   templates,
+  gateways = [],
+  viewMode = 'table',
   onChangeMatrix,
 }: TriggerMatrixTableProps) {
-  const { t, formatNumber } = useNotificationsAdminTranslation();
+  const { t } = useNotificationsAdminTranslation();
+  const { openRightSidebar, closeRightSidebar } = useRightSidebar();
+
+  const availableChannels = useMemo<TriggerChannel[]>(() => {
+    const activeSet = new Set<TriggerChannel>(['IN_APP']);
+    (gateways || []).forEach((gw) => {
+      if (!gw || !gw.is_active) return;
+      const mapped = GATEWAY_TYPE_TO_CHANNEL[String(gw.gateway_type || '').toUpperCase()];
+      if (mapped) activeSet.add(mapped);
+    });
+    const order: TriggerChannel[] = ['IN_APP', 'SMS', 'WHATSAPP', 'EMAIL', 'TELEGRAM', 'PUSH_FCM'];
+    return order.filter((ch) => activeSet.has(ch));
+  }, [gateways]);
 
   const roleOptions = useMemo(
     () => [
-      { value: 'GUARDIAN', label: t('triggers.roles.GUARDIAN', 'Guardian / Parent') },
+      { value: 'GUARDIAN', label: t('triggers.roles.GUARDIAN', 'Guardian') },
       { value: 'STUDENT', label: t('triggers.roles.STUDENT', 'Student') },
-      { value: 'TEACHER', label: t('triggers.roles.TEACHER', 'Class Teacher') },
-      { value: 'STAFF', label: t('triggers.roles.STAFF', 'Assigned Staff') },
-      { value: 'ADMIN', label: t('triggers.roles.ADMIN', 'Campus Admin') },
+      { value: 'TEACHER', label: t('triggers.roles.TEACHER', 'Teacher') },
+      { value: 'STAFF', label: t('triggers.roles.STAFF', 'Staff') },
+      { value: 'ADMIN', label: t('triggers.roles.ADMIN', 'Admin') },
     ],
     [t]
   );
 
   const liveMatrix = useMemo(
-    () => (Array.isArray(matrix) ? matrix.filter((r) => r && LIVE_TRIGGER_SET.has(r.event_type)) : []),
+    () =>
+      Array.isArray(matrix)
+        ? matrix.filter((r) => r && LIVE_TRIGGER_SET.has(r.event_type))
+        : [],
     [matrix]
   );
 
+  const updateRule = (eventType: string, patch: Partial<NotificationTriggerRule>) => {
+    onChangeMatrix(
+      matrix.map((rule) => (rule.event_type === eventType ? { ...rule, ...patch } : rule))
+    );
+  };
+
   const handleToggleChannel = (eventType: string, channel: TriggerChannel) => {
-    const updated = matrix.map((rule) => {
-      if (rule.event_type !== eventType) return rule;
-      const currentChannels = Array.isArray(rule.channels) ? rule.channels : [];
-      const exists = currentChannels.includes(channel);
+    const target = matrix.find((r) => r.event_type === eventType);
+    if (!target) return;
+    const curr = Array.isArray(target.channels) ? target.channels : [];
+    const next = curr.includes(channel) ? curr.filter((c) => c !== channel) : [...curr, channel];
+    updateRule(eventType, { channels: next });
+  };
+
+  const openConfigDrawer = (rule: NotificationTriggerRule) => {
+    openRightSidebar({
+      drawerKey: `trigger-rule-cfg-${rule.event_type}`,
+      title: t(
+        `triggers.events.${rule.event_type}`,
+        rule.event_type_display || rule.event_type.replace(/_/g, ' ')
+      ),
+      category: t('triggers.bannerTitle', 'Trigger Rules'),
+      width: 'md',
+      content: (
+        <TriggerRuleConfigDrawer
+          key={`trigger-drawer-${rule.event_type}`}
+          rule={rule}
+          templates={templates}
+          availableChannels={availableChannels}
+          roleOptions={roleOptions}
+          onUpdate={(patch) => updateRule(rule.event_type, patch)}
+          onClose={closeRightSidebar}
+        />
+      ),
+    });
+  };
+
+  const getRuleSummary = (rule: NotificationTriggerRule) => {
+    const roleLabel =
+      roleOptions.find((r) => r.value === rule.target_recipient_role)?.label ||
+      rule.target_recipient_role ||
+      'Guardian';
+    const tplName = rule.template
+      ? templates.find((tpl) => tpl.id === rule.template)?.name || 'Custom'
+      : t('triggers.systemDefaultOption', 'System Default');
+    return `${roleLabel} · ${tplName}`;
+  };
+
+  const columns = useMemo<Column<NotificationTriggerRule>[]>(() => {
+    const channelColumns: Column<NotificationTriggerRule>[] = availableChannels.map((chId) => {
+      const meta = CHANNEL_META[chId];
+      const Icon = meta.Icon;
       return {
-        ...rule,
-        channels: exists
-          ? currentChannels.filter((c) => c !== channel)
-          : [...currentChannels, channel],
+        key: `channel_${chId}`,
+        header: (
+          <div className="flex flex-col items-center justify-center gap-0.5 py-0.5" title={t(`triggers.channels.${chId}`, meta.label)}>
+            <Icon className="w-3.5 h-3.5 theme-accent shrink-0" />
+            <span className="text-[10px] font-bold uppercase tracking-wide whitespace-nowrap">
+              {meta.shortLabel}
+            </span>
+          </div>
+        ),
+        align: 'center',
+        width: 58,
+        render: (rule) => {
+          const isChecked = (rule.channels || []).includes(chId);
+          return (
+            <div className="flex justify-center py-2.5">
+              <CompactSwitch
+                checked={isChecked}
+                disabled={!rule.is_enabled}
+                ariaLabel={`${rule.event_type} ${meta.label}`}
+                onToggle={() => handleToggleChannel(rule.event_type, chId)}
+              />
+            </div>
+          );
+        },
       };
     });
-    onChangeMatrix(updated);
-  };
 
-  const handleToggleEnabled = (eventType: string) => {
-    const updated = matrix.map((rule) =>
-      rule.event_type === eventType ? { ...rule, is_enabled: !rule.is_enabled } : rule
-    );
-    onChangeMatrix(updated);
-  };
-
-  const handleRoleChange = (eventType: string, role: string) => {
-    const updated = matrix.map((rule) =>
-      rule.event_type === eventType
-        ? { ...rule, target_recipient_role: role as TargetRecipientRole }
-        : rule
-    );
-    onChangeMatrix(updated);
-  };
-
-  const handleTemplateChange = (eventType: string, templateId: string) => {
-    const updated = matrix.map((rule) =>
-      rule.event_type === eventType ? { ...rule, template: templateId || null } : rule
-    );
-    onChangeMatrix(updated);
-  };
+    return [
+      {
+        key: 'event',
+        header: t('triggers.colEvent', 'Trigger Event'),
+        minWidth: 210,
+        render: (rule) => {
+          const EventIcon = EVENT_ICONS[rule.event_type] || SparklesIcon;
+          return (
+            <div className="flex items-center gap-3 min-w-0 py-2.5">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  rule.is_enabled
+                    ? 'bg-[var(--accent-main)]/15 theme-accent'
+                    : 'theme-bg-app theme-text-secondary'
+                }`}
+              >
+                <EventIcon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold theme-text-primary truncate">
+                  {t(
+                    `triggers.events.${rule.event_type}`,
+                    rule.event_type_display || rule.event_type.replace(/_/g, ' ')
+                  )}
+                </div>
+                <div className="text-[11px] theme-text-secondary truncate mt-0.5">
+                  {getRuleSummary(rule)}
+                </div>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        key: 'is_enabled',
+        header: t('triggers.colStatus', 'Active'),
+        align: 'center',
+        width: 64,
+        render: (rule) => (
+          <div className="flex justify-center py-2.5">
+            <CompactSwitch
+              checked={Boolean(rule.is_enabled)}
+              ariaLabel={rule.event_type}
+              onToggle={() => updateRule(rule.event_type, { is_enabled: !rule.is_enabled })}
+            />
+          </div>
+        ),
+      },
+      ...channelColumns,
+      {
+        key: 'actions',
+        header: '',
+        align: 'right',
+        width: 52,
+        render: (rule) => (
+          <div className="flex justify-end py-2.5" onClick={(e) => e.stopPropagation()}>
+            <ActionMenu
+              size="sm"
+              align="right"
+              items={[
+                {
+                  label: t('triggers.configureRule', 'Configure Rule'),
+                  icon: SettingsIcon,
+                  onClick: () => openConfigDrawer(rule),
+                },
+              ]}
+            />
+          </div>
+        ),
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableChannels, matrix, roleOptions, t, templates]);
 
   if (liveMatrix.length === 0) {
     return (
-      <div className="p-10 theme-radius-card theme-bg-surface border-0 text-center space-y-2 shadow-xs">
-        <div className="w-12 h-12 rounded-2xl theme-bg-app flex items-center justify-center mx-auto theme-accent">
-          <SparklesIcon className="w-6 h-6" />
+      <div className="p-8 rounded-3xl theme-bg-surface border-0 text-center space-y-2 shadow-xs">
+        <div className="w-10 h-10 rounded-2xl theme-bg-app flex items-center justify-center mx-auto theme-accent">
+          <SparklesIcon className="w-5 h-5" />
         </div>
         <h4 className="text-sm font-bold theme-text-primary">
           {t('triggers.emptyTitle', 'No Live Triggers Available')}
         </h4>
-        <p className="text-xs theme-text-secondary max-w-md mx-auto">
-          {t(
-            'triggers.emptyDesc',
-            'Sync default templates to initialize active institutional trigger rules.'
-          )}
-        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {liveMatrix.map((rule) => {
-        const EventIcon = EVENT_ICONS[rule.event_type] || SparklesIcon;
-        const activeChannels = Array.isArray(rule.channels) ? rule.channels : [];
-        const ruleTemplates = templates.filter(
-          (tpl) => tpl.event_type === rule.event_type || tpl.event_type === 'CUSTOM'
-        );
-        const templateOptions = [
-          {
-            value: '',
-            label: t('triggers.systemDefaultOption', 'System Built-in Default'),
-          },
-          ...ruleTemplates.map((tpl) => ({ value: tpl.id, label: tpl.name })),
-        ];
-
-        return (
-          <article
-            key={rule.event_type}
-            className={`theme-radius-card theme-bg-surface border-0 ring-0 shadow-xs p-5 @[640px]:p-6 space-y-5 transition-opacity duration-200 ${
-              rule.is_enabled ? 'opacity-100' : 'opacity-70'
-            }`}
-          >
-            {/* Card Header: Event Identity + Status Toggle */}
-            <div className="flex flex-col @[540px]:flex-row @[540px]:items-start justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div
-                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
-                    rule.is_enabled
-                      ? 'bg-[var(--accent-main)]/15 theme-accent'
-                      : 'theme-bg-app theme-text-secondary'
-                  }`}
-                >
-                  <EventIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm @[580px]:text-[15px] font-bold theme-text-primary leading-snug">
-                      {t(
-                        `triggers.events.${rule.event_type}`,
-                        rule.event_type_display || rule.event_type.replace(/_/g, ' ')
-                      )}
-                    </h4>
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border-0 ${
+    <div className="space-y-3">
+      {viewMode === 'card' ? (
+        <DataCardGrid
+          data={liveMatrix}
+          keyExtractor={(row) => row.event_type}
+          gridClassName="grid grid-cols-1 @[640px]:grid-cols-2 @[1060px]:grid-cols-3 gap-4"
+          renderCard={(rule) => {
+            const EventIcon = EVENT_ICONS[rule.event_type] || SparklesIcon;
+            const activeChannels = Array.isArray(rule.channels) ? rule.channels : [];
+            return (
+              <article
+                key={rule.event_type}
+                className={`rounded-3xl theme-bg-surface border-0 ring-0 shadow-xs p-4 @[480px]:p-5 space-y-3.5 transition-opacity duration-200 ${
+                  rule.is_enabled ? 'opacity-100' : 'opacity-65'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                         rule.is_enabled
                           ? 'bg-[var(--accent-main)]/15 theme-accent'
                           : 'theme-bg-app theme-text-secondary'
                       }`}
                     >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          rule.is_enabled ? 'theme-bg-accent' : 'bg-current opacity-50'
-                        }`}
-                      />
-                      {rule.is_enabled
-                        ? t('triggers.statusActive', 'Active')
-                        : t('triggers.statusPaused', 'Paused')}
-                    </span>
+                      <EventIcon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-bold theme-text-primary truncate">
+                        {t(
+                          `triggers.events.${rule.event_type}`,
+                          rule.event_type_display || rule.event_type.replace(/_/g, ' ')
+                        )}
+                      </h4>
+                      <span className="text-[11px] theme-text-secondary truncate block mt-0.5">
+                        {getRuleSummary(rule)}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-xs theme-text-secondary leading-relaxed max-w-2xl">
-                    {t(
-                      `triggers.descriptions.${rule.event_type}`,
-                      DEFAULT_EVENT_DESCRIPTIONS[rule.event_type] || ''
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 shrink-0 self-end @[540px]:self-start">
-                <span className="text-[11px] font-semibold theme-text-secondary">
-                  {t('triggers.colStatus', 'Status')}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={rule.is_enabled}
-                  onClick={() => handleToggleEnabled(rule.event_type)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center px-0.5 cursor-pointer rounded-full border-0 ring-0 transition-colors duration-200 focus:outline-none ${
-                    rule.is_enabled ? 'theme-bg-accent' : 'bg-black/15 dark:bg-white/15'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition duration-200 ${
-                      rule.is_enabled ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-
-            {/* Soft-Surface Configuration Well */}
-            <div className="theme-bg-app theme-radius-card-inner border-0 p-4 @[640px]:p-5 space-y-4">
-              {/* Recipient & Assigned Template */}
-              <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-                    <UsersIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-                    <span>{t('triggers.colRecipient', 'Target Recipient')}</span>
-                  </label>
-                  <CustomSelect
-                    options={roleOptions}
-                    value={rule.target_recipient_role || 'GUARDIAN'}
-                    onChange={(val: string) => handleRoleChange(rule.event_type, val)}
-                    disabled={!rule.is_enabled}
-                    size="sm"
-                  />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <CompactSwitch
+                      checked={Boolean(rule.is_enabled)}
+                      ariaLabel={rule.event_type}
+                      onToggle={() => updateRule(rule.event_type, { is_enabled: !rule.is_enabled })}
+                    />
+                    <ActionMenu
+                      size="xs"
+                      align="right"
+                      items={[
+                        {
+                          label: t('triggers.configureRule', 'Configure Rule'),
+                          icon: SettingsIcon,
+                          onClick: () => openConfigDrawer(rule),
+                        },
+                      ]}
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-                    <TemplateIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-                    <span>{t('triggers.colTemplate', 'Assigned Message Template')}</span>
-                  </label>
-                  <CustomSelect
-                    options={templateOptions}
-                    value={rule.template || ''}
-                    onChange={(val: string) => handleTemplateChange(rule.event_type, val)}
-                    disabled={!rule.is_enabled}
-                    size="sm"
-                  />
-                </div>
-              </div>
-
-              {/* Delivery Channels Selector */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-                    {t('triggers.deliveryChannelsLabel', 'Active Delivery Channels')}
-                  </span>
-                  <span className="text-[11px] font-medium theme-text-secondary">
-                    {t('triggers.selectedChannelsCount', '{{count}} selected', {
-                      count: formatNumber(activeChannels.length),
-                    })}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 @[520px]:grid-cols-3 @[860px]:grid-cols-5 gap-2.5">
-                  {CHANNEL_DEFS.map(({ id, label, Icon }) => {
-                    const isChecked = activeChannels.includes(id);
+                <div className="grid grid-cols-2 @[420px]:grid-cols-3 gap-2">
+                  {availableChannels.map((chId) => {
+                    const meta = CHANNEL_META[chId];
+                    const Icon = meta.Icon;
+                    const isChecked = activeChannels.includes(chId);
                     return (
-                      <button
-                        key={id}
-                        type="button"
-                        disabled={!rule.is_enabled}
-                        onClick={() => handleToggleChannel(rule.event_type, id)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl border-0 ring-0 transition-all duration-150 cursor-pointer disabled:cursor-not-allowed text-start ${
+                      <div
+                        key={chId}
+                        className={`px-2.5 py-2 rounded-2xl flex items-center justify-between gap-2 transition-colors ${
                           isChecked
-                            ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-semibold'
-                            : 'theme-bg-surface hover:theme-bg-elevated/50 theme-text-secondary'
+                            ? 'bg-[var(--accent-main)]/12 theme-accent'
+                            : 'theme-bg-app theme-text-secondary'
                         }`}
                       >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <span className="text-xs truncate">
-                            {t(`triggers.channels.${id}`, label)}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span className="text-[11px] font-semibold truncate">
+                            {meta.shortLabel}
                           </span>
-                        </span>
-                        <span
-                          className={`w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                            isChecked
-                              ? 'theme-bg-accent theme-accent-text shadow-2xs'
-                              : 'theme-bg-app opacity-60'
-                          }`}
-                        >
-                          {isChecked && <CheckIcon className="w-3 h-3" />}
-                        </span>
-                      </button>
+                        </div>
+                        <CompactSwitch
+                          checked={isChecked}
+                          disabled={!rule.is_enabled}
+                          ariaLabel={`${rule.event_type} ${meta.label}`}
+                          onToggle={() => handleToggleChannel(rule.event_type, chId)}
+                        />
+                      </div>
                     );
                   })}
                 </div>
-              </div>
-            </div>
-          </article>
-        );
-      })}
+              </article>
+            );
+          }}
+        />
+      ) : (
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip">
+          <DataTable
+            columns={columns}
+            data={liveMatrix}
+            keyExtractor={(row) => row.event_type}
+            onRowClick={openConfigDrawer}
+            emptyTitle={t('triggers.emptyTitle', 'No Live Triggers Available')}
+            emptyIcon={SparklesIcon}
+            transparent
+          />
+        </div>
+      )}
+
+      {availableChannels.length === 1 && (
+        <p className="text-[11px] theme-text-secondary italic px-1">
+          Activate gateways in Push &amp; SMS Gateways to enable SMS, WhatsApp, Email, Telegram, or Push switches.
+        </p>
+      )}
     </div>
   );
 }

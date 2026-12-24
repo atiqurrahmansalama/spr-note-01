@@ -126,11 +126,19 @@ export async function markMutationFailed(
 /**
  * Get count of pending outbox mutations for badge indicators in UI
  */
-export async function getOutboxPendingCount(tenantId?: string): Promise<number> {
+export async function getOutboxPendingCount(
+  tenantId?: string,
+  modules?: string[]
+): Promise<number> {
   const targetTenant = tenantId || getActiveTenantId();
+  const moduleSet = Array.isArray(modules) && modules.length > 0 ? new Set(modules) : null;
   return await offlineDB.outbox
     .where("tenantId")
     .equals(targetTenant)
-    .filter((m) => m.status === "PENDING" || m.status === "FAILED" || m.status === "SYNCING")
+    .filter((m) => {
+      const isPending = m.status === "PENDING" || m.status === "FAILED" || m.status === "SYNCING";
+      if (!isPending) return false;
+      return moduleSet ? moduleSet.has(m.module) : true;
+    })
     .count();
 }

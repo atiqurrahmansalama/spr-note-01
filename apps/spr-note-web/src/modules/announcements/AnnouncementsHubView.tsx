@@ -12,6 +12,8 @@ import {
   AnnouncementFormDrawer,
   AnnouncementToolbar,
 } from './components';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
 import { useAnnouncements } from './hooks';
 import type { AcademyAnnouncement } from './types';
 import './locales';
@@ -19,6 +21,7 @@ import './locales';
 export const AnnouncementsHubView: React.FC = () => {
   const { t } = useTranslation('announcements');
   const { openRightSidebar, closeRightSidebar } = useRightSidebar();
+  const [globalQuery, setGlobalQuery] = useGlobalPageSearch();
 
   const {
     announcements,
@@ -47,7 +50,21 @@ export const AnnouncementsHubView: React.FC = () => {
     handleToggleArchive,
     handleTogglePublish,
     handleDelete,
+    refreshAnnouncements,
   } = useAnnouncements();
+
+  React.useEffect(() => {
+    setSearchQuery(globalQuery);
+  }, [globalQuery, setSearchQuery]);
+
+  useGlobalRefreshListener(() => {
+    void refreshAnnouncements();
+  });
+
+  const handleResetAll = () => {
+    setGlobalQuery('');
+    resetFilters();
+  };
 
   const [deleteTarget, setDeleteTarget] = useState<AcademyAnnouncement | null>(null);
 
@@ -155,7 +172,7 @@ export const AnnouncementsHubView: React.FC = () => {
           onSearchChange={setSearchQuery}
           hasActiveFilters={hasActiveFilters}
           activeFilterCount={activeFilterCount}
-          onResetFilters={resetFilters}
+          onResetFilters={handleResetAll}
           summary={summary}
           canManage={canManage}
           onCreateNew={openCreateDrawer}
@@ -192,7 +209,7 @@ export const AnnouncementsHubView: React.FC = () => {
                     label: t('resetFilters', 'Clear Filters'),
                     icon: RefreshIcon,
                     variant: 'secondary',
-                    onClick: resetFilters,
+                    onClick: handleResetAll,
                   }
                 : canManage
                 ? {

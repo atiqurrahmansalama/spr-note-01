@@ -47,6 +47,7 @@ export {
   classroomTimezoneSectionConfig,
   versionControlSectionConfig,
   emailTemplatesSectionConfig,
+  notificationPoliciesSectionConfig,
   trashRestorationSectionConfig,
   systemEnvironmentSectionConfig,
 } from './institutionSettingsSections';

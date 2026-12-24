@@ -429,6 +429,13 @@ export const financeAr = {
   voucherVolumeLabel: 'إجمالي المرحّل',
   departmentLabel: 'القسم',
   periodLabel: 'الفترة',
+  targetScopeLabel: 'النطاق المستهدف',
+  allDepartments: 'جميع الأقسام',
+  allSections: 'جميع الشعب',
+  academicYearRequired: 'يرجى اختيار السنة الدراسية',
+  cardViewLabel: 'بطاقات',
+  tableViewLabel: 'جدول',
+  sectionLabel: 'الشعبة',
 };
 
 export default financeAr;

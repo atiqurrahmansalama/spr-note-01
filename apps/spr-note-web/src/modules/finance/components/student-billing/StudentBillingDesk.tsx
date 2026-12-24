@@ -4,8 +4,10 @@ import FilterBox from '@/components/ui/FilterBox';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
+import ViewModeToggle from '@/components/ui/ViewModeToggle';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
+import QrCodeBadge from '@/components/common/QrCodeBadge';
 import { ConfirmModal } from '@/components/ui/Modal';
 import {
   BanknotesIcon,
@@ -14,9 +16,12 @@ import {
   BanIcon,
   UndoIcon,
 } from '@/components/ui/Icons';
+import { useTenant } from '@/context/TenantContext';
+import { financePoliciesStore } from '@/stores/financePoliciesStore';
 import { useToast } from '@/context/ToastContext';
 import { useFinanceTranslation } from '../../locales';
 import { FinanceSkeleton } from '../FinanceSkeleton';
+import { mapVoucherToReceiptItem } from './PosMoneyReceiptsDrawer';
 import type {
   StudentInvoice,
   MoneyReceipt,
@@ -61,8 +66,11 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
   const { showToast } = useToast() as any;
+  const { activeTenantId } = useTenant() as any;
+  const currencySymbol = financePoliciesStore.getPolicies(activeTenantId).currency_symbol || '৳';
 
   const [subView, setSubView] = useState<'income' | 'invoices' | 'receipts'>('receipts');
+  const [receiptsViewMode, setReceiptsViewMode] = useState<'cards' | 'table'>('cards');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -89,9 +97,21 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
     return invoices.filter((inv) => statusFilter === 'ALL' || inv.status === statusFilter);
   }, [invoices, statusFilter]);
 
+  const combinedReceipts = useMemo(() => {
+    const donorReceipts = institutionalIncomeVouchers.map(mapVoucherToReceiptItem);
+    const list = [...receipts, ...donorReceipts];
+    list.sort((a, b) => {
+      const timeA = new Date(a.created_at || a.payment_date || 0).getTime() || 0;
+      const timeB = new Date(b.created_at || b.payment_date || 0).getTime() || 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return String(b.receipt_number || '').localeCompare(String(a.receipt_number || ''));
+    });
+    return list;
+  }, [receipts, institutionalIncomeVouchers]);
+
   const filteredReceipts = useMemo(() => {
-    return receipts.filter((r) => statusFilter === 'ALL' || r.status === statusFilter);
-  }, [receipts, statusFilter]);
+    return combinedReceipts.filter((r) => statusFilter === 'ALL' || r.status === statusFilter);
+  }, [combinedReceipts, statusFilter]);
 
   const statusOptions = useMemo(() => {
     if (subView === 'income') {
@@ -436,7 +456,7 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
     () => [
       {
         value: 'receipts',
-        label: `${t('receipts', 'Money Receipts')} (${receipts.length})`,
+        label: `${t('receipts', 'Money Receipts')} (${combinedReceipts.length})`,
       },
       {
         value: 'income',
@@ -447,7 +467,7 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
         label: `${t('invoices', 'Invoices')} (${invoices.length})`,
       },
     ],
-    [t, receipts.length, institutionalIncomeVouchers.length, invoices.length]
+    [t, combinedReceipts.length, institutionalIncomeVouchers.length, invoices.length]
   );
 
   const activeTotalCount =
@@ -508,7 +528,18 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
         onRefresh={onRefresh}
         isRefreshing={loading}
       >
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {subView === 'receipts' ? (
+            <ViewModeToggle
+              viewMode={receiptsViewMode === 'cards' ? 'grid' : 'table'}
+              onChange={(next) => setReceiptsViewMode(next === 'grid' ? 'cards' : 'table')}
+              tableLabel={t('tableViewLabel', 'Table')}
+              cardsLabel={t('cardViewLabel', 'Cards')}
+              className="!py-1.5 !px-3 !rounded-xl"
+            />
+          ) : (
+            <div />
+          )}
           <CustomButton
             size="sm"
             variant="sub"
@@ -579,7 +610,124 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
         />
       ) : (
         <div className="space-y-4">
-          <DataTable data={paginatedReceipts} columns={receiptColumns} rowKey="id" />
+          {receiptsViewMode === 'cards' ? (
+            <div className="grid grid-cols-1 @[640px]:grid-cols-2 @[1060px]:grid-cols-3 gap-4">
+              {paginatedReceipts.map((rec, idx) => {
+                const payerLabel = rec.donor_name || rec.student_name || rec.student_uniq_id || 'Payer';
+                const isDonor = rec.payer_type === 'DONOR';
+                const qrToken = rec.qr_verification_token || rec.receipt_number || rec.id;
+                const verificationUrl = `${
+                  typeof window !== 'undefined' ? window.location.origin : ''
+                }/verify-receipt/${rec.receipt_number}?token=${qrToken}`;
+                const serial = pageStart + idx + 1;
+
+                return (
+                  <article
+                    key={rec.id || rec.receipt_number || idx}
+                    className="p-4 rounded-3xl theme-bg-surface hover:theme-bg-elevated/40 border-0 shadow-xs flex flex-col justify-between gap-3 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <span className="w-7 h-7 rounded-xl theme-bg-app text-[11px] font-mono font-bold theme-accent flex items-center justify-center shrink-0">
+                          #{formatNumber(serial)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold theme-text-primary truncate">
+                            {payerLabel}
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <span className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                              {rec.receipt_number}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                rec.status === 'VALID'
+                                  ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {rec.status}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <ActionMenu
+                        size="xs"
+                        items={[
+                          {
+                            label: t('printReceipt', 'Print Receipt'),
+                            icon: PrinterIcon,
+                            onClick: () => onPrintReceipt(rec),
+                          },
+                          ...(!isDonor && rec.status === 'VALID'
+                            ? [
+                                {
+                                  label: t('cancelReceipt', 'Cancel Receipt'),
+                                  icon: BanIcon,
+                                  danger: true,
+                                  onClick: () => setCancelTarget(rec),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-2xl theme-bg-app grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="space-y-1 min-w-0">
+                        {rec.student_uniq_id && (
+                          <div className="text-[11px] theme-text-secondary truncate">
+                            {rec.student_uniq_id}
+                          </div>
+                        )}
+                        <div className="text-[11px] theme-text-secondary flex items-center gap-1.5 flex-wrap">
+                          <span className="font-semibold theme-text-primary">{rec.payment_method}</span>
+                          <span>·</span>
+                          <span className="font-mono">{rec.payment_date}</span>
+                        </div>
+                      </div>
+                      <div className="text-right space-y-1 shrink-0">
+                        <span className="text-base font-mono font-extrabold text-emerald-600 dark:text-emerald-400 block">
+                          {currencySymbol} {formatNumber(Number(rec.amount_paid || 0))}
+                        </span>
+                        {rec.transaction_ref && (
+                          <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-md theme-bg-surface theme-text-secondary">
+                            {rec.transaction_ref}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-2 pt-1">
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                            isDonor
+                              ? 'theme-bg-accent-soft theme-accent'
+                              : 'bg-sky-500/12 text-sky-600 dark:text-sky-400'
+                          }`}
+                        >
+                          {isDonor
+                            ? t('donorModeLabel', 'Donor & General')
+                            : t('studentFeeModeLabel', 'Student Fee')}
+                        </span>
+                        {rec.collected_by_name && (
+                          <span className="text-[10px] theme-text-secondary truncate">
+                            {t('cashier', 'Cashier')}: {rec.collected_by_name}
+                          </span>
+                        )}
+                      </div>
+
+                      <QrCodeBadge value={verificationUrl} size={136} showLabel={false} />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <DataTable data={paginatedReceipts} columns={receiptColumns} rowKey="id" />
+          )}
           <Pagination
             currentPage={safePage}
             totalItems={filteredReceipts.length}

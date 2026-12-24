@@ -24,4 +24,6 @@ export const en = {
   enableDesktopAlerts: 'Enable Desktop Alerts',
   testDispatched: 'Test alert triggered',
   permissionUpdated: 'Desktop notification permission: {{status}}',
+  audioRedirectTitle: 'Audio & Sound Controls',
+  audioRedirectDesc: 'Alert chimes, mute mode, and scanner beeps are managed in Audio & Sound.',
 };

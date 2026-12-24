@@ -1,152 +1,86 @@
-import React, { useState } from "react";
-import {
-  DesktopIcon,
-  DevicePhoneIcon,
-  ExternalLinkIcon,
-  RefreshIcon,
-  SpinnerIcon,
-} from "@/components/ui/Icons";
+import React, { useEffect, useRef, useState } from "react";
+import { ExternalLinkIcon, SpinnerIcon } from "@/components/ui/Icons";
+import CustomButton from "@/components/ui/CustomButton";
 import { DrawerContainer } from "@/components/layout";
-import type { EmailTemplateItem } from "./EmailTemplatesPreviewPanel";
 
 export interface EmailTemplateRightSidebarPreviewProps {
   renderedHtml: string;
   loadingRender: boolean;
-  fromEmail: string;
-  customSubject: string;
-  activeTemplate?: EmailTemplateItem;
   onOpenInNewTab: () => void;
-  onRefresh: () => void;
 }
 
-export const EmailTemplateRightSidebarPreview: React.FC<EmailTemplateRightSidebarPreviewProps> = ({
-  renderedHtml,
-  loadingRender,
-  fromEmail,
-  customSubject,
-  activeTemplate,
-  onOpenInNewTab,
-  onRefresh,
-}) => {
-  const [viewport, setViewport] = useState<"desktop" | "tablet" | "mobile">("desktop");
+/**
+ * Clean Email Template Preview Drawer
+ * Renders the HTML template directly inside the drawer with auto-height sizing
+ * (zero wrapper box, zero nested inner scrollbar).
+ */
+export const EmailTemplateRightSidebarPreview: React.FC<
+  EmailTemplateRightSidebarPreviewProps
+> = ({ renderedHtml, loadingRender, onOpenInNewTab }) => {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [frameHeight, setFrameHeight] = useState<number>(640);
 
-  const getViewportWidth = () => {
-    if (viewport === "mobile") return "380px";
-    if (viewport === "tablet") return "640px";
-    return "100%";
+  const syncIframeHeight = () => {
+    try {
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc) return;
+      const bodyHeight = doc.body?.scrollHeight || 0;
+      const htmlHeight = doc.documentElement?.scrollHeight || 0;
+      const measured = Math.max(bodyHeight, htmlHeight);
+      if (measured > 0) {
+        setFrameHeight(measured + 16);
+      }
+    } catch {
+      // ignore cross-origin access
+    }
   };
+
+  useEffect(() => {
+    if (!renderedHtml) return;
+    const t1 = window.setTimeout(syncIframeHeight, 120);
+    const t2 = window.setTimeout(syncIframeHeight, 450);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [renderedHtml]);
 
   return (
     <DrawerContainer padding="none">
-      <div className="space-y-4 pt-1">
-        {/* Preview Viewport & Header Bar */}
-        <div className="p-3.5 rounded-2xl border theme-border theme-bg-surface shadow-xs space-y-3">
-          {/* From & Subject Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b theme-border">
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-mono theme-text-secondary truncate">
-                From: <span className="theme-text-primary font-bold">{fromEmail}</span>
-              </div>
-              <div className="text-xs font-bold theme-text-primary truncate mt-0.5">
-                {customSubject || activeTemplate?.default_subject}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenInNewTab}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border theme-border theme-text-secondary hover:theme-text-primary transition cursor-pointer flex items-center gap-1.5"
-                title="Open in Standalone Browser Tab"
-              >
-                <ExternalLinkIcon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">New Tab</span>
-              </button>
-              <button
-                type="button"
-                onClick={onRefresh}
-                className="p-1.5 rounded-xl text-xs font-semibold theme-bg-sub border theme-border theme-text-secondary hover:theme-text-primary transition cursor-pointer"
-                title="Force Re-render"
-              >
-                <RefreshIcon className={`w-3.5 h-3.5 ${loadingRender ? "animate-spin" : ""}`} />
-              </button>
-            </div>
-          </div>
-
-          {/* Viewport Toggles */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
-              Viewport Simulation
-            </span>
-
-            <div className="flex items-center gap-1 theme-bg-sub p-1 rounded-xl border theme-border shrink-0">
-              <button
-                type="button"
-                onClick={() => setViewport("desktop")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                  viewport === "desktop"
-                    ? "theme-bg-elevated theme-text-primary shadow-xs"
-                    : "theme-text-secondary hover:theme-text-primary"
-                }`}
-                title="Desktop View (100%)"
-              >
-                <DesktopIcon className="w-3.5 h-3.5" />
-                <span>Desktop</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewport("tablet")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                  viewport === "tablet"
-                    ? "theme-bg-elevated theme-text-primary shadow-xs"
-                    : "theme-text-secondary hover:theme-text-primary"
-                }`}
-                title="Tablet View (640px)"
-              >
-                <span>Tablet</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewport("mobile")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                  viewport === "mobile"
-                    ? "theme-bg-elevated theme-text-primary shadow-xs"
-                    : "theme-text-secondary hover:theme-text-primary"
-                }`}
-                title="Mobile View (380px)"
-              >
-                <DevicePhoneIcon className="w-3.5 h-3.5" />
-                <span>Mobile</span>
-              </button>
-            </div>
-          </div>
+      <div className="space-y-3 pt-1 @container">
+        <div className="flex items-center justify-end">
+          <CustomButton
+            type="button"
+            variant="sub"
+            size="xs"
+            icon={ExternalLinkIcon}
+            onClick={onOpenInNewTab}
+            disabled={!renderedHtml}
+          >
+            New Tab
+          </CustomButton>
         </div>
 
-        {/* Live Frame Container */}
-        <div className="w-full flex justify-center p-2 rounded-2xl border theme-border theme-bg-app min-h-[640px] overflow-hidden">
-          <div
-            style={{
-              width: getViewportWidth(),
-              transition: "width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-            }}
-            className="relative shadow-md rounded-xl overflow-hidden border theme-border bg-white"
-          >
-            {loadingRender && (
-              <div className="absolute inset-0 bg-white/70 backdrop-blur-xs flex items-center justify-center z-10 animate-fade-in">
-                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
-                  <SpinnerIcon className="w-4 h-4 animate-spin text-blue-400" />
-                  <span>Rendering Template...</span>
-                </div>
+        <div className="relative w-full">
+          {loadingRender && (
+            <div className="py-16 flex items-center justify-center animate-fade-in">
+              <div className="flex items-center gap-2 px-4 py-2 rounded-2xl theme-bg-surface theme-text-primary text-xs font-semibold shadow-sm">
+                <SpinnerIcon className="w-4 h-4 animate-spin theme-accent" />
+                <span>Loading template...</span>
               </div>
-            )}
+            </div>
+          )}
 
-            <iframe
-              srcDoc={renderedHtml}
-              title="Email Template Live Preview"
-              className="w-full h-[680px] border-none"
-              sandbox="allow-same-origin allow-popups"
-            />
-          </div>
+          <iframe
+            ref={iframeRef}
+            srcDoc={renderedHtml}
+            title="Email Template Preview"
+            scrolling="no"
+            onLoad={syncIframeHeight}
+            style={{ height: `${frameHeight}px`, overflow: "hidden" }}
+            className={`w-full border-0 bg-transparent block ${loadingRender ? "opacity-0" : "opacity-100"} transition-opacity`}
+            sandbox="allow-same-origin allow-popups"
+          />
         </div>
       </div>
     </DrawerContainer>

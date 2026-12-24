@@ -222,7 +222,7 @@ export default function LanguageSettingsView({
           >
             {t(
               'settings.previewText',
-              'SPR Note empowers modern institutional management with intelligent automation.'
+              'TaleemOS empowers modern institutional management with intelligent automation.'
             )}
           </p>
 

@@ -6,10 +6,6 @@ import CustomCheckbox from "@/components/ui/CustomCheckbox";
 import {
   CloudIcon,
   EditIcon,
-  TrashIcon,
-  CheckIcon,
-  UsersIcon,
-  ChevronIcon,
 } from "@/components/ui/Icons";
 import { RecordReportsTableProps, ReportItem } from "../types";
 import { auth as authStore } from "@/utils/localStore";
@@ -33,15 +29,13 @@ import "../locales";
 
 /**
  * Enterprise Record Reports Card Grid
- * Rich, responsive card-based progress reports view with selection, action menus, and KPI stats.
+ * Borderless, soft-surface, @container-responsive card layout matching TaleemOS design standards.
  */
 export default function RecordReportsCardGrid({
   reports,
   reportsList,
   selectedIds = new Set(),
   onToggleSelect,
-  onBatchSelect,
-  onDeselectAll,
   onContextMenu,
   onEdit,
   onDelete,
@@ -54,15 +48,14 @@ export default function RecordReportsCardGrid({
   onRefresh,
   hideBatchToolbar = false,
 }: RecordReportsTableProps) {
-  const { t } = useTranslation("progressReports");
+  const { t, formatNumber } = useTranslation("progressReports");
   const activeReportsList = reports || reportsList || [];
   const { resolveStudentMeta } = useStudentMetaResolver();
 
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageSize, setPageSize] = useState<number>(12);
   const [expandedComments, setExpandedComments] = useState<Set<string | number>>(new Set());
 
-  // Reset pagination on list size changes
   useEffect(() => {
     setCurrentPage(1);
   }, [activeReportsList.length]);
@@ -84,53 +77,24 @@ export default function RecordReportsCardGrid({
     return sortedReports.slice(startIndex, startIndex + pageSize);
   }, [sortedReports, safeCurrentPage, pageSize]);
 
-  // Robust selection checker across numeric IDs, string IDs, and unique report keys
   const isReportSelected = useCallback(
     (report: ReportItem): boolean => {
       if (!selectedIds || selectedIds.size === 0) return false;
       const repKey = String(report.id ?? report.report_unique_id ?? "");
       return Boolean(
-        (report.id !== undefined && report.id !== null && (
-          selectedIds.has(report.id) ||
-          selectedIds.has(String(report.id)) ||
-          (!isNaN(Number(report.id)) && selectedIds.has(Number(report.id)))
-        )) ||
-        (report.report_unique_id && (
-          selectedIds.has(report.report_unique_id) ||
-          selectedIds.has(String(report.report_unique_id))
-        )) ||
-        selectedIds.has(repKey)
+        (report.id !== undefined &&
+          report.id !== null &&
+          (selectedIds.has(report.id) ||
+            selectedIds.has(String(report.id)) ||
+            (!isNaN(Number(report.id)) && selectedIds.has(Number(report.id))))) ||
+          (report.report_unique_id &&
+            (selectedIds.has(report.report_unique_id) ||
+              selectedIds.has(String(report.report_unique_id)))) ||
+          selectedIds.has(repKey)
       );
     },
     [selectedIds]
   );
-
-  // Select all visible on current page
-  // Select all visible on current page
-  const handleToggleSelectAll = useCallback(() => {
-    if (!onBatchSelect || !onDeselectAll) return;
-    const allSelected = paginatedReports.length > 0 && paginatedReports.every(isReportSelected);
-
-    const next = new Set(selectedIds);
-    paginatedReports.forEach((r) => {
-      const canonicalKey = String(r.id ?? r.report_unique_id ?? "");
-      next.delete(canonicalKey);
-      if (r.id !== undefined && r.id !== null) {
-        next.delete(r.id);
-        next.delete(String(r.id));
-        if (!isNaN(Number(r.id))) next.delete(Number(r.id));
-      }
-      if (r.report_unique_id) {
-        next.delete(r.report_unique_id);
-        next.delete(String(r.report_unique_id));
-      }
-
-      if (!allSelected && canonicalKey) {
-        next.add(canonicalKey);
-      }
-    });
-    onBatchSelect(next);
-  }, [paginatedReports, selectedIds, isReportSelected, onBatchSelect, onDeselectAll]);
 
   const toggleCommentExpand = (id: string | number) => {
     setExpandedComments((prev) => {
@@ -151,28 +115,23 @@ export default function RecordReportsCardGrid({
     );
   }
 
-  const isAllCurrentSelected =
-    paginatedReports.length > 0 && paginatedReports.every(isReportSelected);
-
   return (
-    <div className="space-y-4 w-full">
-      {/* Batch and Selection Header Toolbar (Hidden when Analytics is expanded) */}
+    <div className="@container space-y-4 w-full">
       {!hideBatchToolbar && (
         <TableBatchToolbar
           totalItems={totalItems}
           selectedCount={selectedIds.size}
           showExpandAll={false}
-          showingLabel={`Showing ${paginatedReports.length} of ${totalItems} reports`}
+          showingLabel={`Showing ${formatNumber(paginatedReports.length)} of ${formatNumber(totalItems)} reports`}
           showSelectedBadge={true}
           selectedBadgeLabel="selected"
         />
       )}
 
-      {/* Grid of Report Cards */}
       <DataCardGrid
         data={paginatedReports}
         keyExtractor={(rep) => String(rep.id ?? rep.report_unique_id)}
-        gridClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+        gridClassName="grid grid-cols-1 @[640px]:grid-cols-2 @[1060px]:grid-cols-3 gap-4"
         renderCard={(report: ReportItem) => {
           const reportKey = String(report.id ?? report.report_unique_id ?? "");
           const isSelected = isReportSelected(report);
@@ -190,6 +149,12 @@ export default function RecordReportsCardGrid({
           const lessonTitle = isBook ? getLessonTitle(report) : "";
           const isCommentExpanded = expandedComments.has(reportKey);
           const isEdited = isReportEdited(report);
+          const teacherLabel =
+            report.teacher_name ||
+            report.teacher ||
+            authStore.getUser?.()?.name ||
+            authStore.getUser?.()?.full_name ||
+            "Staff Teacher";
 
           const actionMenuItems = getReportMenuItems({
             report,
@@ -203,21 +168,26 @@ export default function RecordReportsCardGrid({
             onDelete,
           });
 
+          const metaChips = [
+            meta.studentId,
+            meta.roll ? `Roll ${meta.roll}` : "",
+            meta.group,
+          ].filter(Boolean);
+
           return (
-            <div
+            <article
               key={reportKey}
               onContextMenu={(e) => onContextMenu && onContextMenu(e, report)}
-              className={`rounded-2xl theme-bg-surface transition-all p-4 sm:p-5 flex flex-col justify-between space-y-3.5 relative group shadow-xs hover:shadow-md border-0 ${
+              className={`rounded-3xl transition-all duration-200 p-4 @[480px]:p-5 flex flex-col justify-between gap-3.5 relative border-0 shadow-xs hover:shadow-md ${
                 isSelected
-                  ? "bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/20 shadow-sm"
-                  : "hover:theme-bg-sub/10"
+                  ? "bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20"
+                  : "theme-bg-surface"
               }`}
             >
-              <div className="space-y-3">
-                {/* 1. Top Bar: Checkbox + Student Name + Sync Status + 3-Dots ActionMenu */}
+              <div className="space-y-3 min-w-0">
+                {/* 1. Header: Checkbox + Student Identity + Sync Pill + 3-Dot Menu */}
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* Reusable Enterprise Checkbox */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {onToggleSelect && (
                       <div
                         onClick={(e) => e.stopPropagation()}
@@ -233,128 +203,114 @@ export default function RecordReportsCardGrid({
                       </div>
                     )}
 
-                    {/* Student Name & Meta Details */}
-                    <div className="min-w-0 flex-1 text-left">
+                    <div className="min-w-0 flex-1 text-start">
                       <h3
-                        className="font-bold theme-text-primary text-sm truncate leading-tight"
+                        className="font-bold theme-text-primary text-sm truncate leading-snug"
                         title={report.student_name}
                       >
                         {report.student_name || "Unnamed Student"}
                       </h3>
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono theme-text-secondary mt-0.5 truncate">
-                        {meta.studentId && <span>{meta.studentId}</span>}
-                        {meta.roll && (
-                          <>
-                            {meta.studentId && <span className="opacity-40">·</span>}
-                            <span>Roll {meta.roll}</span>
-                          </>
-                        )}
-                        {meta.group && (
-                          <>
-                            {(meta.studentId || meta.roll) && <span className="opacity-40">·</span>}
-                            <span className="truncate max-w-[100px]">{meta.group}</span>
-                          </>
-                        )}
-                      </div>
+                      {metaChips.length > 0 && (
+                        <div className="text-[11px] font-mono theme-text-secondary truncate mt-0.5">
+                          {metaChips.join(" · ")}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Right Header: Sync Status & ActionMenu */}
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     {unsynced ? (
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/30 flex items-center gap-1"
-                        title="Pending sync to cloud database"
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center gap-1"
+                        title="Pending sync"
                       >
-                        <CloudIcon className="w-3 h-3 animate-pulse" />
-                        <span className="hidden sm:inline">Offline</span>
+                        <CloudIcon className="w-3 h-3" />
+                        <span>Offline</span>
                       </span>
                     ) : (
                       <span
-                        className="text-emerald-500 opacity-80"
-                        title="Synced to cloud database"
+                        className="w-6 h-6 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"
+                        title="Synced"
                       >
-                        <CloudIcon className="w-4 h-4" />
+                        <CloudIcon className="w-3.5 h-3.5" />
                       </span>
                     )}
-
                     <ActionMenu items={actionMenuItems} />
                   </div>
                 </div>
 
-                {/* 2. Metadata Bar: Date & Time, Session Name (Badge Quran/Book removed per requirement) */}
-                <div className="flex items-center justify-between gap-2 text-xs flex-wrap pt-0.5">
-                  <div className="flex items-center gap-1.5 theme-text-secondary font-mono text-[11px]">
-                    <span>
-                      {report.formattedReportDate ||
-                        report.date ||
-                        report.formattedDate ||
-                        "Today"}
-                    </span>
+                {/* 2. Date / Time & Session Pill */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-mono theme-text-secondary">
+                    {report.formattedReportDate || report.date || report.formattedDate || "Today"}
                     {(report.formattedGenerateTime || report.formattedTime || report.time) && (
-                      <>
-                        <span className="opacity-40">·</span>
-                        <span>{report.formattedGenerateTime || report.formattedTime || report.time}</span>
-                      </>
+                      <> · {report.formattedGenerateTime || report.formattedTime || report.time}</>
+                    )}
+                  </span>
+
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-app theme-text-secondary truncate max-w-[150px]">
+                    {report.session_name || "General Session"}
+                  </span>
+                </div>
+
+                {/* 3. Recitation Portions Well (Borderless Soft Surface) */}
+                <div className="p-3 rounded-2xl theme-bg-app text-start space-y-1.5 border-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
+                      {isBook ? "Lesson & Portions" : "Portions Recited"}
+                    </span>
+                    {isEdited && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold theme-accent">
+                        <EditIcon className="w-2.5 h-2.5" />
+                        <span>Edited</span>
+                      </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold theme-bg-sub/40 border theme-border theme-text-secondary truncate max-w-[140px]"
-                      title={report.session_name || "General Session"}
-                    >
-                      {report.session_name || "General Session"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3. Recitation Portions Box */}
-                <div className="p-2.5 rounded-xl theme-bg-sub/20 border theme-border text-left space-y-1">
-                  <div className="text-[10px] uppercase font-bold theme-text-secondary tracking-wider">
-                    {isBook ? "Lesson & Portions" : "Portions Recited"}
-                  </div>
                   {isBook ? (
                     <div className="space-y-0.5 text-xs">
-                      <div className="font-semibold theme-text-primary truncate">
+                      <div className="font-bold theme-text-primary truncate">
                         {bookTitle || "Subject / Book"}
                       </div>
-                      <div className="text-[11px] theme-text-secondary truncate">
-                        Lesson: {lessonTitle || "—"}
-                      </div>
-                      <div className="text-[11px] font-mono font-bold theme-accent">
+                      {lessonTitle && (
+                        <div className="text-[11px] theme-text-secondary truncate">
+                          {lessonTitle}
+                        </div>
+                      )}
+                      <div className="text-[11px] font-mono font-bold theme-accent pt-0.5">
                         {portions.length > 0
                           ? portions
                               .flatMap((jp) =>
-                                (jp.ranges || []).map((r) => {
-                                  const s = r.start || r.page_start;
-                                  const e = r.end || r.page_end;
-                                  if (s && e && String(s) !== String(e)) return `Page ${s}–${e}`;
-                                  if (s) return `Page ${s}`;
-                                  return "";
-                                }).filter(Boolean)
+                                (jp.ranges || [])
+                                  .map((r) => {
+                                    const s = r.start || r.page_start;
+                                    const e = r.end || r.page_end;
+                                    if (s && e && String(s) !== String(e)) return `Page ${s}–${e}`;
+                                    if (s) return `Page ${s}`;
+                                    return "";
+                                  })
+                                  .filter(Boolean)
                               )
-                              .join(", ") || `${report.totalPages || 0} Pages`
-                          : `${report.totalPages || 0} Pages`}
+                              .join(", ") || `${formatNumber(getTotalPages(report))} Pages`
+                          : `${formatNumber(getTotalPages(report))} Pages`}
                       </div>
                     </div>
                   ) : portions.length > 0 ? (
-                    <div className="space-y-0.5 text-xs font-mono max-h-20 overflow-y-auto pr-1">
+                    <div className="space-y-0.5 text-[11px] font-mono max-h-20 overflow-y-auto pe-1">
                       {portions.map((jp, idx) => {
                         const rangesStr = Array.isArray(jp.ranges)
                           ? jp.ranges
-                              .map((r) => `Page ${r.start || r.page_start || 0}–${r.end || r.page_end || 0}`)
+                              .map((r) => `${r.start || r.page_start || 0}–${r.end || r.page_end || 0}`)
                               .join(", ")
                           : "";
-                        const hasJuz = jp.juz !== undefined && jp.juz !== null && String(jp.juz).trim() !== "";
+                        const hasJuz =
+                          jp.juz !== undefined && jp.juz !== null && String(jp.juz).trim() !== "";
                         return (
-                          <div key={idx} className="flex items-center gap-1.5 text-[11px]">
-                            {hasJuz ? (
-                              <span className="font-bold theme-accent shrink-0">Juz {jp.juz}:</span>
-                            ) : (
-                              <span className="font-bold theme-accent shrink-0">Page:</span>
-                            )}
-                            <span className="theme-text-primary font-medium break-words">
+                          <div key={idx} className="flex items-center gap-1.5">
+                            <span className="font-bold theme-accent shrink-0">
+                              {hasJuz ? `Juz ${jp.juz}:` : "Pages:"}
+                            </span>
+                            <span className="theme-text-primary font-medium truncate">
                               {rangesStr || "—"}
                             </span>
                           </div>
@@ -366,110 +322,73 @@ export default function RecordReportsCardGrid({
                   )}
                 </div>
 
-                {/* 4. KPI Performance Metrics Row (Pages, Mistakes, Stucks with text-only error color) */}
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  {/* Total Pages */}
-                  <div className="p-2 rounded-xl theme-bg-sub/20 border theme-border">
-                    <span className="text-[10px] theme-text-secondary block font-medium">Pages</span>
-                    <span className="text-sm font-bold font-mono theme-accent">
-                      {getTotalPages(report)}
+                {/* 4. Compact 3-Metric Strip (Pages / Mistakes / Stucks) */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="py-2 px-2 rounded-2xl bg-[var(--accent-main)]/8">
+                    <span className="text-[10px] theme-text-secondary block font-semibold">Pages</span>
+                    <span className="text-sm font-extrabold font-mono theme-accent">
+                      {formatNumber(getTotalPages(report))}
                     </span>
                   </div>
 
-                  {/* Mistakes */}
-                  <div className="p-2 rounded-xl theme-bg-sub/20 border-0">
-                    <span className="text-[10px] theme-text-secondary block font-medium">Mistakes</span>
-                    <span className={`text-sm font-bold font-mono ${mistakes.length > 0 ? "text-rose-500" : "theme-text-secondary"}`}>
-                      {mistakes.length}
+                  <div
+                    className={`py-2 px-2 rounded-2xl ${
+                      mistakes.length > 0 ? "bg-rose-500/10" : "theme-bg-app"
+                    }`}
+                  >
+                    <span className="text-[10px] theme-text-secondary block font-semibold">Mistakes</span>
+                    <span
+                      className={`text-sm font-extrabold font-mono ${
+                        mistakes.length > 0 ? "text-rose-500" : "theme-text-secondary"
+                      }`}
+                    >
+                      {formatNumber(mistakes.length)}
                     </span>
                   </div>
 
-                  {/* Stucks */}
-                  <div className="p-2 rounded-xl theme-bg-sub/20 border-0">
-                    <span className="text-[10px] theme-text-secondary block font-medium">Stucks</span>
-                    <span className={`text-sm font-bold font-mono ${stucks.length > 0 ? "text-amber-500" : "theme-text-secondary"}`}>
-                      {stucks.length}
+                  <div
+                    className={`py-2 px-2 rounded-2xl ${
+                      stucks.length > 0 ? "bg-amber-500/10" : "theme-bg-app"
+                    }`}
+                  >
+                    <span className="text-[10px] theme-text-secondary block font-semibold">Stucks</span>
+                    <span
+                      className={`text-sm font-extrabold font-mono ${
+                        stucks.length > 0 ? "text-amber-600 dark:text-amber-400" : "theme-text-secondary"
+                      }`}
+                    >
+                      {formatNumber(stucks.length)}
                     </span>
                   </div>
                 </div>
 
-                {/* 5. Comments Section (if present) */}
+                {/* 5. Optional Teacher Comment */}
                 {report.comment && report.comment.trim() && (
-                  <div className="text-left text-xs p-2 rounded-xl theme-bg-sub/20 border-0">
-                    <p
-                      className={`theme-text-primary italic leading-relaxed break-words ${
-                        isCommentExpanded ? "" : "line-clamp-2"
-                      }`}
-                      onClick={() => toggleCommentExpand(reportKey)}
-                      title="Click to toggle full comment"
-                    >
-                      "{report.comment.trim()}"
-                    </p>
-                  </div>
+                  <p
+                    className={`text-xs theme-text-secondary italic leading-relaxed px-3 py-2 rounded-2xl theme-bg-app cursor-pointer break-words ${
+                      isCommentExpanded ? "" : "line-clamp-2"
+                    }`}
+                    onClick={() => toggleCommentExpand(reportKey)}
+                    title="Click to toggle full comment"
+                  >
+                    {report.comment.trim()}
+                  </p>
                 )}
               </div>
 
-              {/* 6. Card Footer: REPORT ID, REPORTED BY, Edited Badge & Quick Actions */}
-              <div className="pt-2.5 border-t theme-border flex items-center justify-between gap-2 text-[11px] font-mono theme-text-secondary select-none flex-wrap">
-                <div className="flex items-center gap-2 truncate max-w-full flex-wrap">
-                  <span className="text-[10px] font-bold opacity-75">REPORT ID:</span>
-                  <span className="theme-text-primary font-semibold">
-                    {report.report_unique_id || `#${report.id}`}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono opacity-90 pl-1.5 border-l theme-border">
-                    <span className="font-bold opacity-75">REPORTED BY:</span>
-                    <span className="theme-text-primary font-semibold">
-                      {report.teacher_name || report.teacher || authStore.getUser?.()?.name || authStore.getUser?.()?.full_name || "Staff Teacher"}
-                    </span>
-                  </span>
-
-                  {isEdited && (
-                    <span className="inline-flex items-center gap-1 theme-accent text-[10px] font-semibold">
-                      <EditIcon className="w-3 h-3 theme-accent" />
-                      <span>Edited</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Quick Action Buttons */}
-                <div className="flex items-center gap-1 shrink-0 ml-auto">
-                  {onEdit && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEdit(report);
-                      }}
-                      className="p-1 rounded-lg hover:theme-bg-sub theme-text-secondary hover:theme-text-primary transition-colors cursor-pointer"
-                      title="Edit Report"
-                      aria-label="Edit Report"
-                    >
-                      <EditIcon className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  {onDelete && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(report);
-                      }}
-                      className="p-1 rounded-lg hover:bg-rose-500/10 theme-text-secondary hover:text-rose-400 transition-colors cursor-pointer"
-                      title="Delete Report"
-                      aria-label="Delete Report"
-                    >
-                      <TrashIcon className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              {/* 6. Clean Borderless Footer (Edit/Delete live inside 3-dot ActionMenu) */}
+              <div className="pt-2 flex items-center gap-2 min-w-0 truncate text-[11px] font-mono theme-text-secondary">
+                <span className="font-bold theme-text-primary shrink-0">
+                  {report.report_unique_id || `#${report.id}`}
+                </span>
+                <span className="opacity-35">·</span>
+                <span className="truncate">{teacherLabel}</span>
               </div>
-            </div>
+            </article>
           );
         }}
       />
 
-      {/* Enterprise Reusable Pagination Controls */}
       {totalItems > 0 && (
         <Pagination
           currentPage={safeCurrentPage}
@@ -480,7 +399,7 @@ export default function RecordReportsCardGrid({
             setPageSize(newSize);
             setCurrentPage(1);
           }}
-          pageSizeOptions={[10, 20, 50, 100]}
+          pageSizeOptions={[12, 24, 48, 96]}
           itemLabel="reports"
         />
       )}

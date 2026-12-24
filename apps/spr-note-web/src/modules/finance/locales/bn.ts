@@ -429,6 +429,13 @@ export const financeBn = {
   voucherVolumeLabel: 'মোট পোস্টকৃত পরিমাণ',
   departmentLabel: 'বিভাগ',
   periodLabel: 'সময়কাল',
+  targetScopeLabel: 'টার্গেট স্কোপ',
+  allDepartments: 'সকল বিভাগ',
+  allSections: 'সকল সেকশন',
+  academicYearRequired: 'অনুগ্রহ করে একটি শিক্ষাবর্ষ নির্বাচন করুন',
+  cardViewLabel: 'কার্ড ভিউ',
+  tableViewLabel: 'টেবিল ভিউ',
+  sectionLabel: 'সেকশন',
 };
 
 export default financeBn;

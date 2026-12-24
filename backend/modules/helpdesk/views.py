@@ -10,6 +10,9 @@ from core.views.notifications import (
     ManualBroadcastViewSet,
 )
 from .announcements import AcademyAnnouncementViewSet
+from .tickets import HelpdeskTicketViewSet
+from .bug_reports import SystemBugReportViewSet
+from .chat import ChatConversationViewSet
 
 __all__ = [
     'InAppNotificationViewSet',
@@ -19,4 +22,7 @@ __all__ = [
     'NotificationDispatchLogViewSet',
     'ManualBroadcastViewSet',
     'AcademyAnnouncementViewSet',
+    'HelpdeskTicketViewSet',
+    'SystemBugReportViewSet',
+    'ChatConversationViewSet',
 ]

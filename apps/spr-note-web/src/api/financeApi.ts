@@ -210,7 +210,9 @@ export const financeApi = {
     custom_monthly_amount?: number | string;
     due_date: string;
     student_id?: string;
+    department_id?: string;
     class_id?: string;
+    section_id?: string;
     group_id?: string;
     branch_id?: string;
   }): Promise<{ message: string; created_count: number; skipped_count: number }> =>

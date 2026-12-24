@@ -266,7 +266,7 @@ def build_branded_email_html(
     """
     Renders a clean, modern responsive institutional HTML email wrapper.
     """
-    inst_name = html.escape(getattr(institution, "name", "SPR Note") or "SPR Note")
+    inst_name = html.escape(getattr(institution, "name", "TaleemOS") or "TaleemOS")
     safe_subject = html.escape(subject or inst_name)
     paragraphs = [
         f"<p style='margin:0 0 12px 0;color:#1f2937;font-size:15px;line-height:1.65;'>{html.escape(line)}</p>"

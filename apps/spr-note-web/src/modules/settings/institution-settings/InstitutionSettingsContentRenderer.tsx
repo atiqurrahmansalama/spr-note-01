@@ -33,6 +33,7 @@ import {
 import TrashRestorationView from "@/modules/admin/TrashRestorationView";
 import { SystemEnvironmentPanel } from "./SystemEnvironmentPanel";
 import { EmailTemplatesPreviewPanel } from "./EmailTemplatesPreviewPanel";
+import { NotificationPoliciesSettingsPanel } from "./NotificationPoliciesSettingsPanel";
 import { ReleaseManagementView } from "@/modules/version-control";
 import AttendanceSettingsView from "@/modules/attendance/AttendanceSettingsView";
 import { FinanceSettingsPanel } from "@/modules/finance/components/settings/FinanceSettingsPanel";
@@ -281,6 +282,13 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
       {currentRenderSection === "finance-payroll-setup" && (
         <div className="w-full animate-fade-in">
           <FinanceSettingsPanel section="payroll-setup" />
+        </div>
+      )}
+
+      {/* Section 4.8: Notification Timing & Policies */}
+      {currentRenderSection === "notification-policies" && (
+        <div className="w-full animate-fade-in">
+          <NotificationPoliciesSettingsPanel />
         </div>
       )}
 

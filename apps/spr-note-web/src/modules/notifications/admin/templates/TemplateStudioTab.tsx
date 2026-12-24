@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
-import CustomInput from '@/components/ui/custom-input';
+import FilterBox from '@/components/ui/FilterBox';
 import ActionMenu from '@/components/ui/ActionMenu';
 import {
   TemplateIcon,
   EditIcon,
   TrashIcon,
-  SearchIcon,
   SendIcon,
   BellIcon,
   MessageSquareIcon,
@@ -41,9 +40,7 @@ const CHANNEL_ICON_MAP: Record<string, React.ComponentType<{ className?: string 
 
 /**
  * TemplateStudioTab
- * Clean borderless multi-language smart template studio supporting
- * Super Admin Global Default templates (read-only for campus admins)
- * and direct admin-only "Test to Me" previews.
+ * Clean borderless multi-language smart template studio powered by FilterBox.
  */
 export default function TemplateStudioTab({
   templates,
@@ -53,9 +50,14 @@ export default function TemplateStudioTab({
   onOpenTemplateDrawer,
   onDeleteTemplate,
   onQuickTestTemplate,
+  onRefreshData,
 }: TemplateStudioTabProps) {
   const { t, formatNumber, language } = useNotificationsAdminTranslation();
-  const activeLocaleKey = (['en', 'bn', 'ar', 'ur'].includes(language) ? language : 'en') as 'en' | 'bn' | 'ar' | 'ur';
+  const activeLocaleKey = (['en', 'bn', 'ar', 'ur'].includes(language) ? language : 'en') as
+    | 'en'
+    | 'bn'
+    | 'ar'
+    | 'ur';
   const isRtlLocale = activeLocaleKey === 'ar' || activeLocaleKey === 'ur';
 
   const resolveTplText = (
@@ -70,7 +72,6 @@ export default function TemplateStudioTab({
     return fallback || '';
   };
 
-  const [search, setSearch] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
 
   const categoryFilters = useMemo(
@@ -90,79 +91,46 @@ export default function TemplateStudioTab({
     const allowedEvents = new Set(['NEW_ADMISSION', 'DAILY_REPORT_SAVED', 'CUSTOM']);
     return (Array.isArray(templates) ? templates : []).filter((tpl) => {
       if (!tpl) return false;
-      if (tpl.is_system_default && !tpl.is_global_default && !allowedEvents.has(tpl.event_type)) return false;
-      if (categoryFilter !== 'ALL' && tpl.event_type !== categoryFilter) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const nameAll = [tpl.name || '', ...Object.values(tpl.name_i18n || {})].join(' ').toLowerCase();
-        const subjectAll = [tpl.subject || '', ...Object.values(tpl.subject_i18n || {})].join(' ').toLowerCase();
-        const bodyAll = [tpl.body || '', ...Object.values(tpl.body_i18n || {})].join(' ').toLowerCase();
-        return (
-          nameAll.includes(q) ||
-          subjectAll.includes(q) ||
-          bodyAll.includes(q) ||
-          (tpl.scope_id || '').toLowerCase().includes(q)
-        );
+      if (tpl.is_system_default && !tpl.is_global_default && !allowedEvents.has(tpl.event_type)) {
+        return false;
       }
+      if (categoryFilter !== 'ALL' && tpl.event_type !== categoryFilter) return false;
       return true;
     });
-  }, [templates, categoryFilter, search]);
+  }, [templates, categoryFilter]);
 
   return (
-    <div className="@container space-y-5 animate-fade-in text-start">
-      {/* Compact Header Summary (primary Create button lives cleanly in TabSwitcher) */}
-      <div className="p-5 theme-radius-card border-0 theme-bg-surface flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0">
-            <TemplateIcon className="w-5 h-5" />
-          </div>
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm @[580px]:text-base font-bold theme-text-primary">
-                {t('templates.title', 'DocLab Smart Template Studio')}
-              </h3>
-              {!loading && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-app theme-text-secondary border-0">
-                  {t('templates.countBadge', '{{count}} Templates', {
-                    count: formatNumber(filteredTemplates.length),
-                  })}
-                </span>
-              )}
+    <div className="@container space-y-4 animate-fade-in text-start">
+      {/* Reusable Top FilterBox (No Search Bar, No DocLab Banner) */}
+      <FilterBox
+        collapsible={false}
+        hasActiveFilters={categoryFilter !== 'ALL'}
+        activeFilterCount={categoryFilter !== 'ALL' ? 1 : 0}
+        onResetFilters={() => setCategoryFilter('ALL')}
+        onRefresh={onRefreshData}
+        isRefreshing={loading}
+        primaryRow={
+          <div className="flex flex-col @[480px]:flex-row @[480px]:items-end justify-between gap-3">
+            <div className="w-full @[480px]:w-72">
+              <CustomSelect
+                label={t('templates.filterLabel', 'Trigger Category')}
+                options={categoryFilters}
+                value={categoryFilter}
+                onChange={(val: string) => setCategoryFilter(val || 'ALL')}
+                size="sm"
+              />
             </div>
-            <p className="text-xs theme-text-secondary leading-relaxed max-w-2xl">
-              {t(
-                'templates.subtitleGlobal',
-                'Author templates across 4 languages. Global Default templates managed by Super Admins apply automatically unless your campus defines its own.'
-              )}
-            </p>
-          </div>
-        </div>
-      </div>
 
-      {/* Borderless Search & Filter Toolbar */}
-      <div className="flex flex-col @[580px]:flex-row items-stretch @[580px]:items-center gap-3">
-        <div className="w-full @[580px]:flex-1">
-          <CustomInput
-            size="md"
-            leftIcon={SearchIcon}
-            placeholder={t(
-              'templates.searchPlaceholder',
-              'Search templates by name, keyword or body...'
+            {!loading && (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold theme-bg-app theme-text-secondary border-0 self-start @[480px]:self-end mb-1">
+                {t('templates.countBadge', '{{count}} Templates', {
+                  count: formatNumber(filteredTemplates.length),
+                })}
+              </span>
             )}
-            value={search}
-            onChange={(val: string) => setSearch(val)}
-          />
-        </div>
-
-        <div className="w-full @[580px]:w-64 shrink-0">
-          <CustomSelect
-            options={categoryFilters}
-            value={categoryFilter}
-            onChange={(val: string) => setCategoryFilter(val)}
-            size="md"
-          />
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {/* Templates Grid / Skeleton */}
       {loading ? (
@@ -170,7 +138,7 @@ export default function TemplateStudioTab({
           {[0, 1, 2].map((idx) => (
             <div
               key={idx}
-              className="p-5 theme-radius-card border-0 theme-bg-surface shadow-xs space-y-4 animate-pulse"
+              className="p-5 rounded-3xl border-0 theme-bg-surface shadow-xs space-y-4 animate-pulse"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-2 flex-1">
@@ -179,7 +147,7 @@ export default function TemplateStudioTab({
                 </div>
                 <div className="w-7 h-7 rounded-lg theme-bg-app shrink-0" />
               </div>
-              <div className="h-24 w-full theme-radius-card-inner theme-bg-app" />
+              <div className="h-24 w-full rounded-2xl theme-bg-app" />
               <div className="flex items-center justify-between pt-1">
                 <div className="h-3 w-24 rounded theme-bg-app" />
                 <div className="h-7 w-28 rounded-xl theme-bg-app" />
@@ -188,7 +156,7 @@ export default function TemplateStudioTab({
           ))}
         </div>
       ) : filteredTemplates.length === 0 ? (
-        <div className="py-14 px-6 theme-radius-card border-0 theme-bg-surface shadow-xs text-center space-y-3">
+        <div className="py-14 px-6 rounded-3xl border-0 theme-bg-surface shadow-xs text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl theme-bg-app flex items-center justify-center mx-auto theme-accent">
             <TemplateIcon className="w-6 h-6" />
           </div>
@@ -247,10 +215,9 @@ export default function TemplateStudioTab({
             return (
               <article
                 key={tpl.id}
-                className="p-5 theme-radius-card border-0 ring-0 theme-bg-surface hover:theme-bg-elevated/35 transition-colors shadow-xs flex flex-col justify-between gap-4"
+                className="p-5 rounded-3xl border-0 ring-0 theme-bg-surface hover:theme-bg-elevated/35 transition-colors shadow-xs flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3.5 min-w-0">
-                  {/* Card Header */}
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 space-y-1">
                       <h4 className="text-sm font-bold theme-text-primary leading-snug truncate">
@@ -267,7 +234,6 @@ export default function TemplateStudioTab({
                     {actionItems.length > 0 && <ActionMenu items={actionItems} />}
                   </div>
 
-                  {/* Badges, Authored Languages & Channel Pills */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isGlobalLocked && (
                       <span
@@ -308,10 +274,9 @@ export default function TemplateStudioTab({
                       })}
                   </div>
 
-                  {/* Message Body Preview Well */}
                   <div
                     dir={isRtlLocale && tpl.body_i18n?.[activeLocaleKey] ? 'rtl' : 'ltr'}
-                    className="p-3.5 theme-radius-card-inner theme-bg-app border-0 space-y-1.5"
+                    className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-1.5"
                   >
                     {displaySubject && (
                       <div className="text-[11px] font-bold theme-text-primary truncate">
@@ -324,7 +289,6 @@ export default function TemplateStudioTab({
                   </div>
                 </div>
 
-                {/* Footer Actions */}
                 <div className="pt-1 flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[11px] font-medium theme-text-secondary tabular-nums">
                     {formatNumber(metrics.charCount)} {t('templates.charsLabel', 'Chars')} ·{' '}

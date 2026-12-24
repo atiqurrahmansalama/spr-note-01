@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import CustomSelect from '@/components/ui/CustomSelect';
-import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
+import ViewModeToggle from '@/components/ui/ViewModeToggle';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import ActionMenu from '@/components/ui/ActionMenu';
 import EmptyState from '@/components/ui/EmptyState';
@@ -12,6 +13,8 @@ import {
   RefreshIcon,
 } from '@/components/ui/Icons';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
 import { useApprovalQueue } from '../hooks';
 import { ApprovalStatusBadge } from './ApprovalStatusBadge';
 import { ApprovalReviewDrawer } from './ApprovalReviewDrawer';
@@ -20,30 +23,24 @@ import type { ApprovalDomain, ApprovalRequestItem } from '../types';
 
 export interface ApprovalQueuePanelProps {
   domain?: ApprovalDomain;
-  title?: string;
-  subtitle?: string;
 }
 
 export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
   domain = 'ALL',
-  title,
-  subtitle,
 }) => {
   const { t, formatDate, formatNumber } = useApprovalsTranslation();
   const { openDrawer, closeDrawer } = useRightSidebar();
+  const [globalQuery, setGlobalQuery] = useGlobalPageSearch();
 
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [activeDomainFilter, setActiveDomainFilter] = useState<string>(domain);
 
   const {
     requests,
-    summary,
     statusFilter,
     setStatusFilter,
-    searchQuery,
     setSearchQuery,
     loading,
-    actingId,
     loadQueue,
     handleApprove,
     handleReject,
@@ -52,9 +49,17 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
     initialStatus: 'PENDING,IN_REVIEW',
   });
 
+  // Mirror top Global Search input directly into the approval queue query
+  useEffect(() => {
+    setSearchQuery(globalQuery);
+  }, [globalQuery, setSearchQuery]);
+
+  useGlobalRefreshListener(() => {
+    void loadQueue();
+  });
+
   const [selectedRequest, setSelectedRequest] = useState<ApprovalRequestItem | null>(null);
 
-  // Register Right Sidebar Drawer for Reviewing & Decision
   useDrawerRegistration(
     'approval_review_drawer',
     (params) => {
@@ -64,7 +69,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
 
       return {
         title: `${t('reviewAction', 'Review & Adjust')} — ${targetReq.tracking_code}`,
-        category: t('queueTitle', 'Pending Approvals'),
+        category: t('queueTitle', 'Approvals & Decisions'),
         size: 'md' as const,
         content: (
           <ApprovalReviewDrawer
@@ -100,7 +105,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
 
   const domainFilterOptions = useMemo(
     () => [
-      { value: 'ALL', label: 'All Domains' },
+      { value: 'ALL', label: t('allDomains', 'All Domains') },
       { value: 'STAFF_ONBOARDING', label: t('domainStaffOnboarding', 'Staff Onboarding') },
       { value: 'STUDENT_ADMISSION', label: t('domainStudentAdmission', 'Student Admission') },
       { value: 'STAFF_LEAVE', label: t('domainStaffLeave', 'Staff Leave') },
@@ -108,6 +113,36 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
     ],
     [t]
   );
+
+  const hasActiveFilters =
+    Boolean(globalQuery.trim()) ||
+    activeDomainFilter !== domain ||
+    statusFilter !== 'PENDING,IN_REVIEW';
+
+  const activeFilterCount =
+    (globalQuery.trim() ? 1 : 0) +
+    (activeDomainFilter !== domain ? 1 : 0) +
+    (statusFilter !== 'PENDING,IN_REVIEW' ? 1 : 0);
+
+  const handleResetFilters = () => {
+    setGlobalQuery('');
+    setActiveDomainFilter(domain);
+    setStatusFilter('PENDING,IN_REVIEW');
+  };
+
+  const scopeItems = useMemo<FilterBoxScopeItem[]>(() => {
+    const items: FilterBoxScopeItem[] = [];
+    if (globalQuery.trim()) {
+      items.push({ label: t('searchLabel', 'Search'), value: `"${globalQuery.trim()}"` });
+    }
+    if (activeDomainFilter !== 'ALL') {
+      const matched = domainFilterOptions.find((o) => o.value === activeDomainFilter);
+      if (matched) items.push({ label: t('colDomain', 'Domain'), value: matched.label });
+    }
+    const statusMatch = statusOptions.find((o) => o.value === statusFilter);
+    if (statusMatch) items.push({ label: t('colStatus', 'Status'), value: statusMatch.label });
+    return items;
+  }, [activeDomainFilter, domainFilterOptions, globalQuery, statusFilter, statusOptions, t]);
 
   const buildActionItems = (item: ApprovalRequestItem) => {
     const isPending = item.status === 'PENDING' || item.status === 'IN_REVIEW';
@@ -177,7 +212,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
               minWidth: 150,
               render: (item: ApprovalRequestItem) => (
                 <span className="text-xs font-semibold theme-text-secondary">
-                  {item.domain.replace('_', ' ')}
+                  {item.domain.replace(/_/g, ' ')}
                 </span>
               ),
             },
@@ -264,57 +299,54 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
         ),
       },
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [domain, formatDate, formatNumber, t]
   );
 
   return (
     <div className="space-y-4 @container animate-fade-in text-start">
-      {/* Optional Custom Header Banner if provided */}
-      {title && (
-        <div className="p-4 rounded-3xl theme-bg-surface shadow-xs flex items-center justify-between gap-4 border-0">
-          <div>
-            <h3 className="text-base font-bold theme-text-primary">{title}</h3>
-            {subtitle && <p className="text-xs theme-text-secondary mt-0.5">{subtitle}</p>}
-          </div>
-          <span className="text-xs font-mono font-bold px-3 py-1 rounded-xl theme-bg-tile theme-text-secondary">
-            {formatNumber(requests.length)} {t('requestsCount', 'Requests')}
-          </span>
-        </div>
-      )}
-
-      {/* Toolbar: Search, Status Dropdown, and Card/Table View Mode */}
-      <DataViewToolbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={t('searchPlaceholder', 'Search applicant, tracking code, phone, email...')}
-        searchVariant="app"
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        tableLabel={t('tableView', 'Table View')}
-        cardsLabel={t('cardGrid', 'Card Grid')}
-        filterElement={
-          <div className="flex flex-wrap items-center gap-2 w-full @[600px]:w-auto">
+      {/* Reused FilterBox (Search powered by top Global Search bar) */}
+      <FilterBox
+        variant="card"
+        showCardWrapper={true}
+        collapsible={false}
+        hasActiveFilters={hasActiveFilters}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={handleResetFilters}
+        resetLabel={t('resetFilters', 'Reset Filters')}
+        scopeItems={scopeItems}
+        className="!rounded-3xl p-3 @[520px]:p-4"
+        primaryRow={
+          <div className={`grid gap-3 w-full items-end ${domain === 'ALL' ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {domain === 'ALL' && (
-              <div className="w-full @[400px]:w-44">
-                <CustomSelect
-                  value={activeDomainFilter}
-                  onChange={(val: string) => setActiveDomainFilter(val || 'ALL')}
-                  options={domainFilterOptions}
-                />
-              </div>
-            )}
-            <div className="w-full @[400px]:w-44">
               <CustomSelect
-                value={statusFilter}
-                onChange={(val: string) => setStatusFilter(val || 'PENDING,IN_REVIEW')}
-                options={statusOptions}
+                label={t('colDomain', 'Domain')}
+                value={activeDomainFilter}
+                onChange={(val: string) => setActiveDomainFilter(val || 'ALL')}
+                options={domainFilterOptions}
+                searchable={false}
               />
-            </div>
+            )}
+            <CustomSelect
+              label={t('colStatus', 'Status')}
+              value={statusFilter}
+              onChange={(val: string) => setStatusFilter(val || 'PENDING,IN_REVIEW')}
+              options={statusOptions}
+              searchable={false}
+            />
           </div>
+        }
+        footerActions={
+          <ViewModeToggle
+            viewMode={viewMode}
+            onChange={setViewMode}
+            tableLabel={t('tableView', 'Table')}
+            cardsLabel={t('cardGrid', 'Cards')}
+            className="!py-1.5 !px-3 !rounded-xl"
+          />
         }
       />
 
-      {/* Empty State */}
       {loading ? (
         <div className="p-12 text-center text-xs theme-text-secondary">
           {t('loadingQueue', 'Loading approval queue...')}
@@ -329,31 +361,29 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
           title={t('allCaughtUp', 'All Caught Up')}
           description={t('noRequestsFound', 'No approval requests match your criteria')}
           action={
-            searchQuery.trim() !== '' || activeDomainFilter !== 'ALL' || statusFilter !== 'PENDING,IN_REVIEW'
+            hasActiveFilters
               ? {
                   label: t('resetFilters', 'Reset Filters'),
                   icon: RefreshIcon,
                   variant: 'surface',
                   size: 'sm',
-                  onClick: () => {
-                    setSearchQuery('');
-                    setActiveDomainFilter('ALL');
-                    setStatusFilter('PENDING,IN_REVIEW');
-                  },
+                  onClick: handleResetFilters,
                 }
               : undefined
           }
           className="rounded-3xl theme-bg-surface shadow-xs py-10 @[560px]:py-12"
         />
       ) : viewMode === 'table' ? (
-        <DataTable
-          columns={tableColumns}
-          data={requests}
-          keyExtractor={(item) => item.id}
-          onRowClick={(item) => handleOpenReviewDrawer(item)}
-        />
+        <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip">
+          <DataTable
+            columns={tableColumns}
+            data={requests}
+            keyExtractor={(item) => item.id}
+            onRowClick={(item) => handleOpenReviewDrawer(item)}
+            transparent
+          />
+        </div>
       ) : (
-        /* Card Grid View */
         <div className="grid grid-cols-1 @[540px]:grid-cols-2 @[900px]:grid-cols-3 gap-4 border-0">
           {requests.map((item) => (
             <div
@@ -403,7 +433,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
                   {formatDate(item.created_at)}
                 </span>
                 <span className="text-[11px] font-semibold theme-accent">
-                  {t('reviewAction', 'Review & Adjust')} →
+                  {t('reviewAction', 'Review & Adjust')}
                 </span>
               </div>
             </div>
@@ -415,4 +445,3 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
 };
 
 export default ApprovalQueuePanel;
-

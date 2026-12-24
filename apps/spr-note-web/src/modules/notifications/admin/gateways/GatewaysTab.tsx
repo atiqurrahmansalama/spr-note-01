@@ -7,9 +7,7 @@ import {
   EditIcon,
   TrashIcon,
   SendIcon,
-  SparklesIcon,
-  CheckCircle2Icon,
-  AlertTriangleIcon,
+  RefreshIcon,
 } from '@/components/ui/Icons';
 import { getGatewayBalance } from '../../services/notificationApi';
 import { useToast } from '@/context/ToastContext';
@@ -49,45 +47,33 @@ export default function GatewaysTab({
   };
 
   return (
-    <div className="space-y-6 animate-fade-in text-left">
-      {/* Top Banner Guide */}
-      <div className="p-4 sm:p-5 rounded-2xl border theme-border theme-bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <SignalIcon className="w-5 h-5 theme-accent" />
-            <h3 className="text-sm sm:text-base font-bold theme-text-primary">
-              Multi-Channel Messaging Gateways
-            </h3>
-          </div>
-          <p className="text-xs theme-text-secondary leading-relaxed max-w-2xl">
-            Configure enterprise SMS gateways (SSL Wireless, Greenweb, Twilio), WhatsApp Cloud API, and SMTP email servers to enable automated notifications.
-          </p>
-        </div>
-
-        <CustomButton
-          type="button"
-          variant="primary"
-          size="sm"
-          icon={PlusIcon}
-          onClick={() => onOpenGatewayDrawer(null)}
-        >
-          Add Gateway Provider
-        </CustomButton>
-      </div>
-
-      {/* Gateways Grid */}
+    <div className="@container space-y-4 animate-fade-in text-start">
       {loading ? (
-        <div className="py-16 text-center text-xs theme-text-secondary">
-          Loading notification gateways...
+        <div className="grid grid-cols-1 @[640px]:grid-cols-2 @[1024px]:grid-cols-3 gap-4">
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              className="p-5 rounded-3xl theme-bg-surface shadow-xs space-y-4 animate-pulse border-0"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl theme-bg-app shrink-0" />
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-4 w-2/3 rounded-lg theme-bg-app" />
+                  <div className="h-3 w-1/3 rounded-lg theme-bg-app" />
+                </div>
+              </div>
+              <div className="h-16 rounded-2xl theme-bg-app" />
+            </div>
+          ))}
         </div>
       ) : gateways.length === 0 ? (
-        <div className="py-16 px-4 rounded-2xl border border-dashed theme-border text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl theme-bg-sub border theme-border flex items-center justify-center mx-auto theme-accent">
+        <div className="py-14 px-6 rounded-3xl theme-bg-surface shadow-xs border-0 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl theme-bg-app flex items-center justify-center mx-auto theme-accent">
             <SignalIcon className="w-6 h-6" />
           </div>
           <h4 className="text-sm font-bold theme-text-primary">No Gateways Configured</h4>
           <p className="text-xs theme-text-secondary max-w-md mx-auto">
-            In-app bell notifications work out of the box. Add SMS or WhatsApp credentials to send instant phone alerts.
+            In-app bell notifications work out of the box. Add SMS, WhatsApp, Email, or Telegram credentials to unlock automated delivery channels in Trigger Rules.
           </p>
           <CustomButton
             type="button"
@@ -100,7 +86,7 @@ export default function GatewaysTab({
           </CustomButton>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @[640px]:grid-cols-2 @[1024px]:grid-cols-3 gap-4">
           {gateways.map((gw) => {
             const actionItems = [
               {
@@ -122,87 +108,100 @@ export default function GatewaysTab({
             ];
 
             return (
-              <div
+              <article
                 key={gw.id}
-                className="p-4 rounded-2xl border theme-border theme-bg-surface hover:theme-bg-sub/20 transition-all shadow-xs flex flex-col justify-between space-y-4"
+                className="p-5 rounded-3xl theme-bg-surface hover:theme-bg-elevated/30 border-0 ring-0 transition-colors shadow-xs flex flex-col justify-between gap-4"
               >
-                <div className="space-y-3">
-                  {/* Top Bar: Provider Name & Status */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl theme-bg-sub flex items-center justify-center font-bold text-sm theme-accent">
+                <div className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                          gw.is_active
+                            ? 'bg-[var(--accent-main)]/15 theme-accent'
+                            : 'theme-bg-app theme-text-secondary'
+                        }`}
+                      >
                         <SignalIcon className="w-5 h-5" />
                       </div>
-                      <div>
-                        <h4 className="text-sm font-bold theme-text-primary leading-tight">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold theme-text-primary truncate leading-tight">
                           {gw.provider_name.replace(/_/g, ' ')}
                         </h4>
                         <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
-                          {gw.gateway_type}
+                          {gw.gateway_type.replace(/_/g, ' ')}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border-0 ${
                           gw.is_active
-                            ? 'theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20'
-                            : 'theme-bg-sub theme-text-secondary border theme-border'
+                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                            : 'theme-bg-app theme-text-secondary'
                         }`}
                       >
-                        {gw.is_active ? 'Active' : 'Inactive'}
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            gw.is_active ? 'bg-emerald-500' : 'bg-current opacity-50'
+                          }`}
+                        />
+                        {gw.is_active ? 'Active' : 'Paused'}
                       </span>
                       <ActionMenu items={actionItems} />
                     </div>
                   </div>
 
-                  {/* Metadata Chips */}
-                  <div className="p-2.5 rounded-xl theme-bg-sub/70 border theme-border space-y-1.5 text-xs">
+                  <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-2 text-xs">
                     {gw.sender_id_or_phone && (
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="theme-text-secondary">Sender ID / Mask:</span>
-                        <span className="font-mono font-bold theme-text-primary">{gw.sender_id_or_phone}</span>
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="theme-text-secondary">Sender ID</span>
+                        <span className="font-mono font-bold theme-text-primary truncate">
+                          {gw.sender_id_or_phone}
+                        </span>
                       </div>
                     )}
                     {gw.balance_cache !== undefined && gw.balance_cache !== null && (
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="theme-text-secondary">Balance / Credits:</span>
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono font-bold theme-text-primary">{gw.balance_cache}</span>
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="theme-text-secondary">Balance</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-bold theme-text-primary">
+                            {gw.balance_cache}
+                          </span>
                           <button
                             type="button"
                             onClick={() => handleRefreshBalance(gw)}
                             disabled={refreshingId === gw.id}
-                            className="text-[10px] theme-accent hover:underline cursor-pointer bg-transparent border-0"
+                            className="p-1 rounded-full hover:theme-bg-surface theme-accent cursor-pointer bg-transparent border-0"
                             title="Refresh Balance"
+                            aria-label="Refresh Balance"
                           >
-                            {refreshingId === gw.id ? '...' : 'â†»'}
+                            <RefreshIcon
+                              className={`w-3 h-3 ${refreshingId === gw.id ? 'animate-spin' : ''}`}
+                            />
                           </button>
                         </div>
                       </div>
                     )}
-                    {gw.last_ping_status && (
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="theme-text-secondary">Last Ping:</span>
-                        <span
-                          className={`font-semibold ${
-                            gw.last_ping_status === 'SUCCESS' || gw.last_ping_status === 'SIMULATED'
-                              ? 'text-emerald-500'
-                              : gw.last_ping_status === 'FAILED'
-                              ? 'text-rose-500'
-                              : 'theme-text-secondary'
-                          }`}
-                        >
-                          {gw.last_ping_status}
-                        </span>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="theme-text-secondary">Last Ping</span>
+                      <span
+                        className={`font-bold ${
+                          gw.last_ping_status === 'SUCCESS' || gw.last_ping_status === 'SIMULATED'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : gw.last_ping_status === 'FAILED'
+                            ? 'text-rose-500'
+                            : 'theme-text-secondary'
+                        }`}
+                      >
+                        {gw.last_ping_status || 'Never tested'}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Footer Quick Actions */}
-                <div className="pt-2 border-t theme-border flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <CustomButton
                     type="button"
                     variant="sub"
@@ -215,7 +214,7 @@ export default function GatewaysTab({
 
                   <CustomButton
                     type="button"
-                    variant="sub"
+                    variant="ghost"
                     size="xs"
                     icon={EditIcon}
                     onClick={() => onOpenGatewayDrawer(gw)}
@@ -223,7 +222,7 @@ export default function GatewaysTab({
                     Configure
                   </CustomButton>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

@@ -52,7 +52,7 @@ export default function LandingFooter() {
             className="w-full sm:w-auto px-8 py-4 rounded-2xl theme-bg-accent theme-accent-text text-xs sm:text-sm font-bold shadow-xs hover:opacity-95 active:scale-95 transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-2 group border-0"
           >
             <SparklesIcon className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-            <span>{isLoggedIn ? 'Open Application Dashboard' : 'Launch SPR Note Free'}</span>
+            <span>{isLoggedIn ? 'Open Application Dashboard' : 'Launch TaleemOS Free'}</span>
             <span className="group-hover:translate-x-1 transition-transform">&rarr;</span>
           </button>
           
@@ -74,7 +74,7 @@ export default function LandingFooter() {
             <div className="w-7 h-7 rounded-xl theme-bg-accent theme-accent-text flex items-center justify-center font-extrabold text-xs shadow-2xs">
               SPR
             </div>
-            <span className="font-extrabold theme-text-primary text-sm tracking-wide">SPR Note</span>
+            <span className="font-extrabold theme-text-primary text-sm tracking-wide">TaleemOS</span>
             <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-full border-0 shadow-2xs ml-2">
               v2.0 Enterprise
             </span>
@@ -82,7 +82,7 @@ export default function LandingFooter() {
 
           {/* Copyright text */}
           <p className="text-[11px] text-center md:text-left">
-            &copy; {new Date().getFullYear()} SPR Note Ecosystem. Engineered with institutional security and responsive architecture.
+            &copy; {new Date().getFullYear()} TaleemOS Ecosystem. Engineered with institutional security and responsive architecture.
           </p>
 
           {/* Quick Links */}

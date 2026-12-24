@@ -51,4 +51,6 @@ export default {
   copyReport: "نسخ التقرير",
   copyReportCount: "نسخ التقرير ({{count}})",
   copyAllReportsCount: "نسخ جميع التقارير ({{count}})",
+  details: "التفاصيل",
+  hideDetails: "إخفاء التفاصيل",
 };

@@ -77,7 +77,7 @@ export default function LandingPageView() {
             </div>
             <div className="flex flex-col text-left">
               <span className="font-extrabold theme-text-primary text-base tracking-wide group-hover:theme-accent transition-colors duration-200">
-                SPR Note
+                TaleemOS
               </span>
               <span className="text-[9px] font-bold text-[var(--accent-main)] uppercase tracking-wider hidden sm:block">
                 Academic ERP &amp; Campus SIS

@@ -98,7 +98,7 @@ class PasskeyRegisterOptionsView(APIView):
 
         options = {
             "challenge": challenge,
-            "rp": {"name": "SPR Note Suite", "id": rp_id},
+            "rp": {"name": "TaleemOS", "id": rp_id},
             "user": {
                 "id": user_id_b64,
                 "name": username,

@@ -984,7 +984,9 @@ class FinanceBillingService:
         institution,
         billing_month,
         due_date,
+        department_id=None,
         class_id=None,
+        section_id=None,
         group_id=None,
         branch_id=None,
         student_id=None,
@@ -999,8 +1001,12 @@ class FinanceBillingService:
         )
         if student_id:
             students_qs = students_qs.filter(id=student_id)
+        if department_id:
+            students_qs = students_qs.filter(student_class__department_id=department_id)
         if class_id:
             students_qs = students_qs.filter(student_class_id=class_id)
+        if section_id:
+            students_qs = students_qs.filter(section_id=section_id)
         if group_id:
             students_qs = students_qs.filter(student_group_id=group_id)
         if branch_id:
@@ -1220,20 +1226,31 @@ class FinanceBillingService:
     def collect_fee_payment(institution, student_id, amount_paid, payment_method, invoice_id=None, transaction_ref='', collected_by=None, cashier_shift='Morning', remarks='', branch=None, payment_date=None):
         """Counter POS Fee Collection, Tamper-Proof QR Receipt & Automated GL Voucher Posting"""
         student = Student.objects.get(id=student_id, institution=institution)
+        if branch and getattr(branch, 'institution_id', None) != institution.id:
+            raise ValueError("Selected branch does not belong to this institution.")
         amount = Decimal(str(amount_paid))
 
         if amount <= 0:
             raise ValueError("Payment amount must be greater than zero.")
 
-        # If specific invoice provided, apply to it; otherwise apply FIFO to oldest unpaid invoices
+        # Row-level locking prevents concurrent double-allocation race conditions
         target_invoices = []
         if invoice_id:
-            target_invoices = [StudentInvoice.objects.get(id=invoice_id, student=student)]
+            target_invoices = [
+                StudentInvoice.objects.select_for_update().get(
+                    id=invoice_id,
+                    institution=institution,
+                    student=student,
+                )
+            ]
         else:
-            target_invoices = list(StudentInvoice.objects.filter(
-                student=student,
-                status__in=[InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL, InvoiceStatus.OVERDUE]
-            ).order_by('issue_date'))
+            target_invoices = list(
+                StudentInvoice.objects.select_for_update().filter(
+                    institution=institution,
+                    student=student,
+                    status__in=[InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL, InvoiceStatus.OVERDUE],
+                ).order_by('issue_date')
+            )
 
         primary_invoice = target_invoices[0] if target_invoices else None
 

@@ -4,12 +4,15 @@ import {
   getDepartmentId,
 } from "@/modules/learning/daily-classroom/utils/dailyClassroomUtils";
 
+import { resolveHierarchyFromStudent } from "@/components/selectors/AcademicHierarchyFilter";
+
 export interface StudentHierarchyResult {
   resolvedStudentId: string | null;
   realName: string;
   departmentId: string;
   classId: string;
   sectionId: string;
+  groupId: string;
   groupName: string;
 }
 
@@ -170,7 +173,14 @@ export function resolveStudentHierarchy(
     if (matchedDept) candDeptId = String(matchedDept.id);
   }
 
+  const resolved = resolveHierarchyFromStudent(candidate, {
+    departments,
+    classes: effectiveClasses,
+    sections: effectiveSections,
+  });
+
   const effectiveGroupName =
+    resolved.groupName ||
     secObj?.section_name ||
     secObj?.name ||
     candidate?.section_name ||
@@ -179,9 +189,9 @@ export function resolveStudentHierarchy(
     candSub ||
     "";
 
-  const targetDept = candDeptId || (classObj ? getDepartmentId(classObj) : "") || fallbackScope.selectedDepartmentId || "";
-  const targetClass = candClassId || (secObj ? getClassId(secObj) : "") || fallbackScope.selectedClassId || "";
-  const targetSec = candSecId || "";
+  const targetDept = resolved.departmentId || candDeptId || (classObj ? getDepartmentId(classObj) : "") || fallbackScope.selectedDepartmentId || "";
+  const targetClass = resolved.classId || candClassId || (secObj ? getClassId(secObj) : "") || fallbackScope.selectedClassId || "";
+  const targetSec = resolved.sectionId || candSecId || "";
 
   return {
     resolvedStudentId,
@@ -189,6 +199,7 @@ export function resolveStudentHierarchy(
     departmentId: targetDept,
     classId: targetClass,
     sectionId: targetSec,
+    groupId: resolved.groupId || "",
     groupName: effectiveGroupName,
   };
 }

@@ -1,9 +1,7 @@
 import React from 'react';
 import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
 import CustomInput from '@/components/ui/custom-input';
-import IconButton from '@/components/ui/IconButton';
 import ViewModeToggle from '@/components/ui/ViewModeToggle';
-import { RefreshIcon } from '@/components/ui/Icons';
 import { useRoutineCurriculumTranslation } from '../locales';
 
 export interface RoutineCurriculumToolbarProps {
@@ -117,20 +115,6 @@ export default function RoutineCurriculumToolbar({
           <div className="flex flex-wrap items-center gap-2 ml-auto shrink-0">
             {moreButton}
             {rightActions}
-
-            {onRefresh && (
-              <IconButton
-                icon={RefreshIcon}
-                size="md"
-                variant="sub"
-                loading={loading}
-                disabled={loading}
-                onClick={onRefresh}
-                title={t('refreshData', 'Refresh Data')}
-                ariaLabel={t('refreshData', 'Refresh Data')}
-                className="shrink-0"
-              />
-            )}
 
             {onViewModeChange && (
               <ViewModeToggle

@@ -203,7 +203,7 @@ class EnterpriseBackupService:
 
             # --- 5. Generate Verification Manifest ---
             manifest = {
-                "system": "SPR Note (TaleemOS) Enterprise",
+                "system": "TaleemOS Enterprise",
                 "backup_type": "FULL",
                 "backup_id": backup_uuid,
                 "timestamp": timezone.now().isoformat(),
@@ -421,7 +421,7 @@ class EnterpriseBackupService:
                                 pass
 
             manifest = {
-                "system": "SPR Note (TaleemOS) Enterprise",
+                "system": "TaleemOS Enterprise",
                 "backup_type": "INCREMENTAL",
                 "backup_id": backup_uuid,
                 "since_timestamp": since.isoformat(),

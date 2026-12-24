@@ -1,10 +1,12 @@
 from datetime import datetime, date
 from decimal import Decimal
+import hmac
 from django.db import transaction
 from django.db.models import Sum, Q, Count, F
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status, views
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
@@ -116,8 +118,51 @@ def _ensure_fiscal_year_open(institution, target_date):
         raise ValueError(f"Fiscal Year '{closed_fy.name}' is closed and locked against new entries.")
 
 
+def _validate_tenant_fk_ownership(institution, data: dict):
+    """
+    Defense-in-depth multi-tenant FK ownership validator.
+    Rejects any request referencing a foreign-tenant record (student, staff,
+    branch, department, class, group, fund, GL account, fee head, pay head, fiscal year).
+    """
+    if not institution or not isinstance(data, dict):
+        return
+    direct_inst_fields = (
+        'student',
+        'staff',
+        'branch',
+        'department',
+        'student_class',
+        'student_group',
+        'fund',
+        'gl_account',
+        'parent_account',
+        'fee_head',
+        'pay_head',
+        'fiscal_year',
+        'invoice',
+        'voucher',
+    )
+    for field in direct_inst_fields:
+        rel_obj = data.get(field)
+        if rel_obj is None:
+            continue
+        rel_inst_id = getattr(rel_obj, 'institution_id', None)
+        if rel_inst_id is not None and str(rel_inst_id) != str(institution.id):
+            raise PermissionDenied(
+                f"Cross-tenant reference denied for field '{field}'."
+            )
+        # Department/class/group may link via student_class or department
+        if field == 'student_group' and rel_inst_id is None:
+            cls_obj = getattr(rel_obj, 'student_class', None)
+            cls_inst_id = getattr(cls_obj, 'institution_id', None) if cls_obj else None
+            if cls_inst_id is not None and str(cls_inst_id) != str(institution.id):
+                raise PermissionDenied(
+                    "Cross-tenant reference denied for field 'student_group'."
+                )
+
+
 class TenantFinanceBaseMixin:
-    """Ensures strict multi-tenant isolation and RBAC for all finance operations"""
+    """Ensures strict multi-tenant isolation, FK ownership checks, and RBAC for all finance operations"""
     permission_classes = [IsAuthenticated, HasFinanceAccess]
     required_finance_key = 'nav_finance'
 
@@ -132,6 +177,16 @@ class TenantFinanceBaseMixin:
 
     def perform_create(self, serializer):
         institution = _resolve_finance_institution(self.request)
+        if not institution:
+            raise PermissionDenied("No associated institution found.")
+        _validate_tenant_fk_ownership(institution, serializer.validated_data)
+        serializer.save(institution=institution)
+
+    def perform_update(self, serializer):
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
+            raise PermissionDenied("No associated institution found.")
+        _validate_tenant_fk_ownership(institution, serializer.validated_data)
         serializer.save(institution=institution)
 
 
@@ -246,6 +301,21 @@ class FinancialVoucherViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+    def update(self, request, *args, **kwargs):
+        return Response(
+            {"error": "Posted/recorded vouchers are immutable. Use reverse-voucher or reject-voucher."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {"error": "Financial vouchers cannot be deleted directly. Use reverse-voucher for audit compliance."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
     @action(detail=True, methods=['post'], url_path='approve-voucher')
     def approve_voucher(self, request, pk=None):
         """Maker-Checker approval: post a DRAFT voucher to General Ledger, Funds & Budgets."""
@@ -333,7 +403,18 @@ class StudentFeeWaiverViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(student__institution=institution)
 
     def perform_create(self, serializer):
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
+            raise PermissionDenied("No associated institution found.")
+        _validate_tenant_fk_ownership(institution, serializer.validated_data)
         serializer.save(approved_by=self.request.user)
+
+    def perform_update(self, serializer):
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
+            raise PermissionDenied("No associated institution found.")
+        _validate_tenant_fk_ownership(institution, serializer.validated_data)
+        serializer.save()
 
 
 class StudentMonthlyFeePlanViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
@@ -388,7 +469,9 @@ class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         custom_monthly_amount = request.data.get('custom_monthly_amount')
         due_date_str = request.data.get('due_date')
         student_id = request.data.get('student_id')
+        department_id = request.data.get('department_id')
         class_id = request.data.get('class_id')
+        section_id = request.data.get('section_id')
         group_id = request.data.get('group_id')
         branch_id = request.data.get('branch_id')
 
@@ -408,7 +491,9 @@ class StudentInvoiceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
             institution=institution,
             billing_month=billing_month or (billing_months[0] if isinstance(billing_months, list) and billing_months else ''),
             due_date=due_date,
+            department_id=department_id,
             class_id=class_id,
+            section_id=section_id,
             group_id=group_id,
             branch_id=branch_id,
             student_id=student_id,
@@ -441,6 +526,21 @@ class MoneyReceiptViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
         if end_date:
             qs = qs.filter(payment_date__lte=end_date)
         return qs
+
+    def update(self, request, *args, **kwargs):
+        return Response(
+            {"error": "Money receipts are immutable. Use cancel-receipt for audit-compliant reversals."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {"error": "Money receipts cannot be deleted directly. Use cancel-receipt."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
 
     @action(detail=False, methods=['post'], url_path='collect-pos-payment')
     def collect_pos_payment(self, request):
@@ -538,9 +638,9 @@ class PublicReceiptVerificationView(views.APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, receipt_number):
-        token = request.query_params.get('token')
+        token = (request.query_params.get('token') or '').strip()
         receipt = MoneyReceipt.objects.filter(receipt_number=receipt_number).select_related('institution', 'student', 'invoice').first()
-        
+
         if not receipt:
             return Response({
                 "is_valid": False,
@@ -548,12 +648,16 @@ class PublicReceiptVerificationView(views.APIView):
                 "message": "Receipt not found in institutional records."
             }, status=status.HTTP_404_NOT_FOUND)
 
-        is_genuine = True
-        if token and receipt.qr_verification_token != token:
-            is_genuine = False
+        stored_token = (receipt.qr_verification_token or '').strip()
+        if not token or not stored_token or not hmac.compare_digest(stored_token, token):
+            return Response({
+                "is_valid": False,
+                "verification_status": "INVALID_TOKEN",
+                "message": "A valid QR verification token is required to verify this receipt."
+            }, status=status.HTTP_403_FORBIDDEN)
 
         return Response({
-            "is_valid": is_genuine and receipt.status == ReceiptStatus.VALID,
+            "is_valid": receipt.status == ReceiptStatus.VALID,
             "verification_status": receipt.status,
             "receipt_number": receipt.receipt_number,
             "institution_name": receipt.institution.name,
@@ -591,6 +695,20 @@ class StaffSalaryStructureItemViewSet(viewsets.ModelViewSet):
             return self.queryset.none()
         return self.queryset.filter(staff__institution=institution)
 
+    def perform_create(self, serializer):
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
+            raise PermissionDenied("No associated institution found.")
+        _validate_tenant_fk_ownership(institution, serializer.validated_data)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        institution = _resolve_finance_institution(self.request)
+        if not institution:
+            raise PermissionDenied("No associated institution found.")
+        _validate_tenant_fk_ownership(institution, serializer.validated_data)
+        serializer.save()
+
 
 class StaffSalaryAdvanceViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     queryset = StaffSalaryAdvance.objects.all().select_related('staff', 'approved_by')
@@ -621,6 +739,15 @@ class StaffPayrollRunViewSet(TenantFinanceBaseMixin, viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, HasFinanceAccess]
     required_finance_key = 'finance_staff_payroll'
     filterset_fields = ['payroll_month', 'status']
+
+    def destroy(self, request, *args, **kwargs):
+        run = self.get_object()
+        if run.status == 'DISBURSED':
+            return Response(
+                {"error": "Disbursed payroll runs cannot be deleted directly."},
+                status=status.HTTP_405_METHOD_NOT_ALLOWED,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=False, methods=['post'], url_path='process-month')
     def process_month(self, request):
@@ -695,6 +822,11 @@ class FinancialStatementReportsView(views.APIView):
         branch_id = request.query_params.get('branch') or None
         fund_id = request.query_params.get('fund') or None
         voucher_type = request.query_params.get('voucher_type') or None
+
+        if branch_id and not AcademicBranch.objects.filter(id=branch_id, institution=institution).exists():
+            return Response({"error": "Invalid branch for active institution."}, status=status.HTTP_403_FORBIDDEN)
+        if fund_id and not InstitutionalFund.objects.filter(id=fund_id, institution=institution).exists():
+            return Response({"error": "Invalid fund for active institution."}, status=status.HTTP_403_FORBIDDEN)
 
         if statement_type == 'trial-balance':
             return Response(

@@ -158,7 +158,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
     const timestamp = new Date().toISOString().slice(0, 10);
     const content = [
       '==================================================',
-      'SPR Note Suite â€” Emergency Backup Recovery Codes',
+      'TaleemOS â€” Emergency Backup Recovery Codes',
       `Generated: ${timestamp}`,
       '==================================================',
       '',
@@ -284,7 +284,7 @@ export const Setup2FADrawer: React.FC<Setup2FADrawerProps> = ({
     const timestamp = new Date().toISOString().slice(0, 10);
     const content = [
       '==================================================',
-      'SPR Note Suite â€” Emergency Backup Recovery Codes',
+      'TaleemOS â€” Emergency Backup Recovery Codes',
       `Generated: ${timestamp}`,
       '==================================================',
       '',

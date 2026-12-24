@@ -6,8 +6,10 @@ export interface TemplateTextareaProps {
   id?: string;
   name?: string;
   label?: React.ReactNode;
-  value?: string;
-  onChange?: (val: string) => void;
+  value?: any;
+  onChange?: (val: any, event?: any) => void;
+  multiLanguage?: boolean;
+  requireEnglish?: boolean;
   placeholder?: string;
   rows?: number;
   category?: string;
@@ -60,6 +62,8 @@ const TemplateTextarea = forwardRef<HTMLTextAreaElement, TemplateTextareaProps>(
     label,
     value = "",
     onChange,
+    multiLanguage = false,
+    requireEnglish = false,
     placeholder = "Enter text...",
     rows = 4,
     category,
@@ -149,6 +153,8 @@ const TemplateTextarea = forwardRef<HTMLTextAreaElement, TemplateTextareaProps>(
       label={label}
       value={value}
       onChange={onChange}
+      multiLanguage={multiLanguage}
+      requireEnglish={requireEnglish}
       onKeyDown={handleKeyDown}
       placeholder={placeholder}
       rows={rows}

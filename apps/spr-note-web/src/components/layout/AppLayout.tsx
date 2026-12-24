@@ -624,7 +624,7 @@ export default function AppLayout() {
             /* Desktop Docked Sidebar (>= 768px) */
             <div 
               ref={drawerContainerRef}
-              className="h-full shrink-0 z-30 shadow-2xl relative border-l theme-border flex theme-bg-app min-w-0"
+              className="h-full shrink-0 z-50 shadow-2xl relative border-l theme-border flex theme-bg-app min-w-0"
               style={{
                 width: isDrawerResizing ? undefined : `${drawerWidth || 580}px`,
                 maxWidth: 'min(1280px, calc(100vw - 360px))',
@@ -669,8 +669,8 @@ export default function AppLayout() {
       {/* Active Global Drag Overlay to ensure uninterrupted smooth resizing */}
       {(isDrawerResizing || isResizing) && (
         <div 
-          className="fixed inset-0 z-[99999] select-none bg-transparent cursor-col-resize pointer-events-auto"
-          style={{ cursor: 'col-resize' }}
+          className="fixed inset-0 z-[99999] select-none bg-transparent cursor-ew-resize pointer-events-auto"
+          style={{ cursor: 'ew-resize' }}
         />
       )}
 

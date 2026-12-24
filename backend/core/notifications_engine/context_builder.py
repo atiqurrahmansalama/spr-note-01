@@ -82,7 +82,7 @@ def build_erp_notification_context(
 
     if institution:
         ctx.update({
-            "institution_name": getattr(institution, "name", "") or "SPR Note",
+            "institution_name": getattr(institution, "name", "") or "TaleemOS",
             "institution_phone": getattr(institution, "phone", "") or getattr(institution, "contact_number", "") or "",
             "institution_email": getattr(institution, "email", "") or "",
             "institution_address": getattr(institution, "address", "") or "",

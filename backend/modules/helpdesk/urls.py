@@ -14,9 +14,15 @@ from .views import (
     NotificationDispatchLogViewSet,
     ManualBroadcastViewSet,
     AcademyAnnouncementViewSet,
+    HelpdeskTicketViewSet,
+    SystemBugReportViewSet,
+    ChatConversationViewSet,
 )
 
 router = SimpleRouter()
+router.register(r'tickets', HelpdeskTicketViewSet, basename='helpdesk-tickets')
+router.register(r'bug-reports', SystemBugReportViewSet, basename='bug-reports')
+router.register(r'chat', ChatConversationViewSet, basename='helpdesk-chat')
 router.register(r'announcements', AcademyAnnouncementViewSet, basename='academy-announcements')
 router.register(r'in-app', InAppNotificationViewSet, basename='notifications-in-app')
 router.register(r'gateways', NotificationGatewayViewSet, basename='notifications-gateways')

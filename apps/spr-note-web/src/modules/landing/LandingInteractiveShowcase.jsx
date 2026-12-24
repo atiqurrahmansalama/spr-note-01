@@ -80,7 +80,7 @@ export default function LandingInteractiveShowcase() {
             An All-in-One Engine Engineered for Every Academic Dimension
           </h2>
           <p className="text-xs sm:text-sm md:text-base theme-text-secondary leading-relaxed">
-            From modern schools and degree colleges to Islamic academies and multi-branch educational networks, explore how SPR Note unifies your institutional operations.
+            From modern schools and degree colleges to Islamic academies and multi-branch educational networks, explore how TaleemOS unifies your institutional operations.
           </p>
         </div>
 
@@ -454,7 +454,7 @@ export default function LandingInteractiveShowcase() {
                   30-Juz Quran Progress, Sabaq/Sabqi &amp; Tajweed Matrix
                 </h3>
                 <p className="text-xs sm:text-sm theme-text-secondary leading-relaxed">
-                  For institutions operating specialized Quranic and Hifz departments, SPR Note provides dedicated 30-Juz recitation trackers, daily lesson logs, rolling revision buffers, and instant error counters.
+                  For institutions operating specialized Quranic and Hifz departments, TaleemOS provides dedicated 30-Juz recitation trackers, daily lesson logs, rolling revision buffers, and instant error counters.
                 </p>
                 <div className="space-y-2.5 pt-2">
                   <div className="flex items-center gap-2.5 text-xs font-semibold theme-text-primary">

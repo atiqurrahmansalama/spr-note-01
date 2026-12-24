@@ -2,9 +2,8 @@ import React, { useMemo } from 'react';
 import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
-import IconButton from '@/components/ui/IconButton';
 import ViewModeToggle from '@/components/ui/ViewModeToggle';
-import { BookOpenIcon, RefreshIcon } from '@/components/ui/Icons';
+import { BookOpenIcon } from '@/components/ui/Icons';
 import { ClassSelect, DepartmentSelect, SectionSelect } from '@/components/selectors';
 import { useClassesSectionsTranslation } from '../locales';
 import type { AcademicClass, AcademicDepartment, AcademicSection } from '../types';
@@ -251,20 +250,6 @@ export default function ClassesSectionsToolbar({
         </div>
 
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          {onRefresh && (
-            <IconButton
-              icon={RefreshIcon}
-              size="md"
-              variant="sub"
-              loading={loading}
-              disabled={loading}
-              onClick={onRefresh}
-              title={t('refreshData', 'Refresh Data')}
-              ariaLabel={t('refreshData', 'Refresh Data')}
-              className="shrink-0"
-            />
-          )}
-
           <ViewModeToggle
             viewMode={normalizedViewMode}
             onChange={(mode) => onViewModeChange(mode === 'grid' ? 'card' : 'table')}

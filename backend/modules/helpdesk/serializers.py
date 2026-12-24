@@ -10,6 +10,8 @@ from core.serializers.notifications import (
     ManualBroadcastSerializer,
 )
 from .announcements import AcademyAnnouncementSerializer
+from .tickets import HelpdeskTicketSerializer, TicketMessageSerializer
+from .bug_reports import SystemBugReportSerializer
 
 __all__ = [
     'NotificationGatewayConfigSerializer',
@@ -19,4 +21,7 @@ __all__ = [
     'NotificationDispatchLogSerializer',
     'ManualBroadcastSerializer',
     'AcademyAnnouncementSerializer',
+    'HelpdeskTicketSerializer',
+    'TicketMessageSerializer',
+    'SystemBugReportSerializer',
 ]

@@ -2001,7 +2001,7 @@ export function compileLayoutDocumentToDocx(
                     alignment: AlignmentType.RIGHT,
                     children: [
                       new TextRun({
-                        text: options.headerConfig?.runningHeaderText || options.title || options.institutionName || 'SPR Note Official',
+                        text: options.headerConfig?.runningHeaderText || options.title || options.institutionName || 'TaleemOS Official',
                         size: 18,
                         font: FONT_PRIMARY,
                         color: '64748B',

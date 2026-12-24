@@ -18,6 +18,8 @@ import {
   formatClassPeriodShortName,
   AttendanceRegisterFilterPanel,
   AttendanceTable,
+  AttendanceAnalyticsPanel,
+  AttendanceAnalyticsToggleButton,
   AttendanceCellDetailsDrawer,
   AttendanceRegisterDetailsDrawer,
   useAttendanceRegisterDetailsTranslation,
@@ -779,21 +781,44 @@ function TeacherAttendanceContent({
 
   const showEmptySlotsState = periodsLoaded && periods.length === 0;
 
+  const [showAnalytics, setShowAnalytics] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('spr_teacher_att_show_analytics') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const handleToggleAnalytics = useCallback(() => {
+    setShowAnalytics((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('spr_teacher_att_show_analytics', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const footerActions = useMemo(
     () => (
       <div className="flex flex-wrap items-center gap-2">
-        <CustomButton
-          variant="secondary"
-          size="sm"
-          icon={QrCodeIcon}
-          onClick={handleOpenTeacherQrCheckIn}
-          disabled={showEmptySlotsState}
-        >
-          {tQr('openQrTerminal', 'QR Check-In')}
-        </CustomButton>
+        <AttendanceAnalyticsToggleButton
+          active={showAnalytics}
+          onToggle={handleToggleAnalytics}
+        />
+        {!showAnalytics && (
+          <CustomButton
+            variant="secondary"
+            size="sm"
+            icon={QrCodeIcon}
+            onClick={handleOpenTeacherQrCheckIn}
+            disabled={showEmptySlotsState}
+          >
+            {tQr('openQrTerminal', 'QR Check-In')}
+          </CustomButton>
+        )}
       </div>
     ),
-    [handleOpenTeacherQrCheckIn, showEmptySlotsState, tQr]
+    [showAnalytics, handleToggleAnalytics, handleOpenTeacherQrCheckIn, showEmptySlotsState, tQr]
   );
 
   const filterActionMenu = useMemo(
@@ -899,75 +924,86 @@ function TeacherAttendanceContent({
         />
       )}
 
-      {/* Teacher Class Conduction Matrix or Empty State (Class Attendance Parity) */}
-      <div
-        className={
-          isFullscreen
-            ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
-            : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
-        }
-      >
-        {showEmptySlotsState ? (
-          <EmptyState
-            variant="minimal"
-            size="md"
-            icon={TimerIcon}
-            iconVariant="accent"
-            title={tClass('noPeriodsTitle', 'No Class Periods Configured')}
-            description={tClass(
-              'noPeriodsDesc',
-              'Add at least one academic class period slot (e.g. 1st Period, Morning Session) before recording class attendance.'
-            )}
-            action={{
-              label: tClass('addPeriodAction', 'Add Period Slot'),
-              icon: PlusIcon,
-              onClick: () => openDrawer('teacher_period_slot', { mode: 'add' }),
-            }}
-          />
-        ) : (
-          <AttendanceTable
-            daysHeader={resolvedDaysHeader}
-            rows={filteredTeacherRows}
-            idLabel={t('teacherAttendance.slLabel', 'SL')}
-            nameLabel={t('teacherAttendance.teacherNameLabel', 'Teacher Name')}
-            descriptorLabel={tClass('descriptorLabel', 'Time & Period')}
-            descriptorIcon={ClockIcon}
-            showDescriptorIcon={false}
-            useSequentialRoll={true}
-            isEditing={false}
-            onInspectCell={handleInspectTeacherCell}
-            onAdminEditCell={isAdmin ? handleAdminEditCell : undefined}
-            onInspectHistory={(row: any) => {
-              if (!row) return;
-              openRightSidebar({
-                title: t('teacherAttendance.timelineTitle', 'Teacher Period Timeline & Evolution'),
-                subtitle: `${row.period_name || ''} • ${row.name || t('teacherAttendance.facultyMemberFallback', 'Faculty Member')}`,
-                icon: TimelineIcon,
-                width: 520,
-                content: <ScheduleTimelineDrawer item={row} onClose={closeRightSidebar} />,
-              });
-            }}
-            isHijriEnabled={isHijriEnabled}
-            selectedYear={selectedYear}
-            selectedMonth={selectedMonth}
-            onDateClick={handleOpenDayAgenda}
-            isLoading={isLoading}
-            emptyMessage={t(
-              'teacherAttendance.emptyMessage',
-              'No teaching staff or assigned period slots found matching your filter criteria.'
-            )}
-            totalCount={uniqueTeachersCount}
-            totalCountLabel={t('teacherAttendance.totalFacultyLabel', 'Total Faculty')}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={() => setIsFullscreen((prev: boolean) => !prev)}
-            tableContainerClass={
-              isFullscreen
-                ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
-                : 'overflow-auto max-h-[75vh] scrollbar-none'
-            }
-          />
-        )}
-      </div>
+      {/* Teacher Class Conduction Analytics View OR Matrix / Empty State */}
+      {showAnalytics && !isFullscreen ? (
+        <AttendanceAnalyticsPanel
+          rows={filteredTeacherRows}
+          daysHeader={resolvedDaysHeader}
+          entityLabel={t('teacherAttendance.facultyLabel', 'Teachers')}
+          title={t('teacherAttendance.analyticsTrendTitle', 'Teacher Class Conduction Trend')}
+          exportFilename="teacher_attendance_analytics"
+          isLoading={isLoading}
+        />
+      ) : (
+        <div
+          className={
+            isFullscreen
+              ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
+              : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
+          }
+        >
+          {showEmptySlotsState ? (
+            <EmptyState
+              variant="minimal"
+              size="md"
+              icon={TimerIcon}
+              iconVariant="accent"
+              title={tClass('noPeriodsTitle', 'No Class Periods Configured')}
+              description={tClass(
+                'noPeriodsDesc',
+                'Add at least one academic class period slot (e.g. 1st Period, Morning Session) before recording class attendance.'
+              )}
+              action={{
+                label: tClass('addPeriodAction', 'Add Period Slot'),
+                icon: PlusIcon,
+                onClick: () => openDrawer('teacher_period_slot', { mode: 'add' }),
+              }}
+            />
+          ) : (
+            <AttendanceTable
+              daysHeader={resolvedDaysHeader}
+              rows={filteredTeacherRows}
+              idLabel={t('teacherAttendance.slLabel', 'SL')}
+              nameLabel={t('teacherAttendance.teacherNameLabel', 'Teacher Name')}
+              descriptorLabel={tClass('descriptorLabel', 'Time & Period')}
+              descriptorIcon={ClockIcon}
+              showDescriptorIcon={false}
+              useSequentialRoll={true}
+              isEditing={false}
+              onInspectCell={handleInspectTeacherCell}
+              onAdminEditCell={isAdmin ? handleAdminEditCell : undefined}
+              onInspectHistory={(row: any) => {
+                if (!row) return;
+                openRightSidebar({
+                  title: t('teacherAttendance.timelineTitle', 'Teacher Period Timeline & Evolution'),
+                  subtitle: `${row.period_name || ''} • ${row.name || t('teacherAttendance.facultyMemberFallback', 'Faculty Member')}`,
+                  icon: TimelineIcon,
+                  width: 520,
+                  content: <ScheduleTimelineDrawer item={row} onClose={closeRightSidebar} />,
+                });
+              }}
+              isHijriEnabled={isHijriEnabled}
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
+              onDateClick={handleOpenDayAgenda}
+              isLoading={isLoading}
+              emptyMessage={t(
+                'teacherAttendance.emptyMessage',
+                'No teaching staff or assigned period slots found matching your filter criteria.'
+              )}
+              totalCount={uniqueTeachersCount}
+              totalCountLabel={t('teacherAttendance.totalFacultyLabel', 'Total Faculty')}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={() => setIsFullscreen((prev: boolean) => !prev)}
+              tableContainerClass={
+                isFullscreen
+                  ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
+                  : 'overflow-auto max-h-[75vh] scrollbar-none'
+              }
+            />
+          )}
+        </div>
+      )}
 
       {showQuickNotifyModal && (
         <Suspense fallback={null}>

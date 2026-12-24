@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronIcon, CloseIcon, RefreshIcon } from './Icons';
-import IconButton from './IconButton';
+import { ChevronIcon, CloseIcon } from './Icons';
+import { useGlobalRefreshListener } from '../../hooks/useGlobalRefresh';
 
 export interface FilterBoxScopeItem {
   label: string;
@@ -188,6 +188,9 @@ export default function FilterBox({
   const effectiveReset = onResetFilters || onReset;
   const effectiveCount = activeFilterCount ?? activeCount ?? 0;
 
+  // Automatically wire every FilterBox's existing onRefresh handler to the top Global Refresh button
+  useGlobalRefreshListener(onRefresh);
+
   // ── 1. Inline Toolbar Bar Variant ('bar') ──
   if (variant === 'bar') {
     const barChildren = typeof children === 'function' ? children({ moreButton: null, isExpanded: false, hasVisibleScope: false }) : children;
@@ -212,17 +215,6 @@ export default function FilterBox({
               </span>
             )}
           </button>
-        )}
-        {onRefresh && (
-          <IconButton
-            icon={RefreshIcon}
-            loading={isRefreshing}
-            onClick={onRefresh}
-            size="sm"
-            variant="sub"
-            title={refreshLabel}
-            ariaLabel={refreshLabel}
-          />
         )}
       </div>
     );
@@ -323,10 +315,9 @@ export default function FilterBox({
       {/* 4. Bottom Content / Children (Toolbars, Metrics, Routine Periods, etc.) */}
       {renderedChildren}
 
-      {/* 5. Unified Action Bar: Left = [footerActions (QR Check-In, Take Attendance) + Reset] | Right = [Refresh -> More Filters -> 3-Dot ActionMenu] */}
+      {/* 5. Unified Action Bar: Left = [footerActions (QR Check-In, Take Attendance) + Reset] | Right = [More Filters -> 3-Dot ActionMenu] */}
       {!children &&
         ((collapsible && hasSecondary) ||
-          Boolean(onRefresh) ||
           Boolean(footerActions) ||
           Boolean(actionMenu) ||
           ((hasActiveFilters || effectiveCount > 0) && Boolean(effectiveReset))) && (
@@ -336,17 +327,6 @@ export default function FilterBox({
               {renderResetButton()}
             </div>
             <div className="flex items-center gap-2 flex-wrap ms-auto">
-              {onRefresh && (
-                <IconButton
-                  icon={RefreshIcon}
-                  loading={isRefreshing}
-                  onClick={onRefresh}
-                  size="sm"
-                  variant="sub"
-                  title={refreshLabel}
-                  ariaLabel={refreshLabel}
-                />
-              )}
               {renderMoreButton()}
               {actionMenu}
             </div>

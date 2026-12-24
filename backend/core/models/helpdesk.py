@@ -253,3 +253,121 @@ class SystemBugReport(models.Model):
     def __str__(self):
         return f"[{self.report_code}] {self.title} ({self.get_severity_display()})"
 
+
+class ChatConversation(models.Model):
+    """
+    In-App Messaging Conversation (1-to-1 Direct or Group Channel).
+    Strictly tenant-scoped to core.AcademicInstitution.
+    """
+    TYPE_CHOICES = (
+        ('DIRECT', 'Direct Message'),
+        ('GROUP', 'Group Channel'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    institution = models.ForeignKey(
+        'core.AcademicInstitution',
+        on_delete=models.CASCADE,
+        related_name='chat_conversations',
+        db_index=True,
+    )
+    type = models.CharField(max_length=16, choices=TYPE_CHOICES, default='DIRECT', db_index=True)
+    title = models.CharField(max_length=160, blank=True, default='')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='created_chat_conversations',
+    )
+    last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_message_preview = models.CharField(max_length=240, blank=True, default='')
+    is_archived = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'core_chatconversation'
+        ordering = ['-last_message_at', '-updated_at']
+        verbose_name = 'Chat Conversation'
+        verbose_name_plural = 'Chat Conversations'
+
+    def __str__(self):
+        return f"{self.title or self.type} ({self.id})"
+
+
+class ChatParticipant(models.Model):
+    """Membership & read-state tracking for a ChatConversation."""
+    ROLE_CHOICES = (
+        ('MEMBER', 'Member'),
+        ('ADMIN', 'Admin'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    conversation = models.ForeignKey(
+        ChatConversation,
+        on_delete=models.CASCADE,
+        related_name='participants',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='chat_memberships',
+    )
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES, default='MEMBER')
+    last_read_at = models.DateTimeField(null=True, blank=True)
+    is_pinned = models.BooleanField(default=False)
+    is_muted = models.BooleanField(default=False)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'core_chatparticipant'
+        unique_together = ('conversation', 'user')
+        verbose_name = 'Chat Participant'
+        verbose_name_plural = 'Chat Participants'
+
+
+class ChatMessage(models.Model):
+    """Individual message inside a ChatConversation with idempotent offline client_temp_id."""
+    MESSAGE_TYPES = (
+        ('TEXT', 'Text'),
+        ('SYSTEM', 'System'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    client_temp_id = models.CharField(max_length=64, null=True, blank=True, unique=True, db_index=True)
+    conversation = models.ForeignKey(
+        ChatConversation,
+        on_delete=models.CASCADE,
+        related_name='messages',
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='sent_chat_messages',
+    )
+    reply_to = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='replies',
+    )
+    body = models.TextField()
+    message_type = models.CharField(max_length=16, choices=MESSAGE_TYPES, default='TEXT')
+    is_edited = models.BooleanField(default=False)
+    is_deleted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'core_chatmessage'
+        ordering = ['created_at']
+        indexes = [
+            models.Index(fields=['conversation', 'created_at']),
+        ]
+        verbose_name = 'Chat Message'
+        verbose_name_plural = 'Chat Messages'
+

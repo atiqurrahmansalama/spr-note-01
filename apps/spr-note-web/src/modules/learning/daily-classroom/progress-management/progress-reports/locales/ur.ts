@@ -51,4 +51,6 @@ export default {
   copyReport: "رپورٹ کاپی کریں",
   copyReportCount: "رپورٹ کاپی کریں ({{count}})",
   copyAllReportsCount: "تمام رپورٹس کاپی کریں ({{count}})",
+  details: "تفصیلات",
+  hideDetails: "تفصیلات چھپائیں",
 };

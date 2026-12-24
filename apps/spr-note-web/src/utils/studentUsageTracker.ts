@@ -1,31 +1,44 @@
 /**
  * Student Usage Frequency Tracker & Sorting Engine
  * ===================================================
- * Tracks student usage across reports, classroom sessions, and daily progress.
- * Calculates dynamic frequency weightings so that the most frequently used students
- * are automatically sorted to the top of autocomplete dropdowns and selection lists.
+ * Tenant-scoped tracker for classroom student selection frequency.
+ * Used by StudentSelector when sortMode="frequency" (e.g., Daily Classroom).
  */
 
 import { getLocalReports } from "./sync";
 
-const USAGE_STORE_KEY = "spr_student_usage_freq_v1";
+const LEGACY_USAGE_STORE_KEY = "spr_student_usage_freq_v1";
+
+function getUsageStoreKey(): string {
+  try {
+    const tenantId =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem("spr_active_tenant_id") || "default"
+        : "default";
+    return `spr_student_usage_freq_${tenantId}_v1`;
+  } catch {
+    return LEGACY_USAGE_STORE_KEY;
+  }
+}
 
 /**
  * Returns a map of student identifier (name/ID in lowercase) -> total usage count.
- * Aggregates both persisted usage counters and historical local reports.
+ * Aggregates persisted tenant-scoped usage counters and historical local reports.
  */
 export function getStudentUsageMap(): Record<string, number> {
   const usageMap: Record<string, number> = {};
 
-  // 1. Read explicit usage frequency counters
   try {
-    const rawFreq = localStorage.getItem(USAGE_STORE_KEY);
+    const key = getUsageStoreKey();
+    const rawFreq =
+      localStorage.getItem(key) ?? localStorage.getItem(LEGACY_USAGE_STORE_KEY);
     if (rawFreq) {
       const parsed = JSON.parse(rawFreq);
       if (typeof parsed === "object" && parsed !== null) {
         Object.entries(parsed).forEach(([k, v]) => {
           if (typeof v === "number") {
-            usageMap[k.toLowerCase().trim()] = (usageMap[k.toLowerCase().trim()] || 0) + v;
+            const norm = k.toLowerCase().trim();
+            usageMap[norm] = (usageMap[norm] || 0) + v;
           }
         });
       }
@@ -34,7 +47,6 @@ export function getStudentUsageMap(): Record<string, number> {
     console.warn("[studentUsageTracker] Error reading usage frequency store:", err);
   }
 
-  // 2. Aggregate counts from unsynced local reports stored via syncEngine
   try {
     const reports = getLocalReports();
     if (Array.isArray(reports)) {
@@ -66,15 +78,19 @@ export function getStudentUsageMap(): Record<string, number> {
 }
 
 /**
- * Records a usage event for a given student (by ID and name).
+ * Records a usage event for a given student (by ID and name) under the active tenant.
  */
 export function recordStudentUsage(student: any | string): void {
   if (!student) return;
   try {
-    const rawFreq = localStorage.getItem(USAGE_STORE_KEY);
+    const key = getUsageStoreKey();
+    const rawFreq = localStorage.getItem(key);
     const parsed: Record<string, number> = rawFreq ? JSON.parse(rawFreq) : {};
 
-    const name = typeof student === "string" ? student : student.label || student.name || student.name_en || "";
+    const name =
+      typeof student === "string"
+        ? student
+        : student.label || student.name || student.name_en || "";
     const id = typeof student === "object" && student.id ? String(student.id) : null;
 
     if (name && typeof name === "string" && name.trim()) {
@@ -86,34 +102,29 @@ export function recordStudentUsage(student: any | string): void {
       parsed[idKey] = (parsed[idKey] || 0) + 1;
     }
 
-    localStorage.setItem(USAGE_STORE_KEY, JSON.stringify(parsed));
+    localStorage.setItem(key, JSON.stringify(parsed));
   } catch (err) {
     console.warn("[studentUsageTracker] Error recording student usage:", err);
   }
 }
 
 /**
- * Sorts any list of students by their usage frequency (highest used first).
- * Falls back to alphabetical sorting when counts are tied.
+ * Sorts any list of students by usage frequency (highest used first),
+ * falling back to alphabetical order when counts are tied.
  */
-export function sortStudentsByUsage<T extends { id?: any; label?: string; name?: string; name_en?: string }>(
-  students: T[],
-  usageMap?: Record<string, number>
-): T[] {
+export function sortStudentsByUsage<
+  T extends { id?: any; label?: string; name?: string; name_en?: string }
+>(students: T[], usageMap?: Record<string, number>): T[] {
   if (!Array.isArray(students)) return [];
   const validList = students.filter(Boolean);
   const map = usageMap || getStudentUsageMap();
 
   return [...validList].sort((a, b) => {
-    if (!a && !b) return 0;
-    if (!a) return 1;
-    if (!b) return -1;
+    const aIdKey = a.id != null ? String(a.id).toLowerCase().trim() : "";
+    const bIdKey = b.id != null ? String(b.id).toLowerCase().trim() : "";
 
-    const aIdKey = a.id ? String(a.id).toLowerCase().trim() : "";
-    const bIdKey = b.id ? String(b.id).toLowerCase().trim() : "";
-
-    const aNameKey = (a.label || a.name || a.name_en || (typeof a === "string" ? a : "") || "").toLowerCase().trim();
-    const bNameKey = (b.label || b.name || b.name_en || (typeof b === "string" ? b : "") || "").toLowerCase().trim();
+    const aNameKey = (a.label || a.name || a.name_en || "").toLowerCase().trim();
+    const bNameKey = (b.label || b.name || b.name_en || "").toLowerCase().trim();
 
     const countA = Math.max(
       aIdKey && map[aIdKey] ? map[aIdKey] : 0,
@@ -128,7 +139,8 @@ export function sortStudentsByUsage<T extends { id?: any; label?: string; name?:
       return countB - countA;
     }
 
-    return (a.label || a.name || a.name_en || "").localeCompare(b.label || b.name || b.name_en || "");
+    return (a.label || a.name || a.name_en || "").localeCompare(
+      b.label || b.name || b.name_en || ""
+    );
   });
 }
-

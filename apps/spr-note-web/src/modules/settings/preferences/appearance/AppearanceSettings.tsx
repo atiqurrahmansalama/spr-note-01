@@ -6,12 +6,10 @@ import { useFont } from "@/context/useFont";
 import { useFeatureControl } from "@/context/FeatureControlContext";
 import { useTranslation } from "@/i18n";
 import "./locales";
-import { soundSettings } from "@/stores/coreStore";
 import {
   ThemeModeCard,
   ColorPaletteCard,
   FontTypographySection,
-  SoundFeedbackCard,
 } from "./components";
 
 export interface AppearanceSettingsProps {
@@ -37,7 +35,6 @@ export default function AppearanceSettings({
     if (canChangePalette) setThemeId("slate");
     if (canSwitchMode) setModeId("light");
     if (canCustomizeFont) resetDefaults();
-    soundSettings.setSoundEnabled(true);
   };
 
   return (
@@ -96,7 +93,6 @@ export default function AppearanceSettings({
         <>
           {canSwitchMode && <ThemeModeCard />}
           {canChangePalette && <ColorPaletteCard />}
-          <SoundFeedbackCard />
           {canCustomizeFont && <FontTypographySection />}
         </>
       )}

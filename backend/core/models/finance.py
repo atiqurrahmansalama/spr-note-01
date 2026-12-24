@@ -651,12 +651,11 @@ PAYMENT_METHOD_PREFIX = {
 def generate_transaction_ref(payment_method=PaymentMethod.CASH):
     """Generate unique server-authoritative transaction reference / TrxID."""
     method_code = PAYMENT_METHOD_PREFIX.get(payment_method, "TRX")
-    date_part = timezone.localdate().strftime("%Y%m%d")
     for _ in range(8):
-        candidate = f"TRX-{method_code}-{date_part}-{secrets.token_hex(4).upper()}"
+        candidate = f"TRX-{method_code}-{secrets.token_hex(4).upper()}"
         if not MoneyReceipt.objects.filter(transaction_ref=candidate).exists():
             return candidate
-    return f"TRX-{method_code}-{date_part}-{uuid.uuid4().hex[:8].upper()}"
+    return f"TRX-{method_code}-{uuid.uuid4().hex[:8].upper()}"
 
 
 class MoneyReceipt(models.Model):

@@ -46,15 +46,11 @@ export const PanelResizer: React.FC<PanelResizerProps> = ({
   const isVertical = orientation === 'vertical';
 
   const positionClasses = {
-    left: 'top-0 left-0 bottom-0 w-3 -ml-1.5 cursor-col-resize',
-    right: 'top-0 right-0 bottom-0 w-3 -mr-1.5 cursor-col-resize',
-    top: 'top-0 left-0 right-0 h-3 -mt-1.5 cursor-row-resize',
-    bottom: 'bottom-0 left-0 right-0 h-3 -mb-1.5 cursor-row-resize',
-  }[position] || 'top-0 left-0 bottom-0 w-3 -ml-1.5 cursor-col-resize';
-
-  const pillClasses = isVertical
-    ? 'w-1.5 h-14 rounded-full'
-    : 'h-1.5 w-14 rounded-full';
+    left: 'top-0 left-0 bottom-0 w-2.5 -ml-1.5 cursor-ew-resize',
+    right: 'top-0 right-0 bottom-0 w-2.5 -mr-1.5 cursor-ew-resize',
+    top: 'top-0 left-0 right-0 h-2.5 -mt-1.5 cursor-ns-resize',
+    bottom: 'bottom-0 left-0 right-0 h-2.5 -mb-1.5 cursor-ns-resize',
+  }[position] || 'top-0 left-0 bottom-0 w-2.5 -ml-1.5 cursor-ew-resize';
 
   // Keyboard accessibility handler
   const handleKeyDown = useCallback(
@@ -84,21 +80,15 @@ export const PanelResizer: React.FC<PanelResizerProps> = ({
       onKeyDown={handleKeyDown}
       className={`hidden md:flex absolute z-40 group items-center justify-center select-none touch-none ${positionClasses} ${
         isResizing
-          ? 'bg-[var(--accent-main)]/35'
-          : 'hover:bg-[var(--accent-main)]/20 active:bg-[var(--accent-main)]/40 focus:outline-none focus:ring-1 focus:ring-[var(--accent-main)]'
+          ? 'bg-[var(--accent-main)]/20'
+          : 'hover:bg-[var(--accent-main)]/10 active:bg-[var(--accent-main)]/20 focus:outline-none'
       } transition-colors ${className}`}
       title={title}
       role="separator"
       aria-orientation={orientation}
       aria-valuenow={currentWidth}
       aria-label="Sidebar Resizer Handle"
-    >
-      <div
-        className={`${pillClasses} theme-bg-accent ${
-          isResizing ? 'opacity-100 scale-105 shadow-md' : 'opacity-60 group-hover:opacity-100'
-        } transition-all shadow-xs ${indicatorClassName}`}
-      />
-    </div>
+    />
   );
 };
 

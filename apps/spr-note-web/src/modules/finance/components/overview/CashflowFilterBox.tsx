@@ -108,7 +108,7 @@ export const CashflowFilterBox: React.FC<CashflowFilterBoxProps> = ({
   const fundOptions = useMemo(
     () => [
       { value: 'ALL', label: t('allFundsOption', 'All Funds') },
-      ...funds.map((f) => ({ value: f.id, label: f.name, subLabel: f.fund_code })),
+      ...funds.map((f) => ({ value: f.id, label: f.name })),
     ],
     [funds, t]
   );

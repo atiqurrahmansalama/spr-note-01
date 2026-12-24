@@ -107,6 +107,7 @@ export function useCustomInputMultiLang({
 
   const resolvedInputId = id || sanitizedFieldKey;
   const pendingFocusRef = useRef<{ lang: string; caretPos: number } | null>(null);
+  const lastComposingTextRef = useRef<Record<string, string>>({});
 
   useLayoutEffect(() => {
     const pending = pendingFocusRef.current;
@@ -156,18 +157,32 @@ export function useCustomInputMultiLang({
   ) => {
     // Preserve raw IME composition text until composition finalizes
     if (changeOptions?.isComposing) {
+      if (!(langCode in lastComposingTextRef.current)) {
+        lastComposingTextRef.current[langCode] =
+          changeOptions?.prevTextOverride !== undefined
+            ? changeOptions.prevTextOverride
+            : String(localizedMap?.[langCode] ?? "");
+      }
       emitMultiLangUpdate({ ...(localizedMap || {}), [langCode]: textVal });
       return;
     }
 
     const allowedCodes = activeMultiLanguages.map((l) => l.code);
-    const prevVal =
-      changeOptions?.prevTextOverride !== undefined
-        ? changeOptions.prevTextOverride
-        : String(localizedMap?.[langCode] ?? "");
+    const hasPendingCompositionBaseline = langCode in lastComposingTextRef.current;
+    const prevVal = hasPendingCompositionBaseline
+      ? lastComposingTextRef.current[langCode]
+      : changeOptions?.prevTextOverride !== undefined
+      ? changeOptions.prevTextOverride
+      : String(localizedMap?.[langCode] ?? "");
+    if (hasPendingCompositionBaseline) {
+      delete lastComposingTextRef.current[langCode];
+    }
+
     const newlyTyped = extractNewlyTypedSegment(prevVal, textVal);
-    const detectedLang = newlyTyped
-      ? detectScriptLanguage(newlyTyped, langCode as LanguageCode, allowedCodes)
+    // Check newly typed segment first, then full text (covers IME compositionEnd & pasted text)
+    const probeText = newlyTyped || textVal;
+    const detectedLang = probeText
+      ? detectScriptLanguage(probeText, langCode as LanguageCode, allowedCodes)
       : (langCode as LanguageCode);
 
     if (detectedLang !== langCode && allowedCodes.includes(detectedLang)) {
@@ -177,11 +192,12 @@ export function useCustomInputMultiLang({
       const nextSourceVal = hasSourceLetters
         ? sanitizeScriptForLanguage(prevVal, langCode)
         : "";
-      const routedSegment = sanitizeScriptForLanguage(
-        hasSourceLetters ? newlyTyped : textVal,
-        detectedLang
-      );
-      const nextTargetVal = existingTarget + routedSegment;
+      const routedRaw = hasSourceLetters ? (newlyTyped || textVal) : textVal;
+      const routedSegment = sanitizeScriptForLanguage(routedRaw, detectedLang);
+      const nextTargetVal =
+        existingTarget && routedSegment && !routedSegment.startsWith(existingTarget)
+          ? existingTarget + routedSegment
+          : routedSegment || existingTarget;
 
       const updated: LocalizedValue = {
         ...(localizedMap || {}),

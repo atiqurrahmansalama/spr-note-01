@@ -51,4 +51,6 @@ export default {
   copyReport: "Copy Report",
   copyReportCount: "Copy Report ({{count}})",
   copyAllReportsCount: "Copy All Reports ({{count}})",
+  details: "Details",
+  hideDetails: "Hide Details",
 };

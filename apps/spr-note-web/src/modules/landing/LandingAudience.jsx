@@ -73,7 +73,7 @@ export default function LandingAudience() {
           Scales Effortlessly from Single Circles to Large Academic Networks
         </h2>
         <p className="text-xs sm:text-sm md:text-base theme-text-secondary leading-relaxed">
-          Whether you manage a private academy, a premier secondary school, or a multi-department residential madrasah network, SPR Note adapts to your daily institutional workflow.
+          Whether you manage a private academy, a premier secondary school, or a multi-department residential madrasah network, TaleemOS adapts to your daily institutional workflow.
         </p>
       </div>
 

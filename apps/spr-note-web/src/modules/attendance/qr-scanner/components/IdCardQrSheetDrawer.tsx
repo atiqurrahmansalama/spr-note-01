@@ -311,7 +311,7 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 @[420px]:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-2 gap-2.5 @[420px]:gap-3.5">
           {items.map((item) => {
             const displayName =
               item.name_i18n?.[language] || item.name_i18n?.en || item.name;
@@ -335,10 +335,10 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
               <div
                 id={cardDomId}
                 key={rotateKey}
-                className="relative p-4 rounded-3xl theme-bg-surface border-0 shadow-sm flex flex-col items-center text-center gap-3"
+                className="relative p-2.5 @[420px]:p-4 rounded-2xl @[420px]:rounded-3xl theme-bg-surface border-0 shadow-sm flex flex-col items-center text-center gap-2 @[420px]:gap-3 min-w-0"
               >
                 {/* Top-End 3-Dot Action Menu */}
-                <div className="absolute top-2.5 end-2.5 z-10 print:hidden">
+                <div className="absolute top-1.5 end-1.5 @[420px]:top-2.5 @[420px]:end-2.5 z-10 print:hidden">
                   <ActionMenu
                     size="xs"
                     items={[
@@ -377,7 +377,7 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
                   />
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-white shadow-2xs mt-1">
+                <div className="p-1.5 @[420px]:p-2.5 rounded-xl @[420px]:rounded-2xl bg-white shadow-2xs mt-4 @[420px]:mt-1">
                   <QRCodeSVG
                     value={item.signed_qr}
                     size={112}
@@ -385,25 +385,26 @@ export const IdCardQrSheetDrawer: React.FC<IdCardQrSheetDrawerProps> = ({
                     includeMargin={false}
                     bgColor="#FFFFFF"
                     fgColor="#0F172A"
+                    className="w-24 h-24 @[420px]:w-28 @[420px]:h-28"
                   />
                 </div>
 
-                <div className="w-full min-w-0 space-y-0.5 px-1">
-                  <div className="text-xs font-bold theme-text-primary truncate">
+                <div className="w-full min-w-0 space-y-0.5 px-0.5 @[420px]:px-1">
+                  <div className="text-[11px] @[420px]:text-xs font-bold theme-text-primary truncate">
                     {displayName}
                   </div>
-                  <div className="text-[11px] font-mono font-semibold theme-accent truncate">
+                  <div className="text-[10px] @[420px]:text-[11px] font-mono font-semibold theme-accent truncate">
                     {item.identifier}
                   </div>
                   {(rollText || primarySub) && (
-                    <div className="flex items-center justify-center gap-1.5 flex-wrap pt-0.5">
+                    <div className="flex items-center justify-center gap-1 @[420px]:gap-1.5 flex-wrap pt-0.5">
                       {rollText && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full theme-bg-app text-[10px] font-bold theme-text-primary tabular-nums">
+                        <span className="inline-flex items-center px-1.5 @[420px]:px-2 py-0.5 rounded-full theme-bg-app text-[9px] @[420px]:text-[10px] font-bold theme-text-primary tabular-nums">
                           {rollText}
                         </span>
                       )}
                       {primarySub && (
-                        <span className="text-[10px] theme-text-secondary truncate max-w-full">
+                        <span className="text-[9px] @[420px]:text-[10px] theme-text-secondary truncate max-w-full">
                           {primarySub}
                         </span>
                       )}

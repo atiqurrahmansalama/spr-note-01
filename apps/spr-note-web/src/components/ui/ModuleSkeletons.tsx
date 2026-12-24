@@ -26,7 +26,7 @@ export function WorkspaceRouteSkeleton(): React.JSX.Element {
       role="status"
       aria-live="polite"
       aria-label="Loading module workspace"
-      className="@container w-full p-4 @[640px]:p-6 space-y-5"
+      className="@container w-full max-w-[1600px] mx-auto px-2 py-2.5 sm:p-4 md:p-6 space-y-5"
     >
       {/* Top Toolbar / Filter Box Skeleton */}
       <div className="rounded-3xl theme-bg-surface border-0 shadow-xs p-4 @[640px]:p-5 space-y-4">

@@ -335,7 +335,7 @@ def send_email_via_provider(gateway_config, recipient_email, subject, message_te
             connection = None
 
         msg = EmailMultiAlternatives(
-            subject=subject or "SPR Note Notification",
+            subject=subject or "TaleemOS Notification",
             body=message_text or "",
             from_email=from_email,
             to=[recipient_email],
@@ -460,7 +460,7 @@ def ping_gateway(gateway_config, test_target=None):
     if not gateway_config:
         return {"status": "FAILED", "message": "Gateway configuration missing"}
 
-    test_msg = f"SPR Note Ping Test on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}"
+    test_msg = f"TaleemOS Ping Test on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}"
     res = {"status": "UNTESTED"}
 
     if gateway_config.gateway_type == 'SMS':
@@ -491,7 +491,7 @@ def ping_gateway(gateway_config, test_target=None):
                     bot_info = me_data.get("result", {})
                     # If target provided, also attempt sending ping message
                     if test_target or gateway_config.sender_id_or_phone:
-                        res = send_telegram_via_provider(gateway_config, test_target, test_msg, title="SPR Note Bot Ping")
+                        res = send_telegram_via_provider(gateway_config, test_target, test_msg, title="TaleemOS Bot Ping")
                     else:
                         res = {
                             "status": "DELIVERED",
@@ -599,7 +599,7 @@ def dispatch_notification(
         return {"status": "skipped", "reason": "No institution specified"}
 
     context = dict(dynamic_context or {})
-    context.setdefault("institution_name", getattr(institution, 'name', 'SPR Note'))
+    context.setdefault("institution_name", getattr(institution, 'name', 'TaleemOS'))
     context.setdefault("date", timezone.now().strftime("%Y-%m-%d"))
     context.setdefault("time", timezone.now().strftime("%I:%M %p"))
 
@@ -917,7 +917,7 @@ def notify_student_attendance(student, status_val, date_val, time_val=None):
             "guardian_name": guardian_name,
             "date": str(date_val),
             "time": str(time_val or timezone.now().strftime("%I:%M %p")),
-            "institution_name": getattr(institution, 'name', 'SPR Note'),
+            "institution_name": getattr(institution, 'name', 'TaleemOS'),
             "action_url": f"/attendance/students?student_id={student.id}&date={date_val}",
         }
 
@@ -1123,7 +1123,7 @@ def notify_staff_leave_action(leave_request, action_status):
             "start_date": str(leave_request.start_date),
             "end_date": str(leave_request.end_date),
             "leave_status": str(action_status).upper(),
-            "institution_name": getattr(institution, 'name', 'SPR Note'),
+            "institution_name": getattr(institution, 'name', 'TaleemOS'),
             "action_url": "/staff/leaves",
         }
 

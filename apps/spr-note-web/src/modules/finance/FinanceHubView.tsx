@@ -4,7 +4,7 @@ import { PageContainer } from '@/components/layout';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
-import IconButton from '@/components/ui/IconButton';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import {
   BanknotesIcon,
@@ -12,7 +12,6 @@ import {
   ScaleIcon,
   CalculatorIcon,
   ChartBarIcon,
-  RefreshIcon,
   PlusIcon,
   HistoryIcon,
   TrendingUpIcon,
@@ -34,7 +33,6 @@ import {
   FundBalanceMatrix,
   CashflowFilterBox,
   QuickPosCashDesk,
-  PosMoneyReceiptsDrawer,
   StudentBillingDesk,
   BatchInvoiceGeneratorDrawer,
   StudentLedgerModal,
@@ -345,34 +343,18 @@ export const FinanceHubView: React.FC = () => {
     fiscalYears,
   };
 
+  const handleGlobalRefresh = useCallback(() => {
+    refs.current.refreshAll();
+  }, []);
+
+  useGlobalRefreshListener(handleGlobalRefresh);
+
   const totalCombinedReceiptsCount = useMemo(() => {
     const donorRvCount = vouchers.filter(
       (v) => v.voucher_type === 'RV' && !String(v.reference_no || '').startsWith('REC-')
     ).length;
     return receipts.length + donorRvCount;
   }, [receipts.length, vouchers]);
-
-  useDrawerRegistration(
-    'finance-pos-receipts',
-    useCallback(
-      () => ({
-        title: `${t('receipts', 'Money Receipts')} (${totalCombinedReceiptsCount})`,
-        category: t('quickPosTitle', 'Money Receipt'),
-        icon: TrendingUpIcon,
-        width: 560,
-        content: (
-          <PosMoneyReceiptsDrawer
-            key={`pos-receipts-${totalCombinedReceiptsCount}`}
-            receipts={refs.current.receipts}
-            vouchers={refs.current.vouchers}
-            onPrintReceipt={(rec) => refs.current.openPrintModal(rec, 'A4')}
-          />
-        ),
-      }),
-      [t, totalCombinedReceiptsCount]
-    ),
-    [totalCombinedReceiptsCount]
-  );
 
   const totalExpenseVouchersCount = useMemo(
     () => vouchers.filter((v) => v.voucher_type === 'PV').length,
@@ -556,20 +538,6 @@ export const FinanceHubView: React.FC = () => {
     primaryIcon: React.ComponentType<{ className?: string }> = PlusIcon
   ) => (
     <div className="flex items-center gap-1.5 shrink-0 pb-1 print:hidden">
-      <IconButton
-        icon={RefreshIcon}
-        loading={
-          refreshingMetrics ||
-          refreshingBilling ||
-          refreshingPayroll ||
-          refreshingLedger
-        }
-        onClick={() => refs.current.refreshAll()}
-        size="sm"
-        variant="sub"
-        title={t('refreshData', 'Refresh')}
-        ariaLabel={t('refreshData', 'Refresh')}
-      />
       <CustomButton
         size="sm"
         variant="primary"
@@ -684,7 +652,7 @@ export const FinanceHubView: React.FC = () => {
                   return res;
                 }}
                 onOpenReceiptPrint={(rec) => openPrintModal(rec, 'A4')}
-                onOpenAllReceiptsDrawer={() => openDrawer('finance-pos-receipts')}
+                onOpenAllReceiptsDrawer={() => updateUrlSection('desk')}
               />
             )}
 

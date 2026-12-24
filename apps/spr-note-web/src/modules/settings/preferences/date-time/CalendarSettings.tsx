@@ -9,6 +9,7 @@ import {
   SearchIcon,
   CloseIcon,
   InfoIcon,
+  ChevronIcon,
 } from "@/components/ui/Icons";
 import {
   getEnrichedTimezoneList,
@@ -67,6 +68,8 @@ export default function CalendarSettings({
   const [enableHijri, setEnableHijri] = useState<boolean>(() => calStore.getHijriEnabled());
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentTime, setCurrentTime] = useState<Date>(() => new Date());
+  const [isTimezoneOpen, setIsTimezoneOpen] = useState<boolean>(false);
+  const [isDateFormatOpen, setIsDateFormatOpen] = useState<boolean>(false);
 
   const systemTimezone = useMemo(() => getSystemTimezone(), []);
   const enrichedTimezones = useMemo(() => getEnrichedTimezoneList(), []);
@@ -363,33 +366,56 @@ export default function CalendarSettings({
 
       {/* ─── 3. TIMEZONE SELECTION SECTION ─────────────────────────────────── */}
       <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 border-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-0">
-          <div className="flex items-center gap-2">
-            <GlobeIcon className="w-4 h-4 theme-accent" />
-            <div>
+        <button
+          type="button"
+          onClick={() => setIsTimezoneOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between gap-3 text-start cursor-pointer bg-transparent border-0 p-0 group"
+          aria-expanded={isTimezoneOpen}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <GlobeIcon className="w-4 h-4 theme-accent shrink-0" />
+            <div className="min-w-0">
               <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
                 Workspace Timezone
               </h3>
-              <p className="text-xs font-medium theme-text-primary">
+              <p className="text-xs font-medium theme-text-primary truncate">
                 Select your institution's primary regional operating timezone
               </p>
             </div>
           </div>
 
-          {/* Auto-detect device timezone button */}
-          {activeTimeZone !== systemTimezone && (
-            <button
-              type="button"
-              onClick={() => handleTimezoneSelect(systemTimezone)}
-              className="px-3 py-1.5 text-xs font-semibold theme-text-secondary hover:theme-text-primary theme-bg-app hover:theme-bg-elevated/40 rounded-xl transition flex items-center gap-1.5 shrink-0 cursor-pointer border-0 self-start sm:self-auto"
-            >
-              <GlobeIcon className="w-3.5 h-3.5 theme-accent" />
-              <span>Use Device Timezone ({systemTimezone})</span>
-            </button>
-          )}
-        </div>
+          <span className="inline-flex items-center gap-2 text-xs font-semibold theme-text-primary theme-bg-app px-2.5 py-1.5 rounded-xl shrink-0 group-hover:theme-bg-elevated/40 transition">
+            <span className="font-mono text-[11px] theme-accent hidden @[420px]:inline">
+              {activeTimeZone} ({activeOffsetString})
+            </span>
+            <span className="theme-accent font-bold">
+              {isTimezoneOpen ? "Hide" : "Change"}
+            </span>
+            <ChevronIcon
+              className={`w-3.5 h-3.5 theme-accent transition-transform duration-200 ${
+                isTimezoneOpen ? "rotate-180" : ""
+              }`}
+            />
+          </span>
+        </button>
 
-        {/* Search Bar for Timezones */}
+        {isTimezoneOpen && (
+          <div className="space-y-4 pt-1 animate-fade-in">
+            {/* Auto-detect device timezone button */}
+            {activeTimeZone !== systemTimezone && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleTimezoneSelect(systemTimezone)}
+                  className="px-3 py-1.5 text-xs font-semibold theme-text-secondary hover:theme-text-primary theme-bg-app hover:theme-bg-elevated/40 rounded-xl transition flex items-center gap-1.5 shrink-0 cursor-pointer border-0"
+                >
+                  <GlobeIcon className="w-3.5 h-3.5 theme-accent" />
+                  <span>Use Device Timezone ({systemTimezone})</span>
+                </button>
+              </div>
+            )}
+
+            {/* Search Bar for Timezones */}
         <div className="relative w-full">
           <SearchIcon className="w-4 h-4 theme-text-secondary absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -472,29 +498,47 @@ export default function CalendarSettings({
             })
           )}
         </div>
+          </div>
+        )}
       </div>
 
       {/* ─── 4. DATE FORMAT STANDARD ───────────────────────────────────────── */}
       <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 border-0">
-        <div className="flex items-center justify-between pb-1 border-0">
-          <div className="flex items-center gap-2">
-            <CalendarIcon className="w-4 h-4 theme-accent" />
-            <div>
+        <button
+          type="button"
+          onClick={() => setIsDateFormatOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between gap-3 text-start cursor-pointer bg-transparent border-0 p-0 group"
+          aria-expanded={isDateFormatOpen}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CalendarIcon className="w-4 h-4 theme-accent shrink-0" />
+            <div className="min-w-0">
               <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
                 Date Format Standard
               </h3>
-              <p className="text-xs font-medium theme-text-primary">
+              <p className="text-xs font-medium theme-text-primary truncate">
                 Determine how dates are rendered throughout tables, cards, exports, and forms
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono theme-accent theme-bg-accent-soft px-2.5 py-0.5 rounded-lg font-bold">
-            {activeDateFormat}
+          <span className="inline-flex items-center gap-2 text-xs font-semibold theme-text-primary theme-bg-app px-2.5 py-1.5 rounded-xl shrink-0 group-hover:theme-bg-elevated/40 transition">
+            <span className="font-mono text-[11px] theme-accent hidden @[420px]:inline">
+              {formatSampleDate(activeDateFormat, todayDateStr)}
+            </span>
+            <span className="theme-accent font-bold">
+              {isDateFormatOpen ? "Hide" : "Change"}
+            </span>
+            <ChevronIcon
+              className={`w-3.5 h-3.5 theme-accent transition-transform duration-200 ${
+                isDateFormatOpen ? "rotate-180" : ""
+              }`}
+            />
           </span>
-        </div>
+        </button>
 
         {/* Date Formats Responsive Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {isDateFormatOpen && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1 animate-fade-in">
           {DATE_FORMAT_LIST.map((fmt) => {
             const isSelected = fmt.id === activeDateFormat;
             const liveSample = formatSampleDate(fmt.id, todayDateStr);
@@ -531,6 +575,7 @@ export default function CalendarSettings({
             );
           })}
         </div>
+        )}
       </div>
 
       {/* ─── 5. ACADEMIC WEEK START & HIJRI ESTIMATE DUAL GRID ──────────────── */}

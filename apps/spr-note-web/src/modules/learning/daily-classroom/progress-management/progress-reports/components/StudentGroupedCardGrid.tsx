@@ -5,10 +5,7 @@ import ActionMenu from "@/components/ui/ActionMenu";
 import CustomCheckbox from "@/components/ui/CustomCheckbox";
 import {
   CloudIcon,
-  EditIcon,
   TrashIcon,
-  CheckIcon,
-  UsersIcon,
   ChevronIcon,
   CopyIcon,
 } from "@/components/ui/Icons";
@@ -34,7 +31,7 @@ import "../locales";
 
 /**
  * Enterprise Student-Grouped Card Grid View
- * Displays student rollup cards with aggregate metrics and expandable session timelines.
+ * Borderless, soft-surface, @container-responsive student rollup cards with expandable session timelines.
  */
 export default function StudentGroupedCardGrid({
   studentGroupedData,
@@ -43,8 +40,6 @@ export default function StudentGroupedCardGrid({
   onToggleSelect,
   onBatchSelect,
   onDeselectAll,
-  onContextMenu,
-  onStudentContextMenu,
   onEdit,
   onDelete,
   onSync,
@@ -58,21 +53,19 @@ export default function StudentGroupedCardGrid({
   onToggleExpandAll: propOnToggleExpandAll,
   hideBatchToolbar = false,
 }: StudentGroupedTableProps) {
-  const { t } = useTranslation("progressReports");
+  const { t, formatNumber } = useTranslation("progressReports");
   const { resolveStudentMeta } = useStudentMetaResolver();
 
   const [expandedStudents, setExpandedStudents] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageSize, setPageSize] = useState<number>(12);
 
-  // Consolidate & enrich student grouped rows via custom hook
   const enrichedStudentRows = useStudentGroupedData(
     studentGroupedData,
     reportsList,
     resolveStudentMeta
   );
 
-  // Reset pagination on student count changes
   useEffect(() => {
     setCurrentPage(1);
   }, [enrichedStudentRows.length]);
@@ -86,12 +79,10 @@ export default function StudentGroupedCardGrid({
     return enrichedStudentRows.slice(startIndex, startIndex + pageSize);
   }, [enrichedStudentRows, safeCurrentPage, pageSize]);
 
-  // Accordion toggle: at most 1 student expanded at a time (opening one collapses any other)
   const handleToggleStudentExpand = useCallback((studentKey: string) => {
     setExpandedStudents((prev) => (prev.has(studentKey) ? new Set() : new Set([studentKey])));
   }, []);
 
-  // Sync with external isAllExpanded only when prop value actually transitions
   const prevIsAllExpandedRef = useRef<boolean | undefined>(propIsAllExpanded);
   useEffect(() => {
     if (propIsAllExpanded !== undefined && prevIsAllExpandedRef.current !== propIsAllExpanded) {
@@ -104,65 +95,53 @@ export default function StudentGroupedCardGrid({
     }
   }, [propIsAllExpanded, enrichedStudentRows]);
 
-  // Expand / collapse all visible students
   const handleToggleExpandAll = useCallback(() => {
     if (propOnToggleExpandAll) {
       propOnToggleExpandAll();
+    } else if (expandedStudents.size === paginatedStudents.length && paginatedStudents.length > 0) {
+      setExpandedStudents(new Set());
     } else {
-      if (expandedStudents.size === paginatedStudents.length && paginatedStudents.length > 0) {
-        setExpandedStudents(new Set());
-      } else {
-        setExpandedStudents(new Set(paginatedStudents.map((s) => s.student_key)));
-      }
+      setExpandedStudents(new Set(paginatedStudents.map((s) => s.student_key)));
     }
   }, [propOnToggleExpandAll, expandedStudents.size, paginatedStudents]);
 
-  // Robust selection checker across numeric IDs, string IDs, and unique report keys
   const isReportSelected = useCallback(
     (report: ReportItem): boolean => {
       if (!selectedIds || selectedIds.size === 0) return false;
       const repKey = String(report.id ?? report.report_unique_id ?? "");
       return Boolean(
-        (report.id !== undefined && report.id !== null && (
-          selectedIds.has(report.id) ||
-          selectedIds.has(String(report.id)) ||
-          (!isNaN(Number(report.id)) && selectedIds.has(Number(report.id)))
-        )) ||
-        (report.report_unique_id && (
-          selectedIds.has(report.report_unique_id) ||
-          selectedIds.has(String(report.report_unique_id))
-        )) ||
-        selectedIds.has(repKey)
+        (report.id !== undefined &&
+          report.id !== null &&
+          (selectedIds.has(report.id) ||
+            selectedIds.has(String(report.id)) ||
+            (!isNaN(Number(report.id)) && selectedIds.has(Number(report.id))))) ||
+          (report.report_unique_id &&
+            (selectedIds.has(report.report_unique_id) ||
+              selectedIds.has(String(report.report_unique_id)))) ||
+          selectedIds.has(repKey)
       );
     },
     [selectedIds]
   );
 
-  // Select / Deselect all reports for a specific student
   const handleToggleSelectStudent = useCallback(
     (studentRow: EnrichedStudentRow) => {
-      if (!onBatchSelect || !onDeselectAll) return;
-      if (!studentRow.reports || studentRow.reports.length === 0) return;
-
+      if (!onBatchSelect || !onDeselectAll || !studentRow.reports?.length) return;
       const allSelected = studentRow.reports.every(isReportSelected);
       const next = new Set(selectedIds);
 
       studentRow.reports.forEach((r) => {
-        const id = r.id;
-        const uId = r.report_unique_id;
-        const repKey = String(id ?? uId ?? "");
-
+        const repKey = String(r.id ?? r.report_unique_id ?? "");
         next.delete(repKey);
-        if (id !== undefined && id !== null) {
-          next.delete(id);
-          next.delete(String(id));
-          if (!isNaN(Number(id))) next.delete(Number(id));
+        if (r.id !== undefined && r.id !== null) {
+          next.delete(r.id);
+          next.delete(String(r.id));
+          if (!isNaN(Number(r.id))) next.delete(Number(r.id));
         }
-        if (uId) {
-          next.delete(uId);
-          next.delete(String(uId));
+        if (r.report_unique_id) {
+          next.delete(r.report_unique_id);
+          next.delete(String(r.report_unique_id));
         }
-
         if (!allSelected && repKey) {
           next.add(repKey);
         }
@@ -187,8 +166,7 @@ export default function StudentGroupedCardGrid({
     paginatedStudents.every((s) => expandedStudents.has(s.student_key));
 
   return (
-    <div className="space-y-4 w-full">
-      {/* Batch Toolbar: Expand / Collapse All Students and Selection Badge (Hidden when Analytics is expanded) */}
+    <div className="@container space-y-4 w-full">
       {!hideBatchToolbar && (
         <TableBatchToolbar
           totalItems={totalItems}
@@ -197,29 +175,31 @@ export default function StudentGroupedCardGrid({
           onToggleExpandAll={handleToggleExpandAll}
           expandAllLabel={t("expandAll", "Expand All Students")}
           collapseAllLabel={t("collapseAll", "Collapse All Students")}
-          showingLabel={`Showing ${paginatedStudents.length} of ${totalItems} students`}
+          showingLabel={`Showing ${formatNumber(paginatedStudents.length)} of ${formatNumber(totalItems)} students`}
           showSelectedBadge={true}
           selectedBadgeLabel="selected"
         />
       )}
 
-      {/* Grid of Student Grouped Cards */}
       <DataCardGrid
         data={paginatedStudents}
         keyExtractor={(stu) => stu.student_key}
-        gridClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start"
+        gridClassName="grid grid-cols-1 @[640px]:grid-cols-2 @[1060px]:grid-cols-3 gap-4 items-start"
         renderCard={(stu: EnrichedStudentRow) => {
           const isExpanded = expandedStudents.has(stu.student_key);
           const selectedStudentReportsCount = stu.reports.filter(isReportSelected).length;
           const isStudentAllSelected =
-            stu.reports.length > 0 &&
-            selectedStudentReportsCount === stu.reports.length;
+            stu.reports.length > 0 && selectedStudentReportsCount === stu.reports.length;
           const isStudentPartiallySelected =
             selectedStudentReportsCount > 0 && !isStudentAllSelected;
-
           const latestReport = stu.reports[0];
 
-          // Context & Action Menu Items for the whole student
+          const metaChips = [
+            stu.meta.studentId,
+            stu.meta.roll ? `Roll ${stu.meta.roll}` : "",
+            stu.student_group,
+          ].filter(Boolean);
+
           const studentMenuItems = [
             ...(onCopyText
               ? [
@@ -245,21 +225,20 @@ export default function StudentGroupedCardGrid({
           ];
 
           return (
-            <div
+            <article
               key={stu.student_key}
-              className={`rounded-2xl theme-bg-surface transition-all p-4 sm:p-5 flex flex-col justify-between space-y-4 shadow-xs hover:shadow-md border-0 ${
+              className={`rounded-3xl transition-all duration-200 p-4 @[480px]:p-5 flex flex-col justify-between gap-3.5 border-0 shadow-xs hover:shadow-md ${
                 isStudentAllSelected
-                  ? "bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/20 shadow-sm"
+                  ? "bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20"
                   : isStudentPartiallySelected
-                  ? "bg-[var(--accent-main)]/5 theme-bg-sub/10"
-                  : "hover:theme-bg-sub/10"
+                  ? "bg-[var(--accent-main)]/6"
+                  : "theme-bg-surface"
               }`}
             >
-              <div className="space-y-3.5">
-                {/* 1. Header: Selection Checkbox + Name + Meta + Total Reports */}
+              <div className="space-y-3 min-w-0">
+                {/* 1. Header */}
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* Reusable Enterprise Checkbox for Student */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {onBatchSelect && (
                       <div
                         onClick={(e) => e.stopPropagation()}
@@ -274,119 +253,100 @@ export default function StudentGroupedCardGrid({
                       </div>
                     )}
 
-                    {/* Student Name & Meta */}
-                    <div className="min-w-0 flex-1 text-left">
+                    <div className="min-w-0 flex-1 text-start">
                       <h3
-                        className="font-bold theme-text-primary text-sm truncate leading-tight"
+                        className="font-bold theme-text-primary text-sm truncate leading-snug"
                         title={stu.student_name}
                       >
                         {stu.student_name}
                       </h3>
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono theme-text-secondary mt-0.5 truncate">
-                        {stu.meta.studentId && <span>{stu.meta.studentId}</span>}
-                        {stu.meta.roll && (
-                          <>
-                            {stu.meta.studentId && <span className="opacity-40">·</span>}
-                            <span>Roll {stu.meta.roll}</span>
-                          </>
-                        )}
-                        {stu.student_group && (
-                          <>
-                            {(stu.meta.studentId || stu.meta.roll) && <span className="opacity-40">·</span>}
-                            <span className="truncate max-w-[110px]">{stu.student_group}</span>
-                          </>
-                        )}
-                      </div>
+                      {metaChips.length > 0 && (
+                        <div className="text-[11px] font-mono theme-text-secondary truncate mt-0.5">
+                          {metaChips.join(" · ")}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Right Header: Report Count Badge & Action Menu */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono theme-bg-accent-soft theme-accent border border-current/20">
-                      {stu.totalReports} {stu.totalReports === 1 ? "Report" : "Reports"}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono bg-[var(--accent-main)]/12 theme-accent border-0">
+                      {formatNumber(stu.totalReports)}
                     </span>
-
-                    {studentMenuItems.length > 0 && (
-                      <ActionMenu items={studentMenuItems} />
-                    )}
+                    {studentMenuItems.length > 0 && <ActionMenu items={studentMenuItems} />}
                   </div>
                 </div>
 
-                {/* 2. Rollup KPI Summary Bar (Sessions, Pages, Mistakes, Stucks with text-only error colors) */}
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  {/* Total Pages */}
-                  <div className="p-2 rounded-xl theme-bg-sub/20 border-0">
-                    <span className="text-[10px] theme-text-secondary block font-medium">Pages</span>
-                    <span className="text-sm font-bold font-mono theme-accent">
-                      {stu.totalPages}
+                {/* 2. Aggregate 3-Metric Strip */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="py-2 px-2 rounded-2xl bg-[var(--accent-main)]/8">
+                    <span className="text-[10px] theme-text-secondary block font-semibold">Pages</span>
+                    <span className="text-sm font-extrabold font-mono theme-accent">
+                      {formatNumber(stu.totalPages)}
                     </span>
                   </div>
 
-                  {/* Mistakes */}
-                  <div className="p-2 rounded-xl theme-bg-sub/20 border-0">
-                    <span className="text-[10px] theme-text-secondary block font-medium">Mistakes</span>
-                    <span className={`text-sm font-bold font-mono ${stu.totalMistakes > 0 ? "text-rose-500" : "theme-text-secondary"}`}>
-                      {stu.totalMistakes}
-                    </span>
-                  </div>
-
-                  {/* Stucks */}
-                  <div className="p-2 rounded-xl theme-bg-sub/20 border-0">
-                    <span className="text-[10px] theme-text-secondary block font-medium">Stucks</span>
-                    <span className={`text-sm font-bold font-mono ${stu.totalStucks > 0 ? "text-amber-500" : "theme-text-secondary"}`}>
-                      {stu.totalStucks}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3. Collapsible / Expandable Sessions Section */}
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleStudentExpand(stu.student_key)}
-                    className="w-full flex items-center justify-between p-2 rounded-xl theme-bg-sub/30 hover:theme-bg-sub/60 border theme-border transition cursor-pointer text-xs font-semibold theme-text-primary"
+                  <div
+                    className={`py-2 px-2 rounded-2xl ${
+                      stu.totalMistakes > 0 ? "bg-rose-500/10" : "theme-bg-app"
+                    }`}
                   >
-                    <span className="flex items-center gap-1.5">
-                      <ChevronIcon isOpen={isExpanded} className="w-3.5 h-3.5 theme-text-secondary" />
-                      <span>
-                        {isExpanded
-                          ? `Hide Sessions (${stu.totalReports})`
-                          : `View All Sessions (${stu.totalReports})`}
-                      </span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">Mistakes</span>
+                    <span
+                      className={`text-sm font-extrabold font-mono ${
+                        stu.totalMistakes > 0 ? "text-rose-500" : "theme-text-secondary"
+                      }`}
+                    >
+                      {formatNumber(stu.totalMistakes)}
                     </span>
-                    {stu.hasPendingSync && (
-                      <span className="text-[10px] font-mono text-amber-400 flex items-center gap-1">
-                        <CloudIcon className="w-3 h-3 animate-pulse" />
-                        <span>Pending Sync</span>
-                      </span>
-                    )}
-                  </button>
+                  </div>
 
-                  {/* Collapsed Preview Snippet */}
+                  <div
+                    className={`py-2 px-2 rounded-2xl ${
+                      stu.totalStucks > 0 ? "bg-amber-500/10" : "theme-bg-app"
+                    }`}
+                  >
+                    <span className="text-[10px] theme-text-secondary block font-semibold">Stucks</span>
+                    <span
+                      className={`text-sm font-extrabold font-mono ${
+                        stu.totalStucks > 0 ? "text-amber-600 dark:text-amber-400" : "theme-text-secondary"
+                      }`}
+                    >
+                      {formatNumber(stu.totalStucks)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 3. Sessions Preview / Expanded Timeline */}
+                <div className="space-y-2">
                   {!isExpanded && latestReport && (
-                    <div className="p-2.5 rounded-xl theme-bg-sub/20 border theme-border text-left text-xs space-y-1">
-                      <div className="flex items-center justify-between text-[11px] theme-text-secondary font-mono">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStudentExpand(stu.student_key)}
+                      className="w-full px-3 py-2.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/50 border-0 transition cursor-pointer text-start text-xs space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono theme-text-secondary">
                         <span className="font-semibold theme-text-primary truncate">
-                          Latest: {latestReport.session_name || "General Session"}
+                          {latestReport.session_name || "General Session"}
                         </span>
-                        <span>
-                          {latestReport.formattedReportDate ||
-                            latestReport.date ||
-                            latestReport.formattedDate ||
-                            "Today"}
+                        <span className="shrink-0 flex items-center gap-1.5">
+                          {stu.hasPendingSync && (
+                            <CloudIcon className="w-3 h-3 text-amber-500" />
+                          )}
+                          <span>
+                            {latestReport.formattedReportDate || latestReport.date || latestReport.formattedDate || "Today"}
+                          </span>
                         </span>
                       </div>
                       <div className="text-[11px] font-mono theme-accent font-semibold truncate">
                         {isBookReport(latestReport)
-                          ? `${getBookTitle(latestReport)} · ${latestReport.totalPages || 0} Pages`
-                          : `${latestReport.totalPages || 0} Pages recited`}
+                          ? `${getBookTitle(latestReport)} · ${formatNumber(getTotalPages(latestReport))} Pages`
+                          : `${formatNumber(getTotalPages(latestReport))} Pages recited`}
                       </div>
-                    </div>
+                    </button>
                   )}
 
-                  {/* Expanded Full Sessions Timeline */}
                   {isExpanded && (
-                    <div className="space-y-2.5 pt-1">
+                    <div className="space-y-2 pt-1">
                       {stu.reports.map((rep, idx) => {
                         const repKey = String(rep.id ?? rep.report_unique_id ?? idx);
                         const isRepSelected = isReportSelected(rep);
@@ -416,14 +376,13 @@ export default function StudentGroupedCardGrid({
 
                         return (
                           <div
-                            key={repKey || idx}
-                            className={`p-3 rounded-xl border-0 text-left text-xs space-y-2 transition-all ${
+                            key={repKey}
+                            className={`p-3 rounded-2xl border-0 text-start text-xs space-y-2 transition-colors ${
                               isRepSelected
-                                ? "bg-[var(--accent-main)]/15 theme-bg-accent-soft/30 shadow-2xs"
-                                : "theme-bg-sub/20 hover:theme-bg-elevated/40"
+                                ? "bg-[var(--accent-main)]/15"
+                                : "theme-bg-app"
                             }`}
                           >
-                            {/* Session Header: Checkbox + Session Name + Date + ActionMenu */}
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
                                 {onToggleSelect && (
@@ -434,6 +393,7 @@ export default function StudentGroupedCardGrid({
                                     <CustomCheckbox
                                       size="sm"
                                       checked={isRepSelected}
+                                      boxClassName={!isRepSelected ? "bg-[var(--bg-surface)] shadow-xs" : ""}
                                       onChange={(checked) => {
                                         onToggleSelect(rep.id ?? rep.report_unique_id ?? repKey, checked);
                                       }}
@@ -443,85 +403,75 @@ export default function StudentGroupedCardGrid({
                                 <span className="font-bold theme-accent truncate text-xs">
                                   {rep.session_name || "General Session"}
                                 </span>
-                                <div className="flex items-center gap-1.5 text-[11px] font-mono theme-text-secondary opacity-80 whitespace-nowrap">
-                                  <span>{rep.formattedReportDate || rep.date || "Today"}</span>
-                                  {(rep.formattedGenerateTime || rep.formattedTime || rep.time) && (
-                                    <>
-                                      <span className="opacity-40">·</span>
-                                      <span>{rep.formattedGenerateTime || rep.formattedTime || rep.time}</span>
-                                    </>
-                                  )}
-                                </div>
+                                <span className="text-[10px] font-mono theme-text-secondary shrink-0">
+                                  {rep.formattedReportDate || rep.date || "Today"}
+                                </span>
                               </div>
 
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {unsynced && (
-                                  <CloudIcon className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                                )}
+                              <div className="flex items-center gap-1 shrink-0">
+                                {unsynced && <CloudIcon className="w-3.5 h-3.5 text-amber-500" />}
                                 <ActionMenu items={reportActions} />
                               </div>
                             </div>
 
-                            {/* Recitation Content */}
                             <div className="text-[11px] font-mono space-y-0.5">
                               {isBook ? (
-                                <div>
+                                <div className="truncate">
                                   <span className="font-semibold theme-text-primary">{bookTitle}</span>
                                   {lessonTitle && (
-                                    <span className="theme-text-secondary opacity-90"> · Lesson: {lessonTitle}</span>
+                                    <span className="theme-text-secondary"> · {lessonTitle}</span>
                                   )}
-                                  <span className="mx-1 opacity-50">·</span>
-                                  <span className="theme-accent font-bold">{getTotalPages(rep)} Pages</span>
+                                  <span className="mx-1 opacity-40">·</span>
+                                  <span className="theme-accent font-bold">
+                                    {formatNumber(getTotalPages(rep))}p
+                                  </span>
                                 </div>
                               ) : portions.length > 0 ? (
                                 portions.map((jp, pIdx) => {
                                   const rangesStr = Array.isArray(jp.ranges)
                                     ? jp.ranges
-                                        .map((r) => `Page ${r.start || r.page_start || 0}–${r.end || r.page_end || 0}`)
+                                        .map((r) => `${r.start || r.page_start || 0}–${r.end || r.page_end || 0}`)
                                         .join(", ")
                                     : "";
-                                  const hasJuz = jp.juz !== undefined && jp.juz !== null && String(jp.juz).trim() !== "";
+                                  const hasJuz =
+                                    jp.juz !== undefined && jp.juz !== null && String(jp.juz).trim() !== "";
                                   return (
                                     <div key={pIdx} className="flex items-center gap-1">
-                                      {hasJuz ? (
-                                        <span className="font-bold theme-accent">Juz {jp.juz}:</span>
-                                      ) : (
-                                        <span className="font-bold theme-accent">Page:</span>
-                                      )}
+                                      <span className="font-bold theme-accent">
+                                        {hasJuz ? `Juz ${jp.juz}:` : "Pages:"}
+                                      </span>
                                       <span className="theme-text-primary">{rangesStr || "—"}</span>
                                     </div>
                                   );
                                 })
                               ) : (
-                                <span className="theme-text-secondary opacity-70">
-                                  {getTotalPages(rep)} Pages
+                                <span className="theme-text-secondary">
+                                  {formatNumber(getTotalPages(rep))} Pages
                                 </span>
                               )}
                             </div>
 
-                            {/* Errors Counter Pills (Neutral bg/border, text-only error colors) */}
                             <div className="flex items-center gap-2 text-[10px] font-mono">
                               <span
-                                className={`px-2 py-0.5 rounded-md theme-bg-sub/30 border theme-border ${
+                                className={`px-2 py-0.5 rounded-full ${
                                   repMistakes.length > 0
-                                    ? "text-rose-500 font-bold"
-                                    : "theme-text-secondary"
+                                    ? "bg-rose-500/12 text-rose-500 font-bold"
+                                    : "theme-bg-surface theme-text-secondary"
                                 }`}
                               >
-                                {repMistakes.length} Mistakes
+                                {formatNumber(repMistakes.length)} Mistakes
                               </span>
                               <span
-                                className={`px-2 py-0.5 rounded-md theme-bg-sub/30 border theme-border ${
+                                className={`px-2 py-0.5 rounded-full ${
                                   repStucks.length > 0
-                                    ? "text-amber-500 font-bold"
-                                    : "theme-text-secondary"
+                                    ? "bg-amber-500/12 text-amber-600 dark:text-amber-400 font-bold"
+                                    : "theme-bg-surface theme-text-secondary"
                                 }`}
                               >
-                                {repStucks.length} Stucks
+                                {formatNumber(repStucks.length)} Stucks
                               </span>
                             </div>
 
-                            {/* Comments with Reported By (adhering to Rule 3) */}
                             <ReportCommentsCell
                               comment={rep.comment}
                               teacherName={rep.teacher_name || rep.teacher}
@@ -534,23 +484,27 @@ export default function StudentGroupedCardGrid({
                 </div>
               </div>
 
-              {/* 4. Footer: Student ID & Expand Toggle */}
-              <div className="pt-2 border-t theme-border flex items-center justify-between text-[11px] font-mono theme-text-secondary">
-                <span>{stu.meta.studentId || `Student #${stu.student_name}`}</span>
+              {/* 4. Footer */}
+              <div className="pt-1 flex items-center justify-between gap-2 text-[11px] font-mono theme-text-secondary">
+                <span className="truncate">{stu.meta.studentId || stu.student_name}</span>
                 <button
                   type="button"
                   onClick={() => handleToggleStudentExpand(stu.student_key)}
-                  className="theme-accent hover:underline font-semibold cursor-pointer text-[10px]"
+                  className="inline-flex items-center gap-1 theme-accent hover:underline font-bold cursor-pointer text-[11px] bg-transparent border-0 shrink-0"
                 >
-                  {isExpanded ? "Less More" : "See More"}
+                  <span>
+                    {isExpanded
+                      ? t("hideDetails", "Hide Details")
+                      : t("details", "Details")}
+                  </span>
+                  <ChevronIcon isOpen={isExpanded} className="w-3 h-3 theme-accent" />
                 </button>
               </div>
-            </div>
+            </article>
           );
         }}
       />
 
-      {/* Enterprise Reusable Pagination Controls */}
       {totalItems > 0 && (
         <Pagination
           currentPage={safeCurrentPage}
@@ -561,7 +515,7 @@ export default function StudentGroupedCardGrid({
             setPageSize(newSize);
             setCurrentPage(1);
           }}
-          pageSizeOptions={[10, 20, 50, 100]}
+          pageSizeOptions={[12, 24, 48, 96]}
           itemLabel="students"
         />
       )}

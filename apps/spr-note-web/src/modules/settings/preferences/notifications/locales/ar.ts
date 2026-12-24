@@ -24,4 +24,6 @@ export const ar = {
   enableDesktopAlerts: 'تفعيل تنبيهات سطح المكتب',
   testDispatched: 'تم تشغيل تنبيه تجريبي',
   permissionUpdated: 'حالة إذن سطح المكتب: {{status}}',
+  audioRedirectTitle: 'عناصر التحكم في الصوت',
+  audioRedirectDesc: 'تتم إدارة نغمات التنبيه ووضع الكتم وأصوات الماسح الضوئي من قسم الصوت.',
 };

@@ -20,6 +20,8 @@ import {
   AttendanceTable,
   TakeAttendanceButton,
   AttendanceDateStepper,
+  AttendanceAnalyticsPanel,
+  AttendanceAnalyticsToggleButton,
   AttendanceCellDetailsDrawer,
   AttendanceRegisterDetailsDrawer,
   useAttendanceRegisterDetailsTranslation,
@@ -41,6 +43,7 @@ import CustomButton from '@/components/ui/CustomButton';
 import FullscreenButton from '@/components/ui/FullscreenButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ActionMenu from '@/components/ui/ActionMenu';
+import SyncToDbButton from '@/components/common/SyncToDbButton';
 import { AcademicYearSelect, DepartmentSelect, DateRangePicker } from '@/components/selectors';
 import ScheduleTimelineDrawer, {
   type ScheduleTimelineItem,
@@ -624,55 +627,78 @@ function StaffDailyAttendanceContent({
     [tDetails, handleOpenRegisterDetails, handleExportCsv, isAdmin, t]
   );
 
+  const [showAnalytics, setShowAnalytics] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('spr_staff_daily_show_analytics') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const handleToggleAnalytics = useCallback(() => {
+    setShowAnalytics((prev) => {
+      const next = !prev;
+      if (next) setIsEditing(false);
+      try {
+        localStorage.setItem('spr_staff_daily_show_analytics', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const footerActions = useMemo(
     () => (
       <div className="flex flex-wrap items-center gap-2">
-        {pendingSyncCount > 0 && (
-          <CustomButton
-            variant="secondary"
-            size="sm"
-            icon={CloudIcon}
-            onClick={handleSyncOutbox}
-            disabled={isSyncing}
-            title={t(
-              'dailyAttendance.pendingSyncTooltip',
-              'Click to synchronize offline attendance updates'
-            )}
-          >
-            {isSyncing
-              ? t('dailyAttendance.syncing', 'Syncing...')
-              : `${t('dailyAttendance.syncPending', 'Sync Pending')} (${pendingSyncCount})`}
-          </CustomButton>
-        )}
-
-        <CustomButton
-          variant="secondary"
-          size="sm"
-          icon={TimelineIcon}
-          onClick={handleOpenTimeline}
-        >
-          {t('dailyAttendance.timelineBtn', 'Timeline & Schedules')}
-        </CustomButton>
-
-        <CustomButton
-          variant="secondary"
-          size="sm"
-          icon={QrCodeIcon}
-          onClick={handleOpenQrDrawer}
-        >
-          {t('dailyAttendance.qrScanner', 'QR Check-in Scanner')}
-        </CustomButton>
-
-        <TakeAttendanceButton
-          isEditing={isEditing}
-          onToggle={() => setIsEditing((prev) => !prev)}
-          activeLabel={t('dailyAttendance.finishMarking', 'Finish Marking')}
-          inactiveLabel={t('dailyAttendance.markAttendance', 'Mark Attendance')}
-          size="sm"
+        <AttendanceAnalyticsToggleButton
+          active={showAnalytics}
+          onToggle={handleToggleAnalytics}
         />
+
+        <SyncToDbButton
+          pendingCount={pendingSyncCount}
+          isSyncing={isSyncing}
+          onClick={handleSyncOutbox}
+          label={t('dailyAttendance.syncToDb', 'Sync to DB')}
+          syncingLabel={t('dailyAttendance.syncing', 'Syncing to DB...')}
+          title={t(
+            'dailyAttendance.pendingSyncTooltip',
+            'Click to synchronize offline attendance updates'
+          )}
+        />
+
+        {!showAnalytics && (
+          <>
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={TimelineIcon}
+              onClick={handleOpenTimeline}
+            >
+              {t('dailyAttendance.timelineBtn', 'Timeline & Schedules')}
+            </CustomButton>
+
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={QrCodeIcon}
+              onClick={handleOpenQrDrawer}
+            >
+              {t('dailyAttendance.qrScanner', 'QR Check-in Scanner')}
+            </CustomButton>
+
+            <TakeAttendanceButton
+              isEditing={isEditing}
+              onToggle={() => setIsEditing((prev) => !prev)}
+              activeLabel={t('dailyAttendance.finishMarking', 'Finish Marking')}
+              inactiveLabel={t('dailyAttendance.markAttendance', 'Mark Attendance')}
+              size="sm"
+            />
+          </>
+        )}
       </div>
     ),
     [
+      showAnalytics,
+      handleToggleAnalytics,
       pendingSyncCount,
       isSyncing,
       handleSyncOutbox,
@@ -846,49 +872,60 @@ function StaffDailyAttendanceContent({
         />
       )}
 
-      {/* Attendance Matrix Sheet Container */}
-      <div
-        className={
-          isFullscreen
-            ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
-            : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
-        }
-      >
-        <AttendanceTable
-          daysHeader={enrichedDaysHeader}
+      {/* Attendance Analytics View OR Matrix Sheet Container */}
+      {showAnalytics && !isFullscreen ? (
+        <AttendanceAnalyticsPanel
           rows={staffRows}
-          idLabel={t('dailyAttendance.slLabel', 'SL')}
-          nameLabel={t('dailyAttendance.staffColumnTitle', 'Staff Member Details')}
-          descriptorLabel={t('dailyAttendance.roleCategoryLabel', 'Role / Category')}
-          descriptorIcon={UsersIcon}
-          showDescriptorIcon={false}
-          useSequentialRoll={true}
-          isEditing={isEditing}
-          onToggleCell={handleToggleCell}
-          onInspectCell={handleInspectCell}
-          onAdminEditCell={isAdmin ? handleOpenAdminOverride : undefined}
-          isHijriEnabled={isHijriEnabled}
-          selectedYear={selectedYear}
-          selectedMonth={selectedMonth}
-          onDateClick={openDateScheduleDetail}
+          daysHeader={enrichedDaysHeader}
+          entityLabel={t('dailyAttendance.staffLabel', 'Staff')}
+          title={t('dailyAttendance.analyticsTrendTitle', 'Daily Staff Attendance Trend')}
+          exportFilename="staff_daily_attendance_analytics"
           isLoading={isLoading}
-          emptyMessage={t(
-            'dailyAttendance.emptyMessage',
-            'No staff members match your active filters.'
-          )}
-          totalCount={staffRows.length}
-          totalCountLabel={t('dailyAttendance.summaryText', 'Showing {{count}} staff member(s)', {
-            count: staffRows.length,
-          })}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={() => setIsFullscreen((f: boolean) => !f)}
-          tableContainerClass={
-            isFullscreen
-              ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
-              : 'overflow-auto max-h-[75vh] scrollbar-none'
-          }
         />
-      </div>
+      ) : (
+        <div
+          className={
+            isFullscreen
+              ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
+              : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
+          }
+        >
+          <AttendanceTable
+            daysHeader={enrichedDaysHeader}
+            rows={staffRows}
+            idLabel={t('dailyAttendance.slLabel', 'SL')}
+            nameLabel={t('dailyAttendance.staffColumnTitle', 'Staff Member Details')}
+            descriptorLabel={t('dailyAttendance.roleCategoryLabel', 'Role / Category')}
+            descriptorIcon={UsersIcon}
+            showDescriptorIcon={false}
+            useSequentialRoll={true}
+            isEditing={isEditing}
+            onToggleCell={handleToggleCell}
+            onInspectCell={handleInspectCell}
+            onAdminEditCell={isAdmin ? handleOpenAdminOverride : undefined}
+            isHijriEnabled={isHijriEnabled}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            onDateClick={openDateScheduleDetail}
+            isLoading={isLoading}
+            emptyMessage={t(
+              'dailyAttendance.emptyMessage',
+              'No staff members match your active filters.'
+            )}
+            totalCount={staffRows.length}
+            totalCountLabel={t('dailyAttendance.summaryText', 'Showing {{count}} staff member(s)', {
+              count: staffRows.length,
+            })}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => setIsFullscreen((f: boolean) => !f)}
+            tableContainerClass={
+              isFullscreen
+                ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
+                : 'overflow-auto max-h-[75vh] scrollbar-none'
+            }
+          />
+        </div>
+      )}
 
       {showQuickNotifyModal && (
         <Suspense fallback={null}>

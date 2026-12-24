@@ -21,7 +21,7 @@ class Setup2FAView(APIView):
         user.save(update_fields=['totp_secret'])
 
         account_label = user.email or user.phone_number or f"User_{user.id}"
-        totp_uri = pyotp.totp.TOTP(secret).provisioning_uri(name=account_label, issuer_name="SPR Note Suite")
+        totp_uri = pyotp.totp.TOTP(secret).provisioning_uri(name=account_label, issuer_name="TaleemOS")
 
         # Render QR Code PNG as Base64 Image
         img = qrcode.make(totp_uri)

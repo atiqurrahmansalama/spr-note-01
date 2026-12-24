@@ -25,12 +25,12 @@ export default function QrCodeBadge({
       : `/verify-report/${reportId || "DEMO-1001"}`);
 
   return (
-    <div className="flex flex-col items-center justify-center p-2 bg-white rounded-lg border border-slate-200 shadow-sm space-y-1">
+    <div className="inline-flex flex-col items-center justify-center p-1.5 bg-white rounded-md border-0 shadow-xs space-y-1">
       <QRCodeSVG
         value={targetUrl}
         size={size}
         level="M"
-        includeMargin={true}
+        includeMargin={false}
         bgColor="#FFFFFF"
         fgColor="#0F172A"
       />

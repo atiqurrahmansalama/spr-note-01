@@ -24,4 +24,6 @@ export const bn = {
   enableDesktopAlerts: 'ডেস্কটপ অ্যালার্ট চালু করুন',
   testDispatched: 'টেস্ট অ্যালার্ট পাঠানো হয়েছে',
   permissionUpdated: 'ডেস্কটপ নোটিফিকেশন স্ট্যাটাস: {{status}}',
+  audioRedirectTitle: 'অডিও ও সাউন্ড কন্ট্রোল',
+  audioRedirectDesc: 'অ্যালার্ট চাইম, মিউট মোড এবং স্ক্যানার বিপ সাউন্ড এখন অডিও ও সাউন্ড সেকশন থেকে পরিচালিত হয়।',
 };

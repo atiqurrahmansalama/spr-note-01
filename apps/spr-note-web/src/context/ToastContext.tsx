@@ -48,6 +48,9 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [mounted, setMounted] = useState<boolean>(false);
+  const [pinnedIds, setPinnedIds] = useState<number[]>([]);
+  const containerRef = useRef<HTMLElement>(null);
+  const timersRef = useRef<Map<number, number>>(new Map());
   const lastToastRef = useRef<{ message: string; type: ToastType; timestamp: number }>({
     message: '',
     type: '',
@@ -56,36 +59,82 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
 
   useEffect(() => {
     setMounted(true);
+    return () => {
+      timersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      timersRef.current.clear();
+    };
   }, []);
 
-  const showToast = useCallback((message: any, type: ToastType = 'info') => {
-    const formattedMsg = formatErrorMessage(message);
-    const now = Date.now();
-
-    // Prevent identical toasts firing in rapid succession (< 400ms)
-    if (
-      lastToastRef.current.message === formattedMsg &&
-      lastToastRef.current.type === type &&
-      now - lastToastRef.current.timestamp < 400
-    ) {
-      return;
+  const clearTimer = useCallback((id: number) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timersRef.current.delete(id);
     }
-    lastToastRef.current = { message: formattedMsg, type, timestamp: now };
+  }, []);
 
-    const id = now + Math.random();
-    setToasts((prev) => {
-      const next = [...prev, { id, message: formattedMsg, type }];
-      return next.slice(-4); // Keep recent toasts
-    });
-
-    setTimeout(() => {
+  const removeToast = useCallback(
+    (id: number) => {
+      clearTimer(id);
+      setPinnedIds((prev) => prev.filter((pid) => pid !== id));
       setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 3800);
-  }, []);
+    },
+    [clearTimer]
+  );
 
-  const removeToast = useCallback((id: number) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
-  }, []);
+  // Pin toast persistently once hovered so it never auto-dismisses until closed or clicked outside
+  const pinToastOnHover = useCallback(
+    (id: number) => {
+      clearTimer(id);
+      setPinnedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    },
+    [clearTimer]
+  );
+
+  // Clicking anywhere outside the toast stack dismisses pinned (hovered) toasts
+  useEffect(() => {
+    if (pinnedIds.length === 0) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        const idsToDismiss = [...pinnedIds];
+        idsToDismiss.forEach((id) => clearTimer(id));
+        setPinnedIds([]);
+        setToasts((prev) => prev.filter((t) => !idsToDismiss.includes(t.id)));
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [pinnedIds, clearTimer]);
+
+  const showToast = useCallback(
+    (message: any, type: ToastType = 'info') => {
+      const formattedMsg = formatErrorMessage(message);
+      const now = Date.now();
+
+      // Prevent identical toasts firing in rapid succession (< 400ms)
+      if (
+        lastToastRef.current.message === formattedMsg &&
+        lastToastRef.current.type === type &&
+        now - lastToastRef.current.timestamp < 400
+      ) {
+        return;
+      }
+      lastToastRef.current = { message: formattedMsg, type, timestamp: now };
+
+      const id = now + Math.random();
+      setToasts((prev) => {
+        const next = [...prev, { id, message: formattedMsg, type }];
+        return next.slice(-4); // Keep recent toasts
+      });
+
+      const timer = window.setTimeout(() => {
+        timersRef.current.delete(id);
+        setToasts((prev) => prev.filter((toast) => toast.id !== id));
+      }, 3800);
+      timersRef.current.set(id, timer);
+    },
+    []
+  );
 
   const handleCopyToast = useCallback(async (e: React.MouseEvent<HTMLDivElement>, toast: ToastItem) => {
     if ((e.target as HTMLElement)?.closest?.('[data-toast-close="true"]')) {
@@ -129,6 +178,7 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
   // Toast Container element always rendered on top via Portal
   const toastContainer = (
     <aside
+      ref={containerRef}
       aria-live="polite"
       aria-label="Notifications"
       className="fixed bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 sm:translate-x-0 z-[99999999] flex flex-col items-center sm:items-end gap-2.5 max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-full pointer-events-none select-none"
@@ -140,6 +190,7 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
           <div
             key={toast.id}
             role="alert"
+            onMouseEnter={() => pinToastOnHover(toast.id)}
             onClick={(e) => handleCopyToast(e, toast)}
             title="Click to copy message"
             className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl theme-bg-surface border-0 ring-0 theme-text-primary shadow-2xl relative overflow-hidden backdrop-blur-xl transition-all duration-200 w-full sm:w-auto animate-fade-in cursor-pointer select-none active:scale-[0.98]"

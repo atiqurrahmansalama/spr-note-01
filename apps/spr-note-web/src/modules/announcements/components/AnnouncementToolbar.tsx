@@ -1,16 +1,8 @@
 import React, { useMemo } from 'react';
-import CustomInput from '@/components/ui/custom-input';
+import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
-import TabSwitcher from '@/components/ui/TabSwitcher';
-import {
-  BellIcon,
-  FileTextIcon,
-  HistoryIcon,
-  PinIcon,
-  PlusIcon,
-  SearchIcon,
-} from '@/components/ui/Icons';
+import { PlusIcon } from '@/components/ui/Icons';
 import { useTranslation } from '@/i18n';
 import {
   ANNOUNCEMENT_CATEGORIES,
@@ -46,7 +38,6 @@ export const AnnouncementToolbar: React.FC<AnnouncementToolbarProps> = ({
   onAudienceChange,
   audienceGroupOptions,
   searchQuery,
-  onSearchChange,
   hasActiveFilters,
   activeFilterCount,
   onResetFilters,
@@ -54,40 +45,32 @@ export const AnnouncementToolbar: React.FC<AnnouncementToolbarProps> = ({
   canManage,
   onCreateNew,
 }) => {
-  const { t } = useTranslation('announcements');
+  const { t, formatNumber } = useTranslation('announcements');
 
-  const statusTabs = useMemo(
+  const statusOptions = useMemo(
     () => [
       {
-        id: 'ACTIVE',
-        label: t('statusActive', 'Active'),
-        badge: summary.active_count,
-        icon: BellIcon,
+        value: 'ACTIVE',
+        label: `${t('statusActive', 'Active')} (${formatNumber(summary.active_count)})`,
       },
       {
-        id: 'PINNED',
-        label: t('statusPinned', 'Pinned'),
-        badge: summary.pinned_count,
-        icon: PinIcon,
+        value: 'PINNED',
+        label: `${t('statusPinned', 'Pinned')} (${formatNumber(summary.pinned_count)})`,
       },
       ...(canManage
         ? [
             {
-              id: 'DRAFT',
-              label: t('statusDraft', 'Drafts'),
-              badge: summary.draft_count,
-              icon: FileTextIcon,
+              value: 'DRAFT',
+              label: `${t('statusDraft', 'Drafts')} (${formatNumber(summary.draft_count)})`,
             },
             {
-              id: 'ARCHIVED',
-              label: t('statusArchived', 'Archived'),
-              badge: summary.archived_count,
-              icon: HistoryIcon,
+              value: 'ARCHIVED',
+              label: `${t('statusArchived', 'Archived')} (${formatNumber(summary.archived_count)})`,
             },
           ]
         : []),
     ],
-    [summary, canManage, t]
+    [summary, canManage, formatNumber, t]
   );
 
   const categoryOptions = useMemo(
@@ -117,6 +100,8 @@ export const AnnouncementToolbar: React.FC<AnnouncementToolbarProps> = ({
     if (searchQuery.trim()) {
       items.push({ label: t('searchLabel', 'Search'), value: `"${searchQuery.trim()}"` });
     }
+    const statusMatch = statusOptions.find((s) => s.value === statusFilter);
+    if (statusMatch) items.push({ label: t('statusLabel', 'Status'), value: statusMatch.label });
     if (categoryFilter !== 'ALL') {
       const matched = categoryOptions.find((c) => c.value === categoryFilter);
       if (matched) items.push({ label: t('fieldCategory', 'Category'), value: matched.label });
@@ -126,25 +111,10 @@ export const AnnouncementToolbar: React.FC<AnnouncementToolbarProps> = ({
       if (matched) items.push({ label: t('fieldAudience', 'Target Group'), value: matched.label });
     }
     return items;
-  }, [searchQuery, categoryFilter, audienceFilter, categoryOptions, audienceOptions, t]);
+  }, [searchQuery, statusFilter, statusOptions, categoryFilter, audienceFilter, categoryOptions, audienceOptions, t]);
 
   return (
-    <div className="@container space-y-4">
-      <TabSwitcher
-        tabs={statusTabs}
-        activeTab={statusFilter}
-        onChange={(id: string) => onStatusChange(id as AnnouncementStatusFilter)}
-        inlineAction={
-          canManage
-            ? {
-                label: t('newAnnouncement', 'New Announcement'),
-                icon: PlusIcon,
-                onClick: onCreateNew,
-              }
-            : undefined
-        }
-      />
-
+    <div className="@container">
       <FilterBox
         variant="card"
         showCardWrapper={true}
@@ -156,27 +126,24 @@ export const AnnouncementToolbar: React.FC<AnnouncementToolbarProps> = ({
         scopeItems={scopeItems}
         className="!rounded-3xl p-3 @[520px]:p-4"
         primaryRow={
-          <div className="grid grid-cols-1 @[680px]:grid-cols-12 gap-3 w-full items-end">
-            <div className="@[680px]:col-span-6 min-w-0">
-              <CustomInput
-                type="search"
-                variant="app"
-                value={searchQuery}
-                onChange={(val: string) => onSearchChange(String(val || ''))}
-                placeholder={t('searchPlaceholder', 'Search announcements...')}
-                icon={SearchIcon}
-                clearable
-              />
-            </div>
-
-            <div className="@[680px]:col-span-6 grid grid-cols-2 gap-2.5 min-w-0">
+          <div className="grid grid-cols-2 @[720px]:grid-cols-3 gap-2.5 @[520px]:gap-3 w-full items-end">
+            <CustomSelect
+              label={t('statusLabel', 'Status')}
+              value={statusFilter}
+              onChange={(val: string) => onStatusChange((val as AnnouncementStatusFilter) || 'ACTIVE')}
+              options={statusOptions}
+              searchable={false}
+            />
+            <CustomSelect
+              label={t('fieldCategory', 'Category')}
+              value={categoryFilter}
+              onChange={(val: string) => onCategoryChange(val || 'ALL')}
+              options={categoryOptions}
+              searchable={false}
+            />
+            <div className="col-span-2 @[720px]:col-span-1">
               <CustomSelect
-                value={categoryFilter}
-                onChange={(val: string) => onCategoryChange(val || 'ALL')}
-                options={categoryOptions}
-                searchable={false}
-              />
-              <CustomSelect
+                label={t('fieldAudience', 'Target Group')}
                 value={audienceFilter}
                 onChange={(val: string) => onAudienceChange(val || 'ALL')}
                 options={audienceOptions}
@@ -184,6 +151,19 @@ export const AnnouncementToolbar: React.FC<AnnouncementToolbarProps> = ({
               />
             </div>
           </div>
+        }
+        footerActions={
+          canManage ? (
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={PlusIcon}
+              onClick={onCreateNew}
+            >
+              {t('newAnnouncement', 'New Announcement')}
+            </CustomButton>
+          ) : null
         }
       />
     </div>

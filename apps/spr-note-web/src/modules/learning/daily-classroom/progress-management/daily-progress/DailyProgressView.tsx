@@ -184,11 +184,13 @@ export default function DailyProgressView({
     selectedSectionId,
     sectionSelectOptions,
     hasSectionsForClass,
+    selectedGroupId,
     resolvedAcademicContext,
     allStudentDatabase,
     handleDepartmentChange,
     handleClassChange,
     handleSectionChange,
+    handleGroupChange,
     handleStudentSelect,
   } = useDailyProgressHierarchy({
     filterProps,
@@ -602,6 +604,8 @@ export default function DailyProgressView({
           onSectionChange: handleSectionChange,
           sectionSelectOptions,
           allowAllSections: false,
+          selectedGroupId,
+          onGroupChange: handleGroupChange,
           allowAllTeachers: false,
           teacherSelectOptions,
           defaultExpanded: false,
@@ -630,6 +634,8 @@ export default function DailyProgressView({
         selectedSectionId={selectedSectionId}
         onSectionChange={handleSectionChange}
         sectionSelectOptions={sectionSelectOptions}
+        selectedGroupId={selectedGroupId}
+        onGroupChange={handleGroupChange}
         hasTeachers={true}
         allowAllTeachers={false}
         teacherSelectOptions={teacherSelectOptions}
@@ -659,6 +665,9 @@ export default function DailyProgressView({
               departmentId={selectedDepartmentId}
               classId={selectedClassId}
               sectionId={selectedSectionId}
+              groupId={selectedGroupId}
+              sortMode="frequency"
+              trackUsage={false}
               onStudentSelect={handleStudentSelect}
               actionLabel={isFeatureEnabled("progress_action_add_student") ? "+ Add Student" : null}
               actionTo={isFeatureEnabled("progress_action_add_student") ? undefined : null}

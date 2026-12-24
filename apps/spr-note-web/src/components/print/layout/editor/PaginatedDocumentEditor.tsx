@@ -2090,7 +2090,7 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
                       variables={RuntimeVariableResolver.buildVariables(pageIdx, totalPagesCount, {
                         documentTitle: options.title || 'Official Document',
                         documentSubtitle: options.subtitle,
-                        institutionName: options.institutionName || 'SPR Note Academy',
+                        institutionName: options.institutionName || 'TaleemOS Academy',
                         institutionAddress: options.institutionAddress,
                         pageNumberFormat: options.pageNumberFormat || options.headerConfig?.pageNumberFormat,
                       })}
@@ -2110,7 +2110,7 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
                         variables={RuntimeVariableResolver.buildVariables(pageIdx, totalPagesCount, {
                           documentTitle: options.title || 'Official Document',
                           documentSubtitle: options.subtitle,
-                          institutionName: options.institutionName || 'SPR Note Academy',
+                          institutionName: options.institutionName || 'TaleemOS Academy',
                           institutionAddress: options.institutionAddress,
                           pageNumberFormat: options.pageNumberFormat || options.headerConfig?.pageNumberFormat,
                         })}
@@ -2135,7 +2135,7 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
                         variables={RuntimeVariableResolver.buildVariables(pageIdx, totalPagesCount, {
                           documentTitle: options.title || 'Official Document',
                           documentSubtitle: options.subtitle,
-                          institutionName: options.institutionName || 'SPR Note Academy',
+                          institutionName: options.institutionName || 'TaleemOS Academy',
                           institutionAddress: options.institutionAddress,
                           pageNumberFormat: options.pageNumberFormat || options.headerConfig?.pageNumberFormat,
                         })}

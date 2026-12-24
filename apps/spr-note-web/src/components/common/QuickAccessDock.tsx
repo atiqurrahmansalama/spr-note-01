@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   PinIcon,
@@ -7,27 +7,49 @@ import {
   RedoIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
 } from '../ui/Icons';
 import { useUndoRedo } from '../../context/useUndoRedo';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { quickDeskStore, QUICK_DESK_UPDATE_EVENT } from '../../modules/dashboard/components/widgets/executive-kpi/quickDeskStore';
+import {
+  quickDeskStore,
+  QUICK_DESK_UPDATE_EVENT,
+} from '../../modules/dashboard/components/widgets/executive-kpi/quickDeskStore';
 import { resolveRouteMeta } from '../layout/routeMeta';
 
 export interface QuickAccessDockProps {
   className?: string;
 }
 
+const SCROLL_SHOW_THRESHOLD = 180;
+
+function findActiveScrollContainer(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  const candidates = [
+    document.querySelector('.sidebar-screen-container') as HTMLElement | null,
+    document.querySelector('main') as HTMLElement | null,
+  ];
+  for (const el of candidates) {
+    if (el && el.scrollHeight > el.clientHeight + 20) {
+      return el;
+    }
+  }
+  return null;
+}
+
 /**
  * Enterprise Screen-Edge Floating Quick Access & Tools
  * -----------------------------------------------------
- * Sleek, minimal toolbar docked at the bottom-right screen edge.
- * Collapsed state: Only an arrow icon tab peeks out (no hover sliding).
- * Click state: Expands to reveal Undo, Redo, Pin/Bookmark current page, and collapse control.
+ * Collapsed state: Ultra-sleek minimal edge tab tucked cleanly at the bottom-right.
+ * Expanded state: Opens inline along the same horizontal bar with Undo, Redo,
+ * Pin/Unpin Page, and a dynamic Scroll-to-Top button (only visible when scrolled down).
  */
 export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const activeScrollTargetRef = useRef<HTMLElement | Window | null>(null);
   const location = useLocation();
   const { activeTenantId } = useTenant();
   const { user } = useAuth();
@@ -37,12 +59,10 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
   const dockRef = useRef<HTMLDivElement>(null);
   const userId = user?.id ? String(user.id) : undefined;
 
-  // Resolve metadata for current route
   const routeMeta = useMemo(() => {
     return resolveRouteMeta(location.pathname, location.search);
   }, [location.pathname, location.search]);
 
-  // Track pinned status of current page
   const [isCurrentPinned, setIsCurrentPinned] = useState(() => {
     return quickDeskStore.isPagePinned(activeTenantId, location.pathname, userId);
   });
@@ -51,11 +71,50 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
     const handleSync = () => {
       setIsCurrentPinned(quickDeskStore.isPagePinned(activeTenantId, location.pathname, userId));
     };
-
     handleSync();
     window.addEventListener(QUICK_DESK_UPDATE_EVENT, handleSync);
     return () => window.removeEventListener(QUICK_DESK_UPDATE_EVENT, handleSync);
   }, [activeTenantId, userId, location.pathname]);
+
+  // Monitor scroll position across primary scroll containers (.sidebar-screen-container, main, window)
+  useEffect(() => {
+    const checkScroll = (target?: EventTarget | null) => {
+      if (target && target instanceof HTMLElement) {
+        if (
+          target.classList.contains('sidebar-screen-container') ||
+          target.tagName === 'MAIN' ||
+          (target.scrollHeight > target.clientHeight + 200 && target.scrollTop > 0)
+        ) {
+          activeScrollTargetRef.current = target;
+          setShowScrollTop(target.scrollTop > SCROLL_SHOW_THRESHOLD);
+          return;
+        }
+      }
+      const primary = findActiveScrollContainer();
+      if (primary) {
+        activeScrollTargetRef.current = primary;
+        setShowScrollTop(primary.scrollTop > SCROLL_SHOW_THRESHOLD);
+        return;
+      }
+      activeScrollTargetRef.current = window;
+      setShowScrollTop(window.scrollY > SCROLL_SHOW_THRESHOLD);
+    };
+
+    const handleScroll = (ev: Event) => checkScroll(ev.target);
+    checkScroll();
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', handleScroll, { capture: true });
+  }, [location.pathname]);
+
+  const handleScrollToTop = useCallback(() => {
+    const target = activeScrollTargetRef.current || findActiveScrollContainer() || window;
+    if (target instanceof HTMLElement) {
+      target.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    setShowScrollTop(false);
+  }, []);
 
   // Close panel on click outside
   useEffect(() => {
@@ -64,7 +123,6 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
         setIsOpen(false);
       }
     };
-
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
@@ -73,7 +131,10 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
 
   // Automatically record visited page in recents
   useEffect(() => {
-    const isDashboardRoute = Boolean(routeMeta?.isDashboard) || location.pathname === '/' || location.pathname.startsWith('/dashboard');
+    const isDashboardRoute =
+      Boolean(routeMeta?.isDashboard) ||
+      location.pathname === '/' ||
+      location.pathname.startsWith('/dashboard');
     if (location.pathname && routeMeta && !routeMeta.isDashboard && !isDashboardRoute) {
       quickDeskStore.recordVisitedPage(
         activeTenantId,
@@ -108,38 +169,58 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
     }
   };
 
-  const isDashboard = Boolean(routeMeta?.isDashboard) || location.pathname === '/' || location.pathname.startsWith('/dashboard');
+  const isDashboard =
+    Boolean(routeMeta?.isDashboard) ||
+    location.pathname === '/' ||
+    location.pathname.startsWith('/dashboard');
 
   return (
     <aside
       ref={dockRef}
       role="region"
       aria-label="Quick Access and History Tool"
-      className={`fixed right-0 bottom-10 z-50 select-none ${className}`}
+      className={`fixed end-0 bottom-8 z-50 select-none ${className}`}
     >
-      {/* ─── 1. Collapsed Arrow Tab (Only arrow icon visible, NO hover sliding) ─── */}
+      {/* Collapsed Ultra-Discrete Edge Handle */}
       {!isOpen && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex items-center justify-center pl-2.5 pr-2 py-3 rounded-l-2xl theme-bg-surface border-0 ring-0 shadow-lg hover:theme-bg-elevated/80 transition-colors cursor-pointer focus:outline-hidden"
+          className="flex items-center justify-center w-5 hover:w-6 h-11 rounded-s-full theme-bg-surface/80 backdrop-blur-md border-0 ring-0 shadow-md opacity-45 hover:opacity-100 transition-all duration-200 cursor-pointer focus:outline-hidden"
           title="Open Quick Access & Tools"
           aria-label="Open Quick Access & Tools"
         >
-          <ChevronLeftIcon className="w-3.5 h-3.5 theme-text-secondary hover:theme-accent transition-colors" />
+          <ChevronLeftIcon className="w-3 h-3 theme-text-secondary rtl:rotate-180" />
         </button>
       )}
 
-      {/* ─── 2. Expanded Minimal Dock (Compact horizontal pill, Rule 14 borderless soft surface) ─── */}
+      {/* Expanded Inline Horizontal Bar (Same line as edge handle) */}
       {isOpen && (
-        <div className="mr-3 px-2.5 py-2 rounded-2xl theme-bg-surface border-0 ring-0 shadow-2xl animate-fade-in flex items-center gap-1.5">
+        <div className="me-2 px-2 py-1.5 rounded-full theme-bg-surface/95 backdrop-blur-md border-0 ring-0 shadow-2xl animate-fade-in flex items-center gap-1">
+          {/* Dynamic Scroll-to-Top Switch (Visible ONLY when scrolled down) */}
+          {showScrollTop && (
+            <>
+              <button
+                type="button"
+                onClick={handleScrollToTop}
+                title="Scroll to top"
+                aria-label="Scroll to top"
+                className="h-8 px-2.5 rounded-full flex items-center gap-1 theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer border-0 shadow-xs text-[11px] font-bold"
+              >
+                <ChevronUpIcon className="w-3.5 h-3.5" />
+                <span>Top</span>
+              </button>
+              <div className="w-px h-4 theme-bg-elevated mx-0.5" />
+            </>
+          )}
+
           {/* Undo Action */}
           <button
             type="button"
             disabled={!canUndo}
             onClick={undo}
             title={canUndo ? (undoTitle ? `Undo: ${undoTitle}` : 'Undo (Ctrl+Z)') : 'Nothing to undo'}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all border-0 shadow-xs ${
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all border-0 ${
               canUndo
                 ? 'theme-bg-app hover:theme-bg-elevated theme-text-primary cursor-pointer'
                 : 'opacity-30 theme-text-secondary cursor-not-allowed'
@@ -154,7 +235,7 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
             disabled={!canRedo}
             onClick={redo}
             title={canRedo ? (redoTitle ? `Redo: ${redoTitle}` : 'Redo (Ctrl+Y)') : 'Nothing to redo'}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all border-0 shadow-xs ${
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all border-0 ${
               canRedo
                 ? 'theme-bg-app hover:theme-bg-elevated theme-text-primary cursor-pointer'
                 : 'opacity-30 theme-text-secondary cursor-not-allowed'
@@ -163,7 +244,6 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
             <RedoIcon className="w-3.5 h-3.5" />
           </button>
 
-          {/* Subtle Divider */}
           <div className="w-px h-4 theme-bg-elevated mx-0.5" />
 
           {/* Pin Current Page */}
@@ -172,7 +252,7 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
               type="button"
               onClick={handleTogglePinCurrentPage}
               title={isCurrentPinned ? 'Unpin page from Quick Access' : 'Pin page to Quick Access'}
-              className={`h-8 px-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border-0 shadow-xs ${
+              className={`h-8 px-3 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border-0 ${
                 isCurrentPinned
                   ? 'theme-bg-accent-soft theme-accent hover:opacity-90'
                   : 'theme-bg-app hover:theme-bg-elevated theme-text-primary'
@@ -181,12 +261,12 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
               {isCurrentPinned ? (
                 <>
                   <PinSolidIcon className="w-3.5 h-3.5 theme-accent" />
-                  <span className="text-[11px] font-bold">Pinned</span>
+                  <span className="font-bold">Pinned</span>
                 </>
               ) : (
                 <>
                   <PinIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                  <span className="text-[11px] font-medium">Pin Page</span>
+                  <span>Pin Page</span>
                 </>
               )}
             </button>
@@ -196,17 +276,17 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
             </span>
           )}
 
-          {/* Subtle Divider */}
           <div className="w-px h-4 theme-bg-elevated mx-0.5" />
 
-          {/* Collapse Button (Arrow points right to close) */}
+          {/* Collapse Button */}
           <button
             type="button"
             onClick={() => setIsOpen(false)}
             title="Collapse Quick Tools"
-            className="w-7 h-7 rounded-lg flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-app transition-colors cursor-pointer border-0"
+            aria-label="Collapse Quick Tools"
+            className="w-7 h-7 rounded-full flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-app transition-colors cursor-pointer border-0"
           >
-            <ChevronRightIcon className="w-3.5 h-3.5" />
+            <ChevronRightIcon className="w-3.5 h-3.5 rtl:rotate-180" />
           </button>
         </div>
       )}

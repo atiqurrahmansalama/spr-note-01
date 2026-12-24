@@ -222,7 +222,7 @@ export default function RightSidebarPanel({
 
       {/* ─── Main Scrollable Body ───────────────────────────────────── */}
       <div
-        className={`sidebar-screen-container flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 @md:p-5 custom-scrollbar ${bodyClassName}`}
+        className={`right-drawer-body sidebar-screen-container flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 @md:p-5 custom-scrollbar ${bodyClassName}`}
       >
         <div className="w-full max-w-full min-w-0 min-h-full flex flex-col animate-fade-in">
           <div className="w-full flex-1 flex flex-col min-w-0">

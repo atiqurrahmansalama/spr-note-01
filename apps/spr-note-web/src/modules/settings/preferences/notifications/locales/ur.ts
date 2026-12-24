@@ -24,4 +24,6 @@ export const ur = {
   enableDesktopAlerts: 'ڈیسک ٹاپ الرٹس فعال کریں',
   testDispatched: 'ٹیسٹ الرٹ چلایا گیا',
   permissionUpdated: 'ڈیسک ٹاپ اجازت کی حیثیت: {{status}}',
+  audioRedirectTitle: 'آڈیو اور ساؤنڈ کنٹرولز',
+  audioRedirectDesc: 'الرٹ چائمز، خاموش موڈ اور سکینر بیپس اب آڈیو اور ساؤنڈ سیکشن سے منظم ہوتے ہیں۔',
 };

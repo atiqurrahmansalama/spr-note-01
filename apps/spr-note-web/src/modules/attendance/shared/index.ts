@@ -42,3 +42,10 @@ export {
   type AttendanceCellContextMenuData,
   type AttendanceCellContextMenuProps,
 } from './components/AttendanceCellContextMenu';
+export {
+  default as AttendanceAnalyticsPanel,
+  AttendanceAnalyticsToggleButton,
+  type AttendanceAnalyticsPanelProps,
+  type AttendanceAnalyticsToggleButtonProps,
+} from './components/AttendanceAnalyticsPanel';
+export { useAttendanceAnalyticsTranslation } from './components/attendance-analytics/locales';

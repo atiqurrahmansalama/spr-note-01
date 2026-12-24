@@ -429,6 +429,13 @@ export const financeUr = {
   voucherVolumeLabel: 'کل پوسٹ شدہ رقم',
   departmentLabel: 'شعبہ',
   periodLabel: 'مدت',
+  targetScopeLabel: 'ہدف دائرہ کار',
+  allDepartments: 'تمام شعبہ جات',
+  allSections: 'تمام سیکشنز',
+  academicYearRequired: 'براہ کرم ایک تعلیمی سال منتخب کریں',
+  cardViewLabel: 'کارڈز',
+  tableViewLabel: 'ٹیبل',
+  sectionLabel: 'سیکشن',
 };
 
 export default financeUr;

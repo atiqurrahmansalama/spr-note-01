@@ -3,12 +3,12 @@ import { useParams, useSearchParams, useLocation, useNavigate } from "react-rout
 import SettingsSplitLayout, { SettingsSectionItem } from "@/components/common/SettingsSplitLayout";
 import { useFeatureControl } from "@/context/FeatureControlContext";
 import { AppearanceSettings } from "./appearance";
-import { NotificationPreferencesView } from "./notifications";
+import { AudioSoundSettingsView } from "./audio";
 import { CalendarSettings } from "./date-time";
 import { LanguageSettingsView } from "./language";
 import {
   AppearanceIcon,
-  BellIcon,
+  Volume2Icon,
   CalendarIcon,
   GlobeIcon,
 } from "@/components/ui/Icons";
@@ -27,11 +27,11 @@ const ALL_SECTIONS: FeatureGatedSection[] = [
     icon: AppearanceIcon,
   },
   {
-    id: "notifications",
-    featureKey: "personalize_tab_notifications",
-    title: "Notifications",
-    description: "Alert tone modes, native device sound & browser notification permissions",
-    icon: BellIcon,
+    id: "audio",
+    featureKey: "personalize_tab_appearance",
+    title: "Audio & Sound",
+    description: "Scanner confirmation beeps, notification alert chimes & desktop alert permissions",
+    icon: Volume2Icon,
   },
   {
     id: "datetime",
@@ -63,25 +63,32 @@ export default function PreferencesHubView() {
 
   const basePath = location.pathname.startsWith("/personalize") ? "/personalize" : "/preferences";
 
-  // Determine active section from route path or query parameter
-  const resolveSection = (): PreferencesSectionId => {
+  // Determine active section strictly from route path or query parameter.
+  // Returns null when no section is specified so compact/mobile views open the menu first.
+  const resolveSection = (): PreferencesSectionId | null => {
     const activePool = visibleSections.length > 0 ? visibleSections : ALL_SECTIONS;
+    if (pathSectionId === "notifications" && activePool.some((s) => s.id === "audio")) {
+      return "audio";
+    }
     if (pathSectionId && activePool.some((s) => s.id === pathSectionId)) {
       return pathSectionId as PreferencesSectionId;
     }
     if (location.pathname === "/appearance" && activePool.some((s) => s.id === "appearance")) return "appearance";
-    if (location.pathname === "/notifications-preferences" && activePool.some((s) => s.id === "notifications")) return "notifications";
+    if (location.pathname === "/notifications-preferences" && activePool.some((s) => s.id === "audio")) return "audio";
     if (location.pathname === "/date-time" && activePool.some((s) => s.id === "datetime")) return "datetime";
     if (location.pathname === "/language" && activePool.some((s) => s.id === "language")) return "language";
 
     const querySec = searchParams.get("section") || searchParams.get("tab");
+    if (querySec === "notifications" && activePool.some((s) => s.id === "audio")) {
+      return "audio";
+    }
     if (querySec && activePool.some((s) => s.id === querySec)) {
       return querySec as PreferencesSectionId;
     }
-    return (activePool[0]?.id || "appearance") as PreferencesSectionId;
+    return null;
   };
 
-  const [activeSection, setActiveSection] = useState<string>(resolveSection);
+  const [activeSection, setActiveSection] = useState<PreferencesSectionId | null>(resolveSection);
 
   useEffect(() => {
     const nextSection = resolveSection();
@@ -91,7 +98,7 @@ export default function PreferencesHubView() {
   }, [location.pathname, pathSectionId, searchParams, visibleSections]);
 
   const handleSectionChange = (sectionId: string | null) => {
-    setActiveSection(sectionId);
+    setActiveSection(sectionId as PreferencesSectionId | null);
     if (!sectionId) {
       navigate(basePath, { replace: true });
     } else {
@@ -117,11 +124,10 @@ export default function PreferencesHubView() {
     >
       <div className="w-full min-w-0 pb-12 sm:pb-16">
         {currentRenderSection === "appearance" && <AppearanceSettings isEmbedded hideHeader />}
-        {currentRenderSection === "notifications" && <NotificationPreferencesView isEmbedded hideHeader />}
+        {currentRenderSection === "audio" && <AudioSoundSettingsView isEmbedded hideHeader />}
         {currentRenderSection === "datetime" && <CalendarSettings isEmbedded hideHeader />}
         {currentRenderSection === "language" && <LanguageSettingsView isEmbedded hideHeader />}
       </div>
     </SettingsSplitLayout>
   );
 }
-

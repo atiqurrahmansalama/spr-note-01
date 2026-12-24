@@ -25,7 +25,12 @@ export function normalizeLocalizedValue(
 
   if (typeof value === 'string') {
     if (value === '') return {};
-
+    const detected = detectScriptLanguage(value, currentLanguage);
+    if (detected !== DEFAULT_LANGUAGE) {
+      return {
+        [detected]: value,
+      };
+    }
     return {
       [currentLanguage]: value,
       [DEFAULT_LANGUAGE]: value,

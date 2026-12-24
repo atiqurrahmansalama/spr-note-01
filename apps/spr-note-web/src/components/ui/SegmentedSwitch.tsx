@@ -64,7 +64,7 @@ export default function SegmentedSwitch<T extends string = string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center theme-bg-sub border-0 shadow-2xs shrink-0 select-none ${sizeClasses.container} ${
+      className={`inline-flex items-stretch theme-bg-sub border-0 shrink-0 select-none ${sizeClasses.container} ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
     >
@@ -83,13 +83,13 @@ export default function SegmentedSwitch<T extends string = string>({
             type="button"
             title={opt.title || opt.label}
             onClick={() => !isDisabled && !isActive && onChange(optValue)}
-            className={`font-bold transition-colors duration-150 cursor-pointer flex items-center justify-center outline-none focus:outline-none shrink-0 group ${
+            className={`font-bold leading-none transition-colors duration-150 cursor-pointer flex items-center justify-center self-stretch outline-none focus:outline-none border-0 shadow-none shrink-0 group ${
               sizeClasses.button
             } ${fullWidth ? 'flex-1' : ''} ${
               isDisabled
                 ? 'opacity-40 cursor-not-allowed theme-text-secondary'
                 : isActive
-                ? 'theme-bg-accent theme-accent-text shadow-xs'
+                ? 'theme-bg-accent theme-accent-text'
                 : 'theme-text-secondary hover:theme-text-primary hover:bg-[color-mix(in_srgb,var(--text-primary)_6%,transparent)]'
             }`}
           >

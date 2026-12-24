@@ -1,8 +1,9 @@
 import React from 'react';
 import CustomInput from './custom-input';
-import { RefreshIcon, CloseIcon } from './Icons';
+import { CloseIcon } from './Icons';
 import IconButton from './IconButton';
 import ViewModeToggle from './ViewModeToggle';
+import { useGlobalRefreshListener } from '../../hooks/useGlobalRefresh';
 
 export interface DataViewToolbarProps {
   searchLabel?: string | null;
@@ -89,26 +90,13 @@ export default function DataViewToolbar({
   const activeFilters = filterElement || customFilters;
   const isSelected = selectedCount > 0;
 
-  // View Switcher & Refresh Buttons Component
+  useGlobalRefreshListener(onRefresh || undefined);
+
+  // View Switcher & Action Controls Component
   const renderControls = () => (
     <div className="flex items-center gap-2 shrink-0">
       {/* Custom Action (e.g. Add Button) */}
       {actions}
-
-      {/* Refresh button */}
-      {onRefresh && (
-        <IconButton
-          icon={RefreshIcon}
-          size="md"
-          variant="sub"
-          loading={loading}
-          disabled={loading}
-          onClick={onRefresh}
-          title="Refresh Data"
-          ariaLabel="Refresh Data"
-          className="shrink-0"
-        />
-      )}
 
       {/* Single Toggle Button for Cards / Table View */}
       {hasViewToggle && (

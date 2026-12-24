@@ -3,6 +3,7 @@ import { FilterBox, FilterBoxScopeItem } from '@/components/ui';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import TeacherSelect from '@/components/selectors/TeacherSelect';
+import AcademicHierarchyFilter from '@/components/selectors/AcademicHierarchyFilter';
 import ClassPeriodSwitcherBar from './ClassPeriodSwitcherBar';
 import { classroomSettings, calendarSettings } from '@/stores';
 import { getSystemTimezone } from '@/constants/calendarConstants';
@@ -427,53 +428,6 @@ export default function DailyClassroomFilterControls({
     ) : null
   ) : null;
 
-  const departmentControlNode = (
-    <CustomSelect
-      label={departmentLabel}
-      placeholder={departmentPlaceholder}
-      options={departmentSelectOptions}
-      value={selectedDepartmentId}
-      onChange={onDepartmentChange}
-      size="md"
-      disabled={!hasDepartments}
-    />
-  );
-
-  const classControlNode = (
-    <CustomSelect
-      label={classLabel}
-      placeholder={classPlaceholder}
-      options={effectiveClassOptions}
-      value={selectedClassId}
-      onChange={onClassChange}
-      size="md"
-    />
-  );
-
-  const sectionControlNode = (
-    <CustomSelect
-      label={sectionLabel}
-      placeholder={sectionPlaceholder}
-      options={effectiveSectionOptions}
-      value={selectedSectionId}
-      onChange={onSectionChange}
-      size="md"
-      disabled={Boolean(filterProps?.disabledSection || false)}
-    />
-  );
-
-  const groupControlNode = (
-    <CustomSelect
-      label={groupLabel}
-      placeholder={groupPlaceholder}
-      options={effectiveGroupOptions}
-      value={selectedGroupId}
-      onChange={onGroupChange}
-      size="md"
-      disabled={!hasGroups && effectiveGroupOptions.length <= 1}
-    />
-  );
-
   const primaryActiveCount = [hasDateControl, Boolean(effectiveStudent), Boolean(effectiveSession)].filter(Boolean).length;
 
   const primaryGridClass =
@@ -483,23 +437,75 @@ export default function DailyClassroomFilterControls({
       ? 'grid-cols-1 @[640px]:grid-cols-2'
       : 'grid-cols-1';
 
-  const secondaryFieldCount = [true, true, true, Boolean(hasGroups), Boolean(teacherControl || hasTeachers)].filter(Boolean).length;
-  const secondaryGridClass =
-    secondaryFieldCount <= 3
-      ? 'grid-cols-1 @[480px]:grid-cols-3'
-      : secondaryFieldCount === 4
-      ? 'grid-cols-1 @[480px]:grid-cols-2 @[800px]:grid-cols-4'
-      : 'grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-5';
+  const hasTeacherSlot = Boolean(teacherControl || hasTeachers);
+  const teacherControlNode = hasTeacherSlot ? (
+    teacherControl ? (
+      teacherControl
+    ) : effectiveTeacherOptions.length > 0 ? (
+      <CustomSelect
+        label={teacherLabel}
+        placeholder={teacherPlaceholder}
+        options={effectiveTeacherOptions}
+        value={selectedTeacherId}
+        onChange={onTeacherChange}
+        size="md"
+      />
+    ) : (
+      <TeacherSelect
+        value={selectedTeacherId}
+        onChange={(val, item) => {
+          const v = typeof val === 'object' ? (val?.value ?? val?.id) : val;
+          if (onTeacherChange) onTeacherChange(v, item?.raw || item);
+        }}
+        label={teacherLabel}
+        placeholder={teacherPlaceholder}
+        allowAll={allowAllTeachers}
+        allLabel="All Teachers"
+        hideDesignation={true}
+        size="md"
+      />
+    )
+  ) : null;
+
+  // Unified Cascading Hierarchy Filter (auto-hides any empty Dept / Class / Section / Group level)
+  const unifiedHierarchyNode = (
+    <AcademicHierarchyFilter
+      departmentId={selectedDepartmentId}
+      classId={selectedClassId}
+      sectionId={selectedSectionId}
+      groupId={selectedGroupId}
+      onDepartmentChange={onDepartmentChange}
+      onClassChange={onClassChange}
+      onSectionChange={onSectionChange}
+      onGroupChange={onGroupChange}
+      departments={academicData.departments}
+      classes={academicData.classes}
+      sections={academicData.sections}
+      groups={academicData.groups}
+      departmentOptions={academicData.departments?.length ? undefined : departmentSelectOptions}
+      classOptions={academicData.classes?.length ? undefined : classSelectOptions}
+      sectionOptions={academicData.sections?.length ? undefined : sectionSelectOptions}
+      groupOptions={academicData.groups?.length ? undefined : groupSelectOptions}
+      allowAllDepartments={true}
+      allowAllClasses={allowAllClasses}
+      allowAllSections={allowAllSections}
+      allowAllGroups={allowAllGroups}
+      departmentLabel={departmentLabel}
+      classLabel={classLabel}
+      sectionLabel={sectionLabel}
+      groupLabel={groupLabel}
+      departmentPlaceholder={departmentPlaceholder}
+      classPlaceholder={classPlaceholder}
+      sectionPlaceholder={sectionPlaceholder}
+      groupPlaceholder={groupPlaceholder}
+      size="md"
+      trailingSlot={isUnifiedTop ? dateControlNode : teacherControlNode}
+    />
+  );
 
   // Primary Row Controls
   const primaryRow = isUnifiedTop ? (
-    <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-5 gap-2.5 sm:gap-3 w-full items-end">
-      <div className="col-span-1">{departmentControlNode}</div>
-      <div className="col-span-1">{classControlNode}</div>
-      <div className="col-span-1">{sectionControlNode}</div>
-      <div className="col-span-1">{groupControlNode}</div>
-      {hasDateControl && <div className="col-span-1 @[480px]:col-span-2 @[880px]:col-span-1">{dateControlNode}</div>}
-    </div>
+    unifiedHierarchyNode
   ) : (
     <div className={`grid ${primaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
       {/* Slot 1: Date */}
@@ -522,53 +528,7 @@ export default function DailyClassroomFilterControls({
   );
 
   // Secondary Row Controls (Collapsible in Progress mode; omitted in unified_top mode)
-  const secondaryRow = isUnifiedTop ? undefined : (
-    <div className={`grid ${secondaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
-      {/* Slot 1: Department */}
-      <div className="col-span-1">{departmentControlNode}</div>
-
-      {/* Slot 2: Class */}
-      <div className="col-span-1">{classControlNode}</div>
-
-      {/* Slot 3: Section */}
-      <div className="col-span-1">{sectionControlNode}</div>
-
-      {/* Slot 4: Group (when configured) */}
-      {hasGroups && <div className="col-span-1">{groupControlNode}</div>}
-
-      {/* Slot 5: Teacher (Only rendered when teacher filters are active) */}
-      {(teacherControl || hasTeachers) && (
-        <div className="col-span-1">
-          {teacherControl ? (
-            teacherControl
-          ) : effectiveTeacherOptions.length > 0 ? (
-            <CustomSelect
-              label={teacherLabel}
-              placeholder={teacherPlaceholder}
-              options={effectiveTeacherOptions}
-              value={selectedTeacherId}
-              onChange={onTeacherChange}
-              size="md"
-            />
-          ) : (
-            <TeacherSelect
-              value={selectedTeacherId}
-              onChange={(val, item) => {
-                const v = typeof val === 'object' ? (val?.value ?? val?.id) : val;
-                if (onTeacherChange) onTeacherChange(v, item?.raw || item);
-              }}
-              label={teacherLabel}
-              placeholder={teacherPlaceholder}
-              allowAll={allowAllTeachers}
-              allLabel="All Teachers"
-              hideDesignation={true}
-              size="md"
-            />
-          )}
-        </div>
-      )}
-    </div>
-  );
+  const secondaryRow = isUnifiedTop ? undefined : unifiedHierarchyNode;
 
   return (
     <FilterBox

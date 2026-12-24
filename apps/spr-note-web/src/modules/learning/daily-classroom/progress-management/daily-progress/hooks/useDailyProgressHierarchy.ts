@@ -98,6 +98,18 @@ export function useDailyProgressHierarchy({
     }
   });
 
+  const [localGroupId, setLocalGroupId] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("group") || params.get("grp");
+      if (fromUrl) return fromUrl;
+      const saved = localStorage.getItem(PROGRESS_FILTERS_KEY);
+      return saved ? JSON.parse(saved).groupId || "" : "";
+    } catch {
+      return "";
+    }
+  });
+
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -106,12 +118,13 @@ export function useDailyProgressHierarchy({
           departmentId: localDeptId || "",
           classId: localClassId || "",
           sectionId: localSectionId || "",
+          groupId: localGroupId || "",
         })
       );
     } catch {
       // Ignore write errors
     }
-  }, [localDeptId, localClassId, localSectionId]);
+  }, [localDeptId, localClassId, localSectionId, localGroupId]);
 
   // ── Cascading Props vs Local State Resolution ──────────────────────────────
   const normalizeScopeVal = (v: any) => {
@@ -219,6 +232,11 @@ export function useDailyProgressHierarchy({
       : "";
   const rawOnSectionChange = filterProps?.onSectionChange || setLocalSectionId;
 
+  const selectedGroupId = normalizeScopeVal(
+    filterProps?.selectedGroupId !== undefined ? filterProps.selectedGroupId : localGroupId
+  );
+  const rawOnGroupChange = filterProps?.onGroupChange || setLocalGroupId;
+
   // Sync academic hierarchy when an existing report is loaded for editing
   useEffect(() => {
     const syncFromReport = (rep: any) => {
@@ -281,14 +299,16 @@ export function useDailyProgressHierarchy({
 
   const hasSectionsForClass = true;
 
-  const updateHierarchy = (deptId: string, clsId: string, secId: string) => {
+  const updateHierarchy = (deptId: string, clsId: string, secId: string, grpId?: string) => {
     const finalDept = deptId || "";
     const finalCls = clsId || "";
     const finalSec = secId || "";
+    const finalGrp = grpId || "";
 
     setLocalDeptId(finalDept);
     setLocalClassId(finalCls);
     setLocalSectionId(finalSec);
+    setLocalGroupId(finalGrp);
 
     if (filterProps?.onBatchHierarchyChange) {
       filterProps.onBatchHierarchyChange({ departmentId: finalDept, classId: finalCls, sectionId: finalSec });
@@ -305,6 +325,9 @@ export function useDailyProgressHierarchy({
         filterProps.onSectionChange(finalSec);
       }
     }
+    if (filterProps?.onGroupChange) {
+      filterProps.onGroupChange(finalGrp);
+    }
   };
 
   // ── Authoritative Unified Student Database ─────────────────────────────────
@@ -316,26 +339,37 @@ export function useDailyProgressHierarchy({
     setLocalDeptId(newDeptId);
     setLocalClassId("");
     setLocalSectionId("");
+    setLocalGroupId("");
     setGroupName("");
     rawOnDepartmentChange(newDeptId);
+    if (filterProps?.onGroupChange) filterProps.onGroupChange("");
   };
 
   const handleClassChange = (newClassId: string) => {
     setLocalClassId(newClassId);
     setLocalSectionId("");
+    setLocalGroupId("");
     setGroupName("");
     rawOnClassChange(newClassId);
+    if (filterProps?.onGroupChange) filterProps.onGroupChange("");
   };
 
   const handleSectionChange = (newSecId: string) => {
     setLocalSectionId(newSecId);
+    setLocalGroupId("");
     rawOnSectionChange(newSecId);
+    if (filterProps?.onGroupChange) filterProps.onGroupChange("");
     if (newSecId) {
       const secObj = (effectiveSections || []).find((s: any) => String(s.id) === String(newSecId));
       if (secObj) setGroupName(secObj.section_name || secObj.name || "");
     } else {
       setGroupName("");
     }
+  };
+
+  const handleGroupChange = (newGroupId: string) => {
+    setLocalGroupId(newGroupId);
+    rawOnGroupChange(newGroupId);
   };
 
   // ── Resolved Academic Labels Context for Report Generation ─────────────────
@@ -461,7 +495,7 @@ export function useDailyProgressHierarchy({
       }
       setGroupName(hierarchy.groupName);
       recordStudentUsage(candidate);
-      updateHierarchy(hierarchy.departmentId, hierarchy.classId, hierarchy.sectionId);
+      updateHierarchy(hierarchy.departmentId, hierarchy.classId, hierarchy.sectionId, hierarchy.groupId);
     } else if (chosenSub) {
       const matchedSec = (effectiveSections || []).find(
         (s: any) => (s.section_name || s.name || "").toLowerCase().trim() === chosenSub.toLowerCase().trim()
@@ -519,11 +553,13 @@ export function useDailyProgressHierarchy({
     selectedSectionId,
     sectionSelectOptions,
     hasSectionsForClass,
+    selectedGroupId,
     resolvedAcademicContext,
     allStudentDatabase,
     handleDepartmentChange,
     handleClassChange,
     handleSectionChange,
+    handleGroupChange,
     handleStudentSelect,
     updateHierarchy,
   };

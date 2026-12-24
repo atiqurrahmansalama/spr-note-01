@@ -441,6 +441,13 @@ export const financeEn = {
   voucherVolumeLabel: 'Posted Volume',
   departmentLabel: 'Department',
   periodLabel: 'Period',
+  targetScopeLabel: 'Target Scope',
+  allDepartments: 'All Departments',
+  allSections: 'All Sections',
+  academicYearRequired: 'Please select an academic year',
+  cardViewLabel: 'Cards',
+  tableViewLabel: 'Table',
+  sectionLabel: 'Section',
 };
 
 export default financeEn;

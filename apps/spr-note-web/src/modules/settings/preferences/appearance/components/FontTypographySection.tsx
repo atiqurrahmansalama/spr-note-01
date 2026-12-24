@@ -2,6 +2,7 @@ import React, { useState, useRef, useMemo } from "react";
 import {
   FontIcon,
   CheckIcon,
+  ChevronIcon,
   UploadIcon,
   TrashIcon,
   GlobeIcon,
@@ -43,8 +44,30 @@ export const FontTypographySection: React.FC = () => {
   const { supportedLanguages } = useI18n();
 
   const [targetScope, setTargetScope] = useState<FontTargetScope>("global");
+  const [isFontOpen, setIsFontOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scaleSectionRef = useRef<HTMLDivElement>(null);
+
+  const handleFontSizeChange = (nextSizeId: string) => {
+    const scrollContainer = scaleSectionRef.current?.closest(
+      ".overflow-y-auto, .sidebar-screen-container"
+    ) as HTMLElement | null;
+    const prevScrollTop = scrollContainer?.scrollTop ?? window.scrollY;
+    setFontSizeId(nextSizeId);
+    requestAnimationFrame(() => {
+      if (scrollContainer) {
+        scrollContainer.scrollTop = prevScrollTop;
+      } else {
+        window.scrollTo({ top: prevScrollTop, behavior: "instant" as ScrollBehavior });
+      }
+      requestAnimationFrame(() => {
+        if (scrollContainer) {
+          scrollContainer.scrollTop = prevScrollTop;
+        }
+      });
+    });
+  };
 
   const scopeTabs = useMemo(() => {
     const base: Array<{ id: FontTargetScope; label: string; badge?: string }> = [
@@ -122,17 +145,22 @@ export const FontTypographySection: React.FC = () => {
   return (
     <div className="space-y-6 w-full">
       {/* 1. Font Family, Per-Language Assignment & Custom Upload */}
-      <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-5 border-0">
-        <div className="flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3 pb-1 border-0">
-          <div className="flex items-start gap-2.5">
+      <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 border-0">
+        <button
+          type="button"
+          onClick={() => setIsFontOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between gap-3 text-start cursor-pointer bg-transparent border-0 p-0 group"
+          aria-expanded={isFontOpen}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
             <div className="p-2 rounded-xl theme-bg-accent-soft theme-accent shrink-0 mt-0.5">
               <FontIcon className="w-4 h-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-bold theme-text-primary">
                 {t("fontFamilyTitle", "Font & Language Typography")}
               </h3>
-              <p className="text-xs theme-text-secondary">
+              <p className="text-xs theme-text-secondary truncate">
                 {t(
                   "fontFamilyDesc",
                   "Assign fonts globally or customize a dedicated font per language, plus upload your own font files."
@@ -141,12 +169,24 @@ export const FontTypographySection: React.FC = () => {
             </div>
           </div>
 
-          <span className="text-xs font-mono font-bold theme-accent theme-bg-accent-soft px-2.5 py-1 rounded-lg self-start @[520px]:self-center shrink-0">
-            {currentScopeFont?.name}
+          <span className="inline-flex items-center gap-2 text-xs font-semibold theme-text-primary theme-bg-app px-2.5 py-1.5 rounded-xl shrink-0 group-hover:theme-bg-elevated/40 transition">
+            <span className="font-mono hidden @[420px]:inline truncate max-w-[140px]">
+              {currentScopeFont?.name}
+            </span>
+            <span className="theme-accent font-bold">
+              {isFontOpen ? t("hideOptions", "Hide") : t("changeFont", "Change Font")}
+            </span>
+            <ChevronIcon
+              className={`w-3.5 h-3.5 theme-accent transition-transform duration-200 ${
+                isFontOpen ? "rotate-180" : ""
+              }`}
+            />
           </span>
-        </div>
+        </button>
 
-        {/* Language Scope Selector Pills */}
+        {isFontOpen && (
+          <div className="space-y-5 pt-1 animate-fade-in">
+            {/* Language Scope Selector Pills */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-1.5">
@@ -257,9 +297,6 @@ export const FontTypographySection: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] theme-text-secondary block truncate mt-0.5">
-                      {f.subLabel}
-                    </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -333,10 +370,15 @@ export const FontTypographySection: React.FC = () => {
             })}
           </div>
         </div>
+          </div>
+        )}
       </div>
 
       {/* 2. Typography Scale (Font Size) */}
-      <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-5 border-0">
+      <div
+        ref={scaleSectionRef}
+        className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-5 border-0 [overflow-anchor:none]"
+      >
         <div className="flex items-center justify-between gap-2 pb-1 border-0">
           <div>
             <h3 className="text-sm font-bold theme-text-primary">
@@ -361,7 +403,7 @@ export const FontTypographySection: React.FC = () => {
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setFontSizeId(s.id)}
+                onClick={() => handleFontSizeChange(s.id)}
                 className={`py-2 px-1 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center select-none border-0 ${
                   isSelected
                     ? "theme-bg-surface theme-text-primary shadow-xs font-bold"
@@ -386,7 +428,7 @@ export const FontTypographySection: React.FC = () => {
             onChange={(e) => {
               const idx = parseInt(e.target.value, 10);
               if (fontSizes[idx]) {
-                setFontSizeId(fontSizes[idx].id);
+                handleFontSizeChange(fontSizes[idx].id);
               }
             }}
             className="w-full accent-[var(--accent-main)] cursor-pointer h-2 bg-gray-200 dark:bg-gray-700/60 rounded-lg appearance-none border-0"

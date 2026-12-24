@@ -22,6 +22,7 @@ import {
   CalculatorIcon,
   BanknotesIcon,
   ScaleIcon,
+  BellIcon,
 } from "@/components/ui/Icons";
 
 // ─── Group 1: Academic Structure ─────────────────────────────────────────────
@@ -301,6 +302,16 @@ export const financePayrollSetupSectionConfig: InstitutionSettingsSectionItem = 
   featureKey: ["nav_finance", "finance_staff_payroll"],
 };
 
+// ─── Group 6.8: Notifications & Messaging ───────────────────────────────────
+
+export const notificationPoliciesSectionConfig: InstitutionSettingsSectionItem = {
+  id: "notification-policies",
+  group: "Notifications & Messaging",
+  title: "Notification Timing & Policies",
+  description: "Configure trigger dispatch delay, quiet hours, duplicate suppression, and auto-retry policies",
+  icon: BellIcon,
+};
+
 // ─── Group 7: System & Platform Environment ──────────────────────────────────
 
 export const versionControlSectionConfig: InstitutionSettingsSectionItem = {
@@ -386,6 +397,9 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   financeCategoriesAccountsSectionConfig,
   financeFeeSetupSectionConfig,
   financePayrollSetupSectionConfig,
+
+  // Group 6.8: Notifications & Messaging
+  notificationPoliciesSectionConfig,
 
   // Group 7: System & Runtime
   systemEnvironmentSectionConfig,

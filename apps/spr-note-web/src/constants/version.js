@@ -13,12 +13,12 @@ export const APP_BUILD_TIME = trackerInfo.lastChangeTime;
 export const APP_BUILD_TIMESTAMP = trackerInfo.lastChangeFull;
 
 export const APP_INFO = {
-  name: "SPR Note",
-  fullTitle: "SPR Note - Hifz Progress Manager",
+  name: "TaleemOS",
+  fullTitle: "TaleemOS - Academic & Hifz Management Suite",
   version: APP_VERSION,
   buildDate: APP_BUILD_DATE,
   buildTime: APP_BUILD_TIME,
   buildTimestamp: APP_BUILD_TIMESTAMP,
-  author: "SPR Note Team",
+  author: "TaleemOS Team",
   description: "Management platform for logging student daily Hifz progress, tracking mistakes/stuck items, and generating automated reports."
 };

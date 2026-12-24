@@ -63,5 +63,25 @@ export { default as DepartmentSelect } from './DepartmentSelect';
 export { default as DepartmentSelector } from './DepartmentSelect';
 export type { DepartmentSelectProps, DepartmentItem } from './DepartmentSelect';
 
-export { default as StudentSelector } from '@/modules/learning/daily-classroom/components/StudentSelector';
-export type { StudentSelectorProps, StudentProfileOption } from '@/modules/learning/daily-classroom/components/StudentSelector';
+export {
+  default as StudentSelector,
+  StudentSelect,
+  StudentInputSection,
+} from './StudentSelector';
+export type {
+  StudentSelectorProps,
+  StudentInputSectionProps,
+  StudentProfileOption,
+} from './StudentSelector';
+
+export {
+  default as AcademicHierarchyFilter,
+  useAcademicHierarchy,
+  resolveHierarchyFromStudent,
+} from './AcademicHierarchyFilter';
+export type {
+  AcademicHierarchyFilterProps,
+  UseAcademicHierarchyParams,
+  HierarchyOption,
+  HierarchyValues,
+} from './AcademicHierarchyFilter';

@@ -5,7 +5,7 @@ import {
   MetricType,
 } from "./types";
 import ActionMenu from "@/components/ui/ActionMenu";
-import SegmentedSwitch, { SegmentedSwitchOption } from "@/components/ui/SegmentedSwitch";
+import SegmentedSwitch from "@/components/ui/SegmentedSwitch";
 import { useToast } from "@/context/ToastContext";
 import {
   TrendingUpIcon,
@@ -91,11 +91,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     }
   };
 
-  const defaultViewModeOptions: SegmentedSwitchOption[] = [
-    { value: "bars", label: "Bars", icon: BarChartIcon },
-    { value: "line", label: "Line", icon: LineChartIcon },
-  ];
-
   // Callback holder for coordinate calculator (used during medium-width canvas export)
   const [coordCalculator, setCoordCalculator] = useState<
     ((width: number) => Record<string, Array<{ x: number; y: number }>>) | undefined
@@ -115,11 +110,26 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   });
 
   const combinedMenuItems = useMemo(() => {
+    const viewSwitchItems = [
+      {
+        label: "Bar Chart",
+        icon: BarChartIcon,
+        active: viewMode === "bars",
+        onClick: () => handleViewModeChange("bars"),
+      },
+      {
+        label: "Line Chart",
+        icon: LineChartIcon,
+        active: viewMode === "line",
+        onClick: () => handleViewModeChange("line"),
+      },
+      { divider: true },
+    ];
     if (!extraMenuItems || extraMenuItems.length === 0) {
-      return exportMenuItems;
+      return [...viewSwitchItems, ...exportMenuItems];
     }
-    return [...extraMenuItems, ...exportMenuItems];
-  }, [extraMenuItems, exportMenuItems]);
+    return [...viewSwitchItems, ...extraMenuItems, ...exportMenuItems];
+  }, [extraMenuItems, exportMenuItems, viewMode]);
 
   return (
     <div
@@ -171,14 +181,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               ariaLabel="Metric Selection"
             />
           )}
-
-          <SegmentedSwitch
-            options={defaultViewModeOptions}
-            value={viewMode}
-            onChange={(val) => handleViewModeChange(val as ChartViewMode)}
-            size="xs"
-            ariaLabel="Chart View Mode"
-          />
 
           {/* Desktop 3-dot button */}
           <div className="hidden @[680px]:block shrink-0">

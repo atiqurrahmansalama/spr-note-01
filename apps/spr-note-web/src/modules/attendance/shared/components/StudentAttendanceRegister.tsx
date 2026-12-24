@@ -13,7 +13,11 @@ import FullscreenButton from '@/components/ui/FullscreenButton';
 import { PageContainer } from '@/components/layout';
 import ActionMenu from '@/components/ui/ActionMenu';
 import EmptyState from '@/components/ui/EmptyState';
+import SyncToDbButton from '@/components/common/SyncToDbButton';
 import AttendanceTable, { TakeAttendanceButton } from './AttendanceTable';
+import AttendanceAnalyticsPanel, {
+  AttendanceAnalyticsToggleButton,
+} from './AttendanceAnalyticsPanel';
 import { useAttendanceDateManager } from '../hooks/useAttendanceDateManager';
 import { getOutboxPendingCount, processUniversalOutbox } from '@/offline';
 import { attendanceTimingPolicyStore, auth as authStore } from '@/utils/localStore';
@@ -276,9 +280,29 @@ export default function StudentAttendanceRegister({
     useAttendanceMetadata(activeTenantId, { includeTeachers: showTeacherFilter });
 
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [showAnalytics, setShowAnalytics] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`spr_attendance_show_analytics_${mode}`) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const handleToggleAnalytics = useCallback(() => {
+    setShowAnalytics((prev) => {
+      const next = !prev;
+      if (next) setIsEditing(false);
+      try {
+        localStorage.setItem(`spr_attendance_show_analytics_${mode}`, String(next));
+      } catch {}
+      return next;
+    });
+  }, [mode]);
 
   const refreshPendingOutbox = useCallback(() => {
-    getOutboxPendingCount(activeTenantId).then(setPendingSyncCount).catch(() => {});
+    getOutboxPendingCount(activeTenantId, ['attendance', 'attendance_qr'])
+      .then(setPendingSyncCount)
+      .catch(() => {});
   }, [activeTenantId]);
 
   useEffect(() => {
@@ -719,12 +743,34 @@ export default function StudentAttendanceRegister({
   }, [isEditing, setIsFullscreen]);
 
   const handleSyncOutbox = useCallback(async () => {
-    showToast(t('syncingRecords', 'Syncing offline attendance records...'), 'info');
-    await processUniversalOutbox({ force: true });
-    refreshPendingOutbox();
-    onReloadSlots?.();
-    loadMatrix();
-  }, [showToast, t, refreshPendingOutbox, onReloadSlots, loadMatrix]);
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      const result = await processUniversalOutbox({ force: true, module: 'attendance' });
+      await refreshPendingOutbox();
+      if (result.failedCount > 0) {
+        const firstErr = result.errors?.[0]?.reason || 'Server rejected one or more attendance records';
+        showToast(
+          `Sync incomplete (${result.failedCount} failed): ${firstErr}`,
+          'error'
+        );
+      } else if (result.syncedCount > 0) {
+        showToast(
+          t('syncSuccess', 'All pending attendance records synced to database.'),
+          'success'
+        );
+        onReloadSlots?.();
+        loadMatrix();
+      } else if (result.remainingCount === 0) {
+        setPendingSyncCount(0);
+        showToast(t('syncUpToDate', 'Everything is already synced.'), 'info');
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to sync offline attendance records.', 'error');
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [isSyncing, showToast, t, refreshPendingOutbox, onReloadSlots, loadMatrix]);
 
   const headerActionMenuItems = useMemo(
     () => [
@@ -884,37 +930,45 @@ export default function StudentAttendanceRegister({
   const registerFooterActions = useMemo(
     () => (
       <div className="flex items-center gap-2 flex-wrap">
-        {pendingSyncCount > 0 && (
-          <CustomButton
-            variant="secondary"
-            size="sm"
-            icon={CloudIcon}
-            onClick={handleSyncOutbox}
-          >
-            {`${t('syncToDb', 'Sync to DB')} (${pendingSyncCount})`}
-          </CustomButton>
-        )}
-        <CustomButton
-          variant="secondary"
-          size="sm"
-          icon={QrCodeIcon}
-          onClick={handleOpenQrCheckIn}
-          disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
-        >
-          {t('openQrTerminal', 'QR Check-In')}
-        </CustomButton>
-        <TakeAttendanceButton
-          isEditing={isEditing}
-          onToggle={handleToggleTakeAttendance}
-          activeLabel={t('doneMarking', 'Done Marking')}
-          inactiveLabel={t('takeAttendance', 'Take Attendance')}
-          size="sm"
-          disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
+        <AttendanceAnalyticsToggleButton
+          active={showAnalytics}
+          onToggle={handleToggleAnalytics}
         />
+        <SyncToDbButton
+          pendingCount={pendingSyncCount}
+          isSyncing={isSyncing}
+          onClick={handleSyncOutbox}
+          label={t('syncToDb', 'Sync to DB')}
+          syncingLabel={t('syncingRecords', 'Syncing to DB...')}
+        />
+        {!showAnalytics && (
+          <>
+            <CustomButton
+              variant="secondary"
+              size="sm"
+              icon={QrCodeIcon}
+              onClick={handleOpenQrCheckIn}
+              disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
+            >
+              {t('openQrTerminal', 'QR Check-In')}
+            </CustomButton>
+            <TakeAttendanceButton
+              isEditing={isEditing}
+              onToggle={handleToggleTakeAttendance}
+              activeLabel={t('doneMarking', 'Done Marking')}
+              inactiveLabel={t('takeAttendance', 'Take Attendance')}
+              size="sm"
+              disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
+            />
+          </>
+        )}
       </div>
     ),
     [
+      showAnalytics,
+      handleToggleAnalytics,
       pendingSyncCount,
+      isSyncing,
       handleSyncOutbox,
       t,
       handleOpenQrCheckIn,
@@ -1036,62 +1090,77 @@ export default function StudentAttendanceRegister({
         />
       )}
 
-      <div
-        className={
-          isFullscreen
-            ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
-            : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
-        }
-      >
-        {showEmptySlotsState && emptySlotsConfig ? (
-          <EmptyState
-            variant="minimal"
-            size="md"
-            icon={emptySlotsConfig.icon}
-            iconVariant="accent"
-            title={emptySlotsConfig.title}
-            description={emptySlotsConfig.description}
-            action={{
-              label: emptySlotsConfig.actionLabel,
-              icon: emptySlotsConfig.icon,
-              onClick: emptySlotsConfig.onAction,
-            }}
-          />
-        ) : (
-          <AttendanceTable
-            daysHeader={daysHeader}
-            rows={rows}
-            idLabel={t('rollLabel', 'Roll')}
-            nameLabel={t('studentNameLabel', 'Student Name')}
-            descriptorLabel={descriptorLabel}
-            descriptorIcon={HeaderIcon}
-            showDescriptorIcon={false}
-            useSequentialRoll={true}
-            isEditing={isEditing}
-            onToggleCell={handleTableToggleCell}
-            onInspectCell={handleTableInspectCell}
-            onAdminEditCell={isAdmin ? handleTableAdminEditCell : undefined}
-            onInspectHistory={handleTableInspectHistory}
-            onDescriptorContextMenu={handleDescriptorContextMenu}
-            isHijriEnabled={isHijriEnabled}
-            selectedYear={selectedYear}
-            selectedMonth={selectedMonth}
-            onStudentClick={onStudentClick}
-            onDateClick={openDateScheduleDetail}
-            isLoading={isLoading}
-            emptyMessage={resolvedEmptyMessage}
-            totalCount={totalStudents}
-            totalCountLabel={t('totalStudentsLabel', 'Total Students')}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={handleToggleFullscreenMode}
-            tableContainerClass={
-              isFullscreen
-                ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
-                : 'overflow-auto max-h-[75vh] scrollbar-none'
-            }
-          />
-        )}
-      </div>
+      {showAnalytics && !isFullscreen ? (
+        <AttendanceAnalyticsPanel
+          rows={rows}
+          daysHeader={daysHeader}
+          entityLabel={t('studentsLabel', 'Students')}
+          title={
+            mode === 'residential'
+              ? t('residentialAnalyticsTitle', 'Residential Attendance Trend')
+              : t('classAnalyticsTitle', 'Class Attendance Trend')
+          }
+          exportFilename={`${mode}_attendance_analytics`}
+          isLoading={isLoading}
+        />
+      ) : (
+        <div
+          className={
+            isFullscreen
+              ? 'flex-1 min-h-0 overflow-hidden flex flex-col rounded-2xl theme-bg-surface border-0 shadow-md'
+              : 'rounded-3xl theme-bg-surface border-0 shadow-xs overflow-clip'
+          }
+        >
+          {showEmptySlotsState && emptySlotsConfig ? (
+            <EmptyState
+              variant="minimal"
+              size="md"
+              icon={emptySlotsConfig.icon}
+              iconVariant="accent"
+              title={emptySlotsConfig.title}
+              description={emptySlotsConfig.description}
+              action={{
+                label: emptySlotsConfig.actionLabel,
+                icon: emptySlotsConfig.icon,
+                onClick: emptySlotsConfig.onAction,
+              }}
+            />
+          ) : (
+            <AttendanceTable
+              daysHeader={daysHeader}
+              rows={rows}
+              idLabel={t('rollLabel', 'Roll')}
+              nameLabel={t('studentNameLabel', 'Student Name')}
+              descriptorLabel={descriptorLabel}
+              descriptorIcon={HeaderIcon}
+              showDescriptorIcon={false}
+              useSequentialRoll={true}
+              isEditing={isEditing}
+              onToggleCell={handleTableToggleCell}
+              onInspectCell={handleTableInspectCell}
+              onAdminEditCell={isAdmin ? handleTableAdminEditCell : undefined}
+              onInspectHistory={handleTableInspectHistory}
+              onDescriptorContextMenu={handleDescriptorContextMenu}
+              isHijriEnabled={isHijriEnabled}
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
+              onStudentClick={onStudentClick}
+              onDateClick={openDateScheduleDetail}
+              isLoading={isLoading}
+              emptyMessage={resolvedEmptyMessage}
+              totalCount={totalStudents}
+              totalCountLabel={t('totalStudentsLabel', 'Total Students')}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={handleToggleFullscreenMode}
+              tableContainerClass={
+                isFullscreen
+                  ? 'flex-1 min-h-0 overflow-auto w-full scrollbar-none'
+                  : 'overflow-auto max-h-[75vh] scrollbar-none'
+              }
+            />
+          )}
+        </div>
+      )}
 
       {showQuickNotifyModal && (
         <Suspense fallback={null}>

@@ -95,9 +95,12 @@
     --border-input-hover: transparent;
     --border-input-focus: var(--accent-soft);
     --border-input-focus-width: 2px;
-    --bg-input-rest: color-mix(in srgb, #94a3b8 11%, var(--bg-surface));
-    --bg-input-hover: color-mix(in srgb, #94a3b8 16%, var(--bg-surface));
-    --bg-input-focus: color-mix(in srgb, #94a3b8 18%, var(--bg-surface));
+    --bg-input-rest-base: color-mix(in srgb, #94a3b8 11%, var(--bg-surface));
+    --bg-input-hover-base: color-mix(in srgb, #94a3b8 16%, var(--bg-surface));
+    --bg-input-focus-base: color-mix(in srgb, #94a3b8 18%, var(--bg-surface));
+    --bg-input-rest: var(--bg-input-rest-base);
+    --bg-input-hover: var(--bg-input-hover-base);
+    --bg-input-focus: var(--bg-input-focus-base);
     --border-dropdown-stroke: transparent;
     --ring-error-focus: rgba(239, 68, 68, 0.22);
     --ring-success-focus: rgba(16, 185, 129, 0.24);
@@ -106,9 +109,12 @@
   html[data-mode="light"] {
     --bg-tile: var(--bg-app);
     --bg-tile-muted: color-mix(in srgb, var(--bg-app) 55%, transparent);
-    --bg-input-rest: color-mix(in srgb, #64748b 9%, var(--bg-surface));
-    --bg-input-hover: color-mix(in srgb, #64748b 13.5%, var(--bg-surface));
-    --bg-input-focus: color-mix(in srgb, #64748b 6%, var(--bg-surface));
+    --bg-input-rest-base: color-mix(in srgb, #64748b 9%, var(--bg-surface));
+    --bg-input-hover-base: color-mix(in srgb, #64748b 13.5%, var(--bg-surface));
+    --bg-input-focus-base: color-mix(in srgb, #64748b 6%, var(--bg-surface));
+    --bg-input-rest: var(--bg-input-rest-base);
+    --bg-input-hover: var(--bg-input-hover-base);
+    --bg-input-focus: var(--bg-input-focus-base);
     --accent-soft: color-mix(in srgb, var(--accent-main) 12%, transparent);
     --danger-soft: color-mix(in srgb, var(--color-danger, #e11d48) 12%, transparent);
     --danger-hover: color-mix(in srgb, var(--color-danger, #e11d48) 18%, transparent);
@@ -241,6 +247,26 @@ body {
 @utility theme-input-focus {
   background-color: var(--bg-input-focus);
   box-shadow: 0 0 0 var(--border-input-focus-width) var(--border-input-focus);
+}
+
+/* Right Drawer Input Surface Adaptation:
+ * RightSidebarPanel body sits on --bg-app (which closely matches --bg-input-rest in light mode).
+ * Elevate inputs directly inside the drawer to --bg-surface for crisp contrast, while restoring
+ * the standard tinted surface inside any nested .theme-bg-surface card. */
+.right-drawer-body {
+  --bg-input-rest: var(--bg-surface);
+  --bg-input-hover: color-mix(in srgb, var(--text-primary) 4%, var(--bg-surface));
+  --bg-input-focus: var(--bg-surface);
+}
+html[data-mode="dark"] .right-drawer-body {
+  --bg-input-rest: var(--bg-surface);
+  --bg-input-hover: var(--bg-elevated);
+  --bg-input-focus: color-mix(in srgb, var(--accent-main) 6%, var(--bg-elevated));
+}
+.right-drawer-body .theme-bg-surface {
+  --bg-input-rest: var(--bg-input-rest-base);
+  --bg-input-hover: var(--bg-input-hover-base);
+  --bg-input-focus: var(--bg-input-focus-base);
 }
 @utility theme-input-error {
   background-color: color-mix(in srgb, var(--danger-main) 5%, var(--bg-surface));

@@ -151,15 +151,15 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/staff/onboarding": { title: "Staff Onboarding", category: "Staff Management" },
   "/staff": { title: "Staff Directory", category: "Staff Management" },
   "/print-studio": { title: "DocLab Studio", category: "DocLab" },
-  "/finance": { title: "Finance & Accounts", category: "Finance" },
-  "/finance/overview": { title: "Finance Overview", category: "Finance" },
-  "/finance/student-billing": { title: "Income & Billing", category: "Finance" },
-  "/finance/staff-payroll": { title: "Expenses & Payroll", category: "Finance" },
-  "/finance/general-ledger": { title: "General Ledger & Vouchers", category: "Finance" },
-  "/finance/reports": { title: "Financial Statements", category: "Finance" },
-  "/student-billing": { title: "Income & Billing", category: "Finance" },
-  "/staff-payroll": { title: "Expenses & Payroll", category: "Finance" },
-  "/general-ledger": { title: "General Ledger & Vouchers", category: "Finance" },
+  "/finance": { title: "Finance Overview", category: "Finance & Accounts" },
+  "/finance/overview": { title: "Finance Overview", category: "Finance & Accounts" },
+  "/finance/student-billing": { title: "Income & Billing", category: "Finance & Accounts" },
+  "/finance/staff-payroll": { title: "Expenses & Payroll", category: "Finance & Accounts" },
+  "/finance/general-ledger": { title: "General Ledger & Vouchers", category: "Finance & Accounts" },
+  "/finance/reports": { title: "Financial Statements", category: "Finance & Accounts" },
+  "/student-billing": { title: "Income & Billing", category: "Finance & Accounts" },
+  "/staff-payroll": { title: "Expenses & Payroll", category: "Finance & Accounts" },
+  "/general-ledger": { title: "General Ledger & Vouchers", category: "Finance & Accounts" },
   "/group-roster": { title: "Group", category: "Academy" },
   "/admission": { title: "Admission", category: "Student" },
 
@@ -376,11 +376,77 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
   }
 
   if (
+    currentPath === "/app-management/notifications" ||
+    currentPath === "/notifications"
+  ) {
+    const searchParams = new URLSearchParams(search);
+    const tab = (searchParams.get("tab") || "gateways").toLowerCase();
+    const tabTitles: Record<string, string> = {
+      gateways: "Push & SMS Gateways",
+      triggers: "Trigger Rules",
+      templates: "Template Studio",
+      logs: "Delivery Logs",
+    };
+    return {
+      title: tabTitles[tab] || "Messaging Console",
+      subCategory: "Messaging Console",
+      category: "App Management",
+    };
+  }
+
+  if (
+    currentPath === "/finance" ||
+    currentPath.startsWith("/finance/") ||
+    currentPath === "/student-billing" ||
+    currentPath === "/staff-payroll" ||
+    currentPath === "/general-ledger"
+  ) {
+    const searchParams = new URLSearchParams(search);
+    const sec = (searchParams.get("section") || "").toLowerCase().replace(/-/g, "_");
+    if (currentPath === "/finance" || currentPath === "/finance/overview") {
+      return { title: "Finance Overview", category: "Finance & Accounts" };
+    }
+    if (currentPath === "/finance/student-billing" || currentPath === "/student-billing") {
+      if (sec === "pos") return { title: "Money Receipt", subCategory: "Income & Billing", category: "Finance & Accounts" };
+      if (sec === "desk") return { title: "Income & Fee Register", subCategory: "Income & Billing", category: "Finance & Accounts" };
+      return { title: "Income & Billing", category: "Finance & Accounts" };
+    }
+    if (currentPath === "/finance/staff-payroll" || currentPath === "/staff-payroll") {
+      if (sec === "voucher") return { title: "Expense Voucher", subCategory: "Expenses & Payroll", category: "Finance & Accounts" };
+      if (sec === "register") return { title: "Expense & Payroll Register", subCategory: "Expenses & Payroll", category: "Finance & Accounts" };
+      return { title: "Expenses & Payroll", category: "Finance & Accounts" };
+    }
+    if (currentPath === "/finance/general-ledger" || currentPath === "/general-ledger") {
+      if (sec === "vouchers") return { title: "Vouchers", subCategory: "General Ledger", category: "Finance & Accounts" };
+      if (sec === "journal_contra") return { title: "Journal & Contra", subCategory: "General Ledger", category: "Finance & Accounts" };
+      if (sec === "coa") return { title: "Chart of Accounts", subCategory: "General Ledger", category: "Finance & Accounts" };
+      if (sec === "funds_budgets") return { title: "Funds & Budgets", subCategory: "General Ledger", category: "Finance & Accounts" };
+      return { title: "General Ledger & Vouchers", category: "Finance & Accounts" };
+    }
+    if (currentPath === "/finance/reports") {
+      const reportTitleMap: Record<string, string> = {
+        trial_balance: "Trial Balance",
+        income_expense: "Income & Expense",
+        balance_sheet: "Balance Sheet",
+        cash_flow: "Cash Flow",
+        day_book: "Day Book",
+        aging: "Dues Aging",
+        audit: "Audit Trail",
+      };
+      if (sec && reportTitleMap[sec]) {
+        return { title: reportTitleMap[sec], subCategory: "Financial Statements", category: "Finance & Accounts" };
+      }
+      return { title: "Financial Statements", category: "Finance & Accounts" };
+    }
+  }
+
+  if (
     currentPath === "/preferences" ||
     currentPath === "/personalize" ||
     currentPath.startsWith("/preferences/") ||
     currentPath.startsWith("/personalize/") ||
     currentPath === "/appearance" ||
+    currentPath === "/notifications-preferences" ||
     currentPath === "/date-time" ||
     currentPath === "/language"
   ) {
@@ -388,17 +454,24 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
     const pathSection = parts[2];
     const searchParams = new URLSearchParams(search);
     const section = pathSection || searchParams.get("section") || searchParams.get("tab") || (
+      currentPath === "/appearance" ? "appearance" :
+      currentPath === "/notifications-preferences" ? "audio" :
       currentPath === "/date-time" ? "datetime" :
-      currentPath === "/language" ? "language" : "appearance"
+      currentPath === "/language" ? "language" : ""
     );
+    if (!section) {
+      return { title: "Preferences", category: "Settings" };
+    }
     if (section === "appearance") {
       return { title: "Appearance", subCategory: "Preferences", category: "Settings" };
+    } else if (section === "audio" || section === "notifications") {
+      return { title: "Audio & Sound", subCategory: "Preferences", category: "Settings" };
     } else if (section === "datetime" || section === "date-time") {
       return { title: "Date & Time", subCategory: "Preferences", category: "Settings" };
     } else if (section === "language") {
       return { title: "Language", subCategory: "Preferences", category: "Settings" };
     }
-    return { title: "Appearance", subCategory: "Preferences", category: "Settings" };
+    return { title: "Preferences", category: "Settings" };
   }
 
   if (currentPath === "/staff/onboarding" || currentPath === "/staff-onboarding") {

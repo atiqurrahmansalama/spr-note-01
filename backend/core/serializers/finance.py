@@ -30,12 +30,14 @@ class InstitutionalFundSerializer(serializers.ModelSerializer):
     class Meta:
         model = InstitutionalFund
         fields = '__all__'
+        read_only_fields = ('institution', 'current_balance')
 
 
 class FiscalYearSerializer(serializers.ModelSerializer):
     class Meta:
         model = FiscalYear
         fields = '__all__'
+        read_only_fields = ('institution',)
 
 
 class ChartOfAccountSerializer(serializers.ModelSerializer):
@@ -46,6 +48,7 @@ class ChartOfAccountSerializer(serializers.ModelSerializer):
     class Meta:
         model = ChartOfAccount
         fields = '__all__'
+        read_only_fields = ('institution', 'current_balance', 'is_system_default')
 
     def get_sub_accounts_count(self, obj):
         return obj.sub_accounts.count()
@@ -70,7 +73,7 @@ class FinancialVoucherSerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancialVoucher
         fields = '__all__'
-        read_only_fields = ('approved_by', 'created_by', 'voucher_number')
+        read_only_fields = ('institution', 'approved_by', 'created_by', 'voucher_number', 'total_amount', 'status')
 
 
 class FeeHeadSerializer(serializers.ModelSerializer):
@@ -79,6 +82,7 @@ class FeeHeadSerializer(serializers.ModelSerializer):
     class Meta:
         model = FeeHead
         fields = '__all__'
+        read_only_fields = ('institution',)
 
 
 class FeeStructureSerializer(serializers.ModelSerializer):
@@ -91,6 +95,7 @@ class FeeStructureSerializer(serializers.ModelSerializer):
     class Meta:
         model = FeeStructure
         fields = '__all__'
+        read_only_fields = ('institution',)
 
 
 class StudentFeeWaiverSerializer(serializers.ModelSerializer):
@@ -102,6 +107,7 @@ class StudentFeeWaiverSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentFeeWaiver
         fields = '__all__'
+        read_only_fields = ('approved_by',)
 
 
 class StudentInvoiceItemSerializer(serializers.ModelSerializer):
@@ -125,6 +131,7 @@ class StudentInvoiceSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentInvoice
         fields = '__all__'
+        read_only_fields = ('institution', 'invoice_number', 'paid_amount', 'due_amount', 'created_by')
 
 
 class ReceiptItemAllocationSerializer(serializers.ModelSerializer):
@@ -150,11 +157,16 @@ class MoneyReceiptSerializer(serializers.ModelSerializer):
         model = MoneyReceipt
         fields = '__all__'
         read_only_fields = (
+            'institution',
             'receipt_number',
             'transaction_ref',
             'security_hash',
             'qr_verification_token',
             'verification_url',
+            'collected_by',
+            'voucher',
+            'print_count',
+            'last_printed_at',
         )
 
 
@@ -164,6 +176,7 @@ class StaffPayHeadSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffPayHead
         fields = '__all__'
+        read_only_fields = ('institution',)
 
 
 class StaffSalaryStructureItemSerializer(serializers.ModelSerializer):
@@ -213,6 +226,7 @@ class StaffSalaryAdvanceSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffSalaryAdvance
         fields = '__all__'
+        read_only_fields = ('institution', 'approved_by', 'remaining_balance', 'total_repaid', 'status')
 
 
 class StaffPayslipSerializer(serializers.ModelSerializer):
@@ -234,6 +248,16 @@ class StaffPayrollRunSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffPayrollRun
         fields = '__all__'
+        read_only_fields = (
+            'institution',
+            'processed_by',
+            'voucher',
+            'total_gross',
+            'total_deductions',
+            'total_net_disbursed',
+            'total_staff_count',
+            'status',
+        )
 
 
 class DepartmentBudgetSerializer(serializers.ModelSerializer):
@@ -245,6 +269,7 @@ class DepartmentBudgetSerializer(serializers.ModelSerializer):
     class Meta:
         model = DepartmentBudget
         fields = '__all__'
+        read_only_fields = ('institution', 'spent_amount')
 
     def get_remaining_budget(self, obj):
         return float(obj.allocated_amount - obj.spent_amount)
@@ -256,3 +281,4 @@ class FinancialAuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancialAuditLog
         fields = '__all__'
+        read_only_fields = ('institution', 'performed_by')

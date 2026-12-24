@@ -239,7 +239,7 @@ export const playTestChime = async (mode?: NotificationSoundMode): Promise<void>
     NotificationSoundEngine.playAppChime();
   } else if (targetMode === 'DEVICE_SOUND') {
     // Pure OS Device Notification (Zero synthesized JS audio)
-    await showDeviceNotification('SPR Note Notification', {
+    await showDeviceNotification('TaleemOS Notification', {
       body: 'Testing native device notification with OS system sound.',
       tag: `test_device_sound_${Date.now()}`,
       silent: false,
