@@ -113,7 +113,7 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
 
             {/* Row 2: Hijri subtitle neatly beneath without expanding arrows */}
             {isHijriEnabled && hijriMonthHeader && (
-              <span className="text-[10px] sm:text-xs font-mono theme-accent font-semibold leading-none pt-1 pl-0.5 truncate max-w-[200px] sm:max-w-[260px]">
+              <span className="text-[10px] sm:text-xs theme-accent font-semibold leading-none pt-1 ps-0.5 truncate max-w-[200px] sm:max-w-[260px]">
                 {hijriMonthHeader}
               </span>
             )}
@@ -124,7 +124,7 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
           <h3 className="text-sm sm:text-base font-bold theme-text-primary tracking-tight">
             {t('upcomingAgendaTitle', 'Upcoming Agenda & Schedules')}
           </h3>
-          <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full theme-bg-accent-soft theme-accent border-0 shadow-2xs">
+          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full theme-bg-accent-soft theme-accent border-0 shadow-2xs">
             {t('itemsCount', '{{count}} items', { count: formatNumber(filteredEventsCount) })}
           </span>
         </div>

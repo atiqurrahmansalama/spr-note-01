@@ -10,7 +10,7 @@ import {
 } from '../ui/Icons';
 import IconButton from '../ui/IconButton';
 import CustomInput from '../ui/custom-input';
-import { getHijriDetails } from '../../utils/hijriUtils';
+import { getLocalizedHijriMonthYear } from '../../utils/hijriUtils';
 import { calendarSettings } from '../../utils/localStore';
 import { useTranslation } from '../../i18n';
 import { Link } from 'react-router-dom';
@@ -235,7 +235,7 @@ export default function ReusableCalendar({
   inputClassName = '',
   wrapperClassName = '',
 }: ReusableCalendarProps) {
-  const { t, language, isRTL } = useTranslation('common');
+  const { t, language, isRTL, formatNumber } = useTranslation('common');
 
   const initialPopupView: CalendarViewMode =
     pickerMode === 'year' ? 'years' : pickerMode === 'month' ? 'months' : 'days';
@@ -1027,10 +1027,16 @@ export default function ReusableCalendar({
               {effectiveShowHijri && (() => {
                 try {
                   const firstDayStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`;
-                  const d = getHijriDetails(new Date(firstDayStr));
+                  const label = getLocalizedHijriMonthYear(
+                    firstDayStr,
+                    language,
+                    (n: number) => formatNumber(n, { useGrouping: false }),
+                    t('hijriEra', 'AH')
+                  );
+                  if (!label) return null;
                   return (
-                    <span className="text-[10px] font-mono theme-accent font-semibold leading-none pt-0.5 pl-0.5">
-                      {d.monthName} {d.year}h
+                    <span className="text-[10px] theme-accent font-semibold leading-none pt-0.5 ps-0.5">
+                      {label}
                     </span>
                   );
                 } catch {

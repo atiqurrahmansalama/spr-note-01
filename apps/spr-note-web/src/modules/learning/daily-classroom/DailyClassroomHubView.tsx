@@ -24,6 +24,7 @@ import { getClassroomTodayDate } from '@/constants/calendarConstants';
 import { doesLessonMatchClass, getClassId, normalizeToISODate } from './utils/dailyClassroomUtils';
 import { HubTabSkeletonLoader, DrawerFallbackSkeleton } from './components';
 import { useLessonManagementTranslation } from './lesson-management/locales';
+import { useDailyProgressTranslation } from './progress-management/daily-progress/locales';
 import AccessDeniedView from '@/components/common/AccessDeniedView';
 
 // ── Lazy-Loaded Feature Views & Drawers for Instant Sub-50ms Mounts ──────────
@@ -114,6 +115,7 @@ export default function DailyClassroomHubView({
   const { openDrawer, closeDrawer } = useRightSidebar();
   const { isSectionEnabled } = useFeatureControl();
   const { t: tLesson } = useLessonManagementTranslation();
+  const { t: tProgress } = useDailyProgressTranslation();
   const tenantId = activeTenantId || 'default';
 
   const location = useLocation();
@@ -153,10 +155,10 @@ export default function DailyClassroomHubView({
       ? '/studies/daily-progress/book'
       : '/studies/daily-progress/quran';
     return [
-      { id: 'PROGRESS', label: 'Daily Progress', icon: TrendingUpIcon, path: dailyProgressPath, featureKey: 'progress_tab_daily_progress' },
-      { id: 'PROGRESS_ASSESSMENT', label: 'Progress Reports', icon: ChecklistIcon, path: '/studies/progress-reports/records', featureKey: 'progress_tab_reports' },
+      { id: 'PROGRESS', label: tProgress('dailyProgressTab', 'Daily Progress'), icon: TrendingUpIcon, path: dailyProgressPath, featureKey: 'progress_tab_daily_progress' },
+      { id: 'PROGRESS_ASSESSMENT', label: tProgress('progressReportsTab', 'Progress Reports'), icon: ChecklistIcon, path: '/studies/progress-reports/records', featureKey: 'progress_tab_reports' },
     ];
-  }, [isProgressHub, isQuranAllowed, isBookAllowed, tLesson]);
+  }, [isProgressHub, isQuranAllowed, isBookAllowed, tLesson, tProgress]);
 
   const activeTabs = useMemo(() => {
     return rawTabs.filter((tab) => !tab.featureKey || isSectionEnabled(tab.featureKey));
@@ -1070,8 +1072,8 @@ export default function DailyClassroomHubView({
                   onChange={handleProgressModeChange}
                   hideIconsOnMobile={true}
                   options={[
-                    { value: 'QURAN', label: 'Quran', icon: BookOpenIcon, hideIconOnMobile: true },
-                    { value: 'BOOK', label: 'Book', icon: LayersIcon, hideIconOnMobile: true },
+                    { value: 'QURAN', label: tProgress('quranTab', 'Quran'), icon: BookOpenIcon, hideIconOnMobile: true },
+                    { value: 'BOOK', label: tProgress('bookTab', 'Book'), icon: LayersIcon, hideIconOnMobile: true },
                   ]}
                   size="sm"
                 />

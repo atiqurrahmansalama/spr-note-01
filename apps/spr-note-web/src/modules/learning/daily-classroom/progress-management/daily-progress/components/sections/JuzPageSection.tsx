@@ -7,6 +7,7 @@ import {
 } from "../DailyProgressUIControls";
 import { JuzRow } from "./JuzRow";
 import type { JuzRowData } from "../../types";
+import { useDailyProgressTranslation } from "../../locales";
 
 export interface JuzPageSectionProps {
   title?: string;
@@ -48,6 +49,7 @@ export function JuzPageSection({
   onDrop,
   onReorderRows,
 }: JuzPageSectionProps) {
+  const { t } = useDailyProgressTranslation();
   const handleRowChange = (index: number, rowUpdater: JuzRowData | ((prevRow: JuzRowData) => JuzRowData)) => {
     onChange((prevData) => updateArrayItem(prevData, index, rowUpdater, "juz-row"));
   };
@@ -115,7 +117,7 @@ export function JuzPageSection({
         )
     );
 
-  const sectionTitle = title || (showJuz ? "JUZ / PAGE DETAILS" : "PAGE DETAILS");
+  const sectionTitle = title || (showJuz ? t("juzPageDetailsTitle", "JUZ / PAGE DETAILS") : t("pageDetailsTitle", "PAGE DETAILS"));
 
   return (
     <div className="@container relative" data-sortable-section={showJuz ? "juz" : "page"}>
@@ -124,7 +126,7 @@ export function JuzPageSection({
         count={totalPages}
         showReset={hasJuzData}
         onReset={onReset}
-        resetTitle={`Reset ${sectionTitle}`}
+        resetTitle={t("resetSectionTitle", "Reset {{title}}", { title: sectionTitle })}
       />
 
       <div className="space-y-1 @[480px]:space-y-1.5">
@@ -149,7 +151,7 @@ export function JuzPageSection({
         ))}
       </div>
 
-      <AddMoreSectionButton onClick={addJuzRow} label="+ Add More" />
+      <AddMoreSectionButton onClick={addJuzRow} label={t("addMore", "+ Add More")} />
     </div>
   );
 }

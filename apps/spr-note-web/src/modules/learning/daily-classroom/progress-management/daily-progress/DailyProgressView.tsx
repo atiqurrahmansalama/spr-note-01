@@ -42,6 +42,7 @@ import {
   CommentSection,
 } from "./components";
 import { BookOpenIcon, LayersIcon } from "@/components/ui/Icons";
+import { useDailyProgressTranslation } from "./locales";
 
 // Re-export domain items and submodules for backward compatibility
 export * from "./types";
@@ -61,6 +62,7 @@ export default function DailyProgressView({
   const { activeTenantId } = useTenant();
   const { activeFont, activeFontSize } = useFont();
   const { isFeatureEnabled, loading: featureLoading } = useFeatureControl();
+  const { t } = useDailyProgressTranslation();
 
   const filterStorageKey = `spr_daily_progress_filters_expanded_${activeTenantId || 'default'}`;
 
@@ -461,18 +463,18 @@ export default function DailyProgressView({
     mistakeRefreshCount.current += 1;
     if (mistakeRefreshCount.current === 1) {
       setMistakeData([createBlankRow()]);
-      showToast("Mistakes section reset", "info");
+      showToast(t("mistakesResetToast", "Mistakes section reset"), "info");
     } else if (mistakeRefreshCount.current >= 2) {
       setMistakeData([createBlankRow()]);
       setStuckData([createBlankRow()]);
-      showToast("Mistakes & Stuck sections reset", "info");
+      showToast(t("mistakesStuckResetToast", "Mistakes & Stuck sections reset"), "info");
       mistakeRefreshCount.current = 0;
     }
   };
 
   const handleStuckRefresh = () => {
     setStuckData([createBlankRow()]);
-    showToast("Stuck section reset", "info");
+    showToast(t("stuckResetToast", "Stuck section reset"), "info");
   };
 
   const focusFirstMistakePage = useCallback(() => {
@@ -615,7 +617,18 @@ export default function DailyProgressView({
         } : undefined}
         showDate={sectionConfig.headerDate?.enabled !== false}
         moveDateToSecondary={true}
-        dateLabel="Date"
+        dateLabel={t("dateLabel", "Date")}
+        datePlaceholder={t("selectDatePlaceholder", "Select Date")}
+        departmentLabel={t("departmentLabel", "Department")}
+        departmentPlaceholder={t("selectDepartmentPlaceholder", "Select Department...")}
+        classLabel={t("classLabel", "Class")}
+        classPlaceholder={t("selectClassPlaceholder", "Select Class...")}
+        sectionLabel={t("sectionLabel", "Section")}
+        sectionPlaceholder={t("selectSectionPlaceholder", "Select Section...")}
+        groupLabel={t("groupLabel", "Group")}
+        groupPlaceholder={t("allGroupsPlaceholder", "All Groups")}
+        teacherLabel={t("teacherLabel", "Teacher")}
+        teacherPlaceholder={t("selectTeacherPlaceholder", "Select Teacher...")}
         selectedDate={selectedDate || getClassroomTodayDate()}
         onDateChange={(dateStr: string) => {
           setSelectedDate(dateStr);
@@ -670,7 +683,7 @@ export default function DailyProgressView({
               sortMode="frequency"
               trackUsage={false}
               onStudentSelect={handleStudentSelect}
-              actionLabel={isFeatureEnabled("progress_action_add_student") ? "+ Add Student" : null}
+              actionLabel={isFeatureEnabled("progress_action_add_student") ? t("addStudent", "+ Add Student") : null}
               actionTo={isFeatureEnabled("progress_action_add_student") ? undefined : null}
             />
           )
@@ -690,9 +703,9 @@ export default function DailyProgressView({
       {!filterProps && isQuranAllowed && isBookAllowed && (
         <div className="flex flex-row items-center justify-between gap-2 px-1 py-0.5">
           <div className="flex items-center gap-2 text-xs theme-text-secondary font-medium">
-            <span className="uppercase tracking-wider text-[11px] font-bold">Progress Mode:</span>
+            <span className="uppercase tracking-wider text-[11px] font-bold">{t("progressModeLabel", "Progress Mode:")}</span>
             <span className="theme-text-primary font-semibold">
-              {progressMode === "QURAN" ? "Quran Recitation" : "Book / Subject Progress"}
+              {progressMode === "QURAN" ? t("quranRecitationMode", "Quran Recitation") : t("bookSubjectMode", "Book / Subject Progress")}
             </span>
           </div>
 
@@ -701,8 +714,8 @@ export default function DailyProgressView({
             onChange={setProgressMode}
             hideIconsOnMobile={true}
             options={[
-              { value: "QURAN", label: "Quran", icon: BookOpenIcon, hideIconOnMobile: true },
-              { value: "BOOK", label: "Book / Subject", icon: LayersIcon, hideIconOnMobile: true },
+              { value: "QURAN", label: t("quranTab", "Quran"), icon: BookOpenIcon, hideIconOnMobile: true },
+              { value: "BOOK", label: t("bookSubjectTab", "Book / Subject"), icon: LayersIcon, hideIconOnMobile: true },
             ]}
             size="sm"
           />
@@ -749,7 +762,7 @@ export default function DailyProgressView({
           {/* Unified Page Details Section */}
           {sectionConfig.juzPageInput?.enabled && (
             <JuzPageSection
-              title={progressMode === "BOOK" ? "PAGE DETAILS" : "JUZ / PAGE DETAILS"}
+              title={progressMode === "BOOK" ? t("pageDetailsTitle", "PAGE DETAILS") : t("juzPageDetailsTitle", "JUZ / PAGE DETAILS")}
               showJuz={progressMode === "QURAN"}
               data={juzPageData}
               onChange={setJuzPageData}
@@ -772,14 +785,14 @@ export default function DailyProgressView({
           {/* Unified Mistake Tracker Section */}
           {sectionConfig.mistakeTracker?.enabled && (
             <DetailSection
-              title="MISTAKE DETAILS"
+              title={t("mistakeDetailsTitle", "MISTAKE DETAILS")}
               listType="mistake"
               data={mistakeData}
               onChange={setMistakeData}
               availableJuzs={progressMode === "QURAN" ? availableJuzs : undefined}
               juzPageData={progressMode === "QURAN" ? juzPageData : undefined}
               showJuz={progressMode === "QURAN"}
-              unitLabel={progressMode === "BOOK" ? "Line" : "Ayah"}
+              unitLabel={progressMode === "BOOK" ? t("lineUnit", "Line") : t("ayahUnit", "Ayah")}
               draggedItem={draggedItem}
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}
@@ -798,14 +811,14 @@ export default function DailyProgressView({
           {/* Unified Stuck Tracker Section */}
           {sectionConfig.stuckTracker?.enabled && (
             <DetailSection
-              title="STUCK DETAILS"
+              title={t("stuckDetailsTitle", "STUCK DETAILS")}
               listType="stuck"
               data={stuckData}
               onChange={setStuckData}
               availableJuzs={progressMode === "QURAN" ? availableJuzs : undefined}
               juzPageData={progressMode === "QURAN" ? juzPageData : undefined}
               showJuz={progressMode === "QURAN"}
-              unitLabel={progressMode === "BOOK" ? "Line" : "Ayah"}
+              unitLabel={progressMode === "BOOK" ? t("lineUnit", "Line") : t("ayahUnit", "Ayah")}
               draggedItem={draggedItem}
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}

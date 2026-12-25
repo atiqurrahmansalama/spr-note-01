@@ -8,6 +8,8 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from '../ui/Icons';
+import IconButton from '../ui/IconButton';
+import CustomButton from '../ui/CustomButton';
 import { useUndoRedo } from '../../context/useUndoRedo';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
@@ -28,6 +30,7 @@ const SCROLL_SHOW_THRESHOLD = 180;
 function findActiveScrollContainer(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const candidates = [
+    document.querySelector('.workspace-scroll-container') as HTMLElement | null,
     document.querySelector('.sidebar-screen-container') as HTMLElement | null,
     document.querySelector('main') as HTMLElement | null,
   ];
@@ -77,11 +80,12 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
     return () => window.removeEventListener(QUICK_DESK_UPDATE_EVENT, handleSync);
   }, [activeTenantId, userId, location.pathname]);
 
-  // Monitor scroll position across primary scroll containers (.sidebar-screen-container, main, window)
+  // Monitor scroll position across primary scroll containers (.workspace-scroll-container, .sidebar-screen-container, main, window)
   useEffect(() => {
     const checkScroll = (target?: EventTarget | null) => {
       if (target && target instanceof HTMLElement) {
         if (
+          target.classList.contains('workspace-scroll-container') ||
           target.classList.contains('sidebar-screen-container') ||
           target.tagName === 'MAIN' ||
           (target.scrollHeight > target.clientHeight + 200 && target.scrollTop > 0)
@@ -188,44 +192,65 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
       ref={dockRef}
       role="region"
       aria-label={t('quickDockRegionLabel', 'Quick Access and History Tool')}
-      className={`fixed end-0 bottom-8 z-50 select-none flex items-center ${className}`}
+      className={`fixed end-0 bottom-[max(2rem,env(safe-area-inset-bottom))] z-50 select-none flex items-center ${className}`}
     >
-      {/* Collapsed Minimal Edge Handle (no arrow, compact radius, subtle light border) */}
-      {!isOpen && (
-        <button
-          type="button"
+      {/* Collapsed State: Auto-reveal ONLY the Scroll-to-Top button when scrolled down */}
+      {!isOpen && showScrollTop && (
+        <div className="me-3 animate-in fade-in slide-in-from-right-3 duration-200">
+          <IconButton
+            icon={ChevronUpIcon}
+            variant="card"
+            size="md"
+            shape="circle"
+            onClick={handleScrollToTop}
+            title={t('quickDockScrollToTop', 'Scroll to top')}
+            ariaLabel={t('quickDockScrollToTop', 'Scroll to top')}
+            className="border-0 ring-0 theme-bg-surface/95 backdrop-blur-xl theme-text-primary hover:theme-bg-accent hover:theme-accent-text shadow-[0_8px_24px_-6px_rgba(15,23,42,0.22)] dark:shadow-[0_10px_28px_-6px_rgba(0,0,0,0.65)]"
+          />
+        </div>
+      )}
+
+      {/* Collapsed Minimal Borderless Edge Handle (shown only when near top) */}
+      {!isOpen && !showScrollTop && (
+        <CustomButton
+          variant="card"
+          size="xs"
           onClick={() => setIsOpen(true)}
-          className="flex items-center justify-center w-3 hover:w-4 h-12 rounded-s-lg rounded-e-none theme-bg-surface/90 backdrop-blur-md border border-e-0 border-black/12 dark:border-white/15 ring-0 shadow-sm opacity-65 hover:opacity-100 transition-all duration-200 cursor-pointer focus:outline-hidden"
+          className="!p-0 !gap-0 flex items-center justify-center w-3.5 hover:w-4.5 h-12 !rounded-s-xl !rounded-e-none theme-bg-surface/90 backdrop-blur-md border-0 ring-0 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.16)] dark:shadow-[0_6px_18px_-2px_rgba(0,0,0,0.55)] opacity-75 hover:opacity-100 transition-all duration-200"
           title={t('quickDockOpenTitle', 'Open Quick Access & Tools')}
           aria-label={t('quickDockOpenTitle', 'Open Quick Access & Tools')}
         >
-          <span className="w-0.5 h-5 rounded-full bg-current theme-text-secondary opacity-50" />
-        </button>
+          <span className="block w-0.5 h-5 rounded-full bg-current theme-text-secondary opacity-60" />
+        </CustomButton>
       )}
 
-      {/* Expanded Flush Horizontal Bar (aligned directly with collapsed edge handle) */}
+      {/* Expanded Borderless Soft-Surface Horizontal Bar */}
       {isOpen && (
-        <div className="h-12 ps-2 pe-1.5 rounded-s-xl rounded-e-none theme-bg-surface/95 backdrop-blur-md border border-e-0 border-black/10 dark:border-white/15 ring-0 shadow-xl animate-fade-in flex items-center gap-1">
-          {/* Dynamic Scroll-to-Top Switch (Visible ONLY when scrolled down; auto-closes dock) */}
+        <div className="h-12 ps-2 pe-1.5 rounded-s-2xl rounded-e-none theme-bg-surface/95 backdrop-blur-xl border-0 ring-0 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.22)] dark:shadow-[0_16px_38px_-8px_rgba(0,0,0,0.68)] animate-in fade-in slide-in-from-right-3 duration-200 flex items-center gap-1.5">
+          {/* Dynamic Scroll-to-Top Action (Visible ONLY when scrolled down; auto-closes dock) */}
           {showScrollTop && (
             <>
-              <button
-                type="button"
+              <CustomButton
+                variant="primary"
+                size="xs"
+                icon={ChevronUpIcon}
                 onClick={handleScrollToTop}
                 title={t('quickDockScrollToTop', 'Scroll to top')}
                 aria-label={t('quickDockScrollToTop', 'Scroll to top')}
-                className="h-8 px-2.5 rounded-lg flex items-center gap-1 theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer border-0 shadow-xs text-[11px] font-bold"
+                className="h-8 px-2.5 rounded-xl border-0 ring-0 shadow-xs"
               >
-                <ChevronUpIcon className="w-3.5 h-3.5" />
-                <span>{t('quickDockTop', 'Top')}</span>
-              </button>
-              <div className="w-px h-4 theme-bg-elevated mx-0.5" />
+                {t('quickDockTop', 'Top')}
+              </CustomButton>
+              <div className="w-px h-4 theme-bg-elevated mx-0.5 opacity-60" />
             </>
           )}
 
           {/* Undo Action */}
-          <button
-            type="button"
+          <IconButton
+            icon={UndoIcon}
+            variant="app"
+            size="sm"
+            shape="circle"
             disabled={!canUndo}
             onClick={undo}
             title={
@@ -235,19 +260,16 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
                   : t('quickDockUndo', 'Undo')
                 : t('quickDockNothingToUndo', 'Nothing to undo')
             }
-            aria-label={t('quickDockUndo', 'Undo')}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border-0 ${
-              canUndo
-                ? 'theme-bg-app hover:theme-bg-elevated theme-text-primary cursor-pointer'
-                : 'opacity-30 theme-text-secondary cursor-default'
-            }`}
-          >
-            <UndoIcon className="w-3.5 h-3.5" />
-          </button>
+            ariaLabel={t('quickDockUndo', 'Undo')}
+            className="border-0 ring-0"
+          />
 
           {/* Redo Action */}
-          <button
-            type="button"
+          <IconButton
+            icon={RedoIcon}
+            variant="app"
+            size="sm"
+            shape="circle"
             disabled={!canRedo}
             onClick={redo}
             title={
@@ -257,64 +279,47 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
                   : t('quickDockRedo', 'Redo')
                 : t('quickDockNothingToRedo', 'Nothing to redo')
             }
-            aria-label={t('quickDockRedo', 'Redo')}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border-0 ${
-              canRedo
-                ? 'theme-bg-app hover:theme-bg-elevated theme-text-primary cursor-pointer'
-                : 'opacity-30 theme-text-secondary cursor-default'
-            }`}
-          >
-            <RedoIcon className="w-3.5 h-3.5" />
-          </button>
+            ariaLabel={t('quickDockRedo', 'Redo')}
+            className="border-0 ring-0"
+          />
 
-          <div className="w-px h-4 theme-bg-elevated mx-0.5" />
+          <div className="w-px h-4 theme-bg-elevated mx-0.5 opacity-60" />
 
           {/* Pin Current Page */}
           {!isDashboard ? (
-            <button
-              type="button"
+            <CustomButton
+              variant={isCurrentPinned ? 'soft' : 'app'}
+              size="xs"
+              icon={isCurrentPinned ? PinSolidIcon : PinIcon}
               onClick={handleTogglePinCurrentPage}
               title={
                 isCurrentPinned
                   ? t('quickDockUnpinTooltip', 'Unpin page from Quick Access')
                   : t('quickDockPinTooltip', 'Pin page to Quick Access')
               }
-              className={`h-8 px-3 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border-0 whitespace-nowrap ${
-                isCurrentPinned
-                  ? 'theme-bg-accent-soft theme-accent hover:opacity-90'
-                  : 'theme-bg-app hover:theme-bg-elevated theme-text-primary'
-              }`}
+              className="h-8 px-3 rounded-xl border-0 ring-0 whitespace-nowrap"
             >
-              {isCurrentPinned ? (
-                <>
-                  <PinSolidIcon className="w-3.5 h-3.5 theme-accent" />
-                  <span className="font-bold">{t('quickDockPinned', 'Pinned')}</span>
-                </>
-              ) : (
-                <>
-                  <PinIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                  <span>{t('quickDockPinPage', 'Pin Page')}</span>
-                </>
-              )}
-            </button>
+              {isCurrentPinned ? t('quickDockPinned', 'Pinned') : t('quickDockPinPage', 'Pin Page')}
+            </CustomButton>
           ) : (
             <span className="text-[10px] theme-text-secondary px-2 italic select-none whitespace-nowrap">
               {t('dashboard', 'Dashboard')}
             </span>
           )}
 
-          <div className="w-px h-4 theme-bg-elevated mx-0.5" />
+          <div className="w-px h-4 theme-bg-elevated mx-0.5 opacity-60" />
 
           {/* Collapse Button */}
-          <button
-            type="button"
+          <IconButton
+            icon={<ChevronRightIcon className="w-3.5 h-3.5 rtl:rotate-180" />}
+            variant="ghost"
+            size="sm"
+            shape="circle"
             onClick={() => setIsOpen(false)}
             title={t('quickDockCollapseTitle', 'Collapse Quick Tools')}
-            aria-label={t('quickDockCollapseTitle', 'Collapse Quick Tools')}
-            className="w-7 h-8 rounded-lg flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-app transition-colors cursor-pointer border-0"
-          >
-            <ChevronRightIcon className="w-3.5 h-3.5 rtl:rotate-180" />
-          </button>
+            ariaLabel={t('quickDockCollapseTitle', 'Collapse Quick Tools')}
+            className="border-0 ring-0"
+          />
         </div>
       )}
     </aside>

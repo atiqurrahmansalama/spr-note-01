@@ -1,16 +1,35 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import useExamData from '../../hooks/useExamData';
 import { useTenant } from '../../../../context/TenantContext';
+import { useAuth } from '../../../../context/AuthContext';
 import {
   AdmitCardStudent,
   AdmitCardRoutineItem,
   DeskSlipItem,
+  EligibilityPolicy,
+  EligibilityStatus,
   HallAttendanceSheetData,
   HallAttendanceStudentRow,
+  HallRoomSpec,
+  RoomCapacitySummary,
+  SeatAllocationStrategy,
 } from '../types';
+import {
+  DEFAULT_HALL_ROOMS,
+  allocateExamSeats,
+  appendAdmitPrintAuditLog,
+  buildAdmitCardVerificationToken,
+  evaluateExamineeEligibility,
+  loadEligibilityOverrides,
+  loadEligibilityPolicy,
+  saveEligibilityPolicy,
+  toggleEligibilityOverride,
+  type EligibilityOverrideEntry,
+} from '../utils';
 
 export function useExamHallLogistics() {
-  const { currentTenant } = useTenant();
+  const { currentTenant, activeTenantId } = useTenant();
+  const { user } = useAuth();
   const examData = useExamData() as any;
   const {
     exams = [],
@@ -18,12 +37,14 @@ export function useExamHallLogistics() {
     sections = [],
     students = [],
     examSubjects = [],
-    branches = [],
     loading = false,
     refreshExamData,
   } = examData;
 
-  // Filter selection states
+  const tenantKey = String(activeTenantId || currentTenant?.id || 'default');
+  const actorName = String(user?.name || user?.full_name || user?.email || 'Administrator');
+
+  // Filter selection states (Searchbar-free; global Ctrl+K handles instant search)
   const [selectedExamId, setSelectedExamId] = useState<string>(() => {
     return exams.length > 0 ? String(exams[0].id) : '';
   });
@@ -31,8 +52,37 @@ export function useExamHallLogistics() {
   const [selectedSectionId, setSelectedSectionId] = useState<string>('ALL');
   const [selectedRoomName, setSelectedRoomName] = useState<string>('ALL');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('ALL');
+  const [eligibilityFilter, setEligibilityFilter] = useState<'ALL' | EligibilityStatus>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string | number>>(new Set());
+
+  // Enterprise Phase 2: Allocation Strategy & Seats per Bench
+  const [allocationStrategy, setAllocationStrategy] =
+    useState<SeatAllocationStrategy>('INTERLEAVED');
+  const [seatsPerBench, setSeatsPerBench] = useState<1 | 2 | 3>(2);
+
+  // Tenant-scoped Eligibility Gate policy & overrides
+  const [eligibilityPolicy, setEligibilityPolicy] = useState<EligibilityPolicy>(() =>
+    loadEligibilityPolicy(tenantKey)
+  );
+  const [overrides, setOverrides] = useState<Record<string, EligibilityOverrideEntry>>(() =>
+    loadEligibilityOverrides(tenantKey)
+  );
+
+  // Reset tenant-scoped policy/overrides immediately on tenant switch (Rule 11)
+  useEffect(() => {
+    setEligibilityPolicy(loadEligibilityPolicy(tenantKey));
+    setOverrides(loadEligibilityOverrides(tenantKey));
+    setSelectedStudentIds(new Set());
+  }, [tenantKey]);
+
+  const updateEligibilityPolicy = useCallback(
+    (next: EligibilityPolicy) => {
+      setEligibilityPolicy(next);
+      saveEligibilityPolicy(tenantKey, next);
+    },
+    [tenantKey]
+  );
 
   // Current Active Exam object
   const activeExam = useMemo(() => {
@@ -40,11 +90,33 @@ export function useExamHallLogistics() {
     return exams.find((e: any) => String(e.id) === String(selectedExamId)) || exams[0] || null;
   }, [exams, selectedExamId]);
 
+  const handleToggleOverride = useCallback(
+    (studentId: string | number) => {
+      const targetExamId = activeExam?.id || selectedExamId || '0';
+      const next = toggleEligibilityOverride(tenantKey, targetExamId, studentId, actorName);
+      setOverrides(next);
+    },
+    [tenantKey, activeExam?.id, selectedExamId, actorName]
+  );
+
+  const recordAdmitCardPrint = useCallback(
+    (count: number, mode: 'ORIGINAL' | 'DUPLICATE' | 'REISSUE' = 'ORIGINAL') => {
+      if (count <= 0) return;
+      appendAdmitPrintAuditLog(tenantKey, {
+        examId: activeExam?.id || selectedExamId || '0',
+        count,
+        mode,
+        printedBy: actorName,
+      });
+    },
+    [tenantKey, activeExam?.id, selectedExamId, actorName]
+  );
+
   // Current Active Institution details
   const institutionDetails = useMemo(() => {
     return {
       name: currentTenant?.name || 'TaleemOS Academic Institution',
-      address: currentTenant?.address || 'Main Campus, Education Boulevard',
+      address: currentTenant?.address || 'Main Campus',
       logo: currentTenant?.logo || '',
       sessionYear: activeExam?.academic_year || activeExam?.session_year || '2026-2027',
       controllerSignature: '/assets/signatures/controller_signature.png',
@@ -52,24 +124,21 @@ export function useExamHallLogistics() {
     };
   }, [currentTenant, activeExam]);
 
-  // Distinct rooms from routines or mock preset rooms
-  const availableRooms = useMemo(() => {
-    const roomSet = new Set<string>();
-    roomSet.add('Room 101');
-    roomSet.add('Room 102');
-    roomSet.add('Room 201');
-    roomSet.add('Auditorium Hall');
-    roomSet.add('Main Examination Hall');
-    return Array.from(roomSet);
-  }, []);
+  // Configured Hall Rooms (defaults with realistic bench capacity)
+  const roomSpecs: HallRoomSpec[] = useMemo(() => DEFAULT_HALL_ROOMS, []);
+  const availableRooms = useMemo(() => roomSpecs.map((r) => r.name), [roomSpecs]);
 
-  // Filtered student roster
+  // Base filtered student roster (class + section + optional search)
   const filteredStudents = useMemo(() => {
     let list = Array.isArray(students) ? students : [];
 
     if (selectedClassId && selectedClassId !== 'ALL') {
       list = list.filter((s: any) => {
-        const cId = s.student_class_id || s.student_class || s.class_id || (typeof s.class === 'object' ? s.class?.id : s.class);
+        const cId =
+          s.student_class_id ||
+          s.student_class ||
+          s.class_id ||
+          (typeof s.class === 'object' ? s.class?.id : s.class);
         return String(cId) === String(selectedClassId);
       });
     }
@@ -91,16 +160,15 @@ export function useExamHallLogistics() {
       });
     }
 
-    // Sort by roll number numerically if available
     return [...list].sort((a: any, b: any) => {
-      const rA = parseInt(String(a.roll_number || a.roll || '999'), 10);
-      const rB = parseInt(String(b.roll_number || b.roll || '999'), 10);
-      return (isNaN(rA) ? 999 : rA) - (isNaN(rB) ? 999 : rB);
+      const rA = parseInt(String(a.roll_number || a.roll || '9999'), 10);
+      const rB = parseInt(String(b.roll_number || b.roll || '9999'), 10);
+      return (isNaN(rA) ? 9999 : rA) - (isNaN(rB) ? 9999 : rB);
     });
   }, [students, selectedClassId, selectedSectionId, searchQuery]);
 
-  // Exam Routine generator for students
-  const admitCardList: AdmitCardStudent[] = useMemo(() => {
+  // Admit Card list with Eligibility Gate & signed QR verification token
+  const allAdmitCardList: AdmitCardStudent[] = useMemo(() => {
     if (!activeExam) return [];
 
     const defaultCodeOfConduct = [
@@ -114,8 +182,8 @@ export function useExamHallLogistics() {
       const cName = s.class_name || s.student_class_name || 'General Class';
       const cId = s.student_class_id || s.student_class || s.class_id || '1';
       const secName = s.section_name || 'Main';
+      const uniqId = s.uniq_id || `STD-${1000 + idx}`;
 
-      // Build realistic routine items for the student's class
       const routines: AdmitCardRoutineItem[] = [
         {
           id: '1',
@@ -125,7 +193,7 @@ export function useExamHallLogistics() {
           dayOfWeek: 'Saturday',
           startTime: '09:00 AM',
           endTime: '12:00 PM',
-          roomNumber: `Room 10${(idx % 3) + 1}`,
+          roomNumber: availableRooms[Math.floor(idx / 30) % availableRooms.length] || 'Room 101',
           fullMarks: 100,
         },
         {
@@ -136,7 +204,7 @@ export function useExamHallLogistics() {
           dayOfWeek: 'Monday',
           startTime: '09:00 AM',
           endTime: '12:00 PM',
-          roomNumber: `Room 10${(idx % 3) + 1}`,
+          roomNumber: availableRooms[Math.floor(idx / 30) % availableRooms.length] || 'Room 101',
           fullMarks: 100,
         },
         {
@@ -147,7 +215,7 @@ export function useExamHallLogistics() {
           dayOfWeek: 'Wednesday',
           startTime: '09:00 AM',
           endTime: '12:00 PM',
-          roomNumber: `Room 10${(idx % 3) + 1}`,
+          roomNumber: availableRooms[Math.floor(idx / 30) % availableRooms.length] || 'Room 101',
           fullMarks: 100,
         },
         {
@@ -158,15 +226,23 @@ export function useExamHallLogistics() {
           dayOfWeek: 'Saturday',
           startTime: '09:00 AM',
           endTime: '12:00 PM',
-          roomNumber: `Room 10${(idx % 3) + 1}`,
+          roomNumber: availableRooms[Math.floor(idx / 30) % availableRooms.length] || 'Room 101',
           fullMarks: 100,
         },
       ];
 
+      const eligibility = evaluateExamineeEligibility(s, activeExam.id, eligibilityPolicy, overrides);
+      const verificationToken = buildAdmitCardVerificationToken(
+        tenantKey,
+        activeExam.id,
+        uniqId,
+        institutionDetails.sessionYear
+      );
+
       return {
         id: s.id,
         rollNumber: s.roll_number || s.roll || idx + 1,
-        uniqId: s.uniq_id || `STD-${1000 + idx}`,
+        uniqId,
         name: s.name || s.name_en || `Student ${idx + 1}`,
         nameBn: s.name_bn,
         className: cName,
@@ -178,41 +254,75 @@ export function useExamHallLogistics() {
         gender: s.gender || 'MALE',
         fatherName: s.father_name || s.guardian_name || 'Guardian',
         sessionYear: institutionDetails.sessionYear,
-        examTitle: activeExam.title || 'Annual Examination 2026',
+        examTitle: activeExam.title || activeExam.name || 'Annual Examination 2026',
         examId: activeExam.id,
-        roomNumber: `Room 10${(idx % 3) + 1}`,
+        roomNumber: availableRooms[Math.floor(idx / 30) % availableRooms.length] || 'Room 101',
         routine: routines,
         codeOfConduct: defaultCodeOfConduct,
+        verificationToken,
+        eligibility,
       };
     });
-  }, [filteredStudents, activeExam, institutionDetails]);
+  }, [
+    filteredStudents,
+    activeExam,
+    institutionDetails,
+    availableRooms,
+    eligibilityPolicy,
+    overrides,
+    tenantKey,
+  ]);
 
-  // Desk Slips / Seat Plan list
-  const deskSlipsList: DeskSlipItem[] = useMemo(() => {
-    return filteredStudents.map((s: any, idx: number) => {
-      const benchNo = Math.floor(idx / 2) + 1;
-      const seatPos = idx % 2 === 0 ? 'Left' : 'Right';
-      const room = `Room 10${(Math.floor(idx / 20) % 3) + 1}`;
-
-      return {
-        id: s.id,
-        studentId: s.id,
-        rollNumber: s.roll_number || s.roll || idx + 1,
-        uniqId: s.uniq_id || `STD-${1000 + idx}`,
-        name: s.name || s.name_en || `Student ${idx + 1}`,
-        nameBn: s.name_bn,
-        className: s.class_name || s.student_class_name || 'Class',
-        classId: s.student_class_id || s.student_class || s.class_id || '1',
-        sectionName: s.section_name || 'Main',
-        groupName: s.group_name || 'General',
-        examTitle: activeExam?.title || 'Annual Examination 2026',
-        roomName: selectedRoomName !== 'ALL' ? selectedRoomName : room,
-        benchNumber: benchNo,
-        seatPosition: seatPos,
-        sessionYear: institutionDetails.sessionYear,
-      };
+  // Eligibility KPI Counts
+  const eligibilityStats = useMemo(() => {
+    let eligible = 0;
+    let withheld = 0;
+    let overrideCount = 0;
+    allAdmitCardList.forEach((c) => {
+      if (c.eligibility?.status === 'WITHHELD') withheld += 1;
+      else if (c.eligibility?.status === 'OVERRIDE') overrideCount += 1;
+      else eligible += 1;
     });
-  }, [filteredStudents, activeExam, selectedRoomName, institutionDetails]);
+    return { eligible, withheld, overrideCount, ready: eligible + overrideCount };
+  }, [allAdmitCardList]);
+
+  // Filtered admit cards based on Eligibility Gate filter
+  const admitCardList = useMemo(() => {
+    if (eligibilityFilter === 'ALL') return allAdmitCardList;
+    return allAdmitCardList.filter((c) => c.eligibility?.status === eligibilityFilter);
+  }, [allAdmitCardList, eligibilityFilter]);
+
+  // Smart Anti-Cheating Seat Allocation & Room Capacity Summary
+  const seatAllocationResult = useMemo<{
+    slips: DeskSlipItem[];
+    roomSummaries: RoomCapacitySummary[];
+    overflowCount: number;
+  }>(() => {
+    return allocateExamSeats({
+      students: filteredStudents,
+      rooms: roomSpecs,
+      strategy: allocationStrategy,
+      seatsPerBench,
+      examTitle: activeExam?.title || activeExam?.name || 'Annual Examination 2026',
+      sessionYear: institutionDetails.sessionYear,
+      selectedRoomName,
+      seedKey: `${tenantKey}-${activeExam?.id || '0'}-${allocationStrategy}`,
+    });
+  }, [
+    filteredStudents,
+    roomSpecs,
+    allocationStrategy,
+    seatsPerBench,
+    activeExam,
+    institutionDetails.sessionYear,
+    selectedRoomName,
+    tenantKey,
+  ]);
+
+  const totalCapacity = useMemo(
+    () => seatAllocationResult.roomSummaries.reduce((sum, r) => sum + r.capacity, 0),
+    [seatAllocationResult.roomSummaries]
+  );
 
   // Hall Attendance Sheet Data
   const hallAttendanceData: HallAttendanceSheetData = useMemo(() => {
@@ -232,9 +342,10 @@ export function useExamHallLogistics() {
 
     return {
       examId: activeExam?.id || '1',
-      examTitle: activeExam?.title || 'Annual Examination 2026',
+      examTitle: activeExam?.title || activeExam?.name || 'Annual Examination 2026',
       sessionYear: institutionDetails.sessionYear,
-      subjectName: selectedSubjectId !== 'ALL' ? selectedSubjectId : 'Quran & Tajweed (Comprehensive)',
+      subjectName:
+        selectedSubjectId !== 'ALL' ? selectedSubjectId : 'Quran & Tajweed (Comprehensive)',
       subjectCode: 'ISL-101',
       paper: '1st Paper',
       examDate: '2026-10-10',
@@ -261,12 +372,12 @@ export function useExamHallLogistics() {
   }, []);
 
   const handleSelectAll = useCallback(() => {
-    if (selectedStudentIds.size === filteredStudents.length) {
+    if (selectedStudentIds.size === admitCardList.length && admitCardList.length > 0) {
       setSelectedStudentIds(new Set());
     } else {
-      setSelectedStudentIds(new Set(filteredStudents.map((s: any) => s.id)));
+      setSelectedStudentIds(new Set(admitCardList.map((s) => s.id)));
     }
-  }, [selectedStudentIds.size, filteredStudents]);
+  }, [selectedStudentIds.size, admitCardList]);
 
   return {
     exams,
@@ -284,6 +395,20 @@ export function useExamHallLogistics() {
     setSelectedRoomName,
     selectedSubjectId,
     setSelectedSubjectId,
+    eligibilityFilter,
+    setEligibilityFilter,
+    eligibilityPolicy,
+    updateEligibilityPolicy,
+    handleToggleOverride,
+    recordAdmitCardPrint,
+    allocationStrategy,
+    setAllocationStrategy,
+    seatsPerBench,
+    setSeatsPerBench,
+    roomSummaries: seatAllocationResult.roomSummaries,
+    overflowCount: seatAllocationResult.overflowCount,
+    totalCapacity,
+    eligibilityStats,
     searchQuery,
     setSearchQuery,
     selectedStudentIds,
@@ -293,10 +418,9 @@ export function useExamHallLogistics() {
     institutionDetails,
     filteredStudents,
     admitCardList,
-    deskSlipsList,
+    deskSlipsList: seatAllocationResult.slips,
     hallAttendanceData,
     loading,
     refreshExamData,
   };
 }
-

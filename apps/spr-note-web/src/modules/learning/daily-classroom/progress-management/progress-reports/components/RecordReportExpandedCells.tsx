@@ -7,11 +7,13 @@ import { getClassroomEffectiveTimezone } from "@/constants/calendarConstants";
 import { ReportItem } from "../types";
 import { getReportMenuItems } from "./ReportContextMenu";
 import { isBookReport, isReportEdited } from "../utils/studentMetaResolver";
+import { useTranslation } from "@/i18n";
 import {
   ReportPortionsCell,
   ReportMistakesCell,
   ReportStucksCell,
   ReportCommentsCell,
+  localizeNumericTokens,
 } from "./sharedReportCells";
 
 export interface RecordReportExpandedCellsProps {
@@ -130,39 +132,49 @@ export function RecordReportExpandedFooter({
   onEdit,
   onDelete,
 }: RecordReportExpandedFooterProps) {
+  const { formatNumber, language } = useTranslation("progressReports");
   const isEdited = isReportEdited(report);
+  const formattedEditTime =
+    report.edited_at || report.edit_time
+      ? localizeNumericTokens(
+          new Date((report.edited_at || report.edit_time) as string).toLocaleString(
+            language === "bn" ? "bn-BD" : language === "ar" ? "ar-SA" : language === "ur" ? "ur-PK" : "en-US",
+            {
+              timeZone: getClassroomEffectiveTimezone(),
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            }
+          ),
+          formatNumber
+        )
+      : "";
 
   return (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2.5 -mt-2 border-t theme-border text-[11px] font-mono theme-text-secondary select-none">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2.5 -mt-2 border-t theme-border text-[11px] theme-text-secondary select-none">
       <div className="flex items-center gap-2 truncate max-w-full flex-wrap">
-        <span className="text-[10px] font-bold opacity-75">REPORT ID:</span>
+        <span className="text-[10px] font-bold opacity-75">{t("reportIdLabel", "REPORT ID")}:</span>
         <span className="theme-text-primary font-semibold">
-          {report.report_unique_id || `#${report.id}`}
+          {localizeNumericTokens(report.report_unique_id || `#${report.id}`, formatNumber)}
         </span>
 
-        <span className="inline-flex items-center gap-1 text-[10px] font-mono opacity-90 pl-1 border-l theme-border">
-          <span className="font-bold opacity-75">REPORTED BY:</span>
+        <span className="inline-flex items-center gap-1 text-[10px] opacity-90 ps-1.5 border-s theme-border">
+          <span className="font-bold opacity-75">{t("reportedByLabel", "REPORTED BY")}:</span>
           <span className="theme-text-primary font-semibold">
-            {report.teacher_name || report.teacher || authStore.getUser?.()?.name || authStore.getUser?.()?.full_name || "Staff Teacher"}
+            {report.teacher_name || report.teacher || authStore.getUser?.()?.name || authStore.getUser?.()?.full_name || t("staffTeacher", "Staff Teacher")}
           </span>
         </span>
 
         {isEdited && (
           <span className="inline-flex items-center gap-1 theme-accent text-[10px] font-semibold">
             <EditIcon className="w-3 h-3 theme-accent" />
-            <span>Edited</span>
-            {(report.edited_at || report.edit_time) && (
-              <span className="theme-text-secondary font-mono font-normal opacity-80">
-                ·{" "}
-                {new Date((report.edited_at || report.edit_time) as string).toLocaleString("en-US", {
-                  timeZone: getClassroomEffectiveTimezone(),
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: true,
-                })}
+            <span>{t("editedBadge", "Edited")}</span>
+            {formattedEditTime && (
+              <span className="theme-text-secondary font-normal opacity-80">
+                · {formattedEditTime}
               </span>
             )}
           </span>

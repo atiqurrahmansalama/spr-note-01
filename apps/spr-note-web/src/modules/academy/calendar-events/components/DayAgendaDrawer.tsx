@@ -79,9 +79,31 @@ export const DayAgendaDrawer: React.FC<DayAgendaDrawerProps> = ({
   readOnly = false,
 }) => {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const { t } = useCalendarTranslation();
+  const { t, formatNumber } = useCalendarTranslation();
 
-  const dateDetails = useMemo(() => formatFullDate(dateStr), [dateStr]);
+  const dateDetails = useMemo(() => {
+    const raw = formatFullDate(dateStr);
+    if (!dateStr) return raw;
+    const parts = dateStr.split('-');
+    if (parts.length < 3) return raw;
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10) - 1;
+    const d = parseInt(parts[2], 10);
+    const dObj = new Date(y, m, d);
+    const wdKeys = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+    const wdFallback = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const mFallback = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const wdIdx = dObj.getDay();
+    const localizedWd = t(`weekday_${wdKeys[wdIdx]}`, wdFallback[wdIdx] || '');
+    const localizedMonth = t(`month_${m}`, mFallback[m] || '');
+    const locDay = formatNumber(d, { useGrouping: false });
+    const locYear = formatNumber(y, { useGrouping: false });
+    return {
+      weekday: localizedWd,
+      formatted: `${locDay} ${localizedMonth} ${locYear}`,
+      short: `${locDay} ${localizedMonth}`,
+    };
+  }, [dateStr, t, formatNumber]);
 
   // Query and resolve all calendar events on this date
   const resolvedEvents = useMemo<CalendarEvent[]>(() => {

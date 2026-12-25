@@ -163,6 +163,7 @@ export interface TrendChartProps {
   className?: string;
   customTooltipRenderer?: (point: TrendDataPoint, series: ChartSeriesConfig[]) => React.ReactNode;
   extraMenuItems?: ActionMenuItem[];
+  showDefaultRangeMenu?: boolean;
 
   // Optional legacy props kept for backward-compatibility with upstream consumers
   trendPoints?: TrendDataPoint[];

@@ -33,11 +33,20 @@ export const formatTickValue = (val: number): string => {
   return formatCompactCount(val, 1);
 };
 
+const INTL_LOCALE_BY_LANG: Record<string, string> = {
+  en: "en-US",
+  bn: "bn-BD",
+  ar: "ar-SA",
+  ur: "ur-PK",
+};
+
 // Formats a YYYY-MM-DD date string into a readable date label and weekday name without duplicating dates
 export const getDateWeekdayParts = (
   dateStr?: string,
-  fallbackLabel?: string
+  fallbackLabel?: string,
+  lang: string = "en"
 ): { dateLabel: string; weekdayLabel?: string } => {
+  const locale = INTL_LOCALE_BY_LANG[lang] || "en-US";
   if (dateStr) {
     const parts = dateStr.split("-");
     if (parts.length === 3) {
@@ -48,12 +57,12 @@ export const getDateWeekdayParts = (
         const dt = new Date(y, m - 1, d);
         if (!Number.isNaN(dt.getTime())) {
           return {
-            dateLabel: dt.toLocaleDateString("en-US", {
+            dateLabel: dt.toLocaleDateString(locale, {
               month: "short",
               day: "numeric",
               year: "numeric",
             }),
-            weekdayLabel: dt.toLocaleDateString("en-US", { weekday: "long" }),
+            weekdayLabel: dt.toLocaleDateString(locale, { weekday: "long" }),
           };
         }
       }
@@ -63,12 +72,17 @@ export const getDateWeekdayParts = (
 };
 
 // Splits dateStr into month (top) and day (bottom) for 2-line staggered rendering
-export const parseDateParts = (dateStr: string, label: string): { month: string; day: string } => {
+export const parseDateParts = (
+  dateStr: string,
+  label: string,
+  lang: string = "en"
+): { month: string; day: string } => {
+  const locale = INTL_LOCALE_BY_LANG[lang] || "en-US";
   try {
     const parts = dateStr.split("-");
     if (parts.length === 3) {
       const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      const month = d.toLocaleDateString("en-US", { month: "short" });
+      const month = d.toLocaleDateString(locale, { month: "short" });
       const day = String(d.getDate());
       return { month, day };
     }

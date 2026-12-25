@@ -1,7 +1,8 @@
 import React from 'react';
 import { CalendarIcon, UsersIcon } from '../../../../components/ui/Icons';
 import type { ResolvedAcademicEventItem } from '../calendarDataResolver';
-import { getHijriDateString } from '../../../../utils/hijriUtils';
+import { getLocalizedHijriDateString } from '../../../../utils/hijriUtils';
+import { useTranslation } from '../../../../i18n';
 
 export interface AcademicEventCardProps {
   event: ResolvedAcademicEventItem;
@@ -16,14 +17,20 @@ export const AcademicEventCard: React.FC<AcademicEventCardProps> = ({
   onClick,
   className = '',
 }) => {
+  const { t, language, formatNumber } = useTranslation('common');
   const hijriStr = React.useMemo(() => {
     if (!showHijri || !event.startDate) return '';
     try {
-      return getHijriDateString(new Date(event.startDate));
+      return getLocalizedHijriDateString(
+        event.startDate,
+        language,
+        (n: number) => formatNumber(n, { useGrouping: false }),
+        t('hijriEra', 'AH')
+      );
     } catch {
       return '';
     }
-  }, [showHijri, event.startDate]);
+  }, [showHijri, event.startDate, language, formatNumber, t]);
 
   const countdownBadge = React.useMemo(() => {
     if (event.isToday) {

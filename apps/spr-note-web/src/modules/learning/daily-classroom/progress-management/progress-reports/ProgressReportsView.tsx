@@ -293,16 +293,16 @@ export default function ProgressReportsView({
     () => [
       {
         value: "RECORD_REPORTS",
-        label: "Record Reports",
+        label: t("recordReportsTab", "Record Reports"),
         icon: CloudIcon,
       },
       {
         value: "STUDENT_VIEW",
-        label: "By Student",
+        label: t("byStudentTab", "By Student"),
         icon: UsersIcon,
       },
     ],
-    []
+    [t]
   );
 
   // Zero-flicker view mode switcher
@@ -480,21 +480,6 @@ export default function ProgressReportsView({
     );
   };
 
-  // Reusable Refresh Button (left control group)
-  const renderRefreshButton = () => (
-    <IconButton
-      icon={RefreshIcon}
-      onClick={handleRefresh}
-      loading={isRefreshing}
-      disabled={isRefreshing || isSyncing}
-      variant="sub"
-      size="sm"
-      shape="rounded"
-      title="Refresh Reports & Sync with Database"
-      ariaLabel="Refresh Reports & Sync with Database"
-    />
-  );
-
   // Reusable Table Action Toolbar
   const renderTableActionToolbar = (options?: {
     showAnalyticsControls?: boolean;
@@ -585,22 +570,20 @@ export default function ProgressReportsView({
             type="button"
             onClick={() => handleLayoutModeChange(layoutMode === "card" ? "table" : "card")}
             className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border-0 hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 select-none"
-            title={layoutMode === "card" ? "Switch to Table View" : "Switch to Cards View"}
+            title={layoutMode === "card" ? t("switchToTable", "Switch to Table View") : t("switchToCards", "Switch to Cards View")}
           >
             {layoutMode === "card" ? (
               <>
                 <TableIcon className="w-3.5 h-3.5 theme-accent" />
-                <span>Table</span>
+                <span>{t("tableView", "Table")}</span>
               </>
             ) : (
               <>
                 <Squares2X2Icon className="w-3.5 h-3.5 theme-accent" />
-                <span>Cards</span>
+                <span>{t("cardsView", "Cards")}</span>
               </>
             )}
           </button>
-
-          {options?.showAnalyticsControls && renderRefreshButton()}
 
           {pendingSyncCount > 0 && !offline && (
             <button
@@ -681,6 +664,11 @@ export default function ProgressReportsView({
         showPeriodSwitcher={false}
         hasTeachers={true}
         allowAllTeachers={canViewAllTeachers}
+        departmentLabel={t("departmentLabel", "Department")}
+        classLabel={t("classLabel", "Class")}
+        sectionLabel={t("sectionLabel", "Section")}
+        groupLabel={t("groupLabel", "Group")}
+        teacherLabel={t("teacherLabel", "Teacher")}
         selectedTeacherId={selectedTeacherFilter}
         onTeacherChange={(tId: any) => {
           if (!canViewAllTeachers && currentUser?.id) {
@@ -697,11 +685,11 @@ export default function ProgressReportsView({
             classId={selectedClsFilter}
             sectionId={selectedSecFilter}
             size="md"
-            label="Student"
+            label={t("studentLabel", "Student")}
             actionLabel={null}
             actionTo={null}
             searchFields="nameAndRoll"
-            placeholder="Search by name or roll..."
+            placeholder={t("searchStudentPlaceholder", "Search by name or roll...")}
             onStudentSelect={(selected) => {
               if (!selected) {
                 setSearchQuery("");
@@ -809,8 +797,8 @@ export default function ProgressReportsView({
         }
         sessionControl={
           <CustomSelect
-            label="Session"
-            placeholder="All Sessions"
+            label={t("sessionLabel", "Session")}
+            placeholder={t("allSessions", "All Sessions")}
             options={sessionOptions}
             value={selectedSessionFilter === "ALL" ? "" : selectedSessionFilter}
             onChange={(val: any) => {
@@ -822,7 +810,7 @@ export default function ProgressReportsView({
         }
         customDateComponent={({ isTimezoneEnabled, effectiveTimezone, timezoneLink }: any) => (
           <DateRangePicker
-            label="Date Range"
+            label={t("dateRangeLabel", "Date Range")}
             showTimezone={isTimezoneEnabled}
             timeZone={effectiveTimezone}
             timezoneLink={timezoneLink}
@@ -847,10 +835,9 @@ export default function ProgressReportsView({
           <div className="pt-2.5 border-t theme-border-light w-full">
             {effectiveShowAnalytics ? (
               <div className="flex items-center justify-between gap-2 flex-wrap w-full">
-                {/* Left: Hide Analytics + Refresh (always anchored on the left) */}
+                {/* Left: Hide Analytics (Global Refresh in header drives sync & reload) */}
                 <div className="flex items-center flex-wrap gap-2">
                   {renderAnalyticsButton()}
-                  {renderRefreshButton()}
                 </div>
 
                 {/* Right: More / Hide More button (always anchored on the right) */}

@@ -463,11 +463,11 @@ export default function CustomSelect({
                     <div
                       className={`w-4 h-4 rounded-md border-0 flex items-center justify-center transition-colors shrink-0 ${
                         isSelected
-                          ? 'theme-bg-accent text-white shadow-xs'
+                          ? 'theme-bg-surface theme-accent shadow-xs'
                           : 'theme-input-surface'
                       }`}
                     >
-                      {isSelected && <SleekCheckIcon className="w-3 h-3 text-white" />}
+                      {isSelected && <SleekCheckIcon className="w-3 h-3 theme-accent stroke-[2.5]" />}
                     </div>
                   )}
 

@@ -71,6 +71,7 @@ export default function RecitationTrendsChartWidget({
         maxMetricValue={analytics.maxMetricValue}
         totalReports={analytics.totalReports}
         extraMenuItems={extraMenuItems}
+        showDefaultRangeMenu={true}
         title={title || t('dailyRecitationProgressTitle', 'Daily Recitation Progress')}
         subtitle={subtitle}
         className="h-full flex-1"

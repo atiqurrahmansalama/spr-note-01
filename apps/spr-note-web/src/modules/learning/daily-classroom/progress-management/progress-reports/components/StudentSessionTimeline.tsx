@@ -8,6 +8,7 @@ import {
   ReportMistakesCell,
   ReportStucksCell,
   ReportCommentsCell,
+  localizeNumericTokens,
 } from "./sharedReportCells";
 import { useTranslation } from "@/i18n";
 import { isReportUnsynced } from "@/utils/sync";
@@ -44,7 +45,7 @@ export function StudentSessionTimeline({
   onPrintPDF,
   onContextMenu,
 }: StudentSessionTimelineProps) {
-  const { t } = useTranslation("progressReports");
+  const { t, formatNumber } = useTranslation("progressReports");
 
   const isAllBook = useMemo(() => reports.length > 0 && reports.every(isBookReport), [reports]);
   const hasBook = useMemo(() => reports.some(isBookReport), [reports]);
@@ -79,10 +80,12 @@ export function StudentSessionTimeline({
       render: (rep: ReportItem) => {
         const isPending = isReportUnsynced(rep);
         return (
-          <div className="space-y-0.5 font-mono">
+          <div className="space-y-0.5">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-semibold theme-text-primary block break-words">
-                {rep.formattedReportDate || rep.formattedDate || "—"}
+                {rep.formattedReportDate || rep.formattedDate
+                  ? localizeNumericTokens(rep.formattedReportDate || rep.formattedDate, formatNumber)
+                  : "—"}
               </span>
               {isPending && (
                 <span
@@ -96,14 +99,16 @@ export function StudentSessionTimeline({
               {isReportEdited(rep) && (
                 <span
                   className="text-[10px] font-semibold theme-accent select-none"
-                  title="Edited report"
+                  title={t("editedBadge", "Edited")}
                 >
-                  Edited
+                  {t("editedBadge", "Edited")}
                 </span>
               )}
             </div>
             <span className="text-[11px] theme-text-secondary block break-words opacity-85">
-              {rep.formattedGenerateTime || rep.formattedTime || rep.time || "—"}
+              {rep.formattedGenerateTime || rep.formattedTime || rep.time
+                ? localizeNumericTokens(rep.formattedGenerateTime || rep.formattedTime || rep.time, formatNumber)
+                : "—"}
             </span>
           </div>
         );
@@ -206,6 +211,7 @@ export function StudentSessionTimeline({
     },
   ], [
     t,
+    formatNumber,
     studentName,
     onEdit,
     onDelete,

@@ -413,8 +413,8 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
           superAdminOnly: true,
         },
         {
-          id: "Messaging Console",
-          name: "Messaging Console",
+          id: "Notification Console",
+          name: "Notification Console",
           i18nKey: "messagingConsole",
           path: "/app-management/notifications",
           matchPaths: ["/app-management/notifications", "/notifications"],

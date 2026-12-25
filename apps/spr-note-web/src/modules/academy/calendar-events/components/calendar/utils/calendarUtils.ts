@@ -26,6 +26,36 @@ export function formatTime12(timeStr?: string): string {
 }
 
 /**
+ * Resolves a calendar event or schedule title in the active language.
+ * Prefers explicit multi-language fields (title_bn/ar/ur or name_bn/ar/ur),
+ * then falls back to dictionary lookup for canonical preset event titles.
+ */
+export function resolveLocalizedEventTitle(
+  evt: any,
+  t: (key: string, defaultText?: string) => string,
+  lang: string = 'en'
+): string {
+  if (!evt) return '';
+  const rawTitle = String(evt.title || evt.name || '').trim();
+  if (lang && lang !== 'en') {
+    const localizedField =
+      evt[`title_${lang}`] || evt[`name_${lang}`] || evt[`label_${lang}`];
+    if (localizedField && String(localizedField).trim()) {
+      return String(localizedField).trim();
+    }
+  }
+  if (!rawTitle) return '';
+  const slug = rawTitle
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  if (slug) {
+    return t(`presetEvent_${slug}`, rawTitle);
+  }
+  return rawTitle;
+}
+
+/**
  * Resolves the precise display label for any calendar event or schedule.
  * Looks up custom types configured in Developer Tools as well as built-in categories.
  */

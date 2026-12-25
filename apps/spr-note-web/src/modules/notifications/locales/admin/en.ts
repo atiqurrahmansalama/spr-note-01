@@ -1,14 +1,14 @@
 const en = {
   hub: {
-    title: 'Messaging Console',
-    consoleTitle: 'Messaging Console',
+    title: 'Notification Console',
+    consoleTitle: 'Notification Console',
     subtitle:
       'Enterprise console for multi-channel gateways, DocLab-powered smart templates, automated trigger rules, broadcasts, and delivery audit logs.',
     tabs: {
       gateways: 'Gateways',
       pushSmsGateways: 'Push & SMS Gateways',
       emailMailer: 'Email Templates & Mailer',
-      triggers: 'Trigger Rules',
+      triggers: 'Event Rules',
       templates: 'Template Studio',
       broadcast: 'Broadcast',
       logs: 'Delivery Logs',

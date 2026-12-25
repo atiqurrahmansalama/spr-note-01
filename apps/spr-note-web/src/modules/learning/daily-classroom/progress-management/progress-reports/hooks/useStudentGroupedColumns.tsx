@@ -3,6 +3,7 @@ import { Column } from "@/components/ui/DataTable";
 import { ChevronIcon, ChecklistIcon } from "@/components/ui/Icons";
 import ActionMenu from "@/components/ui/ActionMenu";
 import { EnrichedStudentRow } from "./useStudentGroupedData";
+import { useTranslation } from "@/i18n";
 import {
   StudentInfoCell,
   AcademicClassDeptCell,
@@ -27,6 +28,7 @@ export function useStudentGroupedColumns({
   toggleStudentExpand,
   handleStudentSelectToggle,
 }: UseStudentGroupedColumnsOptions): Column<EnrichedStudentRow>[] {
+  const { formatNumber } = useTranslation("progressReports");
   return useMemo<Column<EnrichedStudentRow>[]>(() => [
     {
       key: "student_name",
@@ -92,8 +94,8 @@ export function useStudentGroupedColumns({
       minWidth: "155px",
       sortValue: (stu: EnrichedStudentRow) => stu.totalReports,
       render: (stu: EnrichedStudentRow) => (
-        <span className="text-xs font-bold font-mono theme-accent block">
-          {t("reportsCount", "{{count}} Reports", { count: stu.totalReports })}
+        <span className="text-xs font-bold theme-accent block">
+          {t("reportsCount", "{{count}} Reports", { count: formatNumber(stu.totalReports, { useGrouping: false }) })}
         </span>
       ),
     },
@@ -106,8 +108,8 @@ export function useStudentGroupedColumns({
       minWidth: "185px",
       sortValue: (stu: EnrichedStudentRow) => stu.totalPages,
       render: (stu: EnrichedStudentRow) => (
-        <span className="text-xs font-bold font-mono theme-text-primary block">
-          {t("pagesCount", "{{count}} Pages", { count: stu.totalPages })}
+        <span className="text-xs font-bold theme-text-primary block">
+          {t("pagesCount", "{{count}} Pages", { count: formatNumber(stu.totalPages, { useGrouping: false }) })}
         </span>
       ),
     },
@@ -173,9 +175,12 @@ export function useStudentGroupedColumns({
               variant="ghost"
               buttonClassName="p-1 rounded-lg theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated transition cursor-pointer"
               title={stu.student_name}
-              subtitle={`${stu.totalReports} Reports · ${stu.totalPages} Pages`}
+              subtitle={t("summarySubtitle", "{{reports}} · {{pages}}", {
+                reports: t("reportsCount", "{{count}} Reports", { count: formatNumber(stu.totalReports, { useGrouping: false }) }),
+                pages: t("pagesCount", "{{count}} Pages", { count: formatNumber(stu.totalPages, { useGrouping: false }) }),
+              })}
               items={menuItems}
-              ariaLabel="Student Options"
+              ariaLabel={t("studentOptions", "Student Options")}
             />
           </div>
         );
@@ -183,6 +188,7 @@ export function useStudentGroupedColumns({
     },
   ], [
     t,
+    formatNumber,
     expandedStudents,
     selectedIds,
     toggleStudentExpand,

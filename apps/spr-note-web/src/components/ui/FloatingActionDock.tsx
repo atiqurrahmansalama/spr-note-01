@@ -114,9 +114,16 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
       const scrollParent =
         document.querySelector('.workspace-scroll-container') ||
         document.querySelector('.sidebar-screen-container');
-      setPortalTarget((scrollParent?.parentElement as HTMLElement) || null);
+      const target = (scrollParent?.parentElement as HTMLElement) || null;
+      setPortalTarget(target);
+      return Boolean(target);
     };
-    resolveTarget();
+    if (!resolveTarget()) {
+      const raf = window.requestAnimationFrame(() => {
+        resolveTarget();
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
   }, [positioning, visible]);
 
   if (!visible) return null;
@@ -193,7 +200,7 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
   if (portalTarget && positioning === 'sticky') {
     return createPortal(
       <div
-        className={`absolute bottom-5 sm:bottom-6 inset-x-0 z-50 flex justify-center pointer-events-none px-3 sm:px-4 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none ${className}`}
+        className={`absolute bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6 inset-x-0 z-[55] flex justify-center pointer-events-none px-3 sm:px-4 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none ${className}`}
       >
         <div className={`pointer-events-auto w-full ${maxWidthClass}`}>
           <div className={surfaceClasses}>
@@ -207,8 +214,8 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
 
   const positionClasses =
     positioning === 'sticky'
-      ? `sticky bottom-5 sm:bottom-6 z-40 mx-auto w-full px-3 sm:px-4 ${maxWidthClass}`
-      : `fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass}`;
+      ? `sticky bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6 z-[55] mx-auto w-full px-3 sm:px-4 ${maxWidthClass}`
+      : `fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6 left-1/2 -translate-x-1/2 z-[55] w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass}`;
 
   return (
     <div

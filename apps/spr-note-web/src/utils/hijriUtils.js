@@ -183,3 +183,89 @@ export function getCurrentHijriMonthRange(gregorianDate = new Date()) {
     label: `Full Hijri Month (${details.monthName})`,
   };
 }
+
+const HIJRI_INTL_LOCALE_MAP = {
+  en: 'en-US',
+  bn: 'bn-BD',
+  ar: 'ar-SA',
+  ur: 'ur-PK',
+};
+
+function resolveHijriIntlParts(dateInput, lang = 'en') {
+  const safeLang = HIJRI_INTL_LOCALE_MAP[lang] ? lang : 'en';
+  const localeBase = HIJRI_INTL_LOCALE_MAP[safeLang];
+  let dateObj;
+  if (dateInput instanceof Date) {
+    dateObj = dateInput;
+  } else if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const [y, m, d] = dateInput.trim().split('-').map(Number);
+    dateObj = new Date(Date.UTC(y, m - 1, d));
+  } else {
+    dateObj = new Date(dateInput);
+  }
+  if (isNaN(dateObj.getTime())) return null;
+
+  try {
+    const formatter = new Intl.DateTimeFormat(`${localeBase}-u-ca-islamic-umalqura`, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    const parts = formatter.formatToParts(dateObj);
+    const monthName = parts.find((p) => p.type === 'month')?.value || '';
+    const dayRaw = parts.find((p) => p.type === 'day')?.value || '';
+    const yearRaw = parts.find((p) => p.type === 'year')?.value || '';
+    const numericDetails = getHijriDetails(dateObj);
+    return {
+      monthName: monthName || numericDetails.monthName,
+      day: numericDetails.day,
+      year: numericDetails.year,
+      dayRaw,
+      yearRaw,
+    };
+  } catch {
+    const fallback = getHijriDetails(dateObj);
+    return {
+      monthName: fallback.monthName,
+      day: fallback.day,
+      year: fallback.year,
+      dayRaw: String(fallback.day),
+      yearRaw: String(fallback.year),
+    };
+  }
+}
+
+/**
+ * Formats localized Hijri month & year (e.g. "Rajab 1448 AH")
+ * Uses native Intl Islamic calendar so zero non-English strings are hardcoded.
+ */
+export function getLocalizedHijriMonthYear(
+  dateInput,
+  lang = 'en',
+  formatNum = (n) => String(n),
+  eraSuffix = 'AH'
+) {
+  const info = resolveHijriIntlParts(dateInput, lang);
+  if (!info) return '';
+  const formattedYear = formatNum(info.year);
+  return eraSuffix ? `${info.monthName} ${formattedYear} ${eraSuffix}` : `${info.monthName} ${formattedYear}`;
+}
+
+/**
+ * Formats full localized Hijri date string (e.g. "16 Rajab, 1448 AH").
+ */
+export function getLocalizedHijriDateString(
+  dateInput,
+  lang = 'en',
+  formatNum = (n) => String(n),
+  eraSuffix = 'AH'
+) {
+  const info = resolveHijriIntlParts(dateInput, lang);
+  if (!info) return '';
+  const formattedDay = formatNum(info.day);
+  const formattedYear = formatNum(info.year);
+  return eraSuffix
+    ? `${formattedDay} ${info.monthName}, ${formattedYear} ${eraSuffix}`
+    : `${formattedDay} ${info.monthName}, ${formattedYear}`;
+}

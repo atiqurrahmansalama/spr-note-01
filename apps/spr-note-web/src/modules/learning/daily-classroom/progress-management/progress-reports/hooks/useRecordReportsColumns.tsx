@@ -5,12 +5,14 @@ import ActionMenu from "@/components/ui/ActionMenu";
 import { ReportItem } from "../types";
 import { ResolvedStudentMeta, getMistakesCount, getStucksCount } from "../utils/studentMetaResolver";
 import { getReportDateTimeSortValue } from "../utils/tableSortUtils";
+import { useTranslation } from "@/i18n";
 import {
   StudentInfoCell,
   AcademicClassDeptCell,
   ReportDateTimeCell,
   ReportSessionPagesCell,
   MistakesStucksBadge,
+  localizeNumericTokens,
 } from "../components/sharedReportCells";
 import { getReportMenuItems } from "../components/ReportContextMenu";
 import { isReportUnsynced } from "@/utils/sync";
@@ -50,6 +52,7 @@ export function useRecordReportsColumns({
   onDelete,
   onSync,
 }: UseRecordReportsColumnsOptions): Column<ReportItem>[] {
+  const { formatNumber } = useTranslation("progressReports");
   return useMemo<Column<ReportItem>[]>(() => [
     {
       key: "student_name",
@@ -198,10 +201,10 @@ export function useRecordReportsColumns({
               size="xs"
               variant="ghost"
               buttonClassName="p-1 rounded-lg theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated transition cursor-pointer"
-              title={rep.student_name || "Student"}
-              subtitle={`${rep.formattedDate || "Date"} · ${rep.session_name || "Session"}`}
+              title={rep.student_name || t("studentFallback", "Student")}
+              subtitle={`${localizeNumericTokens(rep.formattedDate || t("dateFallback", "Date"), formatNumber)} · ${rep.session_name || t("sessionFallback", "Session")}`}
               items={actionItems}
-              ariaLabel="Report Options"
+              ariaLabel={t("reportOptions", "Report Options")}
             />
           </div>
         );
@@ -209,6 +212,7 @@ export function useRecordReportsColumns({
     },
   ], [
     t,
+    formatNumber,
     resolveStudentMeta,
     expandedIds,
     selectedIds,

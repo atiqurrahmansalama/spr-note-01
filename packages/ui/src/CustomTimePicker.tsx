@@ -2,19 +2,133 @@ import React, { useState, useRef, useEffect, useMemo, useCallback, useId } from 
 import { createPortal } from 'react-dom';
 import { ClockIcon, ChevronIcon, AlertCircleIcon } from './Icons';
 
+type LocaleCode = 'en' | 'bn' | 'ar' | 'ur';
+type NumeralSystemMode = 'LATIN' | 'LOCALIZED';
+
+const LOCALE_TAG_BY_CODE: Record<LocaleCode, string> = {
+  en: 'en-US',
+  bn: 'bn-BD',
+  ar: 'ar-SA',
+  ur: 'ur-PK',
+};
+
+function readActiveLang(): LocaleCode {
+  if (typeof document !== 'undefined') {
+    const raw = (document.documentElement.getAttribute('lang') || '').toLowerCase();
+    if (raw === 'bn' || raw === 'ar' || raw === 'ur' || raw === 'en') return raw;
+  }
+  return 'en';
+}
+
+function readNumeralSystem(lang: LocaleCode): NumeralSystemMode {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem('spr_numeral_system');
+      if (saved === 'LATIN' || saved === 'LOCALIZED') return saved;
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return lang === 'en' ? 'LATIN' : 'LOCALIZED';
+}
+
+function formatLocaleDigits(
+  value: number,
+  lang: LocaleCode,
+  numeralSystem: NumeralSystemMode,
+  minIntegerDigits = 2
+): string {
+  const effectiveLang: LocaleCode = numeralSystem === 'LATIN' ? 'en' : lang;
+  const tag = LOCALE_TAG_BY_CODE[effectiveLang] || 'en-US';
+  try {
+    return new Intl.NumberFormat(tag, {
+      minimumIntegerDigits: minIntegerDigits,
+      useGrouping: false,
+    }).format(value);
+  } catch {
+    return String(value).padStart(minIntegerDigits, '0');
+  }
+}
+
+function resolveDayPeriodLabel(period: 'am' | 'pm', lang: LocaleCode, override?: string): string {
+  if (override) return override;
+  const tag = LOCALE_TAG_BY_CODE[lang] || 'en-US';
+  try {
+    const sampleDate = new Date(2025, 0, 1, period === 'pm' ? 14 : 9, 0);
+    const parts = new Intl.DateTimeFormat(tag, { hour: 'numeric', hour12: true }).formatToParts(sampleDate);
+    const found = parts.find((p) => p.type === 'dayPeriod')?.value;
+    if (found) return found;
+  } catch {
+    // fallback below
+  }
+  return period === 'pm' ? 'PM' : 'AM';
+}
+
+function useLiveLocalePrefs(): { lang: LocaleCode; numeralSystem: NumeralSystemMode } {
+  const [state, setState] = useState<{ lang: LocaleCode; numeralSystem: NumeralSystemMode }>(() => {
+    const lang = readActiveLang();
+    return { lang, numeralSystem: readNumeralSystem(lang) };
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sync = () => {
+      const lang = readActiveLang();
+      setState({ lang, numeralSystem: readNumeralSystem(lang) });
+    };
+    const handleLang = (e: Event) => {
+      const detailLang = (e as CustomEvent)?.detail?.language as LocaleCode | undefined;
+      const lang = detailLang && detailLang in LOCALE_TAG_BY_CODE ? detailLang : readActiveLang();
+      setState({ lang, numeralSystem: readNumeralSystem(lang) });
+    };
+    const handleNumeral = (e: Event) => {
+      const detailNum = (e as CustomEvent)?.detail?.numeralSystem as NumeralSystemMode | undefined;
+      const lang = readActiveLang();
+      const numeralSystem =
+        detailNum === 'LATIN' || detailNum === 'LOCALIZED' ? detailNum : readNumeralSystem(lang);
+      setState({ lang, numeralSystem });
+    };
+    window.addEventListener('spr_language_changed', handleLang);
+    window.addEventListener('spr_numeral_system_changed', handleNumeral);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('spr_language_changed', handleLang);
+      window.removeEventListener('spr_numeral_system_changed', handleNumeral);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  return state;
+}
+
+export interface FormatTime12Options {
+  lang?: LocaleCode;
+  numeralSystem?: NumeralSystemMode;
+  amLabel?: string;
+  pmLabel?: string;
+}
+
 /**
  * Formats a 24-hour time string ("09:00", "14:30:00") into compact 12-hour string (e.g. "9:00am").
  */
-export function formatTime12(timeStr?: string | null): string {
+export function formatTime12(timeStr?: string | null, options?: FormatTime12Options): string {
   if (!timeStr) return '';
   const parts = String(timeStr).split(':');
   let h = parseInt(parts[0], 10);
-  const m = String(parseInt(parts[1] || '0', 10) || 0).padStart(2, '0');
+  const mNum = parseInt(parts[1] || '0', 10) || 0;
   if (isNaN(h)) return String(timeStr);
-  const ampm = h >= 12 ? 'pm' : 'am';
+  const period: 'am' | 'pm' = h >= 12 ? 'pm' : 'am';
   h = h % 12;
   if (h === 0) h = 12;
-  return `${h}:${m}${ampm}`;
+  if (!options) {
+    return `${h}:${String(mNum).padStart(2, '0')}${period}`;
+  }
+  const lang = options.lang || 'en';
+  const numeralSystem = options.numeralSystem || readNumeralSystem(lang);
+  const hStr = formatLocaleDigits(h, lang, numeralSystem, 1);
+  const mStr = formatLocaleDigits(mNum, lang, numeralSystem, 2);
+  const ampm = resolveDayPeriodLabel(period, lang, period === 'pm' ? options.pmLabel : options.amLabel);
+  return `${hStr}:${mStr} ${ampm}`;
 }
 
 /**
@@ -38,6 +152,10 @@ export interface CustomTimePickerProps {
   label?: React.ReactNode;
   rightElement?: React.ReactNode;
   placeholder?: string;
+  hourLabel?: string;
+  minuteLabel?: string;
+  amLabel?: string;
+  pmLabel?: string;
   required?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
@@ -68,6 +186,10 @@ export default function CustomTimePicker({
   label,
   rightElement = null,
   placeholder = 'Choose Time',
+  hourLabel = 'Hour',
+  minuteLabel = 'Min',
+  amLabel,
+  pmLabel,
   required = false,
   disabled = false,
   readOnly = false,
@@ -79,6 +201,26 @@ export default function CustomTimePicker({
 }: CustomTimePickerProps): React.JSX.Element {
   const generatedId = useId();
   const triggerId = id || `${generatedId}-time-picker`;
+  const { lang: activeLang, numeralSystem: activeNumeralSystem } = useLiveLocalePrefs();
+  const resolvedAmLabel = useMemo(
+    () => resolveDayPeriodLabel('am', activeLang, amLabel),
+    [activeLang, amLabel]
+  );
+  const resolvedPmLabel = useMemo(
+    () => resolveDayPeriodLabel('pm', activeLang, pmLabel),
+    [activeLang, pmLabel]
+  );
+  const formatLocalizedTime = useCallback(
+    (timeStr?: string | null) =>
+      formatTime12(timeStr, {
+        lang: activeLang,
+        numeralSystem: activeNumeralSystem,
+        amLabel: resolvedAmLabel,
+        pmLabel: resolvedPmLabel,
+      }),
+    [activeLang, activeNumeralSystem, resolvedAmLabel, resolvedPmLabel]
+  );
+  const popoverWidth = Math.min(204, typeof window !== 'undefined' ? Math.max(180, window.innerWidth - 24) : 204);
 
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -126,12 +268,12 @@ export default function CustomTimePicker({
   const updatePosition = useCallback(() => {
     if (!containerRef.current || typeof window === 'undefined') return;
     const rect = containerRef.current.getBoundingClientRect();
-    const popoverWidth = Math.min(180, Math.max(164, window.innerWidth - 24));
+    const effectivePopoverWidth = Math.min(204, Math.max(180, window.innerWidth - 24));
     const popoverHeight = popoverRef.current?.offsetHeight || 256;
 
     let left = rect.left;
-    if (left + popoverWidth > window.innerWidth - 12) {
-      left = window.innerWidth - popoverWidth - 12;
+    if (left + effectivePopoverWidth > window.innerWidth - 12) {
+      left = window.innerWidth - effectivePopoverWidth - 12;
     }
     if (left < 12) left = 12;
 
@@ -442,11 +584,11 @@ export default function CustomTimePicker({
         <div className="flex items-center gap-2 min-w-0">
           <ClockIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
           <span
-            className={`font-semibold font-mono truncate ${
+            className={`font-semibold truncate ${
               value ? 'theme-text-primary' : 'theme-text-muted'
             }`}
           >
-            {value ? formatTime12(value) : placeholder}
+            {value ? formatLocalizedTime(value) : placeholder}
           </span>
         </div>
         <ChevronIcon
@@ -471,14 +613,14 @@ export default function CustomTimePicker({
             top: coords.top,
             left: coords.left,
             zIndex: 99999,
-            width: Math.min(180, typeof window !== 'undefined' ? Math.max(164, window.innerWidth - 24) : 180),
+            width: popoverWidth,
           }}
           className="p-2.5 rounded-2xl theme-bg-surface border-0 shadow-2xl animate-fade-in flex flex-col gap-2 select-none"
         >
           {/* 2 Columns Only: Hour & Min */}
           <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold uppercase tracking-wider theme-text-secondary px-1">
-            <span className="text-center">Hour</span>
-            <span className="text-center">Min</span>
+            <span className="text-center">{hourLabel}</span>
+            <span className="text-center">{minuteLabel}</span>
           </div>
 
           {/* Wheel Drum Container: Fixed Center Accent Band while only numbers scroll cleanly */}
@@ -540,13 +682,13 @@ export default function CustomTimePicker({
                       commitTime(h, selMinute, selPeriod);
                       scrollColumnToIndex('hour', idx);
                     }}
-                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-grab active:cursor-grabbing border-0 bg-transparent ${
+                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl transition-[transform,opacity,color] duration-150 ease-out cursor-grab active:cursor-grabbing border-0 bg-transparent ${
                       isSel
                         ? 'theme-accent-text font-bold scale-105'
                         : 'theme-text-secondary hover:theme-text-primary opacity-75'
                     }`}
                   >
-                    {String(h).padStart(2, '0')}
+                    {formatLocaleDigits(h, activeLang, activeNumeralSystem, 2)}
                   </button>
                 );
               })}
@@ -580,13 +722,13 @@ export default function CustomTimePicker({
                       commitTime(selHour, m, selPeriod);
                       scrollColumnToIndex('minute', idx);
                     }}
-                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl font-mono transition-[transform,opacity,color] duration-150 ease-out cursor-grab active:cursor-grabbing border-0 bg-transparent ${
+                    className={`w-full snap-center flex items-center justify-center text-xs rounded-xl transition-[transform,opacity,color] duration-150 ease-out cursor-grab active:cursor-grabbing border-0 bg-transparent ${
                       isSel
                         ? 'theme-accent-text font-bold scale-105'
                         : 'theme-text-secondary hover:theme-text-primary opacity-75'
                     }`}
                   >
-                    {String(m).padStart(2, '0')}
+                    {formatLocaleDigits(m, activeLang, activeNumeralSystem, 2)}
                   </button>
                 );
               })}
@@ -615,20 +757,20 @@ export default function CustomTimePicker({
                       setSelPeriod(p);
                       commitTime(selHour, selMinute, p);
                     }}
-                    className={`relative z-10 px-2 py-1 text-[10px] rounded-md font-bold uppercase tracking-wide transition-colors duration-150 text-center cursor-pointer border-0 bg-transparent ${
+                    className={`relative z-10 px-2 py-1 text-[10px] rounded-md font-bold uppercase tracking-wide transition-colors duration-150 text-center cursor-pointer border-0 bg-transparent whitespace-nowrap ${
                       isSel ? 'theme-accent-text' : 'theme-text-secondary hover:theme-text-primary'
                     }`}
                   >
-                    {p}
+                    {p === 'pm' ? resolvedPmLabel : resolvedAmLabel}
                   </button>
                 );
               })}
             </div>
 
-            <span className="font-mono text-[11px] font-bold theme-accent tabular-nums tracking-tight pe-0.5 transition-all duration-150">
+            <span className="text-[11px] font-bold theme-accent tabular-nums tracking-tight pe-0.5 transition-all duration-150 whitespace-nowrap">
               {value
-                ? formatTime12(value)
-                : formatTime12(
+                ? formatLocalizedTime(value)
+                : formatLocalizedTime(
                     `${selPeriod === 'pm' ? (selHour % 12) + 12 : selHour % 12}:${selMinute}`
                   )}
             </span>

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CalendarEvent } from '../../../types';
-import { formatTime12, getEventColors } from '../utils/calendarUtils';
+import { formatTime12, getEventColors, resolveLocalizedEventTitle } from '../utils/calendarUtils';
 import { useCalendarTranslation } from '../../../locales';
 
 interface TimelineEventCardProps {
@@ -20,7 +20,7 @@ export const TimelineEventCard: React.FC<TimelineEventCardProps> = ({
   activeTenantId,
   onOpenEventDetail,
 }) => {
-  const { t } = useCalendarTranslation();
+  const { t, language } = useCalendarTranslation();
   const style = getEventColors(evt, activeTenantId);
   const isAllDay = evt.isFullDay || !evt.startTime || !evt.endTime;
   const timeText = isAllDay ? t('allDay', 'All Day') : formatTime12(evt.startTime);
@@ -54,7 +54,7 @@ export const TimelineEventCard: React.FC<TimelineEventCardProps> = ({
       >
         <div className="min-w-0 space-y-0.5">
           <h4 className="text-xs @sm:text-sm font-bold theme-text-primary leading-snug truncate">
-            {evt.title}
+            {resolveLocalizedEventTitle(evt, t, language)}
           </h4>
           {evt.description && (
             <p className="text-[11px] @sm:text-xs theme-text-secondary line-clamp-2 leading-relaxed">

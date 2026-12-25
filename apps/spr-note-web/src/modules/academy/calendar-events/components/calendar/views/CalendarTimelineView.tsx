@@ -2,11 +2,11 @@ import React from 'react';
 import DateHeaderCell from '../../../../../../components/common/DateHeaderCell';
 import EmptyState from '../../../../../../components/ui/EmptyState';
 import { CalendarIcon, ClockIcon, PlusIcon } from '../../../../../../components/ui/Icons';
-import { useTranslation } from '../../../../../../i18n';
+import { useCalendarTranslation } from '../../../locales';
 import type { CalendarEvent, UserPersonalTask } from '../../../types';
 import type { TimelineStripDay } from '../types';
 import { WEEKDAY_NAMES_FULL, MONTH_NAMES, getEventColors } from '../utils/calendarUtils';
-import { getHijriDateString } from '../../../../../../utils/hijriUtils';
+import { getLocalizedHijriDateString } from '../../../../../../utils/hijriUtils';
 import TimelineEventCard from './TimelineEventCard';
 import DayTasksListSection from './DayTasksListSection';
 
@@ -69,7 +69,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
   onToggleTaskStatus,
   onOpenTaskDrawer,
 }) => {
-  const { t, formatNumber } = useTranslation('calendar');
+  const { t, formatNumber, language } = useCalendarTranslation();
 
   return (
     <div className="flex flex-col w-full min-w-0">
@@ -147,8 +147,13 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               {formatNumber(viewYear, { useGrouping: false })}
             </span>
             {isHijriEnabled && (
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] @sm:text-[11px] font-mono font-bold theme-bg-accent-soft theme-accent border-0 shadow-2xs">
-                {getHijriDateString(selectedDateStr)}
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] @sm:text-[11px] font-bold theme-bg-accent-soft theme-accent border-0 shadow-2xs">
+                {getLocalizedHijriDateString(
+                  selectedDateStr,
+                  language,
+                  (n: number) => formatNumber(n, { useGrouping: false }),
+                  ''
+                )}
               </span>
             )}
           </div>

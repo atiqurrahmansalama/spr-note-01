@@ -2,6 +2,7 @@
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import DataCardGrid from '@/components/ui/DataCardGrid';
 import ActionMenu from '@/components/ui/ActionMenu';
+import CustomCheckbox from '@/components/ui/CustomCheckbox';
 import {
   BellIcon,
   MailIcon,
@@ -361,7 +362,7 @@ export default function TriggerMatrixTable({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 @[420px]:grid-cols-3 gap-2">
+                <div className="flex items-center flex-wrap gap-2 pt-0.5">
                   {availableChannels.map((chId) => {
                     const meta = CHANNEL_META[chId];
                     const Icon = meta.Icon;
@@ -369,23 +370,23 @@ export default function TriggerMatrixTable({
                     return (
                       <div
                         key={chId}
-                        className={`px-2.5 py-2 rounded-2xl flex items-center justify-between gap-2 transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors border-0 ring-0 shrink-0 ${
                           isChecked
                             ? 'bg-[var(--accent-main)]/12 theme-accent'
                             : 'theme-bg-app theme-text-secondary'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span className="text-[11px] font-semibold truncate">
-                            {meta.shortLabel}
-                          </span>
-                        </div>
-                        <CompactSwitch
+                        <CustomCheckbox
+                          size="sm"
                           checked={isChecked}
                           disabled={!rule.is_enabled}
-                          ariaLabel={`${rule.event_type} ${meta.label}`}
-                          onToggle={() => handleToggleChannel(rule.event_type, chId)}
+                          onChange={() => handleToggleChannel(rule.event_type, chId)}
+                          label={
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap">
+                              <Icon className="w-3.5 h-3.5 shrink-0" />
+                              <span>{t(`triggers.channels.${chId}`, meta.shortLabel)}</span>
+                            </span>
+                          }
                         />
                       </div>
                     );

@@ -2,6 +2,7 @@ import React from 'react';
 import ReusableCalendar from './ReusableCalendar';
 import { CustomTimePicker } from '@repo/ui';
 import { CalendarIcon } from '../ui/Icons';
+import { useTranslation } from '../../i18n';
 
 export interface ReusableDateTimePickerProps {
   /** Local ISO datetime string formatted as "YYYY-MM-DDTHH:mm" (or empty string) */
@@ -51,6 +52,7 @@ export default function ReusableDateTimePicker({
   clearable = true,
   className = '',
 }: ReusableDateTimePickerProps) {
+  const { t } = useTranslation('calendarEvents');
   const { datePart, timePart } = splitDateTimeParts(value);
 
   const handleDateChange = (nextDate: string) => {
@@ -98,14 +100,18 @@ export default function ReusableDateTimePicker({
           clearable={clearable}
           disabled={disabled}
           icon={CalendarIcon}
-          placeholder="Select Date"
+          placeholder={t('selectDate', 'Select Date')}
         />
         <CustomTimePicker
           value={timePart}
           onChange={handleTimeChange}
           size={size}
           disabled={disabled}
-          placeholder="Choose Time"
+          placeholder={t('chooseTime', 'Choose Time')}
+          hourLabel={t('timeHour', 'Hour')}
+          minuteLabel={t('timeMin', 'Min')}
+          amLabel={t('timeAm', 'AM')}
+          pmLabel={t('timePm', 'PM')}
         />
       </div>
       {helperText && (

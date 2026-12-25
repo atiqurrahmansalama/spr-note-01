@@ -339,42 +339,6 @@ export const DEFAULT_SYSTEM_IMPACT_SCOPES: SystemImpactScopeRecord[] = [
     is_active: true,
     order: 4,
   },
-  {
-    id: "notifications",
-    name: "Push & In-App Notifications",
-    code: "NOTIFICATIONS",
-    badge: "Notifications",
-    description: "Send instant alert and reminders to target audience members",
-    is_active: true,
-    order: 5,
-  },
-  {
-    id: "routine",
-    name: "Daily Timetable & Periods",
-    code: "ROUTINE",
-    badge: "Routine",
-    description: "Adjust period slots, bells, and classroom routine during this time",
-    is_active: true,
-    order: 6,
-  },
-  {
-    id: "reports",
-    name: "Exam & Report Evaluation",
-    code: "REPORTS",
-    badge: "Reports",
-    description: "Include event timetable in exam schedules and report builders",
-    is_active: true,
-    order: 7,
-  },
-  {
-    id: "gate_access",
-    name: "Gate & Biometric Movement",
-    code: "GATE_ACCESS",
-    badge: "Gate & RFID",
-    description: "Synchronize campus entry/exit timings and biometric RFID gates",
-    is_active: true,
-    order: 8,
-  },
 ];
 
 export const SYSTEM_IMPACT_SCOPES = DEFAULT_SYSTEM_IMPACT_SCOPES;

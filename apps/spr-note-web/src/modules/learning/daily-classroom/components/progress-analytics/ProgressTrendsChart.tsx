@@ -47,6 +47,7 @@ export interface ProgressTrendsChartProps {
   onHorizonChange?: (horizon: any) => void;
   accuracyRate?: number;
   extraMenuItems?: any[];
+  showDefaultRangeMenu?: boolean;
   title?: string;
   subtitle?: string;
 }
@@ -76,6 +77,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
   onViewModeChange,
   className = "",
   extraMenuItems = [],
+  showDefaultRangeMenu = false,
   title,
   subtitle,
 }) => {
@@ -158,14 +160,18 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
     return list;
   }, [currentMetric, t]);
 
-  // 3. Exact Top KPI Cards
+  // 3. Exact Top KPI Cards (numerals respect active language & numeral system)
   const kpiItems: TrendKpiItem[] = useMemo(() => {
-    const compactTotalPages = `${formatCompactCount(formattedTotalPages)}p`;
-    const compactAvgPages = `${formatCompactCount(avgPagesVal)}p`;
-    const compactPeakPages = `${formatCompactCount(peakPagesVal)}p`;
-    const compactMistakes = formatCompactCount(totalMistakesVal);
-    const compactStucks = formatCompactCount(totalStucksVal);
-    const compactTotalErrors = formatCompactCount(totalErrors);
+    const locCompact = (val: number) =>
+      formatCompactCount(val).replace(/\d+(?:\.\d+)?/g, (n) =>
+        formatNumber(n, { useGrouping: false, maximumFractionDigits: 2 })
+      );
+    const compactTotalPages = `${locCompact(formattedTotalPages)}p`;
+    const compactAvgPages = `${locCompact(avgPagesVal)}p`;
+    const compactPeakPages = `${locCompact(peakPagesVal)}p`;
+    const compactMistakes = locCompact(totalMistakesVal);
+    const compactStucks = locCompact(totalStucksVal);
+    const compactTotalErrors = locCompact(totalErrors);
 
     if (currentMetric === "combined") {
       return [
@@ -197,7 +203,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
         colSpanClass: "col-span-2 @[480px]:col-span-1",
       },
     ];
-  }, [currentMetric, formattedTotalPages, avgPagesVal, totalMistakesVal, totalStucksVal, totalErrors, peakPagesVal, t]);
+  }, [currentMetric, formattedTotalPages, avgPagesVal, totalMistakesVal, totalStucksVal, totalErrors, peakPagesVal, t, formatNumber]);
 
   // 4. Overall and Context-Aware Footer Metadata
   const overallDepartments = useMemo(() => {
@@ -353,6 +359,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       exportFilename="recitation_trends"
       exportTitle={resolvedTitle}
       extraMenuItems={extraMenuItems}
+      showDefaultRangeMenu={showDefaultRangeMenu}
       className={className}
     />
   );

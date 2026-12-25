@@ -1157,21 +1157,24 @@ export function useProgressReportsData({
     };
   }, [loadReports]);
 
-  // Refresh with DB push
-  const handleRefresh = async () => {
+  // Refresh with DB push (silent when invoked from the header Global Refresh button so only one toast appears)
+  const handleRefresh = async (options?: { silent?: boolean }) => {
+    const isSilent = Boolean(options?.silent);
     setIsRefreshing(true);
     autoRetryCountRef.current = 0;
     try {
       if (isOnline()) {
         try {
           const syncResult = await triggerCloudSync({ force: true, tenantId: activeTenantId });
-          if (syncResult && syncResult.syncedCount && syncResult.syncedCount > 0) {
+          if (!isSilent && syncResult && syncResult.syncedCount && syncResult.syncedCount > 0) {
             showToast(`Synced ${syncResult.syncedCount} report(s) directly to Database!`, "success");
           }
         } catch {}
       }
       await loadReports(false);
-      showToast("Reports refreshed successfully!", "success");
+      if (!isSilent) {
+        showToast("Reports refreshed successfully!", "success");
+      }
     } catch (err: any) {
       showToast("Failed to refresh reports: " + (err?.message || "Network error"), "error");
     } finally {
@@ -1503,7 +1506,7 @@ export function useProgressReportsData({
     }
   };
 
-  useGlobalRefreshListener(handleRefresh);
+  useGlobalRefreshListener(() => handleRefresh({ silent: true }));
 
   return {
     reportsList,

@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { getHijriDetails } from '../../../../../../utils/hijriUtils';
+import { getLocalizedHijriMonthYear } from '../../../../../../utils/hijriUtils';
+import { useTranslation } from '../../../../../../i18n';
 import type { CalendarDisplayMode } from '../../../types';
 
 interface UseCalendarDatesProps {
@@ -19,6 +20,7 @@ export function useCalendarDates({
   onScrollToTimelineDate,
   onCheckTodayVisibility,
 }: UseCalendarDatesProps) {
+  const { t, language, formatNumber } = useTranslation('common');
   const [currentDate, setCurrentDate] = useState<Date>(() => initialDate || new Date());
   const [selectedDay, setSelectedDay] = useState<number>(() => (initialDate || new Date()).getDate());
 
@@ -64,16 +66,20 @@ export function useCalendarDates({
       const firstDayStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`;
       const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
       const lastDayStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-      const firstDetails = getHijriDetails(new Date(firstDayStr));
-      const lastDetails = getHijriDetails(new Date(lastDayStr));
-      if (firstDetails.monthName === lastDetails.monthName) {
-        return `${firstDetails.monthName} ${firstDetails.year}h`;
+      const fmtNum = (n: number) => formatNumber(n, { useGrouping: false });
+      const era = t('hijriEra', 'AH');
+      const firstLabel = getLocalizedHijriMonthYear(firstDayStr, language, fmtNum, era);
+      const lastLabel = getLocalizedHijriMonthYear(lastDayStr, language, fmtNum, era);
+      if (!firstLabel) return '';
+      if (firstLabel === lastLabel) {
+        return firstLabel;
       }
-      return `${firstDetails.monthName} – ${lastDetails.monthName} ${lastDetails.year}h`;
+      const firstMonthOnly = getLocalizedHijriMonthYear(firstDayStr, language, fmtNum, '').replace(/\s*\S+$/, '').trim();
+      return firstMonthOnly ? `${firstMonthOnly} – ${lastLabel}` : lastLabel;
     } catch {
       return '';
     }
-  }, [viewYear, viewMonth, isHijriEnabled]);
+  }, [viewYear, viewMonth, isHijriEnabled, language, formatNumber, t]);
 
   const handlePrevMonth = useCallback(() => {
     const nextDate = new Date(viewYear, viewMonth - 1, 1);

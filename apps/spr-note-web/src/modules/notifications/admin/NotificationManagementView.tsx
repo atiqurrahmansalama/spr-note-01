@@ -78,7 +78,7 @@ export default function NotificationManagementView() {
   const tabs = useMemo(
     () => [
       { id: 'gateways', label: t('hub.tabs.pushSmsGateways', 'Push & SMS Gateways'), icon: SignalIcon },
-      { id: 'triggers', label: t('hub.tabs.triggers', 'Trigger Rules'), icon: SparklesIcon },
+      { id: 'triggers', label: t('hub.tabs.triggers', 'Event Rules'), icon: SparklesIcon },
       { id: 'templates', label: t('hub.tabs.templates', 'Template Studio'), icon: TemplateIcon },
       { id: 'logs', label: t('hub.tabs.logs', 'Delivery Logs'), icon: MessageSquareIcon },
     ],
@@ -316,7 +316,7 @@ export default function NotificationManagementView() {
       <div className="print:hidden">
         <PageHeader
           icon={RadioTowerIcon}
-          title={t('hub.consoleTitle', 'Messaging Console')}
+          title={t('hub.consoleTitle', 'Notification Console')}
           subtitle={t(
             'hub.subtitle',
             'Enterprise console for multi-channel gateways, DocLab-powered smart templates, automated trigger rules, broadcasts, and delivery audit logs.'

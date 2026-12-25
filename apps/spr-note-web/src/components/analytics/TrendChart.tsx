@@ -52,6 +52,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   customTooltipRenderer,
   trendPoints: legacyTrendPoints,
   extraMenuItems = [],
+  showDefaultRangeMenu = false,
 }) => {
   const { showToast } = useToast() as any;
   const { t: tCommon } = useTranslation("common");
@@ -91,12 +92,15 @@ export const TrendChart: React.FC<TrendChartProps> = ({
 
   const rawEffectivePoints = dataPoints.length > 0 ? dataPoints : legacyTrendPoints || [];
   const effectivePoints = useMemo(() => {
+    if (!showDefaultRangeMenu) {
+      return rawEffectivePoints;
+    }
     const presetMeta = getDateRangePresetCatalog(false, false).find((p) => p.key === defaultRangePreset);
     if (!presetMeta?.days || rawEffectivePoints.length <= presetMeta.days) {
       return rawEffectivePoints;
     }
     return rawEffectivePoints.slice(-presetMeta.days);
-  }, [rawEffectivePoints, defaultRangePreset]);
+  }, [rawEffectivePoints, defaultRangePreset, showDefaultRangeMenu]);
 
   const activeHoverPoint =
     hoveredIndex !== null && effectivePoints[hoveredIndex] ? effectivePoints[hoveredIndex] : null;
@@ -155,23 +159,27 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         active: viewMode === "line",
         onClick: () => handleViewModeChange("line"),
       },
-      {
-        label: tCommon("trendsDefaultRange", "Default Range"),
-        icon: CalendarIcon,
-        subItems: rangePresets.map((preset) => ({
-          key: preset.key,
-          label: tCommon(preset.i18nKey, preset.fallbackLabel),
-          active: defaultRangePreset === preset.key,
-          onClick: () => handleSelectDefaultRange(preset.key),
-        })),
-      },
+      ...(showDefaultRangeMenu
+        ? [
+            {
+              label: tCommon("trendsDefaultRange", "Default Range"),
+              icon: CalendarIcon,
+              subItems: rangePresets.map((preset) => ({
+                key: preset.key,
+                label: tCommon(preset.i18nKey, preset.fallbackLabel),
+                active: defaultRangePreset === preset.key,
+                onClick: () => handleSelectDefaultRange(preset.key),
+              })),
+            },
+          ]
+        : []),
       { divider: true },
     ];
     if (!extraMenuItems || extraMenuItems.length === 0) {
       return [...viewSwitchItems, ...exportMenuItems];
     }
     return [...viewSwitchItems, ...extraMenuItems, ...exportMenuItems];
-  }, [extraMenuItems, exportMenuItems, viewMode, defaultRangePreset, handleSelectDefaultRange, tCommon]);
+  }, [extraMenuItems, exportMenuItems, viewMode, defaultRangePreset, handleSelectDefaultRange, showDefaultRangeMenu, tCommon]);
 
   return (
     <div

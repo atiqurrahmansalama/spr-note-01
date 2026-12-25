@@ -14,7 +14,7 @@
  * - Multi-language localization support via useCalendarTranslation.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import {
   formatTime12,
@@ -53,6 +53,40 @@ export function UntilWhenPicker({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const { t } = useCalendarTranslation();
+
+  const frequencyOptions = useMemo(
+    () => [
+      { value: 'WEEKLY', label: t('freqWeekly', 'Every Week') },
+      { value: 'BIWEEKLY', label: t('freqBiweekly', 'Every 2 Weeks') },
+      { value: 'MONTHLY', label: t('freqMonthly', 'Every Month') },
+      { value: 'YEARLY', label: t('freqYearly', 'Annually') },
+    ],
+    [t]
+  );
+
+  const weekdayInitials = useMemo(
+    () => [
+      { day: 0, label: t('weekdayInitial_0', 'S'), name: t('weekday_SUNDAY', 'Sunday') },
+      { day: 1, label: t('weekdayInitial_1', 'M'), name: t('weekday_MONDAY', 'Monday') },
+      { day: 2, label: t('weekdayInitial_2', 'T'), name: t('weekday_TUESDAY', 'Tuesday') },
+      { day: 3, label: t('weekdayInitial_3', 'W'), name: t('weekday_WEDNESDAY', 'Wednesday') },
+      { day: 4, label: t('weekdayInitial_4', 'T'), name: t('weekday_THURSDAY', 'Thursday') },
+      { day: 5, label: t('weekdayInitial_5', 'F'), name: t('weekday_FRIDAY', 'Friday') },
+      { day: 6, label: t('weekdayInitial_6', 'S'), name: t('weekday_SATURDAY', 'Saturday') },
+    ],
+    [t]
+  );
+
+  const timePickerLabels = useMemo(
+    () => ({
+      placeholder: t('chooseTime', 'Choose Time'),
+      hourLabel: t('timeHour', 'Hour'),
+      minuteLabel: t('timeMin', 'Min'),
+      amLabel: t('timeAm', 'AM'),
+      pmLabel: t('timePm', 'PM'),
+    }),
+    [t]
+  );
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -216,23 +250,6 @@ export function UntilWhenPicker({
   );
 }
 
-const FREQUENCY_OPTIONS = [
-  { value: 'WEEKLY', label: 'Every Week' },
-  { value: 'BIWEEKLY', label: 'Every 2 Weeks' },
-  { value: 'MONTHLY', label: 'Every Month' },
-  { value: 'YEARLY', label: 'Annually' },
-];
-
-const WEEKDAY_INITIALS = [
-  { day: 0, label: 'S', name: 'Sunday' },
-  { day: 1, label: 'M', name: 'Monday' },
-  { day: 2, label: 'T', name: 'Tuesday' },
-  { day: 3, label: 'W', name: 'Wednesday' },
-  { day: 4, label: 'T', name: 'Thursday' },
-  { day: 5, label: 'F', name: 'Friday' },
-  { day: 6, label: 'S', name: 'Saturday' },
-];
-
 export interface CalendarDateTimeSectionProps {
   startDate: string;
   endDate?: string;
@@ -305,6 +322,40 @@ export function CalendarDateTimeSection({
   validationErrors = {},
 }: CalendarDateTimeSectionProps) {
   const { t } = useCalendarTranslation();
+
+  const frequencyOptions = useMemo(
+    () => [
+      { value: 'WEEKLY', label: t('freqWeekly', 'Every Week') },
+      { value: 'BIWEEKLY', label: t('freqBiweekly', 'Every 2 Weeks') },
+      { value: 'MONTHLY', label: t('freqMonthly', 'Every Month') },
+      { value: 'YEARLY', label: t('freqYearly', 'Annually') },
+    ],
+    [t]
+  );
+
+  const weekdayInitials = useMemo(
+    () => [
+      { day: 0, label: t('weekdayInitial_0', 'S'), name: t('weekday_SUNDAY', 'Sunday') },
+      { day: 1, label: t('weekdayInitial_1', 'M'), name: t('weekday_MONDAY', 'Monday') },
+      { day: 2, label: t('weekdayInitial_2', 'T'), name: t('weekday_TUESDAY', 'Tuesday') },
+      { day: 3, label: t('weekdayInitial_3', 'W'), name: t('weekday_WEDNESDAY', 'Wednesday') },
+      { day: 4, label: t('weekdayInitial_4', 'T'), name: t('weekday_THURSDAY', 'Thursday') },
+      { day: 5, label: t('weekdayInitial_5', 'F'), name: t('weekday_FRIDAY', 'Friday') },
+      { day: 6, label: t('weekdayInitial_6', 'S'), name: t('weekday_SATURDAY', 'Saturday') },
+    ],
+    [t]
+  );
+
+  const timePickerLabels = useMemo(
+    () => ({
+      placeholder: t('chooseTime', 'Choose Time'),
+      hourLabel: t('timeHour', 'Hour'),
+      minuteLabel: t('timeMin', 'Min'),
+      amLabel: t('timeAm', 'AM'),
+      pmLabel: t('timePm', 'PM'),
+    }),
+    [t]
+  );
 
   const toggleRepeatDay = (day: number) => {
     if (!onChangeRepeatDays) return;
@@ -400,6 +451,11 @@ export function CalendarDateTimeSection({
               <InlineTimePicker
                 label={timeLabel || t('dueTime', 'Due Time')}
                 value={startTime}
+                placeholder={timePickerLabels.placeholder}
+                hourLabel={timePickerLabels.hourLabel}
+                minuteLabel={timePickerLabels.minuteLabel}
+                amLabel={timePickerLabels.amLabel}
+                pmLabel={timePickerLabels.pmLabel}
                 onChange={(val) => onChangeStartTime && onChangeStartTime(val)}
               />
             </div>
@@ -408,13 +464,21 @@ export function CalendarDateTimeSection({
               <InlineTimePicker
                 label={t('fromTime', 'From')}
                 value={startTime || '09:00'}
-                placeholder="09:00am"
+                placeholder={timePickerLabels.placeholder}
+                hourLabel={timePickerLabels.hourLabel}
+                minuteLabel={timePickerLabels.minuteLabel}
+                amLabel={timePickerLabels.amLabel}
+                pmLabel={timePickerLabels.pmLabel}
                 onChange={(val) => onChangeStartTime && onChangeStartTime(val)}
               />
               <InlineTimePicker
                 label={t('toTime', 'To')}
                 value={endTime || '17:00'}
-                placeholder="05:00pm"
+                placeholder={timePickerLabels.placeholder}
+                hourLabel={timePickerLabels.hourLabel}
+                minuteLabel={timePickerLabels.minuteLabel}
+                amLabel={timePickerLabels.amLabel}
+                pmLabel={timePickerLabels.pmLabel}
                 onChange={(val) => onChangeEndTime && onChangeEndTime(val)}
               />
             </div>
@@ -467,8 +531,8 @@ export function CalendarDateTimeSection({
                   label={t('repeatFrequency', 'Repeat')}
                   value={frequency}
                   onChange={(val) => onChangeFrequency && onChangeFrequency(String(val))}
-                  options={FREQUENCY_OPTIONS}
-                  placeholder={t('repeatFrequency', 'Select How Often')}
+                  options={frequencyOptions}
+                  placeholder={t('selectHowOften', 'Select How Often')}
                 />
               </div>
             </div>
@@ -481,7 +545,7 @@ export function CalendarDateTimeSection({
                 {t('recurrenceDays', 'Days')}
               </label>
               <div className="grid grid-cols-7 gap-1.5">
-                {WEEKDAY_INITIALS.map((item) => {
+                {weekdayInitials.map((item) => {
                   const isSelected = repeatDays.includes(item.day);
                   return (
                     <button

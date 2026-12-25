@@ -489,7 +489,7 @@ export default function AppLayout() {
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden theme-bg-app theme-text-primary">
+    <div className="flex flex-col h-dvh w-full overflow-hidden theme-bg-app theme-text-primary">
       {/* Global Top Navigation Bar */}
       <AppHeader
         onToggleMenu={handleToggleMenu}
@@ -532,7 +532,7 @@ export default function AppLayout() {
       )}
 
       {/* Main Content Body */}
-      <div className="flex flex-1 h-full overflow-hidden relative min-w-0">
+      <div className="flex flex-1 min-h-0 overflow-hidden relative min-w-0">
         {/* Left Sidebar Navigation */}
         <Sidebar 
           isOpen={isSidebarOpen}

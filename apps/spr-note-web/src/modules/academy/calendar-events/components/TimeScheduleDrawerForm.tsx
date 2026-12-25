@@ -32,11 +32,6 @@ import { useCalendarTranslation } from "../locales";
 
 export { EVENT_COLORS };
 
-const CATEGORY_OPTIONS = [
-  { value: "WORKING_HOURS", label: "Add a Working Schedule" },
-  { value: "ACADEMIC_EVENT", label: "Add an Academic Event" },
-];
-
 import {
   CalendarDateTimeSection,
   InlineTimePicker,
@@ -136,7 +131,7 @@ export default function TimeScheduleDrawerForm({
 }) {
   const { activeTenantId } = useTenant();
   const { showToast } = useToast() as any;
-  const { t } = useCalendarTranslation();
+  const { t, formatNumber } = useCalendarTranslation();
   const navigate = useNavigate();
   const { closeDrawer } = useRightSidebar();
   const [validationErrors, setValidationErrors] = useState<{ title?: string; startDate?: string }>({});
@@ -234,7 +229,7 @@ export default function TimeScheduleDrawerForm({
   // Dynamic Audience Options based strictly on the active academy's roles (Zero Super Admin)
   const audienceOptions = useMemo(() => {
     const opts = [
-      { value: "ALL", label: "All Roles" },
+      { value: "ALL", label: t("allRoles", "All Roles") },
     ];
     availableRoles.forEach((r) => {
       const code = r.code || r.name;
@@ -257,28 +252,28 @@ export default function TimeScheduleDrawerForm({
       }
     });
     return opts;
-  }, [availableRoles]);
+  }, [availableRoles, t]);
 
-  // System Impact Options (fixed system module integrations)
+  // System Impact Options (strictly attendance integrations only)
   const impactOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string; badge: string; description?: string }> = [
-      { value: "ALL", label: "All Integrations (Entire System)", badge: "ALL", description: "" },
+      { value: "ALL", label: t("allIntegrations", "All Integrations (Entire System)"), badge: "ALL", description: "" },
     ];
     DEFAULT_SYSTEM_IMPACT_SCOPES.forEach((s) => {
       const code = s.id || s.code;
-      const label = s.name || s.code;
+      const localizedName = t(`impact_${s.id}`, s.name || s.code);
       const badge = s.badge || s.code || s.name;
       if (code && !opts.some((o) => o.value === code)) {
         opts.push({
           value: code,
-          label: label,
-          badge: badge,
+          label: localizedName,
+          badge: localizedName,
           description: s.description || "",
         });
       }
     });
     return opts;
-  }, []);
+  }, [t]);
 
   const normalizeImpacts = (rawList, scopes = []) => {
     if (!Array.isArray(rawList)) return ["ALL"];
@@ -374,8 +369,26 @@ export default function TimeScheduleDrawerForm({
   });
 
   const priorityRankOptions = useMemo(() => {
-    return getDynamicPriorityRankOptions(calendarEvents, event?.id, formData.priorityRank);
-  }, [calendarEvents, event?.id, formData.priorityRank]);
+    const rawOptions = getDynamicPriorityRankOptions(calendarEvents, event?.id, formData.priorityRank);
+    return rawOptions.map((opt) => {
+      const rankNum = formatNumber(opt.value, { useGrouping: false });
+      const existingAtRank = calendarEvents.find(
+        (e: any) => Number(e.priorityRank || e.rank) === Number(opt.value) && String(e.id) !== String(event?.id)
+      );
+      const localizedLabel = t("priorityRankLabel", "Rank {{rank}}", { rank: rankNum });
+      const localizedDesc = existingAtRank
+        ? t("priorityRankAssigned", "Currently assigned to: {{title}}", { title: existingAtRank.title })
+        : Number(opt.value) === 1
+        ? t("priorityRankHighest", "Highest precedence — overrides all coinciding events on the same day")
+        : t("priorityRankLevel", "Priority Level {{rank}}", { rank: rankNum });
+      return {
+        ...opt,
+        label: localizedLabel,
+        badge: localizedLabel,
+        description: localizedDesc,
+      };
+    });
+  }, [calendarEvents, event?.id, formData.priorityRank, t, formatNumber]);
 
   const prevEventIdRef = useRef(event?.id);
   const prevInitialDateRef = useRef(initialDate);
@@ -451,7 +464,7 @@ export default function TimeScheduleDrawerForm({
         id: ws.id,
         value: ws.name,
         label: ws.name,
-        typeLabel: ws.type || "Working Hours",
+        typeLabel: ws.type || t("workingHoursLabel", "Working Hours"),
         category: "WORKING_HOURS",
         type: "WORKING_HOURS",
         color: resolveCanonicalEventColor(ws.color, "blueberry"),
@@ -464,7 +477,7 @@ export default function TimeScheduleDrawerForm({
           id: formData.title,
           value: formData.title,
           label: formData.title,
-          typeLabel: "Working Hours",
+          typeLabel: t("workingHoursLabel", "Working Hours"),
           category: "WORKING_HOURS",
           type: "WORKING_HOURS",
           color: resolveCanonicalEventColor(formData.color, "blueberry"),
@@ -477,12 +490,12 @@ export default function TimeScheduleDrawerForm({
 
     // Dynamic Academic Event Categories from Developer Tools
     const kindsMap: Record<string, string> = {
-      ACADEMIC: "Academic",
-      HOLIDAY: "Holiday",
-      EXAM: "Exam",
-      MEETING: "Meeting",
-      ACTIVITY: "Sports & Cultural",
-      GENERAL: "General",
+      ACADEMIC: t("catAcademic", "Academic"),
+      HOLIDAY: t("catHoliday", "Holiday"),
+      EXAM: t("catExam", "Exam"),
+      MEETING: t("catMeeting", "Meeting"),
+      ACTIVITY: t("catActivity", "Sports & Cultural"),
+      GENERAL: t("catGeneral", "General"),
     };
     const kindsColorMap: Record<string, string> = {
       ACADEMIC: "eucalyptus",
@@ -506,7 +519,7 @@ export default function TimeScheduleDrawerForm({
 
     const opts: EventTitleOption[] = baseList.map((et: any) => {
       const rawType = et.type || et.category || "ACADEMIC";
-      const typeLabel = kindsMap[rawType] || (rawType ? rawType.replace(/_/g, " ") : "Academic Event");
+      const typeLabel = kindsMap[rawType] || (rawType ? rawType.replace(/_/g, " ") : t("academicEventLabel", "Academic Event"));
       const dynamicColor = resolveCanonicalEventColor(kindsColorMap[rawType], "eucalyptus");
 
       return {
@@ -530,7 +543,11 @@ export default function TimeScheduleDrawerForm({
         id: formData.title,
         value: formData.title,
         label: formData.title,
-        typeLabel: currentKind?.label || (formData.category === "WORKING_HOURS" ? "Working Hours" : "Academic Event"),
+        typeLabel:
+          currentKind?.label ||
+          (formData.category === "WORKING_HOURS"
+            ? t("workingHoursLabel", "Working Hours")
+            : t("academicEventLabel", "Academic Event")),
         category: formData.category,
         type: formData.type || (formData.category === "WORKING_HOURS" ? "WORKING_HOURS" : "ACADEMIC"),
         color: resolveCanonicalEventColor(formData.color || currentKind?.color, "eucalyptus"),
@@ -539,7 +556,7 @@ export default function TimeScheduleDrawerForm({
       });
     }
     return opts;
-  }, [workingSchedules, eventTypes, eventKinds, formData.title, formData.category, formData.type, formData.color]);
+  }, [workingSchedules, eventTypes, eventKinds, formData.title, formData.category, formData.type, formData.color, t]);
 
   const isRecurringOrMultiDay = Boolean(
     event && (event.repeats || (event.endDate && event.endDate !== event.startDate))
@@ -551,21 +568,21 @@ export default function TimeScheduleDrawerForm({
     return [
       {
         value: "THIS_EVENT",
-        label: `This day only (${effectiveTargetDate})`,
+        label: t("editScopeThisDay", "This day only ({{date}})", { date: effectiveTargetDate }),
         description: "",
       },
       {
         value: "THIS_AND_FOLLOWING",
-        label: `This and all following days (from ${effectiveTargetDate})`,
+        label: t("editScopeFollowing", "This and all following days (from {{date}})", { date: effectiveTargetDate }),
         description: "",
       },
       {
         value: "ALL_EVENTS",
-        label: "Entire recurring schedule series",
+        label: t("editScopeAll", "Entire recurring schedule series"),
         description: "",
       },
     ];
-  }, [effectiveTargetDate]);
+  }, [effectiveTargetDate, t]);
 
   const toggleRepeatDay = (dayIndex) => {
     setFormData((prev) => {
@@ -828,7 +845,7 @@ export default function TimeScheduleDrawerForm({
                 value={formData.audience}
                 onChange={(val) => setFormData({ ...formData, audience: val })}
                 options={audienceOptions}
-                placeholder={t("targetAudience", "Select Target Roles...")}
+                placeholder={t("selectTargetRoles", "Select Target Roles...")}
                 showBadge={false}
                 showDescription={false}
               />
@@ -840,7 +857,7 @@ export default function TimeScheduleDrawerForm({
                 value={formData.priorityRank || 1}
                 onChange={(val) => setFormData({ ...formData, priorityRank: Number(val) })}
                 options={priorityRankOptions}
-                placeholder={t("priority", "Select Priority Rank...")}
+                placeholder={t("selectPriorityRank", "Select Priority Rank...")}
                 showBadge={false}
                 showDescription={false}
                 direction="auto"
@@ -856,7 +873,7 @@ export default function TimeScheduleDrawerForm({
               value={formData.impacts}
               onChange={(val) => setFormData({ ...formData, impacts: val })}
               options={impactOptions}
-              placeholder={t("impacts", "Select Impacted Modules...")}
+              placeholder={t("selectImpactedModules", "Select Impacted Modules...")}
               showBadge={false}
               showDescription={false}
             />
@@ -876,7 +893,7 @@ export default function TimeScheduleDrawerForm({
                 value={editScope}
                 onChange={(val) => setEditScope(val)}
                 options={editScopeOptions}
-                placeholder={t("applyChangesTo", "Select update scope...")}
+                placeholder={t("selectUpdateScope", "Select update scope...")}
                 showDescription={true}
                 direction="auto"
               />

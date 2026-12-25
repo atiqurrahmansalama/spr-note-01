@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import type { CalendarEvent } from '../../../types';
-import { formatTime12, getEventColors } from '../utils/calendarUtils';
-import { useTranslation } from '../../../../../../i18n';
+import { formatTime12, getEventColors, resolveLocalizedEventTitle } from '../utils/calendarUtils';
+import { useCalendarTranslation } from '../../../locales';
 import EmptyState from '../../../../../../components/ui/EmptyState';
 import { ClockIcon, CalendarIcon, PlusIcon } from '../../../../../../components/ui/Icons';
 
@@ -32,7 +32,7 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
   onOpenAddShift,
   onOpenAddEvent,
 }) => {
-  const { t, formatNumber } = useTranslation('calendar');
+  const { t, formatNumber, language } = useCalendarTranslation();
 
   const workingHoursEvents = useMemo(
     () => filteredEvents.filter((evt) => evt.category === 'WORKING_HOURS'),
@@ -62,7 +62,7 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${style.dot}`} />
           <div className="min-w-0 flex-1 space-y-0.5">
             <h4 className="text-xs @sm:text-sm font-bold theme-text-primary leading-snug truncate">
-              {evt.title}
+              {resolveLocalizedEventTitle(evt, t, language)}
             </h4>
             {evt.description && (
               <p className="text-[11px] @sm:text-xs theme-text-secondary line-clamp-2 leading-relaxed">

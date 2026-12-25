@@ -35,7 +35,7 @@ export const TrendSummaryCards: React.FC<TrendSummaryCardsProps> = ({
           className={`border-l-2 pl-3 py-0.5 ${item.colSpanClass || ""}`}
           style={{ borderColor: item.borderVar }}
         >
-          <span className="text-xl sm:text-2xl font-extrabold font-mono theme-text-primary block tracking-tight">
+          <span className="text-xl sm:text-2xl font-extrabold theme-text-primary block tracking-tight tabular-nums">
             {item.value}
           </span>
           <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider theme-text-secondary block">

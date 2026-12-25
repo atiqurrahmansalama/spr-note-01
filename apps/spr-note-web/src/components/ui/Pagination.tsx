@@ -101,6 +101,12 @@ export default function Pagination({
   const canPrev = safeCurrentPage > 1 && !disabled;
   const canNext = safeCurrentPage < totalPages && !disabled;
 
+  const localizedItemLabel = useMemo(() => {
+    const raw = String(itemLabel || 'items').trim();
+    const key = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    return t(`paginationLabels.${key}`, t(key, raw));
+  }, [itemLabel, t]);
+
   if (totalItems === 0) {
     return null;
   }
@@ -131,7 +137,7 @@ export default function Pagination({
             <span className="font-bold theme-text-primary tabular-nums">
               {formatNumber(totalItems)}
             </span>
-            <span className="theme-text-secondary">{itemLabel}</span>
+            <span className="theme-text-secondary">{localizedItemLabel}</span>
           </div>
         )}
 

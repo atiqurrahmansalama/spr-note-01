@@ -7,6 +7,7 @@ import {
 } from "../DailyProgressUIControls";
 import { DetailRow } from "./DetailRow";
 import type { DetailRowData } from "../../types";
+import { useDailyProgressTranslation } from "../../locales";
 
 export interface DetailSectionProps {
   title: string;
@@ -56,6 +57,7 @@ export function DetailSection({
   onReset,
   onNextSection,
 }: DetailSectionProps) {
+  const { t } = useDailyProgressTranslation();
   const addRow = () => {
     const newId = crypto.randomUUID();
     onChange((prevData) => {
@@ -132,7 +134,7 @@ export function DetailSection({
         count={totalCount}
         showReset={hasDetailData}
         onReset={onReset}
-        resetTitle={`Reset ${title}`}
+        resetTitle={t("resetSectionTitle", "Reset {{title}}", { title })}
       />
 
       <div className="space-y-1 @[480px]:space-y-1.5">
@@ -162,7 +164,7 @@ export function DetailSection({
         ))}
       </div>
 
-      <AddMoreSectionButton onClick={addRow} label="+ Add More" />
+      <AddMoreSectionButton onClick={addRow} label={t("addMore", "+ Add More")} />
     </div>
   );
 }

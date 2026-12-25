@@ -1,5 +1,6 @@
 import React from 'react';
-import { getHijriDateString } from '../../utils/hijriUtils';
+import { getLocalizedHijriDateString } from '../../utils/hijriUtils';
+import { useTranslation } from '../../i18n';
 
 const WEEKDAY_2LETTER = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
@@ -69,6 +70,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
   children,
   ...restProps
 }) => {
+  const { t, language, formatNumber } = useTranslation('calendarEvents');
   const dateStr = propDateStr || dayData?.date || '';
   const dayNum = propDayNum !== undefined && propDayNum !== null ? propDayNum : dayData?.day;
   const weekday = propWeekday !== undefined && propWeekday !== null ? propWeekday : dayData?.weekday;
@@ -84,32 +86,47 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
   const resolvedDayNum = dayNum !== undefined && dayNum !== null
     ? dayNum
     : (dateStr ? parseInt(String(dateStr).split('-')[2], 10) : '');
+  const displayDayNum =
+    resolvedDayNum !== '' && !isNaN(Number(resolvedDayNum))
+      ? formatNumber(Number(resolvedDayNum), { useGrouping: false })
+      : resolvedDayNum;
 
-  // Resolve Hijri Day number
+  // Resolve Hijri Day number (localized)
   const resolvedHijriDay = isHijriEnabled
-    ? (hijriDay || (dateStr ? getHijriDateString(dateStr).split(' ')[0] : null))
+    ? (hijriDay
+        ? (!isNaN(Number(hijriDay)) ? formatNumber(Number(hijriDay), { useGrouping: false }) : hijriDay)
+        : (dateStr
+            ? getLocalizedHijriDateString(
+                dateStr,
+                language,
+                (n: number) => formatNumber(n, { useGrouping: false }),
+                ''
+              ).split(' ')[0]
+            : null))
     : null;
 
-  // Resolve 2-letter weekday
-  let resolvedWeekday2Letter = '';
+  // Resolve localized short weekday label
+  let resolvedWeekdayLabel = '';
   if (typeof weekday === 'number') {
-    resolvedWeekday2Letter = WEEKDAY_2LETTER[weekday % 7] || '';
+    const wdIdx = ((weekday % 7) + 7) % 7;
+    resolvedWeekdayLabel = t(`weekdayShort_${wdIdx}`, WEEKDAY_2LETTER[wdIdx] || '');
   } else if (typeof weekday === 'string' && weekday.length > 0) {
-    resolvedWeekday2Letter = weekday.slice(0, 2).toUpperCase();
+    resolvedWeekdayLabel = weekday.slice(0, 2).toUpperCase();
   } else if (dateStr) {
     const dObj = new Date(dateStr);
     if (!isNaN(dObj.getDay())) {
-      resolvedWeekday2Letter = WEEKDAY_2LETTER[dObj.getDay()];
+      const wdIdx = dObj.getDay();
+      resolvedWeekdayLabel = t(`weekdayShort_${wdIdx}`, WEEKDAY_2LETTER[wdIdx]);
     }
   }
 
   // Construct comprehensive title tooltip if not provided
   const tooltipText = title || (
     isHoliday
-      ? `Holiday / Class Off: ${holidayTitle || eventTitle || 'Class Attendance Closed'} [${dateStr || resolvedDayNum}]`
+      ? `${holidayTitle || eventTitle || t('classAttendanceClosed', 'Class Attendance Closed')} [${dateStr || displayDayNum}]`
       : eventTitle
-      ? `${eventTitle} [${dateStr || resolvedDayNum}]`
-      : `${resolvedWeekday2Letter} - ${dateStr || resolvedDayNum}${resolvedHijriDay ? ` (Hijri: ${resolvedHijriDay})` : ''}`
+      ? `${eventTitle} [${dateStr || displayDayNum}]`
+      : `${resolvedWeekdayLabel} - ${dateStr || displayDayNum}${resolvedHijriDay ? ` (${t('hijriLabel', 'Hijri')}: ${resolvedHijriDay})` : ''}`
   );
 
   // Dynamic status-based background & text styling
@@ -145,7 +162,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
       title={tooltipText}
       data-active={isSelected}
       data-today={isToday}
-      className={`py-1.5 px-0.5 sm:px-1 font-mono transition-all duration-200 ease-out active:scale-95 ${
+      className={`py-1.5 px-0.5 sm:px-1 transition-all duration-200 ease-out active:scale-95 ${
         borderless ? 'border-0 rounded-2xl' : 'border-r border-b theme-border'
       } cursor-pointer select-none align-middle ${statusClasses} ${className}`}
       {...restProps}
@@ -172,7 +189,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
                 : 'theme-text-primary'
             }`}
           >
-            {resolvedDayNum}
+            {displayDayNum}
           </span>
         </div>
 
@@ -182,7 +199,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
             <div className="h-3.5 sm:h-4 flex items-center justify-center shrink-0 w-full">
               {resolvedHijriDay ? (
                 <span
-                  className={`text-[10px] sm:text-[11px] font-mono font-bold leading-none select-none ${
+                  className={`text-[10px] sm:text-[11px] font-bold leading-none select-none ${
                     isSelected ? 'text-white/90' : 'theme-accent'
                   }`}
                 >
@@ -220,7 +237,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
               isSelected ? 'text-white/80' : 'opacity-60 theme-text-primary'
             }`}
           >
-            {resolvedWeekday2Letter}
+            {resolvedWeekdayLabel}
           </span>
         </div>
 

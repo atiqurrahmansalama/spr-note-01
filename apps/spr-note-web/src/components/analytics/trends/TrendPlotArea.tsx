@@ -12,6 +12,7 @@ import {
 } from "../chartUtils";
 import TrendBar from "./TrendBar";
 import TrendChartTooltip from "./TrendChartTooltip";
+import { useTranslation } from "@/i18n";
 
 export interface TrendPlotAreaProps {
   dataPoints: TrendDataPoint[];
@@ -38,6 +39,14 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
   customTooltipRenderer,
   onCoordinatesComputed,
 }) => {
+  const { language, formatNumber } = useTranslation("common");
+  const localizeDigits = useCallback(
+    (raw: string | number) =>
+      String(raw).replace(/\d+(?:\.\d+)?/g, (numStr) =>
+        formatNumber(numStr, { useGrouping: false, maximumFractionDigits: 2 })
+      ),
+    [formatNumber]
+  );
   const chartCanvasRef = useRef<HTMLDivElement>(null);
   const touchStateRef = useRef<{
     startX: number;
@@ -336,8 +345,8 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
             }}
           >
             {yTicks.map((tickVal) => (
-              <span key={`ytick-${tickVal}`} className="leading-none">
-                {formatTickValue(tickVal)}
+              <span key={`ytick-${tickVal}`} className="leading-none tabular-nums">
+                {localizeDigits(formatTickValue(tickVal))}
               </span>
             ))}
           </div>
@@ -577,14 +586,15 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
             const hoveredPoint = dataPoints[hoveredIndex];
             const { dateLabel, weekdayLabel } = getDateWeekdayParts(
               hoveredPoint.dateStr,
-              hoveredPoint.label
+              hoveredPoint.label,
+              language
             );
             const resolvedWeekday = hoveredPoint.dayName || weekdayLabel;
 
             return (
               <TrendChartTooltip
                 hoveredIndex={hoveredIndex}
-                label={dateLabel || hoveredPoint.label}
+                label={localizeDigits(dateLabel || hoveredPoint.label)}
                 subLabel={resolvedWeekday}
                 totalPointsCount={dataPoints.length}
                 containerWidth={containerWidth}
@@ -594,7 +604,7 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
                       ? hoveredPoint.values![s.key]
                       : (hoveredPoint as Record<string, any>)[s.key];
                   const val = Number(raw) || 0;
-                  const formattedVal = formatCompactCount(val, 1);
+                  const formattedVal = localizeDigits(formatCompactCount(val, 1));
                   return {
                     label: s.label,
                     value: s.unit ? `${formattedVal}${s.unit}` : formattedVal,
@@ -604,7 +614,7 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
                 })}
                 footerNote={
                   hoveredPoint.accuracyRate !== undefined && hoveredPoint.accuracyRate !== null
-                    ? `${hoveredPoint.accuracyRate}%`
+                    ? `${localizeDigits(hoveredPoint.accuracyRate)}%`
                     : undefined
                 }
               >
@@ -621,7 +631,7 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
               const point = dataPoints[idx];
               if (!point) return null;
               const isHovered = hoveredIndex === idx;
-              const dateParts = parseDateParts(point.dateStr, point.label);
+              const dateParts = parseDateParts(point.dateStr, point.label, language);
               const leftPct = ((idx + 0.5) / dataPoints.length) * 100;
 
               return (
@@ -642,11 +652,11 @@ export const TrendPlotArea: React.FC<TrendPlotAreaProps> = ({
                       </span>
                     )}
                     <span
-                      className={`text-[10px] sm:text-[11px] font-bold font-mono leading-tight mt-0.5 ${
+                      className={`text-[10px] sm:text-[11px] font-bold leading-tight mt-0.5 tabular-nums ${
                         isHovered ? "theme-accent" : "theme-text-secondary"
                       }`}
                     >
-                      {dateParts.day}
+                      {localizeDigits(dateParts.day)}
                     </span>
                   </div>
                 </div>

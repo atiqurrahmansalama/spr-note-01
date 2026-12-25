@@ -155,7 +155,10 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
               </span>
               <span className="font-semibold theme-accent">
                 {event.repeatDays
-                  .map((d: number) => WEEKDAY_NAMES[d] || `Day ${d}`)
+                  .map((d: number) => {
+                    const keys = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+                    return t(`weekday_${keys[d]}`, WEEKDAY_NAMES[d] || `Day ${d}`);
+                  })
                   .join(', ')}
               </span>
             </div>

@@ -78,17 +78,22 @@ export const PanelResizer: React.FC<PanelResizerProps> = ({
       onTouchStart={onStartResize}
       onDoubleClick={onResetResize}
       onKeyDown={handleKeyDown}
-      className={`hidden md:flex absolute z-40 group items-center justify-center select-none touch-none ${positionClasses} ${
-        isResizing
-          ? 'bg-[var(--accent-main)]/20'
-          : 'hover:bg-[var(--accent-main)]/10 active:bg-[var(--accent-main)]/20 focus:outline-none'
-      } transition-colors ${className}`}
+      className={`hidden md:flex absolute z-40 group items-center justify-center select-none touch-none bg-transparent focus:outline-none ${positionClasses} ${className}`}
       title={title}
       role="separator"
       aria-orientation={orientation}
       aria-valuenow={currentWidth}
       aria-label="Sidebar Resizer Handle"
-    />
+    >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none rounded-full bg-[var(--accent-main)] transition-opacity duration-150 ${
+          isVertical ? 'w-[2px] h-full' : 'h-[2px] w-full'
+        } ${
+          isResizing ? 'opacity-90' : 'opacity-0 group-hover:opacity-80 group-active:opacity-100'
+        } ${indicatorClassName}`}
+      />
+    </div>
   );
 };
 

@@ -163,8 +163,8 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/group-roster": { title: "Group", category: "Academy" },
   "/admission": { title: "Admission", category: "Student" },
 
-  "/app-management/notifications": { title: "Messaging Console", category: "App Management" },
-  "/notifications": { title: "Messaging Console", category: "App Management" },
+  "/app-management/notifications": { title: "Notification Console", category: "App Management" },
+  "/notifications": { title: "Notification Console", category: "App Management" },
   "/app-management/access": { title: "Access & Users", category: "App Management" },
   "/app-management/monitoring-system": { title: "Monitoring & System", category: "App Management" },
   "/app-management/institutions": { title: "Academies", subCategory: "Campus Structure", category: "Institution & Campus" },
@@ -382,13 +382,13 @@ export function resolveRouteMeta(pathname: string, search: string = ""): RouteMe
     const tab = (searchParams.get("tab") || "gateways").toLowerCase();
     const tabTitles: Record<string, string> = {
       gateways: "Push & SMS Gateways",
-      triggers: "Trigger Rules",
+      triggers: "Event Rules",
       templates: "Template Studio",
       logs: "Delivery Logs",
     };
     return {
-      title: tabTitles[tab] || "Messaging Console",
-      subCategory: "Messaging Console",
+      title: tabTitles[tab] || "Notification Console",
+      subCategory: "Notification Console",
       category: "App Management",
     };
   }

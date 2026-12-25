@@ -11,6 +11,7 @@ import {
   clampToAllowedOrRange,
 } from "../DailyProgressUIControls";
 import type { JuzRowData } from "../../types";
+import { useDailyProgressTranslation } from "../../locales";
 
 export interface JuzRowProps {
   rowData: JuzRowData;
@@ -54,6 +55,7 @@ export function JuzRow({
   onDrop,
   onReorderRows,
 }: JuzRowProps) {
+  const { t } = useDailyProgressTranslation();
   const { dropPosition, isDragging, rowContainerProps, dragHandleProps } = useRowDragDrop({
     listType: showJuz ? "juz" : "page",
     index,
@@ -118,9 +120,9 @@ export function JuzRow({
       rowContainerProps={rowContainerProps}
       dropPosition={dropPosition}
       dragHandleProps={dragHandleProps}
-      dragTitle={showJuz ? "Drag to reorder Juz" : "Drag to reorder Page"}
+      dragTitle={showJuz ? t("dragToReorderJuz", "Drag to reorder Juz") : t("dragToReorderPage", "Drag to reorder Page")}
       onRemove={onRemoveJuz}
-      removeTitle={showJuz ? "Remove Juz Row" : "Remove Page Row"}
+      removeTitle={showJuz ? t("removeJuzRow", "Remove Juz Row") : t("removePageRow", "Remove Page Row")}
       isDragging={isDragging}
     >
       {showJuz && (
@@ -180,7 +182,7 @@ export function JuzRow({
               {isLastRange && (
                 <RowAddCircleButton
                   onAdd={addRange}
-                  title="Add another Page Range"
+                  title={t("addAnotherPageRange", "Add another Page Range")}
                 />
               )}
             </div>
