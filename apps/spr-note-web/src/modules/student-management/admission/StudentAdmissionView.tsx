@@ -755,7 +755,7 @@ export default function StudentAdmissionView() {
     : '';
 
   return (
-    <PageContainer>
+    <PageContainer size={activeTab === 'quick' ? 'medium' : 'wide'}>
       <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4">
         {(editingStudent || editingApplication) &&
           activeTab !== 'online_qr' &&

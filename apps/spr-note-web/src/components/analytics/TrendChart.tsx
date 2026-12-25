@@ -6,12 +6,18 @@ import {
 } from "./types";
 import ActionMenu from "@/components/ui/ActionMenu";
 import SegmentedSwitch from "@/components/ui/SegmentedSwitch";
+import {
+  getDateRangePresetCatalog,
+  type DateRangePresetKey,
+} from "@/components/selectors/dateRangePresets";
+import { useTranslation } from "@/i18n";
 import { useToast } from "@/context/ToastContext";
 import {
   TrendingUpIcon,
   InfoIcon,
   BarChartIcon,
   LineChartIcon,
+  CalendarIcon,
 } from "@/components/ui/Icons";
 import {
   TrendSummaryCards,
@@ -48,7 +54,25 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   extraMenuItems = [],
 }) => {
   const { showToast } = useToast() as any;
+  const { t: tCommon } = useTranslation("common");
   const chartContainerRef = useRef<HTMLDivElement>(null);
+
+  const TREND_RANGE_KEY = "spr_trend_default_range_v1";
+  const [defaultRangePreset, setDefaultRangePreset] = useState<DateRangePresetKey>(() => {
+    try {
+      const saved = localStorage.getItem(TREND_RANGE_KEY);
+      if (saved) return saved as DateRangePresetKey;
+    } catch {}
+    return "past_2weeks";
+  });
+
+  const handleSelectDefaultRange = useCallback((presetKey: DateRangePresetKey) => {
+    setDefaultRangePreset(presetKey);
+    try {
+      localStorage.setItem(TREND_RANGE_KEY, presetKey);
+    } catch {}
+    window.dispatchEvent(new CustomEvent("spr_trend_default_range_changed", { detail: { presetKey } }));
+  }, []);
 
   // Controlled vs internal hover state support
   const [internalHoveredIndex, setInternalHoveredIndex] = useState<number | null>(null);
@@ -65,7 +89,14 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     [isHoverControlled, onHoverIndexChange]
   );
 
-  const effectivePoints = dataPoints.length > 0 ? dataPoints : legacyTrendPoints || [];
+  const rawEffectivePoints = dataPoints.length > 0 ? dataPoints : legacyTrendPoints || [];
+  const effectivePoints = useMemo(() => {
+    const presetMeta = getDateRangePresetCatalog(false, false).find((p) => p.key === defaultRangePreset);
+    if (!presetMeta?.days || rawEffectivePoints.length <= presetMeta.days) {
+      return rawEffectivePoints;
+    }
+    return rawEffectivePoints.slice(-presetMeta.days);
+  }, [rawEffectivePoints, defaultRangePreset]);
 
   const activeHoverPoint =
     hoveredIndex !== null && effectivePoints[hoveredIndex] ? effectivePoints[hoveredIndex] : null;
@@ -110,18 +141,29 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   });
 
   const combinedMenuItems = useMemo(() => {
+    const rangePresets = getDateRangePresetCatalog(false, false);
     const viewSwitchItems = [
       {
-        label: "Bar Chart",
+        label: tCommon("trendsBarChart", "Bar Chart"),
         icon: BarChartIcon,
         active: viewMode === "bars",
         onClick: () => handleViewModeChange("bars"),
       },
       {
-        label: "Line Chart",
+        label: tCommon("trendsLineChart", "Line Chart"),
         icon: LineChartIcon,
         active: viewMode === "line",
         onClick: () => handleViewModeChange("line"),
+      },
+      {
+        label: tCommon("trendsDefaultRange", "Default Range"),
+        icon: CalendarIcon,
+        subItems: rangePresets.map((preset) => ({
+          key: preset.key,
+          label: tCommon(preset.i18nKey, preset.fallbackLabel),
+          active: defaultRangePreset === preset.key,
+          onClick: () => handleSelectDefaultRange(preset.key),
+        })),
       },
       { divider: true },
     ];
@@ -129,7 +171,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       return [...viewSwitchItems, ...exportMenuItems];
     }
     return [...viewSwitchItems, ...extraMenuItems, ...exportMenuItems];
-  }, [extraMenuItems, exportMenuItems, viewMode]);
+  }, [extraMenuItems, exportMenuItems, viewMode, defaultRangePreset, handleSelectDefaultRange, tCommon]);
 
   return (
     <div
@@ -165,7 +207,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               align="right"
               showChevron={false}
               title={`${title}`}
-              ariaLabel="Chart Options"
+              ariaLabel={tCommon("trendsChartOptions", "Chart Options")}
             />
           </div>
         </div>
@@ -178,7 +220,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               value={activeMetric}
               onChange={(val) => onMetricChange(val as MetricType)}
               size="xs"
-              ariaLabel="Metric Selection"
+              ariaLabel={tCommon("trendsMetricSelection", "Metric Selection")}
             />
           )}
 
@@ -191,7 +233,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               align="right"
               showChevron={false}
               title={`${title}`}
-              ariaLabel="Chart Options"
+              ariaLabel={tCommon("trendsChartOptions", "Chart Options")}
             />
           </div>
         </div>

@@ -4,6 +4,7 @@ import IconButton from "@/components/ui/IconButton";
 import CustomInput from "@/components/ui/custom-input";
 import { handleEnterFocusNext } from "@/utils/keyboardUtils";
 import { QURAN_RULES } from "../quranRules";
+import { useDailyProgressTranslation } from "../locales";
 
 export function RowDragHandle({
   draggable = false,
@@ -138,7 +139,7 @@ export function RowAddCircleButton({
       onClick={onAdd}
       title={title}
       ariaLabel={title}
-      className={`border theme-border hover:theme-bg-elevated hover:theme-text-primary shrink-0 ${className}`}
+      className={`border-0 ring-0 theme-bg-sub hover:theme-bg-elevated hover:theme-text-primary shrink-0 ${className}`}
     />
   );
 }
@@ -161,7 +162,7 @@ export function SectionHeaderBar({
       <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-2">
         {title}
         {count > 0 && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-bg-accent-soft theme-accent border theme-border font-mono shadow-xs">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-bg-accent-soft theme-accent border-0 ring-0 font-mono shadow-xs">
             {count}
           </span>
         )}
@@ -186,21 +187,22 @@ export function SectionHeaderBar({
 
 export function AddMoreSectionButton({
   onClick,
-  label = "+ Add More",
+  label,
   className = "",
 }: {
   onClick: () => void;
   label?: string;
   className?: string;
 }) {
+  const { t } = useDailyProgressTranslation();
   return (
     <div className={`flex justify-center sm:justify-start sm:pl-[72px] pt-2 mt-1 ${className}`}>
       <button
         type="button"
         onClick={onClick}
-        className="px-3.5 py-1.5 rounded-full border theme-border border-dashed hover:border-solid theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary text-xs font-semibold transition-all cursor-pointer shadow-xs"
+        className="px-3.5 py-1.5 rounded-full border-0 ring-0 theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary text-xs font-semibold transition-all cursor-pointer shadow-none"
       >
-        {label}
+        {label || t("addMore", "+ Add More")}
       </button>
     </div>
   );
@@ -390,7 +392,7 @@ export function ProgressNumberBox({
           {label}
         </label>
       )}
-      <div className="theme-bg-sub rounded-lg border theme-border hover:border-[var(--border-hover)] focus-within:border-[var(--accent-main)] overflow-hidden h-10 w-12 sm:w-14 shrink-0 transition-all flex items-center justify-center">
+      <div className="theme-input-surface theme-radius-input-md border-0 ring-0 hover:theme-input-hover focus-within:theme-input-focus overflow-hidden h-10 w-12 sm:w-14 shrink-0 transition-all flex items-center justify-center">
         <CustomInput
           id={id}
           type="number"
@@ -430,11 +432,12 @@ export function JuzInputBox({
   onWheel,
   ...props
 }: JuzInputBoxProps) {
+  const { t } = useDailyProgressTranslation();
   return (
     <ProgressNumberBox
       {...props}
       onWheel={onWheel}
-      label={showLabel ? "Juz" : undefined}
+      label={showLabel ? t("juzLabel", "Juz") : undefined}
       min={min}
       max={max}
       scrollable={!onWheel}
@@ -453,11 +456,12 @@ export function PageInputBox({
   onWheel,
   ...props
 }: PageInputBoxProps) {
+  const { t } = useDailyProgressTranslation();
   return (
     <ProgressNumberBox
       {...props}
       onWheel={onWheel}
-      label={showLabel ? "Page" : undefined}
+      label={showLabel ? t("pageLabel", "Page") : undefined}
       min={min}
       max={max}
       scrollable={!onWheel}

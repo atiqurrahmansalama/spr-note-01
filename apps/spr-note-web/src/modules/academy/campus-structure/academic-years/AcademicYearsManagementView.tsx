@@ -12,7 +12,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { SessionsIcon, PlusIcon } from '@/components/ui/Icons';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
-import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import FilterBox, { FILTER_GRID_COMPACT_CLASS } from '@/components/ui/FilterBox';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import { useRightSidebar } from '@/context/RightSidebarContext';
@@ -37,7 +38,7 @@ export default function AcademicYearsManagementView({
   const { t, formatNumber } = useTranslation('academy');
   const { t: tCampus } = useCampusStructureTranslation();
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useGlobalPageSearch();
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [systemFilter, setSystemFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -145,32 +146,33 @@ export default function AcademicYearsManagementView({
         </div>
       )}
 
-      {/* ─── FilterBox Toolbar ────────────────────────────────────────── */}
+      {/* Compact Borderless FilterBox Toolbar (Search powered by Global Search) */}
       {academicYears.length > 0 && (
-        <DataViewToolbar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={tCampus(
-            'searchYearsPlaceholder',
-            'Search academic years, Hijri span, or terms...'
-          )}
+        <FilterBox
+          variant="card"
+          showCardWrapper={true}
+          collapsible={false}
+          inlineActions={true}
           hasActiveFilters={hasFilters}
           onResetFilters={handleResetFilters}
-          filteredCount={filteredYears.length}
-          totalCount={academicYears.length}
-          itemLabel={tCampus('tabAcademicYears', 'Academic Years')}
-          filterElement={
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 w-full">
+          resetLabel={tCampus('clearFilters', 'Reset')}
+          className="!rounded-3xl p-3 @[520px]:p-4"
+          primaryRow={
+            <div className={FILTER_GRID_COMPACT_CLASS}>
               <CustomSelect
+                label={tCampus('statusLabel', 'Status')}
                 options={statusOptions}
                 value={statusFilter}
                 onChange={(val: any) => setStatusFilter(String(val || 'ALL'))}
+                searchable={false}
                 showBadge={false}
               />
               <CustomSelect
+                label={tCampus('termSystemLabel', 'Term System')}
                 options={systemOptions}
                 value={systemFilter}
                 onChange={(val: any) => setSystemFilter(String(val || 'ALL'))}
+                searchable={false}
                 showBadge={false}
               />
             </div>

@@ -674,6 +674,7 @@ export default function ProgressReportsView({
       <DailyClassroomFilterControls
         showCardWrapper={true}
         collapsible={true}
+        includeHierarchyInPrimary={true}
         defaultExpanded={false}
         storageKey={`spr_progress_reports_filters_expanded_${activeTenantId || 'default'}`}
         filterProps={effectiveFilterProps}

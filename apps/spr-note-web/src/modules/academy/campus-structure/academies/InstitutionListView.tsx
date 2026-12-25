@@ -18,7 +18,10 @@ import ActionMenu from '@/components/ui/ActionMenu';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataCardGrid from '@/components/ui/DataCardGrid';
 import DataTable from '@/components/ui/DataTable';
-import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import FilterBox from '@/components/ui/FilterBox';
+import ViewModeToggle from '@/components/ui/ViewModeToggle';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import {
@@ -70,7 +73,7 @@ export default function InstitutionListView({
   const [institutions, setInstitutions] = useState<InstitutionRecord[]>(initialCachedList);
   const [categories, setCategories] = useState<InstitutionCategoryRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(initialCachedList.length === 0);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useGlobalPageSearch();
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -84,6 +87,10 @@ export default function InstitutionListView({
     } catch {
       return 'grid';
     }
+  });
+
+  useGlobalRefreshListener(() => {
+    void fetchList();
   });
 
   const handleViewModeChange = (mode: 'grid' | 'table') => {
@@ -544,37 +551,35 @@ export default function InstitutionListView({
         </div>
       )}
 
-      <DataViewToolbar
-        searchLabel={t('searchAcademiesLabel', 'Search Academies')}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={t('searchAcademiesPlaceholder', 'Search academies by name, slug, phone...')}
-        viewMode={viewMode}
-        onViewModeChange={handleViewModeChange}
-        tableLabel={t('tableView', 'Table View')}
-        cardsLabel={t('cardsView', 'Cards View')}
-        onRefresh={fetchList}
-        loading={loading}
-        selectedCount={selectedIds.length}
-        selectedLabel={t('selectedCount', `${selectedIds.length} selected`, {
-          count: formatNumber(selectedIds.length),
-        })}
-        onClearSelection={() => setSelectedIds([])}
+      <FilterBox
+        variant="card"
+        showCardWrapper={true}
+        collapsible={false}
+        inlineActions={true}
         hasActiveFilters={hasFilters}
         onResetFilters={handleResetFilters}
-        filteredCount={filteredInstitutions.length}
-        totalCount={institutions.length}
-        itemLabel={t('academiesTitle', 'Academies')}
-        filterElement={
-          <div className="w-full @[480px]:max-w-[260px]">
+        resetLabel={t('clearFilters', 'Reset')}
+        className="!rounded-3xl p-3 @[520px]:p-4"
+        primaryRow={
+          <div className="w-full @[560px]:max-w-xs">
             <CustomSelect
               label={t('academyTypeLabel', 'Academy Type')}
               options={typeFilterOptions}
               value={typeFilter}
               onChange={(val: any) => setTypeFilter(String(val || 'ALL'))}
+              searchable={false}
               showBadge={false}
             />
           </div>
+        }
+        footerActions={
+          <ViewModeToggle
+            viewMode={viewMode}
+            onChange={handleViewModeChange}
+            tableLabel={t('tableView', 'Table')}
+            cardsLabel={t('cardsView', 'Cards')}
+            className="!py-1.5 !px-3 !rounded-xl"
+          />
         }
       />
 

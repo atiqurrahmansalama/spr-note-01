@@ -414,6 +414,7 @@ export default function AutocompleteDropdown({
             }}
             onClick={handleOpen}
             onBlur={(e) => {
+              if (!isUserTypingRef.current) return;
               const term = (e.target.value || '').trim();
               if (onQueryChange) onQueryChange(term);
               if (onChange && term) onChange(term);

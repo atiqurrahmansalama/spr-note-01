@@ -151,3 +151,18 @@ export const unassignBed = async (
   }
   return await response.json();
 };
+
+export const updateBedAllocation = async (
+  bedId: string | number,
+  payload: Record<string, unknown>
+): Promise<any> => {
+  const response = await fetchWithAuth(`/api/v1/academy/bed-allocations/${bedId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(extractApiErrorMessage(err, 'Failed to update bed allocation'));
+  }
+  return await response.json();
+};

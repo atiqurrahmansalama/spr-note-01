@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SUPPORTED_LANGUAGES } from "@/i18n/constants";
 import type { LanguageCode, LanguageConfig } from "@/i18n/types";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -6,7 +6,6 @@ import {
   detectScriptLanguage,
   extractNewlyTypedSegment,
   hasLettersForLanguage,
-  hasMultiLanguageContent,
   normalizeLocalizedValue,
   sanitizeScriptForLanguage,
   type LocalizedValue,
@@ -68,9 +67,7 @@ export function useCustomInputMultiLang({
     } catch {
       // Ignore storage errors
     }
-    const initialMap = normalizeLocalizedValue(value !== undefined ? value : defaultValue, currentLang);
-    if (requireEnglish && currentLang !== "en") return true;
-    return hasMultiLanguageContent(initialMap);
+    return false;
   });
 
   const toggleMultiLangExpanded = () => {
@@ -89,12 +86,6 @@ export function useCustomInputMultiLang({
     if (!isMultiLang) return null;
     return normalizeLocalizedValue(value !== undefined ? value : defaultValue, currentLang);
   }, [isMultiLang, value, defaultValue, currentLang]);
-
-  useEffect(() => {
-    if (isMultiLang && localizedMap && hasMultiLanguageContent(localizedMap)) {
-      setIsMultiLangExpanded(true);
-    }
-  }, [isMultiLang, localizedMap]);
 
   const primaryLang = useMemo<LanguageConfig | null>(() => {
     if (!isMultiLang) return null;

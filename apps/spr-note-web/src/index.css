@@ -881,56 +881,48 @@ html[dir="rtl"] {
 }
 
 html[lang="en"] {
-  --font-sans: var(--font-en, 'Outfit', system-ui, sans-serif);
+  --font-sans: var(--font-active, var(--font-en, 'Outfit', system-ui, sans-serif));
+  --font-mono: var(--font-active, var(--font-en, 'Outfit', system-ui, sans-serif));
 }
 
 html[lang="bn"] {
-  --font-sans: var(--font-bn, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif);
+  --font-sans: var(--font-active, var(--font-bn, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif));
+  --font-mono: var(--font-active, var(--font-bn, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif));
 }
 
 html[lang="ar"] {
-  --font-sans: var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', sans-serif);
+  --font-sans: var(--font-active, var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', sans-serif));
+  --font-mono: var(--font-active, var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', sans-serif));
 }
 
 html[lang="ur"] {
-  --font-sans: var(--font-ur, 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif);
+  --font-sans: var(--font-active, var(--font-ur, 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif));
+  --font-mono: var(--font-active, var(--font-ur, 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif));
   line-height: 1.75;
 }
 
-html[lang="en"] body,
-html[lang="en"] .font-sans,
-html[lang="en"] input,
-html[lang="en"] textarea,
-html[lang="en"] select,
-html[lang="en"] button {
-  font-family: var(--font-en, 'Outfit', system-ui, sans-serif);
-}
-
-html[lang="bn"] body,
-html[lang="bn"] .font-sans,
-html[lang="bn"] input,
-html[lang="bn"] textarea,
-html[lang="bn"] select,
-html[lang="bn"] button {
-  font-family: var(--font-bn, 'Hind Siliguri', 'Noto Sans Bengali', sans-serif);
-}
-
-html[lang="ar"] body,
-html[lang="ar"] .font-sans,
-html[lang="ar"] input,
-html[lang="ar"] textarea,
-html[lang="ar"] select,
-html[lang="ar"] button {
-  font-family: var(--font-ar, 'Tajawal', 'Amiri', 'Noto Naskh Arabic', sans-serif);
+/* Single Source of Truth: --font-active always drives chrome, buttons, inputs & numeric typography */
+body,
+header,
+nav,
+aside,
+.font-sans,
+.font-mono,
+input,
+textarea,
+select,
+button {
+  font-family: var(--font-active, var(--font-sans, 'Outfit', system-ui, sans-serif));
 }
 
 html[lang="ur"] body,
-html[lang="ur"] .font-sans,
+html[lang="ur"] header,
+html[lang="ur"] nav,
+html[lang="ur"] aside,
 html[lang="ur"] input,
 html[lang="ur"] textarea,
 html[lang="ur"] select,
 html[lang="ur"] button {
-  font-family: var(--font-ur, 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif);
   line-height: 1.75;
 }
 
@@ -941,6 +933,12 @@ html[lang="ur"] button {
 
 [dir="rtl"] .rtl\:text-left {
   text-align: left;
+}
+
+/* Global borderless button standard inside FilterBox */
+[data-component="filter-box"] button {
+  border-width: 0 !important;
+  outline: none !important;
 }
 
 /* Standard Enterprise Icon Button Feedback (Fully rounded, borderless, subtle light background on hover & touch) */

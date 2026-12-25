@@ -2,6 +2,7 @@ import React from "react";
 import { EditIcon, ClockIcon, CloseIcon } from "@/components/ui/Icons";
 import IconButton from "@/components/ui/IconButton";
 import { draftReport } from "@/utils/localStore";
+import { useDailyProgressTranslation } from "../locales";
 import type { DailyProgressDraft } from "../types";
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -14,6 +15,7 @@ export interface EditModeBannerProps {
 }
 
 export function EditModeBanner({ editingReport, onCancel }: EditModeBannerProps) {
+  const { t } = useDailyProgressTranslation();
   if (!editingReport) return null;
 
   const studentName =
@@ -47,7 +49,7 @@ export function EditModeBanner({ editingReport, onCancel }: EditModeBannerProps)
           <EditIcon className="w-4 h-4 theme-accent" />
         </div>
         <div className="text-xs theme-text-primary truncate font-medium">
-          <span>Editing report for </span>
+          <span>{t("editingReportFor", "Editing report for")} </span>
           <span className="font-bold theme-accent">{studentName}</span>
           {sessionStr && (
             <span className="theme-text-secondary"> · {sessionStr}</span>
@@ -55,8 +57,8 @@ export function EditModeBanner({ editingReport, onCancel }: EditModeBannerProps)
           {dateStr && (
             <span className="theme-text-secondary"> · {dateStr}</span>
           )}
-          <span className="ml-1.5 inline-block text-[10px] px-1.5 py-0.5 rounded-md font-semibold theme-bg-elevated border-0 uppercase tracking-wider">
-            {modeStr === "BOOK" ? "Book" : "Quran"}
+          <span className="ms-1.5 inline-block text-[10px] px-1.5 py-0.5 rounded-md font-semibold theme-bg-elevated border-0 uppercase tracking-wider">
+            {modeStr === "BOOK" ? t("modeBook", "Book") : t("modeQuran", "Quran")}
           </span>
         </div>
       </div>
@@ -66,7 +68,7 @@ export function EditModeBanner({ editingReport, onCancel }: EditModeBannerProps)
         className="theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated text-xs px-2.5 py-1 rounded-lg font-medium transition cursor-pointer shrink-0 flex items-center gap-1 border-0"
       >
         <CloseIcon className="w-3.5 h-3.5" />
-        <span>Cancel</span>
+        <span>{t("cancel", "Cancel")}</span>
       </button>
     </div>
   );
@@ -89,6 +91,7 @@ export function DraftRecoveryBanner({
   onDiscard,
   onDismiss,
 }: DraftRecoveryBannerProps) {
+  const { t, formatNumber } = useDailyProgressTranslation();
   if (!draftInfo || !Array.isArray(draftInfo) || draftInfo.length === 0) {
     return null;
   }
@@ -125,26 +128,28 @@ export function DraftRecoveryBanner({
       <div className="flex items-center gap-2 border-b theme-border pb-2">
         <ClockIcon className="w-4 h-4 theme-accent" />
         <h4 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-          Unsaved Drafts Found ({draftInfo.length})
+          {t("unsavedDraftsFound", "Unsaved Drafts Found ({count})", {
+            count: formatNumber(draftInfo.length),
+          })}
         </h4>
       </div>
       <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
         {draftInfo.map((draft) => {
           const infoText = draft.studentName
-            ? `Student: ${draft.studentName}`
+            ? t("draftStudentPrefix", "Student: {name}", { name: draft.studentName })
             : draft.bookTitle
-            ? `Book: ${draft.bookTitle}`
+            ? t("draftBookPrefix", "Book: {name}", { name: draft.bookTitle })
             : draft.lessonTitle
-            ? `Lesson: ${draft.lessonTitle}`
+            ? t("draftLessonPrefix", "Lesson: {name}", { name: draft.lessonTitle })
             : draft.comment
-            ? `Comment: "${draft.comment.substring(0, 24)}..."`
-            : "Unsaved Report Draft";
+            ? t("draftCommentPrefix", 'Comment: "{text}..."', { text: draft.comment.substring(0, 24) })
+            : t("draftFallback", "Unsaved Report Draft");
 
           const sessionText = draft.selectedSession ? ` · ${draft.selectedSession}` : "";
-          const modeBadge = draft.progressMode === "BOOK" ? "Book" : "Quran";
+          const modeBadge = draft.progressMode === "BOOK" ? t("modeBook", "Book") : t("modeQuran", "Quran");
           const timeStr = draft.savedAtTime
-            ? `Auto-saved at ${draft.savedAtTime}${draft.savedAtDate ? ` (${draft.savedAtDate})` : ""}`
-            : "Auto-saved draft";
+            ? `${t("autoSavedAt", "Auto-saved at {time}", { time: draft.savedAtTime })}${draft.savedAtDate ? ` (${draft.savedAtDate})` : ""}`
+            : t("autoSavedDraft", "Auto-saved draft");
 
           return (
             <div
@@ -181,17 +186,15 @@ export function DraftRecoveryBanner({
                   type="button"
                   onClick={() => onRecover(draft)}
                   className="theme-bg-accent hover:opacity-90 theme-accent-text text-[11px] sm:text-[10px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg font-semibold transition cursor-pointer active:scale-95 shadow"
-                  title="Load this draft into the current form"
                 >
-                  Recover
+                  {t("recover", "Recover")}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleOpenInNewTab(draft)}
                   className="theme-bg-elevated hover:theme-bg-accent-soft hover:theme-accent theme-text-primary text-[11px] sm:text-[10px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg font-semibold transition border-0 shadow-2xs cursor-pointer active:scale-95"
-                  title="Open this draft in a new tab"
                 >
-                  Open in New Tab
+                  {t("openInNewTab", "Open in New Tab")}
                 </button>
                 <div className="hidden sm:block">
                   <IconButton
@@ -199,8 +202,8 @@ export function DraftRecoveryBanner({
                     size="xs"
                     variant="ghost"
                     onClick={() => onDiscard(draft)}
-                    title="Discard Draft"
-                    ariaLabel="Discard Draft"
+                    title={t("discardDraft", "Discard Draft")}
+                    ariaLabel={t("discardDraft", "Discard Draft")}
                   />
                 </div>
               </div>

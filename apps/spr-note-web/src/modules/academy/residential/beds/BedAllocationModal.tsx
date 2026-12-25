@@ -1,13 +1,16 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import Modal from '@/components/ui/Modal';
 import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
+import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
 import TeacherSelect from '@/components/selectors/TeacherSelect';
+import StudentSelector from '@/components/selectors/StudentSelector';
 import { UserIcon, CheckIcon, TrashIcon } from '@/components/ui/Icons';
-import { residentialStore } from '@/stores/residentialStore';
-import { students as studentStore } from '@/stores/academic';
-import { useTenant } from '@/context/TenantContext';
+import { assignBed, unassignBed, updateBedAllocation } from '@/api/residential';
 import { useToast } from '@/context/ToastContext';
+import { useResidentialTranslation } from '../locales';
+import { getBedStatusTone } from '../utils';
 import type { BedAllocation } from '@/types/residential';
 
 export interface BedAllocationModalProps {
@@ -23,227 +26,218 @@ export default function BedAllocationModal({
   bed,
   onSaveSuccess,
 }: BedAllocationModalProps) {
-  const { activeTenantId } = useTenant();
+  const { t } = useResidentialTranslation();
   const { showToast } = useToast();
 
   const [allocType, setAllocType] = useState<'STUDENT' | 'STAFF'>('STUDENT');
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [selectedStudentName, setSelectedStudentName] = useState<string>('');
   const [selectedStaffId, setSelectedStaffId] = useState<string>('');
-  const [selectedStaffObj, setSelectedStaffObj] = useState<any>(null);
+  const [bedStatus, setBedStatus] = useState<string>('VACANT');
   const [remarks, setRemarks] = useState<string>('');
-  const [studentSearch, setStudentSearch] = useState<string>('');
-  const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [saving, setSaving] = useState<boolean>(false);
+
+  const allocOptions = useMemo(
+    () => [
+      { value: 'STUDENT', label: t('labels.allocationTypeStudent', 'Student Allocation') },
+      { value: 'STAFF', label: t('labels.allocationTypeStaff', 'Staff / Faculty Allocation') },
+    ],
+    [t]
+  );
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'OCCUPIED', label: t('bedStatuses.OCCUPIED', 'Occupied') },
+      { value: 'VACANT', label: t('bedStatuses.VACANT', 'Vacant') },
+      { value: 'RESERVED', label: t('bedStatuses.RESERVED', 'Reserved') },
+      { value: 'MAINTENANCE', label: t('bedStatuses.MAINTENANCE', 'Under Maintenance') },
+    ],
+    [t]
+  );
 
   useEffect(() => {
     if (isOpen && bed) {
       setAllocType(bed.staff ? 'STAFF' : 'STUDENT');
-      setSelectedStudentId(bed.student || '');
-      setSelectedStaffId(bed.staff || '');
+      setSelectedStudentId(bed.student ? String(bed.student) : '');
+      setSelectedStudentName(bed.student_name || '');
+      setSelectedStaffId(bed.staff ? String(bed.staff) : '');
+      setBedStatus(bed.status || 'VACANT');
       setRemarks(bed.remarks || '');
-      setStudentSearch(bed.student_name || '');
-
-      const stList = studentStore.getAll();
-      setAvailableStudents(stList || []);
     }
   }, [isOpen, bed]);
 
   if (!isOpen || !bed) return null;
 
-  const filteredStudents = availableStudents.filter((s) => {
-    if (!studentSearch.trim()) return true;
-    const q = studentSearch.toLowerCase();
-    const nameMatch = (s.name_en || s.name || s.label || '').toLowerCase().includes(q);
-    const uniqMatch = (s.uniq_id || '').toLowerCase().includes(q);
-    const classMatch = (s.student_class_name || s.class_name || '').toLowerCase().includes(q);
-    return nameMatch || uniqMatch || classMatch;
-  });
-
-  const handleAssign = () => {
-    setSaving(true);
-    try {
-      let studentData: any = null;
-      let staffData: any = null;
-
-      if (allocType === 'STUDENT') {
-        const found = availableStudents.find((s) => String(s.id) === String(selectedStudentId));
-        if (!found && !studentSearch.trim()) {
-          showToast('Please select or specify a student', 'warning');
-          setSaving(false);
-          return;
-        }
-        studentData = found || {
-          id: `stu_${Date.now()}`,
-          name_en: studentSearch.trim(),
-          uniq_id: 'STU-NEW',
-          student_class_name: 'Residential Student',
-        };
-      } else {
-        if (!selectedStaffId && !selectedStaffObj) {
-          showToast('Please select a staff member', 'warning');
-          setSaving(false);
-          return;
-        }
-        staffData = {
-          id: selectedStaffId,
-          name: selectedStaffObj?.name || selectedStaffObj?.label || selectedStaffObj?.username || 'Staff Member',
-        };
+  const handleAssign = async () => {
+    // Allow marking RESERVED / MAINTENANCE without occupant
+    if (bedStatus === 'RESERVED' || bedStatus === 'MAINTENANCE') {
+      setSaving(true);
+      try {
+        await updateBedAllocation(bed.id, {
+          status: bedStatus,
+          student: null,
+          staff: null,
+          remarks: remarks.trim(),
+        });
+        showToast(
+          t('toasts.bedStatusUpdated', 'Seat {{bed}} status updated.', { bed: bed.bed_number }),
+          'success'
+        );
+        window.dispatchEvent(new CustomEvent('spr_residential_updated'));
+        onSaveSuccess?.();
+        onClose();
+      } catch (err: any) {
+        showToast(err?.message || t('toasts.bedSaveFailed', 'Failed to update bed slot.'), 'error');
+      } finally {
+        setSaving(false);
       }
-
-      residentialStore.assignBed(activeTenantId, bed.id, studentData, staffData, remarks);
-      showToast(`Seat ${bed.bed_number} assigned successfully!`, 'success');
-      if (onSaveSuccess) onSaveSuccess();
-      onClose();
-    } catch {
-      showToast('Failed to assign bed slot', 'error');
-    } finally {
-      setSaving(false);
+      return;
     }
-  };
 
-  const handleUnassign = () => {
+    if (allocType === 'STUDENT' && !selectedStudentId) {
+      showToast(t('toasts.selectStudentWarning', 'Please select a student.'), 'warning');
+      return;
+    }
+    if (allocType === 'STAFF' && !selectedStaffId) {
+      showToast(t('toasts.selectStaffWarning', 'Please select a staff member.'), 'warning');
+      return;
+    }
+
     setSaving(true);
     try {
-      residentialStore.unassignBed(activeTenantId, bed.id, remarks);
-      showToast(`Seat ${bed.bed_number} vacated successfully.`, 'info');
-      if (onSaveSuccess) onSaveSuccess();
+      await assignBed(bed.id, {
+        ...(allocType === 'STUDENT'
+          ? { student_id: selectedStudentId }
+          : { staff_id: selectedStaffId }),
+        remarks: remarks.trim(),
+      });
+      showToast(
+        t('toasts.bedAssigned', 'Seat {{bed}} assigned successfully.', { bed: bed.bed_number }),
+        'success'
+      );
+      window.dispatchEvent(new CustomEvent('spr_residential_updated'));
+      onSaveSuccess?.();
       onClose();
-    } catch {
-      showToast('Failed to vacate bed', 'error');
+    } catch (err: any) {
+      showToast(err?.message || t('toasts.bedSaveFailed', 'Failed to update bed slot.'), 'error');
     } finally {
       setSaving(false);
     }
   };
+
+  const handleUnassign = async () => {
+    setSaving(true);
+    try {
+      await unassignBed(bed.id, { remarks: remarks.trim() });
+      showToast(
+        t('toasts.bedVacated', 'Seat {{bed}} vacated.', { bed: bed.bed_number }),
+        'info'
+      );
+      window.dispatchEvent(new CustomEvent('spr_residential_updated'));
+      onSaveSuccess?.();
+      onClose();
+    } catch (err: any) {
+      showToast(err?.message || t('toasts.bedSaveFailed', 'Failed to update bed slot.'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const subtitleParts = [
+    t('labels.roomLabelPrefix', 'Room {{num}}', { num: bed.room_number || '—' }),
+    bed.room_name || '',
+    bed.building_name || '',
+  ].filter(Boolean);
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Manage Seat: ${bed.bed_number}`}
-      subtitle={`Room ${bed.room_number || ''} ${bed.room_name ? `(${bed.room_name})` : ''} â€¢ ${bed.building_name || 'Residential Hall'}`}
+      title={t('labels.manageSeatTitle', 'Manage Seat: {{bed}}', { bed: bed.bed_number })}
+      subtitle={subtitleParts.join(' • ')}
       size="md"
       icon={UserIcon}
-      badge={bed.status}
+      badge={t(`bedStatuses.${bed.status}`, bed.status)}
       footer={null}
     >
-      <div className="space-y-4 text-left">
+      <div className="space-y-4 text-start">
         {/* Current Status Banner */}
-        <div className="p-3 rounded-xl theme-bg-sub border theme-border flex items-center justify-between shadow-2xs">
-          <div className="space-y-0.5">
+        <div className="p-3.5 rounded-2xl theme-bg-app flex items-center justify-between gap-2 border-0">
+          <div className="space-y-0.5 min-w-0">
             <span className="text-[10px] uppercase font-bold tracking-wider theme-text-secondary block">
-              Current Allocation
+              {t('labels.currentAllocation', 'Current Allocation')}
             </span>
-            <span className="text-xs font-bold theme-text-primary">
+            <span className="text-xs font-bold theme-text-primary truncate block">
               {bed.status === 'OCCUPIED'
                 ? bed.student_name
-                  ? `${bed.student_name} (${bed.student_uniq_id || 'Student'})`
-                  : `${bed.staff_name || 'Staff'}`
-                : 'Vacant (Available for allocation)'}
+                  ? `${bed.student_name}${bed.student_uniq_id ? ` (${bed.student_uniq_id})` : ''}`
+                  : bed.staff_name || '—'
+                : t('labels.vacantAvailable', 'Vacant (Available for allocation)')}
             </span>
           </div>
           <span
-            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
-              bed.status === 'OCCUPIED'
-                ? 'theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20'
-                : 'theme-bg-sub theme-text-secondary border theme-border'
-            }`}
+            className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 border-0 ${getBedStatusTone(
+              bed.status
+            )}`}
           >
-            {bed.status}
+            {t(`bedStatuses.${bed.status}`, bed.status)}
           </span>
         </div>
 
-        {/* Allocation Type Switcher */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl theme-bg-sub border theme-border">
-          <button
-            type="button"
-            onClick={() => setAllocType('STUDENT')}
-            className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-              allocType === 'STUDENT'
-                ? 'theme-bg-accent theme-accent-text shadow-2xs'
-                : 'theme-text-secondary hover:theme-text-primary'
-            }`}
-          >
-            Student Allocation
-          </button>
-          <button
-            type="button"
-            onClick={() => setAllocType('STAFF')}
-            className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-              allocType === 'STAFF'
-                ? 'theme-bg-accent theme-accent-text shadow-2xs'
-                : 'theme-text-secondary hover:theme-text-primary'
-            }`}
-          >
-            Staff / Faculty Allocation
-          </button>
-        </div>
+        {/* Status selector */}
+        <CustomSelect
+          label={t('labels.seatStatus', 'Seat Status')}
+          options={statusOptions}
+          value={bedStatus}
+          onChange={(val: string) => setBedStatus(val || 'OCCUPIED')}
+          searchable={false}
+        />
 
-        {allocType === 'STUDENT' ? (
-          <div className="space-y-3">
-            <div>
-              <CustomInput
-                label="Search / Specify Student"
-                placeholder="Type student name or ID..."
-                value={studentSearch}
-                onChange={(val: string) => {
-                  setStudentSearch(val);
-                  setSelectedStudentId('');
-                }}
-                icon={UserIcon}
-              />
-            </div>
-
-            {/* Quick Matching Student List */}
-            {filteredStudents.length > 0 && studentSearch.trim() && (
-              <div className="max-h-36 overflow-y-auto rounded-xl border theme-border theme-bg-surface p-1 space-y-1">
-                {filteredStudents.slice(0, 5).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedStudentId(s.id);
-                      setStudentSearch(s.name_en || s.name || s.label || '');
-                    }}
-                    className={`w-full text-left px-3 py-1.5 rounded-lg text-xs transition cursor-pointer flex items-center justify-between ${
-                      String(selectedStudentId) === String(s.id)
-                        ? 'theme-bg-accent theme-accent-text font-bold'
-                        : 'hover:theme-bg-sub theme-text-primary'
-                    }`}
-                  >
-                    <span>{s.name_en || s.name || s.label}</span>
-                    <span className="text-[10px] opacity-75">
-                      {s.uniq_id ? `${s.uniq_id} â€¢ ` : ''}
-                      {s.student_class_name || s.class_name || ''}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div>
-            <TeacherSelect
-              label="Select Resident Staff / Faculty"
-              value={selectedStaffId}
-              onChange={(val: string, obj: any) => {
-                setSelectedStaffId(val);
-                setSelectedStaffObj(obj);
-              }}
-              searchable={true}
+        {bedStatus !== 'RESERVED' && bedStatus !== 'MAINTENANCE' && (
+          <>
+            <SegmentedSwitch
+              options={allocOptions}
+              value={allocType}
+              onChange={(val: string) => setAllocType(val as 'STUDENT' | 'STAFF')}
+              fullWidth
             />
-          </div>
+
+            {allocType === 'STUDENT' ? (
+              <StudentSelector
+                label={t('labels.selectStudent', 'Select Student')}
+                studentId={selectedStudentId}
+                studentName={selectedStudentName}
+                onStudentSelect={(selected) => {
+                  if (typeof selected === 'string') {
+                    setSelectedStudentId('');
+                    setSelectedStudentName(selected);
+                  } else {
+                    setSelectedStudentId(selected?.id ? String(selected.id) : '');
+                    setSelectedStudentName(
+                      selected?.name_en || selected?.name || selected?.label || ''
+                    );
+                  }
+                }}
+              />
+            ) : (
+              <TeacherSelect
+                label={t('labels.selectStaff', 'Select Resident Staff / Faculty')}
+                value={selectedStaffId}
+                onChange={(val: string) => setSelectedStaffId(val || '')}
+                searchable={false}
+              />
+            )}
+          </>
         )}
 
-        <div>
-          <CustomInput
-            label="Remarks / Assignment Notes"
-            placeholder="e.g. Senior Proctor, Special Care, Room Prefect..."
-            value={remarks}
-            onChange={(val: string) => setRemarks(val)}
-          />
-        </div>
+        <CustomInput
+          label={t('labels.remarks', 'Remarks / Assignment Notes')}
+          placeholder={t('labels.remarksPlaceholder', 'e.g. Senior Proctor, Special Care, Room Prefect...')}
+          value={remarks}
+          onChange={(val: string) => setRemarks(val)}
+        />
 
-        <div className="pt-4 border-t theme-border flex items-center justify-between gap-2.5">
+        <div className="pt-3 flex items-center justify-between gap-2.5">
           {bed.status === 'OCCUPIED' ? (
             <CustomButton
               type="button"
@@ -253,20 +247,15 @@ export default function BedAllocationModal({
               onClick={handleUnassign}
               loading={saving}
             >
-              Vacate Seat
+              {t('actions.vacateSeat', 'Vacate Seat')}
             </CustomButton>
           ) : (
             <div />
           )}
 
           <div className="flex items-center gap-2">
-            <CustomButton
-              type="button"
-              variant="sub"
-              size="md"
-              onClick={onClose}
-            >
-              Cancel
+            <CustomButton type="button" variant="sub" size="md" onClick={onClose}>
+              {t('actions.cancel', 'Cancel')}
             </CustomButton>
             <CustomButton
               type="button"
@@ -276,7 +265,7 @@ export default function BedAllocationModal({
               loading={saving}
               icon={CheckIcon}
             >
-              Confirm Allocation
+              {t('actions.confirmAllocation', 'Confirm Allocation')}
             </CustomButton>
           </div>
         </div>

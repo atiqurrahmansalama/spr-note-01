@@ -365,7 +365,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     defaultColSpan: 4,
     minColSpan: 1,
     maxColSpan: 4,
-    minHeight: 160,
+    minHeight: 110,
     maxHeight: 860,
     widgetFeatureKey: 'dashboard_widget_quick_actions',
     requiredFeatureKey: 'nav_dashboard',

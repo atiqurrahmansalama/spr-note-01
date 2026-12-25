@@ -3,7 +3,7 @@ import { PageContainer } from '../../../../components/layout';
 import PageHeader from '../../../../components/ui/PageHeader';
 import CustomButton from '../../../../components/ui/CustomButton';
 import CustomSelect from '../../../../components/ui/CustomSelect';
-import DataViewToolbar from '../../../../components/ui/DataViewToolbar';
+import FilterBox, { FILTER_GRID_COMPACT_CLASS } from '../../../../components/ui/FilterBox';
 import EmptyState from '../../../../components/ui/EmptyState';
 import DeleteImpactModal from '../../../../components/common/DeleteImpactModal';
 import ExamFormDrawer from './ExamFormDrawer';
@@ -18,16 +18,8 @@ import { useTranslation } from '@/i18n';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { examStore } from '@/stores/examStore';
 import useExamData from '../../hooks/useExamData';
+import { useExamSchedulesTranslation } from '../../locales';
 import { Exam, ExamDetailsViewProps, SelectOption } from './types';
-
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: 'ALL', label: 'All Statuses' },
-  { value: 'DRAFT', label: 'Draft Setup' },
-  { value: 'MARK_ENTRY', label: 'Mark Entry Open' },
-  { value: 'FIRST_PUBLISHED', label: '1st Published (Review Window)' },
-  { value: 'UNDER_REVIEW', label: 'Under Review' },
-  { value: 'FINAL_PUBLISHED', label: 'Final Published & Certified' },
-];
 
 /**
  * ExamDetailsView
@@ -43,6 +35,7 @@ export default function ExamDetailsView({
   onNavigateToTabulation,
 }: ExamDetailsViewProps) {
   const { language } = useTranslation();
+  const { t } = useExamSchedulesTranslation();
   const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const {
@@ -57,21 +50,32 @@ export default function ExamDetailsView({
     refreshExamData,
   } = useExamData();
 
+  const statusOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'ALL', label: t('allStatuses', 'All Statuses') },
+      { value: 'DRAFT', label: t('statusDraft', 'Draft Setup') },
+      { value: 'MARK_ENTRY', label: t('statusMarkEntry', 'Mark Entry Open') },
+      { value: 'FIRST_PUBLISHED', label: t('statusFirstPublished', '1st Published (Review Window)') },
+      { value: 'UNDER_REVIEW', label: t('statusUnderReview', 'Under Review') },
+      { value: 'FINAL_PUBLISHED', label: t('statusFinalPublished', 'Final Published & Certified') },
+    ],
+    [t]
+  );
+
   const getExamTitle = (name: any) => {
     if (!name) return 'Examination';
     if (typeof name === 'string') return name;
     return getLocalizedValue(name, language as any) || 'Examination';
   };
 
-  // Filters State
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  // Filters State (Search bar intentionally removed — use Global Search Ctrl+K)
   const [selectedYearFilter, setSelectedYearFilter] = useState<string>('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('ALL');
 
   // Delete Impact Modal States
   const [examToDelete, setExamToDelete] = useState<Exam | null>(null);
 
-  // ── Global Drawer Registrations ───────────────────────────────────────────────
+  // Global Drawer Registration
   useDrawerRegistration(
     'exam_session',
     (params) => {
@@ -122,19 +126,16 @@ export default function ExamDetailsView({
 
   // Filter Active Check
   const isFilterActive = Boolean(
-    (searchQuery && searchQuery.trim()) ||
     (selectedYearFilter && selectedYearFilter !== '') ||
     (selectedStatusFilter && selectedStatusFilter !== 'ALL')
   );
 
   const activeFilterCount = [
-    Boolean(searchQuery && searchQuery.trim()),
     Boolean(selectedYearFilter && selectedYearFilter !== ''),
     Boolean(selectedStatusFilter && selectedStatusFilter !== 'ALL'),
   ].filter(Boolean).length;
 
   const handleResetFilters = () => {
-    setSearchQuery('');
     setSelectedYearFilter('');
     setSelectedStatusFilter('ALL');
   };
@@ -144,21 +145,9 @@ export default function ExamDetailsView({
     return exams.filter((e: Exam) => {
       if (selectedYearFilter && String(e.academicYearId) !== String(selectedYearFilter)) return false;
       if (selectedStatusFilter && selectedStatusFilter !== 'ALL' && e.status !== selectedStatusFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const examNameStr =
-          typeof e.name === 'string'
-            ? e.name
-            : Object.values(e.name || {}).filter(Boolean).join(' ');
-        const matchName = examNameStr.toLowerCase().includes(q);
-        const matchCode = e.code?.toLowerCase().includes(q);
-        const matchYear = e.academicYearName?.toLowerCase().includes(q);
-        const matchDept = e.departmentName?.toLowerCase().includes(q);
-        if (!matchName && !matchCode && !matchYear && !matchDept) return false;
-      }
       return true;
     });
-  }, [exams, selectedYearFilter, selectedStatusFilter, searchQuery]);
+  }, [exams, selectedYearFilter, selectedStatusFilter]);
 
   const handleOpenNewExam = () => {
     openDrawer('exam_session', { mode: 'add' });
@@ -190,11 +179,11 @@ export default function ExamDetailsView({
 
   return (
     <PageContainer isEmbedded={isEmbedded} maxWidth="7xl">
-      {/* ── 1. Optional Standard PageHeader (When viewed standalone) ── */}
+      {/* 1. Optional Standard PageHeader (When viewed standalone) */}
       {!hideHeader && (
         <PageHeader
-          title="Exam Details & Sessions"
-          subtitle="Configure examination terms, link participating classes, define subject full marks, and manage result lifecycles."
+          title={t('tabDetails', 'Exam Details')}
+          subtitle={t('hubSubtitle', 'Configure examination terms, link participating classes, define subject full marks, and manage result lifecycles.')}
           icon={CalendarIcon}
           actions={
             <CustomButton
@@ -202,77 +191,66 @@ export default function ExamDetailsView({
               size="sm"
               icon={PlusIcon}
               onClick={handleOpenNewExam}
+              className="border-0 ring-0"
             >
-              Create Examination
+              {t('createExamination', 'Create Examination')}
             </CustomButton>
           }
         />
       )}
 
-      {/* ── 2. Enterprise Data View Toolbar (Search, Academic Year & Status Filters, Live Counters & Reset) ── */}
-      <DataViewToolbar
-        searchLabel="Search"
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search by exam name, code, session or department..."
-        searchSpanClassName="col-span-1 sm:col-span-2 lg:col-span-2"
-        filterGridClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-        stackedSwitcher={true}
-        filteredCount={filteredExams.length}
-        totalCount={exams.length}
-        itemLabel={filteredExams.length === 1 ? 'exam session' : 'exam sessions'}
+      {/* 2. Modern Borderless Soft-Surface FilterBox (No Search Bar) */}
+      <FilterBox
+        inlineActions={true}
         hasActiveFilters={isFilterActive}
-        onResetFilters={handleResetFilters}
         activeFilterCount={activeFilterCount}
-        customFilters={
-          <>
-            <div>
-              <CustomSelect
-                label="Academic Year"
-                options={[{ value: '', label: 'All Academic Years' }, ...academicYearOptions]}
-                value={selectedYearFilter}
-                onChange={(val: string) => setSelectedYearFilter(val || '')}
-                size="md"
-              />
-            </div>
-
-            <div>
-              <CustomSelect
-                label="Lifecycle Status"
-                options={STATUS_OPTIONS}
-                value={selectedStatusFilter}
-                onChange={(val: string) => setSelectedStatusFilter(val || 'ALL')}
-                size="md"
-              />
-            </div>
-          </>
+        onResetFilters={handleResetFilters}
+        resetLabel={t('reset', 'Reset')}
+        primaryRow={
+          <div className={FILTER_GRID_COMPACT_CLASS}>
+            <CustomSelect
+              label={t('academicYear', 'Academic Year')}
+              options={[{ value: '', label: t('allAcademicYears', 'All Academic Years') }, ...academicYearOptions]}
+              value={selectedYearFilter}
+              onChange={(val: string) => setSelectedYearFilter(val || '')}
+              size="md"
+            />
+            <CustomSelect
+              label={t('lifecycleStatus', 'Lifecycle Status')}
+              options={statusOptions}
+              value={selectedStatusFilter}
+              onChange={(val: string) => setSelectedStatusFilter(val || 'ALL')}
+              size="md"
+            />
+          </div>
         }
       />
 
-      {/* ── 3. Examination Cards List ── */}
+      {/* 3. Examination Cards List */}
       {filteredExams.length === 0 ? (
         <EmptyState
           icon={CalendarIcon}
           iconVariant="glow"
           size="lg"
-          title="No Examination Sessions Found"
+          title={t('noExamsFoundTitle', 'No Examination Sessions Found')}
           description={
             isFilterActive
-              ? 'No examination sessions match your active filters. Try resetting your search filters.'
-              : 'Create your first term examination session to configure subjects and start recording marks.'
+              ? t('noExamsFoundFiltered', 'No examination sessions match your active filters. Try resetting your filters.')
+              : t('noExamsFoundInitial', 'Create your first term examination session to configure subjects and start recording marks.')
           }
-          variant="dashed"
           className="rounded-3xl"
           action={{
-            label: isFilterActive ? 'Reset Active Filters' : 'Create First Examination',
+            label: isFilterActive
+              ? t('resetActiveFilters', 'Reset Active Filters')
+              : t('createFirstExam', 'Create First Examination'),
             icon: isFilterActive ? undefined : PlusIcon,
             onClick: isFilterActive ? handleResetFilters : handleOpenNewExam,
-            variant: isFilterActive ? 'sub' : 'primary',
+            variant: isFilterActive ? 'app' : 'primary',
             size: 'sm',
           }}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {filteredExams.map((exam: Exam) => {
             const currentSubjects = examSubjects.filter((s: any) => String(s.examId) === String(exam.id));
 
@@ -294,19 +272,22 @@ export default function ExamDetailsView({
         </div>
       )}
 
-      {/* ── 4. Standard DeleteImpactModal for Examination Session Deletion ── */}
+      {/* 4. Standard DeleteImpactModal for Examination Session Deletion */}
       <DeleteImpactModal
         isOpen={Boolean(examToDelete)}
         onClose={() => setExamToDelete(null)}
         onConfirm={handleConfirmDeleteExam}
-        title="Delete Examination Session?"
-        subtitle={`You are about to permanently delete "${getExamTitle(examToDelete?.name)}".`}
+        title={t('deleteExamTitle', 'Delete Examination Session?')}
+        subtitle={getExamTitle(examToDelete?.name)}
         entityName={getExamTitle(examToDelete?.name)}
-        entityType="Examination Session"
+        entityType={t('tabDetails', 'Examination Session')}
         requireAck={false}
         requireNameMatch={false}
-        confirmButtonText="Delete Examination"
-        warningMessage="Permanently deleting this examination session will remove all associated subject routine schedules, invigilator assignments, recorded marks, and tabulation entries."
+        confirmButtonText={t('deleteExamConfirm', 'Delete Examination')}
+        warningMessage={t(
+          'deleteExamWarning',
+          'Permanently deleting this examination session will remove all associated subject routine schedules, invigilator assignments, recorded marks, and tabulation entries.'
+        )}
       />
     </PageContainer>
   );

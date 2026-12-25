@@ -107,6 +107,7 @@ export interface DailyClassroomFilterControlsProps {
         timezoneLink: string;
       }) => React.ReactNode);
   extraFields?: React.ReactNode;
+  footerActions?: React.ReactNode;
   children?:
     | React.ReactNode
     | ((props: { moreButton: React.ReactNode; isExpanded: boolean; hasVisibleScope: boolean }) => React.ReactNode);
@@ -160,6 +161,9 @@ export interface DailyClassroomFilterControlsProps {
 
   // Unified top mode for Lesson Management
   layoutMode?: 'progress_collapsible' | 'unified_top';
+  moveDateToSecondary?: boolean;
+  primaryGridClassName?: string;
+  includeHierarchyInPrimary?: boolean;
   hasActiveFilters?: boolean;
   onResetFilters?: () => void;
   activeFilterCount?: number;
@@ -207,6 +211,7 @@ export default function DailyClassroomFilterControls({
   sessionControl,
   customDateComponent,
   extraFields,
+  footerActions,
   children,
 
   // Date
@@ -258,6 +263,9 @@ export default function DailyClassroomFilterControls({
 
   // Layout mode & reset
   layoutMode = filterProps?.layoutMode ?? 'progress_collapsible',
+  moveDateToSecondary = false,
+  primaryGridClassName,
+  includeHierarchyInPrimary = false,
   hasActiveFilters = filterProps?.hasActiveFilters ?? false,
   onResetFilters = filterProps?.onResetFilters,
   activeFilterCount = filterProps?.activeFilterCount ?? 0,
@@ -387,21 +395,24 @@ export default function DailyClassroomFilterControls({
     return fromStaff?.name_en || fromStaff?.name || fromStaff?.full_name || '';
   }, [selectedTeacherId, teacherSelectOptions, academicData]);
 
+  const hasDateControl = Boolean(customDateComponent || showDate);
   const scopeItems: FilterBoxScopeItem[] = useMemo(() => {
     const items: FilterBoxScopeItem[] = [];
+    if (moveDateToSecondary && hasDateControl && selectedDate) {
+      items.push({ label: 'Date', value: selectedDate });
+    }
     if (activeDepartmentLabel) items.push({ label: 'Dept', value: activeDepartmentLabel });
     if (activeClassLabel) items.push({ label: 'Class', value: activeClassLabel });
     if (activeSectionLabel) items.push({ label: 'Sec', value: activeSectionLabel });
     if (activeGroupLabel) items.push({ label: 'Group', value: activeGroupLabel });
     if (activeTeacherLabel) items.push({ label: 'Teacher', value: activeTeacherLabel });
     return items;
-  }, [activeDepartmentLabel, activeClassLabel, activeSectionLabel, activeGroupLabel, activeTeacherLabel]);
+  }, [moveDateToSecondary, hasDateControl, selectedDate, activeDepartmentLabel, activeClassLabel, activeSectionLabel, activeGroupLabel, activeTeacherLabel]);
 
   const isUnifiedTop = layoutMode === 'unified_top';
   const effectiveStudent = studentControl || searchControl;
   const effectiveSession = sessionControl || extraFields;
 
-  const hasDateControl = Boolean(customDateComponent || showDate);
   const dateControlNode = hasDateControl ? (
     customDateComponent ? (
       typeof customDateComponent === 'function'
@@ -428,16 +439,23 @@ export default function DailyClassroomFilterControls({
     ) : null
   ) : null;
 
-  const primaryActiveCount = [hasDateControl, Boolean(effectiveStudent), Boolean(effectiveSession)].filter(Boolean).length;
+  const hasTeacherSlot = Boolean(teacherControl || hasTeachers);
+  const primaryActiveCount = [
+    !moveDateToSecondary && hasDateControl,
+    Boolean(effectiveStudent),
+    Boolean(effectiveSession),
+    includeHierarchyInPrimary && hasTeacherSlot,
+  ].filter(Boolean).length;
 
   const primaryGridClass =
-    primaryActiveCount >= 3
+    primaryGridClassName ||
+    (primaryActiveCount >= 4
+      ? 'grid-cols-2 @[760px]:grid-cols-4'
+      : primaryActiveCount === 3
       ? 'grid-cols-1 @[640px]:grid-cols-3'
       : primaryActiveCount === 2
       ? 'grid-cols-1 @[640px]:grid-cols-2'
-      : 'grid-cols-1';
-
-  const hasTeacherSlot = Boolean(teacherControl || hasTeachers);
+      : 'grid-cols-1');
   const teacherControlNode = hasTeacherSlot ? (
     teacherControl ? (
       teacherControl
@@ -499,6 +517,7 @@ export default function DailyClassroomFilterControls({
       sectionPlaceholder={sectionPlaceholder}
       groupPlaceholder={groupPlaceholder}
       size="md"
+      leadingSlot={moveDateToSecondary && hasDateControl ? dateControlNode : undefined}
       trailingSlot={isUnifiedTop ? dateControlNode : teacherControlNode}
     />
   );
@@ -508,8 +527,8 @@ export default function DailyClassroomFilterControls({
     unifiedHierarchyNode
   ) : (
     <div className={`grid ${primaryGridClass} gap-2.5 sm:gap-3 w-full items-end`}>
-      {/* Slot 1: Date */}
-      {hasDateControl && <div className="col-span-1">{dateControlNode}</div>}
+      {/* Slot 1: Date (kept on Line 1 unless moved into More Filters) */}
+      {!moveDateToSecondary && hasDateControl && <div className="col-span-1">{dateControlNode}</div>}
 
       {/* Slot 2: Student */}
       {effectiveStudent && (
@@ -524,11 +543,52 @@ export default function DailyClassroomFilterControls({
           {effectiveSession}
         </div>
       )}
+
+      {/* Slot 4 (Optional): Teacher on Line 1 for 4-column Progress Reports layout */}
+      {includeHierarchyInPrimary && hasTeacherSlot && teacherControlNode && (
+        <div className="col-span-1">
+          {teacherControlNode}
+        </div>
+      )}
     </div>
   );
 
   // Secondary Row Controls (Collapsible in Progress mode; omitted in unified_top mode)
-  const secondaryRow = isUnifiedTop ? undefined : unifiedHierarchyNode;
+  const secondaryRow = isUnifiedTop ? undefined : includeHierarchyInPrimary ? (
+    <AcademicHierarchyFilter
+      departmentId={selectedDepartmentId}
+      classId={selectedClassId}
+      sectionId={selectedSectionId}
+      groupId={selectedGroupId}
+      onDepartmentChange={onDepartmentChange}
+      onClassChange={onClassChange}
+      onSectionChange={onSectionChange}
+      onGroupChange={onGroupChange}
+      departments={academicData.departments}
+      classes={academicData.classes}
+      sections={academicData.sections}
+      groups={academicData.groups}
+      departmentOptions={academicData.departments?.length ? undefined : departmentSelectOptions}
+      classOptions={academicData.classes?.length ? undefined : classSelectOptions}
+      sectionOptions={academicData.sections?.length ? undefined : sectionSelectOptions}
+      groupOptions={academicData.groups?.length ? undefined : groupSelectOptions}
+      allowAllDepartments={true}
+      allowAllClasses={allowAllClasses}
+      allowAllSections={allowAllSections}
+      allowAllGroups={allowAllGroups}
+      departmentLabel={departmentLabel}
+      classLabel={classLabel}
+      sectionLabel={sectionLabel}
+      groupLabel={groupLabel}
+      departmentPlaceholder={departmentPlaceholder}
+      classPlaceholder={classPlaceholder}
+      sectionPlaceholder={sectionPlaceholder}
+      groupPlaceholder={groupPlaceholder}
+      size="md"
+    />
+  ) : (
+    unifiedHierarchyNode
+  );
 
   return (
     <FilterBox
@@ -546,6 +606,7 @@ export default function DailyClassroomFilterControls({
       hasActiveFilters={hasActiveFilters}
       onResetFilters={onResetFilters}
       activeFilterCount={activeFilterCount}
+      footerActions={footerActions}
     >
       {({ moreButton, isExpanded, hasVisibleScope }) => (
         <>
@@ -563,14 +624,22 @@ export default function DailyClassroomFilterControls({
               onPeriodChange={onPeriodChange}
               getSlotCount={getSlotCount}
               getPeriodSubtitle={getPeriodSubtitle}
-              headerRightAction={moreButton}
+              headerRightAction={
+                footerActions || moreButton ? (
+                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                    {footerActions}
+                    {moreButton}
+                  </div>
+                ) : null
+              }
             />
           )}
 
-          {/* Always render More / Hide More button cleanly when collapsible & not handled by period switcher or render-prop children */}
-          {!showPeriodSwitcher && typeof children !== 'function' && moreButton && (
-            <div className="pt-1 flex items-center justify-end gap-2 text-xs select-none">
-              {moreButton}
+          {/* Always render footerActions / More button cleanly when collapsible & not handled by period switcher or render-prop children */}
+          {!showPeriodSwitcher && typeof children !== 'function' && (moreButton || footerActions) && (
+            <div className="pt-1 flex items-center justify-between gap-2 text-xs select-none flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">{footerActions}</div>
+              {moreButton && <div className="flex items-center gap-2 ms-auto">{moreButton}</div>}
             </div>
           )}
         </>

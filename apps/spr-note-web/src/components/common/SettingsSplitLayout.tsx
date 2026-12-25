@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import PageHeader from "../ui/PageHeader";
 import CustomInput from "../ui/custom-input";
 import SettingsMenuList, { type SettingsMenuGroup, type SettingsMenuItem } from "./SettingsMenuList";
+import { PAGE_CONTAINER_MAX_WIDTH_CLASS } from "../layout/PageContainer";
+import { useTranslation } from "@/i18n";
 
 export interface SettingsSectionItem {
   id: string;
@@ -53,6 +55,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
   className = "",
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const { t } = useTranslation("navigation");
   const [containerWidth, setContainerWidth] = useState<number>(1200);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showCompactDetailLocal, setShowCompactDetailLocal] = useState<boolean>(false);
@@ -136,14 +139,14 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
       groups={menuGroups}
       activeItemId={effectiveActiveItemId}
       onSelectItem={(item) => handleSelectSection(item.id)}
-      emptyText="No matching settings found"
+      emptyText={t("noMatchingSettings", "No matching settings found")}
     />
   );
 
   return (
     <div
       ref={containerRef}
-      className={`w-full max-w-7xl mx-auto py-3 sm:py-5 px-3 sm:px-6 space-y-5 font-sans text-left theme-text-primary animate-fade-in select-none min-w-0 ${
+      className={`w-full ${PAGE_CONTAINER_MAX_WIDTH_CLASS} mx-auto py-3 sm:py-5 px-2 sm:px-4 md:px-6 space-y-5 font-sans text-left theme-text-primary animate-fade-in select-none min-w-0 ${
         isCompact ? "pb-16" : "h-full min-h-0 flex flex-col"
       } ${className}`}
     >
@@ -167,7 +170,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
                   type="search"
                   value={searchQuery}
                   onChange={(val: any) => setSearchQuery(val)}
-                  placeholder="Search settings..."
+                  placeholder={t("searchSettingsPlaceholder", "Search settings...")}
                 />
               )}
 
@@ -203,7 +206,7 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
                     type="search"
                     value={searchQuery}
                     onChange={(val: any) => setSearchQuery(val)}
-                    placeholder="Search settings..."
+                    placeholder={t("searchSettingsPlaceholder", "Search settings...")}
                   />
                 </div>
               )}

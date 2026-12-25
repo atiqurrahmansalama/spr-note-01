@@ -431,7 +431,7 @@ export const StaffOnboardingView: React.FC = () => {
     : 'staff-wizard-new';
 
   return (
-    <PageContainer className="pb-12 sm:pb-16">
+    <PageContainer size={activeTab === 'quick' ? 'medium' : 'wide'} className="pb-12 sm:pb-16">
       {/* Mode Tab Switcher with Built-in Inline Action Button */}
       <TabSwitcher
         tabs={tabsList}

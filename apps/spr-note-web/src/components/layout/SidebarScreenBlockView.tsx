@@ -14,6 +14,7 @@ import { triggerGlobalRefresh } from "../../hooks/useGlobalRefresh";
 import { useRightSidebar } from "../../context/RightSidebarContext";
 import { useToast } from "../../context/ToastContext";
 import { useTranslation } from "../../i18n";
+import { useFont } from "../../context/useFont";
 
 export interface SidebarScreenBlockViewProps {
   title?: React.ReactNode;
@@ -50,6 +51,7 @@ export default function SidebarScreenBlockView({
   const { t } = useTranslation("navigation");
   const { showToast } = useToast();
   const { isRightSidebarOpen, closeRightSidebar } = useRightSidebar();
+  const { activeFont, fontRevision } = useFont();
   const shouldDisableDock = isDockDisabled || isRightSidebarOpen;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -109,7 +111,10 @@ export default function SidebarScreenBlockView({
   };
 
   return (
-    <div className={`w-full h-full theme-bg-app flex flex-col overflow-hidden relative @container min-w-0 ${
+    <div
+      data-font-rev={fontRevision}
+      style={{ fontFamily: activeFont.css }}
+      className={`w-full h-full theme-bg-app flex flex-col overflow-hidden relative @container min-w-0 ${
       dockPosition === "right" ? "z-50 border-l theme-border shadow-2xl" : ""
     }`}>
       {/* Header Bar with Back Button, Localized Breadcrumbs, and Inline Global Search */}

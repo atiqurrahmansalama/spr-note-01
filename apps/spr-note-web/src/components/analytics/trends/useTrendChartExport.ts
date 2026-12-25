@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, RefObject } from "react";
 import html2canvas from "html2canvas-pro";
+import { useTranslation } from "@/i18n";
 import { TrendDataPoint, ChartSeriesConfig, MetricType } from "../types";
 import { ActionMenuItem } from "@/components/ui/ActionMenu";
 import {
@@ -54,6 +55,7 @@ export function useTrendChartExport({
 }: UseTrendChartExportOptions) {
   const dataPoints = propDataPoints || legacyTrendPoints || [];
   const activeMetric = propActiveMetric || legacyMetric || "combined";
+  const { t } = useTranslation("common");
 
   const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
 
@@ -327,25 +329,27 @@ export function useTrendChartExport({
     () => [
       {
         id: "copy-image",
-        label: copiedSuccess ? "Copied!" : "Copy Image to Clipboard",
+        label: copiedSuccess
+          ? t("trendsCopied", "Copied!")
+          : t("trendsCopyImage", "Copy Image to Clipboard"),
         icon: copiedSuccess ? CheckIcon : CopyIcon,
         onClick: copyChartCanvasToClipboard,
       },
       {
         id: "download-png",
-        label: "Download as PNG",
+        label: t("trendsDownloadPng", "Download as PNG"),
         icon: DownloadIcon,
         onClick: handleExportPNG,
       },
       {
         id: "export-csv",
-        label: "Export Data as CSV",
+        label: t("trendsExportCsv", "Export Data as CSV"),
         icon: FileTextIcon,
         onClick: handleExportCSV,
       },
       {
         id: "share-chart",
-        label: "Share Chart",
+        label: t("trendsShareChart", "Share Chart"),
         icon: ShareIcon,
         onClick: handleShareChart,
       },
@@ -356,6 +360,7 @@ export function useTrendChartExport({
       handleExportPNG,
       handleExportCSV,
       handleShareChart,
+      t,
     ]
   );
 

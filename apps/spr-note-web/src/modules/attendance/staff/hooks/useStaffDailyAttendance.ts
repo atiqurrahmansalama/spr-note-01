@@ -217,7 +217,15 @@ export function useStaffDailyAttendance({
     }
   });
 
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return !(Array.isArray(parsed?.staffList) && parsed.staffList.length > 0);
+    } catch {
+      return true;
+    }
+  });
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -226,6 +234,14 @@ export function useStaffDailyAttendance({
   );
 
   const activeRequestRef = useRef<number>(0);
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const staffCountRef = useRef(staffList.length);
+  staffCountRef.current = staffList.length;
+  const recordsMapRef = useRef(recordsMap);
+  recordsMapRef.current = recordsMap;
 
   // Sync timing policy reactively
   useEffect(() => {
@@ -272,10 +288,17 @@ export function useStaffDailyAttendance({
     [cacheKey]
   );
 
-  // Outbox count tracking
+  // Outbox count tracking (strictly scoped to attendance modules & normalized tenant)
+  const outboxTenantId = useMemo(
+    () => (activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : undefined),
+    [activeTenantId]
+  );
+
   const refreshPendingOutbox = useCallback(() => {
-    getOutboxPendingCount(activeTenantId).then(setPendingSyncCount).catch(() => {});
-  }, [activeTenantId]);
+    getOutboxPendingCount(outboxTenantId, ['attendance', 'attendance_qr', 'staff_attendance'])
+      .then(setPendingSyncCount)
+      .catch(() => {});
+  }, [outboxTenantId]);
 
   useEffect(() => {
     refreshPendingOutbox();
@@ -290,11 +313,14 @@ export function useStaffDailyAttendance({
     };
   }, [refreshPendingOutbox]);
 
-  // Fetch roster + attendance from backend
+  // Fetch roster + attendance from backend (stable callback — never loops on t/showToast identity)
   const loadData = useCallback(async () => {
-    if (!startDate || !endDate) return;
+    if (!startDate || !endDate) {
+      setIsLoading(false);
+      return;
+    }
     const reqId = ++activeRequestRef.current;
-    setIsLoading(true);
+    setIsLoading((prev) => prev && staffCountRef.current === 0);
 
     try {
       const [staffRes, attRes] = await Promise.all([
@@ -329,17 +355,16 @@ export function useStaffDailyAttendance({
         };
       }
 
-      setRecordsMap((prev) => {
-        const merged = { ...prev, ...fetchedRecords };
-        persistLocalCache(activeStaff, merged);
-        return merged;
-      });
+      const merged = { ...recordsMapRef.current, ...fetchedRecords };
+      recordsMapRef.current = merged;
+      setRecordsMap(merged);
       setStaffList(activeStaff);
+      persistLocalCache(activeStaff, merged);
     } catch (err) {
       if (reqId === activeRequestRef.current) {
         console.warn('[useStaffDailyAttendance] Fetch error, preserving cached data:', err);
-        showToast(
-          t(
+        showToastRef.current(
+          tRef.current(
             'dailyAttendance.loadError',
             'Failed to load staff attendance register. Using cached data where available.'
           ),
@@ -351,7 +376,7 @@ export function useStaffDailyAttendance({
         setIsLoading(false);
       }
     }
-  }, [startDate, endDate, persistLocalCache, showToast, t]);
+  }, [startDate, endDate, persistLocalCache]);
 
   useEffect(() => {
     loadData();
@@ -554,11 +579,10 @@ export function useStaffDailyAttendance({
         remarks: remarks !== undefined ? remarks : existingRec?.remarks || '',
       };
 
-      setRecordsMap((prev) => {
-        const next = { ...prev, [recKey]: optimisticEntry };
-        persistLocalCache(staffList, next);
-        return next;
-      });
+      const nextRecords = { ...recordsMapRef.current, [recKey]: optimisticEntry };
+      recordsMapRef.current = nextRecords;
+      setRecordsMap(nextRecords);
+      persistLocalCache(staffList, nextRecords);
 
       const bulkPayload = {
         date: dateStr,
@@ -576,6 +600,7 @@ export function useStaffDailyAttendance({
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         await enqueueMutation({
           module: 'staff_attendance',
+          tenantId: outboxTenantId,
           action: 'CREATE',
           endpoint: isAdmin ? '/api/v1/staff/attendance/bulk-punch/' : '/api/v1/staff/attendance/',
           payload: isAdmin
@@ -611,20 +636,20 @@ export function useStaffDailyAttendance({
             remarks: optimisticEntry.remarks,
           });
           if (saved?.id) {
-            setRecordsMap((prev) => {
-              const updated = {
-                ...prev,
-                [recKey]: { ...optimisticEntry, id: saved.id },
-              };
-              persistLocalCache(staffList, updated);
-              return updated;
-            });
+            const updated = {
+              ...recordsMapRef.current,
+              [recKey]: { ...optimisticEntry, id: saved.id },
+            };
+            recordsMapRef.current = updated;
+            setRecordsMap(updated);
+            persistLocalCache(staffList, updated);
           }
         }
       } catch (err) {
         console.warn('[useStaffDailyAttendance] Save error, queueing in outbox:', err);
         await enqueueMutation({
           module: 'staff_attendance',
+          tenantId: outboxTenantId,
           action: 'CREATE',
           endpoint: isAdmin ? '/api/v1/staff/attendance/bulk-punch/' : '/api/v1/staff/attendance/',
           payload: isAdmin
@@ -740,13 +765,30 @@ export function useStaffDailyAttendance({
   const handleSyncOutbox = useCallback(async () => {
     setIsSyncing(true);
     try {
-      await processUniversalOutbox({ force: true });
-      refreshPendingOutbox();
-      showToast(
-        t('dailyAttendance.syncSuccess', 'All pending offline staff attendance updates synced.'),
-        'success'
-      );
-      await loadData();
+      const result = await processUniversalOutbox({
+        force: true,
+        tenantId: outboxTenantId,
+        module: ['attendance', 'attendance_qr', 'staff_attendance'],
+      });
+      await refreshPendingOutbox();
+      if (result.failedCount > 0) {
+        const firstErr =
+          result.errors?.[0]?.reason || 'Server rejected one or more staff attendance records';
+        showToast(
+          t('dailyAttendance.syncIncomplete', 'Sync incomplete ({{count}} failed): {{err}}', {
+            count: result.failedCount,
+            err: firstErr,
+          }),
+          'error'
+        );
+      } else {
+        if (result.remainingCount === 0) setPendingSyncCount(0);
+        showToast(
+          t('dailyAttendance.syncSuccess', 'All pending offline staff attendance updates synced.'),
+          'success'
+        );
+        await loadData();
+      }
     } catch {
       showToast(
         t(
@@ -758,7 +800,7 @@ export function useStaffDailyAttendance({
     } finally {
       setIsSyncing(false);
     }
-  }, [refreshPendingOutbox, loadData, showToast, t]);
+  }, [outboxTenantId, refreshPendingOutbox, loadData, showToast, t]);
 
   const handleExportCsv = useCallback(() => {
     if (!staffRows.length) {

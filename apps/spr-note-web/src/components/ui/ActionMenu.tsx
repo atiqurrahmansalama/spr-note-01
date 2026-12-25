@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { DotsVerticalIcon, ChevronIcon, CheckIcon } from './Icons';
+import { DotsVerticalIcon, ChevronIcon, ChevronRightIcon, CheckIcon } from './Icons';
 import IconButton from './IconButton';
 
 export interface ActionMenuItem {
@@ -21,6 +21,8 @@ export interface ActionMenuItem {
   rightElement?: React.ReactNode;
   wrap?: boolean;
   customContent?: React.ReactNode;
+  /** Optional hover flyout submenu items rendered beside this row */
+  subItems?: ActionMenuItem[];
   [key: string]: any;
 }
 
@@ -140,8 +142,51 @@ export default function ActionMenu({
 }: ActionMenuProps) {
   const EffectiveIcon = icon !== undefined ? icon : (label ? null : DotsVerticalIcon);
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const [openSubIndex, setOpenSubIndex] = useState<number | null>(null);
+  const [subMenuPos, setSubMenuPos] = useState<{ top: number; left: number; openLeft: boolean } | null>(null);
+  const subCloseTimerRef = useRef<number | null>(null);
   const isControlled = controlledIsOpen !== undefined;
   const isMenuOpen = isControlled ? Boolean(controlledIsOpen) : internalIsOpen;
+
+  const clearSubCloseTimer = () => {
+    if (subCloseTimerRef.current !== null) {
+      window.clearTimeout(subCloseTimerRef.current);
+      subCloseTimerRef.current = null;
+    }
+  };
+
+  const openSubMenuFor = (index: number, el: HTMLElement) => {
+    clearSubCloseTimer();
+    const rowRect = el.getBoundingClientRect();
+    // Anchor strictly to the outer parent menu panel edge so submenu NEVER overlaps parent items
+    const parentRect = menuPortalRef.current?.getBoundingClientRect() || rowRect;
+    const submenuWidth = 198;
+    const gap = 8;
+    const spaceRight = window.innerWidth - parentRect.right;
+    const openLeft = spaceRight < submenuWidth + gap + 8 && parentRect.left > submenuWidth + gap;
+    const top = Math.max(8, Math.min(window.innerHeight - 280, rowRect.top - 6));
+    const left = openLeft
+      ? Math.max(8, parentRect.left - submenuWidth - gap)
+      : Math.min(window.innerWidth - submenuWidth - 8, parentRect.right + gap);
+    setSubMenuPos({ top, left, openLeft });
+    setOpenSubIndex(index);
+  };
+
+  const scheduleCloseSubMenu = () => {
+    clearSubCloseTimer();
+    subCloseTimerRef.current = window.setTimeout(() => {
+      setOpenSubIndex(null);
+      setSubMenuPos(null);
+    }, 140);
+  };
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      clearSubCloseTimer();
+      setOpenSubIndex(null);
+      setSubMenuPos(null);
+    }
+  }, [isMenuOpen]);
 
   const [coords, setCoords] = useState<{
     top: number;
@@ -515,6 +560,7 @@ export default function ActionMenu({
               const isKeyboardHighlighted =
                 highlightedIndex !== null && highlightedIndex !== undefined && index === highlightedIndex;
 
+              const hasSubItems = Array.isArray(item.subItems) && item.subItems.length > 0;
               return (
                 <button
                   key={item.key || item.label || index}
@@ -523,8 +569,20 @@ export default function ActionMenu({
                   }}
                   type="button"
                   role="menuitem"
+                  aria-haspopup={hasSubItems ? 'menu' : undefined}
+                  aria-expanded={hasSubItems ? openSubIndex === index : undefined}
                   disabled={isDisabled}
-                  onMouseEnter={() => onItemHover?.(index)}
+                  onMouseEnter={(e) => {
+                    onItemHover?.(index);
+                    if (hasSubItems) {
+                      openSubMenuFor(index, e.currentTarget);
+                    } else if (openSubIndex !== null) {
+                      scheduleCloseSubMenu();
+                    }
+                  }}
+                  onMouseLeave={() => {
+                    if (hasSubItems) scheduleCloseSubMenu();
+                  }}
                   onMouseDown={(e) => {
                     if (preserveFocus) {
                       e.preventDefault();
@@ -534,6 +592,10 @@ export default function ActionMenu({
                   onClick={(e) => {
                     e.stopPropagation();
                     if (isDisabled) return;
+                    if (hasSubItems) {
+                      openSubMenuFor(index, e.currentTarget);
+                      return;
+                    }
                     try {
                       item.onClick?.(e);
                     } finally {
@@ -549,7 +611,7 @@ export default function ActionMenu({
                       ? 'text-rose-400 hover:bg-rose-500/15 focus:bg-rose-500/15 active:bg-rose-500/20'
                       : isWarning
                       ? 'text-amber-400 hover:bg-amber-500/15 focus:bg-amber-500/15 active:bg-amber-500/20'
-                      : item.active || isKeyboardHighlighted
+                      : item.active || isKeyboardHighlighted || openSubIndex === index
                       ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold'
                       : 'theme-text-primary hover:theme-bg-elevated focus:theme-bg-elevated'
                   }`}
@@ -579,7 +641,9 @@ export default function ActionMenu({
                       </span>
                     )}
                   </div>
-                  {item.rightElement || (item.active ? (
+                  {hasSubItems ? (
+                    <ChevronRightIcon className="w-3.5 h-3.5 theme-text-secondary shrink-0 opacity-75 rtl:rotate-180" />
+                  ) : item.rightElement || (item.active ? (
                     <div className="w-4 h-4 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0 ml-1.5">
                       <CheckIcon className="w-2.5 h-2.5" />
                     </div>
@@ -598,6 +662,58 @@ export default function ActionMenu({
 
             {/* Custom Children */}
             {children}
+          </div>,
+          document.body
+        )}
+
+      {/* Hover Submenu Portal */}
+      {isMenuOpen &&
+        openSubIndex !== null &&
+        subMenuPos &&
+        activeItems[openSubIndex]?.subItems &&
+        createPortal(
+          <div
+            role="menu"
+            onMouseEnter={clearSubCloseTimer}
+            onMouseLeave={scheduleCloseSubMenu}
+            style={{
+              position: 'fixed',
+              top: `${subMenuPos.top}px`,
+              left: `${subMenuPos.left}px`,
+              zIndex: 100000,
+              fontFamily: 'var(--font-active, var(--font-sans, inherit))',
+            }}
+            className="min-w-[198px] max-w-[260px] max-h-[340px] overflow-y-auto scrollbar-none theme-radius-dropdown theme-bg-surface border-0 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_16px_40px_-4px_rgba(0,0,0,0.62),0_4px_14px_-2px_rgba(0,0,0,0.40)] p-1.5 space-y-0.5 animate-scale-in select-none"
+          >
+            {activeItems[openSubIndex].subItems!.map((sub, subIdx) => (
+              <button
+                key={sub.key || sub.label || subIdx}
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  try {
+                    sub.onClick?.(e);
+                  } finally {
+                    setOpenSubIndex(null);
+                    setSubMenuPos(null);
+                    closeMenu();
+                  }
+                }}
+                className={`w-full px-3 py-2 text-xs font-semibold rounded-xl flex items-center justify-between gap-2 transition-all cursor-pointer border-0 text-start ${
+                  sub.active
+                    ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold'
+                    : 'theme-text-primary hover:theme-bg-app'
+                }`}
+              >
+                <span className="truncate">{sub.label}</span>
+                {sub.active && (
+                  <span className="w-4 h-4 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shrink-0">
+                    <CheckIcon className="w-2.5 h-2.5" />
+                  </span>
+                )}
+              </button>
+            ))}
           </div>,
           document.body
         )}

@@ -178,7 +178,6 @@ export default function DashboardCustomizerPanel({
 
     if (existing) {
       if (!willBeVisible) {
-        // If turning OFF, immediately scroll to where the widget currently is so user sees the change!
         const el = document.getElementById(`dashboard-widget-${widgetId}`);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -330,7 +329,7 @@ export default function DashboardCustomizerPanel({
         </div>
       }
     >
-      {/* 1. Top Description Header - Flush with start margin */}
+      {/* 1. Top Description Header */}
       <div className="space-y-1 pb-1">
         <h3 className="text-xs font-bold theme-text-primary">
           {t('workspaceCustomizerFor', 'Workspace Customizer for {role}', {

@@ -34,6 +34,7 @@ export interface FontContextValue {
   ) => Promise<FontOption>;
   removeCustomFont: (targetId: string) => Promise<void>;
   fontSizes: FontSizeOption[];
+  fontRevision: number;
   resetDefaults: () => void;
 }
 

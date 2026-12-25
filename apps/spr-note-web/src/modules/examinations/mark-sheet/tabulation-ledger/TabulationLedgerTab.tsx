@@ -419,7 +419,7 @@ export default function TabulationLedgerTab({
           tableTitle={`${displayTableTitle} (${studentsData.length})`}
           tableTitleIcon={AcademicCapIcon}
           showSerial={true}
-          serialHeader="No"
+          serialHeader="SL"
           verticalHeaders={true}
           resizable={true}
           columns={columns}

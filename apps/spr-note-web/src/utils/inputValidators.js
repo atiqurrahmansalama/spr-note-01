@@ -32,12 +32,13 @@ export function validateBDPhone(phone) {
 }
 
 /**
- * Validates international phone numbers (+ followed by 7 to 20 digits).
+ * Validates international phone numbers (+ followed by 7 to 18 digits, allowing spaces/dashes/parens).
  */
 export function validateInternationalPhone(phone) {
   if (!phone) return false;
-  const cleaned = String(phone).trim();
-  return /^\+?[0-9\s\-()]{7,20}$/.test(cleaned);
+  const str = String(phone).trim();
+  const digits = str.replace(/[^\d]/g, "");
+  return /^\+?[0-9\s\-()]{7,24}$/.test(str) && digits.length >= 7 && digits.length <= 18;
 }
 
 /**
@@ -159,16 +160,15 @@ export function sanitizeDecimal(value, allowNegative = false) {
 }
 
 /**
- * Cleans phone input allowing optional leading + and digits only.
- * Preserves + prefix for +880 numbers and limits to max 14 characters.
+ * Cleans phone input allowing optional leading +, digits, spaces, and dashes
+ * for worldwide international phone numbers (up to 22 characters).
  */
 export function sanitizePhone(value) {
   if (value === null || value === undefined) return "";
-  const str = String(value).trim();
-  const hasPlus = str.startsWith("+");
-  const digits = str.replace(/[^\d]/g, "");
-  const result = hasPlus ? `+${digits}` : digits;
-  return result.slice(0, 14);
+  const str = String(value).replace(/[^\d+\s\-()]/g, "");
+  const hasPlus = str.trimStart().startsWith("+");
+  const body = str.replace(/\+/g, "");
+  return (hasPlus ? `+${body}` : body).slice(0, 22);
 }
 
 // ============================================================================
@@ -207,12 +207,21 @@ export const INPUT_TYPE_CONFIGS = {
   },
   phone: {
     inputMode: "tel",
-    maxLength: 14,
+    maxLength: 22,
     autoSanitize: sanitizePhone,
-    validate: validateBDPhone,
-    defaultPlaceholder: "e.g. 01712345678 or +88017...",
-    errorMessage: "Must be a valid mobile number (e.g. 017XXXXXXXX or +88017XXXXXXXX).",
-    showDigitCounter: true,
+    validate: validateInternationalPhone,
+    defaultPlaceholder: "e.g. +8801712345678, +966501234567, +1...",
+    errorMessage: "Enter a valid phone number (7–18 digits, optional + country code).",
+    showDigitCounter: false,
+  },
+  tel: {
+    inputMode: "tel",
+    maxLength: 22,
+    autoSanitize: sanitizePhone,
+    validate: validateInternationalPhone,
+    defaultPlaceholder: "e.g. +8801712345678, +966501234567, +1...",
+    errorMessage: "Enter a valid phone number (7–18 digits, optional + country code).",
+    showDigitCounter: false,
   },
   "bd-phone": {
     inputMode: "tel",

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import CustomInput from '@/components/ui/custom-input';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
+import { useCalendarTranslation } from '../locales';
 import CustomButton from '@/components/ui/CustomButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import EmptyState from '@/components/ui/EmptyState';
@@ -56,7 +57,8 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
   onOpenAssignModal,
   canAssignDuties = true,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const { t } = useCalendarTranslation();
+  const [searchQuery] = useGlobalPageSearch();
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
@@ -198,12 +200,12 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
                   : 'theme-bg-app hover:theme-bg-elevated/60 theme-text-secondary hover:theme-text-primary'
               }`}
             >
-              {st === 'ALL' ? 'All Duties' : st === 'PENDING' ? 'Pending' : 'Completed'}
+              {st === 'ALL' ? t('allDuties', 'All Duties') : st === 'PENDING' ? t('pendingTasks', 'Pending') : t('completedTasks', 'Completed')}
             </button>
           ))}
         </div>
 
-        {/* Right Tools: Category, Priority, Search & Assign Button */}
+        {/* Right Tools: Category, Priority & Assign Button (search via Global Search) */}
         <div className="flex items-center gap-2 flex-wrap @[720px]:flex-nowrap justify-end min-w-0">
           <div className="w-36 min-w-0">
             <CustomSelect
@@ -223,18 +225,6 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
             />
           </div>
 
-          <div className="w-40 @[860px]:w-52 min-w-0">
-            <CustomInput
-              type="search"
-              size="sm"
-              variant="app"
-              placeholder="Search duties..."
-              value={searchQuery}
-              onChange={setSearchQuery}
-              clearable={true}
-            />
-          </div>
-
           {canAssignDuties && (
             <CustomButton
               type="button"
@@ -242,19 +232,19 @@ export const OfficialDutiesSection: React.FC<OfficialDutiesSectionProps> = ({
               size="sm"
               icon={PlusIcon}
               onClick={onOpenAssignModal}
-              title="Assign New Duty"
+              title={t('assignNewDuty', 'Assign New Duty')}
               className="shrink-0"
             >
-              <span>Assign Duty</span>
+              <span>{t('assignDuty', 'Assign Duty')}</span>
             </CustomButton>
           )}
         </div>
       </div>
 
-      {/* â”€â”€â”€ 3. Duties Stream â”€â”€â”€ */}
+      {/* Duties Stream */}
       {loading ? (
         <div className="p-12 text-center theme-text-secondary text-xs rounded-3xl theme-bg-surface shadow-xs animate-pulse">
-          Loading assigned official duties...
+          {t('loadingDuties', 'Loading assigned official duties...')}
         </div>
       ) : filteredDuties.length === 0 ? (
         <div className="p-8 rounded-3xl theme-bg-surface shadow-xs border-0">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRightSidebar } from '../../../../context/RightSidebarContext';
 import { useTenant } from '../../../../context/TenantContext';
 import { useFeatureControl } from '../../../../context/FeatureControlContext';
+import { useGlobalPageSearch } from '../../../../hooks/useGlobalPageSearch';
 import { calendarSettings } from '../../../../utils/localStore';
 import { useUserTasks } from '../tasks/useUserTasks';
 import DayAgendaDrawer from './DayAgendaDrawer';
@@ -68,7 +69,9 @@ export default function MasterTimeCalendar({
   const showPersonalTasks = isMyTasksSectionEnabled && (propShowPersonalTasks !== undefined ? propShowPersonalTasks : internalShowPersonalTasks);
   const setShowPersonalTasks = onTogglePersonalTasks || setInternalShowPersonalTasks;
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [globalSearchQuery, setGlobalSearchQuery] = useGlobalPageSearch();
+  const searchQuery = embeddedSurface ? '' : globalSearchQuery;
+  const setSearchQuery = setGlobalSearchQuery;
   const [internalDisplayMode, setInternalDisplayMode] = useState<CalendarDisplayMode>(() => {
     if (initialDisplayMode) return initialDisplayMode;
     try {

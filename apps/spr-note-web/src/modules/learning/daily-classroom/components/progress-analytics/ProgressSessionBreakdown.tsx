@@ -1,6 +1,8 @@
 import React from "react";
 import { SessionBreakdownItem } from "./types";
 import { DimensionBreakdownPanel, formatCompactCount } from "@/components/analytics";
+import { useTranslation } from "@/i18n";
+import "./locales";
 
 export interface ProgressSessionBreakdownProps {
   sessionBreakdown: SessionBreakdownItem[];
@@ -17,19 +19,23 @@ export const ProgressSessionBreakdown: React.FC<ProgressSessionBreakdownProps> =
   aiInsight = "",
   className = "",
 }) => {
+  const { t, formatNumber } = useTranslation("progressAnalytics");
+
   return (
     <DimensionBreakdownPanel
       items={sessionBreakdown}
-      title="Session Distribution"
-      activeCountLabel={`${sessionBreakdown.length} Active`}
-      insightTitle="Classroom Insights"
+      title={t("sessionDistributionTitle", "Session Distribution")}
+      activeCountLabel={t("activeSessionsCount", "{count} Active", {
+        count: formatNumber(sessionBreakdown.length),
+      })}
+      insightTitle={t("classroomInsightsTitle", "Classroom Insights")}
       insightText={aiInsight}
-      listTitle="Volume by Session"
-      emptyMessage="No session data in active filter"
-      topLabel="Top Session:"
-      totalLabel="Total:"
-      formatItemValue={(val) => formatCompactCount(val)}
-      formatTotalValue={(total) => `${formatCompactCount(total)}p`}
+      listTitle={t("volumeBySessionTitle", "Volume by Session")}
+      emptyMessage={t("noSessionDataFilter", "No session data in active filter")}
+      topLabel={t("topSessionLabel", "Top Session:")}
+      totalLabel={t("totalLabel", "Total:")}
+      formatItemValue={(val) => formatNumber(formatCompactCount(val))}
+      formatTotalValue={(total) => `${formatNumber(formatCompactCount(total))}p`}
       className={className}
     />
   );

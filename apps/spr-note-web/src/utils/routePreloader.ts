@@ -67,7 +67,6 @@ const PRELOAD_REGISTRY: Record<string, () => Promise<unknown>> = {
   "/institution-settings": () => import("../modules/settings/institution-settings/InstitutionSettingsHubView"),
   "/preferences": () => import("../modules/settings/preferences"),
   "/version-control": () => import("../modules/app-management/hubs/MonitoringSystemHubView"),
-  "/shortcuts": () => import("../modules/settings/components/ShortcutsGuide"),
   "/guide": () => import("../modules/settings/components/AppGuideView"),
   "/about": () => import("../modules/about"),
 };

@@ -1,5 +1,7 @@
 export { default as InlineTaxonomyManager } from './InlineTaxonomyManager';
 export type { TaxonomyItem, InlineTaxonomyManagerProps } from './InlineTaxonomyManager';
+export { default as CollapsibleSettingCard } from './CollapsibleSettingCard';
+export type { CollapsibleSettingCardProps } from './CollapsibleSettingCard';
 export { default as CompactTaxonomyManager, TaxonomyDetailDrawer, TaxonomyDrawerForm } from './CompactTaxonomyManager';
 export { default as AcademicScopePicker } from './AcademicScopePicker';
 export { default as AddressLocationPicker } from './AddressLocationPicker';

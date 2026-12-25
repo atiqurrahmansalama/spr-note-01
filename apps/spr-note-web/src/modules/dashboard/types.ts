@@ -173,6 +173,15 @@ export interface WidgetDefinition {
   component: React.ComponentType<any>;
 }
 
+export type DashboardBreakpoint = 'desktop' | 'tablet' | 'mobile';
+
+export interface DashboardBreakpointLayoutOverride {
+  colSpan?: WidgetColSpan;
+  gridCols?: number;
+  isVisible?: boolean;
+  height?: number;
+}
+
 export interface DashboardLayoutItem {
   widgetId: string;
   order: number;
@@ -182,5 +191,7 @@ export interface DashboardLayoutItem {
   height?: number;
   rowSpan?: number;
   isVisible: boolean;
+  /** Per-breakpoint defaults configurable by Super Admin (Desktop / Tablet / Mobile) */
+  responsive?: Partial<Record<DashboardBreakpoint, DashboardBreakpointLayoutOverride>>;
   settings?: Record<string, any>;
 }

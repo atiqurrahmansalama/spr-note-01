@@ -197,7 +197,7 @@ const AttendanceCell = memo(function AttendanceCell({
           : ''
       } ${
         isHoliday || isPreStart
-          ? 'cursor-not-allowed group-data-[editing=true]/sheet:cursor-not-allowed'
+          ? 'cursor-default group-data-[editing=true]/sheet:cursor-default'
           : 'group-data-[editing=true]/sheet:cursor-pointer group-data-[editing=true]/sheet:hover:bg-[var(--bg-sub)]/60'
       } ${
         isPreStart
@@ -1403,7 +1403,7 @@ export function TakeAttendanceButton({
       type="button"
       onClick={onToggle}
       disabled={disabled}
-      className={`inline-flex items-center justify-center transition-all cursor-pointer select-none shadow-xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${
+      className={`inline-flex items-center justify-center transition-all cursor-pointer select-none shadow-xs active:scale-95 disabled:opacity-50 disabled:cursor-default ${
         isEditing
           ? 'theme-bg-accent theme-accent-text hover:opacity-90 ring-2 ring-[var(--accent-main)]/40 shadow-sm'
           : 'theme-bg-accent theme-accent-text hover:opacity-90'

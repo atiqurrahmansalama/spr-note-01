@@ -5,7 +5,6 @@ import {
   PinSolidIcon,
   UndoIcon,
   RedoIcon,
-  ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
 } from '../ui/Icons';
@@ -13,6 +12,7 @@ import { useUndoRedo } from '../../context/useUndoRedo';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useTranslation } from '../../i18n';
 import {
   quickDeskStore,
   QUICK_DESK_UPDATE_EVENT,
@@ -55,6 +55,7 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
   const { user } = useAuth();
   const { showToast } = useToast();
   const { canUndo, canRedo, undoTitle, redoTitle, undo, redo } = useUndoRedo();
+  const { t } = useTranslation('navigation');
 
   const dockRef = useRef<HTMLDivElement>(null);
   const userId = user?.id ? String(user.id) : undefined;
@@ -114,6 +115,7 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     setShowScrollTop(false);
+    setIsOpen(false);
   }, []);
 
   // Close panel on click outside
@@ -150,9 +152,13 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
   }, [location.pathname, routeMeta, activeTenantId, userId]);
 
   const handleTogglePinCurrentPage = () => {
+    const localizedTitle = t(`routeLabels.${routeMeta.title}`, routeMeta.title);
     if (isCurrentPinned) {
       quickDeskStore.removePinnedPage(activeTenantId, location.pathname, userId);
-      showToast(`Removed "${routeMeta.title}" from Quick Access`, 'info');
+      showToast(
+        t('quickDockUnpinnedToast', 'Removed "{title}" from Quick Access', { title: localizedTitle }),
+        'info'
+      );
     } else {
       quickDeskStore.addPinnedPage(
         activeTenantId,
@@ -165,7 +171,10 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
         },
         userId
       );
-      showToast(`Pinned "${routeMeta.title}" to Quick Access!`, 'success');
+      showToast(
+        t('quickDockPinnedToast', 'Pinned "{title}" to Quick Access', { title: localizedTitle }),
+        'success'
+      );
     }
   };
 
@@ -178,37 +187,37 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
     <aside
       ref={dockRef}
       role="region"
-      aria-label="Quick Access and History Tool"
-      className={`fixed end-0 bottom-8 z-50 select-none ${className}`}
+      aria-label={t('quickDockRegionLabel', 'Quick Access and History Tool')}
+      className={`fixed end-0 bottom-8 z-50 select-none flex items-center ${className}`}
     >
-      {/* Collapsed Ultra-Discrete Edge Handle */}
+      {/* Collapsed Minimal Edge Handle (no arrow, compact radius, subtle light border) */}
       {!isOpen && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex items-center justify-center w-5 hover:w-6 h-11 rounded-s-full theme-bg-surface/80 backdrop-blur-md border-0 ring-0 shadow-md opacity-45 hover:opacity-100 transition-all duration-200 cursor-pointer focus:outline-hidden"
-          title="Open Quick Access & Tools"
-          aria-label="Open Quick Access & Tools"
+          className="flex items-center justify-center w-3 hover:w-4 h-12 rounded-s-lg rounded-e-none theme-bg-surface/90 backdrop-blur-md border border-e-0 border-black/12 dark:border-white/15 ring-0 shadow-sm opacity-65 hover:opacity-100 transition-all duration-200 cursor-pointer focus:outline-hidden"
+          title={t('quickDockOpenTitle', 'Open Quick Access & Tools')}
+          aria-label={t('quickDockOpenTitle', 'Open Quick Access & Tools')}
         >
-          <ChevronLeftIcon className="w-3 h-3 theme-text-secondary rtl:rotate-180" />
+          <span className="w-0.5 h-5 rounded-full bg-current theme-text-secondary opacity-50" />
         </button>
       )}
 
-      {/* Expanded Inline Horizontal Bar (Same line as edge handle) */}
+      {/* Expanded Flush Horizontal Bar (aligned directly with collapsed edge handle) */}
       {isOpen && (
-        <div className="me-2 px-2 py-1.5 rounded-full theme-bg-surface/95 backdrop-blur-md border-0 ring-0 shadow-2xl animate-fade-in flex items-center gap-1">
-          {/* Dynamic Scroll-to-Top Switch (Visible ONLY when scrolled down) */}
+        <div className="h-12 ps-2 pe-1.5 rounded-s-xl rounded-e-none theme-bg-surface/95 backdrop-blur-md border border-e-0 border-black/10 dark:border-white/15 ring-0 shadow-xl animate-fade-in flex items-center gap-1">
+          {/* Dynamic Scroll-to-Top Switch (Visible ONLY when scrolled down; auto-closes dock) */}
           {showScrollTop && (
             <>
               <button
                 type="button"
                 onClick={handleScrollToTop}
-                title="Scroll to top"
-                aria-label="Scroll to top"
-                className="h-8 px-2.5 rounded-full flex items-center gap-1 theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer border-0 shadow-xs text-[11px] font-bold"
+                title={t('quickDockScrollToTop', 'Scroll to top')}
+                aria-label={t('quickDockScrollToTop', 'Scroll to top')}
+                className="h-8 px-2.5 rounded-lg flex items-center gap-1 theme-bg-accent theme-accent-text hover:opacity-90 transition-all cursor-pointer border-0 shadow-xs text-[11px] font-bold"
               >
                 <ChevronUpIcon className="w-3.5 h-3.5" />
-                <span>Top</span>
+                <span>{t('quickDockTop', 'Top')}</span>
               </button>
               <div className="w-px h-4 theme-bg-elevated mx-0.5" />
             </>
@@ -219,11 +228,18 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
             type="button"
             disabled={!canUndo}
             onClick={undo}
-            title={canUndo ? (undoTitle ? `Undo: ${undoTitle}` : 'Undo (Ctrl+Z)') : 'Nothing to undo'}
-            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all border-0 ${
+            title={
+              canUndo
+                ? undoTitle
+                  ? t('quickDockUndoNamed', 'Undo: {title}', { title: undoTitle })
+                  : t('quickDockUndo', 'Undo')
+                : t('quickDockNothingToUndo', 'Nothing to undo')
+            }
+            aria-label={t('quickDockUndo', 'Undo')}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border-0 ${
               canUndo
                 ? 'theme-bg-app hover:theme-bg-elevated theme-text-primary cursor-pointer'
-                : 'opacity-30 theme-text-secondary cursor-not-allowed'
+                : 'opacity-30 theme-text-secondary cursor-default'
             }`}
           >
             <UndoIcon className="w-3.5 h-3.5" />
@@ -234,11 +250,18 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
             type="button"
             disabled={!canRedo}
             onClick={redo}
-            title={canRedo ? (redoTitle ? `Redo: ${redoTitle}` : 'Redo (Ctrl+Y)') : 'Nothing to redo'}
-            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all border-0 ${
+            title={
+              canRedo
+                ? redoTitle
+                  ? t('quickDockRedoNamed', 'Redo: {title}', { title: redoTitle })
+                  : t('quickDockRedo', 'Redo')
+                : t('quickDockNothingToRedo', 'Nothing to redo')
+            }
+            aria-label={t('quickDockRedo', 'Redo')}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border-0 ${
               canRedo
                 ? 'theme-bg-app hover:theme-bg-elevated theme-text-primary cursor-pointer'
-                : 'opacity-30 theme-text-secondary cursor-not-allowed'
+                : 'opacity-30 theme-text-secondary cursor-default'
             }`}
           >
             <RedoIcon className="w-3.5 h-3.5" />
@@ -251,8 +274,12 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
             <button
               type="button"
               onClick={handleTogglePinCurrentPage}
-              title={isCurrentPinned ? 'Unpin page from Quick Access' : 'Pin page to Quick Access'}
-              className={`h-8 px-3 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border-0 ${
+              title={
+                isCurrentPinned
+                  ? t('quickDockUnpinTooltip', 'Unpin page from Quick Access')
+                  : t('quickDockPinTooltip', 'Pin page to Quick Access')
+              }
+              className={`h-8 px-3 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border-0 whitespace-nowrap ${
                 isCurrentPinned
                   ? 'theme-bg-accent-soft theme-accent hover:opacity-90'
                   : 'theme-bg-app hover:theme-bg-elevated theme-text-primary'
@@ -261,18 +288,18 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
               {isCurrentPinned ? (
                 <>
                   <PinSolidIcon className="w-3.5 h-3.5 theme-accent" />
-                  <span className="font-bold">Pinned</span>
+                  <span className="font-bold">{t('quickDockPinned', 'Pinned')}</span>
                 </>
               ) : (
                 <>
                   <PinIcon className="w-3.5 h-3.5 theme-text-secondary" />
-                  <span>Pin Page</span>
+                  <span>{t('quickDockPinPage', 'Pin Page')}</span>
                 </>
               )}
             </button>
           ) : (
-            <span className="text-[10px] theme-text-secondary px-2 italic select-none">
-              Dashboard
+            <span className="text-[10px] theme-text-secondary px-2 italic select-none whitespace-nowrap">
+              {t('dashboard', 'Dashboard')}
             </span>
           )}
 
@@ -282,9 +309,9 @@ export const QuickAccessDock: React.FC<QuickAccessDockProps> = ({ className = ''
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            title="Collapse Quick Tools"
-            aria-label="Collapse Quick Tools"
-            className="w-7 h-7 rounded-full flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-app transition-colors cursor-pointer border-0"
+            title={t('quickDockCollapseTitle', 'Collapse Quick Tools')}
+            aria-label={t('quickDockCollapseTitle', 'Collapse Quick Tools')}
+            className="w-7 h-8 rounded-lg flex items-center justify-center theme-text-secondary hover:theme-text-primary hover:theme-bg-app transition-colors cursor-pointer border-0"
           >
             <ChevronRightIcon className="w-3.5 h-3.5 rtl:rotate-180" />
           </button>

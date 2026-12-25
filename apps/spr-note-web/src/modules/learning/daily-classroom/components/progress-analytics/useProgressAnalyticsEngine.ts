@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useTranslation } from "@/i18n";
+import "./locales";
 import { ReportItem } from "../../progress-management/progress-reports/types";
 import {
   MetricType,
@@ -22,7 +24,6 @@ import {
   calculateDelta,
   generateProgressAiInsight,
 } from "./utils/progressAnalyticsHelpers";
-import { formatCompactCount } from "@/components/analytics/chartUtils";
 
 /**
  * Enterprise Canonical Hook for Calculating Daily Classroom Analytics
@@ -35,6 +36,8 @@ export function useProgressAnalyticsEngine(
   endDate?: string,
   _legacyHorizon?: TimeHorizon
 ): ProgressAnalyticsEngineResult {
+  const { t, formatNumber } = useTranslation("progressAnalytics");
+
   return useMemo(() => {
     // 0. Filter reports by date range if explicitly requested
     const targetReports = startDate && endDate
@@ -235,33 +238,38 @@ export function useProgressAnalyticsEngine(
     const kpis: ProgressKPI[] = [
       {
         id: "total_pages",
-        label: "Total Pages",
-        value: `${formatCompactCount(totalPages)} Pages`,
-        subValue: `${formatCompactCount(avgPagesPerDay)}p daily`,
+        label: t("sparkTotalPages", "Total Pages"),
+        value: t("sparkPagesValue", "{count} Pages", { count: formatNumber(totalPages) }),
+        subValue: t("sparkPagesDaily", "{count}p daily", { count: formatNumber(avgPagesPerDay) }),
         sparkline: padSparkline(sparklinePages, totalPages),
         trend: calculateDelta(sparklinePages),
       },
       {
         id: "total_mistakes",
-        label: "Mistakes",
-        value: formatCompactCount(totalMistakes),
-        subValue: `Across ${formatCompactCount(totalReports)} sessions`,
+        label: t("sparkMistakes", "Mistakes"),
+        value: formatNumber(totalMistakes),
+        subValue: t("sparkAcrossSessions", "Across {count} sessions", {
+          count: formatNumber(totalReports),
+        }),
         sparkline: padSparkline(sparklineMistakes, totalMistakes),
         trend: calculateDelta(sparklineMistakes, true),
       },
       {
         id: "total_stucks",
-        label: "Stucks",
-        value: formatCompactCount(totalStucks),
-        subValue: `Total pauses noted`,
+        label: t("sparkStucks", "Stucks"),
+        value: formatNumber(totalStucks),
+        subValue: t("sparkTotalPauses", "Total pauses noted"),
         sparkline: padSparkline(sparklineStucks, totalStucks),
         trend: calculateDelta(sparklineStucks, true),
       },
       {
         id: "active_students",
-        label: "Students Recited",
-        value: formatCompactCount(studentCount),
-        subValue: `${trendPoints.length} ${trendPoints.length === 1 ? "day" : "days"} timeline`,
+        label: t("sparkStudentsRecited", "Students Recited"),
+        value: formatNumber(studentCount),
+        subValue:
+          trendPoints.length === 1
+            ? t("sparkTimelineDay", "{count} day timeline", { count: formatNumber(trendPoints.length) })
+            : t("sparkTimelineDays", "{count} days timeline", { count: formatNumber(trendPoints.length) }),
         sparkline: padSparkline(sparklineStudents, studentCount),
         trend: calculateDelta(sparklineStudents),
       },
@@ -286,16 +294,60 @@ export function useProgressAnalyticsEngine(
       })
       .sort((a, b) => b.totalPages - a.totalPages);
 
-    // 5. Intelligent AI Summary Text
-    const aiInsight = generateProgressAiInsight(
-      totalReports,
-      studentCount,
-      totalPages,
-      totalErrors,
-      totalMistakes,
-      totalStucks,
-      sessionBreakdown[0]
-    );
+    // 5. Intelligent AI Summary Text (localized across all 4 languages)
+    const topSession = sessionBreakdown[0];
+    const aiInsight =
+      totalReports === 0
+        ? t("insightNoRecords", "No progress records found matching the active date criteria.")
+        : (() => {
+            const topPart = topSession
+              ? t(
+                  "insightTopSession",
+                  "{name} registered the highest recitation volume ({pages} pages, {errors} errors).",
+                  {
+                    name: topSession.sessionName,
+                    pages: formatNumber(topSession.totalPages),
+                    errors: formatNumber(topSession.totalErrors),
+                  }
+                )
+              : "";
+            const params = {
+              students: formatNumber(studentCount),
+              studentWord:
+                studentCount === 1
+                  ? t("studentSingular", "student")
+                  : t("studentPlural", "students"),
+              sessions: formatNumber(totalReports),
+              sessionWord:
+                totalReports === 1
+                  ? t("sessionSingular", "session")
+                  : t("sessionPlural", "sessions"),
+              pages: formatNumber(totalPages),
+              mistakes: formatNumber(totalMistakes),
+              stucks: formatNumber(totalStucks),
+              topPart,
+            };
+            return totalErrors === 0
+              ? t(
+                  "insightSummaryZeroErrors",
+                  "{students} {studentWord} recited across {sessions} {sessionWord}, covering {pages} pages (with flawless zero recorded errors). {topPart}",
+                  params
+                )
+              : t(
+                  "insightSummaryWithErrors",
+                  "{students} {studentWord} recited across {sessions} {sessionWord}, covering {pages} pages (with {mistakes} mistakes and {stucks} stucks across {pages} pages). {topPart}",
+                  params
+                );
+          })() ||
+          generateProgressAiInsight(
+            totalReports,
+            studentCount,
+            totalPages,
+            totalErrors,
+            totalMistakes,
+            totalStucks,
+            topSession
+          );
 
     return {
       totalReports,
@@ -318,7 +370,7 @@ export function useProgressAnalyticsEngine(
       overallSections: Array.from(sectionSet),
       overallTeachers: Array.from(teacherSet),
     };
-  }, [reports, metric, startDate, endDate]);
+  }, [reports, metric, startDate, endDate, t, formatNumber]);
 }
 
 export default useProgressAnalyticsEngine;

@@ -20,6 +20,7 @@ import { useRightSidebar } from '../../../context/RightSidebarContext';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { getSavedTemplatesForScope } from '../../../components/print/scopeTemplateStore';
 import { SUBJECT_ROUTINE_SCOPE_ID } from './subject-routine/subjectRoutineDocLabKeys';
+import { useExamSchedulesTranslation } from '../locales';
 
 /**
  * ExamSchedulesHubView
@@ -42,6 +43,7 @@ export default function ExamSchedulesHubView({
   onNavigateToTabulation = null,
   onNavigateToTranscripts = null,
 }) {
+  const { t } = useExamSchedulesTranslation();
   const { openDrawer } = useRightSidebar();
   const { isSectionEnabled } = useFeatureControl();
   const location = useLocation();
@@ -86,10 +88,10 @@ export default function ExamSchedulesHubView({
   }, [location.pathname, searchParams, defaultTab]);
 
   const allTabs = useMemo(() => [
-    { id: 'SCHEDULES', label: 'Exam Details', icon: CalendarIcon, featureKey: 'exam_tab_details' },
-    { id: 'SUBJECT_MATRIX', label: 'Subject Routine', icon: BookOpenIcon, featureKey: 'exam_tab_routine' },
-    { id: 'INVIGILATION_SCHEDULE', label: 'Invigilation Schedule', icon: UserCheckIcon, featureKey: 'exam_tab_invigilation' },
-  ], []);
+    { id: 'SCHEDULES', label: t('tabDetails', 'Exam Details'), icon: CalendarIcon, featureKey: 'exam_tab_details' },
+    { id: 'SUBJECT_MATRIX', label: t('tabRoutine', 'Subject Routine'), icon: BookOpenIcon, featureKey: 'exam_tab_routine' },
+    { id: 'INVIGILATION_SCHEDULE', label: t('tabInvigilation', 'Invigilation Schedule'), icon: UserCheckIcon, featureKey: 'exam_tab_invigilation' },
+  ], [t]);
 
   const tabs = useMemo(() => {
     return allTabs.filter(tab => !tab.featureKey || isSectionEnabled(tab.featureKey));
@@ -128,9 +130,9 @@ export default function ExamSchedulesHubView({
           size="sm"
           icon={PlusIcon}
           onClick={() => openDrawer('exam_session', { mode: 'add' })}
-          className="w-full sm:w-auto"
+          className="w-full sm:w-auto border-0 ring-0"
         >
-          Create Examination
+          {t('createExamination', 'Create Examination')}
         </CustomButton>
       );
     }
@@ -142,9 +144,9 @@ export default function ExamSchedulesHubView({
           size="sm"
           icon={PlusIcon}
           onClick={() => openDrawer('subject_routine', { mode: 'add' })}
-          className="w-full sm:w-auto"
+          className="w-full sm:w-auto border-0 ring-0"
         >
-          Add Subject Routine
+          {t('addSubjectRoutine', 'Add Subject Routine')}
         </CustomButton>
       );
     }
@@ -156,7 +158,7 @@ export default function ExamSchedulesHubView({
     if (activeTab === 'SUBJECT_MATRIX') {
       return [
         {
-          label: 'Print Routine',
+          label: t('printRoutine', 'Print Routine'),
           icon: PrinterIcon,
           onClick: () => {
             const saved = getSavedTemplatesForScope(SUBJECT_ROUTINE_SCOPE_ID);
@@ -172,7 +174,7 @@ export default function ExamSchedulesHubView({
     if (activeTab === 'INVIGILATION_SCHEDULE') {
       return [
         {
-          label: 'Print Invigilation Schedule',
+          label: t('printInvigilation', 'Print Invigilation Schedule'),
           icon: PrinterIcon,
           onClick: () => window.print(),
         },
@@ -180,28 +182,28 @@ export default function ExamSchedulesHubView({
     }
     return [
       {
-        label: 'Print Exam Details',
+        label: t('printExamDetails', 'Print Exam Details'),
         icon: PrinterIcon,
         onClick: () => window.print(),
       },
     ];
-  }, [activeTab]);
+  }, [activeTab, navigate, t]);
 
   const content = (
-    <div className="space-y-4 text-left animate-fade-in">
+    <div className="@container space-y-4 text-start animate-fade-in">
       {/* 1. Page Header (shown when not hidden) */}
       {!hideHeader && (
         <PageHeader
-          title="Examination Schedules & Routine Matrix"
-          subtitle="Configure institutional exam sessions, multi-class routine matrix, 2D visual timetable board, and daily hall invigilation rosters."
+          title={t('hubTitle', 'Examination Schedules & Routine Matrix')}
+          subtitle={t('hubSubtitle', 'Configure institutional exam sessions, multi-class routine matrix, 2D visual timetable board, and daily hall invigilation rosters.')}
           icon={AcademicCapIcon}
           actions={
             <div className="flex items-center gap-2 flex-wrap">
               <ActionMenu
                 size="sm"
-                variant="sub"
+                variant="ghost"
                 align="right"
-                ariaLabel="More Options"
+                ariaLabel={t('moreOptions', 'More Options')}
                 items={headerActionItems}
                 menuClassName="w-56"
               />

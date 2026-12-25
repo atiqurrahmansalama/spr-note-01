@@ -1,10 +1,12 @@
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import AutocompleteDropdown, { type AutocompleteOption } from "@/components/ui/AutocompleteDropdown";
 import CustomSelect from "@/components/ui/CustomSelect";
+import { BookOpenIcon, ChecklistIcon, ClockIcon } from "@/components/ui/Icons";
 import { curriculumStore, learningStore } from "@/stores";
 import { getDailyLessons } from "@/api/learning";
 import { useTenant } from "@/context/TenantContext";
 import { useFeatureControl } from "@/context/FeatureControlContext";
+import { useDailyProgressTranslation } from "../locales";
 import type { StudentProfileOption, SessionItem } from "../types";
 
 import StudentSelector, {
@@ -37,12 +39,13 @@ export function SessionInputSection({
   actionLabel,
   actionTo,
 }: SessionInputSectionProps) {
+  const { t } = useDailyProgressTranslation();
   const { isFeatureEnabled } = useFeatureControl();
   const canAddSession = isFeatureEnabled('progress_action_add_session');
   const canTypeCustomSession = isFeatureEnabled('progress_session_custom_name');
 
   const effectiveActionLabel = canAddSession
-    ? (actionLabel !== undefined ? actionLabel : "+ Add Session")
+    ? (actionLabel !== undefined ? actionLabel : t("addSession", "+ Add Session"))
     : null;
   const effectiveActionTo = canAddSession
     ? (actionTo !== undefined ? actionTo : "/institution-settings/report-sessions")
@@ -69,8 +72,9 @@ export function SessionInputSection({
     return (
       <div className="w-full">
         <CustomSelect
-          label="SESSION"
-          placeholder="Select Session..."
+          label={t("sessionLabel", "Session")}
+          placeholder={t("selectSessionPlaceholder", "Select Session...")}
+          icon={ClockIcon}
           value={selectedSession}
           onChange={(val) => onSessionChange && onSessionChange(String(val || ""))}
           options={sessionOptions.map((opt) => ({
@@ -79,7 +83,7 @@ export function SessionInputSection({
           }))}
           actionLabel={effectiveActionLabel}
           actionTo={effectiveActionTo}
-          actionTitle="Add or manage sessions"
+          actionTitle={t("manageSessionsTitle", "Add or manage sessions")}
           size="md"
         />
       </div>
@@ -93,11 +97,12 @@ export function SessionInputSection({
         value={selectedSession}
         onChange={handleSelectOption}
         onQueryChange={(val) => onSessionChange && onSessionChange(val || "")}
-        placeholder="e.g. Sobok, Dour..."
-        label="SESSION"
+        placeholder={t("sessionExamplePlaceholder", "e.g. Sabaq, Dawr...")}
+        label={t("sessionLabel", "Session")}
+        icon={ClockIcon}
         actionLabel={effectiveActionLabel}
         actionTo={effectiveActionTo}
-        actionTitle="Add or manage sessions"
+        actionTitle={t("manageSessionsTitle", "Add or manage sessions")}
         size="md"
         showAllOptionsOnFocus={true}
         autoComplete="off"
@@ -178,10 +183,11 @@ export interface LessonInputSectionProps {
 export function LessonInputSection({
   lessonTitle = "",
   onLessonChange,
-  label = "LESSON",
-  placeholder = "e.g. Lesson title, topic, or chapter...",
+  label,
+  placeholder,
   disabled = false,
 }: LessonInputSectionProps) {
+  const { t } = useDailyProgressTranslation();
   const { activeTenantId } = useTenant();
   const tenantId = activeTenantId || "default";
   const { curriculumItems, dailyLessons } = useBookAndLessonCatalog(tenantId);
@@ -232,8 +238,9 @@ export function LessonInputSection({
         onChange={handleSelectOption}
         onQueryChange={(val) => onLessonChange && onLessonChange(val || "")}
         onAddNew={(val) => onLessonChange && onLessonChange(val || "")}
-        placeholder={placeholder}
-        label={label}
+        placeholder={placeholder || t("lessonPlaceholder", "e.g. Lesson title, topic, or chapter...")}
+        label={label || t("lessonLabel", "Lesson")}
+        icon={ChecklistIcon}
         size="md"
         disabled={disabled}
         showAllOptionsOnFocus={true}
@@ -259,10 +266,11 @@ export interface BookSubjectInputSectionProps {
 export function BookSubjectInputSection({
   bookTitle = "",
   onBookChange,
-  label = "BOOK / SUBJECT NAME",
-  placeholder = "e.g. Bukhari, Math, English...",
+  label,
+  placeholder,
   disabled = false,
 }: BookSubjectInputSectionProps) {
+  const { t } = useDailyProgressTranslation();
   const { activeTenantId } = useTenant();
   const tenantId = activeTenantId || "default";
   const { curriculumItems, dailyLessons } = useBookAndLessonCatalog(tenantId);
@@ -313,11 +321,12 @@ export function BookSubjectInputSection({
         onChange={handleSelectOption}
         onQueryChange={(val) => onBookChange && onBookChange(val || "")}
         onAddNew={(val) => onBookChange && onBookChange(val || "")}
-        placeholder={placeholder}
-        label={label}
-        actionLabel="+ Add Book"
-        actionTo="/studies/daily-classroom?tab=curriculum"
-        actionTitle="Open Curriculum Books & Subjects"
+        placeholder={placeholder || t("bookSubjectPlaceholder", "e.g. Bukhari, Math, English...")}
+        label={label || t("bookSubjectLabel", "Book / Subject Name")}
+        icon={BookOpenIcon}
+        actionLabel={t("addBook", "+ Add Book")}
+        actionTo="/academy/periods?tab=curriculum"
+        actionTitle={t("manageBooksTitle", "Open Curriculum Books & Subjects")}
         size="md"
         disabled={disabled}
         showAllOptionsOnFocus={true}

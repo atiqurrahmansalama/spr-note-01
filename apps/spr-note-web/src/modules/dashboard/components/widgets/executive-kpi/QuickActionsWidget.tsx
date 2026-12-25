@@ -91,7 +91,14 @@ export default function QuickActionsWidget({
   className = '',
 }: QuickActionsWidgetProps) {
   const { t, formatNumber } = useTranslation('dashboard');
+  const { t: tNav } = useTranslation('navigation');
   const navigate = useNavigate();
+
+  const translateRouteLabel = (label?: string) => {
+    const trimmed = String(label || '').trim();
+    if (!trimmed) return '';
+    return tNav(`routeLabels.${trimmed}`, trimmed);
+  };
 
   const {
     pinnedPages,
@@ -146,8 +153,8 @@ export default function QuickActionsWidget({
 
   const handleSaveLimits = (e?: React.FormEvent) => {
     e?.preventDefault();
-    const parsedPinned = Math.max(0, Math.min(30, Number.parseInt(draftMaxPinned, 10) || 0));
-    const parsedRecents = Math.max(0, Math.min(20, Number.parseInt(draftMaxRecents, 10) || 0));
+    const parsedPinned = Math.max(1, Math.min(15, Number.parseInt(draftMaxPinned, 10) || 6));
+    const parsedRecents = Math.max(1, Math.min(10, Number.parseInt(draftMaxRecents, 10) || 6));
     updateDisplayLimits({ maxPinned: parsedPinned, maxRecents: parsedRecents });
     setIsLimitsModalOpen(false);
   };
@@ -264,13 +271,9 @@ export default function QuickActionsWidget({
         </div>
 
         {visiblePinnedPages.length === 0 ? (
-          <div className="py-4 text-center text-xs theme-text-secondary theme-bg-app rounded-2xl p-3 shadow-2xs space-y-1">
-            <p className="font-semibold theme-text-primary">{t('noPinnedPagesTitle', 'No Pinned Pages Yet')}</p>
-            <p className="text-[11px] max-w-sm mx-auto">
-              {t(
-                'noPinnedPagesDesc',
-                'Pin frequently visited pages using the Quick Access Tool at the bottom-right corner of the screen.'
-              )}
+          <div className="py-3 px-3 text-center text-xs theme-text-secondary theme-bg-app rounded-2xl shadow-2xs">
+            <p className="font-medium theme-text-secondary">
+              {t('noPinnedPagesSingleLine', 'No pinned pages yet')}
             </p>
           </div>
         ) : (
@@ -299,10 +302,10 @@ export default function QuickActionsWidget({
                   {/* Header & Subtitle (Subtitle hidden on small screens) */}
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold theme-text-primary truncate group-hover:theme-accent transition-colors leading-tight">
-                      {pin.title}
+                      {translateRouteLabel(pin.title)}
                     </div>
                     <div className="hidden @[480px]:block text-[10px] theme-text-secondary truncate mt-0.5 leading-tight">
-                      {pin.category} {pin.subCategory && `• ${pin.subCategory}`}
+                      {translateRouteLabel(pin.category)} {pin.subCategory && `• ${translateRouteLabel(pin.subCategory)}`}
                     </div>
                   </div>
 
@@ -370,10 +373,10 @@ export default function QuickActionsWidget({
                   {/* Header & Subtitle (Subtitle hidden on small screens) */}
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold theme-text-primary truncate group-hover:theme-accent transition-colors leading-tight">
-                      {recent.title}
+                      {translateRouteLabel(recent.title)}
                     </div>
                     <div className="hidden @[480px]:flex items-center justify-between text-[10px] theme-text-secondary mt-0.5 leading-tight">
-                      <span className="truncate">{recent.category}</span>
+                      <span className="truncate">{translateRouteLabel(recent.category)}</span>
                       <span className="font-mono shrink-0 ml-1 opacity-75">
                         {formatRelativeTime(recent.visitedAt, t, formatNumber)}
                       </span>
@@ -451,38 +454,38 @@ export default function QuickActionsWidget({
           </div>
         }
       >
-        <form onSubmit={handleSaveLimits} className="space-y-5 @container">
+        <form onSubmit={handleSaveLimits} className="space-y-4 @container">
           {/* Pinned Shortcuts Count */}
-          <div className="p-4 rounded-2xl theme-bg-app space-y-3 border-0">
+          <div className="p-4 theme-radius-card theme-bg-app space-y-3 border-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <PinIcon className="w-4 h-4 theme-accent" />
-                <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                <div className="w-7 h-7 rounded-xl bg-[var(--accent-main)]/12 theme-accent flex items-center justify-center">
+                  <PinIcon className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-xs font-bold theme-text-primary">
                   {t('pinnedShortcuts', 'Pinned Shortcuts')}
                 </span>
               </div>
-              <span className="text-[11px] font-mono theme-text-secondary">
-                {Number(draftMaxPinned) > 0
-                  ? t('itemsCount', '{count} items', { count: formatNumber(Number(draftMaxPinned)) })
-                  : t('showAll', 'Show All')}
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-[var(--accent-main)]/12 theme-accent">
+                {formatNumber(Math.max(1, Number(draftMaxPinned) || 6))}
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {[0, 3, 4, 6, 8, 12].map((preset) => {
+            <div className="grid grid-cols-3 gap-2">
+              {[3, 4, 6].map((preset) => {
                 const isSelected = Number(draftMaxPinned) === preset;
                 return (
                   <button
                     key={`pin-preset-${preset}`}
                     type="button"
                     onClick={() => setDraftMaxPinned(String(preset))}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border-0 transition-all ${
+                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer border-0 transition-all tabular-nums ${
                       isSelected
                         ? 'theme-bg-accent theme-accent-text shadow-xs'
-                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
+                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/40'
                     }`}
                   >
-                    {preset === 0 ? t('allOption', 'All') : formatNumber(preset)}
+                    {formatNumber(preset)}
                   </button>
                 );
               })}
@@ -491,43 +494,45 @@ export default function QuickActionsWidget({
             <CustomInput
               type="number"
               variant="card"
-              label={t('customLimitLabel', 'Custom limit (0 = show all)')}
+              min={1}
+              max={15}
+              label={t('customLimitLabelCompact', 'Custom limit (1-15)')}
               value={draftMaxPinned}
               onChange={(val: string) => setDraftMaxPinned(val)}
             />
           </div>
 
           {/* Recently Visited Pages Count */}
-          <div className="p-4 rounded-2xl theme-bg-app space-y-3 border-0">
+          <div className="p-4 theme-radius-card theme-bg-app space-y-3 border-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ClockIcon className="w-4 h-4 theme-accent" />
-                <span className="text-xs font-bold uppercase tracking-wider theme-text-primary">
+                <div className="w-7 h-7 rounded-xl bg-[var(--accent-main)]/12 theme-accent flex items-center justify-center">
+                  <ClockIcon className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-xs font-bold theme-text-primary">
                   {t('recentPages', 'Recently Visited')}
                 </span>
               </div>
-              <span className="text-[11px] font-mono theme-text-secondary">
-                {Number(draftMaxRecents) > 0
-                  ? t('itemsCount', '{count} items', { count: formatNumber(Number(draftMaxRecents)) })
-                  : t('showAll', 'Show All')}
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-[var(--accent-main)]/12 theme-accent">
+                {formatNumber(Math.max(1, Number(draftMaxRecents) || 6))}
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {[0, 3, 4, 6, 8, 12].map((preset) => {
+            <div className="grid grid-cols-3 gap-2">
+              {[3, 4, 6].map((preset) => {
                 const isSelected = Number(draftMaxRecents) === preset;
                 return (
                   <button
                     key={`recent-preset-${preset}`}
                     type="button"
                     onClick={() => setDraftMaxRecents(String(preset))}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border-0 transition-all ${
+                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer border-0 transition-all tabular-nums ${
                       isSelected
                         ? 'theme-bg-accent theme-accent-text shadow-xs'
-                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary'
+                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/40'
                     }`}
                   >
-                    {preset === 0 ? t('allOption', 'All') : formatNumber(preset)}
+                    {formatNumber(preset)}
                   </button>
                 );
               })}
@@ -536,7 +541,9 @@ export default function QuickActionsWidget({
             <CustomInput
               type="number"
               variant="card"
-              label={t('customLimitLabel', 'Custom limit (0 = show all)')}
+              min={1}
+              max={10}
+              label={t('customRecentsLimitLabelCompact', 'Custom limit (1-10)')}
               value={draftMaxRecents}
               onChange={(val: string) => setDraftMaxRecents(val)}
             />

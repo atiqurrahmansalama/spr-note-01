@@ -1,67 +1,60 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import CustomButton from '@/components/ui/CustomButton';
-import { HomeIcon, EditIcon, ChecklistIcon, TeacherIcon, SparklesIcon } from '@/components/ui/Icons';
-import { DrawerContainer, DrawerSection } from '@/components/layout';
-import { residentialStore } from '@/stores/residentialStore';
-import { useTenant } from '@/context/TenantContext';
+import { EditIcon, ChecklistIcon, TeacherIcon, SparklesIcon, CheckIcon } from '@/components/ui/Icons';
+import { DrawerContainer } from '@/components/layout';
 import { getBranchDisplayName } from '@/utils/localStore';
 import { BedAllocationModal } from '../beds';
+import { useResidentialTranslation } from '../locales';
+import { getBedStatusTone } from '../utils';
 import type { DormitoryRoom, BedAllocation } from '@/types/residential';
 
 export interface RoomDetailsDrawerProps {
   room?: DormitoryRoom | null;
+  beds?: BedAllocation[];
+  onRefresh?: () => void;
   onEditRoom?: (room: DormitoryRoom) => void;
   onClose?: () => void;
 }
 
 export default function RoomDetailsDrawer({
   room,
+  beds: propBeds = [],
+  onRefresh,
   onEditRoom,
 }: RoomDetailsDrawerProps) {
-  const { activeTenantId } = useTenant();
-  const [beds, setBeds] = useState<BedAllocation[]>([]);
+  const { t, formatNumber } = useResidentialTranslation();
   const [selectedBedToAssign, setSelectedBedToAssign] = useState<BedAllocation | null>(null);
-
-  const loadBeds = useCallback(() => {
-    if (!room) return;
-    const allBeds = residentialStore.getBeds(activeTenantId);
-    const roomBeds = allBeds.filter((b) => b.room === room.id || b.room_number === room.room_number);
-    setBeds(roomBeds);
-  }, [room, activeTenantId]);
-
-  useEffect(() => {
-    loadBeds();
-    window.addEventListener('spr_residential_updated', loadBeds);
-    return () => window.removeEventListener('spr_residential_updated', loadBeds);
-  }, [loadBeds]);
 
   if (!room) return null;
 
+  const beds = propBeds.length > 0 ? propBeds : Array.isArray(room.beds) ? room.beds : [];
   const totalCapacity = Number(room.max_capacity) || beds.length || 1;
   const occupiedCount = beds.filter((b) => b.status === 'OCCUPIED').length;
   const vacantCount = Math.max(0, totalCapacity - occupiedCount);
-  const occupancyPct = Math.round((occupiedCount / totalCapacity) * 100);
+  const occupancyPct = Math.min(100, Math.round((occupiedCount / totalCapacity) * 100));
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <div className="space-y-6 text-left">
-        {/* 1. Header Overview Card */}
-        <div className="p-4 rounded-2xl border theme-border theme-bg-sub/60 space-y-3 shadow-2xs">
+      <div className="space-y-6 text-start pt-2 @container">
+        {/* 1. Header Overview */}
+        <div className="p-4 rounded-3xl theme-bg-app space-y-3 border-0">
           <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-base sm:text-lg font-bold theme-text-primary">
-                  Room {room.room_number}
+                <span className="text-base font-bold theme-text-primary">
+                  {t('labels.roomLabelPrefix', 'Room {{num}}', { num: room.room_number })}
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20">
-                  {room.room_type ? room.room_type.replace(/_/g, ' ') : 'DORMITORY'}
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-main)]/15 theme-accent border-0">
+                  {t(`roomTypes.${room.room_type}`, room.room_type ? room.room_type.replace(/_/g, ' ') : 'STUDENT DORM')}
                 </span>
               </div>
               {room.room_name && (
-                <p className="text-xs font-semibold theme-text-secondary">{room.room_name}</p>
+                <p className="text-xs font-semibold theme-text-secondary truncate">{room.room_name}</p>
               )}
-              <p className="text-[11px] theme-text-secondary">
-                {room.building_name || 'Main Hall'} • Floor {room.floor_number} • {getBranchDisplayName(room.branch_name || room.branch) || 'Main Campus'}
+              <p className="hidden @[420px]:block text-[11px] theme-text-secondary">
+                {room.building_name || t('labels.mainHall', 'Main Hall')} •{' '}
+                {t('labels.floorShort', 'Floor {{num}}', { num: formatNumber(room.floor_number || 1) })} •{' '}
+                {getBranchDisplayName(room.branch_name || room.branch) || t('labels.mainCampus', 'Main Campus')}
               </p>
             </div>
 
@@ -72,140 +65,168 @@ export default function RoomDetailsDrawer({
                 size="icon-sm"
                 icon={EditIcon}
                 onClick={() => onEditRoom(room)}
-                title="Edit Room Details"
+                title={t('actions.editRoom', 'Edit Room')}
               />
             )}
           </div>
 
-          {/* Occupancy Progress */}
-          <div className="space-y-1.5 pt-2 border-t theme-border">
+          <div className="space-y-1.5 pt-2">
             <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="theme-text-secondary">Occupancy Status</span>
+              <span className="theme-text-secondary">
+                {t('labels.occupancyStatus', 'Occupancy Status')}
+              </span>
               <span className="theme-text-primary">
-                {occupiedCount} / {totalCapacity} Beds ({occupancyPct}%)
+                {t('labels.bedsCount', '{{occ}}/{{cap}} Beds', {
+                  occ: formatNumber(occupiedCount),
+                  cap: formatNumber(totalCapacity),
+                })}{' '}
+                ({formatNumber(occupancyPct)}%)
               </span>
             </div>
-            <div className="w-full h-2 rounded-full theme-bg-sub border theme-border overflow-hidden">
+            <div className="w-full h-2 rounded-full theme-bg-surface overflow-hidden">
               <div
                 className="h-full theme-bg-accent rounded-full transition-all duration-300"
                 style={{ width: `${occupancyPct}%` }}
               />
             </div>
             <div className="flex items-center justify-between text-[10px] theme-text-secondary">
-              <span>{vacantCount} Vacant</span>
-              <span>{occupiedCount} Occupied</span>
+              <span>{t('labels.vacantCountLabel', '{{count}} Vacant', { count: formatNumber(vacantCount) })}</span>
+              <span>{t('labels.occupiedCountLabel', '{{count}} Occupied', { count: formatNumber(occupiedCount) })}</span>
             </div>
           </div>
         </div>
 
         {/* 2. Key Personnel */}
-        <DrawerSection title="Supervisors & Mentors" icon={TeacherIcon}>
-          <div className="@container">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl border theme-border theme-bg-surface space-y-1 shadow-2xs">
-                <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary block">
-                  Room Supervisor
-                </span>
-                <span className="text-xs font-bold theme-text-primary block truncate">
-                  {room.supervisor_name || 'Not Assigned'}
-                </span>
-              </div>
-              <div className="p-3 rounded-xl border theme-border theme-bg-surface space-y-1 shadow-2xs">
-                <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary block">
-                  Student Prefect
-                </span>
-                <span className="text-xs font-bold theme-text-primary block truncate">
-                  {room.prefect_name || 'Not Assigned'}
-                </span>
-              </div>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 pb-1">
+            <TeacherIcon className="w-4 h-4 theme-accent shrink-0" />
+            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+              {t('labels.supervisorsMentors', 'Supervisors & Mentors')}
+            </h4>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3 rounded-2xl theme-bg-app space-y-1 border-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary block">
+                {t('labels.supervisor', 'Supervisor')}
+              </span>
+              <span className="text-xs font-bold theme-text-primary block truncate">
+                {room.supervisor_name || t('labels.notAssigned', 'Not Assigned')}
+              </span>
+            </div>
+            <div className="p-3 rounded-2xl theme-bg-app space-y-1 border-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary block">
+                {t('labels.prefect', 'Prefect')}
+              </span>
+              <span className="text-xs font-bold theme-text-primary block truncate">
+                {room.prefect_name || t('labels.notAssigned', 'Not Assigned')}
+              </span>
             </div>
           </div>
-        </DrawerSection>
+        </div>
 
         {/* 3. Bed Allocation Matrix */}
-        <DrawerSection
-          title={`Bed & Seat Matrix (${beds.length})`}
-          icon={ChecklistIcon}
-          subtitle="Real-time occupant assignment and bed availability."
-        >
-          <div className="@container">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5">
-              {beds.map((bed) => {
-                const isOccupied = bed.status === 'OCCUPIED';
-                return (
-                  <div
-                    key={bed.id}
-                    onClick={() => setSelectedBedToAssign(bed)}
-                    className={`p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 select-none ${
-                      isOccupied
-                        ? 'theme-border theme-bg-surface hover:theme-bg-sub/60 shadow-2xs'
-                        : 'theme-border border-dashed theme-bg-sub/40 hover:theme-bg-sub'
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-bold theme-text-primary">{bed.bed_number}</span>
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                            isOccupied
-                              ? 'theme-bg-accent-soft theme-accent'
-                              : 'theme-bg-sub theme-text-secondary border theme-border'
-                          }`}
-                        >
-                          {bed.status}
-                        </span>
-                      </div>
-
-                      <p className="text-[11px] font-medium theme-text-secondary truncate">
-                        {isOccupied
-                          ? bed.student_name
-                            ? `${bed.student_name} (${bed.student_class_name || 'Student'})`
-                            : bed.staff_name || 'Staff'
-                          : 'Click to assign occupant'}
-                      </p>
-                    </div>
-
-                    <CustomButton
-                      type="button"
-                      variant="sub"
-                      size="xs"
-                      onClick={(e: React.MouseEvent) => {
-                        e.stopPropagation();
-                        setSelectedBedToAssign(bed);
-                      }}
-                    >
-                      {isOccupied ? 'Manage' : 'Assign'}
-                    </CustomButton>
-                  </div>
-                );
-              })}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 pb-1">
+            <ChecklistIcon className="w-4 h-4 theme-accent shrink-0" />
+            <div className="min-w-0">
+              <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+                {t('labels.bedMatrixTitle', 'Bed & Seat Matrix ({{count}})', {
+                  count: formatNumber(beds.length),
+                })}
+              </h4>
+              <p className="hidden @[480px]:block text-[11px] theme-text-secondary">
+                {t('labels.bedMatrixSubtitle', 'Real-time occupant assignment and bed availability.')}
+              </p>
             </div>
           </div>
-        </DrawerSection>
+
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5">
+            {beds.map((bed) => {
+              const isOccupied = bed.status === 'OCCUPIED';
+              return (
+                <div
+                  key={bed.id}
+                  onClick={() => setSelectedBedToAssign(bed)}
+                  className={`p-3 rounded-2xl transition cursor-pointer flex items-center justify-between gap-2 select-none border-0 ${
+                    isOccupied
+                      ? 'bg-[var(--accent-main)]/10 hover:bg-[var(--accent-main)]/15'
+                      : 'theme-bg-app hover:theme-bg-elevated/40'
+                  }`}
+                >
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-mono font-bold theme-text-primary">
+                        {bed.bed_number}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold px-2 py-0.5 rounded-full border-0 ${getBedStatusTone(
+                          bed.status
+                        )}`}
+                      >
+                        {t(`bedStatuses.${bed.status}`, bed.status)}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] font-medium theme-text-secondary truncate">
+                      {isOccupied
+                        ? bed.student_name
+                          ? `${bed.student_name}${bed.student_class_name ? ` (${bed.student_class_name})` : ''}`
+                          : bed.staff_name || '—'
+                        : t('labels.clickToAssign', 'Click to assign occupant')}
+                    </p>
+                  </div>
+
+                  <CustomButton
+                    type="button"
+                    variant="sub"
+                    size="xs"
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      setSelectedBedToAssign(bed);
+                    }}
+                  >
+                    {isOccupied
+                      ? t('actions.manage', 'Manage')
+                      : t('actions.assign', 'Assign')}
+                  </CustomButton>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {/* 4. Amenities */}
         {room.amenities && room.amenities.length > 0 && (
-          <DrawerSection title="Room Amenities & Facilities" icon={SparklesIcon}>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 pb-1">
+              <SparklesIcon className="w-4 h-4 theme-accent shrink-0" />
+              <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+                {t('labels.amenitiesTitle', 'Room Amenities & Facilities')}
+              </h4>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {room.amenities.map((a) => (
                 <span
                   key={a}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium border theme-border theme-bg-sub theme-text-primary"
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-medium theme-bg-app theme-text-primary inline-flex items-center gap-1 border-0"
                 >
-                  ✓ {a}
+                  <CheckIcon className="w-3 h-3 theme-accent shrink-0" />
+                  <span>{a}</span>
                 </span>
               ))}
             </div>
-          </DrawerSection>
+          </div>
         )}
 
-        {/* Bed Assignment Modal */}
         {selectedBedToAssign && (
           <BedAllocationModal
             isOpen={Boolean(selectedBedToAssign)}
             onClose={() => setSelectedBedToAssign(null)}
             bed={selectedBedToAssign}
-            onSaveSuccess={loadBeds}
+            onSaveSuccess={() => {
+              onRefresh?.();
+            }}
           />
         )}
       </div>

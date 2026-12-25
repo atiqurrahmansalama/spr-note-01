@@ -6,6 +6,7 @@ import { WorkspaceRouteSkeleton } from "./components/ui/ModuleSkeletons";
 import { auth as authStore } from "./utils/localStore";
 import { FeatureGuard } from "./components/common/FeatureGuard";
 import { UndoRedoProvider } from "./context/UndoRedoContext";
+import { GlobalTooltipLayer } from "./components/ui";
 import { I18nProvider } from "./i18n";
 import { lazyWithRetry as lazy } from "./utils/lazyWithRetry";
 import { getLastActiveRoute } from "./utils/navigationHistory";
@@ -85,7 +86,6 @@ const ClassroomReportFormatView = lazy(() => import("./modules/learning/daily-cl
 const ClassroomTimezoneConfigView = lazy(() => import("./modules/learning/daily-classroom/settings/ClassroomTimezoneConfigView"));
 const ClassroomConfigurationView = ClassroomReportFormatView;
 const ReportSettingsView = ClassroomReportFormatView;
-const ShortcutsGuide = lazy(() => import("./modules/settings/components/ShortcutsGuide"));
 const AppGuideView = lazy(() => import("./modules/settings/components/AppGuideView"));
 const AboutAppView = lazy(() => import("./modules/about"));
 
@@ -149,6 +149,7 @@ export default function App(): React.ReactElement {
     <BrowserRouter>
       <I18nProvider>
         <UndoRedoProvider>
+          <GlobalTooltipLayer />
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               {/* Standalone Public Auth & Verification Routes */}
@@ -386,7 +387,6 @@ export default function App(): React.ReactElement {
                 <Route path="/copy-report" element={<FeatureGuard sectionKey="report_copy_settings"><ClassroomReportFormatView /></FeatureGuard>} />
                 <Route path="/report-settings" element={<FeatureGuard sectionKey="report_copy_settings"><ClassroomReportFormatView /></FeatureGuard>} />
                 <Route path="/data-backup" element={<FeatureGuard sectionKey="settings_backup"><MonitoringSystemHubView defaultTab="backup" /></FeatureGuard>} />
-                <Route path="/shortcuts" element={<FeatureGuard sectionKey="nav_shortcuts"><ShortcutsGuide /></FeatureGuard>} />
                 <Route path="/guide" element={<FeatureGuard sectionKey="nav_app_guide"><AppGuideView /></FeatureGuard>} />
                 <Route path="/about" element={<FeatureGuard sectionKey="nav_about"><AboutAppView /></FeatureGuard>} />
                 <Route path="/section-control" element={<FeatureGuard sectionKey="app_section_control"><SectionControlView /></FeatureGuard>} />

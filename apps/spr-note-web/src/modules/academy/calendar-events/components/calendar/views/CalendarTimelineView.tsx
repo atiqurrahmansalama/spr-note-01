@@ -69,7 +69,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
   onToggleTaskStatus,
   onOpenTaskDrawer,
 }) => {
-  const { t } = useTranslation('calendar');
+  const { t, formatNumber } = useTranslation('calendar');
 
   return (
     <div className="flex flex-col w-full min-w-0">
@@ -89,6 +89,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
           const m = Number(target.getAttribute('data-month'));
           const y = Number(target.getAttribute('data-year'));
           if (!isNaN(d) && !isNaN(m) && !isNaN(y)) {
+            target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
             onSelectDay(d);
             onSetCurrentDate(new Date(y, m, d));
           }
@@ -132,13 +133,18 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
         })}
       </div>
 
-      {/* Selected Day Main View: Vertical Timeline Spine */}
-      <div className={`${embeddedSurface ? 'pt-2 pb-4' : 'p-2 @sm:p-3 @md:p-4 pb-5 @sm:pb-6'} space-y-2.5 @sm:space-y-3.5 min-w-0`}>
+      {/* Selected Day Main View: Vertical Timeline Spine with smooth key-triggered transition */}
+      <div
+        key={selectedDateStr}
+        className={`${embeddedSurface ? 'pt-2 pb-4' : 'p-2 @sm:p-3 @md:p-4 pb-5 @sm:pb-6'} space-y-2.5 @sm:space-y-3.5 min-w-0 animate-fade-in transition-opacity duration-200 ease-out`}
+      >
         {/* Top Selected Day Date Header with Hijri Date */}
         <div className="flex items-center justify-between gap-2 px-1 pb-1 border-0 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs @sm:text-sm font-bold theme-text-primary">
-              {WEEKDAY_NAMES_FULL[selectedWeekday]}, {selectedDay} {MONTH_NAMES[viewMonth]} {viewYear}
+              {t(`weekday_${WEEKDAY_NAMES_FULL[selectedWeekday].toUpperCase()}`, WEEKDAY_NAMES_FULL[selectedWeekday])},{' '}
+              {formatNumber(selectedDay)} {t(`month_${viewMonth}`, MONTH_NAMES[viewMonth])}{' '}
+              {formatNumber(viewYear, { useGrouping: false })}
             </span>
             {isHijriEnabled && (
               <span className="px-2.5 py-0.5 rounded-full text-[10px] @sm:text-[11px] font-mono font-bold theme-bg-accent-soft theme-accent border-0 shadow-2xs">

@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from '../../../i18n';
-import type { DashboardRole } from '../types';
+import type { DashboardBreakpoint, DashboardRole } from '../types';
 import ActionMenu, { ActionMenuItem } from '../../../components/ui/ActionMenu';
+import SegmentedSwitch from '../../../components/ui/SegmentedSwitch';
 import { useRoleManagement } from '../../admin/role-management/hooks/useRoleManagement';
 import { normalizeRoleCode } from '../../../utils/roleUtils';
 import { 
@@ -29,6 +30,8 @@ export interface DashboardHeaderProps {
   isEditMode?: boolean;
   onToggleEditMode?: () => void;
   onOpenCustomizerDrawer?: () => void;
+  editPreviewBreakpoint?: DashboardBreakpoint;
+  onEditPreviewBreakpointChange?: (bp: DashboardBreakpoint) => void;
 }
 
 /**
@@ -55,6 +58,8 @@ export default function DashboardHeader({
   isEditMode = false,
   onToggleEditMode,
   onOpenCustomizerDrawer,
+  editPreviewBreakpoint = 'desktop',
+  onEditPreviewBreakpointChange,
 }: DashboardHeaderProps) {
   const { t, formatDate } = useTranslation('dashboard');
   // Dynamic roles from /role-management
@@ -137,10 +142,40 @@ export default function DashboardHeader({
     return list;
   }, [isEditMode, onToggleEditMode, onOpenCustomizerDrawer, isSuperAdmin, t]);
 
+  // In Edit Mode, hide greeting, date badge & role switcher, centering the screen-size switcher dead-center
+  if (isEditMode) {
+    return (
+      <div className="@container w-full relative flex items-center justify-center min-h-[42px] pb-1 select-none animate-fade-in">
+        {isSuperAdmin && onEditPreviewBreakpointChange && (
+          <SegmentedSwitch<DashboardBreakpoint>
+            value={editPreviewBreakpoint}
+            onChange={onEditPreviewBreakpointChange}
+            size="sm"
+            options={[
+              { value: 'desktop', label: t('screenDesktop', 'Desktop') },
+              { value: 'tablet', label: t('screenTablet', 'Tablet') },
+              { value: 'mobile', label: t('screenMobile', 'Mobile') },
+            ]}
+          />
+        )}
+
+        <div className="absolute right-0 rtl:left-0 rtl:right-auto top-1/2 -translate-y-1/2 shrink-0">
+          <ActionMenu
+            icon={MoreVerticalIcon}
+            variant="ghost"
+            align="right"
+            header={t('dashboardManagement', 'Dashboard Management')}
+            items={managementMenuItems}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="@container w-full flex flex-col @[640px]:flex-row @[640px]:items-center @[640px]:justify-between gap-3.5 @[640px]:gap-4 pb-1 select-none">
+    <div className="@container w-full flex flex-col @[640px]:flex-row @[640px]:items-center @[640px]:justify-between gap-3.5 @[640px]:gap-4 pb-1 select-none relative">
       {/* Welcome Title and Subtitle */}
-      <div className="space-y-1 min-w-0 w-full @[640px]:w-auto">
+      <div className="space-y-1 min-w-0 w-full @[640px]:w-auto shrink">
         {/* Line 1: Assalamu Alaikum & 3-Dot Menu on small screens */}
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm @[640px]:text-base font-bold tracking-wide theme-accent select-none">
@@ -167,13 +202,11 @@ export default function DashboardHeader({
 
       {/* Controls: Date Badge, Role Switcher & (on >= 640px) 3-Dot Menu */}
       <div className="flex flex-wrap items-center justify-center @[640px]:justify-end gap-2.5 shrink-0 w-full @[640px]:w-auto pt-1 @[640px]:pt-0">
-        {/* Today's Date Badge (Borderless) */}
         <div className="px-3 py-1.5 rounded-xl theme-bg-surface shadow-xs flex items-center gap-2 theme-text-secondary text-xs font-medium select-none">
           <CalendarIcon className="w-3.5 h-3.5 opacity-70" />
           <span>{formatDate(new Date().toISOString(), { dateStyle: 'medium' })}</span>
         </div>
 
-        {/* Dynamic Role Switcher / Role Badge (ActionMenu for Super Admin, Static Pill for others) */}
         {isSuperAdmin ? (
           <ActionMenu
             label={currentRoleName}
@@ -193,19 +226,6 @@ export default function DashboardHeader({
             <ActiveRoleIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
             <span className="truncate max-w-[140px] @[640px]:max-w-[200px]">{currentRoleName}</span>
           </div>
-        )}
-
-        {/* High-Visibility Exit Customization Mode Button */}
-        {isEditMode && onToggleEditMode && (
-          <button
-            type="button"
-            onClick={onToggleEditMode}
-            className="px-3 py-1.5 rounded-xl theme-bg-accent text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm animate-pulse"
-            title={t('doneCustomizingGrid', 'Done Customizing Grid')}
-          >
-            <CheckCircleIcon className="w-3.5 h-3.5" />
-            <span>{t('doneCustomizing', 'Done Customizing')}</span>
-          </button>
         )}
 
         {/* Far-Right Three-Dot Menu: Only visible here on desktop/medium screens (>= 640px) */}

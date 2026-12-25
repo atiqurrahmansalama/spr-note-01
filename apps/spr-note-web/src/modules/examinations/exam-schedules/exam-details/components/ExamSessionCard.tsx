@@ -14,6 +14,7 @@ import {
   DepartmentIcon,
   CheckCircleIcon,
 } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { Exam } from '../types';
 import {
   buildExamCardMetrics,
@@ -34,11 +35,7 @@ export interface ExamSessionCardProps {
 
 /**
  * ExamSessionCard
- * Dedicated, highly-aesthetic card component displaying an examination session:
- * - Header with title, code, academic session, multi-department indicator, and action menu
- * - 4-tile MetricsGrid with routine coverage, full marks, breakdown, and evaluation weights
- * - Department-specific date windows when active
- * - Interactive Lifecycle Pipeline stepper with status transition managed via ActionMenu modal
+ * Borderless soft-surface card displaying an examination session (Rule 14).
  */
 export default function ExamSessionCard({
   exam,
@@ -51,18 +48,19 @@ export default function ExamSessionCard({
   onNavigateToTabulation,
   onStatusChange,
 }: ExamSessionCardProps) {
+  const { t } = useExamSchedulesTranslation();
   const [isLifecycleModalOpen, setIsLifecycleModalOpen] = useState(false);
   const groupedDepartmentSchedules = getGroupedDepartmentSchedules(exam);
 
   return (
-    <div className="space-y-3.5 text-left animate-fade-in">
-      <div className="rounded-2xl border theme-border theme-bg-surface shadow-xs transition-all duration-200 hover:shadow-md hover:border-[var(--accent-main)]/35 overflow-hidden">
+    <div className="@container space-y-3 text-start animate-fade-in">
+      <div className="rounded-3xl border-0 ring-0 theme-bg-surface shadow-xs transition-shadow duration-200 hover:shadow-md overflow-hidden">
         {/* Card Main Body */}
-        <div className="p-4 sm:p-5 lg:p-6 space-y-4">
+        <div className="p-4 @[580px]:p-6 space-y-5">
           {/* Header Row: Identity, Code, Status & Top Actions */}
           <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft border border-[var(--accent-main)]/25 theme-accent flex items-center justify-center font-bold shrink-0 mt-0.5 shadow-xs">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft border-0 theme-accent flex items-center justify-center font-bold shrink-0 mt-0.5 shadow-2xs">
                 <AcademicCapIcon className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
 
@@ -86,42 +84,49 @@ export default function ExamSessionCard({
                 <div className="flex items-center gap-2.5 text-xs theme-text-secondary flex-wrap">
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <DepartmentIcon className="w-3.5 h-3.5 opacity-70 shrink-0" />
-                    <span>{exam.isMultiDepartmentSchedule ? 'Multi-Dept' : 'All Departments'}</span>
+                    <span>
+                      {exam.isMultiDepartmentSchedule
+                        ? t('multiDept', 'Multi-Dept')
+                        : t('allDeptsScope', 'All Departments')}
+                    </span>
                   </span>
 
                   {(exam.startDate || exam.endDate) && (
                     <span className="inline-flex items-center gap-1.5 font-mono font-medium theme-text-primary">
                       <ClockIcon className="w-3.5 h-3.5 theme-accent opacity-85 shrink-0" />
-                      <span>{exam.startDate} — {exam.endDate}</span>
+                      <span>
+                        {exam.startDate} — {exam.endDate}
+                      </span>
                     </span>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Top Right ActionMenu (Pinned Top-Right Across All Breakpoints) */}
+            {/* Top Right ActionMenu */}
             <div className="shrink-0 flex items-center self-start mt-0.5">
               <ActionMenu
+                variant="ghost"
                 actions={[
                   {
-                    label: 'Edit Examination',
+                    label: t('editExamination', 'Edit Examination'),
                     icon: EditIcon,
                     onClick: () => onEdit(exam),
                   },
                   {
-                    label: 'Subject Routine Matrix',
+                    label: t('subjectRoutineMatrix', 'Subject Routine Matrix'),
                     icon: BookOpenIcon,
                     onClick: () => onNavigateToMatrix(exam.id),
                   },
                   {
-                    label: 'Exam Lifecycle',
+                    label: t('examLifecycle', 'Exam Lifecycle'),
                     icon: CheckCircleIcon,
                     onClick: () => setIsLifecycleModalOpen(true),
                   },
                   ...(onNavigateToMarkEntry
                     ? [
                         {
-                          label: 'Mark Entry',
+                          label: t('markEntry', 'Mark Entry'),
                           icon: EditIcon,
                           onClick: () => onNavigateToMarkEntry(exam.id),
                         },
@@ -130,7 +135,7 @@ export default function ExamSessionCard({
                   ...(onNavigateToTabulation
                     ? [
                         {
-                          label: 'Tabulation Ledger',
+                          label: t('tabulationLedger', 'Tabulation Ledger'),
                           icon: ChartBarIcon,
                           onClick: () => onNavigateToTabulation(exam.id),
                         },
@@ -138,7 +143,7 @@ export default function ExamSessionCard({
                     : []),
                   { divider: true },
                   {
-                    label: 'Delete Examination',
+                    label: t('deleteExamination', 'Delete Examination'),
                     icon: TrashIcon,
                     danger: true,
                     onClick: () => onDelete(exam),
@@ -150,34 +155,34 @@ export default function ExamSessionCard({
             </div>
           </div>
 
-          {/* Policy & Key Specifications 4-Tile Grid */}
+          {/* Policy & Key Specifications 4-Tile Borderless Grid */}
           <MetricsGrid
             cols={4}
+            variant="sub"
             density="compact"
             items={buildExamCardMetrics(exam, currentSubjects.length)}
           />
 
-          {/* Department Specific Date Windows Row (Grouped by Date Window) */}
+          {/* Department Specific Date Windows Row (Borderless Soft Surface) */}
           {exam.isMultiDepartmentSchedule && groupedDepartmentSchedules.length > 0 && (
-            <div className="pt-3 border-t theme-border space-y-2.5">
+            <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
                 <DepartmentIcon className="w-3.5 h-3.5 theme-accent opacity-85 shrink-0" />
-                <span>Department Windows</span>
+                <span>{t('departmentWindows', 'Department Windows')}</span>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+              <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-x-8 gap-y-3">
                 {groupedDepartmentSchedules.map((group, gIdx) => (
                   <div
                     key={`${group.startDate}_${group.endDate}_${gIdx}`}
                     className="space-y-1 text-xs"
                   >
-                    {/* Top Date Header */}
                     <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold theme-text-primary">
                       <CalendarIcon className="w-3.5 h-3.5 theme-accent opacity-85 shrink-0" />
-                      <span>{group.startDate} — {group.endDate}</span>
+                      <span>
+                        {group.startDate} — {group.endDate}
+                      </span>
                     </div>
-
-                    {/* Departments List Under Date (One per line) */}
-                    <div className="space-y-0.5 pl-5">
+                    <div className="space-y-0.5 ps-5">
                       {group.departments.map((deptName, dIdx) => (
                         <div
                           key={dIdx}
@@ -195,8 +200,8 @@ export default function ExamSessionCard({
           )}
         </div>
 
-        {/* Lifecycle Management Stepper Bar */}
-        <div className="px-4 sm:px-5 lg:px-6 py-2.5 border-t theme-border theme-bg-sub/15 flex items-center justify-between gap-3 text-xs">
+        {/* Lifecycle Management Stepper Footer (Borderless Soft Tint) */}
+        <div className="px-4 @[580px]:px-6 py-3 theme-bg-app/55 border-0 flex items-center justify-between gap-3 text-xs">
           <ExamLifecyclePipeline status={exam.status} showLabel={true} />
         </div>
       </div>

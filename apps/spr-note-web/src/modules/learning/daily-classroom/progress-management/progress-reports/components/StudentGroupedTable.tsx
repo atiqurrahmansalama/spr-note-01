@@ -243,11 +243,14 @@ export default function StudentGroupedTable({
         headerPaddingClass="py-2.5 px-3 sm:px-4 text-xs font-bold uppercase tracking-wider"
         cellPaddingClass="py-2.5 px-3 sm:px-4 text-xs"
         tableClassName="w-full min-w-full sm:min-w-[1028px] table-fixed text-left"
-        rowClassName={(stu: EnrichedStudentRow) =>
-          expandedStudents.has(stu.student_key)
-            ? "[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]"
-            : ""
-        }
+        rowClassName={(stu: EnrichedStudentRow, idx: number) => {
+          if (!expandedStudents.has(stu.student_key)) return "";
+          const prevStu = idx > 0 ? paginatedStudents[idx - 1] : null;
+          const isPrevExpanded = Boolean(prevStu && expandedStudents.has(prevStu.student_key));
+          return isPrevExpanded
+            ? "[&>td]:!border-b-0"
+            : "[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]";
+        }}
         expandedDividerClassName="hidden"
         onRowContextMenu={(e, stu) => {
           if (onStudentContextMenu) {

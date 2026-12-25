@@ -14,3 +14,7 @@ registerModuleLocales('institutionNotificationPolicies', {
 export function useNotificationPoliciesTranslation() {
   return useTranslation('institutionNotificationPolicies');
 }
+
+export function useInstitutionSettingsTranslation() {
+  return useTranslation('institutionNotificationPolicies');
+}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../../../../../i18n';
 import TasksDomainWidgetShell from './TasksDomainWidgetShell';
 
 export interface OfficialDutiesWidgetProps {
@@ -11,15 +12,16 @@ export interface OfficialDutiesWidgetProps {
  * Standalone Official Institutional Duties Dashboard Widget
  */
 export default function OfficialDutiesWidget({
-  title = 'Official Duties',
+  title,
   className = '',
   ...rest
 }: OfficialDutiesWidgetProps) {
+  const { t } = useTranslation('dashboard');
   return (
     <TasksDomainWidgetShell
       {...rest}
       viewScope="duties"
-      title={title}
+      title={title || t('officialDuties', 'Official Duties')}
       className={className}
     />
   );

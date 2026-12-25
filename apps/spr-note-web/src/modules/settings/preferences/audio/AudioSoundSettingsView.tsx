@@ -202,7 +202,7 @@ export default function AudioSoundSettingsView({
               <h2 className="text-sm @[520px]:text-base font-bold theme-text-primary tracking-tight">
                 {t("title", "Audio & Sound")}
               </h2>
-              <p className="text-xs theme-text-secondary mt-0.5">
+              <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
                 {t(
                   "subtitle",
                   "Manage QR scanner confirmation beeps, notification alert chimes, and system sound behavior."
@@ -229,7 +229,7 @@ export default function AudioSoundSettingsView({
             <h3 className="text-sm font-bold theme-text-primary">
               {t("scannerSoundTitle", "Scanner & UI Sound Feedback")}
             </h3>
-            <p className="text-xs theme-text-secondary">
+            <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
               {t(
                 "scannerSoundDesc",
                 "Control confirmation beeps for QR attendance check-ins, entry/exit scans, and quick actions."
@@ -282,7 +282,7 @@ export default function AudioSoundSettingsView({
                   >
                     {opt.label}
                   </span>
-                  <span className="text-[10px] theme-text-muted block mt-0.5 truncate">
+                  <span className="hidden @[480px]:block text-[10px] theme-text-muted mt-0.5 truncate">
                     {opt.desc}
                   </span>
                 </div>
@@ -299,7 +299,7 @@ export default function AudioSoundSettingsView({
             <h3 className="text-sm font-bold theme-text-primary">
               {t("alertToneTitle", "Notification Alert Tone")}
             </h3>
-            <p className="text-xs theme-text-secondary">
+            <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
               {t(
                 "alertToneDesc",
                 "Choose how incoming in-app notifications announce themselves across your devices."
@@ -370,7 +370,7 @@ export default function AudioSoundSettingsView({
             <h3 className="text-sm font-bold theme-text-primary">
               {t("deviceAlertsTitle", "Desktop & Browser Alerts")}
             </h3>
-            <p className="text-xs theme-text-secondary">
+            <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
               {t(
                 "deviceAlertsDesc",
                 "Allow native OS popups when new announcements or urgent alerts arrive."

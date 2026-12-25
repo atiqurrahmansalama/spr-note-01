@@ -1015,6 +1015,16 @@ class ResidentialBuildingViewSet(viewsets.ModelViewSet):
         branch_id = self.request.query_params.get('branch_id')
         if branch_id and branch_id != 'ALL':
             qs = qs.filter(branch_id=branch_id)
+
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search) |
+                Q(code__icontains=search) |
+                Q(description__icontains=search) |
+                Q(warden__user__first_name__icontains=search) |
+                Q(warden__user__last_name__icontains=search)
+            )
         return qs.order_by('name')
 
     def perform_create(self, serializer):
@@ -1078,6 +1088,17 @@ class DormitoryRoomViewSet(viewsets.ModelViewSet):
         if room_type and room_type != 'ALL':
             qs = qs.filter(room_type=room_type)
 
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(room_number__icontains=search) |
+                Q(room_name__icontains=search) |
+                Q(building__name__icontains=search) |
+                Q(supervisor__user__first_name__icontains=search) |
+                Q(supervisor__user__last_name__icontains=search) |
+                Q(prefect__name_en__icontains=search)
+            )
+
         return qs.order_by('building__name', 'floor_number', 'room_number')
 
     def perform_create(self, serializer):
@@ -1085,12 +1106,21 @@ class DormitoryRoomViewSet(viewsets.ModelViewSet):
         if not tenant_id:
             raise serializers.ValidationError({"institution": "Active institution scope is required."})
         room = serializer.save(institution_id=tenant_id)
-        for i in range(1, room.max_capacity + 1):
-            BedAllocation.objects.create(
-                room=room,
-                bed_number=f"Bed-{str(i).zfill(2)}",
-                status='VACANT'
-            )
+        self._sync_room_beds(room)
+
+    def perform_update(self, serializer):
+        room = serializer.save()
+        self._sync_room_beds(room)
+
+    def _sync_room_beds(self, room):
+        existing_numbers = set(room.beds.values_list('bed_number', flat=True))
+        to_create = []
+        for i in range(1, max(0, int(room.max_capacity or 0)) + 1):
+            label = f"Bed-{str(i).zfill(2)}"
+            if label not in existing_numbers:
+                to_create.append(BedAllocation(room=room, bed_number=label, status='VACANT'))
+        if to_create:
+            BedAllocation.objects.bulk_create(to_create, ignore_conflicts=True)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -1116,10 +1146,10 @@ class BedAllocationViewSet(viewsets.ModelViewSet):
         if not user or not user.is_authenticated:
             return self.queryset.none()
         qs = BedAllocation.objects.select_related(
-            'room', 'room__building', 'student', 'student__student_class', 'staff__user'
+            'room', 'room__building', 'room__branch', 'student', 'student__student_class', 'staff__user'
         )
         tenant_id = get_scoped_tenant_id(self.request)
-        if tenant_id:
+        if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(room__institution_id=tenant_id)
         elif not (user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN'):
             if user.institution_id:
@@ -1131,15 +1161,36 @@ class BedAllocationViewSet(viewsets.ModelViewSet):
         if room_id and room_id != 'ALL':
             qs = qs.filter(room_id=room_id)
 
+        building_id = self.request.query_params.get('building_id')
+        if building_id and building_id != 'ALL':
+            qs = qs.filter(room__building_id=building_id)
+
+        branch_id = self.request.query_params.get('branch_id')
+        if branch_id and branch_id != 'ALL':
+            qs = qs.filter(room__branch_id=branch_id)
+
         status_param = self.request.query_params.get('status')
         if status_param and status_param != 'ALL':
             qs = qs.filter(status=status_param.upper())
+
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(bed_number__icontains=search) |
+                Q(room__room_number__icontains=search) |
+                Q(room__building__name__icontains=search) |
+                Q(student__name_en__icontains=search) |
+                Q(student__uniq_id__icontains=search) |
+                Q(staff__user__first_name__icontains=search) |
+                Q(staff__user__last_name__icontains=search)
+            )
 
         return qs.order_by('room__room_number', 'bed_number')
 
     @action(detail=True, methods=['post'], url_path='assign')
     def assign_student(self, request, pk=None):
         bed = self.get_object()
+        tenant_id = bed.room.institution_id
         student_id = request.data.get('student_id')
         staff_id = request.data.get('staff_id')
         remarks = request.data.get('remarks', '')
@@ -1148,13 +1199,23 @@ class BedAllocationViewSet(viewsets.ModelViewSet):
             return Response({"error": "Either student_id or staff_id is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         if student_id:
-            BedAllocation.objects.filter(student_id=student_id, is_active=True).update(
-                student=None, status='VACANT'
-            )
-            bed.student_id = student_id
+            from core.models import Student
+            student_obj = Student.objects.filter(id=student_id, institution_id=tenant_id).first()
+            if not student_obj:
+                return Response({"error": "Student not found in active institution."}, status=status.HTTP_404_NOT_FOUND)
+            BedAllocation.objects.filter(
+                room__institution_id=tenant_id,
+                student_id=student_obj.id,
+                is_active=True
+            ).exclude(id=bed.id).update(student=None, status='VACANT')
+            bed.student = student_obj
             bed.staff = None
         elif staff_id:
-            bed.staff_id = staff_id
+            from core.models import StaffProfile
+            staff_obj = StaffProfile.objects.filter(id=staff_id, institution_id=tenant_id).first()
+            if not staff_obj:
+                return Response({"error": "Staff member not found in active institution."}, status=status.HTTP_404_NOT_FOUND)
+            bed.staff = staff_obj
             bed.student = None
 
         bed.status = 'OCCUPIED'

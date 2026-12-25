@@ -12,16 +12,12 @@ import {
 import { useAcademicData } from "@/hooks/useAcademicData";
 import { useTenant } from "@/context/TenantContext";
 import { curriculumStore } from "@/utils/localStore";
-import { DrawerContainer, DrawerSection, DrawerFooter } from "@/components/layout";
+import { DrawerContainer, DrawerFooter } from "@/components/layout";
+import { useLessonManagementTranslation } from "../locales";
 import CarryForwardLessonPanel from "./CarryForwardLessonPanel";
 import useLessonPlanForm from "./hooks/useLessonPlanForm";
 import useLessonOptions from "./hooks/useLessonOptions";
 import { LessonPlanDrawerProps } from "./types";
-
-const SCOPE_OPTIONS = [
-  { value: "CLASS_WIDE", label: "Class Wide (All Enrolled Students)" },
-  { value: "SPECIFIC_STUDENTS", label: "Specific Students (Individual Assignment)" },
-];
 
 export default function LessonPlanDrawer({
   date = "",
@@ -35,6 +31,11 @@ export default function LessonPlanDrawer({
   onCancel,
 }: LessonPlanDrawerProps) {
   const { activeTenantId } = useTenant();
+  const { t } = useLessonManagementTranslation();
+  const scopeOptions = [
+    { value: "CLASS_WIDE", label: t("lessonDrawer.scopeClassWide", "Class Wide (All Enrolled Students)") },
+    { value: "SPECIFIC_STUDENTS", label: t("lessonDrawer.scopeSpecific", "Specific Students (Individual Assignment)") },
+  ];
   const academicData: any = useAcademicData() || {};
   const {
     departments = [],
@@ -47,7 +48,6 @@ export default function LessonPlanDrawer({
   } = academicData;
   const tenantId = activeTenantId || "default";
 
-  // Curriculum books for tenant (loaded synchronously from local store)
   const [curriculumBooks, setCurriculumBooks] = useState<any[]>([]);
   useEffect(() => {
     try {
@@ -55,7 +55,6 @@ export default function LessonPlanDrawer({
     } catch {}
   }, [tenantId]);
 
-  // â”€â”€ Form State & Logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const form = useLessonPlanForm({
     lesson,
     date,
@@ -74,7 +73,6 @@ export default function LessonPlanDrawer({
     onSaveSuccess,
   });
 
-  // â”€â”€ Dropdown Options (reactive to current form state) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const {
     filteredStudents,
     departmentOptions,
@@ -102,9 +100,18 @@ export default function LessonPlanDrawer({
     teacherName: form.teacherName,
   });
 
+  const SectionHeading = ({ icon: Icon, title }: { icon: React.ComponentType<{ className?: string }>; title: string }) => (
+    <div className="flex items-center gap-2 pb-1">
+      <div className="w-7 h-7 rounded-xl bg-[var(--accent-main)]/12 theme-accent flex items-center justify-center shrink-0">
+        <Icon className="w-3.5 h-3.5" />
+      </div>
+      <h4 className="text-xs font-bold uppercase tracking-wider theme-text-primary">{title}</h4>
+    </div>
+  );
+
   return (
     <DrawerContainer padding="none">
-      <form onSubmit={form.handleSubmit} className="@container p-4 @[480px]:p-6 space-y-6 text-left">
+      <form onSubmit={form.handleSubmit} className="@container space-y-6 pt-2 text-left rtl:text-right">
         {/* In-Drawer Carry Forward Panel */}
         {!lesson && form.isCarryForwardOpen && (
           <CarryForwardLessonPanel
@@ -118,11 +125,21 @@ export default function LessonPlanDrawer({
           />
         )}
 
-        {/* 1. Context Summary Card (pre-selected context) */}
+        {/* 1. Context Summary Card */}
         {form.hasFixedContext && (
           <ClassroomContextCard
-            title={lesson && !lesson?.isDuplicate ? "Lesson Assignment Context" : "Delivery Context & Schedule"}
-            badgeLabel={lesson?.isDuplicate ? "Duplicating Lesson" : (lesson ? "Editing Lesson" : "Pre-selected")}
+            title={
+              lesson && !lesson?.isDuplicate
+                ? t("lessonDrawer.contextTitle", "Lesson Assignment Context")
+                : t("lessonDrawer.scheduleContextTitle", "Delivery Context & Schedule")
+            }
+            badgeLabel={
+              lesson?.isDuplicate
+                ? t("lessonDrawer.duplicating", "Duplicating Lesson")
+                : lesson
+                ? t("lessonDrawer.editing", "Editing Lesson")
+                : t("lessonDrawer.preselected", "Pre-selected")
+            }
             date={form.lessonDate}
             periodName={form.displayPeriodName}
             periodTime={form.resolvedPeriodTime}
@@ -144,33 +161,32 @@ export default function LessonPlanDrawer({
           />
         )}
 
-        {/* 2. Target Context Selectors (shown if no fixed context or editing) */}
+        {/* 2. Target Context Selectors (Borderless Streamlined Section) */}
         {(!form.hasFixedContext || form.isEditingContext) && (
-          <DrawerSection
-            title="Academic Target & Delivery Schedule"
-            icon={CalendarIcon}
-          >
-            <div className="space-y-4">
-              {/* Row 1: Delivery Date & Period Slot */}
+          <div className="space-y-4">
+            <SectionHeading
+              icon={CalendarIcon}
+              title={t("lessonDrawer.sectionSchedule", "Academic Target & Delivery Schedule")}
+            />
+            <div className="space-y-3.5">
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                 <ReusableCalendar
-                  label="Lesson Delivery Date"
+                  label={t("lessonDrawer.deliveryDate", "Lesson Delivery Date")}
                   selectedDate={form.lessonDate}
                   onSelectDate={form.setLessonDate}
-                  placeholder="Select Date"
+                  placeholder={t("lessonDrawer.selectDate", "Select Date")}
                 />
                 <CustomSelect
-                  label="Class Routine Period"
+                  label={t("lessonDrawer.routinePeriod", "Class Routine Period")}
                   options={periodOptions}
                   value={form.periodSlotId}
                   onChange={form.handlePeriodChange}
                 />
               </div>
 
-              {/* Row 2: Academic Department & Target Class */}
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                 <CustomSelect
-                  label="Academic Department"
+                  label={t("lessonDrawer.department", "Academic Department")}
                   options={departmentOptions}
                   value={form.departmentId}
                   onChange={(val: string) => {
@@ -182,7 +198,7 @@ export default function LessonPlanDrawer({
                   }}
                 />
                 <CustomSelect
-                  label="Target Class Division"
+                  label={t("lessonDrawer.targetClass", "Target Class Division")}
                   options={classOptions}
                   value={form.classId}
                   onChange={(val: string) => {
@@ -201,45 +217,46 @@ export default function LessonPlanDrawer({
                 />
               </div>
 
-              {/* Row 3: Target Section & Curriculum Book */}
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                 <CustomSelect
-                  label="Target Section"
+                  label={t("lessonDrawer.targetSection", "Target Section")}
                   options={sectionOptions}
                   value={form.sectionId}
                   onChange={form.setSectionId}
                 />
                 <CustomSelect
-                  label="Curriculum Book"
+                  label={t("lessonDrawer.curriculumBook", "Curriculum Book")}
                   options={bookOptions}
                   value={form.curriculumBookId}
                   onChange={form.handleBookChange}
                 />
               </div>
 
-              {/* Row 4: Assigned Teacher */}
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                 <CustomSelect
-                  label="Assigned Teacher / Instructor"
+                  label={t("lessonDrawer.assignedTeacher", "Assigned Teacher / Instructor")}
                   options={teacherOptions}
                   value={form.teacherName}
                   onChange={form.setTeacherName}
                   searchable={false}
-                  placeholder="Select assigned teacher..."
+                  placeholder={t("lessonDrawer.selectTeacher", "Select assigned teacher...")}
                 />
               </div>
             </div>
-          </DrawerSection>
+          </div>
         )}
 
         {/* 3. Lesson Content & Assignments */}
-        <DrawerSection title="Daily Sabaq Details" icon={BookOpenIcon}>
-          <div className="space-y-4">
-            {/* Assignment Scope */}
+        <div className="space-y-4">
+          <SectionHeading
+            icon={BookOpenIcon}
+            title={t("lessonDrawer.sectionContent", "Daily Sabaq Details")}
+          />
+          <div className="space-y-3.5">
             <div className="space-y-2">
               <CustomSelect
-                label="Assignment Scope"
-                options={SCOPE_OPTIONS}
+                label={t("lessonDrawer.assignmentScope", "Assignment Scope")}
+                options={scopeOptions}
                 value={form.assignedScope}
                 onChange={(val: string) => {
                   form.setAssignedScope(val);
@@ -247,11 +264,10 @@ export default function LessonPlanDrawer({
                 }}
               />
 
-              {/* Specific Students Multi-Select */}
               {form.assignedScope === "SPECIFIC_STUDENTS" && (
                 <div className="space-y-1.5 animate-fade-in">
                   <CustomSelect
-                    label="Select Students"
+                    label={t("lessonDrawer.selectStudents", "Select Students")}
                     options={studentSelectOptions}
                     value={form.targetStudentIds}
                     onChange={(val: any) => {
@@ -261,12 +277,12 @@ export default function LessonPlanDrawer({
                     }}
                     multiple={true}
                     searchable={true}
-                    placeholder="Search and select students..."
+                    placeholder={t("lessonDrawer.searchStudents", "Search and select students...")}
                     required
                   />
                   {filteredStudents.length === 0 && (
                     <p className="text-[11px] theme-text-secondary italic">
-                      No students enrolled in the selected class division.
+                      {t("lessonDrawer.noStudentsInClass", "No students enrolled in the selected class division.")}
                     </p>
                   )}
                 </div>
@@ -274,67 +290,79 @@ export default function LessonPlanDrawer({
             </div>
 
             <CustomInput
-              label="Lesson Title"
-              placeholder="e.g. Bab al-Makharij wa Sifat, Surah Al-Kahf (Ayah 1-20)..."
+              label={t("lessonDrawer.lessonTitle", "Lesson Title")}
+              placeholder={t("lessonDrawer.lessonTitlePlaceholder", "e.g. Bab al-Makharij wa Sifat, Surah Al-Kahf (Ayah 1-20)...")}
               value={form.lessonTitle}
               onChange={(val: any) => form.setLessonTitle(typeof val === "string" ? val : val?.target?.value || "")}
               required
             />
 
-            {/* Page Range Row (Always 2 columns even on small screens) */}
             <div className="grid grid-cols-2 gap-3">
               <CustomInput
-                label="Start Page"
+                label={t("lessonDrawer.startPage", "Start Page")}
                 type="number"
                 min={form.bookMinPage}
                 max={form.bookMaxPage || undefined}
                 allowDecimals={false}
-                placeholder={form.selectedBook ? `e.g. ${form.bookMinPage}` : "e.g. 1"}
+                placeholder={form.selectedBook ? `${form.bookMinPage}` : "1"}
                 value={form.startUnit}
                 onChange={form.handleStartPageChange}
               />
               <CustomInput
-                label="End Page"
+                label={t("lessonDrawer.endPage", "End Page")}
                 type="number"
                 min={form.startUnit ? Math.max(form.bookMinPage, parseInt(form.startUnit, 10) || form.bookMinPage) : form.bookMinPage}
                 max={form.bookMaxPage || undefined}
                 allowDecimals={false}
-                placeholder={form.selectedBook ? `e.g. ${form.bookMaxPage}` : "e.g. 20"}
+                placeholder={form.selectedBook ? `${form.bookMaxPage}` : "20"}
                 value={form.endUnit}
                 onChange={form.handleEndPageChange}
-                helperText={form.selectedBook ? `Total: ${form.selectedBook.totalPages || form.bookMaxPage} pages` : ""}
+                helperText={
+                  form.selectedBook
+                    ? t("lessonDrawer.totalPages", "Total: {{count}} pages", {
+                        count: form.selectedBook.totalPages || form.bookMaxPage,
+                      })
+                    : ""
+                }
               />
             </div>
           </div>
-        </DrawerSection>
+        </div>
 
         {/* 4. Homework & Instructions */}
-        <DrawerSection title="Homework & Instructions" icon={ChecklistIcon}>
-          <div className="space-y-4">
+        <div className="space-y-4">
+          <SectionHeading
+            icon={ChecklistIcon}
+            title={t("lessonDrawer.sectionHomework", "Homework & Instructions")}
+          />
+          <div className="space-y-3.5">
             <CustomInput
               type="textarea"
               rows={2}
-              label="Homework Task"
-              placeholder="e.g. Memorize lines 15-25 of Mandhumat al-Jazariyyah, Solve exercise 4..."
+              label={t("lessonDrawer.homeworkTask", "Homework Task")}
+              placeholder={t("lessonDrawer.homeworkPlaceholder", "e.g. Memorize lines 15-25, solve exercise 4...")}
               value={form.homeworkTask}
               onChange={(val: any) => form.setHomeworkTask(typeof val === "string" ? val : val?.target?.value || "")}
             />
             <CustomInput
               type="textarea"
               rows={3}
-              label="Instructions"
-              placeholder="Detailed instructions for classroom delivery, articulation checks, notes..."
+              label={t("lessonDrawer.instructions", "Instructions")}
+              placeholder={t("lessonDrawer.instructionsPlaceholder", "Detailed instructions for classroom delivery, articulation checks, notes...")}
               value={form.lessonInstructions}
               onChange={(val: any) => form.setLessonInstructions(typeof val === "string" ? val : val?.target?.value || "")}
             />
           </div>
-        </DrawerSection>
+        </div>
 
-        {/* Drawer Footer */}
         <DrawerFooter
           onCancel={onCancel}
           isSubmitting={form.saving}
-          saveLabel={lesson && !lesson?.isDuplicate ? "Update Lesson" : "Assign Sabaq"}
+          saveLabel={
+            lesson && !lesson?.isDuplicate
+              ? t("lessonDrawer.updateLesson", "Update Lesson")
+              : t("lessonDrawer.assignSabaq", "Assign Sabaq")
+          }
           saveIcon={CheckIcon}
           onSubmit={true}
           autoSaveStatus={form.autoSaveStatus}

@@ -34,6 +34,7 @@ import {
   sanitizeNumeric,
   sanitizePhone,
   validateBDPhone,
+  validateInternationalPhone,
   validateBRN,
   validateEmail,
   validateNID,
@@ -47,10 +48,37 @@ import {
   normalizeLocalizedValue,
 } from "@/i18n/localizedEntity";
 import type { CustomInputProps } from "./types";
+import { useTranslation } from "@/i18n/useTranslation";
 import { useCustomInputMultiLang } from "./useCustomInputMultiLang";
 import { useCustomInputTemplates } from "./useCustomInputTemplates";
 import CustomInputCollapsible from "./CustomInputCollapsible";
 import CustomInputMultiLangField from "./CustomInputMultiLangField";
+
+const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+const UR_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+
+/**
+ * Normalizes Bengali / Arabic / Urdu digits entered or pasted into an input
+ * back into canonical ASCII 0-9 digits so validation and storage remain clean.
+ */
+function normalizeDigitsToLatin(raw: string): string {
+  if (!raw) return raw;
+  return raw
+    .replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String(UR_DIGITS.indexOf(d)));
+}
+
+/**
+ * Maps ASCII 0-9 digits to localized numerals for display when numeralSystem === 'LOCALIZED'.
+ */
+function localizeInputDigits(raw: string, language: string, numeralSystem: string): string {
+  if (!raw || numeralSystem !== "LOCALIZED" || language === "en") return raw;
+  const table = language === "bn" ? BN_DIGITS : language === "ar" ? AR_DIGITS : language === "ur" ? UR_DIGITS : null;
+  if (!table) return raw;
+  return raw.replace(/[0-9]/g, (d) => table[Number(d)]);
+}
 
 /**
  * Formats a numeric decimal string with South Asian (Lakh / Crore) commas
@@ -222,6 +250,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
   const [touched, setTouched] = useState(false);
   const [validationError, setValidationError] = useState("");
 
+  const { t: tCommon, formatNumber: formatCommonNumber, language: uiLanguage, numeralSystem: uiNumeralSystem } = useTranslation("common");
   const isCollapsible = Boolean(collapsible || type === "collapsible");
   const [internalExpanded, setInternalExpanded] = useState(Boolean(defaultExpanded));
   const isControlledExpanded = controlledExpanded !== undefined;
@@ -318,8 +347,10 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
     if (str === "") return "";
     if (minLength && str.length < minLength) return `Minimum ${minLength} characters required.`;
 
-    if (normalizedType === "phone" || normalizedType === "bd-phone") {
+    if (normalizedType === "bd-phone") {
       if (!validateBDPhone(str)) return "Enter a valid 11-digit BD mobile number.";
+    } else if (normalizedType === "phone" || normalizedType === "tel") {
+      if (!validateInternationalPhone(str)) return "Enter a valid phone number (7–18 digits, optional + country code).";
     } else if (normalizedType === "nid" || normalizedType === "national-id") {
       if (!validateNID(str)) return "Enter a valid 10, 13, or 17-digit NID number.";
     } else if (normalizedType === "brn" || normalizedType === "birth-certificate") {
@@ -357,23 +388,26 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
   }, [touched, validationError, isMultiLang, localizedMap, currentValue]);
 
   const handleValueChange = (rawInput: any, event?: any) => {
-    let sanitized = rawInput;
-    if (autoSanitize && typeof rawInput === "string") {
+    let sanitized = typeof rawInput === "string" &&
+      ["number", "currency", "phone", "bd-phone", "nid", "national-id", "brn", "birth-certificate"].includes(normalizedType)
+      ? normalizeDigitsToLatin(rawInput)
+      : rawInput;
+    if (autoSanitize && typeof sanitized === "string") {
       if (normalizedType === "phone" || normalizedType === "bd-phone") {
-        sanitized = sanitizePhone(rawInput);
+        sanitized = sanitizePhone(sanitized);
       } else if (
         normalizedType === "nid" ||
         normalizedType === "national-id" ||
         normalizedType === "brn" ||
         normalizedType === "birth-certificate"
       ) {
-        sanitized = sanitizeNumeric(rawInput);
+        sanitized = sanitizeNumeric(sanitized);
       } else if (normalizedType === "number") {
         sanitized = allowDecimals
-          ? sanitizeDecimal(rawInput, allowNegative)
-          : sanitizeNumeric(rawInput);
+          ? sanitizeDecimal(sanitized, allowNegative)
+          : sanitizeNumeric(sanitized);
       } else if (normalizedType === "currency") {
-        sanitized = sanitizeDecimal(rawInput.replace(/,/g, ""), false);
+        sanitized = sanitizeDecimal(sanitized.replace(/,/g, ""), false);
       }
     }
 
@@ -724,7 +758,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
             }`}
           >
             <HashIcon className="w-2.5 h-2.5 opacity-70" />
-            {count}/{targetLen}
+            {formatCommonNumber(count)}/{formatCommonNumber(targetLen)}
           </span>
         );
       }
@@ -753,7 +787,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
             }`}
           >
             <HashIcon className="w-2.5 h-2.5 opacity-70" />
-            {count}/{targetLen}
+            {formatCommonNumber(count)}/{formatCommonNumber(targetLen)}
           </span>
         );
       }
@@ -762,7 +796,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
     if (showCharCount && effectiveMaxLength) {
       return (
         <span className="text-[10px] font-mono theme-text-secondary opacity-70">
-          {stringValue.length}/{effectiveMaxLength}
+          {formatCommonNumber(stringValue.length)}/{formatCommonNumber(effectiveMaxLength)}
         </span>
       );
     }
@@ -791,10 +825,13 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
 
   const formattedDisplayValue = useMemo(() => {
     if (normalizedType === "currency") {
-      return formatSouthAsianCurrencyInput(stringValue);
+      return localizeInputDigits(formatSouthAsianCurrencyInput(stringValue), uiLanguage, uiNumeralSystem);
+    }
+    if (["number", "phone", "bd-phone", "nid", "national-id", "brn", "birth-certificate"].includes(normalizedType)) {
+      return localizeInputDigits(stringValue, uiLanguage, uiNumeralSystem);
     }
     return stringValue;
-  }, [normalizedType, stringValue]);
+  }, [normalizedType, stringValue, uiLanguage, uiNumeralSystem]);
 
   const handleClear = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -839,7 +876,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
               )}
               {optional && (
                 <span className="text-[10px] font-semibold theme-text-secondary opacity-60 uppercase tracking-wider">
-                  (Optional)
+                  ({tCommon("optionalTag", "Optional")})
                 </span>
               )}
             </div>
@@ -850,13 +887,17 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
                   type="button"
                   onClick={toggleMultiLangExpanded}
                   className="text-[10px] font-semibold theme-accent hover:underline cursor-pointer flex items-center gap-1 select-none"
-                  title={isMultiLangExpanded ? "Collapse to single language input" : "Expand all language fields"}
+                  title={
+                    isMultiLangExpanded
+                      ? tCommon("multiLangCollapseTitle", "Collapse to single language input")
+                      : tCommon("multiLangExpandTitle", "Expand all language fields")
+                  }
                 >
                   <GlobeIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>MultiLang</span>
+                  <span>{tCommon("multiLangLabel", "Multi-Lang")}</span>
                   {multiLangFilledCount > 1 && (
                     <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold theme-bg-accent-soft theme-accent border-0 font-mono leading-none">
-                      {multiLangFilledCount}
+                      {formatCommonNumber(multiLangFilledCount)}
                     </span>
                   )}
                 </button>
@@ -1014,7 +1055,9 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
               onBlur={handleBlur}
               onKeyDown={handleKeyDown}
               onKeyUp={(e) => {
-                templatesState.syncSelectionFromElement(e.currentTarget);
+                if (e.key !== "Enter" && e.key !== "Escape" && e.key !== "Tab") {
+                  templatesState.syncSelectionFromElement(e.currentTarget);
+                }
                 onKeyUp?.(e);
               }}
               onClick={(e) => {
@@ -1080,7 +1123,9 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
                     }
                   : restProps.style
               }
-              className={`w-full bg-transparent border-none outline-none font-semibold theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text ${
+              className={`w-full bg-transparent border-none outline-none ${
+                isMultiLang ? "font-normal text-[13px]" : "font-semibold"
+              } theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text ${
                 isCompactNumber ? "text-center font-mono" : ""
               } ${isMultiLang && primaryLang?.dir === "rtl" ? "text-right" : ""} ${inputClassName}`}
               {...restProps}

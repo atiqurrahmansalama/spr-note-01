@@ -89,7 +89,6 @@ export function useAppKeyboardShortcuts({
         else if (key === "g") { e.preventDefault(); navigate("/groups-students"); }
         else if (key === "s") { e.preventDefault(); navigate("/sessions-comments"); }
         else if (key === "b") { e.preventDefault(); navigate("/data-backup"); }
-        else if (key === "k") { e.preventDefault(); navigate("/shortcuts"); }
         else if (key === "r") { e.preventDefault(); navigate("/studies/progress-reports/records"); }
       }
 

@@ -220,7 +220,6 @@ export const HARD_DEFAULTS: Record<string, boolean> = {
 
   // 13. Sidebar Features
   sidebar_features: true,
-  nav_shortcuts: true,
   nav_app_guide: true,
   nav_about: true,
   nav_official_website: true,

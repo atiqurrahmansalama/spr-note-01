@@ -3,6 +3,7 @@ import type { CalendarEvent, CalendarDisplayMode, UserPersonalTask } from '../..
 import type { MonthGridCell, WeekEventItem } from '../types';
 import { WEEKDAY_NAMES_SHORT, formatTime12, getEventColors } from '../utils/calendarUtils';
 import { getHijriDateString } from '../../../../../../utils/hijriUtils';
+import { useCalendarTranslation } from '../../../locales';
 
 interface CalendarMonthGridViewProps {
   weeks: MonthGridCell[][];
@@ -51,6 +52,7 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
   onOpenTaskDetail,
   onOpenDayTasks,
 }) => {
+  const { t } = useCalendarTranslation();
   const handleTaskClick = (
     e: React.MouseEvent,
     tasks: UserPersonalTask[],
@@ -74,10 +76,10 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
     <div className={`flex flex-col w-full min-w-0 ${embeddedSurface ? 'p-0 pb-4' : 'p-2 sm:p-3 pb-5 sm:pb-6'}`}>
       {/* Weekday Header Columns (SUN to SAT) */}
       <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center select-none shrink-0 mb-1.5">
-        {WEEKDAY_NAMES_SHORT.map((wd) => (
+        {WEEKDAY_NAMES_SHORT.map((wd, idx) => (
           <div key={wd} className="py-1">
             <span className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider theme-text-secondary opacity-75">
-              {wd}
+              {t(`weekdayShort_${idx}`, wd)}
             </span>
           </div>
         ))}
@@ -131,7 +133,7 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           onSetDisplayMode('timeline');
                         }
                       }}
-                      className={`border-0 w-full p-0.5 @sm:p-1 @[480px]:p-1.5 @[480px]:@xl:p-2 flex flex-col items-center justify-center gap-0.5 @[480px]:items-stretch @[480px]:justify-start @[480px]:gap-0 transition-colors cursor-pointer group select-none relative overflow-hidden aspect-square @[480px]:min-h-[120px] @[480px]:@xl:min-h-[128px] ${
+                      className={`border-0 w-full p-0.5 @sm:p-1 @[480px]:p-1.5 @[480px]:@xl:p-2 flex flex-col items-center justify-center gap-0.5 @[480px]:items-stretch @[480px]:justify-start @[480px]:gap-0 transition-colors cursor-pointer group select-none relative overflow-hidden aspect-square @[480px]:aspect-auto @[480px]:min-h-[96px] @[720px]:min-h-[104px] @[1100px]:min-h-[108px] ${
                         isToday
                           ? 'rounded-full @[480px]:rounded-md bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 hover:bg-[var(--accent-main)]/25 @[480px]:hover:bg-[var(--accent-main)]/30'
                           : cell.isCurrentMonth

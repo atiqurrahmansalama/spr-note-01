@@ -28,22 +28,24 @@ export const ThemeModeCard: React.FC = () => {
     },
   ];
 
+  const activeModeLabel = modes.find((m) => m.id === modeId)?.label || modeId;
+
   return (
-    <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-5 border-0">
+    <div className="w-full theme-bg-surface rounded-3xl p-4 @[520px]:p-6 shadow-xs space-y-5 border-0 @container min-w-0">
       <div className="space-y-0.5 pb-1 flex items-center justify-between gap-2 border-0">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-sm font-bold theme-text-primary">
             {t("themeModeTitle", "Theme Mode")}
           </h3>
-          <p className="text-xs theme-text-secondary">
+          <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
             {t(
               "themeModeDesc",
               "Select between crisp light mode, sleek dark mode, or automatic device sync."
             )}
           </p>
         </div>
-        <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-lg theme-bg-app theme-text-secondary capitalize shrink-0">
-          {modeId}
+        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg theme-bg-app theme-text-secondary shrink-0">
+          {activeModeLabel}
         </span>
       </div>
 

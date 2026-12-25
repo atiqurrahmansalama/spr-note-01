@@ -41,7 +41,7 @@ export default function LanguageSelector({
       ...langItems,
       { divider: true },
       {
-        label: t('settings.languageTitle', 'More Language Settings'),
+        label: t('navigation.moreLanguageSettings', 'More Language Settings'),
         icon: ChevronRightIcon,
         onClick: () => navigate('/preferences?section=language'),
       },
@@ -61,12 +61,12 @@ export default function LanguageSelector({
         size={size}
         align={align}
         buttonClassName="theme-accent"
-        ariaLabel={t('settings.switchLanguage', 'Change Application Language')}
+        ariaLabel={t('navigation.switchLanguage', 'Change Application Language')}
         header={
           <div className="flex items-center justify-between text-[11px] font-bold">
             <span className="flex items-center gap-1.5 theme-text-secondary">
               <GlobeIcon className="w-3.5 h-3.5 theme-accent" />
-              {t('settings.selectLanguage', 'Select Language')}
+              {t('navigation.selectLanguage', 'Select Language')}
             </span>
           </div>
         }

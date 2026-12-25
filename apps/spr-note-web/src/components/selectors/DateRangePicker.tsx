@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { ChevronIcon, CalendarIcon, CheckIcon } from "../ui/Icons";
 import ReusableCalendar from "../common/ReusableCalendar";
+import { useTranslation } from "@/i18n";
 import { calendarSettings } from "../../utils/localStore";
 import { getCurrentHijriMonthRange } from "../../utils/hijriUtils";
 import { 
@@ -61,8 +62,8 @@ export default function DateRangePicker({
   showTimezone = false,
   timezoneLink = "/admin-tools/classroom-date-timezone",
   timeZone = "",
-  label = "Select Date Range",
-  placeholder = "Select Date Range...",
+  label,
+  placeholder,
   className = "",
   size = "md",
   actionLabel = null,
@@ -72,6 +73,9 @@ export default function DateRangePicker({
   headerAction,
   allowAllTime = true,
 }: DateRangePickerProps) {
+  const { t, formatNumber } = useTranslation("common");
+  const resolvedLabel = label !== undefined ? label : t("dateRange.label", "Select Date Range");
+  const resolvedPlaceholder = placeholder || t("dateRange.placeholder", "Select Date Range...");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showCustomCalendar, setShowCustomCalendar] = useState(false);
   const [isCustomPicking, setIsCustomPicking] = useState(false);
@@ -328,7 +332,7 @@ export default function DateRangePicker({
   const formatDateDisplay = (dStr: string) => {
     if (!dStr) return "";
     const [y, m, d] = dStr.split("-");
-    return `${d}/${m}/${y.slice(2)}`;
+    return `${formatNumber(d)}/${formatNumber(m)}/${formatNumber(y.slice(2))}`;
   };
 
   const getActivePresetKey = () => {
@@ -384,45 +388,45 @@ export default function DateRangePicker({
   const activeKey = getActivePresetKey();
 
   const getLabel = () => {
-    if (isCustomPicking) return "Pick custom range";
-    if (activeKey === "today") return "Today";
-    if (activeKey === "yesterday") return "Yesterday";
-    if (activeKey === "past_week") return "Last 7 Days";
-    if (activeKey === "past_2weeks") return "Last 14 Days";
-    if (activeKey === "this_month") return "This Month";
+    if (isCustomPicking) return t("dateRange.pickCustom", "Pick custom range");
+    if (activeKey === "today") return t("dateRange.today", "Today");
+    if (activeKey === "yesterday") return t("dateRange.yesterday", "Yesterday");
+    if (activeKey === "past_week") return t("dateRange.last7Days", "Last 7 Days");
+    if (activeKey === "past_2weeks") return t("dateRange.last14Days", "Last 14 Days");
+    if (activeKey === "this_month") return t("dateRange.thisMonth", "This Month");
     if (activeKey === "full_hijri_month") {
-      return `Full Hijri Month`;
+      return t("dateRange.fullHijriMonth", "Full Hijri Month");
     }
-    if (activeKey === "past_month") return "Last 1 Month";
-    if (activeKey === "past_3months") return "Last 3 Months";
-    if (activeKey === "all_time") return "All Time";
+    if (activeKey === "past_month") return t("dateRange.last1Month", "Last 1 Month");
+    if (activeKey === "past_3months") return t("dateRange.last3Months", "Last 3 Months");
+    if (activeKey === "all_time") return t("dateRange.allTime", "All Time");
 
     if (startDate && endDate) {
       return `${formatDateDisplay(startDate)} – ${formatDateDisplay(endDate)}`;
     }
     if (startDate) return `${formatDateDisplay(startDate)} – ...`;
-    return placeholder;
+    return resolvedPlaceholder;
   };
 
   const PRESET_OPTIONS = useMemo(() => {
     const list = [
-      { key: "today", label: "Today" },
-      { key: "yesterday", label: "Yesterday" },
-      { key: "past_week", label: "Last 7 Days" },
-      { key: "past_2weeks", label: "Last 14 Days" },
-      { key: "this_month", label: "This Month" },
+      { key: "today", label: t("dateRange.today", "Today") },
+      { key: "yesterday", label: t("dateRange.yesterday", "Yesterday") },
+      { key: "past_week", label: t("dateRange.last7Days", "Last 7 Days") },
+      { key: "past_2weeks", label: t("dateRange.last14Days", "Last 14 Days") },
+      { key: "this_month", label: t("dateRange.thisMonth", "This Month") },
     ];
     if (isHijriActive) {
-      list.push({ key: "full_hijri_month", label: "Full Hijri Month" });
+      list.push({ key: "full_hijri_month", label: t("dateRange.fullHijriMonth", "Full Hijri Month") });
     }
     list.push(
-      { key: "past_month", label: "Last 1 Month" },
-      { key: "past_3months", label: "Last 3 Months" },
-      ...(allowAllTime ? [{ key: "all_time", label: "All Time (All History)" }] : []),
-      { key: "custom", label: "Custom Date Range…" }
+      { key: "past_month", label: t("dateRange.last1Month", "Last 1 Month") },
+      { key: "past_3months", label: t("dateRange.last3Months", "Last 3 Months") },
+      ...(allowAllTime ? [{ key: "all_time", label: t("dateRange.allTimeLong", "All Time (All History)") }] : []),
+      { key: "custom", label: t("dateRange.customRange", "Custom Date Range…") }
     );
     return list;
-  }, [isHijriActive, allowAllTime]);
+  }, [isHijriActive, allowAllTime, t]);
 
   const heightClass =
     size === "sm"
@@ -512,7 +516,7 @@ export default function DateRangePicker({
               }}
               minDate={minDate}
               maxDate={maxDate}
-              placeholder="Pick custom range"
+              placeholder={t("dateRange.pickCustom", "Pick custom range")}
               className="w-auto flex justify-center"
             />
           </div>,
@@ -530,10 +534,10 @@ export default function DateRangePicker({
 
   return (
     <div ref={containerRef} className={`w-full relative ${className}`}>
-      {label && (
+      {resolvedLabel && (
         <div className="flex items-center justify-between mb-2">
           <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider">
-            {label}
+            {resolvedLabel}
           </label>
           <div className="flex items-center gap-2">
             {headerAction ? (
@@ -545,7 +549,7 @@ export default function DateRangePicker({
                 title={actionTitle || (typeof actionLabel === "string" ? actionLabel : undefined)}
                 onClick={(e) => e.stopPropagation()}
               >
-                <span>{actionLabel || "+ Add"}</span>
+                <span>{actionLabel || t("dateRange.add", "+ Add")}</span>
               </Link>
             ) : onActionClick || actionLabel ? (
               <button
@@ -557,14 +561,14 @@ export default function DateRangePicker({
                 className="text-[10px] font-semibold theme-accent hover:underline cursor-pointer flex items-center gap-1"
                 title={actionTitle || (typeof actionLabel === "string" ? actionLabel : undefined)}
               >
-                <span>{actionLabel || "Manage"}</span>
+                <span>{actionLabel || t("dateRange.manage", "Manage")}</span>
               </button>
             ) : null}
             {showTimezone && resolvedTzOffset && (
               <Link
                 to={timezoneLink || "/admin-tools/classroom-date-timezone"}
                 className="text-[11px] font-semibold theme-accent hover:underline cursor-pointer transition-all"
-                title="Configure Classroom Timezone"
+                title={t("dateRange.configureTimezone", "Configure Classroom Timezone")}
                 onClick={(e) => e.stopPropagation()}
               >
                 {resolvedTzOffset}
@@ -580,9 +584,9 @@ export default function DateRangePicker({
                   setIsCustomPicking(false);
                 }}
                 className="text-[10px] font-bold theme-accent hover:underline cursor-pointer transition uppercase tracking-wider"
-                title="Reset date filter"
+                title={t("dateRange.resetTooltip", "Reset date filter")}
               >
-                Clear
+                {t("dateRange.clear", "Clear")}
               </button>
             )}
           </div>

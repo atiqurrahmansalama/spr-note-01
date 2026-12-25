@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
 import {
   BookOpenIcon,
   PlusIcon,
@@ -14,6 +15,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import DataTable from '@/components/ui/DataTable';
 import DataCardGrid from '@/components/ui/DataCardGrid';
+import Pagination from '@/components/ui/Pagination';
 import EmptyState from '@/components/ui/EmptyState';
 import MetricsGrid from '@/components/ui/MetricsGrid';
 import ActionMenu from '@/components/ui/ActionMenu';
@@ -156,8 +158,10 @@ export default function CurriculumTrackerView({
   const allTeachers = teachers.length > 0 ? teachers : internalTeachers;
   const allPeriodSlots = periodSlots.length > 0 ? periodSlots : internalPeriods;
 
-  // Filter States
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  // Filter States (search powered by top Global Search)
+  const [searchQuery, setSearchQuery] = useGlobalPageSearch();
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(12);
   const [classFilter, setClassFilter] = useState<string>('ALL');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
   const [periodFilter, setPeriodFilter] = useState<string>('ALL');
@@ -184,7 +188,6 @@ export default function CurriculumTrackerView({
   }, [normalizedTenantId, showToast]);
 
   useEffect(() => {
-    setSearchQuery('');
     setClassFilter('ALL');
     setSectionFilter('ALL');
     setPeriodFilter('ALL');
@@ -379,6 +382,15 @@ export default function CurriculumTrackerView({
     allPeriodSlots,
     allTeachers,
   ]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, classFilter, sectionFilter, periodFilter, semesterFilter, teacherFilter, statusFilter, normalizedTenantId]);
+
+  const paginatedItems = useMemo(() => {
+    const startIdx = (currentPage - 1) * pageSize;
+    return filteredItems.slice(startIdx, startIdx + pageSize);
+  }, [filteredItems, currentPage, pageSize]);
 
   const kpiCards = useMemo(() => {
     const curriculumMetrics = computeCurriculumMetrics(items);
@@ -596,7 +608,7 @@ export default function CurriculumTrackerView({
   const tableColumns = useMemo(
     () => [
       {
-        header: 'Textbook Title',
+        header: t('colTextbookTitle', 'Textbook Title'),
         key: 'name',
         headerClassName: 'py-3 px-4 min-w-[200px] max-w-[280px]',
         cellClassName: 'py-3.5 px-4 font-bold theme-text-primary max-w-[280px]',
@@ -606,7 +618,7 @@ export default function CurriculumTrackerView({
               <span className="truncate">{localizeEntity(item, 'name', item.name)}</span>
               {item.volumes && item.volumes.length > 1 && (
                 <span className="px-1.5 py-0.5 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider theme-bg-accent theme-accent-text shrink-0">
-                  {formatNumber(item.volumes.length)} Vol
+                  {formatNumber(item.volumes.length)} {t('volShort', 'Vol')}
                 </span>
               )}
             </div>
@@ -618,7 +630,7 @@ export default function CurriculumTrackerView({
             {(item.startChapter || item.endChapter) && (
               <div className="text-[10px] theme-accent font-medium truncate">
                 {item.startChapter && item.endChapter
-                  ? `${item.startChapter} to ${item.endChapter}`
+                  ? `${item.startChapter} ${t('toSeparator', 'to')} ${item.endChapter}`
                   : item.startChapter || item.endChapter}
               </div>
             )}
@@ -626,7 +638,7 @@ export default function CurriculumTrackerView({
         ),
       },
       {
-        header: 'Class & Term',
+        header: t('colClassTerm', 'Class & Term'),
         key: 'className',
         headerClassName: 'py-3 px-4',
         cellClassName: 'py-3.5 px-4',
@@ -634,7 +646,7 @@ export default function CurriculumTrackerView({
           const sems =
             Array.isArray(item.semesters) && item.semesters.length > 0
               ? item.semesters.join(', ')
-              : item.semester || '1st Semester';
+              : item.semester || t('firstSemesterFallback', '1st Semester');
           const clsName = resolveClassDisplayName(classes, item.classId, item.className, language);
           const secDisplay = item.sectionName ? ` • ${item.sectionName}` : '';
           return (
@@ -649,7 +661,7 @@ export default function CurriculumTrackerView({
         },
       },
       {
-        header: 'Routine Period',
+        header: t('colRoutinePeriod', 'Routine Period'),
         key: 'periodName',
         headerClassName: 'py-3 px-4',
         cellClassName: 'py-3.5 px-4 font-semibold theme-text-primary',
@@ -681,7 +693,7 @@ export default function CurriculumTrackerView({
         },
       },
       {
-        header: 'Page Span',
+        header: t('colPageSpan', 'Page Span'),
         key: 'pages',
         align: 'center',
         headerClassName: 'py-3 px-4 text-center',
@@ -691,15 +703,17 @@ export default function CurriculumTrackerView({
           return (
             <div>
               <span className="font-mono text-xs">
-                {formatNumber(start)} to {formatNumber(end)}
+                {formatNumber(start)} {t('toSeparator', 'to')} {formatNumber(end)}
               </span>
-              <div className="text-[10px] theme-text-secondary">{formatNumber(total)} pages</div>
+              <div className="text-[10px] theme-text-secondary">
+                {formatNumber(total)} {t('pagesUnit', 'pages')}
+              </div>
             </div>
           );
         },
       },
       {
-        header: 'Progress',
+        header: t('colProgress', 'Progress'),
         key: 'progress',
         headerClassName: 'py-3 px-4 min-w-[180px]',
         cellClassName: 'py-3.5 px-4',
@@ -712,11 +726,11 @@ export default function CurriculumTrackerView({
                 handleUpdateProgress(item);
               }}
               className="space-y-1.5 cursor-pointer group/progress p-1 -m-1 rounded-lg hover:theme-bg-app transition"
-              title="Click to update page milestone in drawer"
+              title={t('clickUpdateMilestone', 'Click to update page milestone in drawer')}
             >
               <div className="flex items-center justify-between text-[11px] font-bold">
                 <span className="theme-text-secondary group-hover/progress:theme-text-primary transition-colors font-mono">
-                  {formatNumber(cur)} / {formatNumber(end)} pgs
+                  {formatNumber(cur)} / {formatNumber(end)} {t('pgsShort', 'pgs')}
                 </span>
                 <span
                   className={
@@ -747,7 +761,7 @@ export default function CurriculumTrackerView({
         },
       },
       {
-        header: 'Actions',
+        header: t('colActions', 'Actions'),
         key: 'actions',
         align: 'right',
         headerClassName: 'py-3 px-4 text-right w-14',
@@ -778,11 +792,11 @@ export default function CurriculumTrackerView({
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-main)]/15 theme-accent border-0">
-                {item.subject || 'General'}
+                {item.subject || t('generalLabel', 'General')}
               </span>
               {item.volumes && item.volumes.length > 1 && (
                 <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider theme-bg-accent theme-accent-text border-0">
-                  {formatNumber(item.volumes.length)} Vols
+                  {formatNumber(item.volumes.length)} {t('volsShort', 'Vols')}
                 </span>
               )}
               {item.sectionName && (
@@ -979,11 +993,7 @@ export default function CurriculumTrackerView({
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('searchSyllabus', 'Search textbook, subject, teacher...')}
         storageKey="spr_curriculum_filters_expanded"
-        primaryGridClassName={
-          hasSectionsForClass
-            ? 'grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-4'
-            : 'grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-3'
-        }
+        primaryGridClassName="grid grid-cols-2 @[760px]:grid-cols-4 gap-3 w-full items-end"
         primaryFilters={
           <>
             <ClassSelect
@@ -1028,7 +1038,7 @@ export default function CurriculumTrackerView({
             />
           </>
         }
-        secondaryGridClassName="grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-3"
+        secondaryGridClassName="grid grid-cols-2 @[760px]:grid-cols-4 gap-3 w-full items-end"
         secondaryFilters={
           <>
             <SemesterSelect
@@ -1105,9 +1115,12 @@ export default function CurriculumTrackerView({
       ) : viewMode === 'table' ? (
         <DataTable
           columns={tableColumns}
-          data={filteredItems}
+          data={paginatedItems}
+          showSerial={true}
+          serialHeader={t('slLabel', 'SL')}
+          startIndex={(currentPage - 1) * pageSize + 1}
           isLoading={loading}
-          loadingMessage="Loading curriculum books..."
+          loadingMessage={t('loadingBooks', 'Loading curriculum books...')}
           keyExtractor={(it: SyllabusItem, idx: number) => it.id || `book_${idx}`}
           cellPaddingClass="py-3.5 px-4 @[520px]:px-5"
           headerClassName="py-3 px-4 @[520px]:px-5 text-xs uppercase tracking-wider font-bold"
@@ -1121,10 +1134,10 @@ export default function CurriculumTrackerView({
         />
       ) : (
         <DataCardGrid
-          data={filteredItems}
+          data={paginatedItems}
           renderCard={renderCard}
           isLoading={loading}
-          loadingMessage="Loading curriculum books..."
+          loadingMessage={t('loadingBooks', 'Loading curriculum books...')}
           emptyIcon={BookOpenIcon}
           emptyTitle={t('noBooksFound', 'No Curriculum Books Found')}
           emptySubMessage={t(
@@ -1135,21 +1148,39 @@ export default function CurriculumTrackerView({
         />
       )}
 
+      {!loading && filteredItems.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredItems.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[12, 24, 48, 100]}
+          itemLabel={t('curriculumBooks', 'Curriculum Books')}
+        />
+      )}
+
       {/* Delete Impact Confirmation Modal */}
       {deletingItem && (
         <DeleteImpactModal
           isOpen={Boolean(deletingItem)}
           onClose={() => !isDeleting && setDeletingItem(null)}
           onConfirm={handleConfirmDeleteItem}
-          title="Remove from Curriculum"
-          subtitle={`You are about to remove textbook "${deletingItem?.name}" from the active syllabus.`}
+          title={t('removeFromCurriculumTitle', 'Remove from Curriculum')}
+          subtitle={deletingItem?.name || ''}
           entityName={deletingItem?.name || ''}
-          entityType="Curriculum Book"
+          entityType={t('colTextbookTitle', 'Curriculum Book')}
           requireAck={false}
           requireNameMatch={false}
           isDeleting={isDeleting}
-          confirmButtonText="Remove Book"
-          warningMessage="Removing this textbook will delete its page milestone tracking, assigned teacher schedule, and progress records."
+          confirmButtonText={t('removeBookBtn', 'Remove Book')}
+          warningMessage={t(
+            'removeBookWarning',
+            'Removing this textbook will delete its page milestone tracking, assigned teacher schedule, and progress records.'
+          )}
         />
       )}
     </PageContainer>

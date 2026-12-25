@@ -214,7 +214,6 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/date-time": { title: "Date & Time", subCategory: "Preferences", category: "Settings" },
   "/language": { title: "Language", subCategory: "Preferences", category: "Settings" },
 
-  "/shortcuts": { title: "Shortcuts", category: "Shortcuts" },
   "/guide": { title: "App Guide", category: "App Guide" },
   // Examination & Result Management
   "/examinations": { title: "Examination & Results", category: "Examination & Results" },

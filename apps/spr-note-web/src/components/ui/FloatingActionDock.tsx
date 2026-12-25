@@ -96,9 +96,9 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
   isSecondaryLoading = false,
   isSecondaryDisabled = false,
   extraActions,
-  maxWidthClass = 'max-w-xl',
+  maxWidthClass = 'max-w-2xl',
   positioning = 'fixed',
-  roundedClass = 'rounded-2xl',
+  roundedClass = 'rounded-[20px]',
   className = '',
   innerClassName = '',
   children,
@@ -106,13 +106,18 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (positioning === 'sticky' && typeof document !== 'undefined') {
-      const scrollParent = document.querySelector('.sidebar-screen-container');
-      if (scrollParent?.parentElement) {
-        setPortalTarget(scrollParent.parentElement as HTMLElement);
-      }
+    if (positioning !== 'sticky' || typeof document === 'undefined') {
+      setPortalTarget(null);
+      return;
     }
-  }, [positioning]);
+    const resolveTarget = () => {
+      const scrollParent =
+        document.querySelector('.workspace-scroll-container') ||
+        document.querySelector('.sidebar-screen-container');
+      setPortalTarget((scrollParent?.parentElement as HTMLElement) || null);
+    };
+    resolveTarget();
+  }, [positioning, visible]);
 
   if (!visible) return null;
 
@@ -121,20 +126,25 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
   ) : (
     <>
       {/* Status / Title Section */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         {showPulseDot && (
-          <span
-            className={`w-2.5 h-2.5 rounded-full ${pulseDotColor} animate-pulse shrink-0`}
-          />
+          <span className="relative flex h-2.5 w-2.5 shrink-0">
+            <span
+              className={`animate-ping absolute inline-flex h-full w-full rounded-full ${pulseDotColor} opacity-60`}
+            />
+            <span
+              className={`relative inline-flex rounded-full h-2.5 w-2.5 ${pulseDotColor}`}
+            />
+          </span>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {title && (
-            <div className="text-xs sm:text-sm font-semibold theme-text-primary truncate">
+            <div className="text-xs @[440px]:text-sm font-bold tracking-tight theme-text-primary truncate leading-snug">
               {title}
             </div>
           )}
           {subtitle && (
-            <div className="text-[11px] theme-text-secondary truncate hidden xs:block">
+            <div className="text-[11px] theme-text-secondary truncate hidden @[440px]:block mt-0.5 leading-tight opacity-85">
               {subtitle}
             </div>
           )}
@@ -142,18 +152,18 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
       </div>
 
       {/* Actions Section */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 w-full @[520px]:w-auto justify-end flex-wrap @[520px]:flex-nowrap">
         {extraActions}
 
         {onSecondaryClick && (
           <CustomButton
             size="sm"
-            variant="sub"
+            variant="app"
             disabled={isSecondaryDisabled || isSecondaryLoading}
             loading={isSecondaryLoading}
             icon={secondaryIcon}
             onClick={onSecondaryClick}
-            className="rounded-xl px-3.5"
+            className="rounded-xl px-3.5 border-0 ring-0"
           >
             {secondaryLabel}
           </CustomButton>
@@ -168,7 +178,7 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
             loadingText={primaryLoadingText}
             icon={primaryIcon}
             onClick={onPrimaryClick}
-            className="rounded-xl px-4"
+            className="rounded-xl px-4 border-0 ring-0 shadow-xs"
           >
             {primaryLabel}
           </CustomButton>
@@ -177,14 +187,16 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
     </>
   );
 
+  const surfaceClasses = `pointer-events-auto @container px-3.5 py-2.5 sm:px-5 sm:py-3 ${roundedClass} theme-bg-surface/95 backdrop-blur-xl shadow-[0_18px_42px_-8px_rgba(15,23,42,0.18),0_4px_14px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_20px_46px_-8px_rgba(0,0,0,0.68),0_4px_16px_-2px_rgba(0,0,0,0.42)] border-0 ring-0 flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-2.5 @[520px]:gap-4 ${innerClassName}`;
+
   // If container-sticky mode and portal target found, mount directly in page container
   if (portalTarget && positioning === 'sticky') {
     return createPortal(
       <div
-        className={`absolute bottom-6 inset-x-0 z-40 flex justify-center pointer-events-none px-3 sm:px-4 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none ${className}`}
+        className={`absolute bottom-5 sm:bottom-6 inset-x-0 z-50 flex justify-center pointer-events-none px-3 sm:px-4 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none ${className}`}
       >
         <div className={`pointer-events-auto w-full ${maxWidthClass}`}>
-          <div className={`p-2.5 sm:px-4 sm:py-2.5 ${roundedClass} theme-bg-surface/95 backdrop-blur-md theme-shadow-floating border-0 flex items-center justify-between gap-3 ${innerClassName}`}>
+          <div className={surfaceClasses}>
             {innerContent}
           </div>
         </div>
@@ -195,14 +207,14 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
 
   const positionClasses =
     positioning === 'sticky'
-      ? `sticky bottom-6 z-40 mx-auto w-full px-3 sm:px-4 ${maxWidthClass}`
-      : `fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] ${maxWidthClass}`;
+      ? `sticky bottom-5 sm:bottom-6 z-40 mx-auto w-full px-3 sm:px-4 ${maxWidthClass}`
+      : `fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass}`;
 
   return (
     <div
       className={`${positionClasses} pointer-events-none animate-in fade-in slide-in-from-bottom-4 duration-200 select-none ${className}`}
     >
-      <div className={`pointer-events-auto p-2.5 sm:px-4 sm:py-2.5 ${roundedClass} theme-bg-surface/95 backdrop-blur-md theme-shadow-floating border-0 flex items-center justify-between gap-3 ${innerClassName}`}>
+      <div className={surfaceClasses}>
         {innerContent}
       </div>
     </div>

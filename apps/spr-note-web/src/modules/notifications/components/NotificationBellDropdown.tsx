@@ -9,13 +9,23 @@ import { useNotificationsTranslation } from '../locales';
  * NotificationBellDropdown
  *
  * Header Notification Trigger Button.
- * Directly opens the Right Sidebar Notification Center drawer while subscribing
- * to the shared unread summary & sound chime hook.
+ * Toggles the Right Sidebar Notification Center drawer (click to open, click again to close).
  */
 export default function NotificationBellDropdown() {
-  const { openDrawer } = useRightSidebar();
+  const { openDrawer, closeDrawer, isRightSidebarOpen, rightSidebarConfig } = useRightSidebar();
   const { unreadCount } = useUnreadNotifications();
   const { t, formatNumber } = useNotificationsTranslation();
+
+  const isNotificationsOpen =
+    isRightSidebarOpen && rightSidebarConfig?.drawerKey === 'notifications';
+
+  const handleToggle = () => {
+    if (isNotificationsOpen) {
+      closeDrawer();
+    } else {
+      openDrawer('notifications');
+    }
+  };
 
   return (
     <div className="relative select-none inline-flex items-center">
@@ -23,9 +33,11 @@ export default function NotificationBellDropdown() {
         icon={BellIcon}
         size="sm"
         variant="ghost"
-        onClick={() => openDrawer('notifications')}
+        active={isNotificationsOpen}
+        onClick={handleToggle}
         title={t('notifications', 'Notifications')}
         ariaLabel={t('notifications', 'Notifications')}
+        aria-expanded={isNotificationsOpen}
       />
       {unreadCount > 0 && (
         <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full theme-bg-accent theme-accent-text text-[10px] font-extrabold shadow-sm ring-2 ring-[var(--bg-surface)] pointer-events-none">

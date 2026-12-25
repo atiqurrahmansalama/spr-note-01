@@ -58,6 +58,8 @@ export interface I18nContextType {
   setLanguage: (lang: LanguageCode) => void;
   numeralSystem: NumeralSystem;
   setNumeralSystem: (sys: NumeralSystem) => void;
+  autoRtl: boolean;
+  setAutoRtl: (enabled: boolean) => void;
   t: (key: string, defaultTextOrParams?: string | TranslationParams, params?: TranslationParams) => string;
   localizeEntity: (source: any, fields?: string | string[], fallbackText?: string) => string;
   formatNumber: (num: number | string, options?: Intl.NumberFormatOptions) => string;

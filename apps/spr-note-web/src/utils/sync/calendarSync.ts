@@ -226,19 +226,31 @@ export async function syncCalendarEventsFromServer(
         return masterCalendarStore.getEvents(tenantId);
       }
 
-      const serverEvents = rawList.map(mapApiEventToFrontend);
+      const rawServerEvents = rawList.map(mapApiEventToFrontend);
+      // Deduplicate recurring Weekly Holiday events per tenant (prefer exact tenant clientUid over legacy _ALL)
+      const preferredWeeklyUid = `weekly_holidays_sync_${tenantId}`;
+      const seenWeekly = rawServerEvents.filter((e) => e.isWeeklyHolidayEvent);
+      const canonicalWeekly =
+        seenWeekly.find((e) => e.clientUid === preferredWeeklyUid) || seenWeekly[0] || null;
+      const serverEvents = rawServerEvents.filter(
+        (e) => !e.isWeeklyHolidayEvent || (canonicalWeekly && String(e.id) === String(canonicalWeekly.id))
+      );
+
       const serverIds = new Set(serverEvents.map((e) => String(e.id)));
       const serverClientUids = new Set(
         serverEvents.map((e) => e.clientUid).filter(Boolean) as string[]
       );
 
       // Preserve genuinely offline-created pending items not yet persisted in cloud DB
+      // Never retain a duplicate local weekly holiday if the server already returned one
+      const hasServerWeekly = Boolean(canonicalWeekly);
       const localEvents = masterCalendarStore.getEvents(tenantId);
       const pendingLocals = localEvents.filter(
         (evt) =>
           evt.pending_sync === true &&
           !serverIds.has(String(evt.id)) &&
-          !(evt.clientUid && serverClientUids.has(evt.clientUid))
+          !(evt.clientUid && serverClientUids.has(evt.clientUid)) &&
+          !(hasServerWeekly && evt.isWeeklyHolidayEvent)
       );
 
       const reconciled = [...serverEvents, ...pendingLocals];

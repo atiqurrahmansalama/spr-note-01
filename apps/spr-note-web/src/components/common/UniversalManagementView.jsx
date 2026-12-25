@@ -39,6 +39,7 @@ export default function UniversalManagementView({
   topBanner = null,
 
   // 5. Search & Filters
+  hideToolbar = false,
   searchLabel = null,
   searchQuery = '',
   onSearchChange = null,
@@ -71,6 +72,9 @@ export default function UniversalManagementView({
   gridClassName = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5',
   idField = 'id',
   onRowClick = null,
+  showSerial = false,
+  startIndex = 1,
+  hideFooter = false,
 
   // 10. Selection & Bulk Actions
   selectable = false,
@@ -181,6 +185,7 @@ export default function UniversalManagementView({
       {topBanner}
 
       {/* 5. Central Data View Toolbar with Side-by-Side FilterBar */}
+      {!hideToolbar && (
       <DataViewToolbar
         searchLabel={searchLabel}
         searchQuery={searchQuery}
@@ -215,6 +220,7 @@ export default function UniversalManagementView({
         }
         actions={toolbarActions}
       />
+      )}
 
       {/* 6. Main Data Display Area (Table or Cards) */}
       <div className="space-y-4">
@@ -257,6 +263,8 @@ export default function UniversalManagementView({
           <DataTable
             columns={columns}
             data={data}
+            showSerial={showSerial}
+            startIndex={startIndex}
             selectable={selectable}
             selectedIds={selectedIds}
             onSelectRow={handleSelectRow}
@@ -272,7 +280,7 @@ export default function UniversalManagementView({
         )}
 
         {/* Reusable Data View Footer */}
-        {!loading && data.length > 0 && (
+        {!hideFooter && !loading && data.length > 0 && (
           <DataViewFooter
             filteredCount={data.length}
             totalCount={displayTotalCount}

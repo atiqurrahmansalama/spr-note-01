@@ -148,6 +148,6 @@ export interface DailyProgressViewProps {
   dateFormat?: string;
   filterProps?: DailyProgressFilterProps | null;
   isEmbedded?: boolean;
-  maxWidth?: "full" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
+  maxWidth?: "full" | "wide" | "medium" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
   className?: string;
 }

@@ -14,7 +14,7 @@ export interface DailyProgressSkeletonProps {
  */
 export function DailyProgressSkeleton({
   isEmbedded = false,
-  maxWidth = "7xl",
+  maxWidth = "medium",
   className = "",
 }: DailyProgressSkeletonProps) {
   return (

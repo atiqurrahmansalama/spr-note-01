@@ -4,6 +4,7 @@ import { auth as authStore } from "../../utils/localStore";
 import { useFeatureControl } from "../../context/FeatureControlContext";
 import { useTenant } from "../../context/TenantContext";
 import { useAuth } from "../../context/AuthContext";
+import { useFont } from "../../context/useFont";
 import { useTranslation } from "../../i18n";
 import { extractRoleCode, isUserSuperAdmin, isUserAcademyAdmin } from "../../utils/roleUtils";
 import { preloadRouteChunk } from "../../utils/routePreloader";
@@ -12,7 +13,6 @@ import {
   AppearanceIcon, 
   SettingsIcon, 
   GroupsIcon, 
-  ShortcutsIcon, 
   AppGuideIcon, 
   AboutIcon,
   ChevronIcon,
@@ -484,7 +484,6 @@ function createMenuItems(dashboardRoleSlug: string): SidebarMenuItem[] {
         { id: "Preferences", name: "Preferences", i18nKey: "preferences", path: "/preferences", matchPaths: ["/preferences", "/personalize", "/appearance", "/date-time", "/language"], Icon: AppearanceIcon, key: "settings_personalize" },
       ]
     },
-    { id: "Shortcuts", name: "Shortcuts", i18nKey: "shortcuts", path: "/shortcuts", matchPaths: ["/shortcuts"], Icon: ShortcutsIcon, key: "nav_shortcuts" },
     { id: "App Guide", name: "App Guide", i18nKey: "appGuide", path: "/guide", matchPaths: ["/guide"], Icon: AppGuideIcon, key: "nav_app_guide" },
     { id: "About", name: "About", i18nKey: "about", path: "/about", matchPaths: ["/about"], Icon: AboutIcon, key: "nav_about" },
   ];
@@ -499,12 +498,88 @@ function SidebarContainerComponent({
   const navigate = useNavigate();
   const location = useLocation();
   const currentPath = propActivePath || location.pathname;
-  const { t } = useTranslation('navigation');
+  const { t, isRTL } = useTranslation('navigation');
 
   const { isMultiTenantAdmin, isAcademyAdmin } = useTenant();
   // Parent options are collapsed by default
   const [openSubMenus, setOpenSubMenus] = useState<Record<string, boolean>>({});
   const lastToggledParentIdRef = useRef<string | null>(null);
+
+  // Floating flyout state for icon-only (collapsed) sidebar mode
+  const [flyoutState, setFlyoutState] = useState<{
+    item: SidebarMenuItem;
+    top: number;
+    left?: number;
+    right?: number;
+    centered?: boolean;
+  } | null>(null);
+  const flyoutCloseTimerRef = useRef<number | null>(null);
+  const flyoutPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const clearFlyoutTimer = useCallback(() => {
+    if (flyoutCloseTimerRef.current !== null) {
+      window.clearTimeout(flyoutCloseTimerRef.current);
+      flyoutCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseFlyout = useCallback(() => {
+    clearFlyoutTimer();
+    flyoutCloseTimerRef.current = window.setTimeout(() => {
+      setFlyoutState(null);
+    }, 150);
+  }, [clearFlyoutTimer]);
+
+  const openFlyoutForItem = useCallback(
+    (item: SidebarMenuItem, triggerEl: HTMLElement | null) => {
+      if (!triggerEl) return;
+      clearFlyoutTimer();
+      const rect = triggerEl.getBoundingClientRect();
+      const hasSubs = Boolean(item.hasSub && item.subItems && item.subItems.length > 0);
+      if (!hasSubs) {
+        const centerTop = Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2));
+        setFlyoutState(
+          isRTL
+            ? { item, top: centerTop, right: Math.max(8, window.innerWidth - rect.left + 10), centered: true }
+            : { item, top: centerTop, left: Math.max(8, rect.right + 10), centered: true }
+        );
+        return;
+      }
+      const estimatedHeight = Math.min(420, 48 + (item.subItems?.length || 1) * 40);
+      const maxTop = Math.max(12, window.innerHeight - estimatedHeight - 12);
+      const top = Math.max(12, Math.min(rect.top, maxTop));
+      setFlyoutState(
+        isRTL
+          ? { item, top, right: Math.max(8, window.innerWidth - rect.left + 10), centered: false }
+          : { item, top, left: Math.max(8, rect.right + 10), centered: false }
+      );
+    },
+    [clearFlyoutTimer, isRTL]
+  );
+
+  useEffect(() => {
+    return () => clearFlyoutTimer();
+  }, [clearFlyoutTimer]);
+
+  useEffect(() => {
+    if (!flyoutState) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (flyoutPanelRef.current?.contains(target)) return;
+      if (target.closest('[data-sidebar-flyout-trigger="true"]')) return;
+      setFlyoutState(null);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFlyoutState(null);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [flyoutState]);
 
   // Optimistic active path for 0ms instantaneous active state feedback on click
   const [optimisticActivePath, setOptimisticActivePath] = useState<string | null>(null);
@@ -533,6 +608,7 @@ function SidebarContainerComponent({
     isSectionEnabled('sidebar_features') && isSectionEnabled('nav_official_website');
 
   const { user: authUser } = useAuth();
+  const { activeFont, fontRevision } = useFont();
   const currentUser = (authUser && typeof authUser === 'object' ? authUser : null) || authStore.getUser() || {};
   const isSuper = isUserSuperAdmin(currentUser, isMultiTenantAdmin);
   const isAcademyAdministrator = isUserAcademyAdmin(currentUser, isMultiTenantAdmin, isAcademyAdmin);
@@ -549,6 +625,10 @@ function SidebarContainerComponent({
   const isCollapsed = sidebarMode === "collapsed";
   const isOverlay = sidebarMode === "overlay";
   const isMobileScreen = typeof window !== "undefined" && window.innerWidth < 768;
+
+  useEffect(() => {
+    if (!isCollapsed) setFlyoutState(null);
+  }, [isCollapsed]);
 
   const displayMenuItems = useMemo(() => {
     return menuItems
@@ -572,7 +652,7 @@ function SidebarContainerComponent({
         if (item.adminOnly && !isAcademyAdministrator && !isSuper) return false;
         
         const isSidebarUtility =
-          item.key === 'nav_shortcuts' || item.key === 'nav_app_guide' || item.key === 'nav_about';
+          item.key === 'nav_app_guide' || item.key === 'nav_about';
         if (isSidebarUtility && !isSectionEnabled('sidebar_features')) return false;
 
         const isVisible = isSectionEnabled(item.key);
@@ -601,6 +681,7 @@ function SidebarContainerComponent({
 
   const handleNavigate = useCallback((path?: string) => {
     if (!path) return;
+    setFlyoutState(null);
     if (path === currentPath) return;
 
     // Optimistically update active state immediately (0ms visual latency)
@@ -682,6 +763,8 @@ function SidebarContainerComponent({
       )}
 
       <aside
+        data-font-rev={fontRevision}
+        style={{ fontFamily: activeFont.css }}
         className={`
           ${isOverlay ? "fixed top-0 left-0 z-50 shadow-2xl h-full" : "relative z-20 h-full"}
           ${isCollapsed ? "w-16 sm:w-20" : "w-[280px] sm:w-[275px] max-w-[88vw]"}
@@ -712,8 +795,11 @@ function SidebarContainerComponent({
 
         <nav 
           ref={navRef}
-          className={`flex-1 overflow-y-auto ${isCollapsed ? "px-2 py-4 space-y-3" : "px-3 sm:px-3.5 py-3.5 sm:py-4 space-y-1 sm:space-y-1.5"} text-sm font-medium`}
-          style={{ scrollbarGutter: "stable" }}
+          onScroll={() => {
+            if (isCollapsed && flyoutState) setFlyoutState(null);
+          }}
+          className={`flex-1 overflow-y-auto ${isCollapsed ? "px-2 py-4 space-y-2 flex flex-col items-center" : "px-3 sm:px-3.5 py-3.5 sm:py-4 space-y-1 sm:space-y-1.5"} text-sm font-medium`}
+          style={{ scrollbarGutter: isCollapsed ? undefined : "stable" }}
         >
           {displayMenuItems.map((item) => {
             const isParentActive = checkIsActive(item.path, item);
@@ -722,40 +808,64 @@ function SidebarContainerComponent({
             const isSubOpen = openSubMenus[item.id] !== undefined
               ? openSubMenus[item.id]
               : isAnySubActive;
+            const isFlyoutOpen = isCollapsed && flyoutState?.item.id === item.id;
 
             if (item.hasSub && item.subItems) {
+              if (isCollapsed) {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-sidebar-parent={item.id}
+                    data-sidebar-flyout-trigger="true"
+                    data-sidebar-active={isParentActive || isAnySubActive ? "true" : undefined}
+                    onMouseEnter={(e) => openFlyoutForItem(item, e.currentTarget)}
+                    onMouseLeave={scheduleCloseFlyout}
+                    onClick={(e) => {
+                      if (isFlyoutOpen) {
+                        setFlyoutState(null);
+                      } else {
+                        openFlyoutForItem(item, e.currentTarget);
+                      }
+                    }}
+                    aria-label={t(item.i18nKey, item.name)}
+                    aria-expanded={isFlyoutOpen}
+                    className={`w-11 h-11 flex items-center justify-center rounded-2xl transition-all duration-150 cursor-pointer select-none border-0 shrink-0 ${
+                      isParentActive || isAnySubActive || isFlyoutOpen
+                        ? "bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent shadow-xs"
+                        : "hover:bg-[var(--accent-main)]/15 dark:hover:bg-[var(--accent-main)]/25 theme-text-secondary hover:theme-accent"
+                    }`}
+                  >
+                    <ItemIcon className={`w-[22px] h-[22px] shrink-0 transition-colors ${isParentActive || isAnySubActive || isFlyoutOpen ? "theme-accent" : "opacity-85"}`} />
+                  </button>
+                );
+              }
+
               return (
                 <div key={item.id} data-sidebar-group={item.id} className="space-y-1">
                   <button
                     type="button"
                     data-sidebar-parent={item.id}
                     onClick={() => toggleSubMenu(item.id, isSubOpen)}
-                    title={t(item.i18nKey, item.name)}
-                    className={`w-full flex items-center ${isCollapsed ? "justify-center p-2.5" : "justify-between px-3 sm:px-3.5 py-2.5 sm:py-2.5"} rounded-xl transition-colors duration-150 cursor-pointer select-none ${
+                    className={`w-full flex items-center justify-between px-3 sm:px-3.5 py-2.5 sm:py-2.5 rounded-xl transition-colors duration-150 cursor-pointer select-none ${
                       isParentActive || isAnySubActive
                         ? "theme-bg-elevated theme-text-primary font-semibold shadow-sm"
                         : "hover:theme-bg-sub theme-text-secondary hover:theme-text-primary"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <ItemIcon className={`w-[18px] h-[18px] sm:w-[18px] sm:h-[18px] shrink-0 ${isParentActive || isAnySubActive ? "theme-accent" : "opacity-80"}`} />
-                      {!isCollapsed && <span className="truncate text-[14px] sm:text-[13.5px] font-medium tracking-normal leading-normal">{t(item.i18nKey, item.name)}</span>}
+                      <ItemIcon className={`w-[18px] h-[18px] shrink-0 ${isParentActive || isAnySubActive ? "theme-accent" : "opacity-80"}`} />
+                      <span className="truncate text-[14px] sm:text-[13.5px] font-medium tracking-normal leading-normal">{t(item.i18nKey, item.name)}</span>
                     </div>
 
-                    {!isCollapsed && (
-                      <ChevronIcon 
-                        isOpen={isSubOpen} 
-                        className="w-3.5 h-3.5 theme-text-secondary shrink-0 opacity-60 ml-1" 
-                      />
-                    )}
+                    <ChevronIcon 
+                      isOpen={isSubOpen} 
+                      className="w-3.5 h-3.5 theme-text-secondary shrink-0 opacity-60 ml-1" 
+                    />
                   </button>
 
-                  {(isSubOpen || isCollapsed) && (
-                    <div className={
-                      isCollapsed 
-                        ? "space-y-1.5 pt-1 flex flex-col items-center" 
-                        : "ml-3 sm:ml-3.5 pl-1.5 space-y-1 pt-1"
-                    }>
+                  {isSubOpen && (
+                    <div className="ml-3 sm:ml-3.5 pl-1.5 space-y-1 pt-1">
                       {item.subItems.map((sub) => {
                         const isSubActive = checkIsActive(sub.path, sub);
                         const SubIcon = sub.Icon;
@@ -767,17 +877,14 @@ function SidebarContainerComponent({
                             onClick={() => handleNavigate(sub.path)}
                             onMouseEnter={() => preloadRouteChunk(sub.path)}
                             onFocus={() => preloadRouteChunk(sub.path)}
-                            title={t(sub.i18nKey, sub.name)}
-                            className={`w-full flex items-center gap-3 relative ${isCollapsed ? "justify-center p-2" : "px-3 sm:px-3 py-2 sm:py-2"} rounded-xl transition-colors duration-150 cursor-pointer select-none ${
+                            className={`w-full flex items-center gap-3 relative px-3 py-2 rounded-xl transition-colors duration-150 cursor-pointer select-none ${
                               isSubActive
                                 ? "theme-bg-elevated theme-text-primary font-semibold shadow-sm"
                                 : "hover:theme-bg-sub theme-text-secondary hover:theme-text-primary"
                             }`}
                           >
                             <SubIcon className={`w-4 h-4 shrink-0 ${isSubActive ? "theme-accent" : "opacity-80"}`} />
-                            {!isCollapsed && (
-                              <span className="truncate text-[13.5px] sm:text-[13px] font-medium tracking-normal leading-normal">{t(sub.i18nKey, sub.name)}</span>
-                            )}
+                            <span className="truncate text-[13.5px] sm:text-[13px] font-medium tracking-normal leading-normal">{t(sub.i18nKey, sub.name)}</span>
                           </button>
                         );
                       })}
@@ -788,6 +895,31 @@ function SidebarContainerComponent({
             }
 
             const isActive = checkIsActive(item.path, item);
+            if (isCollapsed) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-sidebar-active={isActive ? "true" : undefined}
+                  onClick={() => handleNavigate(item.path)}
+                  onMouseEnter={(e) => {
+                    preloadRouteChunk(item.path);
+                    openFlyoutForItem(item, e.currentTarget);
+                  }}
+                  onMouseLeave={scheduleCloseFlyout}
+                  onFocus={() => preloadRouteChunk(item.path)}
+                  aria-label={t(item.i18nKey, item.name)}
+                  className={`w-11 h-11 flex items-center justify-center rounded-2xl transition-all duration-150 cursor-pointer select-none border-0 shrink-0 ${
+                    isActive
+                      ? "bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent shadow-xs"
+                      : "hover:bg-[var(--accent-main)]/15 dark:hover:bg-[var(--accent-main)]/25 theme-text-secondary hover:theme-accent"
+                  }`}
+                >
+                  <ItemIcon className={`w-[22px] h-[22px] shrink-0 transition-colors ${isActive ? "theme-accent" : "opacity-85"}`} />
+                </button>
+              );
+            }
+
             return (
               <button
                 key={item.id}
@@ -796,8 +928,7 @@ function SidebarContainerComponent({
                 onClick={() => handleNavigate(item.path)}
                 onMouseEnter={() => preloadRouteChunk(item.path)}
                 onFocus={() => preloadRouteChunk(item.path)}
-                title={t(item.i18nKey, item.name)}
-                className={`w-full flex items-center ${isCollapsed ? "justify-center p-2.5" : "px-3 sm:px-3.5 py-2.5 sm:py-2.5"} rounded-xl transition-colors duration-150 cursor-pointer select-none ${
+                className={`w-full flex items-center px-3 sm:px-3.5 py-2.5 sm:py-2.5 rounded-xl transition-colors duration-150 cursor-pointer select-none ${
                   isActive
                     ? "theme-bg-elevated theme-text-primary font-semibold shadow-sm"
                     : "hover:theme-bg-sub theme-text-secondary hover:theme-text-primary"
@@ -805,15 +936,15 @@ function SidebarContainerComponent({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <ItemIcon className={`w-[18px] h-[18px] shrink-0 ${isActive ? "theme-accent" : "opacity-80"}`} />
-                  {!isCollapsed && <span className="truncate text-[14px] sm:text-[13.5px] font-medium tracking-normal leading-normal">{t(item.i18nKey, item.name)}</span>}
+                  <span className="truncate text-[14px] sm:text-[13.5px] font-medium tracking-normal leading-normal">{t(item.i18nKey, item.name)}</span>
                 </div>
               </button>
             );
           })}
         </nav>
 
-        {/* Sidebar Bottom Footer: Official Public Website & Version */}
-        <div className="p-3 border-0 shrink-0 space-y-2">
+        {/* Sidebar Bottom Footer: Portal & Verification & Version */}
+        <div className={`${isCollapsed ? "px-2 py-3 flex flex-col items-center" : "px-3 sm:px-3.5 py-3"} border-0 shrink-0 space-y-2`}>
           {isOfficialWebsiteEnabled && (
             <Link
               to="/landing"
@@ -822,31 +953,31 @@ function SidebarContainerComponent({
               onClick={() => {
                 if (isOverlay) onClose();
               }}
-              title={t('officialWebsite', 'Official Website')}
-              className={`w-full flex items-center ${
-                isCollapsed ? "justify-center p-2" : "justify-start px-3 py-2.5 gap-2.5"
-              } rounded-2xl theme-bg-surface hover:theme-bg-elevated/70 border-0 ring-0 theme-text-primary transition-all duration-150 cursor-pointer shadow-2xs group select-none no-underline`}
+              aria-label={t('officialWebsite', 'Portal & Verification')}
+              title={isCollapsed ? t('officialWebsite', 'Portal & Verification') : undefined}
+              className={
+                isCollapsed
+                  ? "w-11 h-11 flex items-center justify-center rounded-2xl transition-all duration-150 cursor-pointer select-none border-0 shrink-0 hover:bg-[var(--accent-main)]/15 dark:hover:bg-[var(--accent-main)]/25 theme-text-secondary hover:theme-accent no-underline"
+                  : "w-full flex items-center justify-between px-3 sm:px-3.5 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer select-none hover:theme-bg-sub theme-text-secondary hover:theme-text-primary group no-underline"
+              }
             >
-              <div className="w-8 h-8 rounded-xl theme-bg-accent-soft text-[var(--accent-main)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <GlobeIcon className="w-4 h-4" />
-              </div>
-              {!isCollapsed && (
+              {isCollapsed ? (
+                <GlobeIcon className="w-[22px] h-[22px] shrink-0 opacity-85 transition-colors" />
+              ) : (
                 <>
-                  <div className="flex flex-col text-left rtl:text-right min-w-0 flex-1">
-                    <span className="text-[13px] font-bold theme-text-primary group-hover:theme-accent transition-colors leading-tight truncate">
-                      {t('officialWebsite', 'Official Website')}
-                    </span>
-                    <span className="text-[10px] theme-text-secondary leading-tight truncate mt-0.5">
-                      {t('publicPortalVerification', 'Public Portal & Verification')}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <GlobeIcon className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                    <span className="truncate text-[14px] sm:text-[13.5px] font-medium tracking-normal leading-normal">
+                      {t('officialWebsite', 'Portal & Verification')}
                     </span>
                   </div>
-                  <ExternalLinkIcon className="w-3.5 h-3.5 theme-text-secondary/40 group-hover:theme-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0 ml-1" />
+                  <ExternalLinkIcon className="w-3.5 h-3.5 theme-text-secondary opacity-60 group-hover:opacity-100 group-hover:theme-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0 ml-1" />
                 </>
               )}
             </Link>
           )}
 
-          {!isCollapsed ? (
+          {!isCollapsed && (
             <div className="flex items-center justify-between px-1.5 pt-0.5 text-[11px] theme-text-secondary select-none">
               <span className="font-medium tracking-tight">{t('ecosystemTag', 'TaleemOS Ecosystem')}</span>
               <button
@@ -861,23 +992,67 @@ function SidebarContainerComponent({
                 v1.4.0
               </button>
             </div>
-          ) : (
-            <div className="flex justify-center select-none">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isOverlay) onClose();
-                  navigate('/version-control');
-                }}
-                className="font-mono text-[9px] font-semibold px-1 py-0.5 rounded-md theme-bg-sub/80 border-0 ring-0 hover:theme-accent transition-colors duration-150 cursor-pointer select-none"
-                title={t('versionBadgeTooltip', 'v1.4.0 • Release Notes')}
-              >
-                v1.4
-              </button>
-            </div>
           )}
         </div>
       </aside>
+
+      {/* Floating Flyout Menu for Collapsed Icon-Only Sidebar */}
+      {isCollapsed && flyoutState && (
+        <div
+          ref={flyoutPanelRef}
+          onMouseEnter={clearFlyoutTimer}
+          onMouseLeave={scheduleCloseFlyout}
+          style={{
+            position: 'fixed',
+            top: `${flyoutState.top}px`,
+            ...(flyoutState.centered ? { transform: 'translateY(-50%)' } : {}),
+            ...(flyoutState.left !== undefined ? { left: `${flyoutState.left}px` } : {}),
+            ...(flyoutState.right !== undefined ? { right: `${flyoutState.right}px` } : {}),
+            fontFamily: 'var(--font-active, var(--font-sans, inherit))',
+          }}
+          className={`z-[70] rounded-2xl theme-bg-surface border-0 shadow-2xl animate-fade-in select-none ${
+            flyoutState.item.hasSub && flyoutState.item.subItems?.length
+              ? 'w-60 p-2 space-y-1 max-h-[75vh] overflow-y-auto scrollbar-none'
+              : 'px-3.5 py-2'
+          }`}
+        >
+          <div
+            className={
+              flyoutState.item.hasSub && flyoutState.item.subItems?.length
+                ? 'px-2.5 py-1.5 text-xs font-bold theme-text-primary flex items-center gap-2 whitespace-nowrap'
+                : 'text-xs font-bold theme-text-primary flex items-center gap-2 whitespace-nowrap'
+            }
+          >
+            <flyoutState.item.Icon className="w-4 h-4 theme-accent shrink-0" />
+            <span className="truncate">{t(flyoutState.item.i18nKey, flyoutState.item.name)}</span>
+          </div>
+
+          {flyoutState.item.hasSub && flyoutState.item.subItems && flyoutState.item.subItems.length > 0 && (
+            <div className="space-y-0.5 pt-0.5">
+              {flyoutState.item.subItems.map((sub) => {
+                const isSubActive = checkIsActive(sub.path, sub);
+                const SubIcon = sub.Icon;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => handleNavigate(sub.path)}
+                    onMouseEnter={() => preloadRouteChunk(sub.path)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors duration-150 cursor-pointer border-0 text-start ${
+                      isSubActive
+                        ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold'
+                        : 'bg-transparent theme-text-secondary hover:theme-bg-app hover:theme-text-primary font-medium'
+                    }`}
+                  >
+                    <SubIcon className={`w-4 h-4 shrink-0 ${isSubActive ? 'theme-accent' : 'opacity-75'}`} />
+                    <span className="truncate">{t(sub.i18nKey, sub.name)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

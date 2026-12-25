@@ -211,48 +211,189 @@ export default function NotificationCenterDrawer({
     [notifications, activeTab]
   );
 
+  // Group notifications cleanly into Today vs Earlier for effortless scanning
+  const groupedNotifications = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayItems: InAppNotification[] = [];
+    const earlierItems: InAppNotification[] = [];
+
+    filteredList.forEach((item) => {
+      const createdDate = String(item.created_at || '').slice(0, 10);
+      if (createdDate === todayKey) {
+        todayItems.push(item);
+      } else {
+        earlierItems.push(item);
+      }
+    });
+
+    const groups: Array<{ key: string; label: string; items: InAppNotification[] }> = [];
+    if (todayItems.length > 0) {
+      groups.push({ key: 'today', label: t('todayGroup', 'Today'), items: todayItems });
+    }
+    if (earlierItems.length > 0) {
+      groups.push({ key: 'earlier', label: t('earlierGroup', 'Earlier'), items: earlierItems });
+    }
+    return groups;
+  }, [filteredList, t]);
+
   const isSuperAdmin = isUserSuperAdmin(user, isMultiTenantAdmin);
   const canAccessHub = isSuperAdmin && isSectionEnabled('notification_management');
   const canOpenPreferences = isSectionEnabled('personalize_tab_notifications') !== false;
 
+  const renderNotificationCard = (item: InAppNotification) => {
+    const badge = getNotificationBadgeMeta(item.notification_type, t);
+    const TypeIcon = badge.icon;
+
+    return (
+      <div
+        key={item.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => handleOpenDetail(item)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleOpenDetail(item);
+          }
+        }}
+        className={`relative p-3.5 rounded-2xl border-0 ring-0 transition-all duration-150 cursor-pointer select-none flex items-start gap-3 group ${
+          item.is_read
+            ? 'theme-bg-surface/80 hover:theme-bg-surface shadow-2xs'
+            : 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/18 hover:bg-[var(--accent-main)]/15 dark:hover:bg-[var(--accent-main)]/24 shadow-xs'
+        }`}
+      >
+        {/* Leading Category Icon */}
+        <div
+          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border-0 ${badge.className}`}
+        >
+          <TypeIcon className="w-4 h-4" />
+        </div>
+
+        {/* Title + Message Snippet + Quiet Actions */}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {!item.is_read && (
+                <span className="w-2 h-2 rounded-full theme-bg-accent shrink-0" />
+              )}
+              <h4
+                className={`text-[13px] leading-snug truncate ${
+                  item.is_read
+                    ? 'font-semibold theme-text-primary/90'
+                    : 'font-bold theme-text-primary'
+                }`}
+              >
+                {item.title}
+              </h4>
+            </div>
+
+            <span className="text-[11px] font-medium theme-text-secondary shrink-0 whitespace-nowrap pt-0.5 tabular-nums">
+              {formatRelativeNotificationTime(
+                item.created_at,
+                t,
+                formatNumber,
+                formatDate
+              )}
+            </span>
+          </div>
+
+          <p className="text-xs theme-text-secondary line-clamp-2 leading-relaxed">
+            {item.message}
+          </p>
+
+          <div className="pt-1 flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wide theme-text-secondary/80">
+              {badge.label}
+            </span>
+
+            <div
+              className="flex items-center gap-1 shrink-0 opacity-100 @[420px]:opacity-0 @[420px]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={(e) => handleToggleRead(item, e)}
+                className="p-1.5 rounded-xl theme-text-secondary hover:theme-accent hover:theme-bg-app transition cursor-pointer bg-transparent border-0"
+                title={
+                  item.is_read
+                    ? t('markAsUnread', 'Mark as Unread')
+                    : t('markAsRead', 'Mark as Read')
+                }
+                aria-label={
+                  item.is_read
+                    ? t('markAsUnread', 'Mark as Unread')
+                    : t('markAsRead', 'Mark as Read')
+                }
+              >
+                <CheckIcon className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setItemToDelete(item);
+                  setShowDeleteModal(true);
+                }}
+                className="p-1.5 rounded-xl theme-text-secondary hover:theme-danger hover:bg-rose-500/10 transition cursor-pointer bg-transparent border-0"
+                title={t('deleteNotification', 'Delete Notification')}
+                aria-label={t('deleteNotification', 'Delete Notification')}
+              >
+                <TrashIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <DrawerContainer padding="none" spacing="normal">
       <div className="space-y-4 pt-1 pb-8 text-left rtl:text-right @container">
-        {/* 1. Compact Filter Strip & Preferences Shortcut */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-xl theme-bg-app border-0 text-xs">
+        {/* 1. Compact Borderless Segmented Filter Strip & Actions */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="inline-flex items-center gap-1 p-1 theme-radius-md theme-bg-surface shadow-2xs border-0 text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
-              className={`py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer border-0 ${
+              className={`py-1.5 px-3 theme-radius-sm font-semibold transition-all cursor-pointer border-0 flex items-center gap-1.5 ${
                 activeTab === 'ALL'
-                  ? 'theme-bg-surface theme-text-primary shadow-xs font-bold'
-                  : 'theme-text-secondary hover:theme-text-primary'
+                  ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold'
+                  : 'theme-text-secondary hover:theme-text-primary hover:theme-bg-app/70'
               }`}
             >
-              {t('allTab', 'All')} ({formatNumber(notifications.length)})
+              <span>{t('allTab', 'All')}</span>
+              <span className="text-[10px] font-mono opacity-80">{formatNumber(notifications.length)}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('UNREAD')}
-              className={`py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer border-0 ${
+              className={`py-1.5 px-3 theme-radius-sm font-semibold transition-all cursor-pointer border-0 flex items-center gap-1.5 ${
                 activeTab === 'UNREAD'
-                  ? 'theme-bg-surface theme-text-primary shadow-xs font-bold'
-                  : 'theme-text-secondary hover:theme-text-primary'
+                  ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 theme-accent font-bold'
+                  : 'theme-text-secondary hover:theme-text-primary hover:theme-bg-app/70'
               }`}
             >
-              {t('unreadTab', 'Unread')} ({formatNumber(unreadCount)})
+              <span>{t('unreadTab', 'Unread')}</span>
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full leading-none ${
+                  unreadCount > 0 ? 'theme-bg-accent theme-accent-text font-bold' : 'opacity-80'
+                }`}
+              >
+                {formatNumber(unreadCount)}
+              </span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 ms-auto">
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
                 disabled={markingAllRead}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold theme-accent hover:bg-[var(--accent-main)]/10 cursor-pointer flex items-center gap-1.5 bg-transparent border-0 transition disabled:opacity-50"
+                className="px-2.5 py-1.5 theme-radius-sm text-xs font-semibold theme-accent bg-[var(--accent-main)]/10 hover:bg-[var(--accent-main)]/18 cursor-pointer flex items-center gap-1.5 border-0 transition disabled:opacity-50"
               >
                 <CheckDoubleIcon className="w-3.5 h-3.5" />
                 <span>{t('markAllRead', 'Mark all read')}</span>
@@ -268,7 +409,7 @@ export default function NotificationCenterDrawer({
                 }}
                 title={t('notificationPreferences', 'Notification Preferences')}
                 aria-label={t('notificationPreferences', 'Notification Preferences')}
-                className="w-8 h-8 rounded-xl theme-bg-app hover:theme-bg-elevated/40 theme-text-secondary hover:theme-text-primary flex items-center justify-center transition cursor-pointer border-0"
+                className="w-8 h-8 theme-radius-sm theme-bg-surface hover:theme-bg-elevated/50 theme-text-secondary hover:theme-text-primary flex items-center justify-center transition cursor-pointer border-0 shadow-2xs"
               >
                 <SettingsIcon className="w-4 h-4" />
               </button>
@@ -276,147 +417,58 @@ export default function NotificationCenterDrawer({
           </div>
         </div>
 
-        {/* 2. Minimal Notification List */}
-        <div className="space-y-2">
+        {/* 2. Grouped Notification List */}
+        <div className="space-y-4">
           {loadingList ? (
-            <div className="space-y-2 animate-pulse">
+            <div className="space-y-2.5 animate-pulse">
               {[0, 1, 2, 3].map((idx) => (
                 <div
                   key={idx}
-                  className="p-3.5 rounded-2xl theme-bg-app flex items-start gap-3 border-0"
+                  className="p-3.5 rounded-2xl theme-bg-surface flex items-start gap-3 border-0 shadow-2xs"
                 >
-                  <div className="w-9 h-9 rounded-xl theme-bg-surface shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3.5 w-2/3 rounded-md theme-bg-surface" />
-                    <div className="h-3 w-full rounded-md theme-bg-surface" />
+                  <div className="w-10 h-10 rounded-2xl theme-bg-app shrink-0" />
+                  <div className="flex-1 space-y-2 pt-0.5">
+                    <div className="h-3.5 w-2/3 rounded-md theme-bg-app" />
+                    <div className="h-3 w-full rounded-md theme-bg-app" />
                   </div>
                 </div>
               ))}
             </div>
           ) : filteredList.length === 0 ? (
-            <div className="p-6 rounded-3xl theme-bg-app border-0">
-              <EmptyState
-                icon={BellIcon}
-                title={
-                  activeTab === 'UNREAD'
-                    ? t('noUnread', 'No unread notifications')
-                    : t('allCaughtUp', 'All caught up!')
-                }
-                description={
-                  activeTab === 'UNREAD'
-                    ? t('allReadSummary', 'You have read all received alerts.')
-                    : t(
-                        'emptyNotificationsSubtitle',
-                        'New alerts, events, and broadcast notices will appear here.'
-                      )
-                }
-              />
-            </div>
+            <EmptyState
+              variant="card"
+              iconVariant="accent"
+              icon={BellIcon}
+              title={
+                activeTab === 'UNREAD'
+                  ? t('noUnread', 'No unread notifications')
+                  : t('allCaughtUp', 'All caught up!')
+              }
+              description={
+                activeTab === 'UNREAD'
+                  ? t('allReadSummary', 'You have read all received alerts.')
+                  : t(
+                      'emptyNotificationsSubtitle',
+                      'New alerts, events, and broadcast notices will appear here.'
+                    )
+              }
+            />
           ) : (
-            filteredList.map((item) => {
-              const badge = getNotificationBadgeMeta(item.notification_type, t);
-              const TypeIcon = badge.icon;
-
-              return (
-                <div
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleOpenDetail(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleOpenDetail(item);
-                    }
-                  }}
-                  className={`p-3.5 rounded-2xl border-0 ring-0 transition-all cursor-pointer select-none flex items-start gap-3 group ${
-                    item.is_read
-                      ? 'theme-bg-app hover:theme-bg-elevated/40'
-                      : 'bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/15 hover:bg-[var(--accent-main)]/15 dark:hover:bg-[var(--accent-main)]/20'
-                  }`}
-                >
-                  {/* Leading Category Icon */}
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border-0 ${badge.className}`}
-                  >
-                    <TypeIcon className="w-4 h-4" />
-                  </div>
-
-                  {/* Minimal Title + Message Snippet */}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <h4
-                          className={`text-[13px] leading-snug truncate ${
-                            item.is_read
-                              ? 'font-medium theme-text-primary'
-                              : 'font-bold theme-text-primary'
-                          }`}
-                        >
-                          {item.title}
-                        </h4>
-                        {!item.is_read && (
-                          <span className="w-2 h-2 rounded-full theme-bg-accent shrink-0" />
-                        )}
-                      </div>
-
-                      <span className="text-[11px] theme-text-secondary shrink-0 whitespace-nowrap pt-0.5">
-                        {formatRelativeNotificationTime(
-                          item.created_at,
-                          t,
-                          formatNumber,
-                          formatDate
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="flex items-end justify-between gap-2">
-                      <p className="text-xs theme-text-secondary line-clamp-2 leading-relaxed flex-1">
-                        {item.message}
-                      </p>
-
-                      {/* Quiet Quick Actions on Hover/Focus */}
-                      <div
-                        className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => handleToggleRead(item, e)}
-                          className="p-1.5 rounded-lg theme-text-secondary hover:theme-accent hover:theme-bg-surface transition cursor-pointer bg-transparent border-0"
-                          title={
-                            item.is_read
-                              ? t('markAsUnread', 'Mark as Unread')
-                              : t('markAsRead', 'Mark as Read')
-                          }
-                          aria-label={
-                            item.is_read
-                              ? t('markAsUnread', 'Mark as Unread')
-                              : t('markAsRead', 'Mark as Read')
-                          }
-                        >
-                          <CheckIcon className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setItemToDelete(item);
-                            setShowDeleteModal(true);
-                          }}
-                          className="p-1.5 rounded-lg theme-text-secondary hover:theme-danger hover:bg-rose-500/10 transition cursor-pointer bg-transparent border-0"
-                          title={t('deleteNotification', 'Delete Notification')}
-                          aria-label={t('deleteNotification', 'Delete Notification')}
-                        >
-                          <TrashIcon className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+            groupedNotifications.map((group) => (
+              <div key={group.key} className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
+                    {group.label}
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold theme-text-secondary/80">
+                    {formatNumber(group.items.length)}
+                  </span>
                 </div>
-              );
-            })
+                <div className="space-y-2">
+                  {group.items.map(renderNotificationCard)}
+                </div>
+              </div>
+            ))
           )}
         </div>
 
@@ -429,7 +481,7 @@ export default function NotificationCenterDrawer({
                 onClose?.();
                 navigate('/app-management/notifications');
               }}
-              className="w-full py-2.5 px-3.5 rounded-2xl theme-bg-app hover:theme-bg-elevated/40 text-xs font-semibold theme-text-secondary hover:theme-accent flex items-center justify-between gap-2 cursor-pointer border-0 transition"
+              className="w-full py-2.5 px-4 rounded-2xl theme-bg-surface hover:theme-bg-elevated/50 text-xs font-semibold theme-text-secondary hover:theme-accent flex items-center justify-between gap-2 cursor-pointer border-0 shadow-2xs transition"
             >
               <span className="flex items-center gap-2">
                 <SettingsIcon className="w-3.5 h-3.5" />

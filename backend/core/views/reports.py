@@ -660,58 +660,97 @@ class AcademicGoalViewSet(viewsets.ModelViewSet):
 
 
 class DailyLessonPlanViewSet(viewsets.ModelViewSet):
-    """ViewSet for assigning and managing daily class lessons (à¦ªà§œà¦¾ à¦¦à§‡à¦“à§Ÿà¦¾ / Sabaq delivery)."""
+    """ViewSet for assigning and managing daily class lessons (Sabaq delivery)."""
     serializer_class = DailyLessonPlanSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        user = self.request.user
+        tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
         qs = DailyLessonPlan.objects.select_related(
             'academic_class', 'section', 'student_group', 'teacher', 'period_slot'
         ).prefetch_related('evaluations').all()
+
+        is_super = bool(user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN')
         if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(institution_id=tenant_id)
-        
+        elif not is_super:
+            return qs.none()
+
         class_id = self.request.query_params.get('class_id') or self.request.query_params.get('academic_class')
-        if class_id and class_id != 'ALL':
+        if class_id and str(class_id).upper() != 'ALL':
             qs = qs.filter(academic_class_id=class_id)
-            
-        section_id = self.request.query_params.get('section_id')
-        if section_id and section_id != 'ALL':
+
+        section_id = self.request.query_params.get('section_id') or self.request.query_params.get('section')
+        if section_id and str(section_id).upper() != 'ALL':
             qs = qs.filter(section_id=section_id)
-            
+
+        group_id = self.request.query_params.get('group_id') or self.request.query_params.get('student_group')
+        if group_id and str(group_id).upper() != 'ALL':
+            qs = qs.filter(student_group_id=group_id)
+
         period_slot = self.request.query_params.get('period_slot') or self.request.query_params.get('period_id')
-        if period_slot and period_slot != 'ALL':
+        if period_slot and str(period_slot).upper() != 'ALL':
             qs = qs.filter(period_slot_id=period_slot)
 
         lesson_date = self.request.query_params.get('date') or self.request.query_params.get('lesson_date')
         if lesson_date:
             qs = qs.filter(lesson_date=lesson_date)
-            
+
+        start_date = self.request.query_params.get('start_date')
+        if start_date:
+            qs = qs.filter(lesson_date__gte=start_date)
+
+        end_date = self.request.query_params.get('end_date')
+        if end_date:
+            qs = qs.filter(lesson_date__lte=end_date)
+
         return qs
 
     def perform_create(self, serializer):
         tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
         inst = AcademicInstitution.objects.filter(id=tenant_id).first() if (tenant_id and str(tenant_id).upper() != 'ALL') else None
-        serializer.save(institution=inst or AcademicInstitution.objects.first())
+        if not inst:
+            academic_class = serializer.validated_data.get('academic_class')
+            inst = getattr(academic_class, 'institution', None)
+        if not inst:
+            raise serializers.ValidationError({"institution": "Active institution scope is required to create a lesson plan."})
+        serializer.save(institution=inst)
 
     @action(detail=True, methods=['post'], url_path='bulk-evaluate')
     def bulk_evaluate(self, request, pk=None):
-        """Record recitation evaluations (à¦ªà§œà¦¾ à¦†à¦¦à¦¾à§Ÿ) for multiple students."""
+        """Record recitation evaluations for multiple students with strict tenant scoping."""
         lesson_plan = self.get_object()
         evaluations_data = request.data.get('evaluations', [])
-        
+        if not isinstance(evaluations_data, list):
+            return Response({"error": "evaluations must be a list."}, status=status.HTTP_400_BAD_REQUEST)
+
         created_or_updated = []
         with transaction.atomic():
             for item in evaluations_data:
+                if not isinstance(item, dict):
+                    continue
                 student_id = item.get('student_id')
                 if not student_id:
                     continue
-                
-                student = Student.objects.filter(id=student_id).first()
+
+                student = Student.objects.filter(
+                    id=student_id,
+                    institution_id=lesson_plan.institution_id,
+                    is_deleted=False,
+                ).first()
                 if not student:
                     continue
-                    
+
+                try:
+                    score_val = max(0.0, float(item.get('score', 10.0)))
+                    max_score_val = max(1.0, float(item.get('max_score', 10.0)))
+                    mistakes_val = max(0, int(item.get('total_mistakes', 0)))
+                    stucks_val = max(0, int(item.get('total_stucks', 0)))
+                    fluency_val = max(1, min(5, int(item.get('fluency_rating', 5))))
+                except (ValueError, TypeError):
+                    continue
+
                 eval_obj, _ = LessonEvaluation.objects.update_or_create(
                     lesson_plan=lesson_plan,
                     student=student,
@@ -719,12 +758,12 @@ class DailyLessonPlanViewSet(viewsets.ModelViewSet):
                         'student_name': student.name_en or getattr(student, 'name', 'Student'),
                         'evaluation_date': lesson_plan.lesson_date,
                         'evaluation_status': item.get('evaluation_status', 'SATISFACTORY'),
-                        'score': float(item.get('score', 10.0)),
-                        'max_score': float(item.get('max_score', 10.0)),
-                        'total_mistakes': int(item.get('total_mistakes', 0)),
-                        'total_stucks': int(item.get('total_stucks', 0)),
-                        'fluency_rating': int(item.get('fluency_rating', 5)),
-                        'teacher_remarks': item.get('teacher_remarks', ''),
+                        'score': score_val,
+                        'max_score': max_score_val,
+                        'total_mistakes': mistakes_val,
+                        'total_stucks': stucks_val,
+                        'fluency_rating': fluency_val,
+                        'teacher_remarks': item.get('teacher_remarks', '') or '',
                         'is_synced_to_parent': True,
                     }
                 )
@@ -738,65 +777,108 @@ class DailyLessonPlanViewSet(viewsets.ModelViewSet):
 
 
 class LessonEvaluationViewSet(viewsets.ModelViewSet):
-    """ViewSet for individual and bulk lesson evaluations (à¦ªà§œà¦¾ à¦†à¦¦à¦¾à§Ÿ)."""
+    """ViewSet for individual and bulk lesson evaluations with strict tenant isolation."""
     serializer_class = LessonEvaluationSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        user = self.request.user
+        tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
         qs = LessonEvaluation.objects.select_related('lesson_plan', 'student').all()
+
+        is_super = bool(user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN')
         if tenant_id and str(tenant_id).upper() != 'ALL':
             qs = qs.filter(student__institution_id=tenant_id)
-            
+        elif not is_super:
+            return qs.none()
+
         student_id = self.request.query_params.get('student_id')
         if student_id:
             qs = qs.filter(student_id=student_id)
-            
+
+        lesson_plan_id = self.request.query_params.get('lesson_plan_id') or self.request.query_params.get('lesson_plan')
+        if lesson_plan_id:
+            qs = qs.filter(lesson_plan_id=lesson_plan_id)
+
+        class_id = self.request.query_params.get('class_id')
+        if class_id and str(class_id).upper() != 'ALL':
+            qs = qs.filter(student__student_class_id=class_id)
+
+        section_id = self.request.query_params.get('section_id')
+        if section_id and str(section_id).upper() != 'ALL':
+            qs = qs.filter(student__student_section_id=section_id)
+
         eval_date = self.request.query_params.get('date') or self.request.query_params.get('evaluation_date')
         if eval_date:
             qs = qs.filter(evaluation_date=eval_date)
-            
+
         status_filter = self.request.query_params.get('status')
-        if status_filter and status_filter != 'ALL':
+        if status_filter and str(status_filter).upper() != 'ALL':
             qs = qs.filter(evaluation_status=status_filter)
-            
-        return qs
 
-
-class HomeworkAssignmentViewSet(viewsets.ModelViewSet):
-    """ViewSet for homework creation and distribution."""
-    serializer_class = HomeworkAssignmentSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
-        qs = HomeworkAssignment.objects.select_related('academic_class', 'section', 'teacher').prefetch_related('submissions').all()
-        if tenant_id:
-            qs = qs.filter(institution_id=tenant_id)
-            
-        class_id = self.request.query_params.get('class_id')
-        if class_id and class_id != 'ALL':
-            qs = qs.filter(academic_class_id=class_id)
-            
-        due_date = self.request.query_params.get('due_date')
-        if due_date:
-            qs = qs.filter(due_date=due_date)
-            
         return qs
 
     def perform_create(self, serializer):
         tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
-        inst = AcademicInstitution.objects.filter(id=tenant_id).first() if tenant_id else None
-        serializer.save(institution=inst or AcademicInstitution.objects.first())
+        student = serializer.validated_data.get('student')
+        if tenant_id and str(tenant_id).upper() != 'ALL' and student and str(student.institution_id) != str(tenant_id):
+            raise serializers.ValidationError({"student": "Student does not belong to the active institution."})
+        serializer.save()
+
+
+class HomeworkAssignmentViewSet(viewsets.ModelViewSet):
+    """ViewSet for homework creation and distribution with strict tenant isolation."""
+    serializer_class = HomeworkAssignmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
+        qs = HomeworkAssignment.objects.select_related('academic_class', 'section', 'teacher').prefetch_related('submissions').all()
+
+        is_super = bool(user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN')
+        if tenant_id and str(tenant_id).upper() != 'ALL':
+            qs = qs.filter(institution_id=tenant_id)
+        elif not is_super:
+            return qs.none()
+
+        class_id = self.request.query_params.get('class_id')
+        if class_id and str(class_id).upper() != 'ALL':
+            qs = qs.filter(academic_class_id=class_id)
+
+        due_date = self.request.query_params.get('due_date')
+        if due_date:
+            qs = qs.filter(due_date=due_date)
+
+        return qs
+
+    def perform_create(self, serializer):
+        tenant_id = get_scoped_tenant_id(self.request) or getattr(self.request.user, 'institution_id', None)
+        inst = AcademicInstitution.objects.filter(id=tenant_id).first() if (tenant_id and str(tenant_id).upper() != 'ALL') else None
+        if not inst:
+            academic_class = serializer.validated_data.get('academic_class')
+            inst = getattr(academic_class, 'institution', None)
+        if not inst:
+            raise serializers.ValidationError({"institution": "Active institution scope is required to create homework."})
+        serializer.save(institution=inst)
 
 
 class HomeworkSubmissionViewSet(viewsets.ModelViewSet):
-    """ViewSet for student homework submissions and grading."""
+    """ViewSet for student homework submissions and grading with strict tenant isolation."""
     serializer_class = HomeworkSubmissionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        user = self.request.user
+        tenant_id = get_scoped_tenant_id(self.request) or getattr(user, 'institution_id', None)
         qs = HomeworkSubmission.objects.select_related('homework', 'student').all()
+
+        is_super = bool(user.is_superuser or getattr(user, 'user_type', '').upper() == 'SUPER_ADMIN')
+        if tenant_id and str(tenant_id).upper() != 'ALL':
+            qs = qs.filter(student__institution_id=tenant_id)
+        elif not is_super:
+            return qs.none()
+
         homework_id = self.request.query_params.get('homework_id')
         if homework_id:
             qs = qs.filter(homework_id=homework_id)
@@ -808,8 +890,11 @@ class HomeworkSubmissionViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='evaluate')
     def evaluate_submission(self, request, pk=None):
         submission = self.get_object()
-        submission.obtained_marks = float(request.data.get('obtained_marks', 0.0))
-        submission.teacher_feedback = request.data.get('teacher_feedback', '')
+        try:
+            submission.obtained_marks = max(0.0, float(request.data.get('obtained_marks', 0.0)))
+        except (ValueError, TypeError):
+            return Response({"error": "obtained_marks must be a valid number."}, status=status.HTTP_400_BAD_REQUEST)
+        submission.teacher_feedback = request.data.get('teacher_feedback', '') or ''
         submission.status = 'EVALUATED'
         submission.evaluated_at = timezone.now()
         submission.save()

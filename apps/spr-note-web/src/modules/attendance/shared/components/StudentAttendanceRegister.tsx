@@ -299,11 +299,16 @@ export default function StudentAttendanceRegister({
     });
   }, [mode]);
 
+  const outboxTenantId = useMemo(
+    () => (activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : undefined),
+    [activeTenantId]
+  );
+
   const refreshPendingOutbox = useCallback(() => {
-    getOutboxPendingCount(activeTenantId, ['attendance', 'attendance_qr'])
+    getOutboxPendingCount(outboxTenantId, ['attendance', 'attendance_qr'])
       .then(setPendingSyncCount)
       .catch(() => {});
-  }, [activeTenantId]);
+  }, [outboxTenantId]);
 
   useEffect(() => {
     refreshPendingOutbox();
@@ -746,7 +751,11 @@ export default function StudentAttendanceRegister({
     if (isSyncing) return;
     setIsSyncing(true);
     try {
-      const result = await processUniversalOutbox({ force: true, module: 'attendance' });
+      const result = await processUniversalOutbox({
+        force: true,
+        tenantId: outboxTenantId,
+        module: ['attendance', 'attendance_qr'],
+      });
       await refreshPendingOutbox();
       if (result.failedCount > 0) {
         const firstErr = result.errors?.[0]?.reason || 'Server rejected one or more attendance records';
@@ -755,6 +764,7 @@ export default function StudentAttendanceRegister({
           'error'
         );
       } else if (result.syncedCount > 0) {
+        if (result.remainingCount === 0) setPendingSyncCount(0);
         showToast(
           t('syncSuccess', 'All pending attendance records synced to database.'),
           'success'
@@ -770,7 +780,7 @@ export default function StudentAttendanceRegister({
     } finally {
       setIsSyncing(false);
     }
-  }, [isSyncing, showToast, t, refreshPendingOutbox, onReloadSlots, loadMatrix]);
+  }, [isSyncing, outboxTenantId, showToast, t, refreshPendingOutbox, onReloadSlots, loadMatrix]);
 
   const headerActionMenuItems = useMemo(
     () => [

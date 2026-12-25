@@ -214,11 +214,15 @@ export default function RecordReportsTable({
         headerPaddingClass="py-2.5 px-3 sm:px-4 text-xs font-bold uppercase tracking-wider"
         cellPaddingClass="py-2.5 px-3 sm:px-4 text-xs"
         tableClassName="w-full min-w-full sm:min-w-[940px] text-left"
-        rowClassName={(rep) => {
+        rowClassName={(rep, idx) => {
           const repKey = String(rep.id ?? rep.report_unique_id ?? "");
-          return expandedIds.has(repKey)
-            ? "[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]"
-            : "";
+          if (!expandedIds.has(repKey)) return "";
+          const prevRep = idx > 0 ? paginatedReports[idx - 1] : null;
+          const prevKey = prevRep ? String(prevRep.id ?? prevRep.report_unique_id ?? "") : "";
+          const isPrevExpanded = Boolean(prevKey && expandedIds.has(prevKey));
+          return isPrevExpanded
+            ? "[&>td]:!border-b-0"
+            : "[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]";
         }}
         transparent={false}
       />

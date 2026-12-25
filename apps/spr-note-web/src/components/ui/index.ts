@@ -49,6 +49,7 @@ export { default as IconButton, IconButton as NamedIconButton } from './IconButt
 export type { IconButtonProps, IconButtonVariant, IconButtonSize, IconButtonShape } from './IconButton';
 export { default as PortalDropdownMenu } from './PortalDropdownMenu';
 export type { PortalDropdownMenuProps } from './PortalDropdownMenu';
+export { default as GlobalTooltipLayer } from './GlobalTooltipLayer';
 export { default as EmptyState, EmptyState as NamedEmptyState, EmptyData } from './EmptyState';
 export type {
   EmptyStateProps,

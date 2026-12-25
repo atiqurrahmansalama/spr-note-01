@@ -1,14 +1,16 @@
 import React from "react";
 import { createPortal } from "react-dom";
 
-export type PageContainerMaxWidth = "full" | "wide" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
+export type PageContainerMaxWidth = "full" | "wide" | "medium" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
 
 export const PAGE_CONTAINER_MAX_WIDTH_CLASS = "max-w-[1600px]";
+export const PAGE_CONTAINER_MEDIUM_WIDTH_CLASS = "max-w-3xl";
 
 export interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
   children?: React.ReactNode;
   header?: React.ReactNode;
   maxWidth?: PageContainerMaxWidth;
+  size?: "full" | "wide" | "medium";
   isEmbedded?: boolean;
   isFullscreen?: boolean;
   animate?: boolean;
@@ -25,6 +27,7 @@ export default function PageContainer({
   children,
   header,
   maxWidth = "wide",
+  size,
   isEmbedded = false,
   isFullscreen = false,
   animate = true,
@@ -34,6 +37,7 @@ export default function PageContainer({
   const maxWidthClass: Record<PageContainerMaxWidth, string> = {
     full: "max-w-full",
     wide: PAGE_CONTAINER_MAX_WIDTH_CLASS,
+    medium: PAGE_CONTAINER_MEDIUM_WIDTH_CLASS,
     "7xl": PAGE_CONTAINER_MAX_WIDTH_CLASS,
     "6xl": "max-w-6xl",
     "5xl": "max-w-5xl",
@@ -41,7 +45,8 @@ export default function PageContainer({
     "3xl": "max-w-3xl",
   };
 
-  const selectedMaxWidth = maxWidthClass[maxWidth] || PAGE_CONTAINER_MAX_WIDTH_CLASS;
+  const resolvedMaxWidthKey: PageContainerMaxWidth = size || maxWidth;
+  const selectedMaxWidth = maxWidthClass[resolvedMaxWidthKey] || PAGE_CONTAINER_MAX_WIDTH_CLASS;
 
   // Keep a single unified React element tree for non-embedded pages so toggling
   // fullscreen ("Take Attendance" / "Full Screen View") transitions purely via CSS
@@ -82,9 +87,12 @@ export default function PageContainer({
   }
 
   // When embedded inside tabs/sub-views, avoid duplicate outer margins & paddings
+  // (still honor explicit medium size when a focused form tab requests it)
   return (
     <div
-      className={`w-full space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
+      className={`w-full ${
+        resolvedMaxWidthKey === "medium" ? `${PAGE_CONTAINER_MEDIUM_WIDTH_CLASS} mx-auto` : ""
+      } space-y-4 sm:space-y-6 font-sans text-left theme-text-primary min-w-0 @container ${
         animate ? "animate-fade-in" : ""
       } ${className}`}
       {...rest}

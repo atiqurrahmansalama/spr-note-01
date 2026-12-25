@@ -656,7 +656,12 @@ class TeacherMatrixBulkUpdateSerializer(serializers.Serializer):
 class BedAllocationSerializer(serializers.ModelSerializer):
     room_number = serializers.CharField(source='room.room_number', read_only=True, default='')
     room_name = serializers.CharField(source='room.room_name', read_only=True, default='')
+    room_type = serializers.CharField(source='room.room_type', read_only=True, default='')
+    floor_number = serializers.IntegerField(source='room.floor_number', read_only=True, default=1)
+    building = serializers.UUIDField(source='room.building_id', read_only=True, allow_null=True)
     building_name = serializers.CharField(source='room.building.name', read_only=True, default='')
+    branch = serializers.UUIDField(source='room.branch_id', read_only=True, allow_null=True)
+    branch_name = serializers.CharField(source='room.branch.branch_name', read_only=True, default='')
     student_name = serializers.CharField(source='student.name_en', read_only=True, default='')
     student_uniq_id = serializers.CharField(source='student.uniq_id', read_only=True, default='')
     student_class_name = serializers.CharField(source='student.student_class.name', read_only=True, default='')
@@ -665,7 +670,8 @@ class BedAllocationSerializer(serializers.ModelSerializer):
     class Meta:
         model = BedAllocation
         fields = [
-            'id', 'room', 'room_number', 'room_name', 'building_name',
+            'id', 'room', 'room_number', 'room_name', 'room_type', 'floor_number',
+            'building', 'building_name', 'branch', 'branch_name',
             'bed_number', 'student', 'student_name', 'student_uniq_id',
             'student_class_name', 'staff', 'staff_name', 'status',
             'assigned_date', 'remarks', 'is_active', 'created_at', 'updated_at'

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import SettingsSplitLayout, { SettingsSectionItem } from "@/components/common/SettingsSplitLayout";
 import { useFeatureControl } from "@/context/FeatureControlContext";
+import { useTranslation } from "@/i18n";
+import "./locales";
 import { AppearanceSettings } from "./appearance";
 import { AudioSoundSettingsView } from "./audio";
 import { CalendarSettings } from "./date-time";
@@ -16,6 +18,10 @@ import type { PreferencesSectionId } from "./types";
 
 interface FeatureGatedSection extends SettingsSectionItem {
   featureKey: string;
+  titleKey: string;
+  titleFallback: string;
+  descKey: string;
+  descFallback: string;
 }
 
 const ALL_SECTIONS: FeatureGatedSection[] = [
@@ -23,28 +29,40 @@ const ALL_SECTIONS: FeatureGatedSection[] = [
     id: "appearance",
     featureKey: "personalize_tab_appearance",
     title: "Appearance",
-    description: "Themes, dark/light modes, color palettes, font family & typography scale",
+    titleKey: "sections.appearanceTitle",
+    titleFallback: "Appearance",
+    descKey: "sections.appearanceDesc",
+    descFallback: "Themes, dark/light modes, color palettes, font family & typography scale",
     icon: AppearanceIcon,
-  },
-  {
-    id: "audio",
-    featureKey: "personalize_tab_appearance",
-    title: "Audio & Sound",
-    description: "Scanner confirmation beeps, notification alert chimes & desktop alert permissions",
-    icon: Volume2Icon,
   },
   {
     id: "datetime",
     featureKey: "personalize_tab_datetime",
     title: "Date & Time",
-    description: "Timezone offsets, date formats, first day of week & Hijri calendar",
+    titleKey: "sections.datetimeTitle",
+    titleFallback: "Date & Time",
+    descKey: "sections.datetimeDesc",
+    descFallback: "Timezone offsets, date formats, first day of week & Hijri calendar",
     icon: CalendarIcon,
+  },
+  {
+    id: "audio",
+    featureKey: "personalize_tab_appearance",
+    title: "Audio & Sound",
+    titleKey: "sections.audioTitle",
+    titleFallback: "Audio & Sound",
+    descKey: "sections.audioDesc",
+    descFallback: "Scanner confirmation beeps, notification alert chimes & desktop alert permissions",
+    icon: Volume2Icon,
   },
   {
     id: "language",
     featureKey: "personalize_tab_language",
     title: "Language",
-    description: "System interface language, RTL/LTR direction & numeral formatting",
+    titleKey: "sections.languageTitle",
+    titleFallback: "Language",
+    descKey: "sections.languageDesc",
+    descFallback: "System interface language, RTL/LTR direction & numeral formatting",
     icon: GlobeIcon,
   },
 ];
@@ -55,10 +73,16 @@ export default function PreferencesHubView() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isSectionEnabled } = useFeatureControl();
+  const { t } = useTranslation("preferencesHub");
 
   const visibleSections = useMemo(
-    () => ALL_SECTIONS.filter((sec) => isSectionEnabled(sec.featureKey)),
-    [isSectionEnabled]
+    () =>
+      ALL_SECTIONS.filter((sec) => isSectionEnabled(sec.featureKey)).map((sec) => ({
+        ...sec,
+        title: t(sec.titleKey, sec.titleFallback),
+        description: t(sec.descKey, sec.descFallback),
+      })),
+    [isSectionEnabled, t]
   );
 
   const basePath = location.pathname.startsWith("/personalize") ? "/personalize" : "/preferences";

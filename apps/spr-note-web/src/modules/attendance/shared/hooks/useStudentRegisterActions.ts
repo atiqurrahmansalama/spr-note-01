@@ -147,6 +147,7 @@ export function useStudentRegisterActions({
         try {
           await enqueueMutation({
             module: 'attendance',
+            tenantId: activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : undefined,
             action: 'CREATE',
             endpoint: '/api/v1/attendance/students/bulk-mark/',
             payload,
@@ -395,6 +396,7 @@ export function useStudentRegisterActions({
         try {
           await enqueueMutation({
             module: 'attendance',
+            tenantId: activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : undefined,
             action: 'CREATE',
             endpoint: '/api/v1/attendance/students/bulk-mark/',
             payload,

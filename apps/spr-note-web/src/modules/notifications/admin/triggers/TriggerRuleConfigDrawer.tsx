@@ -3,19 +3,10 @@ import { DrawerContainer } from '@/components/layout';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import {
-  BellIcon,
-  MailIcon,
-  MessageSquareIcon,
-  WhatsAppIcon,
-  TelegramIcon,
-  SparklesIcon,
-  UserIcon,
   UsersIcon,
   TemplateIcon,
-  SettingsIcon,
   RefreshIcon,
 } from '@/components/ui/Icons';
-import { useRightSidebar } from '@/context/RightSidebarContext';
 import { useNotificationsAdminTranslation } from '../../locales';
 import type {
   NotificationGateway,
@@ -28,23 +19,11 @@ import type {
 export interface TriggerRuleConfigDrawerProps {
   rule: NotificationTriggerRule;
   templates: NotificationTemplate[];
-  availableChannels: TriggerChannel[];
+  availableChannels?: TriggerChannel[];
   roleOptions: Array<{ value: string; label: string }>;
   onUpdate: (patch: Partial<NotificationTriggerRule>) => void;
   onClose: () => void;
 }
-
-const CHANNEL_META: Record<
-  TriggerChannel,
-  { label: string; shortLabel: string; Icon: React.ComponentType<{ className?: string }> }
-> = {
-  IN_APP: { label: 'In-App', shortLabel: 'App', Icon: BellIcon },
-  SMS: { label: 'SMS', shortLabel: 'SMS', Icon: MessageSquareIcon },
-  WHATSAPP: { label: 'WhatsApp', shortLabel: 'WA', Icon: WhatsAppIcon },
-  EMAIL: { label: 'Email', shortLabel: 'Mail', Icon: MailIcon },
-  TELEGRAM: { label: 'Telegram', shortLabel: 'TG', Icon: TelegramIcon },
-  PUSH_FCM: { label: 'Push', shortLabel: 'Push', Icon: BellIcon },
-};
 
 const CompactSwitch: React.FC<{
   checked: boolean;
@@ -79,7 +58,6 @@ const CompactSwitch: React.FC<{
 export const TriggerRuleConfigDrawer: React.FC<TriggerRuleConfigDrawerProps> = ({
   rule: initialRule,
   templates,
-  availableChannels,
   roleOptions,
   onUpdate,
   onClose,
@@ -109,12 +87,6 @@ export const TriggerRuleConfigDrawer: React.FC<TriggerRuleConfigDrawerProps> = (
   const applyPatch = (patch: Partial<NotificationTriggerRule>) => {
     setLocalRule((prev) => ({ ...prev, ...patch }));
     onUpdate(patch);
-  };
-
-  const toggleChannel = (chId: TriggerChannel) => {
-    const curr = Array.isArray(localRule.channels) ? localRule.channels : [];
-    const next = curr.includes(chId) ? curr.filter((c) => c !== chId) : [...curr, chId];
-    applyPatch({ channels: next });
   };
 
   const handleResetDefault = () => {
@@ -170,43 +142,6 @@ export const TriggerRuleConfigDrawer: React.FC<TriggerRuleConfigDrawerProps> = (
             onChange={(val: string) => applyPatch({ template: val || null })}
             disabled={!localRule.is_enabled}
           />
-        </div>
-
-        {/* Delivery Channels */}
-        <div className="space-y-2.5">
-          <span className="text-xs font-bold uppercase tracking-wider theme-text-secondary block">
-            {t('triggers.deliveryChannelsLabel', 'Active Delivery Channels')}
-          </span>
-          <div className="grid grid-cols-2 gap-2.5">
-            {availableChannels.map((chId) => {
-              const meta = CHANNEL_META[chId];
-              const Icon = meta.Icon;
-              const isChecked = (localRule.channels || []).includes(chId);
-              return (
-                <div
-                  key={chId}
-                  className={`px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition-colors ${
-                    isChecked
-                      ? 'bg-[var(--accent-main)]/15 theme-accent'
-                      : 'theme-bg-surface theme-text-secondary'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="text-xs font-semibold truncate">
-                      {t(`triggers.channels.${chId}`, meta.label)}
-                    </span>
-                  </div>
-                  <CompactSwitch
-                    checked={isChecked}
-                    disabled={!localRule.is_enabled}
-                    ariaLabel={`${localRule.event_type} ${meta.label}`}
-                    onToggle={() => toggleChannel(chId)}
-                  />
-                </div>
-              );
-            })}
-          </div>
         </div>
 
         {/* Footer Actions */}

@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useContext, createContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../../i18n';
-import type { DashboardLayoutItem, DashboardRole, WidgetColSpan } from '../types';
+import type { DashboardBreakpoint, DashboardLayoutItem, DashboardRole, WidgetColSpan } from '../types';
 import { WIDGET_REGISTRY, isWidgetFeaturePermitted } from '../widgetRegistry';
 import { useFeatureControl } from '../../../context/FeatureControlContext';
 import { normalizeRoleCode } from '../../../utils/roleUtils';
@@ -14,6 +14,12 @@ import {
   Squares2X2Icon,
   ShieldCheckIcon,
 } from '../../../components/ui/Icons';
+
+/**
+ * Provides the active edit-mode preview breakpoint ('desktop' | 'tablet' | 'mobile')
+ * from DashboardHubView down to DashboardGridEngine without prop-drilling through all role views.
+ */
+export const DashboardPreviewBreakpointContext = createContext<DashboardBreakpoint | null>(null);
 
 export interface DashboardGridEngineProps {
   items: DashboardLayoutItem[];
@@ -30,28 +36,124 @@ const MASONRY_ROW_UNIT = 4;
 const MIN_GRID_COLS = 2;
 const MAX_GRID_COLS = 12;
 
-const GRID_COL_CLASS_MAP: Record<number, string> = {
-  2: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-2',
-  3: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-3',
-  4: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-4',
-  5: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-5',
-  6: 'col-span-1 @[640px]:col-span-1 @[1024px]:col-span-6',
-  7: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-7',
-  8: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-8',
-  9: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-9',
-  10: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-10',
-  11: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-11',
-  12: 'col-span-1 @[640px]:col-span-2 @[1024px]:col-span-12',
-};
-
 const WIDTH_CYCLE_STEPS = [3, 4, 6, 8, 9, 12];
 
-function resolveGridCols(item: DashboardLayoutItem, defaultSpan: WidgetColSpan = 2): number {
-  const raw =
-    typeof item.gridCols === 'number' && item.gridCols >= MIN_GRID_COLS
-      ? item.gridCols
-      : (item.colSpan || defaultSpan) * 3;
+// Static Tailwind safelist maps for all 12 columns across Mobile, Tablet & Desktop
+const MOBILE_COL_CLASS_MAP: Record<number, string> = {
+  2: 'col-span-2',
+  3: 'col-span-3',
+  4: 'col-span-4',
+  5: 'col-span-5',
+  6: 'col-span-6',
+  7: 'col-span-7',
+  8: 'col-span-8',
+  9: 'col-span-9',
+  10: 'col-span-10',
+  11: 'col-span-11',
+  12: 'col-span-12',
+};
+
+const TABLET_COL_CLASS_MAP: Record<number, string> = {
+  2: '@[640px]:col-span-2',
+  3: '@[640px]:col-span-3',
+  4: '@[640px]:col-span-4',
+  5: '@[640px]:col-span-5',
+  6: '@[640px]:col-span-6',
+  7: '@[640px]:col-span-7',
+  8: '@[640px]:col-span-8',
+  9: '@[640px]:col-span-9',
+  10: '@[640px]:col-span-10',
+  11: '@[640px]:col-span-11',
+  12: '@[640px]:col-span-12',
+};
+
+const DESKTOP_COL_CLASS_MAP: Record<number, string> = {
+  2: '@[1024px]:col-span-2',
+  3: '@[1024px]:col-span-3',
+  4: '@[1024px]:col-span-4',
+  5: '@[1024px]:col-span-5',
+  6: '@[1024px]:col-span-6',
+  7: '@[1024px]:col-span-7',
+  8: '@[1024px]:col-span-8',
+  9: '@[1024px]:col-span-9',
+  10: '@[1024px]:col-span-10',
+  11: '@[1024px]:col-span-11',
+  12: '@[1024px]:col-span-12',
+};
+
+function clampCols(raw: number): number {
   return Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, Math.round(raw)));
+}
+
+function resolveBreakpointGridCols(
+  item: DashboardLayoutItem,
+  bp: DashboardBreakpoint,
+  defaultSpan: WidgetColSpan = 2
+): number {
+  if (bp === 'desktop') {
+    const raw =
+      item.responsive?.desktop?.gridCols ??
+      (typeof item.gridCols === 'number' && item.gridCols >= MIN_GRID_COLS
+        ? item.gridCols
+        : (item.responsive?.desktop?.colSpan ?? item.colSpan ?? defaultSpan) * 3);
+    return clampCols(raw);
+  }
+
+  if (bp === 'tablet') {
+    const tabletOverride = item.responsive?.tablet?.gridCols;
+    if (typeof tabletOverride === 'number' && tabletOverride >= MIN_GRID_COLS) {
+      return clampCols(tabletOverride);
+    }
+    if (item.responsive?.tablet?.colSpan) {
+      return clampCols(item.responsive.tablet.colSpan * 3);
+    }
+    const desktopCols = resolveBreakpointGridCols(item, 'desktop', defaultSpan);
+    return desktopCols >= 7 ? 12 : 6;
+  }
+
+  // mobile: defaults to full-width (12/12), fully resizable down to 2/12 just like desktop
+  const mobileOverride = item.responsive?.mobile?.gridCols;
+  if (typeof mobileOverride === 'number' && mobileOverride >= MIN_GRID_COLS) {
+    return clampCols(mobileOverride);
+  }
+  if (item.responsive?.mobile?.colSpan) {
+    return clampCols(item.responsive.mobile.colSpan * 3);
+  }
+  return 12;
+}
+
+function resolveResponsiveGridClass(
+  item: DashboardLayoutItem,
+  desktopCols: number,
+  previewBp: DashboardBreakpoint | null
+): string {
+  const mobileCols = resolveBreakpointGridCols(item, 'mobile');
+  const tabletCols = resolveBreakpointGridCols(item, 'tablet');
+
+  // When previewing a specific breakpoint in Edit Mode, apply that breakpoint's exact 12-col span
+  if (previewBp === 'mobile') {
+    return MOBILE_COL_CLASS_MAP[mobileCols] || MOBILE_COL_CLASS_MAP[12];
+  }
+  if (previewBp === 'tablet') {
+    return MOBILE_COL_CLASS_MAP[tabletCols] || MOBILE_COL_CLASS_MAP[6];
+  }
+
+  const mobileClass = MOBILE_COL_CLASS_MAP[mobileCols] || MOBILE_COL_CLASS_MAP[12];
+  const tabletClass = TABLET_COL_CLASS_MAP[tabletCols] || TABLET_COL_CLASS_MAP[6];
+  const desktopClass = DESKTOP_COL_CLASS_MAP[desktopCols] || DESKTOP_COL_CLASS_MAP[6];
+
+  const visibilityClasses: string[] = [];
+  if (item.responsive?.mobile?.isVisible === false) {
+    visibilityClasses.push('hidden @[640px]:block');
+  }
+  if (item.responsive?.tablet?.isVisible === false) {
+    visibilityClasses.push('@[640px]:hidden @[1024px]:block');
+  }
+  if (item.responsive?.desktop?.isVisible === false) {
+    visibilityClasses.push('@[1024px]:hidden');
+  }
+
+  return [mobileClass, tabletClass, desktopClass, ...visibilityClasses].join(' ');
 }
 
 function getWidgetHeightBounds(minHeight?: number, maxHeight?: number) {
@@ -116,6 +218,8 @@ interface MasonryGridItemProps {
   onDragOver: (e: React.DragEvent) => void;
   onDragEnd: () => void;
   onDrop: (e: React.DragEvent) => void;
+  style?: React.CSSProperties;
+  isResizing?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -134,6 +238,8 @@ const MasonryGridItem: React.FC<MasonryGridItemProps> = ({
   onDragOver,
   onDragEnd,
   onDrop,
+  style,
+  isResizing = false,
   className = '',
   children,
 }) => {
@@ -170,8 +276,15 @@ const MasonryGridItem: React.FC<MasonryGridItemProps> = ({
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
       onDrop={onDrop}
-      style={isMultiCol && rowSpan > 0 ? { gridRowEnd: `span ${rowSpan}` } : undefined}
-      className={`${colClass} min-w-0 transition-[opacity,transform] duration-150 ${className}`}
+      style={{
+        ...(isMultiCol && rowSpan > 0 ? { gridRowEnd: `span ${rowSpan}` } : undefined),
+        ...style,
+      }}
+      className={`${colClass} min-w-0 ${
+        isResizing
+          ? 'transition-none'
+          : 'transition-[opacity,transform,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+      } ${className}`}
     >
       <div ref={measureRef} className="w-full pb-4 @[640px]:pb-5">
         {children}
@@ -192,6 +305,7 @@ export default function DashboardGridEngine({
 }: DashboardGridEngineProps) {
   const navigate = useNavigate();
   useDashboardTasksSync();
+  const previewBp = useContext(DashboardPreviewBreakpointContext);
   const gridRef = useRef<HTMLDivElement>(null);
   const [isMultiCol, setIsMultiCol] = useState<boolean>(false);
   const [isDesktopLayout, setIsDesktopLayout] = useState<boolean>(() =>
@@ -199,6 +313,16 @@ export default function DashboardGridEngine({
   );
   const [draggedWidgetId, setDraggedWidgetId] = useState<string | null>(null);
   const [dragOverWidgetId, setDragOverWidgetId] = useState<string | null>(null);
+
+  // Active breakpoint being rendered & edited (respects Super Admin preview switcher in Edit Mode)
+  const activeBreakpoint: DashboardBreakpoint =
+    isEditMode && previewBp
+      ? previewBp
+      : isDesktopLayout
+      ? 'desktop'
+      : isMultiCol
+      ? 'tablet'
+      : 'mobile';
 
   // Track grid container width for masonry row-spanning (>= 640px) and desktop custom sizing (>= 1024px)
   useEffect(() => {
@@ -270,13 +394,14 @@ export default function DashboardGridEngine({
       nextHeight = Math.round(rawTargetHeight / 10) * 10;
 
       const proportionalWidth = nextHeight / Math.max(0.15, aspectRatio);
-      const estimatedCols = Math.round(proportionalWidth / Math.max(40, oneColWidth));
+      const estimatedCols = Math.round(proportionalWidth / Math.max(20, oneColWidth));
       nextCols = Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, estimatedCols));
       return { cols: nextCols, height: Math.max(minH, Math.min(maxH, nextHeight)) };
     }
 
     if (mode === 'HORIZONTAL' || mode === 'BOTH') {
-      const deltaCols = Math.round(dx / Math.max(40, oneColWidth));
+      // Smooth 12-column resizing across Desktop, Tablet, and Mobile alike
+      const deltaCols = Math.round(dx / Math.max(20, oneColWidth));
       nextCols = Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, startCols + deltaCols));
     }
 
@@ -286,6 +411,49 @@ export default function DashboardGridEngine({
     }
 
     return { cols: nextCols, height: nextHeight };
+  };
+
+  const applyBreakpointPatch = (
+    item: DashboardLayoutItem,
+    bp: DashboardBreakpoint,
+    patch: { gridCols?: number; height?: number | null }
+  ): DashboardLayoutItem => {
+    const existingResponsive = item.responsive || {};
+    const currentBpOverride = existingResponsive[bp] || {};
+    const nextBpOverride = { ...currentBpOverride };
+
+    if (patch.gridCols !== undefined) {
+      nextBpOverride.gridCols = patch.gridCols;
+      nextBpOverride.colSpan = Math.max(1, Math.min(4, Math.round(patch.gridCols / 3))) as WidgetColSpan;
+    }
+
+    if (patch.height === null) {
+      delete nextBpOverride.height;
+    } else if (patch.height !== undefined) {
+      nextBpOverride.height = patch.height;
+    }
+
+    const nextItem: DashboardLayoutItem = {
+      ...item,
+      responsive: {
+        ...existingResponsive,
+        [bp]: nextBpOverride,
+      },
+    };
+
+    if (bp === 'desktop') {
+      if (patch.gridCols !== undefined) {
+        nextItem.gridCols = patch.gridCols;
+        nextItem.colSpan = Math.max(1, Math.min(4, Math.round(patch.gridCols / 3))) as WidgetColSpan;
+      }
+      if (patch.height === null) {
+        delete nextItem.height;
+      } else if (patch.height !== undefined) {
+        nextItem.height = patch.height;
+      }
+    }
+
+    return nextItem;
   };
 
   // Interactive pointer drag resize initiator (Width, Height, or Proportional Diagonal)
@@ -367,14 +535,14 @@ export default function DashboardGridEngine({
       onUpdateItems(
         items.map((item) => {
           if (item.widgetId !== widgetId) return item;
-          const nextCols = mode === 'HORIZONTAL' || mode === 'BOTH' ? cols : resolveGridCols(item);
-          const legacySpan = Math.max(1, Math.min(4, Math.round(nextCols / 3))) as WidgetColSpan;
-          return {
-            ...item,
-            gridCols: nextCols,
-            colSpan: legacySpan,
-            height: mode === 'VERTICAL' || mode === 'BOTH' ? height : item.height,
-          };
+          const nextCols =
+            mode === 'HORIZONTAL' || mode === 'BOTH'
+              ? cols
+              : resolveBreakpointGridCols(item, activeBreakpoint);
+          return applyBreakpointPatch(item, activeBreakpoint, {
+            gridCols: mode === 'HORIZONTAL' || mode === 'BOTH' ? nextCols : undefined,
+            height: mode === 'VERTICAL' || mode === 'BOTH' ? height : undefined,
+          });
         })
       );
 
@@ -460,26 +628,23 @@ export default function DashboardGridEngine({
     onUpdateItems(reordered);
   };
 
-  // Cycle width across 12-column increments: 25% -> 33% -> 50% -> 67% -> 75% -> 100%
+  // Cycle width identically across Desktop, Tablet & Mobile (25% -> 33% -> 50% -> 67% -> 75% -> 100%)
   const handleCycleWidth = (widgetId: string) => {
     const updated = items.map((item) => {
       if (item.widgetId !== widgetId) return item;
       const widgetDef = WIDGET_REGISTRY[widgetId];
-      const currentCols = resolveGridCols(item, widgetDef?.defaultColSpan);
-      const nextStep =
-        WIDTH_CYCLE_STEPS.find((step) => step > currentCols) ?? WIDTH_CYCLE_STEPS[0];
-      const legacySpan = Math.max(1, Math.min(4, Math.round(nextStep / 3))) as WidgetColSpan;
-      return { ...item, gridCols: nextStep, colSpan: legacySpan };
+      const currentCols = resolveBreakpointGridCols(item, activeBreakpoint, widgetDef?.defaultColSpan);
+      const nextStep = WIDTH_CYCLE_STEPS.find((step) => step > currentCols) ?? WIDTH_CYCLE_STEPS[0];
+      return applyBreakpointPatch(item, activeBreakpoint, { gridCols: nextStep });
     });
     onUpdateItems(updated);
   };
 
-  // Clear custom desktop height so widget hugs its natural content height automatically
+  // Clear custom height for the active breakpoint so widget hugs its natural content height automatically
   const handleResetHeight = (widgetId: string) => {
     const updated = items.map((item) => {
       if (item.widgetId !== widgetId) return item;
-      const { height: _removed, ...rest } = item;
-      return rest;
+      return applyBreakpointPatch(item, activeBreakpoint, { height: null });
     });
     onUpdateItems(updated);
   };
@@ -559,11 +724,11 @@ export default function DashboardGridEngine({
           )}
         </div>
       ) : (
-        /* 12-Column Dense Masonry Grid (Zero row-stretching voids; free sizing across 2/12 to 12/12) */
+        /* Unified 12-Column Responsive Masonry Grid across Desktop, Tablet & Mobile */
         <div
           ref={gridRef}
-          style={isMultiCol ? { gridAutoRows: `${MASONRY_ROW_UNIT}px` } : undefined}
-          className="@container grid grid-cols-1 @[640px]:grid-cols-2 @[1024px]:grid-cols-12 gap-x-4 @[640px]:gap-x-5 gap-y-0 w-full min-w-0 items-start [grid-auto-flow:dense]"
+          style={{ gridAutoRows: `${MASONRY_ROW_UNIT}px` }}
+          className="@container grid grid-cols-12 gap-x-2.5 @[640px]:gap-x-4 @[1024px]:gap-x-5 gap-y-0 w-full min-w-0 items-start [grid-auto-flow:dense] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
         >
           {displayItems.map((layoutItem, index) => {
             const widgetDef = WIDGET_REGISTRY[layoutItem.widgetId];
@@ -582,21 +747,29 @@ export default function DashboardGridEngine({
             const isDragOverThis = dragOverWidgetId === layoutItem.widgetId;
             const isResizingThis = resizing?.widgetId === layoutItem.widgetId;
 
+            const desktopCols = resolveBreakpointGridCols(layoutItem, 'desktop', widgetDef.defaultColSpan);
             const currentCols = isResizingThis
               ? resizing.previewCols
-              : resolveGridCols(layoutItem, widgetDef.defaultColSpan);
+              : resolveBreakpointGridCols(layoutItem, activeBreakpoint, widgetDef.defaultColSpan);
             const widthPct = Math.round((currentCols / MAX_GRID_COLS) * 100);
-            const colClass = GRID_COL_CLASS_MAP[currentCols] || GRID_COL_CLASS_MAP[6];
+            const colClass = resolveResponsiveGridClass(
+              layoutItem,
+              activeBreakpoint === 'desktop' ? currentCols : desktopCols,
+              isEditMode ? previewBp : null
+            );
 
             const { minH, maxH } = getWidgetHeightBounds(widgetDef.minHeight, widgetDef.maxHeight);
-            // Apply custom desktop height only on desktop grid widths (>= 1024px);
-            // smaller viewports automatically stay in natural Auto Size while preserving desktop settings.
+            // Apply custom height per breakpoint (Desktop / Tablet / Mobile); falls back cleanly to Auto Size.
+            const breakpointHeight =
+              activeBreakpoint === 'desktop'
+                ? layoutItem.responsive?.desktop?.height ?? layoutItem.height
+                : activeBreakpoint === 'tablet'
+                ? layoutItem.responsive?.tablet?.height
+                : layoutItem.responsive?.mobile?.height;
             const rawEffectiveHeight =
               isResizingThis && resizing.mode !== 'HORIZONTAL'
                 ? resizing.previewHeight || undefined
-                : isDesktopLayout
-                  ? layoutItem.height
-                  : undefined;
+                : breakpointHeight;
             const effectiveHeight =
               rawEffectiveHeight !== undefined
                 ? Math.max(minH, Math.min(maxH, rawEffectiveHeight))
@@ -608,7 +781,13 @@ export default function DashboardGridEngine({
                 id={`dashboard-widget-${layoutItem.widgetId}`}
                 widgetId={layoutItem.widgetId}
                 colClass={colClass}
-                isMultiCol={isMultiCol}
+                isMultiCol={true}
+                isResizing={isResizingThis}
+                style={
+                  isResizingThis
+                    ? { gridColumn: `span ${currentCols} / span ${currentCols}` }
+                    : undefined
+                }
                 draggable={isEditMode && !isResizingThis}
                 onDragStart={(e) => handleDragStart(e, layoutItem.widgetId)}
                 onDragOver={(e) => handleDragOver(e, layoutItem.widgetId)}
@@ -630,17 +809,10 @@ export default function DashboardGridEngine({
                         </span>
                         <span
                           className="hidden @[260px]:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded theme-bg-sub theme-text-secondary shrink-0 whitespace-nowrap"
-                          title={
-                            isDesktopLayout
-                              ? undefined
-                              : t('autoSizedTooltip', 'Auto-sized on smaller screens (desktop custom size preserved)')
-                          }
                         >
-                          {isDesktopLayout
-                            ? `${formatNumber(widthPct)}% • ${effectiveHeight ? `${formatNumber(effectiveHeight)}px` : t('autoHeightShort', 'Auto H')}`
-                            : t('autoWidthLabel', 'Auto')}
+                          {`${formatNumber(widthPct)}% • ${effectiveHeight ? `${formatNumber(effectiveHeight)}px` : t('autoHeightShort', 'Auto H')}`}
                         </span>
-                        {isDesktopLayout && effectiveHeight !== undefined && !isResizingThis && (
+                        {effectiveHeight !== undefined && !isResizingThis && (
                           <button
                             type="button"
                             onClick={() => handleResetHeight(layoutItem.widgetId)}
@@ -653,17 +825,15 @@ export default function DashboardGridEngine({
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0 ms-auto">
-                        {isDesktopLayout && (
-                          <button
-                            type="button"
-                            onClick={() => handleCycleWidth(layoutItem.widgetId)}
-                            className="px-1.5 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0 whitespace-nowrap"
-                            title={t('cycleWidthTitle', 'Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border')}
-                          >
-                            <Squares2X2Icon className="w-3 h-3 theme-accent shrink-0" />
-                            <span>{formatNumber(widthPct)}%</span>
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleCycleWidth(layoutItem.widgetId)}
+                          className="px-1.5 py-1 rounded-lg text-[10px] font-bold theme-bg-sub hover:theme-bg-elevated theme-text-primary transition-all cursor-pointer flex items-center gap-1 border-0 whitespace-nowrap"
+                          title={t('cycleWidthTitle', 'Cycle Width (25%, 33%, 50%, 67%, 75%, 100%) or drag border')}
+                        >
+                          <Squares2X2Icon className="w-3 h-3 theme-accent shrink-0" />
+                          <span>{formatNumber(widthPct)}%</span>
+                        </button>
 
                         <button
                           type="button"
@@ -687,8 +857,8 @@ export default function DashboardGridEngine({
                       </div>
                     </div>
                   )}
-                  {/* Right Border Interactive Drag Handle (Desktop 12-col >= 1024px) */}
-                  {isEditMode && isDesktopLayout && (
+                  {/* Right Border Interactive Drag Handle (Desktop, Tablet & Mobile) */}
+                  {isEditMode && (
                     <div
                       onPointerDown={(e) =>
                         handleResizeStart(
@@ -708,8 +878,8 @@ export default function DashboardGridEngine({
                     </div>
                   )}
 
-                  {/* Bottom Border Interactive Drag Handle (Desktop >= 1024px) */}
-                  {isEditMode && isDesktopLayout && (
+                  {/* Bottom Border Interactive Drag Handle (Desktop, Tablet & Mobile) */}
+                  {isEditMode && (
                     <div
                       onPointerDown={(e) =>
                         handleResizeStart(
@@ -731,8 +901,8 @@ export default function DashboardGridEngine({
                     </div>
                   )}
 
-                  {/* Bottom-Right Corner Proportional Diagonal Handle (Desktop >= 1024px) */}
-                  {isEditMode && isDesktopLayout && (
+                  {/* Bottom-Right Corner Proportional Diagonal Handle (Desktop, Tablet & Mobile) */}
+                  {isEditMode && (
                     <div
                       onPointerDown={(e) =>
                         handleResizeStart(
@@ -772,6 +942,10 @@ export default function DashboardGridEngine({
                         : undefined
                     }
                     className={`w-full min-w-0 ${
+                      isResizingThis
+                        ? 'transition-none'
+                        : 'transition-[height,min-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    } ${
                       effectiveHeight !== undefined
                         ? 'overflow-y-auto overflow-x-hidden rounded-3xl [&>*]:!h-auto [&>*]:min-h-full'
                         : '[&>*]:!h-auto'

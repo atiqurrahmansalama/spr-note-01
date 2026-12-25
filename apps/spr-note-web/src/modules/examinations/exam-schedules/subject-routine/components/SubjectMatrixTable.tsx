@@ -13,6 +13,7 @@ import {
   TrashIcon,
   UserCheckIcon,
 } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { SubjectRoutineItem, SubjectMatrixTableProps } from '../types';
 
 /**
@@ -34,6 +35,7 @@ export default function SubjectMatrixTable({
   onDuplicateRow,
   onDeleteRow,
 }: SubjectMatrixTableProps) {
+  const { t } = useExamSchedulesTranslation();
   const isBreakdownEnabled = activeExam ? activeExam.breakdownEnabled !== false : true;
 
   const isPreviousExamsEnabled = useMemo(() => {
@@ -51,7 +53,7 @@ export default function SubjectMatrixTable({
       // ─── 1. Class & Scope ────────────────────────────────────────────────
       {
         key: 'classScope',
-        title: 'Class & Scope',
+        title: t('colClassScope', 'Class & Scope'),
         sortValue: (row: SubjectRoutineItem) => `${row.className || ''} ${row.sectionName || ''} ${row.departmentName || ''}`,
         headerClassName: 'w-[20%] min-w-[130px]',
         className: 'w-[20%] min-w-[130px] align-middle',
@@ -64,7 +66,7 @@ export default function SubjectMatrixTable({
               <span className="text-[11px] theme-text-secondary font-medium truncate opacity-90">
                 {row.departmentName || 'General Dept'}
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded theme-bg-sub border theme-border font-mono theme-text-secondary font-semibold">
+              <span className="text-[10px] px-2 py-0.5 rounded-full theme-bg-app border-0 font-mono theme-text-secondary font-semibold">
                 {row.sectionName || 'All Sections'}
               </span>
             </div>
@@ -75,27 +77,24 @@ export default function SubjectMatrixTable({
       // ─── 2. Curriculum Book & Subject Title ──────────────────────────────
       {
         key: 'curriculumBook',
-        title: 'Curriculum Book & Subject',
+        title: t('colCurriculumSubject', 'Curriculum Book & Subject'),
         sortValue: (row: SubjectRoutineItem) => row.curriculumBookName || row.subjectName || '',
         headerClassName: 'w-[26%] min-w-[160px]',
         className: 'w-[26%] min-w-[160px] align-middle',
         render: (row: SubjectRoutineItem) => (
           <div className="space-y-1 py-1">
-            {/* Top: Book Name */}
             <div className="flex items-center gap-1.5 min-w-0">
               <BookOpenIcon className="w-4 h-4 theme-accent shrink-0 opacity-90" />
               <span className="font-bold text-xs sm:text-sm theme-text-primary truncate">
                 {row.curriculumBookName || row.subjectName || 'Curriculum Book'}
               </span>
               {row.subjectCode && (
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shrink-0">
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full theme-bg-accent-soft theme-accent border-0 shrink-0">
                   {row.subjectCode}
                 </span>
               )}
             </div>
-
-            {/* Sub: Subject Name */}
-            <div className="flex items-center gap-1 text-[11px] theme-text-secondary truncate pl-5">
+            <div className="flex items-center gap-1 text-[11px] theme-text-secondary truncate ps-5">
               <span className="truncate opacity-85 font-medium">
                 {row.subjectName || 'Core Subject'}
               </span>
@@ -107,7 +106,7 @@ export default function SubjectMatrixTable({
       // ─── 3. Date & Timing (Clean Minimal Schedule) ──────────────────────
       {
         key: 'scheduleTiming',
-        title: 'Date & Timing',
+        title: t('colDateTiming', 'Date & Timing'),
         sortValue: (row: SubjectRoutineItem) => `${row.examDate || ''} ${row.startTime || ''}`,
         headerClassName: 'w-[18%] min-w-[130px]',
         className: 'w-[18%] min-w-[130px] align-middle',
@@ -132,7 +131,7 @@ export default function SubjectMatrixTable({
       // ─── 4. Paper Setter & Examiner ───────────────────────────────────────
       {
         key: 'examiner',
-        title: 'Examiner',
+        title: t('colExaminer', 'Examiner'),
         sortValue: (row: SubjectRoutineItem) => row.examinerName || row.evaluatorName || '',
         headerClassName: 'w-[18%] min-w-[130px]',
         className: 'w-[18%] min-w-[130px] align-middle',
@@ -141,15 +140,15 @@ export default function SubjectMatrixTable({
           const exId = row.examinerId || row.evaluatorId;
           if (!exName && !exId) {
             return (
-              <span className="text-[11px] px-2 py-0.5 rounded theme-bg-sub theme-text-secondary border theme-border opacity-70 italic">
-                Unassigned
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full theme-bg-app theme-text-secondary border-0 opacity-75 italic">
+                {t('unassigned', 'Unassigned')}
               </span>
             );
           }
 
           return (
-            <div className="flex items-center gap-1.5 min-w-0 py-1" title={`Paper Setter / Evaluator: ${exName || `Examiner #${exId}`}`}>
-              <div className="w-5.5 h-5.5 rounded-full theme-bg-accent-soft theme-accent flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs border border-[var(--accent-main)]/20">
+            <div className="flex items-center gap-1.5 min-w-0 py-1" title={`${exName || `#${exId}`}`}>
+              <div className="w-6 h-6 rounded-full theme-bg-accent-soft theme-accent flex items-center justify-center text-xs font-bold shrink-0 border-0">
                 <UserCheckIcon className="w-3 h-3" />
               </div>
               <span className="text-xs font-semibold theme-text-primary truncate">
@@ -163,7 +162,7 @@ export default function SubjectMatrixTable({
       // ─── 5. Full Marks ────────────────────────────────────────────────────
       {
         key: 'marks',
-        title: 'Full Marks',
+        title: t('colFullMarks', 'Full Marks'),
         align: 'center',
         sortValue: (row: SubjectRoutineItem) => Number(row.fullMarks) || 100,
         headerClassName: 'w-20 min-w-[75px] text-center',
@@ -184,7 +183,7 @@ export default function SubjectMatrixTable({
     if (isPreviousExamsEnabled) {
       list.push({
         key: 'previousExams',
-        title: 'Previous Exams',
+        title: t('colPreviousExams', 'Previous Exams'),
         align: 'center',
         headerClassName: 'w-32 min-w-[110px] text-center',
         className: 'w-32 min-w-[110px] text-center align-middle',
@@ -193,8 +192,8 @@ export default function SubjectMatrixTable({
           if (!rowPrevEnabled) {
             return (
               <div className="flex items-center justify-center py-1">
-                <span className="text-[11px] px-2.5 py-1 rounded-md theme-bg-sub theme-text-secondary border theme-border opacity-70 italic">
-                  Excluded
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full theme-bg-app theme-text-secondary border-0 opacity-75 italic">
+                  {t('excluded', 'Excluded')}
                 </span>
               </div>
             );
@@ -212,11 +211,10 @@ export default function SubjectMatrixTable({
               <button
                 type="button"
                 onClick={() => onEditRow?.(row)}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold theme-bg-sub border theme-border hover:border-[var(--accent-main)]/50 transition-all cursor-pointer truncate max-w-[130px] inline-flex items-center gap-1.5 shadow-2xs group whitespace-nowrap"
-                title={`Previous exam marks merger: ${count} terms linked (${totalWeightPct}% weight)`}
+                className="px-2.5 py-1 rounded-xl text-xs font-bold theme-bg-app hover:theme-bg-elevated/70 border-0 transition-all cursor-pointer truncate max-w-[130px] inline-flex items-center gap-1.5 shadow-2xs group whitespace-nowrap"
               >
                 <HistoryIcon className="w-3.5 h-3.5 theme-accent shrink-0 group-hover:rotate-45 transition-transform" />
-                <span className="truncate">{count > 0 ? `${count} Terms (${totalWeightPct}%)` : 'Default'}</span>
+                <span className="truncate">{count > 0 ? `${count} Terms (${totalWeightPct}%)` : t('defaultLabel', 'Default')}</span>
               </button>
             </div>
           );
@@ -228,7 +226,7 @@ export default function SubjectMatrixTable({
     if (isBreakdownEnabled) {
       list.push({
         key: 'breakdown',
-        title: 'Breakdown',
+        title: t('colBreakdown', 'Breakdown'),
         align: 'center',
         headerClassName: 'w-28 min-w-[95px] text-center',
         className: 'w-28 min-w-[95px] text-center align-middle',
@@ -244,11 +242,10 @@ export default function SubjectMatrixTable({
               <button
                 type="button"
                 onClick={() => (onOpenComponentModal ? onOpenComponentModal(row) : onEditRow?.(row))}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold theme-bg-sub border theme-border hover:border-[var(--accent-main)]/50 transition-all cursor-pointer truncate max-w-[120px] inline-flex items-center gap-1.5 shadow-2xs group whitespace-nowrap"
-                title={`Click to preview/fine-tune marks breakdown (${markLabels})`}
+                className="px-2.5 py-1 rounded-xl text-xs font-bold theme-bg-app hover:theme-bg-elevated/70 border-0 transition-all cursor-pointer truncate max-w-[120px] inline-flex items-center gap-1.5 shadow-2xs group whitespace-nowrap"
               >
                 <SparklesIcon className="w-3.5 h-3.5 theme-accent shrink-0 group-hover:rotate-12 transition-transform" />
-                <span className="truncate">{count > 0 ? `${count}P (${markLabels})` : 'Default'}</span>
+                <span className="truncate">{count > 0 ? `${count}P (${markLabels})` : t('defaultLabel', 'Default')}</span>
               </button>
             </div>
           );
@@ -256,34 +253,34 @@ export default function SubjectMatrixTable({
       });
     }
 
-    // ─── 8. Actions (Sticky Right Column) ──────────────────────────────────
+    // ─── 8. Actions (Matching background color, borderless) ─────────────────
     if (showActions) {
       list.push({
         key: 'actions',
-        title: 'Actions',
-        sticky: 'right',
+        title: t('colActions', 'Actions'),
+        sticky: false,
         align: 'center',
-        headerClassName: 'w-12 min-w-[48px] text-center',
-        className: 'w-12 min-w-[48px] text-center align-middle',
+        headerClassName: 'w-12 min-w-[48px] text-center !bg-transparent',
+        className: 'w-12 min-w-[48px] text-center align-middle !bg-transparent',
         render: (row: SubjectRoutineItem, idx?: number) => {
           const actions: ActionMenuItem[] = [];
           if (onEditRow) {
             actions.push({
-              label: 'Edit Subject Routine',
+              label: t('editRoutineRow', 'Edit Subject Routine'),
               icon: EditIcon,
               onClick: () => onEditRow(row),
             });
           }
           if (onDuplicateRow) {
             actions.push({
-              label: 'Duplicate Routine Row',
+              label: t('duplicateRoutineRow', 'Duplicate Routine Row'),
               icon: PlusIcon,
               onClick: () => onDuplicateRow(row),
             });
           }
           if (onDeleteRow) {
             actions.push({
-              label: 'Delete Routine Row',
+              label: t('deleteRoutineRow', 'Delete Routine Row'),
               icon: TrashIcon,
               danger: true,
               onClick: () => onDeleteRow(row.id),
@@ -298,6 +295,7 @@ export default function SubjectMatrixTable({
               onClick={(e) => e.stopPropagation()}
             >
               <ActionMenu
+                variant="ghost"
                 buttonClassName="p-1.5 rounded-lg border-0 shadow-none hover:theme-bg-sub theme-text-secondary hover:theme-text-primary"
                 actions={actions}
                 align="right"
@@ -310,7 +308,7 @@ export default function SubjectMatrixTable({
     }
 
     return list;
-  }, [isPreviousExamsEnabled, isBreakdownEnabled, activeExam, showActions, onEditRow, onOpenComponentModal, onDuplicateRow, onDeleteRow]);
+  }, [isPreviousExamsEnabled, isBreakdownEnabled, activeExam, showActions, onEditRow, onOpenComponentModal, onDuplicateRow, onDeleteRow, t]);
 
   return (
     <DataTable
@@ -319,12 +317,12 @@ export default function SubjectMatrixTable({
       keyExtractor={(item: SubjectRoutineItem) => item.id}
       selectable={false}
       onRowClick={onEditRow ? (row: SubjectRoutineItem) => onEditRow(row) : undefined}
-      emptyTitle="No Subject Routines Found"
-      emptySubMessage="Click 'Add Subject Routine' or 'Auto-Populate from Curriculum' to configure subject schedules."
+      emptyTitle={t('noRoutinesTitle', 'No Subject Routines Found')}
+      emptySubMessage={t('noRoutinesSub', "Click 'Add Subject Routine' or 'Auto-Populate' to configure subject schedules.")}
       emptyIcon={BookOpenIcon}
       compact={false}
       headerPaddingClass="py-3.5 px-4 sm:px-5"
-      cellPaddingClass="py-4.5 px-4 sm:px-5"
+      cellPaddingClass="py-4 px-4 sm:px-5"
     />
   );
 }

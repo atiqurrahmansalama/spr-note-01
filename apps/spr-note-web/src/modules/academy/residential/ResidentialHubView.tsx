@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CollapsiblePageHeader } from '@/components/ui';
+import TabSwitcher from '@/components/ui/TabSwitcher';
 import CustomButton from '@/components/ui/CustomButton';
 import { PageContainer } from '@/components/layout';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
@@ -11,11 +11,24 @@ import {
   TeacherIcon,
   PlusIcon,
 } from '@/components/ui/Icons';
-import { residentialStore } from '@/stores/residentialStore';
+import {
+  getResidentialBuildings,
+  getDormitoryRooms,
+  getBedAllocations,
+  deleteResidentialBuilding,
+  deleteDormitoryRoom,
+} from '@/api/residential';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useFeatureControl } from '@/context/FeatureControlContext';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
+import { useResidentialTranslation } from './locales';
+import {
+  unwrapApiList,
+  readResidentialCache,
+  writeResidentialCache,
+} from './utils';
 import {
   ResidentialBuildingsTab,
   ResidentialBuildingDrawer,
@@ -38,13 +51,6 @@ import type {
   BedAllocation,
 } from '@/types/residential';
 
-const TABS = [
-  { id: 'BUILDINGS', label: 'Residential Buildings', icon: BuildingOfficeIcon },
-  { id: 'ROOMS', label: 'Rooms & Quarters', icon: HomeIcon },
-  { id: 'BEDS', label: 'Bed Allocations', icon: ChecklistIcon },
-  { id: 'SUPERVISORS', label: 'Supervisors & Wardens', icon: TeacherIcon },
-];
-
 interface DeletingItem {
   id: string;
   name: string;
@@ -52,12 +58,12 @@ interface DeletingItem {
 }
 
 /**
- * ResidentialHubView — Master Console Orchestrator
- * ==================================================
- * Encapsulates tabs, right sidebar drawer registrations, modals,
- * and delegates tab-specific workspaces to clean modular sub-folders.
+ * ResidentialHubView — Full-Stack Orchestrator
+ * Removes the legacy collapsible page header, uses compact borderless TabSwitcher
+ * with inline quick-add button, and syncs all 4 tabs directly with the Django REST API.
  */
 export default function ResidentialHubView() {
+  const { t } = useResidentialTranslation();
   const { activeTenantId } = useTenant();
   const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
@@ -72,22 +78,26 @@ export default function ResidentialHubView() {
   const visibleTabs = useMemo(() => {
     const list = [];
     if (isBuildingsEnabled) {
-      list.push({ id: 'BUILDINGS', label: 'Residential Buildings', icon: BuildingOfficeIcon });
+      list.push({ id: 'BUILDINGS', label: t('tabs.buildings', 'Residential Buildings'), icon: BuildingOfficeIcon });
     }
     if (isRoomsEnabled) {
-      list.push({ id: 'ROOMS', label: 'Rooms & Quarters', icon: HomeIcon });
+      list.push({ id: 'ROOMS', label: t('tabs.rooms', 'Rooms & Quarters'), icon: HomeIcon });
     }
     if (isBedsEnabled) {
-      list.push({ id: 'BEDS', label: 'Bed Allocations', icon: ChecklistIcon });
+      list.push({ id: 'BEDS', label: t('tabs.beds', 'Bed Allocations'), icon: ChecklistIcon });
     }
     if (isSupervisorsEnabled) {
-      list.push({ id: 'SUPERVISORS', label: 'Supervisors & Wardens', icon: TeacherIcon });
+      list.push({ id: 'SUPERVISORS', label: t('tabs.supervisors', 'Supervisors & Wardens'), icon: TeacherIcon });
     }
-    return list.length > 0 ? list : [{ id: 'BUILDINGS', label: 'Residential Buildings', icon: BuildingOfficeIcon }];
-  }, [isBuildingsEnabled, isRoomsEnabled, isBedsEnabled, isSupervisorsEnabled]);
+    return list.length > 0
+      ? list
+      : [{ id: 'BUILDINGS', label: t('tabs.buildings', 'Residential Buildings'), icon: BuildingOfficeIcon }];
+  }, [isBuildingsEnabled, isRoomsEnabled, isBedsEnabled, isSupervisorsEnabled, t]);
 
   const rawTab = searchParams.get('tab') || 'BUILDINGS';
-  const activeTab = visibleTabs.some((t) => t.id === rawTab) ? rawTab : (visibleTabs[0]?.id || 'BUILDINGS');
+  const activeTab = visibleTabs.some((tab) => tab.id === rawTab)
+    ? rawTab
+    : visibleTabs[0]?.id || 'BUILDINGS';
 
   const setActiveTab = (tabId: string) => {
     setSearchParams(
@@ -100,47 +110,78 @@ export default function ResidentialHubView() {
     );
   };
 
-  // ─── Shared Store State ───────────────────────────────────────────────────
-  const [rooms, setRooms] = useState<DormitoryRoom[]>([]);
-  const [buildings, setBuildings] = useState<ResidentialBuilding[]>([]);
-  const [beds, setBeds] = useState<BedAllocation[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  // Initial state hydrates instantaneously from tenant-scoped offline cache
+  const initialCache = useMemo(() => readResidentialCache(activeTenantId), [activeTenantId]);
+  const [rooms, setRooms] = useState<DormitoryRoom[]>(initialCache?.rooms || []);
+  const [buildings, setBuildings] = useState<ResidentialBuilding[]>(initialCache?.buildings || []);
+  const [beds, setBeds] = useState<BedAllocation[]>(initialCache?.beds || []);
+  const [loading, setLoading] = useState<boolean>(!initialCache);
 
-  // ─── Modal States ─────────────────────────────────────────────────────────
   const [deletingItem, setDeletingItem] = useState<DeletingItem | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [editingBed, setEditingBed] = useState<BedAllocation | null>(null);
 
-  const loadData = useCallback(() => {
-    setLoading(true);
+  const loadData = useCallback(async () => {
+    setLoading((prev) => prev || (buildings.length === 0 && rooms.length === 0 && beds.length === 0));
     try {
-      const roomList = residentialStore.getRooms(activeTenantId);
-      const bldList = residentialStore.getBuildings(activeTenantId);
-      const bedList = residentialStore.getBeds(activeTenantId);
+      const [bldRes, roomRes, bedRes] = await Promise.all([
+        getResidentialBuildings(),
+        getDormitoryRooms(),
+        getBedAllocations(),
+      ]);
 
-      setRooms(Array.isArray(roomList) ? roomList : []);
-      setBuildings(Array.isArray(bldList) ? bldList : []);
-      setBeds(Array.isArray(bedList) ? bedList : []);
+      const nextBuildings = unwrapApiList<ResidentialBuilding>(bldRes);
+      const nextRooms = unwrapApiList<DormitoryRoom>(roomRes);
+      const nextBeds = unwrapApiList<BedAllocation>(bedRes);
+
+      setBuildings(nextBuildings);
+      setRooms(nextRooms);
+      setBeds(nextBeds);
+
+      writeResidentialCache(activeTenantId, {
+        buildings: nextBuildings,
+        rooms: nextRooms,
+        beds: nextBeds,
+      });
     } catch {
-      showToast('Failed to load residential records', 'error');
+      const cached = readResidentialCache(activeTenantId);
+      if (cached) {
+        setBuildings(cached.buildings);
+        setRooms(cached.rooms);
+        setBeds(cached.beds);
+        showToast(t('toasts.offlineCacheNotice', 'Showing cached residential data while offline.'), 'info');
+      } else {
+        showToast(t('toasts.loadFailed', 'Failed to load residential records.'), 'error');
+      }
     } finally {
       setLoading(false);
     }
-  }, [activeTenantId, showToast]);
+  }, [activeTenantId, showToast, t]);
 
   useEffect(() => {
-    loadData();
+    const cached = readResidentialCache(activeTenantId);
+    if (cached) {
+      setBuildings(cached.buildings);
+      setRooms(cached.rooms);
+      setBeds(cached.beds);
+    }
+    void loadData();
 
-    const handleUpdate = () => loadData();
+    const handleUpdate = () => {
+      void loadData();
+    };
     window.addEventListener('spr_tenant_changed', handleUpdate);
     window.addEventListener('spr_residential_updated', handleUpdate);
     return () => {
       window.removeEventListener('spr_tenant_changed', handleUpdate);
       window.removeEventListener('spr_residential_updated', handleUpdate);
     };
-  }, [loadData]);
+  }, [activeTenantId, loadData]);
 
-  // ─── Drawer Handlers ───────────────────────────────────────────────────────
+  useGlobalRefreshListener(() => {
+    void loadData();
+  });
+
   const handleOpenRoomDrawer = (roomObj: DormitoryRoom | null = null) => {
     openDrawer('dormitory_room', {
       mode: roomObj ? 'edit' : 'add',
@@ -161,91 +202,115 @@ export default function ResidentialHubView() {
     });
   };
 
-  // ─── Drawer Registrations ──────────────────────────────────────────────────
-  useDrawerRegistration('dormitory_room', (params: URLSearchParams) => {
-    const mode = params.get('mode') || 'add';
-    const roomId = params.get('id');
-    const found = roomId ? rooms.find((r) => String(r.id) === String(roomId)) : null;
+  useDrawerRegistration(
+    'dormitory_room',
+    (params: URLSearchParams) => {
+      const mode = params.get('mode') || 'add';
+      const roomId = params.get('id');
+      const found = roomId ? rooms.find((r) => String(r.id) === String(roomId)) : null;
 
-    return {
-      title: mode === 'add' ? 'Create Dormitory Room' : `Edit: Room ${found?.room_number || ''}`,
-      category: 'Residential Management',
-      size: 'lg',
-      content: (
-        <DormitoryRoomDrawer
-          key={`dorm_room_${mode}_${roomId || 'new'}`}
-          room={found}
-          onSaveSuccess={() => {
-            closeDrawer();
-            loadData();
-          }}
-          onCancel={closeDrawer}
-        />
-      ),
-    };
-  });
+      return {
+        title:
+          mode === 'add'
+            ? t('labels.createRoomDrawer', 'Create Dormitory Room')
+            : t('labels.editRoomDrawer', 'Edit: Room {{num}}', { num: found?.room_number || '' }),
+        category: t('hubTitle', 'Residential & Quarters'),
+        size: 'lg',
+        content: (
+          <DormitoryRoomDrawer
+            key={`dorm_room_${mode}_${roomId || 'new'}`}
+            room={found}
+            buildings={buildings}
+            onSaveSuccess={() => {
+              closeDrawer();
+              void loadData();
+            }}
+            onCancel={closeDrawer}
+          />
+        ),
+      };
+    },
+    [rooms, buildings, closeDrawer, loadData, t]
+  );
 
-  useDrawerRegistration('residential_building', (params: URLSearchParams) => {
-    const mode = params.get('mode') || 'add';
-    const bldId = params.get('id');
-    const found = bldId ? buildings.find((b) => String(b.id) === String(bldId)) : null;
+  useDrawerRegistration(
+    'residential_building',
+    (params: URLSearchParams) => {
+      const mode = params.get('mode') || 'add';
+      const bldId = params.get('id');
+      const found = bldId ? buildings.find((b) => String(b.id) === String(bldId)) : null;
 
-    return {
-      title: mode === 'add' ? 'Create Residential Building' : `Edit: ${found?.name || 'Building'}`,
-      category: 'Residential Management',
-      size: 'md',
-      content: (
-        <ResidentialBuildingDrawer
-          key={`res_building_${mode}_${bldId || 'new'}`}
-          building={found}
-          onSaveSuccess={() => {
-            closeDrawer();
-            loadData();
-          }}
-          onCancel={closeDrawer}
-        />
-      ),
-    };
-  });
+      return {
+        title:
+          mode === 'add'
+            ? t('labels.createBuildingDrawer', 'Create Residential Building')
+            : t('labels.editBuildingDrawer', 'Edit: {{name}}', { name: found?.name || '' }),
+        category: t('hubTitle', 'Residential & Quarters'),
+        size: 'md',
+        content: (
+          <ResidentialBuildingDrawer
+            key={`res_building_${mode}_${bldId || 'new'}`}
+            building={found}
+            onSaveSuccess={() => {
+              closeDrawer();
+              void loadData();
+            }}
+            onCancel={closeDrawer}
+          />
+        ),
+      };
+    },
+    [buildings, closeDrawer, loadData, t]
+  );
 
-  useDrawerRegistration('room_details', (params: URLSearchParams) => {
-    const roomId = params.get('id');
-    const found = roomId ? rooms.find((r) => String(r.id) === String(roomId)) : null;
+  useDrawerRegistration(
+    'room_details',
+    (params: URLSearchParams) => {
+      const roomId = params.get('id');
+      const found = roomId ? rooms.find((r) => String(r.id) === String(roomId)) : null;
 
-    return {
-      title: `Room ${found?.room_number || ''} Details & Bed Matrix`,
-      category: 'Residential Management',
-      size: 'lg',
-      content: (
-        <RoomDetailsDrawer
-          key={`room_details_${roomId || 'new'}`}
-          room={found}
-          onEditRoom={(r) => {
-            closeDrawer();
-            handleOpenRoomDrawer(r);
-          }}
-          onClose={closeDrawer}
-        />
-      ),
-    };
-  });
+      return {
+        title: t('labels.roomDetailsDrawer', 'Room {{num}} Details & Bed Matrix', {
+          num: found?.room_number || '',
+        }),
+        category: t('hubTitle', 'Residential & Quarters'),
+        size: 'lg',
+        content: (
+          <RoomDetailsDrawer
+            key={`room_details_${roomId || 'new'}`}
+            room={found}
+            beds={beds.filter((b) => String(b.room) === String(found?.id))}
+            onRefresh={() => {
+              void loadData();
+            }}
+            onEditRoom={(r) => {
+              closeDrawer();
+              handleOpenRoomDrawer(r);
+            }}
+            onClose={closeDrawer}
+          />
+        ),
+      };
+    },
+    [rooms, beds, closeDrawer, loadData, t]
+  );
 
-  // ─── Delete Handlers ───────────────────────────────────────────────────────
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingItem) return;
     setIsDeleting(true);
     try {
       if (deletingItem.type === 'ROOM') {
-        residentialStore.deleteRoom(activeTenantId, deletingItem.id);
-        showToast(`Room ${deletingItem.name} removed`, 'success');
+        await deleteDormitoryRoom(deletingItem.id);
+        showToast(t('toasts.roomDeleted', 'Room "{{name}}" removed.', { name: deletingItem.name }), 'success');
       } else if (deletingItem.type === 'BUILDING') {
-        residentialStore.deleteBuilding(activeTenantId, deletingItem.id);
-        showToast(`Building ${deletingItem.name} removed`, 'success');
+        await deleteResidentialBuilding(deletingItem.id);
+        showToast(t('toasts.buildingDeleted', 'Building "{{name}}" removed.', { name: deletingItem.name }), 'success');
       }
       setDeletingItem(null);
-      loadData();
+      window.dispatchEvent(new CustomEvent('spr_residential_updated'));
+      await loadData();
     } catch {
-      showToast('Failed to delete item', 'error');
+      showToast(t('toasts.deleteFailed', 'Failed to delete item.'), 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -253,17 +318,19 @@ export default function ResidentialHubView() {
 
   return (
     <PageContainer>
-      {/* ─── 1. Collapsible Header & Top Tab Switcher with Quick Add Action ─── */}
-      <div className="print:hidden">
-        <CollapsiblePageHeader
-          icon={HomeIcon}
-          title="Residential & Quarters"
-          storageKey="residential_hub_header"
-          tabs={visibleTabs}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-          tabsRightContent={
-            activeTab === 'ROOMS' ? (
+      {/* Compact Borderless Tab Switcher Bar (Collapsible big header removed) */}
+      <div className="print:hidden flex flex-col @[580px]:flex-row @[580px]:items-center justify-between gap-3 @container">
+        <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar">
+          <TabSwitcher
+            tabs={visibleTabs}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+          />
+        </div>
+
+        {(activeTab === 'ROOMS' || activeTab === 'BUILDINGS') && (
+          <div className="shrink-0 flex justify-end">
+            {activeTab === 'ROOMS' ? (
               <CustomButton
                 type="button"
                 variant="primary"
@@ -271,9 +338,9 @@ export default function ResidentialHubView() {
                 icon={PlusIcon}
                 onClick={() => handleOpenRoomDrawer()}
               >
-                <span className="hidden sm:inline">Add Room</span>
+                {t('actions.addRoom', 'Add Room')}
               </CustomButton>
-            ) : activeTab === 'BUILDINGS' ? (
+            ) : (
               <CustomButton
                 type="button"
                 variant="primary"
@@ -281,14 +348,14 @@ export default function ResidentialHubView() {
                 icon={PlusIcon}
                 onClick={() => handleOpenBuildingDrawer()}
               >
-                <span className="hidden sm:inline">Add Building</span>
+                {t('actions.addBuilding', 'Add Building')}
               </CustomButton>
-            ) : null
-          }
-        />
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ─── 3. Dynamic Tab Workspaces ─────────────────────────────────────── */}
+      {/* Dynamic Tab Workspaces */}
       {activeTab === 'BUILDINGS' && (
         <ResidentialBuildingsTab
           buildings={buildings}
@@ -308,6 +375,7 @@ export default function ResidentialHubView() {
 
       {activeTab === 'ROOMS' && (
         <DormitoryRoomsTab
+          buildings={buildings}
           rooms={rooms}
           beds={beds}
           loading={loading}
@@ -316,7 +384,7 @@ export default function ResidentialHubView() {
           onDeleteRoom={(r) =>
             setDeletingItem({
               id: r.id,
-              name: `Room ${r.room_number}`,
+              name: t('labels.roomLabelPrefix', 'Room {{num}}', { num: r.room_number }),
               type: 'ROOM',
             })
           }
@@ -341,35 +409,52 @@ export default function ResidentialHubView() {
         />
       )}
 
-      {/* ─── Delete Impact Modal ──────────────────────────────────────────── */}
       <DeleteImpactModal
         isOpen={Boolean(deletingItem)}
         onClose={() => !isDeleting && setDeletingItem(null)}
         onConfirm={handleConfirmDelete}
         onDirectDelete={handleConfirmDelete}
-        title={`Remove ${deletingItem?.type === 'ROOM' ? 'Room' : 'Building'}`}
-        subtitle={`You are about to remove "${deletingItem?.name}".`}
+        title={
+          deletingItem?.type === 'ROOM'
+            ? t('deleteModal.removeRoomTitle', 'Remove Room')
+            : t('deleteModal.removeBuildingTitle', 'Remove Building')
+        }
+        subtitle={t('deleteModal.subtitle', 'You are about to remove "{{name}}".', {
+          name: deletingItem?.name || '',
+        })}
         entityName={deletingItem?.name || ''}
         itemName={deletingItem?.name || ''}
-        entityType={deletingItem?.type === 'ROOM' ? 'Dormitory Room' : 'Residential Building'}
-        itemType={deletingItem?.type === 'ROOM' ? 'Dormitory Room' : 'Residential Building'}
+        entityType={
+          deletingItem?.type === 'ROOM'
+            ? t('deleteModal.roomType', 'Dormitory Room')
+            : t('deleteModal.buildingType', 'Residential Building')
+        }
+        itemType={
+          deletingItem?.type === 'ROOM'
+            ? t('deleteModal.roomType', 'Dormitory Room')
+            : t('deleteModal.buildingType', 'Residential Building')
+        }
         impactData={null}
         onMigrate={undefined}
         onMigrateOpen={undefined}
         requireAck={false}
         requireNameMatch={false}
         isDeleting={isDeleting}
-        confirmButtonText="Confirm Removal"
-        warningMessage="Removing this record will unassign all associated bed slots and student room placements."
+        confirmButtonText={t('actions.confirmRemoval', 'Confirm Removal')}
+        warningMessage={t(
+          'deleteModal.warning',
+          'Removing this record will unassign all associated bed slots and placements.'
+        )}
       />
 
-      {/* ─── Bed Allocation Modal ─────────────────────────────────────────── */}
       {editingBed && (
         <BedAllocationModal
           isOpen={Boolean(editingBed)}
           onClose={() => setEditingBed(null)}
           bed={editingBed}
-          onSaveSuccess={loadData}
+          onSaveSuccess={() => {
+            void loadData();
+          }}
         />
       )}
     </PageContainer>

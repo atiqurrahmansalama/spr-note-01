@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import AutocompleteDropdown, { type AutocompleteOption } from "@/components/ui/AutocompleteDropdown";
+import { StudentIcon } from "@/components/ui/Icons";
 import { students as studentStore } from "@/utils/localStore";
 import { useAcademicData } from "@/hooks/useAcademicData";
 import { useFeatureControl } from "@/context/FeatureControlContext";
@@ -96,8 +97,8 @@ export function StudentSelector({
   sortMode = "alphabetical",
   trackUsage,
   onStudentSelect,
-  placeholder = "Enter student name...",
-  label = "STUDENT",
+  placeholder = "Select student...",
+  label = "Student",
   size = "md",
   className = "",
   showAllOptionsOnFocus = true,
@@ -551,6 +552,7 @@ export function StudentSelector({
         filterOption={nameAndRollFilterOption}
         placeholder={placeholder}
         label={label}
+        icon={StudentIcon}
         actionLabel={canAddStudent ? actionLabel : null}
         actionTo={
           canAddStudent

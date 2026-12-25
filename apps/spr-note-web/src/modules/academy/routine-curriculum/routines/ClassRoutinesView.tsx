@@ -606,8 +606,8 @@ export default function ClassRoutinesView({
         collapsible={false}
         className="!rounded-3xl p-3 @[520px]:p-4"
         primaryRow={
-          <div className="flex flex-col @[780px]:flex-row @[780px]:items-end justify-between gap-3 w-full">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 flex-1 max-w-2xl">
+          <div className="flex flex-col @[760px]:flex-row @[760px]:items-end justify-between gap-3 w-full">
+            <div className="grid grid-cols-2 gap-3 flex-1 max-w-xl items-end">
               <CustomSelect
                 label={t('targetClass', 'Target Class')}
                 value={selectedClassId}
@@ -616,7 +616,7 @@ export default function ClassRoutinesView({
                   setSelectedSectionId('ALL');
                 }}
                 options={classOptions}
-                placeholder="Select Class..."
+                placeholder={t('selectClassPlaceholder', 'Select Class...')}
                 size="md"
               />
               <CustomSelect

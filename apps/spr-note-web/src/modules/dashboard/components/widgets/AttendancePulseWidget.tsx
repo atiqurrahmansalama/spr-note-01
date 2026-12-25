@@ -71,8 +71,8 @@ export default function AttendancePulseWidget({
         </div>
       </div>
 
-      {/* Main Rate Hero Banner (Borderless) */}
-      <div className="flex items-center justify-between p-3.5 rounded-xl theme-bg-sub/60">
+      {/* Main Rate Hero Banner (Borderless, @container responsive) */}
+      <div className="flex flex-col @[400px]:flex-row @[400px]:items-center justify-between gap-3 p-3.5 rounded-xl theme-bg-sub/60">
         <div className="space-y-0.5">
           <div className="text-[11px] font-semibold theme-text-secondary">
             {t('overallRate', 'Overall Attendance Rate')}
@@ -83,7 +83,7 @@ export default function AttendancePulseWidget({
         </div>
 
         {/* Multi-segment Progress Bar Preview */}
-        <div className="w-36 sm:w-48 space-y-1.5">
+        <div className="w-full @[400px]:w-48 space-y-1.5">
           <div className="h-2.5 rounded-full overflow-hidden flex bg-zinc-800/15">
             <div style={{ width: `${presentPct}%` }} className="bg-emerald-500 transition-all duration-500" title={`Present: ${presentPct}%`} />
             <div style={{ width: `${latePct}%` }} className="bg-amber-500 transition-all duration-500" title={`Late: ${latePct}%`} />

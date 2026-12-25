@@ -159,7 +159,7 @@ export default function Stepper({
                 </div>
 
                 <span
-                  className={`mt-2 text-center truncate w-full leading-tight transition-colors duration-200 ${sizeConfig.label} ${
+                  className={`hidden @[520px]:block mt-2 text-center truncate w-full leading-tight transition-colors duration-200 ${sizeConfig.label} ${
                     isActive
                       ? 'font-bold theme-accent'
                       : isCompleted

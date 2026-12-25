@@ -122,7 +122,35 @@ class BulkStudentAttendanceRecordItemSerializer(serializers.Serializer):
     session_slot_id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     status = serializers.CharField(required=False, allow_blank=True, allow_null=True, default='PRESENT')
     in_time = serializers.TimeField(required=False, allow_null=True)
-    remarks = serializers.CharField(required=False, allow_blank=True, default='')
+    remarks = serializers.CharField(required=False, allow_blank=True, allow_null=True, default='')
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            normalized = dict(data)
+            raw_time = normalized.get('in_time')
+            if raw_time is None or str(raw_time).strip() == '':
+                normalized['in_time'] = None
+            else:
+                from datetime import datetime as _dt
+                t_str = str(raw_time).strip()
+                parsed_time = None
+                for fmt in ('%H:%M:%S.%f', '%H:%M:%S', '%H:%M', '%I:%M:%S %p', '%I:%M %p', '%I:%M:%S%p', '%I:%M%p'):
+                    try:
+                        parsed_time = _dt.strptime(t_str.upper(), fmt).time()
+                        break
+                    except ValueError:
+                        continue
+                if parsed_time is None and 'T' in t_str:
+                    try:
+                        iso_clean = t_str.replace('Z', '+00:00')
+                        parsed_time = _dt.fromisoformat(iso_clean).time()
+                    except ValueError:
+                        parsed_time = None
+                normalized['in_time'] = parsed_time.strftime('%H:%M:%S') if parsed_time else None
+            if normalized.get('remarks') is None:
+                normalized['remarks'] = ''
+            data = normalized
+        return super().to_internal_value(data)
 
 
 class BulkStudentAttendancePunchSerializer(serializers.Serializer):

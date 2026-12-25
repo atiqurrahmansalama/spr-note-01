@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { InfoIcon, SparklesIcon, ChevronIcon } from "@/components/ui/Icons";
+import { useTranslation } from "@/i18n";
 import { formatCompactCount } from "./chartUtils";
 import type { DimensionBreakdownItem } from "./types";
 
@@ -39,6 +40,7 @@ export const DimensionBreakdownPanel: React.FC<DimensionBreakdownPanelProps> = (
   formatTotalValue,
   className = "",
 }) => {
+  const { t, formatNumber } = useTranslation("common");
   const [showInsight, setShowInsight] = useState(true);
 
   const getValue = (item: DimensionBreakdownItem) =>
@@ -66,7 +68,8 @@ export const DimensionBreakdownPanel: React.FC<DimensionBreakdownPanelProps> = (
           </div>
           {headerRight || (
             <span className="text-xs font-bold font-mono theme-accent shrink-0">
-              {activeCountLabel || `${items.length} Active`}
+              {activeCountLabel ||
+                t("trendsActiveCount", "{count} Active", { count: formatNumber(items.length) })}
             </span>
           )}
         </div>
@@ -93,7 +96,7 @@ export const DimensionBreakdownPanel: React.FC<DimensionBreakdownPanelProps> = (
                     </p>
                   ) : (
                     <span className="text-[10px] theme-accent font-medium">
-                      Click to expand analysis
+                      {t("trendsClickExpandAnalysis", "Click to expand analysis")}
                     </span>
                   )}
                 </div>
@@ -136,7 +139,7 @@ export const DimensionBreakdownPanel: React.FC<DimensionBreakdownPanelProps> = (
                             : formatCompactCount(val)}
                         </span>
                         <span className="text-[10px] theme-text-secondary font-mono w-8 text-right">
-                          {item.percentOfTotal}%
+                          {formatNumber(item.percentOfTotal)}%
                         </span>
                       </div>
                     </div>

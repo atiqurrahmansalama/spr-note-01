@@ -224,67 +224,77 @@ export default function NotificationDetailDrawer({
   return (
     <DrawerContainer padding="none" spacing="normal">
       <div className="space-y-4 pt-1 pb-8 text-left rtl:text-right @container">
-        {/* 1. Clean Primary Content Surface (Category + Time + Title + Message) */}
-        <div className="p-5 rounded-3xl theme-bg-surface shadow-xs border-0 ring-0 space-y-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2.5 min-w-0">
+        {/* 1. Primary Hero & Message Card (Borderless Soft-Surface) */}
+        <div className="p-5 @[460px]:p-6 rounded-3xl theme-bg-surface shadow-xs border-0 ring-0 space-y-5">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3 min-w-0">
               <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border-0 ${badge.className}`}
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border-0 ${badge.className}`}
               >
-                <TypeIcon className="w-4 h-4" />
+                <TypeIcon className="w-5 h-5" />
               </div>
-              <span className="text-xs font-semibold theme-text-secondary">
-                {badge.label}
-              </span>
+              <div className="min-w-0 space-y-0.5">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-main)]/12 theme-accent border-0">
+                  {badge.label}
+                </span>
+                <div className="flex items-center gap-1.5 text-[11px] theme-text-secondary">
+                  <ClockIcon className="w-3 h-3 opacity-70" />
+                  <span>
+                    {formatRelativeNotificationTime(
+                      notification.created_at,
+                      t,
+                      formatNumber,
+                      formatDate
+                    )}
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] theme-text-secondary shrink-0">
-              <ClockIcon className="w-3.5 h-3.5 opacity-70" />
-              <span>
-                {formatRelativeNotificationTime(
-                  notification.created_at,
-                  t,
-                  formatNumber,
-                  formatDate
-                )}
-              </span>
-            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border-0 shrink-0 ${
+                notification.is_read
+                  ? 'theme-bg-app theme-text-secondary'
+                  : 'bg-[var(--accent-main)]/15 theme-accent'
+              }`}
+            >
+              {notification.is_read ? t('statusRead', 'Read') : t('statusUnread', 'Unread')}
+            </span>
           </div>
 
-          <div className="space-y-2.5">
-            <h2 className="text-base font-bold theme-text-primary leading-snug">
+          <div className="space-y-3">
+            <h2 className="text-base @[460px]:text-lg font-bold theme-text-primary leading-snug tracking-tight">
               {notification.title}
             </h2>
 
-            <p className="text-[13px] theme-text-primary/90 leading-relaxed whitespace-pre-wrap">
-              {notification.message}
-            </p>
+            <div className="p-4 rounded-2xl theme-bg-app border-0">
+              <p className="text-[13px] theme-text-primary/90 leading-relaxed whitespace-pre-wrap">
+                {notification.message}
+              </p>
+            </div>
           </div>
 
-          <div className="pt-1 flex items-center gap-2 flex-wrap text-[11px] theme-text-muted">
-            <span>
+          <div className="flex items-center gap-2 flex-wrap text-[11px] theme-text-secondary">
+            <span className="px-2.5 py-1 rounded-xl theme-bg-app border-0 font-medium">
               {formatDate(notification.created_at, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
             </span>
             {notification.read_at && (
-              <>
-                <span>•</span>
-                <span>
-                  {t('readAt', 'Read at')}:{' '}
-                  {formatDate(notification.read_at, { timeStyle: 'short' })}
-                </span>
-              </>
+              <span className="px-2.5 py-1 rounded-xl theme-bg-app border-0 font-medium">
+                {t('readAt', 'Read at')}:{' '}
+                {formatDate(notification.read_at, { timeStyle: 'short' })}
+              </span>
             )}
           </div>
         </div>
 
-        {/* 3. Clean Action CTA Card (Only when action_url exists) */}
+        {/* 2. Clean Action CTA Card (Only when action_url exists) */}
         {notification.action_url && (
-          <div className="p-4 rounded-2xl border-0 bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20 flex flex-col @[460px]:flex-row @[460px]:items-center justify-between gap-3">
+          <div className="p-4 rounded-3xl border-0 bg-[var(--accent-main)]/12 dark:bg-[var(--accent-main)]/20 flex flex-col @[460px]:flex-row @[460px]:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-xl bg-[var(--accent-main)]/15 theme-accent flex items-center justify-center shrink-0 border-0">
+              <div className="w-9 h-9 rounded-2xl bg-[var(--accent-main)]/18 theme-accent flex items-center justify-center shrink-0 border-0">
                 <LinkIcon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -311,7 +321,7 @@ export default function NotificationDetailDrawer({
         )}
 
         {/* 3. Minimal Footer Controls */}
-        <div className="pt-1 px-1 flex items-center justify-between gap-2 flex-wrap">
+        <div className="pt-1 px-0.5 flex items-center justify-between gap-2 flex-wrap">
           <CustomButton
             type="button"
             variant="danger-subtle"

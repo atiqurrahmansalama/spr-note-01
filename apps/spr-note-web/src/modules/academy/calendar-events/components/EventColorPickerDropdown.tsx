@@ -6,13 +6,13 @@ import {
 import { useCalendarTranslation } from '../locales';
 import { ChevronIcon, CheckIcon } from '@/components/ui/Icons';
 
-const COLOR_GROUPS = [
-  'Emerald & Nature',
-  'Ocean & Sky',
-  'Purple & Royal',
-  'Rose & Coral',
-  'Amber & Earth',
-  'Neutral & Stone',
+const COLOR_GROUP_KEYS = [
+  { raw: 'Emerald & Nature', key: 'colorCat_emerald_nature' },
+  { raw: 'Ocean & Sky', key: 'colorCat_ocean_sky' },
+  { raw: 'Purple & Royal', key: 'colorCat_purple_royal' },
+  { raw: 'Rose & Coral', key: 'colorCat_rose_coral' },
+  { raw: 'Amber & Earth', key: 'colorCat_amber_earth' },
+  { raw: 'Neutral & Stone', key: 'colorCat_neutral_stone' },
 ] as const;
 
 export interface EventColorPickerDropdownProps {
@@ -91,7 +91,7 @@ export function EventColorPickerDropdown({
             style={{ backgroundColor: selectedColor.hex }}
           />
           <span className="text-xs font-semibold theme-text-primary truncate leading-tight">
-            {selectedColor.label}
+            {t(`color_${selectedColor.id}`, selectedColor.label)}
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
@@ -108,12 +108,12 @@ export function EventColorPickerDropdown({
         >
           {/* Grouped by Color Family with Clean Small Section Headers */}
           <div className="space-y-3 max-h-64 overflow-y-auto scrollbar-none pr-0.5">
-            {COLOR_GROUPS.map((cat) => {
+            {COLOR_GROUP_KEYS.map(({ raw: cat, key: catKey }) => {
               const colorsInCat = EVENT_COLORS.filter((c) => c.category === cat);
               return (
                 <div key={cat} className="space-y-1">
                   <div className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary px-1">
-                    {cat}
+                    {t(catKey, cat)}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {colorsInCat.map((col) => {
@@ -137,7 +137,7 @@ export function EventColorPickerDropdown({
                             style={{ backgroundColor: col.hex }}
                           />
                           <span className="text-[11px] font-medium truncate leading-tight flex-1 min-w-0">
-                            {col.label}
+                            {t(`color_${col.id}`, col.label)}
                           </span>
                           {isSelected && (
                             <span className="w-3.5 h-3.5 rounded-full theme-bg-accent theme-accent-text flex items-center justify-center shadow-xs shrink-0 ml-auto">

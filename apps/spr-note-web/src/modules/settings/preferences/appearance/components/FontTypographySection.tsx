@@ -2,13 +2,13 @@ import React, { useState, useRef, useMemo } from "react";
 import {
   FontIcon,
   CheckIcon,
-  ChevronIcon,
   UploadIcon,
   TrashIcon,
   GlobeIcon,
   SpinnerIcon,
 } from "@/components/ui/Icons";
 import CustomButton from "@/components/ui/CustomButton";
+import { CollapsibleSettingCard } from "@/components/common";
 import { useFont } from "@/context/useFont";
 import { useToast } from "@/context/ToastContext";
 import { useTranslation, useI18n, type LanguageCode } from "@/i18n";
@@ -44,7 +44,6 @@ export const FontTypographySection: React.FC = () => {
   const { supportedLanguages } = useI18n();
 
   const [targetScope, setTargetScope] = useState<FontTargetScope>("global");
-  const [isFontOpen, setIsFontOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scaleSectionRef = useRef<HTMLDivElement>(null);
@@ -71,13 +70,12 @@ export const FontTypographySection: React.FC = () => {
 
   const scopeTabs = useMemo(() => {
     const base: Array<{ id: FontTargetScope; label: string; badge?: string }> = [
-      { id: "global", label: t("globalDefaultScope", "Global (Default)") },
-      { id: "en", label: t("langEn", "English (EN)"), badge: "EN" },
-      { id: "bn", label: t("langBn", "Bengali (BN)"), badge: "BN" },
-      { id: "ar", label: t("langAr", "Arabic (AR)"), badge: "AR" },
-      { id: "ur", label: t("langUr", "Urdu (UR)"), badge: "UR" },
+      { id: "global", label: t("globalDefaultScope", "Global Default") },
+      { id: "en", label: t("langEn", "English"), badge: "EN" },
+      { id: "bn", label: t("langBn", "Bengali"), badge: "BN" },
+      { id: "ar", label: t("langAr", "Arabic"), badge: "AR" },
+      { id: "ur", label: t("langUr", "Urdu"), badge: "UR" },
     ];
-    // Show enabled languages prominently while allowing configuration across core scripts
     const enabledCodes = new Set(supportedLanguages.map((l) => l.code));
     return base.filter((tab) => tab.id === "global" || enabledCodes.has(tab.id as LanguageCode));
   }, [supportedLanguages, t]);
@@ -125,7 +123,8 @@ export const FontTypographySection: React.FC = () => {
       showToast(t("uploadSuccess", "Font uploaded and activated!"), "success");
     } catch (err: any) {
       showToast(
-        err?.message || t("uploadErrorFallback", "Failed to load font file. Please verify it is a valid font."),
+        err?.message ||
+          t("uploadErrorFallback", "Failed to load font file. Please verify it is a valid font."),
         "error"
       );
     } finally {
@@ -140,53 +139,29 @@ export const FontTypographySection: React.FC = () => {
   };
 
   const sampleText = SAMPLE_PREVIEW_BY_SCOPE[targetScope] || SAMPLE_PREVIEW_BY_SCOPE.global;
-  const previewFontCss = currentScopeFont?.css;
+
+  const getFontLabel = (f: any) => (f ? t(`fonts.${f.id}`, f.name) : "");
+  const getFontCategoryLabel = (f: any) => (f ? t(`fontCategories.${f.category}`, f.category) : "");
 
   return (
-    <div className="space-y-6 w-full">
-      {/* 1. Font Family, Per-Language Assignment & Custom Upload */}
-      <div className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 border-0">
-        <button
-          type="button"
-          onClick={() => setIsFontOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between gap-3 text-start cursor-pointer bg-transparent border-0 p-0 group"
-          aria-expanded={isFontOpen}
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl theme-bg-accent-soft theme-accent shrink-0 mt-0.5">
-              <FontIcon className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold theme-text-primary">
-                {t("fontFamilyTitle", "Font & Language Typography")}
-              </h3>
-              <p className="text-xs theme-text-secondary truncate">
-                {t(
-                  "fontFamilyDesc",
-                  "Assign fonts globally or customize a dedicated font per language, plus upload your own font files."
-                )}
-              </p>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center gap-2 text-xs font-semibold theme-text-primary theme-bg-app px-2.5 py-1.5 rounded-xl shrink-0 group-hover:theme-bg-elevated/40 transition">
-            <span className="font-mono hidden @[420px]:inline truncate max-w-[140px]">
-              {currentScopeFont?.name}
-            </span>
-            <span className="theme-accent font-bold">
-              {isFontOpen ? t("hideOptions", "Hide") : t("changeFont", "Change Font")}
-            </span>
-            <ChevronIcon
-              className={`w-3.5 h-3.5 theme-accent transition-transform duration-200 ${
-                isFontOpen ? "rotate-180" : ""
-              }`}
-            />
+    <div className="space-y-6 w-full @container min-w-0">
+      {/* 1. Font Family & Per-Language Assignment */}
+      <CollapsibleSettingCard
+        icon={FontIcon}
+        iconContainer
+        title={t("fontFamilyTitle", "Font & Language Typography")}
+        subtitle={t(
+          "fontFamilyDesc",
+          "Assign fonts globally or customize a dedicated font per language, plus upload your own font files."
+        )}
+        summary={
+          <span className="font-mono hidden @[420px]:inline truncate max-w-[140px]">
+            {getFontLabel(currentScopeFont)}
           </span>
-        </button>
-
-        {isFontOpen && (
-          <div className="space-y-5 pt-1 animate-fade-in">
-            {/* Language Scope Selector Pills */}
+        }
+        bodyClassName="space-y-5"
+      >
+        {/* Language Scope Selector Pills */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-1.5">
@@ -226,45 +201,8 @@ export const FontTypographySection: React.FC = () => {
           </div>
         </div>
 
-        {/* Custom Font Upload Card */}
-        <div className="p-4 rounded-2xl theme-bg-app border-0 flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h4 className="text-xs font-bold theme-text-primary">
-              {t("customFontTitle", "Upload Custom Font")}
-            </h4>
-            <p className="text-[11px] theme-text-secondary mt-0.5 leading-relaxed">
-              {t(
-                "customFontDesc",
-                "Import .woff2, .woff, .ttf, or .otf font files (up to 5 MB) for instant offline use."
-              )}
-            </p>
-          </div>
-
-          <div className="shrink-0">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".woff2,.woff,.ttf,.otf"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <CustomButton
-              type="button"
-              variant="sub"
-              size="sm"
-              icon={isUploading ? SpinnerIcon : UploadIcon}
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {isUploading
-                ? t("uploadingFont", "Loading Font...")
-                : t("uploadFontBtn", "Upload Font File")}
-            </CustomButton>
-          </div>
-        </div>
-
-        {/* Font Options Grid (Includes Custom Uploaded + Built-in Options) */}
-        <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
+        {/* Font Options Grid (1 col small, 2 cols medium, 3 cols large) */}
+        <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-3 gap-3">
           {fontOptions.map((f: any) => {
             const isSelected = isSelectedForScope(f.id);
             return (
@@ -279,7 +217,7 @@ export const FontTypographySection: React.FC = () => {
                     handleSelectFont(f.id);
                   }
                 }}
-                className={`p-3.5 rounded-2xl text-left rtl:text-right transition-all cursor-pointer flex flex-col justify-between gap-2.5 select-none border-0 ${
+                className={`p-3.5 rounded-2xl text-start transition-all cursor-pointer flex flex-col justify-between gap-2.5 select-none border-0 ${
                   isSelected
                     ? "bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25"
                     : "theme-bg-app hover:theme-bg-elevated/40"
@@ -289,7 +227,7 @@ export const FontTypographySection: React.FC = () => {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-xs font-bold theme-text-primary truncate">
-                        {f.name}
+                        {f.isCustom ? f.name : getFontLabel(f)}
                       </span>
                       {f.isCustom && (
                         <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md theme-bg-accent-soft theme-accent">
@@ -318,7 +256,7 @@ export const FontTypographySection: React.FC = () => {
                       </div>
                     ) : (
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded-md theme-bg-surface/80 theme-text-muted">
-                        {f.category}
+                        {getFontCategoryLabel(f)}
                       </span>
                     )}
                   </div>
@@ -353,7 +291,7 @@ export const FontTypographySection: React.FC = () => {
                   key={langCode}
                   type="button"
                   onClick={() => setTargetScope(langCode)}
-                  className={`p-2.5 rounded-xl text-left rtl:text-right transition cursor-pointer border-0 ${
+                  className={`p-2.5 rounded-xl text-start transition cursor-pointer border-0 ${
                     isActiveScope
                       ? "bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25"
                       : "theme-bg-app hover:theme-bg-elevated/40"
@@ -363,28 +301,63 @@ export const FontTypographySection: React.FC = () => {
                     {langCode}
                   </span>
                   <span className="text-xs font-semibold theme-text-primary truncate block mt-0.5">
-                    {langFont?.name}
+                    {langFont?.isCustom ? langFont?.name : getFontLabel(langFont)}
                   </span>
                 </button>
               );
             })}
           </div>
         </div>
-          </div>
-        )}
-      </div>
 
-      {/* 2. Typography Scale (Font Size) */}
+        {/* Custom Font Upload Card (Positioned at the bottom below Active Font Per Language) */}
+        <div className="p-4 rounded-2xl theme-bg-app border-0 flex flex-col @[520px]:flex-row @[520px]:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="text-xs font-bold theme-text-primary">
+              {t("customFontTitle", "Upload Custom Font")}
+            </h4>
+            <p className="hidden @[480px]:block text-[11px] theme-text-secondary mt-0.5 leading-relaxed">
+              {t(
+                "customFontDesc",
+                "Import .woff2, .woff, .ttf, or .otf font files (up to 5 MB) for instant offline use."
+              )}
+            </p>
+          </div>
+
+          <div className="shrink-0">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".woff2,.woff,.ttf,.otf"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <CustomButton
+              type="button"
+              variant="sub"
+              size="sm"
+              icon={isUploading ? SpinnerIcon : UploadIcon}
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {isUploading
+                ? t("uploadingFont", "Loading Font...")
+                : t("uploadFontBtn", "Upload Font File")}
+            </CustomButton>
+          </div>
+        </div>
+      </CollapsibleSettingCard>
+
+      {/* 2. Typography Scale (Font Size) — Clickable selector only */}
       <div
         ref={scaleSectionRef}
-        className="w-full theme-bg-surface rounded-3xl p-5 sm:p-6 shadow-xs space-y-5 border-0 [overflow-anchor:none]"
+        className="w-full theme-bg-surface rounded-3xl p-4 @[520px]:p-6 shadow-xs space-y-4 border-0 [overflow-anchor:none] @container min-w-0"
       >
         <div className="flex items-center justify-between gap-2 pb-1 border-0">
-          <div>
+          <div className="min-w-0">
             <h3 className="text-sm font-bold theme-text-primary">
               {t("typographyScaleTitle", "Typography Scale (Font Size)")}
             </h3>
-            <p className="text-xs theme-text-secondary">
+            <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
               {t(
                 "typographyScaleDesc",
                 "Scale text size across the entire application interface."
@@ -411,40 +384,11 @@ export const FontTypographySection: React.FC = () => {
                 }`}
                 title={`${s.name} (${s.px})`}
               >
-                <span className="text-xs leading-tight truncate">{s.name}</span>
+                <span className="text-xs leading-tight truncate max-w-full">{s.name}</span>
                 <span className="text-[10px] font-mono theme-text-muted">{s.px}</span>
               </button>
             );
           })}
-        </div>
-
-        <div className="space-y-3 pt-1">
-          <input
-            type="range"
-            min="0"
-            max={fontSizes.length - 1}
-            step="1"
-            value={Math.max(0, fontSizes.findIndex((s: any) => s.id === fontSizeId))}
-            onChange={(e) => {
-              const idx = parseInt(e.target.value, 10);
-              if (fontSizes[idx]) {
-                handleFontSizeChange(fontSizes[idx].id);
-              }
-            }}
-            className="w-full accent-[var(--accent-main)] cursor-pointer h-2 bg-gray-200 dark:bg-gray-700/60 rounded-lg appearance-none border-0"
-          />
-
-          <div
-            className="p-4 rounded-2xl theme-bg-app space-y-1.5 border-0"
-            style={{ fontFamily: previewFontCss }}
-          >
-            <span className="text-[10px] font-mono uppercase tracking-wider theme-text-muted block">
-              {t("livePreviewLabel", "Live Preview")} — {currentScopeFont?.name}
-            </span>
-            <p className="theme-text-primary font-medium leading-relaxed">
-              {sampleText}
-            </p>
-          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CalendarEvent } from '../../../types';
 import { formatTime12, getEventColors } from '../utils/calendarUtils';
+import { useCalendarTranslation } from '../../../locales';
 
 interface TimelineEventCardProps {
   event: CalendarEvent;
@@ -19,9 +20,10 @@ export const TimelineEventCard: React.FC<TimelineEventCardProps> = ({
   activeTenantId,
   onOpenEventDetail,
 }) => {
+  const { t } = useCalendarTranslation();
   const style = getEventColors(evt, activeTenantId);
   const isAllDay = evt.isFullDay || !evt.startTime || !evt.endTime;
-  const timeText = isAllDay ? 'All Day' : formatTime12(evt.startTime);
+  const timeText = isAllDay ? t('allDay', 'All Day') : formatTime12(evt.startTime);
 
   return (
     <div className="flex items-start gap-2 @sm:gap-3 group min-w-0">

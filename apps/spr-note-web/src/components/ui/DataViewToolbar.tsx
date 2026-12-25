@@ -136,22 +136,10 @@ export default function DataViewToolbar({
           {activeFilters}
         </div>
 
-        {/* Bottom Row: Showing Count (Left) + Center Selection Cluster (Desktop) + Controls (Right) */}
+        {/* Bottom Row: Reset (Left) + Center Selection Cluster (Desktop) + Controls (Right) */}
         <div className="pt-2.5 border-0 flex items-center justify-between gap-3 flex-wrap">
-          {/* Left: Showing count & Reset filter */}
+          {/* Left: Reset filter (showing count removed globally; displayed inside Pagination) */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="text-xs font-semibold theme-text-secondary">
-              {filteredCount !== null && filteredCount !== undefined ? (
-                <>
-                  Showing <span className="theme-text-primary font-bold">{filteredCount}</span>
-                  {totalCount !== null && totalCount !== undefined && totalCount !== filteredCount && (
-                    <> of <span className="theme-text-primary font-bold">{totalCount}</span></>
-                  )}{' '}
-                  {itemLabel}
-                </>
-              ) : null}
-            </div>
-
             {hasActiveFilters && onResetFilters && (
               <button
                 type="button"

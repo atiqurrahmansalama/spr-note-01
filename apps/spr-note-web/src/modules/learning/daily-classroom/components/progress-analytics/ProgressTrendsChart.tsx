@@ -7,6 +7,8 @@ import {
   type MetricType,
   type ChartViewMode,
 } from "@/components/analytics";
+import { useTranslation } from "@/i18n";
+import "./locales";
 import { SegmentedSwitchOption } from "@/components/ui/SegmentedSwitch";
 import {
   TrendingUpIcon,
@@ -77,6 +79,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
   title,
   subtitle,
 }) => {
+  const { t, formatNumber } = useTranslation("progressAnalytics");
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const currentMetric: "combined" | "pages" | "mistakes" =
@@ -107,11 +110,11 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
   // 1. Metric switch options (both value and id supported)
   const metricOptions: SegmentedSwitchOption[] = useMemo(
     () => [
-      { value: "combined", id: "combined", label: "All", icon: TrendingUpIcon },
-      { value: "pages", id: "pages", label: "Pages", icon: BookOpenIcon },
-      { value: "mistakes", id: "mistakes", label: "Errors", icon: InfoIcon },
+      { value: "combined", id: "combined", label: t("metricAll", "All"), icon: TrendingUpIcon },
+      { value: "pages", id: "pages", label: t("metricPages", "Pages"), icon: BookOpenIcon },
+      { value: "mistakes", id: "mistakes", label: t("metricErrors", "Errors"), icon: InfoIcon },
     ],
-    []
+    [t]
   );
 
   // 2. Series definitions based on active metric
@@ -120,7 +123,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
     if (currentMetric === "combined" || currentMetric === "pages") {
       list.push({
         key: "totalPages",
-        label: "Pages Recited",
+        label: t("seriesPagesRecited", "Pages Recited"),
         color: "theme-bg-accent",
         strokeColor: "var(--accent-main)",
         fillColor: "var(--accent-main)",
@@ -133,7 +136,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
     if (currentMetric === "combined" || currentMetric === "mistakes") {
       list.push({
         key: "totalMistakes",
-        label: "Mistakes",
+        label: t("seriesMistakes", "Mistakes"),
         color: "bg-[var(--color-danger)]",
         strokeColor: "var(--color-danger)",
         fillColor: "var(--color-danger)",
@@ -143,7 +146,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       });
       list.push({
         key: "totalStucks",
-        label: "Stucks",
+        label: t("seriesStucks", "Stucks"),
         color: "bg-amber-500",
         strokeColor: "#f59e0b",
         fillColor: "#f59e0b",
@@ -153,7 +156,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       });
     }
     return list;
-  }, [currentMetric]);
+  }, [currentMetric, t]);
 
   // 3. Exact Top KPI Cards
   const kpiItems: TrendKpiItem[] = useMemo(() => {
@@ -166,18 +169,18 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
 
     if (currentMetric === "combined") {
       return [
-        { label: "Total Recited", value: compactTotalPages, borderVar: "var(--accent-main)" },
-        { label: "Daily Average", value: compactAvgPages, borderVar: "var(--accent-main)" },
-        { label: "Total Mistakes", value: compactMistakes, borderVar: "var(--color-danger)" },
-        { label: "Total Stucks", value: compactStucks, borderVar: "var(--color-warning, #f59e0b)" },
+        { label: t("kpiTotalRecited", "Total Recited"), value: compactTotalPages, borderVar: "var(--accent-main)" },
+        { label: t("kpiDailyAverage", "Daily Average"), value: compactAvgPages, borderVar: "var(--accent-main)" },
+        { label: t("kpiTotalMistakes", "Total Mistakes"), value: compactMistakes, borderVar: "var(--color-danger)" },
+        { label: t("kpiTotalStucks", "Total Stucks"), value: compactStucks, borderVar: "var(--color-warning, #f59e0b)" },
       ];
     }
     if (currentMetric === "mistakes") {
       return [
-        { label: "Total Mistakes", value: compactMistakes, borderVar: "var(--color-danger)" },
-        { label: "Total Stucks", value: compactStucks, borderVar: "var(--color-warning, #f59e0b)" },
+        { label: t("kpiTotalMistakes", "Total Mistakes"), value: compactMistakes, borderVar: "var(--color-danger)" },
+        { label: t("kpiTotalStucks", "Total Stucks"), value: compactStucks, borderVar: "var(--color-warning, #f59e0b)" },
         {
-          label: "Combined Errors",
+          label: t("kpiCombinedErrors", "Combined Errors"),
           value: compactTotalErrors,
           borderVar: "var(--border-strong)",
           colSpanClass: "col-span-2 @[480px]:col-span-1",
@@ -185,16 +188,16 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       ];
     }
     return [
-      { label: "Total Recited", value: compactTotalPages, borderVar: "var(--accent-main)" },
-      { label: "Daily Average", value: compactAvgPages, borderVar: "var(--accent-main)" },
+      { label: t("kpiTotalRecited", "Total Recited"), value: compactTotalPages, borderVar: "var(--accent-main)" },
+      { label: t("kpiDailyAverage", "Daily Average"), value: compactAvgPages, borderVar: "var(--accent-main)" },
       {
-        label: "Peak Day Volume",
+        label: t("kpiPeakDayVolume", "Peak Day Volume"),
         value: compactPeakPages,
         borderVar: "var(--border-strong)",
         colSpanClass: "col-span-2 @[480px]:col-span-1",
       },
     ];
-  }, [currentMetric, formattedTotalPages, avgPagesVal, totalMistakesVal, totalStucksVal, totalErrors, peakPagesVal]);
+  }, [currentMetric, formattedTotalPages, avgPagesVal, totalMistakesVal, totalStucksVal, totalErrors, peakPagesVal, t]);
 
   // 4. Overall and Context-Aware Footer Metadata
   const overallDepartments = useMemo(() => {
@@ -245,68 +248,70 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       {
         id: "students",
         icon: StudentIcon,
-        label: "Students",
+        label: t("footerStudents", "Students"),
         items:
           activeHoverPoint?.studentNames && activeHoverPoint.studentNames.length > 0
             ? activeHoverPoint.studentNames
             : overallStudents,
-        emptyText: propStudentCount ? `${formatCompactCount(propStudentCount)} Students` : "No student details",
-        totalSuffix: "Total Students",
+        emptyText: propStudentCount
+          ? t("footerStudentsCount", "{count} Students", { count: formatNumber(propStudentCount) })
+          : t("footerNoStudents", "No student details"),
+        totalSuffix: t("footerTotalStudents", "Total Students"),
       },
       {
         id: "sessions",
         icon: SessionsIcon,
-        label: "Sessions",
+        label: t("footerSessions", "Sessions"),
         items:
           activeHoverPoint?.sessionNames && activeHoverPoint.sessionNames.length > 0
             ? activeHoverPoint.sessionNames
             : overallSessions,
-        emptyText: "No session details",
-        totalSuffix: "Total Sessions",
+        emptyText: t("footerNoSessions", "No session details"),
+        totalSuffix: t("footerTotalSessions", "Total Sessions"),
       },
       {
         id: "departments",
         icon: BuildingOfficeIcon,
-        label: "Department",
+        label: t("footerDepartment", "Department"),
         items:
           activeHoverPoint?.departmentNames && activeHoverPoint.departmentNames.length > 0
             ? activeHoverPoint.departmentNames
             : overallDepartments,
-        emptyText: "General",
-        totalSuffix: "Total Departments",
+        emptyText: t("footerDepartmentEmpty", "General"),
+        totalSuffix: t("footerTotalDepartments", "Total Departments"),
       },
       {
         id: "classes",
         icon: AcademicCapIcon,
-        label: "Class",
+        label: t("footerClass", "Class"),
         items:
           activeHoverPoint?.classNames && activeHoverPoint.classNames.length > 0
             ? activeHoverPoint.classNames
             : overallClasses,
-        emptyText: "All Classes",
-        totalSuffix: "Total Classes",
+        emptyText: t("footerClassEmpty", "All Classes"),
+        totalSuffix: t("footerTotalClasses", "Total Classes"),
       },
       {
         id: "sections",
         icon: SectionIcon,
-        label: "Section",
+        label: t("footerSection", "Section"),
         items:
           activeHoverPoint?.sectionNames && activeHoverPoint.sectionNames.length > 0
             ? activeHoverPoint.sectionNames
             : overallSections,
-        emptyText: "All Sections",
-        totalSuffix: "Total Sections",
+        emptyText: t("footerSectionEmpty", "All Sections"),
+        totalSuffix: t("footerTotalSections", "Total Sections"),
       },
       {
         id: "teachers",
         icon: TeacherIcon,
-        label: "Teacher",
+        label: t("footerTeacher", "Teacher"),
         items:
           activeHoverPoint?.teacherNames && activeHoverPoint.teacherNames.length > 0
             ? activeHoverPoint.teacherNames
             : overallTeachers,
-        emptyText: "Staff Teacher",
-        totalSuffix: "Total Teachers",
+        emptyText: t("footerTeacherEmpty", "Staff Teacher"),
+        totalSuffix: t("footerTotalTeachers", "Total Teachers"),
       },
     ],
     [
@@ -318,14 +323,21 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       overallSections,
       overallTeachers,
       propStudentCount,
+      t,
+      formatNumber,
     ]
   );
 
+  const resolvedTitle = title || t("dailyRecitationProgressTitle", "Daily Recitation Progress");
+
   return (
     <TrendChart
-      title={title || "Daily Recitation Progress"}
+      title={resolvedTitle}
       subtitle={subtitle ?? ""}
-      emptyMessage="No recitation reports found matching the selected date criteria."
+      emptyMessage={t(
+        "noRecitationReportsEmpty",
+        "No recitation reports found matching the selected date criteria."
+      )}
       emptyIcon={BookOpenIcon}
       dataPoints={trendPoints}
       series={series}
@@ -339,7 +351,7 @@ export const ProgressTrendsChart: React.FC<ProgressTrendsChartProps> = ({
       kpiItems={kpiItems as any}
       footerFields={footerFields as any}
       exportFilename="recitation_trends"
-      exportTitle={title || "Daily Recitation Progress"}
+      exportTitle={resolvedTitle}
       extraMenuItems={extraMenuItems}
       className={className}
     />

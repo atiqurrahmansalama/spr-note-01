@@ -124,6 +124,8 @@ export function createDefaultI18nContext(): I18nContextType {
     setLanguage: () => {},
     numeralSystem: 'LATIN',
     setNumeralSystem: () => {},
+    autoRtl: true,
+    setAutoRtl: () => {},
     t: (key: string, defaultTextOrParams?: string | TranslationParams, params?: TranslationParams) =>
       resolveTranslation(language, key, defaultTextOrParams, params),
     localizeEntity: (source: any, fields?: string | string[], fallbackText?: string) =>
@@ -238,8 +240,31 @@ export function I18nProvider({ children }: I18nProviderProps) {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('spr_numeral_system') : null;
       if (saved === 'LATIN' || saved === 'LOCALIZED') return saved;
     } catch {}
-    return 'LATIN';
+    const initialLang = resolveInitialLanguage();
+    return initialLang === 'en' ? 'LATIN' : 'LOCALIZED';
   });
+  const [autoRtl, setAutoRtlState] = useState<boolean>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('spr_i18n_auto_rtl') : null;
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {}
+    return true;
+  });
+
+  const setAutoRtl = useCallback((enabled: boolean) => {
+    setAutoRtlState(enabled);
+    try {
+      localStorage.setItem('spr_i18n_auto_rtl', String(enabled));
+    } catch {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('spr_auto_rtl_changed', {
+          detail: { autoRtl: enabled },
+        })
+      );
+    }
+  }, []);
 
   const setNumeralSystem = useCallback((newSystem: NumeralSystem) => {
     setNumeralSystemState(newSystem);
@@ -324,8 +349,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
   }, [availableLanguages, language]);
 
   const config = useMemo(() => LANGUAGE_MAP[language] || LANGUAGE_MAP[DEFAULT_LANGUAGE], [language]);
-  const direction: TextDirection = config.dir;
-  const isRTL = config.isRTL;
+  const isRTL = autoRtl ? config.isRTL : false;
+  const direction: TextDirection = isRTL ? 'rtl' : 'ltr';
 
   // Synchronize document attributes and direction whenever language changes
   useEffect(() => {
@@ -361,9 +386,13 @@ export function I18nProvider({ children }: I18nProviderProps) {
     (newLang: LanguageCode) => {
       if (LANGUAGE_MAP[newLang] && availableLanguages.some((l) => l.code === newLang)) {
         setLanguageState(newLang);
+        // Automatically align numerals with the newly selected language;
+        // users can still override the numeral system afterwards in Settings.
+        const autoNumeral: NumeralSystem = newLang === 'en' ? 'LATIN' : 'LOCALIZED';
+        setNumeralSystem(autoNumeral);
       }
     },
-    [availableLanguages]
+    [availableLanguages, setNumeralSystem]
   );
 
   /**
@@ -483,6 +512,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
       setLanguage,
       numeralSystem,
       setNumeralSystem,
+      autoRtl,
+      setAutoRtl,
       t,
       localizeEntity,
       formatNumber,
@@ -498,6 +529,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
       setLanguage,
       numeralSystem,
       setNumeralSystem,
+      autoRtl,
+      setAutoRtl,
       t,
       localizeEntity,
       formatNumber,

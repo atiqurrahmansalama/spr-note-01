@@ -1,6 +1,5 @@
 import React from 'react';
 import ActionMenu from '../../../../../../components/ui/ActionMenu';
-import CustomInput from '../../../../../../components/ui/custom-input';
 import CustomButton from '../../../../../../components/ui/CustomButton';
 import IconButton from '../../../../../../components/ui/IconButton';
 import {
@@ -11,6 +10,7 @@ import {
   TimelineIcon,
   CheckCircleIcon,
 } from '../../../../../../components/ui/Icons';
+import { useCalendarTranslation } from '../../../locales';
 import type { CalendarDisplayMode } from '../../../types';
 import { MONTH_NAMES } from '../utils/calendarUtils';
 
@@ -24,7 +24,7 @@ interface CalendarControlBarProps {
   shouldShowTodayButton: boolean;
   showPersonalTasks: boolean;
   showPersonalTasksToggle?: boolean;
-  searchQuery: string;
+  searchQuery?: string;
   filteredEventsCount: number;
   embeddedSurface?: boolean;
   hideViewModeToggle?: boolean;
@@ -39,7 +39,7 @@ interface CalendarControlBarProps {
   onJumpToday: () => void;
   onSetDisplayMode: (mode: CalendarDisplayMode) => void;
   onTogglePersonalTasks: () => void;
-  onSearchChange: (val: string) => void;
+  onSearchChange?: (val: string) => void;
 }
 
 export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
@@ -52,25 +52,23 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
   shouldShowTodayButton,
   showPersonalTasks,
   showPersonalTasksToggle = true,
-  searchQuery,
   filteredEventsCount,
   embeddedSurface = false,
   hideViewModeToggle = false,
-  hideSearch = false,
   actionMenuItems = [],
   onPrevMonth,
   onNextMonth,
   onJumpToday,
   onSetDisplayMode,
   onTogglePersonalTasks,
-  onSearchChange,
 }) => {
+  const { t, formatNumber } = useCalendarTranslation();
   const navControlVariant = embeddedSurface ? 'card' : 'app';
   const showTodayControl = shouldShowTodayButton;
   const hasActionMenu = Boolean(actionMenuItems && actionMenuItems.length > 0);
   const showTasksOverlayButton = viewMode === 'month' && showPersonalTasksToggle && !embeddedSurface;
   const isCompactHeaderBar =
-    embeddedSurface && hideViewModeToggle && hideSearch && !hasActionMenu && !showTasksOverlayButton;
+    embeddedSurface && hideViewModeToggle && !hasActionMenu && !showTasksOverlayButton;
 
   return (
     <div
@@ -95,12 +93,12 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
                 variant="ghost"
                 size="xs"
                 onClick={onPrevMonth}
-                title="Previous Month"
-                ariaLabel="Previous Month"
+                title={t('prevMonth', 'Previous Month')}
+                ariaLabel={t('prevMonth', 'Previous Month')}
               />
 
               <h3 className="text-sm sm:text-base font-bold theme-text-primary tracking-tight leading-tight whitespace-nowrap">
-                {MONTH_NAMES[viewMonth]} {viewYear}
+                {t(`month_${viewMonth}`, MONTH_NAMES[viewMonth])} {formatNumber(viewYear, { useGrouping: false })}
               </h3>
 
               <IconButton
@@ -108,8 +106,8 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
                 variant="ghost"
                 size="xs"
                 onClick={onNextMonth}
-                title="Next Month"
-                ariaLabel="Next Month"
+                title={t('nextMonth', 'Next Month')}
+                ariaLabel={t('nextMonth', 'Next Month')}
               />
             </div>
 
@@ -124,16 +122,16 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
       ) : (
         <div className="flex items-center gap-2.5 shrink-0">
           <h3 className="text-sm sm:text-base font-bold theme-text-primary tracking-tight">
-            Upcoming Agenda & Schedules
+            {t('upcomingAgendaTitle', 'Upcoming Agenda & Schedules')}
           </h3>
           <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full theme-bg-accent-soft theme-accent border-0 shadow-2xs">
-            {filteredEventsCount} items
+            {t('itemsCount', '{{count}} items', { count: formatNumber(filteredEventsCount) })}
           </span>
         </div>
       )}
 
-      {/* Right Side Tools: Today Quick-Jump, Single Toggle View Switcher, Custom Search & ActionMenu */}
-      {(showTodayControl || !hideViewModeToggle || !hideSearch || hasActionMenu) && (
+      {/* Right Side Tools: Today Quick-Jump, View Switcher & ActionMenu (search via Global Search) */}
+      {(showTodayControl || !hideViewModeToggle || showTasksOverlayButton || hasActionMenu) && (
         <div
           className={`flex items-center gap-2 ${
             isCompactHeaderBar
@@ -150,7 +148,9 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
                 viewMode === 'month' &&
                 displayMode === 'grid' &&
                 (viewYear !== now.getFullYear() || viewMonth !== now.getMonth());
-              const jumpLabel = isOtherMonth ? 'This Month' : 'Today';
+              const jumpLabel = isOtherMonth
+                ? t('thisMonth', 'This Month')
+                : t('today', 'Today');
               return (
                 <CustomButton
                   type="button"
@@ -158,7 +158,7 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
                   size={isCompactHeaderBar ? 'xs' : 'sm'}
                   icon={CalendarIcon}
                   onClick={onJumpToday}
-                  title={`Jump to ${jumpLabel}`}
+                  title={t('jumpToLabel', 'Jump to {{label}}', { label: jumpLabel })}
                   className={`shrink-0 select-none transition-all duration-150 ${
                     isCompactHeaderBar ? 'h-6 !py-0 px-2.5 text-[11px] leading-none' : ''
                   }`}
@@ -175,10 +175,16 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
                 size="sm"
                 icon={displayMode === 'grid' ? TimelineIcon : GridIcon}
                 onClick={() => onSetDisplayMode(displayMode === 'grid' ? 'timeline' : 'grid')}
-                title={displayMode === 'grid' ? 'Switch to Timeline View' : 'Switch to Grid View'}
+                title={
+                  displayMode === 'grid'
+                    ? t('switchToTimeline', 'Switch to Timeline View')
+                    : t('switchToGrid', 'Switch to Grid View')
+                }
                 className="shrink-0 select-none"
               >
-                <span className="hidden @[440px]:inline">{displayMode === 'grid' ? 'Timeline' : 'Grid'}</span>
+                <span className="hidden @[440px]:inline">
+                  {displayMode === 'grid' ? t('timeline', 'Timeline') : t('gridBtn', 'Grid')}
+                </span>
               </CustomButton>
             )}
 
@@ -190,28 +196,17 @@ export const CalendarControlBar: React.FC<CalendarControlBarProps> = ({
                 size="sm"
                 icon={CheckCircleIcon}
                 onClick={onTogglePersonalTasks}
-                title={showPersonalTasks ? 'Personal Tasks Active. Click to hide.' : 'Personal Tasks Hidden. Click to show.'}
+                title={
+                  showPersonalTasks
+                    ? t('tasksOverlayActive', 'Personal Tasks Active. Click to hide.')
+                    : t('tasksOverlayHidden', 'Personal Tasks Hidden. Click to show.')
+                }
                 className="shrink-0 select-none"
               >
-                <span className="hidden @[560px]:inline">Tasks</span>
+                <span className="hidden @[560px]:inline">{t('tasksBtn', 'Tasks')}</span>
               </CustomButton>
             )}
           </div>
-
-          {/* Reusable Search Box with CustomInput */}
-          {!hideSearch && (
-            <div className="flex-1 @[480px]:w-48 @[860px]:w-60 min-w-0">
-              <CustomInput
-                type="search"
-                size="sm"
-                variant={navControlVariant}
-                value={searchQuery}
-                onChange={onSearchChange}
-                placeholder="Search..."
-                clearable={true}
-              />
-            </div>
-          )}
 
           {/* Three-dots Action Menu */}
           {actionMenuItems && actionMenuItems.length > 0 && (

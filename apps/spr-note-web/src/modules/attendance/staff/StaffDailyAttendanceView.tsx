@@ -87,6 +87,7 @@ interface StaffCellDetailsTarget {
 }
 
 const ROLE_FILTER_VALUES = ['TEACHING', 'GENERAL'] as const;
+const DEFAULT_STAFF_CALENDAR_IMPACTS = ['staff_attendance'];
 
 function parseMultiValues(raw: string): string[] {
   if (!raw || raw === 'ALL') return ['ALL'];
@@ -939,8 +940,6 @@ function StaffDailyAttendanceContent({
     </PageContainer>
   );
 }
-
-const DEFAULT_STAFF_CALENDAR_IMPACTS = ['staff_attendance'];
 
 export default function StaffDailyAttendanceView({
   isEmbedded = false,

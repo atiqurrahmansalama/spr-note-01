@@ -4,20 +4,15 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import BranchSelect from '@/components/selectors/BranchSelect';
 import ResidentialBuildingSelect from '@/components/selectors/ResidentialBuildingSelect';
 import TeacherSelect from '@/components/selectors/TeacherSelect';
-import { HomeIcon, SparklesIcon, TeacherIcon } from '@/components/ui/Icons';
-import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
-import { residentialStore } from '@/stores/residentialStore';
+import StudentSelector from '@/components/selectors/StudentSelector';
+import { HomeIcon, SparklesIcon, TeacherIcon, CheckIcon, PlusIcon } from '@/components/ui/Icons';
+import { DrawerContainer, DrawerFooter } from '@/components/layout';
+import { createDormitoryRoom, updateDormitoryRoom } from '@/api/residential';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
 import { useFormAutoSave } from '@/hooks';
-import type { DormitoryRoom } from '@/types/residential';
-
-export const ROOM_TYPE_OPTIONS = [
-  { value: 'STUDENT_DORM', label: 'Student Dormitory' },
-  { value: 'FACULTY_QUARTER', label: 'Faculty / Staff Quarter' },
-  { value: 'GUEST_ROOM', label: 'Guest Accommodation' },
-  { value: 'STUDY_HALL', label: 'Study / Mutala Hall' },
-];
+import { useResidentialTranslation } from '../locales';
+import type { DormitoryRoom, ResidentialBuilding } from '@/types/residential';
 
 export const AVAILABLE_AMENITIES: string[] = [
   'Ceiling Fans',
@@ -33,22 +28,20 @@ export const AVAILABLE_AMENITIES: string[] = [
 
 export interface DormitoryRoomDrawerProps {
   room?: DormitoryRoom | null;
+  buildings?: ResidentialBuilding[];
   onSaveSuccess?: () => void;
   onCancel?: () => void;
 }
 
 export interface RoomFormData {
   branch: string;
-  branch_name: string;
   building: string;
-  building_name: string;
   floor_number: number;
   room_number: string;
   room_name: string;
   room_type: string;
   max_capacity: number;
   supervisor: string | null;
-  supervisor_name: string;
   prefect: string | null;
   prefect_name: string;
   amenities: string[];
@@ -56,55 +49,59 @@ export interface RoomFormData {
 
 export default function DormitoryRoomDrawer({
   room,
+  buildings = [],
   onSaveSuccess,
   onCancel,
 }: DormitoryRoomDrawerProps) {
+  const { t } = useResidentialTranslation();
   const { activeTenantId } = useTenant();
   const { showToast } = useToast();
+
+  const roomTypeOptions = useMemo(
+    () => [
+      { value: 'STUDENT_DORM', label: t('roomTypes.STUDENT_DORM', 'Student Dormitory') },
+      { value: 'FACULTY_QUARTER', label: t('roomTypes.FACULTY_QUARTER', 'Faculty Quarter') },
+      { value: 'GUEST_ROOM', label: t('roomTypes.GUEST_ROOM', 'Guest Room') },
+      { value: 'STUDY_HALL', label: t('roomTypes.STUDY_HALL', 'Study Hall') },
+    ],
+    [t]
+  );
 
   const initialFormState = useMemo<RoomFormData>(() => {
     if (room) {
       return {
-        branch: room.branch || 'MAIN_CAMPUS',
-        branch_name: room.branch_name || 'Main Campus',
-        building: room.building || '',
-        building_name: room.building_name || '',
+        branch: room.branch ? String(room.branch) : '',
+        building: room.building ? String(room.building) : '',
         floor_number: room.floor_number || 1,
         room_number: room.room_number || '',
         room_name: room.room_name || '',
         room_type: room.room_type || 'STUDENT_DORM',
         max_capacity: room.max_capacity || 6,
-        supervisor: room.supervisor || null,
-        supervisor_name: room.supervisor_name || '',
-        prefect: room.prefect || null,
+        supervisor: room.supervisor ? String(room.supervisor) : null,
+        prefect: room.prefect ? String(room.prefect) : null,
         prefect_name: room.prefect_name || '',
-        amenities: Array.isArray(room.amenities)
-          ? room.amenities
-          : ['Ceiling Fans', 'Study Tables', 'Attached Washroom', 'Lockers'],
+        amenities: Array.isArray(room.amenities) ? room.amenities : [],
       };
     }
     return {
-      branch: 'MAIN_CAMPUS',
-      branch_name: 'Main Campus',
-      building: '',
-      building_name: '',
+      branch: '',
+      building: buildings[0]?.id ? String(buildings[0].id) : '',
       floor_number: 1,
       room_number: '',
       room_name: '',
       room_type: 'STUDENT_DORM',
       max_capacity: 6,
       supervisor: null,
-      supervisor_name: '',
       prefect: null,
       prefect_name: '',
       amenities: ['Ceiling Fans', 'Study Tables', 'Attached Washroom', 'Lockers'],
     };
-  }, [room]);
+  }, [room, buildings]);
 
   const [formData, setFormData] = useState<RoomFormData>(initialFormState);
   const [saving, setSaving] = useState<boolean>(false);
 
-  const storageKey = `dormitory_room_form_${room?.id || 'new'}`;
+  const storageKey = `dormitory_room_form_${activeTenantId || 'default'}_${room?.id || 'new'}`;
   const { status: autoSaveStatus, lastSavedAt, clearDraft } = useFormAutoSave({
     storageKey,
     formData,
@@ -131,24 +128,43 @@ export default function DormitoryRoomDrawer({
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!formData.room_number.trim()) {
-      showToast('Room number is required', 'error');
+      showToast(t('toasts.roomNumberRequired', 'Room number is required.'), 'warning');
+      return;
+    }
+    if (!formData.building) {
+      showToast(t('toasts.buildingRequired', 'Please select a residential building.'), 'warning');
       return;
     }
 
     setSaving(true);
     try {
-      residentialStore.saveRoom(activeTenantId, {
-        ...(room?.id ? { id: room.id } : {}),
-        ...formData,
-        floor_number: Number(formData.floor_number) || 1,
-        max_capacity: Number(formData.max_capacity) || 1,
-      });
+      const payload: Record<string, unknown> = {
+        institution: activeTenantId,
+        branch: formData.branch || null,
+        building: formData.building,
+        floor_number: Math.max(0, Number(formData.floor_number) || 1),
+        room_number: formData.room_number.trim(),
+        room_name: formData.room_name.trim(),
+        room_type: formData.room_type,
+        max_capacity: Math.max(1, Number(formData.max_capacity) || 1),
+        supervisor: formData.supervisor || null,
+        prefect: formData.prefect || null,
+        amenities: formData.amenities,
+      };
+
+      if (room?.id) {
+        await updateDormitoryRoom(room.id, payload);
+        showToast(t('toasts.roomUpdated', 'Dormitory room updated.'), 'success');
+      } else {
+        await createDormitoryRoom(payload);
+        showToast(t('toasts.roomCreated', 'Dormitory room created.'), 'success');
+      }
 
       clearDraft();
-      showToast(room?.id ? 'Dormitory room updated' : 'Dormitory room created', 'success');
-      if (onSaveSuccess) onSaveSuccess();
-    } catch {
-      showToast('Failed to save room', 'error');
+      window.dispatchEvent(new CustomEvent('spr_residential_updated'));
+      onSaveSuccess?.();
+    } catch (err: any) {
+      showToast(err?.message || t('toasts.roomSaveFailed', 'Failed to save room.'), 'error');
     } finally {
       setSaving(false);
     }
@@ -156,130 +172,132 @@ export default function DormitoryRoomDrawer({
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <DrawerSection title="Location & Structure" icon={HomeIcon}>
-          <div className="@container">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-              <div>
-                <BranchSelect
-                  label="Campus / Branch"
-                  value={formData.branch}
-                  onChange={(val: string, obj: any) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      branch: val,
-                      branch_name: obj?.label || obj?.name || 'Main Campus',
-                    }));
-                  }}
-                  required={true}
-                />
-              </div>
-
-              <div>
-                <ResidentialBuildingSelect
-                  label="Residential Building"
-                  branchId={formData.branch}
-                  value={formData.building}
-                  onChange={(val: string, obj: any) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      building: val,
-                      building_name: obj?.raw?.name || obj?.label || '',
-                    }));
-                  }}
-                  required={true}
-                />
-              </div>
-
-              <div>
-                <CustomInput
-                  label="Room Number"
-                  placeholder="e.g. 101, 204-B"
-                  value={formData.room_number}
-                  onChange={(val: string) => setFormData((prev) => ({ ...prev, room_number: val }))}
-                  required={true}
-                  icon={HomeIcon}
-                />
-              </div>
-
-              <div>
-                <CustomInput
-                  label="Floor Level"
-                  type="number"
-                  min={0}
-                  max={30}
-                  value={formData.floor_number}
-                  onChange={(val: string | number) => setFormData((prev) => ({ ...prev, floor_number: Number(val) || 1 }))}
-                  required={true}
-                />
-              </div>
-
-              <div>
-                <CustomInput
-                  label="Max Bed Capacity"
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={formData.max_capacity}
-                  onChange={(val: string | number) => setFormData((prev) => ({ ...prev, max_capacity: Number(val) || 1 }))}
-                  required={true}
-                />
-              </div>
-
-              <div>
-                <CustomSelect
-                  label="Room Category"
-                  options={ROOM_TYPE_OPTIONS}
-                  value={formData.room_type}
-                  onChange={(val: string) => setFormData((prev) => ({ ...prev, room_type: val }))}
-                />
-              </div>
-
-              <div className="@[480px]:col-span-2">
-                <CustomInput
-                  label="Room Title / Label (Optional)"
-                  placeholder="e.g. Junior Dormitory Hall"
-                  value={formData.room_name}
-                  onChange={(val: string) => setFormData((prev) => ({ ...prev, room_name: val }))}
-                />
-              </div>
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-6 pt-2 @container">
+        {/* Section 1: Location & Structure */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 pb-2">
+            <HomeIcon className="w-4 h-4 theme-accent shrink-0" />
+            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+              {t('labels.locationStructure', 'Location & Structure')}
+            </h4>
           </div>
-        </DrawerSection>
 
-        <DrawerSection title="Supervision & Discipline" icon={TeacherIcon}>
-          <div className="@container">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-4">
-              <div>
-                <TeacherSelect
-                  label="Room Supervisor (Staff / Ustadh)"
-                  placeholder="Select Supervisor..."
-                  value={formData.supervisor}
-                  onChange={(val: string, teacherObj: any) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      supervisor: val,
-                      supervisor_name: teacherObj?.name || teacherObj?.label || '',
-                    }));
-                  }}
-                  searchable={true}
-                />
-              </div>
-
-              <div>
-                <CustomInput
-                  label="Student Prefect / Captain"
-                  placeholder="e.g. Ahmadullah Al-Mahdi"
-                  value={formData.prefect_name}
-                  onChange={(val: string) => setFormData((prev) => ({ ...prev, prefect_name: val }))}
-                />
-              </div>
+          <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-2 gap-3">
+              <BranchSelect
+                label={t('labels.campusBranch', 'Campus / Branch')}
+                value={formData.branch}
+                onChange={(val: string) => setFormData((prev) => ({ ...prev, branch: val }))}
+                searchable={false}
+              />
+              <ResidentialBuildingSelect
+                label={t('tabs.buildings', 'Residential Building')}
+                buildings={buildings}
+                branchId={formData.branch}
+                value={formData.building}
+                onChange={(val: string) => setFormData((prev) => ({ ...prev, building: val }))}
+                searchable={false}
+                required={true}
+              />
             </div>
-          </div>
-        </DrawerSection>
 
-        <DrawerSection title="Amenities & Facilities" icon={SparklesIcon}>
-          <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-2 gap-3">
+              <CustomInput
+                label={t('labels.roomNumberInput', 'Room Number')}
+                placeholder={t('labels.roomNumberPlaceholder', 'e.g. 101, 204-B')}
+                value={formData.room_number}
+                onChange={(val: string) => setFormData((prev) => ({ ...prev, room_number: val }))}
+                required={true}
+                icon={HomeIcon}
+              />
+              <CustomInput
+                label={t('labels.floorLevelInput', 'Floor Level')}
+                type="number"
+                min={0}
+                max={30}
+                value={formData.floor_number}
+                onChange={(val: string | number) =>
+                  setFormData((prev) => ({ ...prev, floor_number: Number(val) || 1 }))
+                }
+                required={true}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <CustomInput
+                label={t('labels.maxCapacityInput', 'Max Bed Capacity')}
+                type="number"
+                min={1}
+                max={50}
+                value={formData.max_capacity}
+                onChange={(val: string | number) =>
+                  setFormData((prev) => ({ ...prev, max_capacity: Math.max(1, Number(val) || 1) }))
+                }
+                required={true}
+              />
+              <CustomSelect
+                label={t('labels.roomCategoryInput', 'Room Category')}
+                options={roomTypeOptions}
+                value={formData.room_type}
+                onChange={(val: string) => setFormData((prev) => ({ ...prev, room_type: val }))}
+                searchable={false}
+              />
+            </div>
+
+            <CustomInput
+              label={t('labels.roomTitleInput', 'Room Title / Label (Optional)')}
+              placeholder={t('labels.roomTitlePlaceholder', 'e.g. Junior Dormitory Hall')}
+              value={formData.room_name}
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, room_name: val }))}
+            />
+          </div>
+        </div>
+
+        {/* Section 2: Supervision */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 pb-2">
+            <TeacherIcon className="w-4 h-4 theme-accent shrink-0" />
+            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+              {t('labels.supervisionTitle', 'Supervision & Discipline')}
+            </h4>
+          </div>
+
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
+            <TeacherSelect
+              label={t('labels.roomSupervisorInput', 'Room Supervisor (Staff / Ustadh)')}
+              value={formData.supervisor || ''}
+              onChange={(val: string) => setFormData((prev) => ({ ...prev, supervisor: val || null }))}
+              searchable={false}
+            />
+            <StudentSelector
+              label={t('labels.prefectInput', 'Student Prefect / Captain')}
+              studentId={formData.prefect}
+              studentName={formData.prefect_name}
+              onStudentSelect={(selected) => {
+                if (typeof selected === 'string') {
+                  setFormData((prev) => ({ ...prev, prefect: null, prefect_name: selected }));
+                } else {
+                  setFormData((prev) => ({
+                    ...prev,
+                    prefect: selected?.id ? String(selected.id) : null,
+                    prefect_name: selected?.name_en || selected?.name || selected?.label || '',
+                  }));
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Section 3: Amenities */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 pb-1">
+            <SparklesIcon className="w-4 h-4 theme-accent shrink-0" />
+            <h4 className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+              {t('labels.amenitiesTitle', 'Room Amenities & Facilities')}
+            </h4>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
             {AVAILABLE_AMENITIES.map((amenity) => {
               const isSelected = formData.amenities.includes(amenity);
               return (
@@ -287,25 +305,34 @@ export default function DormitoryRoomDrawer({
                   key={amenity}
                   type="button"
                   onClick={() => toggleAmenity(amenity)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border-0 inline-flex items-center gap-1.5 ${
                     isSelected
-                      ? 'theme-bg-accent theme-accent-text border-transparent shadow-2xs font-semibold'
-                      : 'theme-bg-sub theme-text-secondary theme-border hover:theme-bg-elevated'
+                      ? 'bg-[var(--accent-main)]/15 theme-accent font-bold'
+                      : 'theme-bg-app theme-text-secondary hover:theme-text-primary'
                   }`}
                 >
-                  {isSelected ? `âœ“ ${amenity}` : `+ ${amenity}`}
+                  {isSelected ? (
+                    <CheckIcon className="w-3 h-3 shrink-0" />
+                  ) : (
+                    <PlusIcon className="w-3 h-3 shrink-0 opacity-60" />
+                  )}
+                  <span>{amenity}</span>
                 </button>
               );
             })}
           </div>
-        </DrawerSection>
+        </div>
 
         <DrawerFooter
           onCancel={onCancel}
           onSave={handleSubmit}
           isSubmitting={saving}
-          isSaveDisabled={!formData.room_number.trim()}
-          saveLabel={room?.id ? 'Update Room' : 'Create Room'}
+          isSaveDisabled={!formData.room_number.trim() || !formData.building}
+          saveLabel={
+            room?.id
+              ? t('actions.updateRoom', 'Update Room')
+              : t('actions.createRoom', 'Create Room')
+          }
           autoSaveStatus={autoSaveStatus}
           lastSavedAt={lastSavedAt}
         />

@@ -1,5 +1,6 @@
-﻿import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo, useEffect } from 'react';
 import UniversalManagementView from '@/components/common/UniversalManagementView';
+import Pagination from '@/components/ui/Pagination';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import ActionMenu from '@/components/ui/ActionMenu';
@@ -54,6 +55,17 @@ export default function DeliveryLogsTab({
   const [search, setSearch] = useState<string>('');
   const [channel, setChannel] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(12);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [logs.length, search, channel, statusFilter]);
+
+  const paginatedLogs = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return logs.slice(start, start + pageSize);
+  }, [logs, currentPage, pageSize]);
 
   const handleSearchChange = (val: string) => {
     setSearch(val);
@@ -104,7 +116,7 @@ export default function DeliveryLogsTab({
         key: 'channel',
         header: 'Channel',
         render: (row: NotificationDispatchLog) => (
-          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider theme-bg-sub theme-text-secondary border theme-border font-mono">
+          <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider theme-bg-app theme-text-secondary border-0 font-mono">
             {row.channel}
           </span>
         ),
@@ -115,10 +127,10 @@ export default function DeliveryLogsTab({
         render: (row: NotificationDispatchLog) => (
           <div
             onClick={() => onOpenLogDetails(row)}
-            className="cursor-pointer max-w-xs sm:max-w-md truncate text-xs font-mono theme-text-primary hover:theme-accent"
+            className="cursor-pointer max-w-xs sm:max-w-md truncate text-xs theme-text-primary hover:theme-accent"
           >
-            {row.message_title ? `[${row.message_title}] ` : ''}
-            {row.message_body}
+            {row.message_title ? <span className="font-semibold">[{row.message_title}] </span> : null}
+            <span className="opacity-85">{row.message_body}</span>
           </div>
         ),
       },
@@ -126,16 +138,18 @@ export default function DeliveryLogsTab({
         key: 'status',
         header: 'Status',
         render: (row: NotificationDispatchLog) => {
-          let badge = 'theme-bg-sub theme-text-secondary border theme-border';
+          let badge = 'theme-bg-app theme-text-secondary';
           if (row.status === 'DELIVERED' || row.status === 'SENT') {
-            badge = 'theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20';
+            badge = 'bg-[var(--color-success-soft)] text-[var(--color-success-text)]';
           } else if (row.status === 'FAILED') {
-            badge = 'bg-rose-500/10 text-rose-500 border border-rose-500/20';
+            badge = 'bg-[var(--color-danger-soft)] text-[var(--color-danger-text)]';
           } else if (row.status === 'SIMULATED') {
-            badge = 'theme-bg-sub theme-text-primary border theme-border';
+            badge = 'bg-[var(--accent-main)]/12 theme-accent';
+          } else if (row.status === 'QUEUED') {
+            badge = 'bg-[var(--color-warning-soft)] text-[var(--color-warning-text)]';
           }
           return (
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${badge}`}>
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border-0 ${badge}`}>
               {row.status}
             </span>
           );
@@ -218,7 +232,10 @@ export default function DeliveryLogsTab({
         activeFilterCount={[search.trim() !== '', channel !== 'ALL', statusFilter !== 'ALL'].filter(Boolean).length}
         onResetFilters={handleReset}
         loading={loading}
-        data={logs}
+        data={paginatedLogs}
+        showSerial={true}
+        startIndex={(currentPage - 1) * pageSize + 1}
+        hideFooter={true}
         totalCount={logs.length}
         itemLabel="Logs"
         columns={columns}
@@ -226,6 +243,21 @@ export default function DeliveryLogsTab({
         emptyTitle="No Delivery Logs Found"
         emptySubMessage="Dispatched notifications, SMS probes, and broadcasts will appear in this audit trail."
       />
+
+      {logs.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={logs.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[12, 24, 48, 100]}
+          itemLabel="logs"
+        />
+      )}
     </div>
   );
 }

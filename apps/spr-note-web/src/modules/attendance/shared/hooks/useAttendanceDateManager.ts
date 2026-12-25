@@ -8,7 +8,6 @@ import {
   attendanceTimingPolicyStore,
   isEventImpactedForModule,
 } from '@/utils/localStore';
-import { weeklyHolidaysStore, WEEKDAY_OPTIONS } from '@/stores/calendar';
 import { syncCalendarEventsFromServer } from '@/utils/sync/calendarSync';
 export { isEventImpactedForModule };
 import { getHijriDateString } from '@/utils/hijriUtils';
@@ -297,11 +296,9 @@ export function useAttendanceDateManager({
     return days;
   }, [selectedYear, selectedMonth, startDate, endDate, minDate, maxDate]);
 
-  // Enrich days with Master Calendar Events & Holidays scoped to moduleType
+  // Enrich days strictly from Master Calendar Events & Holidays scoped to moduleType
   const enrichedDaysHeader: DayPeriodItem[] = useMemo(() => {
     const calendarEvents = masterCalendarStore.getEvents(activeTenantId) || [];
-    const weeklyCfg = weeklyHolidaysStore.getHolidays(activeTenantId);
-    const hasExplicitWeeklyEvent = calendarEvents.some((e: any) => e.isWeeklyHolidayEvent);
 
     return daysInPeriod.map((d) => {
       const dateStr = d.date;
@@ -328,48 +325,19 @@ export function useAttendanceDateManager({
         return rankA - rankB;
       });
 
-      let matched: any = matchedEvents[0] || null;
-      let isWeeklyFallback = false;
-
-      if (
-        !matched &&
-        !hasExplicitWeeklyEvent &&
-        moduleType !== 'RESIDENTIAL' &&
-        weeklyCfg.affectsAttendance &&
-        weeklyHolidaysStore.isWeekendDay(activeTenantId, WEEKDAY_NAMES[weekdayNum])
-      ) {
-        const dayLabels = (weeklyCfg.weekendDays || [])
-          .map((code) => WEEKDAY_OPTIONS.find((w) => w.code === code)?.label || code)
-          .join(', ');
-        isWeeklyFallback = true;
-        matched = {
-          id: `weekly_holidays_sync_${activeTenantId || 'default'}`,
-          title: `Weekly Holiday (${dayLabels})`,
-          category: 'HOLIDAY',
-          color: 'radicchio',
-          repeats: true,
-          frequency: 'WEEKLY',
-          impacts: ['ALL'],
-          isWeeklyHolidayEvent: true,
-          auto_excuse: true,
-          description: `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`,
-        };
-      }
-
+      const matched: any = matchedEvents[0] || null;
       const isAttendanceDisabled = Boolean(
-        isWeeklyFallback ||
-          (matched && attendanceEventRestrictionsStore.isAttendanceDisabledForEvent(activeTenantId, matched))
+        matched && attendanceEventRestrictionsStore.isAttendanceDisabledForEvent(activeTenantId, matched)
       );
       const isCalHoliday = Boolean(
-        isWeeklyFallback ||
-          (matched && ((matched as any).category === 'HOLIDAY' || (matched as any).is_holiday || isAttendanceDisabled))
+        matched && ((matched as any).category === 'HOLIDAY' || (matched as any).is_holiday || isAttendanceDisabled)
       );
       const eventColors = matched ? getEventColors(matched, activeTenantId) : null;
 
       return {
         ...d,
         is_holiday: isCalHoliday,
-        is_weekend: isWeeklyFallback || Boolean(matched?.isWeeklyHolidayEvent),
+        is_weekend: Boolean(matched?.isWeeklyHolidayEvent),
         is_disabled: isAttendanceDisabled,
         holiday_title: matched?.title || (isCalHoliday ? 'Holiday' : ''),
         calendar_event: matched,

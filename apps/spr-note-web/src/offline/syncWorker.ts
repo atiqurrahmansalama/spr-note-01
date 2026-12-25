@@ -9,6 +9,7 @@ import { offlineDB } from "./db";
 import { OutboxMutation, SyncExecutionResult } from "./types";
 import {
   getPendingMutations,
+  recoverStaleSyncingMutations,
   markMutationSyncing,
   markMutationSynced,
   markMutationFailed,
@@ -21,10 +22,45 @@ import { auth as authStore } from "@/utils/localStore";
 let isUniversalSyncInProgress = false;
 let autoSyncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
+function normalizeTimeForApi(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  // Already HH:MM or HH:MM:SS(.uuuuuu)
+  const h24 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/);
+  if (h24) {
+    const hh = String(Math.min(23, Number(h24[1]))).padStart(2, "0");
+    const mm = String(Math.min(59, Number(h24[2]))).padStart(2, "0");
+    const ss = String(Math.min(59, Number(h24[3] || "0"))).padStart(2, "0");
+    return `${hh}:${mm}:${ss}`;
+  }
+  // 12-hour AM/PM format (e.g., "09:30 AM" / "2:15 pm")
+  const h12 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])$/);
+  if (h12) {
+    let hour = Number(h12[1]) % 12;
+    if (h12[4].toUpperCase() === "PM") hour += 12;
+    const hh = String(hour).padStart(2, "0");
+    const mm = String(Math.min(59, Number(h12[2]))).padStart(2, "0");
+    const ss = String(Math.min(59, Number(h12[3] || "0"))).padStart(2, "0");
+    return `${hh}:${mm}:${ss}`;
+  }
+  // ISO datetime string fallback
+  if (s.includes("T")) {
+    const dt = new Date(s);
+    if (!Number.isNaN(dt.getTime())) {
+      const hh = String(dt.getHours()).padStart(2, "0");
+      const mm = String(dt.getMinutes()).padStart(2, "0");
+      const ss = String(dt.getSeconds()).padStart(2, "0");
+      return `${hh}:${mm}:${ss}`;
+    }
+  }
+  return null;
+}
+
 export interface UniversalSyncOptions {
   force?: boolean;
   tenantId?: string;
-  module?: string;
+  module?: string | string[];
 }
 
 /**
@@ -34,7 +70,10 @@ export async function processUniversalOutbox(
   options: UniversalSyncOptions = {}
 ): Promise<SyncExecutionResult> {
   const force = Boolean(options.force);
-  const tenantId = options.tenantId || getActiveTenantId();
+  const tenantId =
+    options.tenantId && options.tenantId !== "ALL"
+      ? String(options.tenantId)
+      : getActiveTenantId();
 
   if (isUniversalSyncInProgress) {
     console.log("[SyncWorker 2.0] Sync already active. Skipping duplicate concurrency pass.");
@@ -73,20 +112,30 @@ export async function processUniversalOutbox(
       };
     }
 
-    // 3. Retrieve eligible mutations for the active tenant
+    // 3. Recover any orphaned SYNCING mutations, then retrieve eligible mutations for the active tenant
+    await recoverStaleSyncingMutations(tenantId, force ? 0 : 15000);
     let pendingMutations = await getPendingMutations(tenantId);
-    if (options.module) {
-      pendingMutations = pendingMutations.filter((m) => m.module === options.module);
+    const moduleSet = options.module
+      ? new Set(Array.isArray(options.module) ? options.module : [options.module])
+      : null;
+    if (moduleSet) {
+      pendingMutations = pendingMutations.filter((m) => moduleSet.has(m.module));
     }
 
     if (pendingMutations.length === 0) {
-      return {
+      const result: SyncExecutionResult = {
         totalProcessed: 0,
         syncedCount: 0,
         failedCount: 0,
         remainingCount: 0,
         errors: [],
       };
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("spr_universal_sync_completed", { detail: result })
+        );
+      }
+      return result;
     }
 
     let syncedCount = 0;
@@ -129,10 +178,41 @@ export async function processUniversalOutbox(
           "X-Idempotency-Key": mutation.idempotencyKey,
         };
 
+        // Normalize attendance payloads from legacy outbox items so blank strings / nulls never cause 400 loops
+        let requestPayload = mutation.payload;
+        if (
+          requestPayload &&
+          typeof requestPayload === "object" &&
+          (mutation.module === "attendance" || mutation.module === "staff_attendance") &&
+          Array.isArray(requestPayload.records)
+        ) {
+          requestPayload = {
+            ...requestPayload,
+            records: requestPayload.records.map((rec: any) => {
+              if (!rec || typeof rec !== "object") return rec;
+              const cleaned: Record<string, any> = { ...rec };
+              if ("in_time" in cleaned) {
+                const normIn = normalizeTimeForApi(cleaned.in_time);
+                if (normIn) cleaned.in_time = normIn;
+                else delete cleaned.in_time;
+              }
+              if ("out_time" in cleaned) {
+                const normOut = normalizeTimeForApi(cleaned.out_time);
+                if (normOut) cleaned.out_time = normOut;
+                else delete cleaned.out_time;
+              }
+              if (cleaned.remarks === null || cleaned.remarks === undefined) {
+                cleaned.remarks = "";
+              }
+              return cleaned;
+            }),
+          };
+        }
+
         const res = await fetchWithAuth(mutation.endpoint, {
           method: httpMethod,
           headers,
-          body: mutation.action !== "DELETE" ? JSON.stringify(mutation.payload) : undefined,
+          body: mutation.action !== "DELETE" ? JSON.stringify(requestPayload) : undefined,
         });
 
         if (res.ok) {
@@ -171,6 +251,24 @@ export async function processUniversalOutbox(
           }
 
           const reason = parseBackendError(errData);
+          const errCode =
+            errData && typeof errData === "object"
+              ? errData.code || errData.details?.code
+              : null;
+
+          // Unrecoverable business validation rejection (e.g., pre-start attendance date)
+          // must be pruned so the outbox does not stay permanently stuck on "Sync incomplete".
+          if (res.status === 400 && errCode === "ATTENDANCE_BEFORE_START_DATE") {
+            await markMutationSynced(mutation.id);
+            errors.push({
+              id: mutation.id,
+              module: mutation.module,
+              status: res.status,
+              reason: `${reason} (Removed invalid queued entry)`,
+            });
+            continue;
+          }
+
           await markMutationFailed(mutation.id, reason);
 
           errors.push({
@@ -198,8 +296,8 @@ export async function processUniversalOutbox(
     }
 
     const remainingAll = await getPendingMutations(tenantId);
-    const remainingCount = options.module
-      ? remainingAll.filter((m) => m.module === options.module).length
+    const remainingCount = moduleSet
+      ? remainingAll.filter((m) => moduleSet.has(m.module)).length
       : remainingAll.length;
 
     const result: SyncExecutionResult = {
@@ -216,7 +314,12 @@ export async function processUniversalOutbox(
       );
       if (
         syncedCount > 0 &&
-        pendingMutations.some((m) => m.module === "attendance" || m.module === "attendance_qr")
+        pendingMutations.some(
+          (m) =>
+            m.module === "attendance" ||
+            m.module === "attendance_qr" ||
+            m.module === "staff_attendance"
+        )
       ) {
         window.dispatchEvent(new CustomEvent("spr_attendance_updated", { detail: result }));
       }

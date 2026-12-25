@@ -11,6 +11,7 @@ import {
   ArrowRightIcon,
 } from '@/components/ui/Icons';
 import { learningStore, getOrdinalPeriodLabel } from '@/stores';
+import { useLessonManagementTranslation } from '../locales';
 import { doesLessonMatchClass, getYesterdayDate } from '../../utils/dailyClassroomUtils';
 import { CarryForwardLessonPanelProps, DailyLessonItem } from './types';
 
@@ -27,6 +28,7 @@ export default function CarryForwardLessonPanel({
   tenantId = 'default',
   onApplyLesson,
 }: CarryForwardLessonPanelProps) {
+  const { t } = useLessonManagementTranslation();
   const [carrySourceDate, setCarrySourceDate] = useState<string>(() => getYesterdayDate(currentDate));
   const [autoAdvancePages, setAutoAdvancePages] = useState<boolean>(true);
 
@@ -105,22 +107,24 @@ export default function CarryForwardLessonPanel({
   };
 
   return (
-    <div className="rounded-2xl border theme-border theme-bg-sub/40 p-4 sm:p-5 space-y-4 shadow-xs animate-fade-in text-left">
+    <div className="theme-radius-card border-0 ring-0 theme-bg-surface p-4 sm:p-5 space-y-4 shadow-xs animate-fade-in text-left">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 pb-3 border-b theme-border">
+      <div className="flex items-center justify-between gap-3 pb-1">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="p-2 rounded-xl theme-bg-accent/10 theme-accent shrink-0">
             <CopyIcon className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="text-sm font-bold theme-text-primary truncate">Carry Forward Previous Sabaq</h4>
-              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full theme-bg-accent/10 theme-text-accent">
-                {sourceLessons.length} Available
+              <h4 className="text-sm font-bold theme-text-primary truncate">
+                {t('carryForward.title', 'Carry Forward Previous Sabaq')}
+              </h4>
+              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-main)]/12 theme-accent">
+                {t('carryForward.available', '{{count}} Available', { count: sourceLessons.length })}
               </span>
             </div>
             <p className="text-xs theme-text-secondary truncate mt-0.5">
-              Select a previous lesson to auto-populate the form with smart page advancement
+              {t('carryForward.subtitle', 'Select a previous lesson to auto-populate the form with smart page advancement')}
             </p>
           </div>
         </div>
@@ -139,17 +143,17 @@ export default function CarryForwardLessonPanel({
       {/* Controls Row: Date Picker & Auto-Advance Toggle */}
       <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 items-end">
         <ReusableCalendar
-          label="Source Routine Date"
+          label={t('carryForward.sourceDate', 'Source Routine Date')}
           selectedDate={carrySourceDate}
           onSelectDate={setCarrySourceDate}
-          placeholder="Select Date"
+          placeholder={t('carryForward.selectDate', 'Select Date')}
         />
-        <div className="p-3 rounded-xl border theme-border theme-bg-surface hover:theme-bg-sub/60 transition-colors flex items-center min-h-[46px]">
+        <div className="p-3 rounded-2xl border-0 theme-bg-app hover:theme-bg-elevated/40 transition-colors flex items-center min-h-[46px]">
           <CustomCheckbox
             checked={autoAdvancePages}
             onChange={(checked) => setAutoAdvancePages(Boolean(checked))}
-            label="Auto-advance Range"
-            subLabel="Increment bounds (+1 span)"
+            label={t('carryForward.autoAdvance', 'Auto-advance Range')}
+            subLabel={t('carryForward.autoAdvanceSub', 'Increment bounds (+1 span)')}
             size="md"
           />
         </div>
@@ -169,7 +173,7 @@ export default function CarryForwardLessonPanel({
         </div>
 
         {sourceLessons.length === 0 ? (
-          <div className="p-5 rounded-xl border theme-border theme-bg-surface text-center space-y-1.5">
+          <div className="p-5 rounded-2xl border-0 theme-bg-app text-center space-y-1.5">
             <div className="w-9 h-9 mx-auto rounded-xl theme-bg-sub flex items-center justify-center theme-text-secondary">
               <BookOpenIcon className="w-4 h-4 opacity-70" />
             </div>
@@ -194,7 +198,7 @@ export default function CarryForwardLessonPanel({
               return (
                 <div
                   key={src.id}
-                  className="p-3.5 rounded-xl border theme-border theme-bg-surface hover:border-[var(--accent-main)]/40 transition-all flex items-center justify-between gap-3 shadow-2xs group"
+                  className="p-3.5 rounded-2xl border-0 theme-bg-app hover:theme-bg-elevated/40 transition-all flex items-center justify-between gap-3 group"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -202,7 +206,7 @@ export default function CarryForwardLessonPanel({
                         {src.curriculum_book_name || src.subject_name || 'Curriculum Book'}
                       </span>
                       {src.period_order && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md theme-bg-sub theme-text-secondary border theme-border inline-flex items-center gap-1">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg theme-bg-surface theme-text-secondary border-0 inline-flex items-center gap-1">
                           <TimerIcon className="w-3 h-3 theme-accent shrink-0" />
                           {getOrdinalPeriodLabel(src.period_order)}
                         </span>

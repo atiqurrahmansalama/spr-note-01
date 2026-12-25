@@ -14,16 +14,12 @@ import { curriculumStore } from '@/stores';
 import { findMatchingPeriodSlot } from '../../utils/dailyClassroomUtils';
 import { useAcademicData } from '@/hooks/useAcademicData';
 import { useTenant } from '@/context/TenantContext';
-import { DrawerContainer, DrawerSection, DrawerFooter } from '@/components/layout';
+import { DrawerContainer, DrawerFooter } from '@/components/layout';
+import { useLessonManagementTranslation } from '../locales';
 import useStudentAssessmentForm from './hooks/useStudentAssessmentForm';
 import useStudentAssessmentOptions from './hooks/useStudentAssessmentOptions';
 import type { StudentAssessmentDrawerProps } from './types';
 
-/**
- * StudentAssessmentDrawer
- * Streamlined Right Sidebar Drawer for creating and editing daily student assessments.
- * Completely separated into custom hooks for enterprise maintainability.
- */
 export default function StudentAssessmentDrawer({
   studentId = '',
   date = '',
@@ -37,6 +33,7 @@ export default function StudentAssessmentDrawer({
   onCancel,
 }: StudentAssessmentDrawerProps) {
   const { activeTenantId } = useTenant();
+  const { t } = useLessonManagementTranslation();
   const tenantId = activeTenantId || 'default';
 
   const {
@@ -57,7 +54,6 @@ export default function StudentAssessmentDrawer({
     } catch {}
   }, [tenantId]);
 
-  // â”€â”€ Form State & Business Logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const form = useStudentAssessmentForm({
     studentId,
     date,
@@ -80,7 +76,6 @@ export default function StudentAssessmentDrawer({
     onCancel,
   });
 
-  // â”€â”€ Options (reactive to current form state) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const { studentOptions, periodOptions, bookOptions } = useStudentAssessmentOptions({
     students,
     periodSlots,
@@ -93,14 +88,31 @@ export default function StudentAssessmentDrawer({
     curriculumBookName: form.curriculumBookName,
   });
 
+  const SectionHeading = ({ icon: Icon, title }: { icon: React.ComponentType<{ className?: string }>; title: string }) => (
+    <div className="flex items-center gap-2 pb-1">
+      <div className="w-7 h-7 rounded-xl bg-[var(--accent-main)]/12 theme-accent flex items-center justify-center shrink-0">
+        <Icon className="w-3.5 h-3.5" />
+      </div>
+      <h4 className="text-xs font-bold uppercase tracking-wider theme-text-primary">{title}</h4>
+    </div>
+  );
+
   return (
     <DrawerContainer padding="none">
-      <form onSubmit={form.handleSubmit} className="@container p-4 @[480px]:p-6 space-y-6 text-left">
-        {/* 1. Context Summary Card (When Student, Date, Book, Class are pre-selected) */}
+      <form onSubmit={form.handleSubmit} className="@container space-y-6 pt-2 text-left rtl:text-right">
+        {/* 1. Context Summary Card */}
         {form.hasFixedContext && (
           <ClassroomContextCard
-            title={evaluation ? 'Assessment Evaluation Record' : 'Delivery Context & Schedule'}
-            badgeLabel={evaluation ? 'Evaluated' : (form.activeStudent ? 'Pre-selected' : 'Pre-selected')}
+            title={
+              evaluation
+                ? t('assessmentDrawer.evaluatedRecordTitle', 'Assessment Evaluation Record')
+                : t('assessmentDrawer.scheduleContextTitle', 'Delivery Context & Schedule')
+            }
+            badgeLabel={
+              evaluation
+                ? t('assessmentDrawer.evaluatedBadge', 'Evaluated')
+                : t('assessmentDrawer.preselectedBadge', 'Pre-selected')
+            }
             student={form.activeStudent}
             date={form.evaluationDate}
             departmentName={form.studentDeptObj?.name || form.activeStudent?.department_name || (form.activeStudent as any)?.department || ''}
@@ -121,32 +133,34 @@ export default function StudentAssessmentDrawer({
           />
         )}
 
-        {/* 2. Target Context Selectors (Always shown if no fixed context, or when isEditingContext is active) */}
+        {/* 2. Target Context Selectors */}
         {(!form.hasFixedContext || form.isEditingContext) && (
-          <DrawerSection title="Assessment Context" icon={CalendarIcon}>
-            <div className="space-y-4">
-              {/* Row 1: Student Picker */}
+          <div className="space-y-4">
+            <SectionHeading
+              icon={CalendarIcon}
+              title={t('assessmentDrawer.sectionContext', 'Assessment Context')}
+            />
+            <div className="space-y-3.5">
               <CustomSelect
-                label="Select Student"
+                label={t('assessmentDrawer.selectStudent', 'Select Student')}
                 options={studentOptions}
                 value={form.selectedStudentId}
                 onChange={form.setSelectedStudentId}
                 required
                 searchable={true}
-                placeholder="Search & select student..."
+                placeholder={t('assessmentDrawer.searchStudent', 'Search & select student...')}
               />
 
-              {/* Row 2: Evaluation Date & Class Routine Period */}
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                 <ReusableCalendar
-                  label="Evaluation Date"
+                  label={t('assessmentDrawer.evaluationDate', 'Evaluation Date')}
                   selectedDate={form.evaluationDate}
                   onSelectDate={(val) => form.setEvaluationDate(val)}
-                  placeholder="Select Date"
+                  placeholder={t('assessmentDrawer.selectDate', 'Select Date')}
                 />
 
                 <CustomSelect
-                  label="Routine Period"
+                  label={t('assessmentDrawer.routinePeriod', 'Routine Period')}
                   options={periodOptions}
                   value={form.periodSlotId}
                   onChange={(val) => {
@@ -173,10 +187,9 @@ export default function StudentAssessmentDrawer({
                 />
               </div>
 
-              {/* Row 3: Curriculum Book & Lesson Title */}
               <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                 <CustomSelect
-                  label="Book"
+                  label={t('assessmentDrawer.book', 'Book')}
                   options={bookOptions}
                   value={form.curriculumBookId}
                   onChange={(val) => {
@@ -199,64 +212,76 @@ export default function StudentAssessmentDrawer({
                 />
 
                 <CustomInput
-                  label="Lesson Covered"
-                  placeholder="e.g. Chapter 1: Exercise 2 or Surah Al-Kahf Ayah 1-20"
+                  label={t('assessmentDrawer.lessonCovered', 'Lesson Covered')}
+                  placeholder={t('assessmentDrawer.lessonCoveredPlaceholder', 'e.g. Chapter 1: Exercise 2 or Surah Al-Kahf Ayah 1-20')}
                   value={form.lessonCovered}
                   onChange={form.setLessonCovered}
                 />
               </div>
 
-              {/* Row 4: Start Page & End Page (Always 2 columns even on small screens) */}
               <div className="grid grid-cols-2 gap-3">
                 <CustomInput
-                  label="Start Page"
+                  label={t('assessmentDrawer.startPage', 'Start Page')}
                   type="number"
                   min={form.bookMinPage}
                   max={form.bookMaxPage || undefined}
                   allowDecimals={false}
-                  placeholder={form.selectedBook ? `e.g. ${form.bookMinPage}` : 'e.g. 1'}
+                  placeholder={form.selectedBook ? `${form.bookMinPage}` : '1'}
                   value={form.startUnit}
                   onChange={form.handleStartPageChange}
                 />
 
                 <CustomInput
-                  label="End Page"
+                  label={t('assessmentDrawer.endPage', 'End Page')}
                   type="number"
                   min={form.startUnit ? Math.max(form.bookMinPage, parseInt(form.startUnit, 10) || form.bookMinPage) : form.bookMinPage}
                   max={form.bookMaxPage || undefined}
                   allowDecimals={false}
-                  placeholder={form.selectedBook ? `e.g. ${form.bookMaxPage}` : 'e.g. 20'}
+                  placeholder={form.selectedBook ? `${form.bookMaxPage}` : '20'}
                   value={form.endUnit}
                   onChange={form.handleEndPageChange}
-                  helperText={form.selectedBook ? `Total: ${form.selectedBook.totalPages || form.bookMaxPage} pages` : ''}
+                  helperText={
+                    form.selectedBook
+                      ? t('assessmentDrawer.totalPages', 'Total: {{count}} pages', {
+                          count: form.selectedBook.totalPages || form.bookMaxPage,
+                        })
+                      : ''
+                  }
                 />
               </div>
             </div>
-          </DrawerSection>
+          </div>
         )}
 
-        {/* 3. Standalone Student Selection (When context is pre-selected but student not yet picked) */}
+        {/* 3. Standalone Student Selection */}
         {form.hasFixedContext && !form.activeStudent && !form.isEditingContext && (
-          <DrawerSection title="Student Selection" icon={StudentIcon}>
+          <div className="space-y-4">
+            <SectionHeading
+              icon={StudentIcon}
+              title={t('assessmentDrawer.sectionStudent', 'Student Selection')}
+            />
             <CustomSelect
-              label="Select Student to Evaluate"
+              label={t('assessmentDrawer.selectStudentToEvaluate', 'Select Student to Evaluate')}
               options={studentOptions}
               value={form.selectedStudentId}
               onChange={form.setSelectedStudentId}
               required
               searchable={true}
-              placeholder="Search & select student..."
+              placeholder={t('assessmentDrawer.searchStudent', 'Search & select student...')}
             />
-          </DrawerSection>
+          </div>
         )}
 
-        {/* 4. Section: Evaluation Metrics & Scores */}
-        <DrawerSection title="Evaluation Metrics & Scores" icon={ChartBarIcon}>
-          <div className="space-y-4">
-            {/* Complementary Row 1: Mistakes & Stucks (Always 2 columns) */}
+        {/* 4. Evaluation Metrics & Scores */}
+        <div className="space-y-4">
+          <SectionHeading
+            icon={ChartBarIcon}
+            title={t('assessmentDrawer.sectionScores', 'Evaluation Metrics & Scores')}
+          />
+          <div className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <CustomInput
-                label="Mistakes"
+                label={t('assessmentDrawer.mistakes', 'Mistakes')}
                 type="number"
                 min={0}
                 allowDecimals={false}
@@ -266,7 +291,7 @@ export default function StudentAssessmentDrawer({
               />
 
               <CustomInput
-                label="Stucks"
+                label={t('assessmentDrawer.stucks', 'Stucks')}
                 type="number"
                 min={0}
                 allowDecimals={false}
@@ -276,10 +301,9 @@ export default function StudentAssessmentDrawer({
               />
             </div>
 
-            {/* Complementary Row 2: Lesson Score & Homework Score (Always 2 columns) */}
             <div className="grid grid-cols-2 gap-3">
               <CustomInput
-                label="Lesson Score"
+                label={t('assessmentDrawer.lessonScore', 'Lesson Score')}
                 type="number"
                 min={0}
                 max={10}
@@ -291,7 +315,7 @@ export default function StudentAssessmentDrawer({
               />
 
               <CustomInput
-                label="Homework Score"
+                label={t('assessmentDrawer.homeworkScore', 'Homework Score')}
                 type="number"
                 min={0}
                 max={10}
@@ -303,35 +327,42 @@ export default function StudentAssessmentDrawer({
               />
             </div>
           </div>
-        </DrawerSection>
+        </div>
 
-        {/* 5. Section: Feedback & Next Target */}
-        <DrawerSection title="Feedback & Next Target" icon={TargetIcon}>
-          <div className="space-y-4">
+        {/* 5. Feedback & Next Target */}
+        <div className="space-y-4">
+          <SectionHeading
+            icon={TargetIcon}
+            title={t('assessmentDrawer.sectionFeedback', 'Feedback & Next Target')}
+          />
+          <div className="space-y-3.5">
             <CustomInput
               type="textarea"
               rows={3}
-              label="Teacher Remarks"
-              placeholder="Performance remarks, focus areas..."
+              label={t('assessmentDrawer.teacherRemarks', 'Teacher Remarks')}
+              placeholder={t('assessmentDrawer.remarksPlaceholder', 'Performance remarks, focus areas...')}
               value={form.teacherRemarks}
               onChange={form.setTeacherRemarks}
             />
 
             <CustomInput
-              label="Next Target for Tomorrow"
-              placeholder="e.g. Next Chapter or Next 2 Pages"
+              label={t('assessmentDrawer.nextTarget', 'Next Target for Tomorrow')}
+              placeholder={t('assessmentDrawer.nextTargetPlaceholder', 'e.g. Next Chapter or Next 2 Pages')}
               value={form.nextTarget}
               onChange={form.setNextTarget}
             />
           </div>
-        </DrawerSection>
+        </div>
 
-        {/* Drawer Footer with Save & Cancel */}
         <DrawerFooter
           onCancel={onCancel}
           isSubmitting={form.saving}
           isSaveDisabled={!form.selectedStudentId}
-          saveLabel={evaluation?.id ? 'Save Changes' : 'Save Assessment'}
+          saveLabel={
+            evaluation?.id
+              ? t('assessmentDrawer.saveChanges', 'Save Changes')
+              : t('assessmentDrawer.saveAssessment', 'Save Assessment')
+          }
           saveIcon={CheckIcon}
           onSubmit={true}
           autoSaveStatus={form.autoSaveStatus}

@@ -131,7 +131,8 @@ export function useQrOfflineSync(tenantId?: string | null) {
   const isMountedRef = useRef(true);
 
   const refreshPendingCount = useCallback(() => {
-    getOutboxPendingCount(tenantId || undefined)
+    const normalizedTenant = tenantId && tenantId !== 'ALL' ? String(tenantId) : undefined;
+    getOutboxPendingCount(normalizedTenant, ['attendance', 'attendance_qr', 'staff_attendance'])
       .then((count) => {
         if (isMountedRef.current) setPendingSyncCount(count);
       })

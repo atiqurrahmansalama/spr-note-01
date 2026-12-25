@@ -1142,9 +1142,9 @@ class AcademicGoalSerializer(serializers.ModelSerializer):
 
 
 class LessonEvaluationSerializer(serializers.ModelSerializer):
-    student_name = serializers.CharField(source='student.name_en', read_only=True)
-    student_uniq_id = serializers.CharField(source='student.uniq_id', read_only=True)
-    student_class_name = serializers.CharField(source='student.student_class.name', read_only=True)
+    student_name = serializers.CharField(source='student.name_en', read_only=True, default='')
+    student_uniq_id = serializers.CharField(source='student.uniq_id', read_only=True, default='')
+    student_class_name = serializers.CharField(source='student.student_class.name', read_only=True, default='')
 
     class Meta:
         model = LessonEvaluation
@@ -1172,16 +1172,16 @@ class LessonEvaluationSerializer(serializers.ModelSerializer):
 
 
 class DailyLessonPlanSerializer(serializers.ModelSerializer):
-    class_name = serializers.CharField(source='academic_class.name', read_only=True)
+    class_name = serializers.CharField(source='academic_class.name', read_only=True, default='')
     department_id = serializers.CharField(source='academic_class.department.id', read_only=True, default=None)
     department_name = serializers.CharField(source='academic_class.department.name', read_only=True, default='')
-    section_name = serializers.CharField(source='section.section_name', read_only=True)
-    group_name = serializers.CharField(source='student_group.group_name', read_only=True)
+    section_name = serializers.CharField(source='section.section_name', read_only=True, default='')
+    group_name = serializers.CharField(source='student_group.group_name', read_only=True, default='')
     evaluations = LessonEvaluationSerializer(many=True, read_only=True)
     total_evaluations = serializers.IntegerField(source='evaluations.count', read_only=True)
-    period_order = serializers.IntegerField(source='period_slot.period_order', read_only=True)
-    start_time = serializers.TimeField(source='period_slot.start_time', read_only=True)
-    end_time = serializers.TimeField(source='period_slot.end_time', read_only=True)
+    period_order = serializers.IntegerField(source='period_slot.period_order', read_only=True, default=None)
+    start_time = serializers.TimeField(source='period_slot.start_time', read_only=True, default=None)
+    end_time = serializers.TimeField(source='period_slot.end_time', read_only=True, default=None)
 
     class Meta:
         model = DailyLessonPlan

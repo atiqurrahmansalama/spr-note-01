@@ -10,6 +10,7 @@ import { useTenant } from "@/context/TenantContext";
 import { fetchWithAuth } from "@/utils/authService";
 import { useAuth } from "@/context/AuthContext";
 import { useFeatureControl } from "@/context/FeatureControlContext";
+import { useInstitutionSettingsTranslation } from "./locales";
 import { auth as authStore } from "@/utils/localStore";
 import { isUserSuperAdmin } from "@/utils/roleUtils";
 import {
@@ -30,6 +31,7 @@ export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProp
   scope,
 }) => {
   const { showToast } = useToast() as any;
+  const { t } = useInstitutionSettingsTranslation();
   const { activeTenantId, isMultiTenantAdmin } = useTenant() as any;
   const { user: authUser } = useAuth();
   const { isFeatureEnabled } = useFeatureControl();
@@ -41,24 +43,33 @@ export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProp
 
   const isSuperAdminScope = scope === "super_admin" || location.pathname.startsWith("/super-admin-settings");
 
-  // Scope + Feature Control filter: hides settings whenever their parent module switch is disabled
+  // Scope + Feature Control filter + 4-language localized metadata
   const visibleSections = useMemo(() => {
     const sourceSections = isSuperAdminScope
       ? SUPER_ADMIN_SETTINGS_SECTIONS
       : INSTITUTION_SETTINGS_SECTIONS;
-    return sourceSections.filter((section) => {
-      if (section.superAdminOnly && !isSuper) return false;
-      if (section.featureKey) {
-        const keys = Array.isArray(section.featureKey) ? section.featureKey : [section.featureKey];
-        const matchAny = section.featureMatchMode === "any";
-        const allowed = matchAny
-          ? keys.some((k) => isFeatureEnabled(k))
-          : keys.every((k) => isFeatureEnabled(k));
-        if (!allowed) return false;
-      }
-      return true;
-    });
-  }, [isSuperAdminScope, isSuper, isFeatureEnabled]);
+    return sourceSections
+      .filter((section) => {
+        if (section.superAdminOnly && !isSuper) return false;
+        if (section.featureKey) {
+          const keys = Array.isArray(section.featureKey) ? section.featureKey : [section.featureKey];
+          const matchAny = section.featureMatchMode === "any";
+          const allowed = matchAny
+            ? keys.some((k) => isFeatureEnabled(k))
+            : keys.every((k) => isFeatureEnabled(k));
+          if (!allowed) return false;
+        }
+        return true;
+      })
+      .map((section) => ({
+        ...section,
+        group: section.group ? t(`groups.${section.group}`, section.group) : section.group,
+        title: t(`sections.${section.id}.title`, section.title),
+        description: section.description
+          ? t(`sections.${section.id}.description`, section.description)
+          : section.description,
+      }));
+  }, [isSuperAdminScope, isSuper, isFeatureEnabled, t]);
 
   const [eventKinds, setEventKinds] = useState<any[]>(() => calendarEventKindsStore.getKinds(activeTenantId));
   const [docTypes, setDocTypes] = useState<any[]>(() => documentTypesStore.getDocumentTypes(activeTenantId));
@@ -197,7 +208,14 @@ export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProp
   };
 
   const handleClearCache = () => {
-    if (window.confirm("Are you sure you want to clear local cache and temporary session data?")) {
+    if (
+      window.confirm(
+        t(
+          "hubClearCacheConfirm",
+          "Are you sure you want to clear local cache and temporary session data?"
+        )
+      )
+    ) {
       try {
         const preserveKeys = ["spr_auth_token", "spr_user_profile", "spr_tenant_id", "spr_theme_mode"];
         const toRemove: string[] = [];
@@ -209,9 +227,12 @@ export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProp
         }
         toRemove.forEach((k) => localStorage.removeItem(k));
         sessionStorage.clear();
-        showToast("Local application cache cleared successfully!", "success");
+        showToast(
+          t("hubClearCacheSuccess", "Local application cache cleared successfully."),
+          "success"
+        );
       } catch {
-        showToast("Failed to clear cache", "error");
+        showToast(t("hubClearCacheError", "Failed to clear cache"), "error");
       }
     }
   };
@@ -219,16 +240,21 @@ export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProp
   if (isSuperAdminScope && !isSuper) {
     return (
       <div className="max-w-lg mx-auto mt-10 p-6 rounded-3xl theme-bg-surface shadow-xs border-0 text-center space-y-3">
-        <h3 className="text-base font-bold theme-text-primary">Access Restricted</h3>
+        <h3 className="text-base font-bold theme-text-primary">
+          {t("hubAccessRestricted", "Access Restricted")}
+        </h3>
         <p className="text-xs theme-text-secondary">
-          Super Admin Settings are exclusively available to platform Super Administrators.
+          {t(
+            "hubSuperAdminOnlyDesc",
+            "Super Admin Settings are exclusively available to platform Super Administrators."
+          )}
         </p>
         <button
           type="button"
           onClick={() => navigate("/dashboard", { replace: true })}
           className="px-4 py-2 rounded-xl theme-bg-accent theme-accent-text text-xs font-bold border-0 cursor-pointer"
         >
-          Return to Dashboard
+          {t("hubReturnDashboard", "Return to Dashboard")}
         </button>
       </div>
     );
@@ -237,16 +263,21 @@ export const InstitutionSettingsHubView: React.FC<InstitutionSettingsHubViewProp
   if (visibleSections.length === 0) {
     return (
       <div className="max-w-lg mx-auto mt-10 p-6 rounded-3xl theme-bg-surface shadow-xs border-0 text-center space-y-3">
-        <h3 className="text-base font-bold theme-text-primary">No Settings Available</h3>
+        <h3 className="text-base font-bold theme-text-primary">
+          {t("hubNoSettingsTitle", "No Settings Available")}
+        </h3>
         <p className="text-xs theme-text-secondary">
-          All modules linked to this settings panel are currently disabled by Feature &amp; Module Control.
+          {t(
+            "hubNoSettingsDesc",
+            "All modules linked to this settings panel are currently disabled by Feature & Module Control."
+          )}
         </p>
         <button
           type="button"
           onClick={() => navigate("/dashboard", { replace: true })}
           className="px-4 py-2 rounded-xl theme-bg-accent theme-accent-text text-xs font-bold border-0 cursor-pointer"
         >
-          Return to Dashboard
+          {t("hubReturnDashboard", "Return to Dashboard")}
         </button>
       </div>
     );

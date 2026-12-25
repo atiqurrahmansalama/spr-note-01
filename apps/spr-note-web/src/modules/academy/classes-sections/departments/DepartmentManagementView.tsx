@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
@@ -52,7 +53,7 @@ export default function DepartmentManagementView({
 
   const [departments, setDepartments] = useState<AcademicDepartment[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useGlobalPageSearch();
   const [trackingFilter, setTrackingFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -259,10 +260,11 @@ export default function DepartmentManagementView({
   const tableColumns = [
     {
       key: 'index',
-      header: 'No',
+      header: 'SL',
       align: 'center',
-      headerClassName: 'w-14 text-center font-mono text-xs',
-      cellClassName: 'w-14 text-center font-mono text-xs',
+      sortable: false,
+      headerClassName: 'w-14 px-2 text-center font-mono text-xs',
+      cellClassName: 'w-14 px-2 text-center font-mono text-xs tabular-nums',
       render: (_: any, rowIdx: number) => (
         <span className="font-mono text-xs font-bold theme-text-secondary">
           {formatNumber((currentPage - 1) * pageSize + rowIdx + 1)}

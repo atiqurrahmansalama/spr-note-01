@@ -60,12 +60,39 @@ export async function enqueueMutation<TPayload = any>(
 export async function getPendingMutations(
   tenantId?: string
 ): Promise<OutboxMutation[]> {
-  const targetTenant = tenantId || getActiveTenantId();
+  const targetTenant = tenantId && tenantId !== "ALL" ? String(tenantId) : getActiveTenantId();
 
   return await offlineDB.outbox
     .where("[tenantId+status]")
     .anyOf([targetTenant, "PENDING"], [targetTenant, "FAILED"])
     .sortBy("createdAt");
+}
+
+/**
+ * Recover mutations orphaned in SYNCING state (e.g., browser closed or reloaded mid-sync)
+ * so they never remain stuck in pending counters forever.
+ */
+export async function recoverStaleSyncingMutations(
+  tenantId?: string,
+  maxAgeMs = 15000
+): Promise<number> {
+  const targetTenant = tenantId && tenantId !== "ALL" ? String(tenantId) : getActiveTenantId();
+  const cutoff = Date.now() - maxAgeMs;
+  const staleItems = await offlineDB.outbox
+    .where("[tenantId+status]")
+    .equals([targetTenant, "SYNCING"])
+    .filter((m) => !m.lastAttemptAt || m.lastAttemptAt <= cutoff)
+    .toArray();
+
+  if (staleItems.length === 0) return 0;
+
+  await offlineDB.outbox.bulkUpdate(
+    staleItems.map((m) => ({
+      key: m.id,
+      changes: { status: "PENDING" as SyncStatus },
+    }))
+  );
+  return staleItems.length;
 }
 
 /**
@@ -130,13 +157,17 @@ export async function getOutboxPendingCount(
   tenantId?: string,
   modules?: string[]
 ): Promise<number> {
-  const targetTenant = tenantId || getActiveTenantId();
+  const targetTenant = tenantId && tenantId !== "ALL" ? String(tenantId) : getActiveTenantId();
   const moduleSet = Array.isArray(modules) && modules.length > 0 ? new Set(modules) : null;
+  const staleCutoff = Date.now() - 15000;
   return await offlineDB.outbox
     .where("tenantId")
     .equals(targetTenant)
     .filter((m) => {
-      const isPending = m.status === "PENDING" || m.status === "FAILED" || m.status === "SYNCING";
+      const isPending =
+        m.status === "PENDING" ||
+        m.status === "FAILED" ||
+        (m.status === "SYNCING" && Boolean(m.lastAttemptAt && m.lastAttemptAt > staleCutoff));
       if (!isPending) return false;
       return moduleSet ? moduleSet.has(m.module) : true;
     })

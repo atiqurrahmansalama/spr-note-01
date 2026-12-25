@@ -317,11 +317,11 @@ function DataTable<T = any>({
   // --- Serial / Index Props ---
   showIndex = false,
   showSerial = false,
-  indexHeader = 'No',
+  indexHeader = 'SL',
   serialHeader = null,
   startIndex = 1,
   indexHeaderClassName = 'w-12 text-center text-xs font-bold',
-  indexCellClassName = 'w-12 text-center text-xs font-bold theme-text-secondary',
+  indexCellClassName = 'w-12 text-center text-xs font-bold theme-text-secondary tabular-nums',
   // --- Header Orientation & Sub-Headers ---
   verticalHeaders = false,
   rotateHeaders = false,
@@ -360,7 +360,7 @@ function DataTable<T = any>({
   const isNestedTable = Boolean(nested || isNested);
   const isTransparentBg = isTransparent !== undefined ? Boolean(isTransparent) : Boolean(transparent);
   const shouldShowSerial = Boolean(showIndex || showSerial);
-  const resolvedSerialHeader = serialHeader || indexHeader || 'No';
+  const resolvedSerialHeader = serialHeader || indexHeader || 'SL';
   const isVertical = Boolean(verticalHeaders || rotateHeaders || isVerticalHeader);
   const isTableLoading = Boolean(isLoading || loading);
   const resolvedEmptyTitle = emptyMessage || emptyTitle;
@@ -586,9 +586,9 @@ function DataTable<T = any>({
     return [];
   }, [footerRow, footerRows, columns, processedData, data]);
 
-  // Selection memo & helpers
-  const defaultHeaderPad = headerPaddingClass || (compact ? 'py-1.5 px-2.5' : 'py-2.5 px-3 sm:px-4');
-  const defaultCellPad = cellPaddingClass || (compact ? 'py-1.5 px-3' : 'py-3.5 px-4 sm:px-6');
+  // Selection memo & helpers (identical symmetric horizontal padding between header & cell so columns align cleanly)
+  const defaultHeaderPad = headerPaddingClass || (compact ? 'py-1.5 px-3' : 'py-2.5 px-4 sm:px-5');
+  const defaultCellPad = cellPaddingClass || (compact ? 'py-1.5 px-3' : 'py-3.5 px-4 sm:px-5');
 
   const getItemId = useCallback(
     (item: any, idx: number): string | number => {
@@ -832,11 +832,12 @@ function DataTable<T = any>({
           )}
           {shouldShowSerial && (
             <td
-              className={`${defaultCellPad} ${indexCellClassName} ${
+              style={{ width: '48px', minWidth: '48px' }}
+              className={`${compact ? 'py-1.5' : 'py-3.5'} px-2 ${indexCellClassName} ${
                 isExpanded && !renderExpandedRow ? 'border-b-0' : 'border-b theme-border'
               }`}
             >
-              <span className="text-xs font-bold theme-text-secondary">
+              <span className="text-xs font-bold theme-text-secondary tabular-nums">
                 {rowSerial}
               </span>
             </td>
@@ -1188,7 +1189,8 @@ function DataTable<T = any>({
                   )}
                   {shouldShowSerial && (
                     <th
-                      className={`${defaultHeaderPad} ${indexHeaderClassName} ${
+                      style={{ width: '48px', minWidth: '48px' }}
+                      className={`${compact ? 'py-1.5' : 'py-2.5'} px-2 ${indexHeaderClassName} ${
                         isVertical ? 'align-middle' : ''
                       } ${isNestedTable ? 'bg-transparent' : 'theme-bg-sub'} max-h-[96px]`}
                     >
@@ -1221,9 +1223,19 @@ function DataTable<T = any>({
                       col.id !== 'actions' &&
                       !isStickyRight;
 
+                    const isSerialLikeCol =
+                      col.key === 'index' ||
+                      col.key === 'sl' ||
+                      col.key === 'serial' ||
+                      col.id === 'index' ||
+                      col.id === 'sl' ||
+                      col.id === 'serial' ||
+                      (typeof col.header === 'string' && col.header.trim().toUpperCase() === 'SL');
+
                     const isColSortable =
                       sortable !== false &&
                       col.sortable !== false &&
+                      (col.sortable === true || !isSerialLikeCol) &&
                       col.key !== 'actions' &&
                       col.id !== 'actions' &&
                       Boolean(colSortKey || col.sortValue || col.sortFn);

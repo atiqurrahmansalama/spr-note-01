@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { fetchWithAuth } from "@/utils/authService";
+import { useGlobalRefreshListener } from "@/hooks/useGlobalRefresh";
 import { isOnline } from "@/utils/localStore";
 import {
   triggerCloudSync,
@@ -1501,6 +1502,8 @@ export function useProgressReportsData({
       setReportToDelete(null);
     }
   };
+
+  useGlobalRefreshListener(handleRefresh);
 
   return {
     reportsList,

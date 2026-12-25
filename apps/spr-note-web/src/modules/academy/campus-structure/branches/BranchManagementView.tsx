@@ -13,7 +13,10 @@ import ActionMenu from '@/components/ui/ActionMenu';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
 import DataCardGrid from '@/components/ui/DataCardGrid';
-import DataViewToolbar from '@/components/ui/DataViewToolbar';
+import FilterBox from '@/components/ui/FilterBox';
+import ViewModeToggle from '@/components/ui/ViewModeToggle';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
+import { useGlobalRefreshListener } from '@/hooks/useGlobalRefresh';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
@@ -63,7 +66,7 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
 
   const [branches, setBranches] = useState<BranchRecord[]>(initialCachedBranches);
   const [loading, setLoading] = useState<boolean>(initialCachedBranches.length === 0);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useGlobalPageSearch();
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -473,37 +476,43 @@ export default function BranchManagementView({}: BranchManagementViewProps) {
     );
   };
 
+  useGlobalRefreshListener(() => {
+    void loadData();
+  });
+
   return (
     <div className="flex flex-col w-full space-y-4 @container">
-      {/* Container-Responsive FilterBox Toolbar */}
-      <DataViewToolbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={t(
-          'searchBranchesPlaceholder',
-          'Search branches by name, code, location, or in-charge...'
-        )}
-        viewMode={viewMode}
-        onViewModeChange={handleViewModeChange}
-        tableLabel={t('tableView', 'Table View')}
-        cardsLabel={t('cardsView', 'Cards View')}
-        onRefresh={loadData}
-        loading={loading}
+      {/* Compact Borderless FilterBox Toolbar (Search powered by Global Search) */}
+      <FilterBox
+        variant="card"
+        showCardWrapper={true}
+        collapsible={false}
+        inlineActions={true}
         hasActiveFilters={hasFilters}
         onResetFilters={handleResetFilters}
-        filteredCount={filteredBranches.length}
-        totalCount={branches.length}
-        itemLabel={t('tabBranches', 'Branches')}
-        filterElement={
-          <div className="w-full @[480px]:max-w-[260px]">
+        resetLabel={t('clearFilters', 'Reset')}
+        className="!rounded-3xl p-3 @[520px]:p-4"
+        primaryRow={
+          <div className="w-full @[560px]:max-w-xs">
             <CustomSelect
+              label={t('branchCategoryLabel', 'Branch Category')}
               options={categoryOptions}
               value={categoryFilter}
               onChange={(val: any) => setCategoryFilter(String(val || 'ALL'))}
               placeholder={t('allBranchTypes', 'All Branch Categories')}
+              searchable={false}
               showBadge={false}
             />
           </div>
+        }
+        footerActions={
+          <ViewModeToggle
+            viewMode={viewMode}
+            onChange={handleViewModeChange}
+            tableLabel={t('tableView', 'Table')}
+            cardsLabel={t('cardsView', 'Cards')}
+            className="!py-1.5 !px-3 !rounded-xl"
+          />
         }
       />
 

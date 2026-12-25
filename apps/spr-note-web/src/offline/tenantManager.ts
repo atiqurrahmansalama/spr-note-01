@@ -16,7 +16,9 @@ export function getActiveTenantId(): string {
   }
 
   try {
-    const rawTenant = localStorage.getItem("active_tenant_id");
+    const rawTenant =
+      localStorage.getItem("active_tenant_id") ||
+      localStorage.getItem("spr_active_tenant_id");
     if (
       rawTenant &&
       rawTenant !== "null" &&

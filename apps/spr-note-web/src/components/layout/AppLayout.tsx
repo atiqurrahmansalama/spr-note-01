@@ -546,11 +546,13 @@ export default function AppLayout() {
 
         {/* Center / Dashboard Main Content Area */}
         {isDashboardRoute && (
-          <main className="flex-1 h-full overflow-y-auto min-w-0">
-            <Suspense fallback={<WorkspaceRouteSkeleton />}>
-              <Outlet context={outletContext} />
-            </Suspense>
-          </main>
+          <div className="flex-1 h-full overflow-hidden relative min-w-0">
+            <main className="workspace-scroll-container w-full h-full overflow-y-auto overflow-x-hidden min-w-0">
+              <Suspense fallback={<WorkspaceRouteSkeleton />}>
+                <Outlet context={outletContext} />
+              </Suspense>
+            </main>
+          </div>
         )}
 
         {/* Route Content Panel */}

@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react';
-import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
-import CustomInput from '@/components/ui/custom-input';
+import FilterBox, {
+  FILTER_GRID_4COL_CLASS,
+  FILTER_GRID_COMPACT_CLASS,
+  type FilterBoxScopeItem,
+} from '@/components/ui/FilterBox';
 import CustomSelect from '@/components/ui/CustomSelect';
 import ViewModeToggle from '@/components/ui/ViewModeToggle';
 import { BookOpenIcon } from '@/components/ui/Icons';
@@ -67,20 +70,13 @@ export default function ClassesSectionsToolbar({
   const { t, formatNumber } = useClassesSectionsTranslation();
 
   const filterCount =
-    1 + // Search field is always present in the primary grid
     (trackingFilter ? 1 : 0) +
     (departmentFilter ? 1 : 0) +
     (classFilter ? 1 : 0) +
     (sectionFilter ? 1 : 0);
 
   const primaryGridClass =
-    filterCount >= 4
-      ? 'grid-cols-1 @[480px]:grid-cols-2 @[920px]:grid-cols-4'
-      : filterCount === 3
-        ? 'grid-cols-1 @[520px]:grid-cols-2 @[860px]:grid-cols-3'
-        : filterCount === 2
-          ? 'grid-cols-1 @[520px]:grid-cols-2'
-          : 'grid-cols-1';
+    filterCount >= 3 ? FILTER_GRID_4COL_CLASS : FILTER_GRID_COMPACT_CLASS;
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -146,34 +142,28 @@ export default function ClassesSectionsToolbar({
   const normalizedViewMode: 'table' | 'grid' =
     viewMode === 'card' || viewMode === 'grid' ? 'grid' : 'table';
 
-  const resolvedSearchLabel = searchLabel || t('searchRecords', `Search ${entityName}`);
-
   return (
     <FilterBox
       variant="card"
       showCardWrapper={true}
       collapsible={false}
+      inlineActions={filterCount < 4}
       hasActiveFilters={hasActiveFilters}
       activeFilterCount={activeFilterCount}
       onResetFilters={onResetFilters}
       resetLabel={t('resetFilters', 'Reset')}
       scopeItems={scopeItems}
       className="!rounded-3xl p-3 @[520px]:p-4"
+      footerActions={
+        <ViewModeToggle
+          viewMode={normalizedViewMode}
+          onChange={(mode) => onViewModeChange(mode === 'grid' ? 'card' : 'table')}
+          tableLabel={t('tableView', 'Table View')}
+          cardsLabel={t('cardsView', 'Cards View')}
+        />
+      }
       primaryRow={
-        <div className={`grid ${primaryGridClass} gap-2.5 w-full items-end`}>
-          <div className="min-w-0 w-full">
-            <CustomInput
-              label={resolvedSearchLabel}
-              type="search"
-              size="md"
-              variant="app"
-              value={searchQuery}
-              onChange={onSearchChange}
-              placeholder={searchPlaceholder}
-              clearable={true}
-            />
-          </div>
-
+        <div className={primaryGridClass}>
           {trackingFilter && (
             <div className="min-w-0 w-full">
               <CustomSelect
@@ -237,27 +227,6 @@ export default function ClassesSectionsToolbar({
           )}
         </div>
       }
-    >
-      <div className="pt-1 flex flex-wrap items-center justify-between gap-2.5 w-full min-w-0">
-        <div className="flex items-center gap-2 text-xs font-semibold theme-text-secondary">
-          <span>
-            {t('showing', 'Showing')}{' '}
-            <strong className="theme-text-primary font-bold font-mono">
-              {formatNumber(totalCount)}
-            </strong>{' '}
-            {entityName}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 ml-auto shrink-0">
-          <ViewModeToggle
-            viewMode={normalizedViewMode}
-            onChange={(mode) => onViewModeChange(mode === 'grid' ? 'card' : 'table')}
-            tableLabel={t('tableView', 'Table View')}
-            cardsLabel={t('cardsView', 'Cards View')}
-          />
-        </div>
-      </div>
-    </FilterBox>
+    />
   );
 }

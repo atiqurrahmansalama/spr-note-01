@@ -170,21 +170,10 @@ export const StaffRosterToolbar: React.FC<StaffRosterToolbarProps> = ({
       }
     >
       {({ moreButton }) => (
-        <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pt-3 border-t theme-border">
-          {/* Left: Matching record count + More/Hide toggle */}
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold theme-text-secondary">
-              {t('showing', 'Showing')}{' '}
-              <strong className="theme-text-primary font-bold font-mono">{matchingCount}</strong>{' '}
-              {t('of', 'of')}{' '}
-              <strong className="theme-text-primary font-bold font-mono">{totalCount}</strong>{' '}
-              {t('personnel', 'personnel')}
-            </span>
+        <div className="flex items-center justify-end gap-3 pt-2 border-0">
+          {/* Right: Refresh, ViewModeSwitcher & More/Hide toggle (count shown in Pagination) */}
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {moreButton}
-          </div>
-
-          {/* Right: Refresh button and ViewModeSwitcher */}
-          <div className="flex items-center gap-2">
             {onRefresh && (
               <IconButton
                 icon={RefreshIcon}

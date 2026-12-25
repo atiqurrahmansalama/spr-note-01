@@ -34,7 +34,7 @@ export default function KpiMetricsWidget({
   onReorderMetrics,
   className = '',
 }: KpiMetricsWidgetProps) {
-  const { formatNumber } = useTranslation();
+  const { formatNumber } = useTranslation('dashboard');
   const { isFeatureEnabled } = useFeatureControl();
 
   // Internal order state to enable fluid in-place dragging

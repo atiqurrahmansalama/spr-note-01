@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
 import {
   FONT_OPTIONS,
   FONT_SIZES,
@@ -30,6 +30,7 @@ export function FontProvider({ children }: FontProviderProps): React.JSX.Element
     () => (appStore.getLanguageFonts() || {}) as Record<string, string>
   );
   const [customFonts, setCustomFonts] = useState<FontOption[]>([]);
+  const [fontRevision, setFontRevision] = useState<number>(0);
 
   // Load persisted custom fonts once on mount and when user/tenant auth updates
   const refreshCustomFonts = useCallback(async () => {
@@ -98,8 +99,9 @@ export function FontProvider({ children }: FontProviderProps): React.JSX.Element
     [fontSizeId]
   );
 
-  // Persist & apply CSS font variables for all languages + current document fontFamily
-  useEffect(() => {
+  // Synchronously persist & apply CSS font variables BEFORE paint so top navbar, breadcrumb bar,
+  // sidebar, inputs, and tooltips update instantaneously on first click without page refresh.
+  useLayoutEffect(() => {
     appStore.saveFontId(fontId);
     appStore.saveLanguageFonts(languageFonts);
 
@@ -119,12 +121,57 @@ export function FontProvider({ children }: FontProviderProps): React.JSX.Element
       root.style.setProperty(`--font-${langCode}`, fontObj.css);
     });
 
-    root.style.setProperty("--font-sans", activeFont.css);
     root.style.setProperty("--font-active", activeFont.css);
+    root.style.setProperty("--font-sans", activeFont.css);
+    root.style.setProperty("--font-mono", activeFont.css);
     root.setAttribute("data-font", activeFont.id);
     root.style.fontFamily = activeFont.css;
     document.body.style.fontFamily = activeFont.css;
-  }, [fontId, languageFonts, activeFont, resolveFontById]);
+    // Force immediate composited chrome repaint (header/navbar/buttons) on first language/font switch
+    void root.offsetHeight;
+    setFontRevision((prev) => prev + 1);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("spr_font_changed", {
+          detail: { fontId: activeFont.id, language, css: activeFont.css },
+        })
+      );
+    }
+
+    let cancelled = false;
+    const primaryFamilyMatch = String(activeFont.css || "").match(/^\s*['"]?([^'",]+)['"]?/);
+    const primaryFamily = primaryFamilyMatch?.[1]?.trim();
+    const isSystemKeyword =
+      !primaryFamily ||
+      /^(system-ui|-apple-system|BlinkMacSystemFont|sans-serif|serif|monospace|inherit)$/i.test(
+        primaryFamily
+      );
+
+    if (!isSystemKeyword && typeof document.fonts?.load === "function") {
+      const weights = ["400", "500", "600", "700"];
+      Promise.allSettled(
+        weights.map((w) => document.fonts.load(`${w} 14px "${primaryFamily}"`))
+      ).then(() => {
+        if (cancelled) return;
+        root.style.setProperty("--font-active", activeFont.css);
+        root.style.setProperty("--font-sans", activeFont.css);
+        root.style.setProperty("--font-mono", activeFont.css);
+        root.setAttribute("data-font-rev", String(Date.now()));
+        void root.offsetHeight;
+        setFontRevision((prev) => prev + 1);
+        window.dispatchEvent(
+          new CustomEvent("spr_font_changed", {
+            detail: { fontId: activeFont.id, language, css: activeFont.css, loaded: true },
+          })
+        );
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fontId, languageFonts, activeFont, language, resolveFontById]);
 
   useEffect(() => {
     appStore.saveFontSize(fontSizeId);
@@ -211,6 +258,7 @@ export function FontProvider({ children }: FontProviderProps): React.JSX.Element
       uploadCustomFont,
       removeCustomFont,
       fontSizes: FONT_SIZES as FontSizeOption[],
+      fontRevision,
       resetDefaults,
     }),
     [
@@ -226,6 +274,7 @@ export function FontProvider({ children }: FontProviderProps): React.JSX.Element
       resolveFontById,
       uploadCustomFont,
       removeCustomFont,
+      fontRevision,
       resetDefaults,
     ]
   );

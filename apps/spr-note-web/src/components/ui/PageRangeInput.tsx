@@ -271,12 +271,12 @@ export default function PageRangeInput({
     }
   };
 
-  // Size styling matching Juz & centralized input radius tokens
+  // Size styling matching Juz & centralized medium input radius tokens
   const sizeClasses = {
-    sm: 'h-9 theme-radius-input-xs text-xs sm:text-sm',
-    md: 'h-10 theme-radius-input-xs text-xs sm:text-sm',
-    lg: 'h-[44px] theme-radius-input-sm text-sm sm:text-base',
-  }[size] || 'h-10 theme-radius-input-xs text-xs sm:text-sm';
+    sm: 'h-9 theme-radius-input-sm text-xs sm:text-sm',
+    md: 'h-10 theme-radius-input-md text-xs sm:text-sm',
+    lg: 'h-[44px] theme-radius-input-lg text-sm sm:text-base',
+  }[size] || 'h-10 theme-radius-input-md text-xs sm:text-sm';
 
   // Variant classes (Unified borderless recessed surface matching CustomInput & CustomSelect)
   let variantClasses = 'theme-input-surface border-0 ring-0';

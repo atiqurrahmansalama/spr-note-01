@@ -57,6 +57,7 @@ import {
   getRouteHistoryScreenKey,
 } from '../../utils/navigationHistory';
 import { resolveRouteMeta } from '../layout/routeMeta';
+import { useTranslation } from '@/i18n';
 
 export interface NavigationHistoryCustomItem {
   title: string;
@@ -149,7 +150,16 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation('navigation');
   const { isRightSidebarOpen, closeRightSidebar } = useRightSidebar();
+  const resolvedTitle =
+    title === 'Back (Press & hold for history)'
+      ? t('topNavBackTooltip', 'Go back to previous page (Press & hold for history)')
+      : title;
+  const resolvedAriaLabel =
+    ariaLabel === 'Back to previous page'
+      ? t('topNavBackAria', 'Go back to previous page')
+      : ariaLabel;
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -258,7 +268,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
       if (onBack) {
         items.push({
           key: 'drawer-prev-step',
-          label: 'Previous Step',
+          label: t('historyPrevStep', 'Previous Step'),
           icon: HistoryIcon,
           onClick: () => onBack(),
         });
@@ -282,7 +292,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
       pastRoutes.slice(0, 6).forEach((item, idx) => {
         items.push({
           key: `hist-route-${idx}-${item.path}`,
-          label: item.title,
+          label: t(`routeLabels.${item.title}`, item.title),
           icon: resolveHistoryModuleIcon(item.path, item.category),
           onClick: () => navigateToHistoryPath(item.path),
         });
@@ -290,7 +300,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
     } else if (!parentTitle) {
       items.push({
         key: 'hist-prev-fallback',
-        label: 'Previous Page',
+        label: t('historyPrevPage', 'Previous Page'),
         icon: ArrowLeftIcon,
         onClick: () => {
           if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -314,7 +324,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
       }
       items.push({
         key: 'hist-dashboard',
-        label: 'Dashboard',
+        label: t('dashboard', 'Dashboard'),
         icon: DashboardIcon,
         onClick: () => navigateToHistoryPath('/dashboard'),
       });
@@ -333,6 +343,7 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
     closeRightSidebar,
     navigate,
     navigateToHistoryPath,
+    t,
   ]);
 
   return (
@@ -355,8 +366,8 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
           }
         }}
         onContextMenu={handleContextMenu}
-        title={title}
-        ariaLabel={ariaLabel}
+        title={resolvedTitle}
+        ariaLabel={resolvedAriaLabel}
       />
 
       {/* Project ActionMenu Portal Reused for Both Main View & Right Drawer */}
@@ -368,10 +379,10 @@ export const NavigationBackButton: React.FC<NavigationBackButtonProps> = ({
         borderless
         align={menuPlacement === 'bottom-right' ? 'right' : 'left'}
         menuClassName="min-w-[230px] max-w-[310px]"
-        ariaLabel="Navigation History"
+        ariaLabel={t('historyTitle', 'Navigation History')}
         header={
           <ActionMenuHeader
-            title="Navigation History"
+            title={t('historyTitle', 'Navigation History')}
             icon={HistoryIcon}
           />
         }

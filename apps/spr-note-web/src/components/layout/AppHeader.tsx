@@ -13,6 +13,7 @@ import SaveStatusBadge from "../common/SaveStatusBadge";
 import { LanguageSelector, useTranslation } from "../../i18n";
 import { NotificationBellDropdown } from "@/modules/notifications";
 import { useTheme } from "../../context/useTheme";
+import { useFont } from "../../context/useFont";
 import { useTenant } from "../../context/TenantContext";
 import { useAcademicSession } from "../../context/AcademicSessionContext";
 import { useToast } from "../../context/ToastContext";
@@ -53,6 +54,7 @@ export default function AppHeader({
   const navigate = useNavigate();
   const { t, formatNumber } = useTranslation("navigation");
   const themeContext = useTheme();
+  const { activeFont, fontRevision } = useFont();
   const {
     availableInstitutions,
     hasMultipleInstitutions,
@@ -202,7 +204,11 @@ export default function AppHeader({
     (user?.staff_profile ? t("headerDefaultInstitution", "Campus Workspace") : "");
 
   return (
-    <header className="theme-bg-surface border-0 px-4 py-2.5 flex justify-between items-center z-30 shadow-md shrink-0 relative">
+    <header
+      data-font-rev={fontRevision}
+      style={{ fontFamily: activeFont.css }}
+      className="theme-bg-surface border-0 px-4 py-2.5 flex justify-between items-center z-30 shadow-md shrink-0 relative"
+    >
       <div className="flex items-center gap-3 z-10 shrink-0">
         <IconButton
           icon={MenuIcon}
@@ -267,7 +273,7 @@ export default function AppHeader({
                   {activeYear?.name && (
                     <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
                       <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
-                      <span className="text-xs sm:text-sm font-semibold font-mono theme-accent truncate">
+                      <span className="text-xs sm:text-sm font-semibold theme-accent truncate">
                         {activeYear.name}
                       </span>
                     </span>
@@ -299,7 +305,7 @@ export default function AppHeader({
               {activeYear?.name && (
                 <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
                   <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
-                  <span className="text-xs sm:text-sm font-semibold font-mono theme-accent truncate">
+                  <span className="text-xs sm:text-sm font-semibold theme-accent truncate">
                     {activeYear.name}
                   </span>
                 </span>

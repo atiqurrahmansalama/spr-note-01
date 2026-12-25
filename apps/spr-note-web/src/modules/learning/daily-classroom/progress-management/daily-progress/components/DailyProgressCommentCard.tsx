@@ -1,6 +1,7 @@
 import React from "react";
 import CustomButton from "@/components/ui/CustomButton";
 import TemplateTextarea from "@/components/ui/TemplateTextarea";
+import { useDailyProgressTranslation } from "../locales";
 
 export interface CommentSectionProps {
   comment?: string;
@@ -23,18 +24,20 @@ export function CommentSection({
   isEditMode = false,
   isSaving = false,
 }: CommentSectionProps) {
+  const { t } = useDailyProgressTranslation();
+
   return (
     <div className="space-y-4">
-      <div className="theme-bg-surface rounded-2xl p-5 shadow-xs relative z-0 space-y-3 border-0">
+      <div className="theme-bg-surface theme-radius-card p-5 shadow-xs relative z-0 space-y-3 border-0">
         <TemplateTextarea
           id="comment-textarea"
-          label="Comments"
+          label={t("commentsLabel", "Comments")}
           value={comment}
           onChange={setComment}
           moduleKey="daily_classroom"
           namespace="report_builder_comments"
           initialTemplates={savedComments}
-          placeholder="Enter comment..."
+          placeholder={t("commentsPlaceholder", "Enter comment...")}
           rows={5}
           onSaveShortcut={onMakeReport}
           onSubmitShortcut={onAddToRecord}
@@ -46,14 +49,20 @@ export function CommentSection({
           <CustomButton
             type="button"
             size="lg"
-            variant={isEditMode ? "primary" : "surface"}
+            variant={isEditMode ? "primary" : "app"}
             loading={isSaving}
-            loadingText={isEditMode ? "Updating Report..." : "Saving..."}
+            loadingText={
+              isEditMode
+                ? t("updatingReport", "Updating Report...")
+                : t("saving", "Saving...")
+            }
             icon={false}
             onClick={onAddToRecord}
-            className="flex-1 lg:flex-initial lg:w-auto lg:min-w-[180px] shadow-md hover:shadow-lg text-xs sm:text-sm md:text-base px-2 sm:px-4"
+            className="flex-1 lg:flex-initial lg:w-auto lg:min-w-[180px] shadow-md hover:shadow-lg border-0 ring-0 text-xs sm:text-sm md:text-base px-2 sm:px-4"
           >
-            {isEditMode ? "Confirm Edit" : "Add to Record"}
+            {isEditMode
+              ? t("confirmEdit", "Confirm Edit")
+              : t("addToRecord", "Add to Record")}
           </CustomButton>
 
           <CustomButton
@@ -62,9 +71,9 @@ export function CommentSection({
             variant="primary"
             onClick={onMakeReport}
             data-shortcut="make-report"
-            className="flex-1 lg:flex-initial lg:w-auto lg:min-w-[180px] shadow-md hover:shadow-lg text-xs sm:text-sm md:text-base px-2 sm:px-4"
+            className="flex-1 lg:flex-initial lg:w-auto lg:min-w-[180px] shadow-md hover:shadow-lg border-0 ring-0 text-xs sm:text-sm md:text-base px-2 sm:px-4"
           >
-            Make Report
+            {t("makeReport", "Make Report")}
           </CustomButton>
         </div>
       )}

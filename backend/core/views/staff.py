@@ -676,6 +676,11 @@ class StaffAttendanceViewSet(viewsets.ModelViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         institution = resolve_request_institution(request, request.user)
+        if not institution:
+            return Response(
+                {"error": "Active institution scope is required to record staff attendance."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         date_val = serializer.validated_data.get('date', timezone.now().date())
         records = serializer.validated_data.get('records', [])

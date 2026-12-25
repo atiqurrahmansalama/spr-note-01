@@ -3,6 +3,7 @@ import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { TabSwitcher } from '@/components/ui';
 import CustomButton from '@/components/ui/CustomButton';
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch';
+import ViewModeToggle from '@/components/ui/ViewModeToggle';
 import DailyClassroomFilterControls from './components/DailyClassroomFilterControls';
 import { PageContainer } from '@/components/layout';
 import {
@@ -22,6 +23,7 @@ import useDailyClassroomFilters from './hooks/useDailyClassroomFilters';
 import { getClassroomTodayDate } from '@/constants/calendarConstants';
 import { doesLessonMatchClass, getClassId, normalizeToISODate } from './utils/dailyClassroomUtils';
 import { HubTabSkeletonLoader, DrawerFallbackSkeleton } from './components';
+import { useLessonManagementTranslation } from './lesson-management/locales';
 import AccessDeniedView from '@/components/common/AccessDeniedView';
 
 // ── Lazy-Loaded Feature Views & Drawers for Instant Sub-50ms Mounts ──────────
@@ -111,6 +113,7 @@ export default function DailyClassroomHubView({
   const { activeTenantId } = useTenant();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const { isSectionEnabled } = useFeatureControl();
+  const { t: tLesson } = useLessonManagementTranslation();
   const tenantId = activeTenantId || 'default';
 
   const location = useLocation();
@@ -139,7 +142,13 @@ export default function DailyClassroomHubView({
   const isBookAllowed = isSectionEnabled('progress_mode_book');
 
   const rawTabs = useMemo(() => {
-    if (!isProgressHub) return LESSON_MANAGEMENT_TABS;
+    if (!isProgressHub) {
+      return [
+        { id: 'LESSON', label: tLesson('tabs.dailyLessons', 'Daily Lessons'), icon: BookOpenIcon, path: '/studies/daily-lessons', featureKey: 'lesson_tab_daily_lessons' },
+        { id: 'LESSON_ASSESSMENT', label: tLesson('tabs.assessments', 'Lesson Assessments'), icon: ChecklistIcon, path: '/studies/lesson-assessments', featureKey: 'lesson_tab_assessments' },
+        { id: 'LESSON_ANALYTICS', label: tLesson('tabs.analytics', 'Analytics'), icon: TrendingUpIcon, path: '/studies/lesson-analytics', featureKey: 'lesson_tab_analytics' },
+      ];
+    }
     const dailyProgressPath = !isQuranAllowed && isBookAllowed
       ? '/studies/daily-progress/book'
       : '/studies/daily-progress/quran';
@@ -147,13 +156,13 @@ export default function DailyClassroomHubView({
       { id: 'PROGRESS', label: 'Daily Progress', icon: TrendingUpIcon, path: dailyProgressPath, featureKey: 'progress_tab_daily_progress' },
       { id: 'PROGRESS_ASSESSMENT', label: 'Progress Reports', icon: ChecklistIcon, path: '/studies/progress-reports/records', featureKey: 'progress_tab_reports' },
     ];
-  }, [isProgressHub, isQuranAllowed, isBookAllowed]);
+  }, [isProgressHub, isQuranAllowed, isBookAllowed, tLesson]);
 
   const activeTabs = useMemo(() => {
     return rawTabs.filter((tab) => !tab.featureKey || isSectionEnabled(tab.featureKey));
   }, [rawTabs, isSectionEnabled]);
 
-  const hubTitle = isProgressHub ? 'Progress Management' : 'Lesson Management';
+  const hubTitle = isProgressHub ? 'Progress Management' : tLesson('hubTitle', 'Lesson Management');
   const HubIcon = isProgressHub ? TrendingUpIcon : BookOpenIcon;
 
   const [searchParams] = useSearchParams();
@@ -175,6 +184,19 @@ export default function DailyClassroomHubView({
   });
 
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set([activeTab]));
+  const [lessonViewMode, setLessonViewMode] = useState<'table' | 'grid'>(() => {
+    try {
+      return localStorage.getItem('spr_lesson_mgmt_view_mode') === 'grid' ? 'grid' : 'table';
+    } catch {
+      return 'table';
+    }
+  });
+  const handleLessonViewModeChange = useCallback((mode: 'table' | 'grid') => {
+    setLessonViewMode(mode);
+    try {
+      localStorage.setItem('spr_lesson_mgmt_view_mode', mode);
+    } catch {}
+  }, []);
   const isNavigatingToEditRef = useRef(false);
 
   useEffect(() => {
@@ -1028,7 +1050,11 @@ export default function DailyClassroomHubView({
   ]);
 
   return (
-    <PageContainer isEmbedded={isEmbedded} className="space-y-4">
+    <PageContainer
+      isEmbedded={isEmbedded}
+      size={isProgressHub && activeTab === 'PROGRESS' ? 'medium' : 'wide'}
+      className="space-y-4"
+    >
       {/* 1. Unified Compact Tab Switcher (Zero Big Header & Zero Collapse Button across Lesson & Progress Management) */}
       {!hideHeader && (
         isProgressHub ? (
@@ -1111,6 +1137,16 @@ export default function DailyClassroomHubView({
             setSelectedSectionId('');
             setSelectedGroupId('');
           }}
+          footerActions={
+            activeTab === 'LESSON' ||
+            activeTab === 'LESSON_ASSESSMENT' ||
+            activeTab === 'ASSESSMENT' ? (
+              <ViewModeToggle
+                viewMode={lessonViewMode}
+                onChange={handleLessonViewModeChange}
+              />
+            ) : undefined
+          }
         />
       )}
 
@@ -1123,6 +1159,8 @@ export default function DailyClassroomHubView({
           <Suspense fallback={<HubTabSkeletonLoader />}>
             <LessonDeliveryManagementView
               hideFilters={true}
+              viewMode={lessonViewMode}
+              onViewModeChange={handleLessonViewModeChange}
               filterProps={sharedFilterProps}
               filteredLessons={filteredLessons}
               lessonMetrics={lessonMetrics}
@@ -1148,6 +1186,8 @@ export default function DailyClassroomHubView({
           <Suspense fallback={<HubTabSkeletonLoader />}>
             <StudentAssessmentManagementView
               hideFilters={true}
+              viewMode={lessonViewMode}
+              onViewModeChange={handleLessonViewModeChange}
               filterProps={sharedFilterProps}
               assessmentRows={assessmentRows}
               assessmentMetrics={assessmentMetrics}

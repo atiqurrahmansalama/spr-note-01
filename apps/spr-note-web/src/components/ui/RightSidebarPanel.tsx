@@ -5,6 +5,7 @@ import PanelResizer from './PanelResizer';
 import IconButton from './IconButton';
 import NavigationBackButton from './NavigationBackButton';
 import { resolveRouteMeta } from '../layout/routeMeta';
+import { useTranslation } from '@/i18n';
 
 /**
  * Standard Width Presets for Right Sidebar Drawer (in pixels)
@@ -99,13 +100,19 @@ export default function RightSidebarPanel({
   bodyClassName = '',
 }: RightSidebarPanelProps) {
   const location = useLocation();
+  const { t } = useTranslation('navigation');
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const touchStartTimeRef = useRef<number | null>(null);
 
   // Resolve active parent route title reactively for the drawer's NavigationBackButton history menu
   const parentRouteMeta = resolveRouteMeta(location.pathname, location.search);
-  const parentRouteTitle = parentRouteMeta?.title || 'Parent View';
+  const rawParentTitle = parentRouteMeta?.title || 'Parent View';
+  const parentRouteTitle = t(`routeLabels.${rawParentTitle}`, rawParentTitle === 'Parent View' ? t('drawerParentView', 'Parent View') : rawParentTitle);
+  const localizedTitle =
+    typeof title === 'string'
+      ? t(`routeLabels.${title.trim()}`, title)
+      : title;
 
   // ESC key listener to close drawer
   useEffect(() => {
@@ -159,10 +166,13 @@ export default function RightSidebarPanel({
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      style={width ? { width: typeof width === 'number' ? `${width}px` : width } : undefined}
-      className={`w-full h-full flex flex-col theme-bg-app text-left overflow-visible relative shrink-0 @container max-w-full ${className}`}
+      style={{
+        fontFamily: 'var(--font-active, var(--font-sans, inherit))',
+        ...(width ? { width: typeof width === 'number' ? `${width}px` : width } : {}),
+      }}
+      className={`w-full h-full flex flex-col theme-bg-app text-left overflow-visible relative shrink-0 @container max-w-full shadow-[0_-8px_24px_-6px_rgba(15,23,42,0.12),-8px_0_24px_-12px_rgba(15,23,42,0.10)] dark:shadow-[0_-10px_28px_-6px_rgba(0,0,0,0.55),-10px_0_28px_-12px_rgba(0,0,0,0.45)] z-30 ${className}`}
       role="region"
-      aria-label={typeof title === 'string' ? title : 'Right Sidebar Panel'}
+      aria-label={typeof localizedTitle === 'string' ? localizedTitle : t('drawerRegionLabel', 'Right Sidebar Panel')}
     >
       {/* Universal Left Drag Resizer Handle */}
       {onStartResize && (
@@ -174,8 +184,8 @@ export default function RightSidebarPanel({
         />
       )}
 
-      {/* ─── Top Header Bar (Matching Left Screen Block Header navigation pattern) ─── */}
-      <div className="theme-bg-surface border-b theme-border px-3 @sm:px-5 py-2 @sm:py-2.5 flex items-center justify-between shrink-0 shadow-md gap-2 h-[48px] @sm:h-[52px]">
+      {/* ─── Top Header Bar (Subtle elevation clearly separating from project header) ─── */}
+      <div className="theme-bg-surface border-0 px-3 @sm:px-5 py-2 @sm:py-2.5 flex items-center justify-between shrink-0 gap-2 h-[48px] @sm:h-[52px] relative z-10 shadow-[inset_0_1px_0_rgba(15,23,42,0.06),0_4px_14px_-4px_rgba(15,23,42,0.10)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_18px_-4px_rgba(0,0,0,0.45)]">
         {/* Left: Clean Icon Back Button (with Long-Press History Menu) + Current Title only */}
         <div className="flex items-center gap-2 @sm:gap-2.5 min-w-0 flex-1">
           {/* Back Button with Long-Press history support */}
@@ -188,7 +198,7 @@ export default function RightSidebarPanel({
           )}
 
           {Icon && (
-            <div className="w-7 h-7 rounded-xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0 border border-[var(--accent-main)]/20 shadow-xs">
+            <div className="w-7 h-7 rounded-xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0 border-0 shadow-2xs">
               <Icon className="w-3.5 h-3.5" />
             </div>
           )}
@@ -196,7 +206,7 @@ export default function RightSidebarPanel({
           {/* Current Page Name Only (No category, No subtitle) */}
           <div className="flex items-center gap-1.5 min-w-0 truncate">
             <span className="text-xs @sm:text-sm font-bold theme-text-primary truncate">
-              {title}
+              {localizedTitle}
             </span>
           </div>
         </div>
@@ -212,8 +222,8 @@ export default function RightSidebarPanel({
               size="sm"
               variant="sub"
               onClick={() => onClose && onClose()}
-              ariaLabel="Close Panel"
-              title="Close Panel (Esc)"
+              ariaLabel={t('drawerClosePanel', 'Close Panel')}
+              title={t('drawerClosePanelShortcut', 'Close Panel (Esc)')}
               className="hover:!text-rose-400 dark:hover:!text-rose-400/90 hover:!border-rose-400/20 hover:!bg-rose-500/[0.08] active:!bg-rose-500/[0.14]"
             />
           )}
@@ -235,7 +245,7 @@ export default function RightSidebarPanel({
 
       {/* ─── Sticky Footer ────────────────────────────────────────── */}
       {(footer || onSave || formId) && (
-        <div className="theme-bg-surface border-t theme-border p-3.5 sm:p-4 pb-6 sm:pb-8 shrink-0">
+        <div className="theme-bg-surface border-0 shadow-[0_-4px_14px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-6px_18px_-6px_rgba(0,0,0,0.38)] p-3.5 sm:p-4 pb-6 sm:pb-8 shrink-0">
           {footer ? (
             footer
           ) : (
@@ -244,9 +254,9 @@ export default function RightSidebarPanel({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl border theme-border theme-text-secondary hover:theme-text-primary hover:theme-bg-sub transition-colors cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl border-0 theme-bg-app theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/50 transition-colors cursor-pointer"
                 >
-                  {cancelLabel}
+                  {cancelLabel === 'Cancel' ? t('drawerCancel', 'Cancel') : cancelLabel}
                 </button>
               )}
               <button
@@ -256,7 +266,7 @@ export default function RightSidebarPanel({
                 disabled={isSaveDisabled || isSubmitting}
                 className="px-4 py-2 text-xs font-bold rounded-xl theme-bg-accent text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5"
               >
-                {isSubmitting ? 'Saving...' : saveLabel}
+                {isSubmitting ? t('drawerSaving', 'Saving...') : (saveLabel === 'SAVE' ? t('drawerSave', 'SAVE') : saveLabel)}
               </button>
             </div>
           )}

@@ -8,6 +8,20 @@ export interface FilterBoxScopeItem {
 }
 
 /**
+ * Canonical global FilterBox 4-column responsive container grid.
+ * Displays 2 filters per row on compact containers and 4 per row on wide containers (>= 760px).
+ */
+export const FILTER_GRID_4COL_CLASS =
+  'grid grid-cols-2 @[760px]:grid-cols-4 gap-3 w-full items-end';
+
+/**
+ * Canonical compact FilterBox grid when fewer than 3 filters exist.
+ * Keeps inputs at natural 2-column width on wide containers rather than stretching full width.
+ */
+export const FILTER_GRID_COMPACT_CLASS =
+  'grid grid-cols-2 gap-3 w-full @[760px]:w-auto @[760px]:flex-1 @[760px]:max-w-xl items-end';
+
+/**
  * Formats multi-selected scope values into compact FilterBox chip text
  * (e.g. "Class 1, Class 2 +3").
  */
@@ -132,6 +146,12 @@ export interface FilterBoxProps {
   /** Overflow 3-dot ActionMenu rendered strictly as the rightmost control in the footer toolbar */
   actionMenu?: React.ReactNode;
 
+  /**
+   * When true, renders footerActions / Reset / More / ActionMenu inline on the same row as primaryRow
+   * on wide containers (>= 760px), ideal when fewer than 4 filters are present.
+   */
+  inlineActions?: boolean;
+
   /** Bottom content slot (e.g. Table action toolbars, result metrics, batch controls, or inline items if in 'bar' mode) */
   children?: React.ReactNode | ((props: FilterBoxRenderProps) => React.ReactNode);
 }
@@ -170,6 +190,7 @@ export default function FilterBox({
   refreshLabel = 'Refresh',
   footerActions,
   actionMenu,
+  inlineActions = false,
   children,
 }: FilterBoxProps) {
   const [internalExpanded, setInternalExpanded] = useState<boolean>(() => {
@@ -195,7 +216,10 @@ export default function FilterBox({
   if (variant === 'bar') {
     const barChildren = typeof children === 'function' ? children({ moreButton: null, isExpanded: false, hasVisibleScope: false }) : children;
     return (
-      <div className={`flex items-center gap-2 py-0.5 min-w-0 max-w-full flex-1 flex-wrap ${className}`}>
+      <div
+        data-component="filter-box"
+        className={`flex items-center gap-2 py-0.5 min-w-0 max-w-full flex-1 flex-wrap ${className}`}
+      >
         <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
           {primaryRow || barChildren}
         </div>
@@ -204,7 +228,7 @@ export default function FilterBox({
           <button
             type="button"
             onClick={effectiveReset}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border-0 theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs hover:theme-bg-elevated select-none"
+            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border-0 ring-0 theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shrink-0 hover:theme-bg-elevated select-none outline-none"
             title="Reset all active filters"
           >
             <CloseIcon className="w-3 h-3 theme-accent" />
@@ -246,7 +270,7 @@ export default function FilterBox({
       <button
         type="button"
         onClick={handleToggle}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary border-0 shadow-2xs transition-colors cursor-pointer active:scale-95 text-xs font-semibold select-none ${customClass}`}
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary border-0 ring-0 transition-colors cursor-pointer active:scale-95 text-xs font-semibold select-none outline-none ${customClass}`}
         title={isExpanded ? hideMoreLabel : moreLabel}
       >
         <span>{isExpanded ? hideMoreLabel : moreLabel}</span>
@@ -262,7 +286,7 @@ export default function FilterBox({
       <button
         type="button"
         onClick={effectiveReset}
-        className="flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary border-0 transition-colors cursor-pointer text-xs font-semibold select-none shadow-2xs"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary border-0 ring-0 transition-colors cursor-pointer text-xs font-semibold select-none outline-none"
         title="Reset active filters"
       >
         <CloseIcon className="w-3 h-3 theme-accent" />
@@ -285,13 +309,35 @@ export default function FilterBox({
         })
       : children;
 
+  const hasFooterControls =
+    (collapsible && hasSecondary) ||
+    Boolean(footerActions) ||
+    Boolean(actionMenu) ||
+    ((hasActiveFilters || effectiveCount > 0) && Boolean(effectiveReset));
+
   const content = (
     <>
-      {/* 1. Primary Row (Always Visible) */}
-      {primaryRow && (
-        <div className="w-full min-w-0">
-          {primaryRow}
+      {/* 1. Primary Row (supports inline trailing actions when < 4 filters on wide containers) */}
+      {primaryRow && inlineActions && !children && hasFooterControls ? (
+        <div className="flex flex-col @[760px]:flex-row @[760px]:items-end @[760px]:justify-between gap-3 w-full min-w-0">
+          <div className="w-full min-w-0 @[760px]:flex-1">{primaryRow}</div>
+          <div className="flex items-center justify-between @[760px]:justify-end gap-2 shrink-0 flex-wrap select-none">
+            <div className="flex items-center gap-2 flex-wrap">
+              {footerActions}
+              {renderResetButton()}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap ms-auto @[760px]:ms-0">
+              {renderMoreButton()}
+              {actionMenu}
+            </div>
+          </div>
         </div>
+      ) : (
+        primaryRow && (
+          <div className="w-full min-w-0">
+            {primaryRow}
+          </div>
+        )
       )}
 
       {/* 2. Secondary Collapsible Row (Clean grid flow, zero border line separating primary and secondary) */}
@@ -315,29 +361,26 @@ export default function FilterBox({
       {/* 4. Bottom Content / Children (Toolbars, Metrics, Routine Periods, etc.) */}
       {renderedChildren}
 
-      {/* 5. Unified Action Bar: Left = [footerActions (QR Check-In, Take Attendance) + Reset] | Right = [More Filters -> 3-Dot ActionMenu] */}
-      {!children &&
-        ((collapsible && hasSecondary) ||
-          Boolean(footerActions) ||
-          Boolean(actionMenu) ||
-          ((hasActiveFilters || effectiveCount > 0) && Boolean(effectiveReset))) && (
-          <div className="pt-1.5 flex items-center justify-between gap-2 flex-wrap text-xs select-none animate-fade-in">
-            <div className="flex items-center gap-2 flex-wrap">
-              {footerActions}
-              {renderResetButton()}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap ms-auto">
-              {renderMoreButton()}
-              {actionMenu}
-            </div>
+      {/* 5. Unified Action Bar: Left = [footerActions + Reset] | Right = [More Filters -> 3-Dot ActionMenu] */}
+      {!children && !inlineActions && hasFooterControls && (
+        <div className="pt-1.5 flex items-center justify-between gap-2 flex-wrap text-xs select-none animate-fade-in">
+          <div className="flex items-center gap-2 flex-wrap">
+            {footerActions}
+            {renderResetButton()}
           </div>
-        )}
+          <div className="flex items-center gap-2 flex-wrap ms-auto">
+            {renderMoreButton()}
+            {actionMenu}
+          </div>
+        </div>
+      )}
     </>
   );
 
   if (showCardWrapper) {
     return (
       <div
+        data-component="filter-box"
         className={`@container p-3 sm:p-4 theme-radius-card theme-bg-surface theme-border-surface shadow-xs space-y-3 w-full min-w-0 ${className}`}
       >
         {content}
@@ -346,7 +389,10 @@ export default function FilterBox({
   }
 
   return (
-    <div className={`@container w-full min-w-0 space-y-3 ${className}`}>
+    <div
+      data-component="filter-box"
+      className={`@container w-full min-w-0 space-y-3 ${className}`}
+    >
       {content}
     </div>
   );

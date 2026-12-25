@@ -119,7 +119,7 @@ export default function Pagination({
 
   return (
     <div className={`@container w-full ${className}`}>
-      <div className="px-4 py-2.5 rounded-2xl theme-bg-surface border-0 shadow-xs flex flex-col @[560px]:flex-row items-center justify-between gap-3 text-xs theme-text-secondary select-none">
+      <div className="px-1 py-2 bg-transparent border-0 flex flex-col @[560px]:flex-row items-center justify-between gap-3 text-xs theme-text-secondary select-none">
         {/* Item Count Summary */}
         {showItemCount && (
           <div className="flex items-center gap-1.5 order-1 @[560px]:order-1 font-medium">

@@ -514,11 +514,7 @@ export default function PeriodSlotsManagementView({
       {/* Reusable Container-Responsive FilterBox Toolbar */}
       <RoutineCurriculumToolbar
         showSearch={false}
-        primaryGridClassName={
-          showSectionFilter
-            ? 'grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-4'
-            : 'grid-cols-1 @[480px]:grid-cols-3'
-        }
+        primaryGridClassName="grid grid-cols-2 @[760px]:grid-cols-4 gap-3 w-full items-end"
         primaryFilters={
           <>
             <CustomSelect
@@ -626,6 +622,9 @@ export default function PeriodSlotsManagementView({
         <DataTable
           columns={tableColumns}
           data={paginatedSlots}
+          showSerial={true}
+          serialHeader={t('slLabel', 'SL')}
+          startIndex={(currentPage - 1) * pageSize + 1}
           isLoading={loading}
           loadingMessage={t('loadingPeriodSlots', 'Loading period schedule slots...')}
           keyExtractor={(s: PeriodSlot, idx: number) => s.id || `slot_${idx}`}

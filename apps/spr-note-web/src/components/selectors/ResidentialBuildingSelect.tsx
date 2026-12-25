@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import CustomSelect from '../ui/CustomSelect';
 import { BuildingOfficeIcon } from '../ui/Icons';
-import { residentialStore } from '@/stores/residentialStore';
-import { useTenant } from '../../context/TenantContext';
+import { getResidentialBuildings } from '@/api/residential';
 import type { ResidentialBuilding } from '@/types/residential';
 
 export interface ResidentialBuildingSelectProps {
@@ -24,6 +23,7 @@ export interface ResidentialBuildingSelectProps {
 
 /**
  * Universal Enterprise Residential Building Selector
+ * Hydrates directly from the Django REST API when `buildings` prop is not passed.
  */
 export default function ResidentialBuildingSelect({
   value,
@@ -36,12 +36,11 @@ export default function ResidentialBuildingSelect({
   allLabel = 'All Buildings',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   size = 'md',
   icon = BuildingOfficeIcon,
   ...rest
 }: ResidentialBuildingSelectProps) {
-  const { activeTenantId } = useTenant();
   const [internalBuildings, setInternalBuildings] = useState<ResidentialBuilding[]>([]);
 
   useEffect(() => {
@@ -50,19 +49,31 @@ export default function ResidentialBuildingSelect({
       return;
     }
 
-    const loadBuildings = () => {
-      const list = residentialStore.getBuildings(activeTenantId);
-      setInternalBuildings(list || []);
+    let active = true;
+    const loadBuildings = async () => {
+      try {
+        const res = await getResidentialBuildings();
+        const list = Array.isArray(res) ? res : Array.isArray(res?.results) ? res.results : [];
+        if (active) setInternalBuildings(list);
+      } catch {
+        if (active) setInternalBuildings([]);
+      }
     };
 
-    loadBuildings();
-    window.addEventListener('spr_residential_updated', loadBuildings);
-    return () => window.removeEventListener('spr_residential_updated', loadBuildings);
-  }, [propBuildings, activeTenantId]);
+    void loadBuildings();
+    const onUpdated = () => void loadBuildings();
+    window.addEventListener('spr_residential_updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('spr_residential_updated', onUpdated);
+    };
+  }, [propBuildings]);
 
   let buildingList = propBuildings && Array.isArray(propBuildings) ? propBuildings : internalBuildings;
   if (branchId && branchId !== 'ALL') {
-    buildingList = buildingList.filter((b) => b.branch === branchId || (b as any).branch_id === branchId);
+    buildingList = buildingList.filter(
+      (b) => String(b.branch || '') === String(branchId) || String((b as any).branch_id || '') === String(branchId)
+    );
   }
 
   const options: Array<{ value: string; label: string; raw?: ResidentialBuilding }> = [];

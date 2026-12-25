@@ -17,6 +17,7 @@ import { formatShortDateLabel, generateDateRange } from '../utils/examScheduleUt
 import InvigilationDutyDrawerForm from './InvigilationDutyDrawerForm';
 import { SubjectMatrixHeader } from '../subject-routine';
 import { UniversalAutoPopulateDrawer } from '../../../../components/ui/auto-populate';
+import { useExamSchedulesTranslation } from '../../locales';
 
 /**
  * InvigilationScheduleView
@@ -30,6 +31,7 @@ import { UniversalAutoPopulateDrawer } from '../../../../components/ui/auto-popu
  * - Zero hardcoded colors, zero dead code, and zero emojis in UI
  */
 export default function InvigilationScheduleView({ initialExamId = null }) {
+  const { t } = useExamSchedulesTranslation();
   const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const {
@@ -419,7 +421,7 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
       // ─── 1. Exam Date ─────────────────────────────────────────────────────
       {
         key: 'examDate',
-        title: 'Exam Date',
+        title: t('examDate', 'Exam Date'),
         headerClassName: 'w-[25%] min-w-[150px]',
         className: 'w-[25%] min-w-[150px] align-middle',
         render: (slot) => (
@@ -430,7 +432,7 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
                 {formatShortDateLabel(slot.examDate)}
               </span>
             </div>
-            <div className="text-[11px] theme-text-secondary font-mono pl-5">
+            <div className="text-[11px] theme-text-secondary font-mono ps-5">
               {slot.examDate}
             </div>
           </div>
@@ -440,7 +442,7 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
       // ─── 2. Schedule / Timing ─────────────────────────────────────────────
       {
         key: 'schedule',
-        title: 'Schedule / Timing',
+        title: t('colScheduleTiming', 'Schedule / Timing'),
         headerClassName: 'w-[35%] min-w-[180px]',
         className: 'w-[35%] min-w-[180px] align-middle',
         render: (slot) => (
@@ -450,7 +452,7 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
                 {slot.shiftName || 'Shift 1'}
               </span>
               {slot.roomNo && (
-                <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded theme-bg-sub border theme-border font-sans font-semibold theme-text-secondary">
+                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full theme-bg-app border-0 font-sans font-semibold theme-text-secondary">
                   <BuildingLibraryIcon className="w-3 h-3 theme-accent" />
                   <span>{slot.roomNo}</span>
                 </span>
@@ -470,21 +472,21 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
       // ─── 3. Invigilator ───────────────────────────────────────────────────
       {
         key: 'invigilator',
-        title: 'Invigilator',
+        title: t('colInvigilator', 'Invigilator'),
         headerClassName: 'w-[30%] min-w-[160px]',
         className: 'w-[30%] min-w-[160px] align-middle',
         render: (slot) => {
           if (!slot.invigilatorName && !slot.invigilatorId) {
             return (
-              <span className="text-[11px] px-2.5 py-1 rounded-md theme-bg-sub theme-text-secondary border theme-border opacity-70 italic inline-block">
-                Unassigned
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full theme-bg-app theme-text-secondary border-0 opacity-75 italic inline-block">
+                {t('unassigned', 'Unassigned')}
               </span>
             );
           }
 
           return (
             <div className="flex items-center gap-2.5 min-w-0 py-1">
-              <div className="w-7 h-7 rounded-full theme-bg-accent-soft theme-accent flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs border theme-border">
+              <div className="w-7 h-7 rounded-full theme-bg-accent-soft theme-accent flex items-center justify-center text-xs font-bold shrink-0 border-0">
                 <UserIcon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -492,7 +494,7 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
                   {slot.invigilatorName || `Teacher #${slot.invigilatorId}`}
                 </div>
                 <div className="text-[10px] theme-text-secondary font-medium truncate">
-                  Hall Duty Supervisor
+                  {t('hallDutySupervisor', 'Hall Duty Supervisor')}
                 </div>
               </div>
             </div>
@@ -503,22 +505,27 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
       // ─── 4. Actions ───────────────────────────────────────────────────────
       {
         key: 'actions',
-        title: 'Actions',
+        title: t('colActions', 'Actions'),
+        sticky: false,
         align: 'right',
-        headerClassName: 'w-20 min-w-[80px] text-right',
-        className: 'w-20 min-w-[80px] text-right align-middle',
+        headerClassName: 'w-20 min-w-[80px] text-end !bg-transparent',
+        className: 'w-20 min-w-[80px] text-end align-middle !bg-transparent',
         render: (slot) => (
           <ActionMenu
+            variant="ghost"
             items={[
               {
-                label: slot.invigilatorId || slot.invigilatorName ? 'Change Invigilator' : 'Assign Invigilator',
+                label:
+                  slot.invigilatorId || slot.invigilatorName
+                    ? t('changeInvigilator', 'Change Invigilator')
+                    : t('assignInvigilator', 'Assign Invigilator'),
                 icon: EditIcon,
                 onClick: () => handleOpenDutyDrawer(slot),
               },
               ...(slot.invigilatorId || slot.invigilatorName
                 ? [
                     {
-                      label: 'Clear Duty',
+                      label: t('clearDuty', 'Clear Duty'),
                       icon: TrashIcon,
                       danger: true,
                       onClick: () => handleClearSlotInvigilator(slot),
@@ -530,19 +537,18 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
         ),
       },
     ];
-  }, [handleOpenDutyDrawer, handleClearSlotInvigilator]);
+  }, [handleOpenDutyDrawer, handleClearSlotInvigilator, t]);
 
   return (
-    <div className="space-y-4 animate-fade-in text-left">
-      {/* ── 1. Unified Control Header: Session & Auto-Populate (Row 1), Date & Invigilator (Row 2) ── */}
+    <div className="space-y-4 animate-fade-in text-start">
+      {/* ── 1. Unified Borderless FilterBox Header ── */}
       <SubjectMatrixHeader
         examOptions={examOptions}
         selectedExamId={selectedExamId}
         setSelectedExamId={setSelectedExamId}
         inlineSessionSelector={false}
         onAutoPopulate={handleOpenAutoPopulateDrawer}
-        autoPopulateLabel="Auto-Populate Roster"
-        autoPopulateTitle="Automatically balance and assign faculty hall invigilation duties across all exam dates and shifts"
+        autoPopulateLabel={t('autoPopulateRoster', 'Auto-Populate Roster')}
         showSearch={false}
         showDepartmentFilter={false}
         showClassFilter={false}
@@ -550,13 +556,12 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
         filterExamDate={filterExamDate}
         setFilterExamDate={setFilterExamDate}
         showTeacherFilter={true}
-        teacherLabel="Invigilator"
+        teacherLabel={t('invigilator', 'Invigilator')}
         filterTeacherId={filterTeacherId}
         setFilterTeacherId={setFilterTeacherId}
         dateFilterOptions={dateFilterOptions}
         totalCount={dutySlots.length}
         filteredCount={filteredSlots.length}
-        itemLabel={filteredSlots.length === 1 ? 'duty slot' : 'duty slots'}
       />
 
       {/* ── 2. Presentation Table ── */}
@@ -564,8 +569,8 @@ export default function InvigilationScheduleView({ initialExamId = null }) {
         columns={columns}
         data={filteredSlots}
         keyExtractor={(slot) => slot.id}
-        emptyTitle="No Invigilation Slots Available"
-        emptySubMessage="No exam dates or routines configured for the selected examination session."
+        emptyTitle={t('noInvigilationTitle', 'No Invigilation Slots Available')}
+        emptySubMessage={t('noInvigilationSub', 'No exam dates or routines configured for the selected examination session.')}
         emptyIcon={UserIcon}
       />
     </div>

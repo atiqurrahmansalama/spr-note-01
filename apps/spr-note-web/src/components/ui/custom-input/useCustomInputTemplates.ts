@@ -64,6 +64,8 @@ export function useCustomInputTemplates({
   const [slashMatch, setSlashMatch] = useState<SlashTriggerMatch | null>(null);
   const [slashDismissedStart, setSlashDismissedStart] = useState<number | null>(null);
   const [slashHighlightedIndex, setSlashHighlightedIndex] = useState<number>(0);
+  // Prevents Enter keyup / focus / setSelectionRange right after inserting a template from re-opening the menu
+  const suppressInspectUntilRef = useRef<number>(0);
 
   const slashFilteredTemplates = useMemo(() => {
     if (!slashMatch) return [];
@@ -118,8 +120,7 @@ export function useCustomInputTemplates({
   };
 
   const inspectSlashCaret = (nextText: string, caretPos: number | null | undefined) => {
-    if (!isSlashTemplatesEnabled) {
-      setSlashMatch(null);
+    if (!isSlashTemplatesEnabled || Date.now() < suppressInspectUntilRef.current) {
       return;
     }
     const nextMatch = detectSlashTemplateMatch(String(nextText ?? ""), caretPos);
@@ -159,6 +160,10 @@ export function useCustomInputTemplates({
   const handleSlashSelectItem = (item: TemplateItem | string) => {
     const startIdx = slashMatch ? slashMatch.startIndex : lastSelectionRef.current.start;
     const endIdx = slashMatch ? slashMatch.endIndex : lastSelectionRef.current.end;
+    suppressInspectUntilRef.current = Date.now() + 280;
+    setSlashMatch(null);
+    setSlashDismissedStart(null);
+    setSlashHighlightedIndex(0);
     const { nextValue, nextCaret } = templateStore.applyTemplateAtCursor(
       item,
       stringValue,
@@ -167,9 +172,6 @@ export function useCustomInputTemplates({
       slashMatch ? { replaceStart: slashMatch.startIndex, replaceEnd: slashMatch.endIndex } : undefined
     );
     applyCursorTemplateInsertion(nextValue, nextCaret);
-    setSlashMatch(null);
-    setSlashDismissedStart(null);
-    setSlashHighlightedIndex(0);
   };
 
   const handleSlashKeyDown = (e: React.KeyboardEvent<any>): boolean => {
@@ -178,6 +180,7 @@ export function useCustomInputTemplates({
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
+      suppressInspectUntilRef.current = Date.now() + 200;
       setSlashDismissedStart(slashMatch.startIndex);
       setSlashMatch(null);
       return true;

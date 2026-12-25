@@ -265,6 +265,9 @@ export default function TriggerMatrixTable({
         header: '',
         align: 'right',
         width: 52,
+        sticky: false,
+        cellClassName: '!bg-transparent',
+        headerClassName: '!bg-transparent',
         render: (rule) => (
           <div className="flex justify-end py-2.5" onClick={(e) => e.stopPropagation()}>
             <ActionMenu

@@ -399,6 +399,7 @@ export interface AcademicHierarchyFilterProps {
   /** Renders fields inline as grid cells (contents) so parent FilterBox owns the grid, or wraps in its own responsive @container grid. */
   inline?: boolean;
   className?: string;
+  leadingSlot?: React.ReactNode;
   trailingSlot?: React.ReactNode;
 }
 
@@ -451,6 +452,7 @@ export default function AcademicHierarchyFilter({
   size = "md",
   inline = false,
   className = "",
+  leadingSlot,
   trailingSlot,
 }: AcademicHierarchyFilterProps) {
   const engine = useAcademicHierarchy({
@@ -664,6 +666,10 @@ export default function AcademicHierarchyFilter({
         size={size}
       />
     );
+  }
+
+  if (leadingSlot) {
+    nodes.unshift(<React.Fragment key="ahf-leading">{leadingSlot}</React.Fragment>);
   }
 
   if (trailingSlot) {

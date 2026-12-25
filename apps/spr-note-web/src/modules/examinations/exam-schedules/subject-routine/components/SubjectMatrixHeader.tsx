@@ -2,7 +2,10 @@ import React, { useMemo } from 'react';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import CustomButton from '../../../../../components/ui/CustomButton';
 import ActionMenu from '../../../../../components/ui/ActionMenu';
-import DataViewToolbar from '../../../../../components/ui/DataViewToolbar';
+import FilterBox, {
+  FILTER_GRID_4COL_CLASS,
+  FILTER_GRID_COMPACT_CLASS,
+} from '../../../../../components/ui/FilterBox';
 import { DepartmentSelect, ClassSelect, TeacherSelect } from '../../../../../components/selectors';
 import TimetableLensSelector, { LENS_MODES } from '../../../../../components/common/TimetableMatrixGrid/TimetableLensSelector';
 import {
@@ -12,17 +15,16 @@ import {
   TrashIcon,
   Squares2X2Icon,
   TableIcon,
-  PrinterIcon,
 } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { SubjectMatrixHeaderProps, ActionMenuItem } from '../types';
 
 /**
  * SubjectMatrixHeader
- * Unified Enterprise Control Header for Subject Exam Routine Matrix and Routine Studio.
- * Reuses the standard DataViewToolbar in Table mode, and switches to dedicated Lens & Class filters in Studio mode.
- * - Active Examination Session selector & primary actions (Routine Studio / Matrix Table view switcher, Auto-Populate, Add, Print)
- * - Single-line unified filter grid
- * - Dynamic live counts, active filter badges, and one-click Reset
+ * Modern Borderless Soft-Surface FilterBox header for Subject Exam Routine Matrix,
+ * Routine Studio, and Invigilation Schedule.
+ * - Zero local search bars (delegated to Global Search Ctrl+K)
+ * - Strictly borderless & container-query responsive (Rule 14 & Rule 17)
  */
 export default function SubjectMatrixHeader({
   examOptions = [],
@@ -31,15 +33,11 @@ export default function SubjectMatrixHeader({
   viewMode = 'table',
   onToggleViewMode,
   onAutoPopulate,
-  autoPopulateLabel = 'Auto-Populate',
+  autoPopulateLabel,
   autoPopulateTitle,
-  onPrint,
   actionMenuItems,
   rightActions,
-  showSearch = true,
-  searchQuery = '',
   setSearchQuery,
-  searchPlaceholder = 'Subject, book, teacher, hall...',
   showDepartmentFilter = true,
   filterDepartmentId = 'ALL',
   setFilterDepartmentId,
@@ -50,26 +48,21 @@ export default function SubjectMatrixHeader({
   filterExamDate = 'ALL',
   setFilterExamDate,
   showTeacherFilter = true,
-  teacherLabel = 'Examiner',
+  teacherLabel,
   filterTeacherId = 'ALL',
   setFilterTeacherId,
   dateFilterOptions = [],
   allAvailableClasses = [],
-  totalCount = 0,
-  totalRowsCount,
-  filteredCount = 0,
-  itemLabel,
   selectedCount = 0,
   onBulkDelete,
-  filterGridClassName,
   inlineSessionSelector = false,
   activeLens = LENS_MODES.ALL,
   setActiveLens,
-  density,
-  setDensity,
 }: SubjectMatrixHeaderProps) {
+  const { t, formatNumber } = useExamSchedulesTranslation();
   const isTableMode = viewMode === 'table';
-  const effectiveTotalCount = totalRowsCount !== undefined ? totalRowsCount : totalCount;
+
+  const resolvedTeacherLabel = teacherLabel || t('examiner', 'Examiner');
 
   const menuItems = useMemo<ActionMenuItem[]>(() => {
     if (actionMenuItems && actionMenuItems.length > 0) {
@@ -80,7 +73,6 @@ export default function SubjectMatrixHeader({
 
   const isFilterActive = isTableMode
     ? Boolean(
-        (showSearch && searchQuery && searchQuery.trim()) ||
         (showDepartmentFilter && filterDepartmentId && filterDepartmentId !== 'ALL') ||
         (showClassFilter && filterClassId && filterClassId !== 'ALL') ||
         (showExamDateFilter && filterExamDate && filterExamDate !== 'ALL') ||
@@ -92,31 +84,19 @@ export default function SubjectMatrixHeader({
       );
 
   const activeFilterCount = [
-    Boolean(showSearch && searchQuery && searchQuery.trim() && isTableMode),
     Boolean(showDepartmentFilter && filterDepartmentId && filterDepartmentId !== 'ALL'),
     Boolean(showClassFilter && filterClassId && filterClassId !== 'ALL'),
     Boolean(showExamDateFilter && filterExamDate && filterExamDate !== 'ALL' && isTableMode),
     Boolean(showTeacherFilter && filterTeacherId && filterTeacherId !== 'ALL' && isTableMode),
   ].filter(Boolean).length;
 
-  const totalGridItemsCount = [
-    showSearch,
+  const visibleFilterCount = [
     inlineSessionSelector,
     showDepartmentFilter,
     showClassFilter,
     showExamDateFilter,
     showTeacherFilter,
   ].filter(Boolean).length;
-
-  const resolvedGridClassName =
-    filterGridClassName ||
-    (totalGridItemsCount <= 2
-      ? 'grid-cols-1 sm:grid-cols-2'
-      : totalGridItemsCount === 3
-      ? 'grid-cols-1 sm:grid-cols-3'
-      : totalGridItemsCount === 4
-      ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
-      : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5');
 
   const handleResetFilters = () => {
     if (setSearchQuery) setSearchQuery('');
@@ -126,244 +106,186 @@ export default function SubjectMatrixHeader({
     if (setFilterTeacherId) setFilterTeacherId('ALL');
   };
 
-  return (
-    <div className="p-3.5 sm:p-4 rounded-2xl border theme-border theme-bg-surface shadow-xs space-y-3.5 text-left animate-fade-in print:hidden">
-      {/* ── 1. Top Section: Active Examination Session & Primary Action Buttons (Line 1) ── */}
-      {!inlineSessionSelector && (
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="w-full sm:w-80 md:w-96">
-            <CustomSelect
-              label="Active Examination Session"
-              options={examOptions}
-              value={selectedExamId}
-              onChange={(val: string) => {
-                setSelectedExamId?.(val);
-              }}
-              placeholder="Select Examination Session..."
-              size="md"
-              required
-            />
-          </div>
+  const sessionSelector = (
+    <CustomSelect
+      label={t('activeExamSession', 'Active Examination Session')}
+      options={examOptions}
+      value={selectedExamId}
+      onChange={(val: string) => setSelectedExamId?.(val)}
+      placeholder={t('selectExamSession', 'Select Examination Session...')}
+      size="md"
+      required
+    />
+  );
 
-          {(onToggleViewMode || onAutoPopulate || menuItems.length > 0 || rightActions || selectedCount > 0) && (
-            <div className="flex items-center gap-2 flex-wrap pb-0.5 shrink-0">
-              {selectedCount > 0 && isTableMode && (
-                <div className="flex items-center gap-2 p-1.5 px-2.5 rounded-xl theme-bg-danger-soft border border-[var(--danger-main)]/30 theme-danger animate-fade-in text-xs font-semibold shadow-2xs">
-                  <span className="font-bold font-mono">{selectedCount} selected</span>
-                  <button
-                    type="button"
-                    onClick={onBulkDelete}
-                    className="p-1 rounded-lg hover:theme-bg-danger-soft theme-danger transition-colors cursor-pointer"
-                    title="Delete Selected Subject Routines"
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
+  const filterControls = (
+    <>
+      {showDepartmentFilter && (
+        <DepartmentSelect
+          label={t('department', 'Department')}
+          value={filterDepartmentId}
+          allowAll={true}
+          allValue="ALL"
+          allLabel={t('allDepartments', 'All Departments')}
+          placeholder={t('allDepartments', 'All Departments')}
+          size="md"
+          onChange={(val: string) => setFilterDepartmentId?.(val || 'ALL')}
+        />
+      )}
+
+      {showClassFilter && (
+        <ClassSelect
+          label={t('classLabel', 'Class')}
+          value={filterClassId}
+          departmentId={filterDepartmentId !== 'ALL' ? filterDepartmentId : ''}
+          classes={allAvailableClasses}
+          allowAll={true}
+          allValue="ALL"
+          allLabel={t('allClasses', 'All Classes')}
+          placeholder={t('allClasses', 'All Classes')}
+          size="md"
+          onChange={(val: string) => setFilterClassId?.(val || 'ALL')}
+        />
+      )}
+
+      {isTableMode && showExamDateFilter && (
+        <CustomSelect
+          label={t('examDate', 'Exam Date')}
+          value={filterExamDate}
+          options={dateFilterOptions}
+          icon={CalendarIcon}
+          placeholder={t('allExamDates', 'All Exam Dates')}
+          size="md"
+          onChange={(val: string) => setFilterExamDate?.(val || 'ALL')}
+        />
+      )}
+
+      {isTableMode && showTeacherFilter && (
+        <TeacherSelect
+          label={resolvedTeacherLabel}
+          value={filterTeacherId}
+          allowAll={true}
+          allValue="ALL"
+          allLabel={
+            resolvedTeacherLabel === t('invigilator', 'Invigilator')
+              ? t('allInvigilators', 'All Invigilators')
+              : t('allExaminers', 'All Examiners')
+          }
+          placeholder={
+            resolvedTeacherLabel === t('invigilator', 'Invigilator')
+              ? t('allInvigilators', 'All Invigilators')
+              : t('allExaminers', 'All Examiners')
+          }
+          icon={UserCheckIcon}
+          size="md"
+          onChange={(val: string) => setFilterTeacherId?.(val || 'ALL')}
+        />
+      )}
+    </>
+  );
+
+  const actionControls = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {selectedCount > 0 && isTableMode && (
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl theme-bg-danger-soft border-0 theme-danger animate-fade-in text-xs font-semibold shadow-2xs">
+          <span className="font-bold font-mono">
+            {t('selectedCount', '{count} selected', { count: formatNumber(selectedCount) })}
+          </span>
+          <button
+            type="button"
+            onClick={onBulkDelete}
+            className="p-1 rounded-lg hover:bg-black/10 theme-danger border-0 transition-colors cursor-pointer"
+            title={t('deleteSelectedRoutines', 'Delete Selected Subject Routines')}
+          >
+            <TrashIcon className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {onAutoPopulate && (
+        <CustomButton
+          type="button"
+          variant="app"
+          size="sm"
+          icon={SparklesIcon}
+          onClick={onAutoPopulate}
+          title={autoPopulateTitle || t('autoPopulate', 'Auto-Populate')}
+          className="border-0 ring-0"
+        >
+          {autoPopulateLabel || t('autoPopulate', 'Auto-Populate')}
+        </CustomButton>
+      )}
+
+      {onToggleViewMode && (
+        <CustomButton
+          type="button"
+          variant="app"
+          size="sm"
+          icon={!isTableMode ? TableIcon : Squares2X2Icon}
+          onClick={onToggleViewMode}
+          className="border-0 ring-0"
+        >
+          {!isTableMode
+            ? t('matrixTable', 'Matrix Table')
+            : t('routineGenerator', 'Routine Generator')}
+        </CustomButton>
+      )}
+
+      {rightActions}
+    </div>
+  );
+
+  return (
+    <FilterBox
+      className="print:hidden"
+      inlineActions={inlineSessionSelector || visibleFilterCount < 3}
+      hasActiveFilters={isFilterActive}
+      activeFilterCount={activeFilterCount}
+      onResetFilters={handleResetFilters}
+      resetLabel={t('reset', 'Reset')}
+      footerActions={actionControls}
+      actionMenu={
+        menuItems.length > 0 ? (
+          <ActionMenu
+            items={menuItems}
+            align="right"
+            size="sm"
+            variant="ghost"
+            ariaLabel={t('moreOptions', 'More Options')}
+            menuClassName="w-48"
+          />
+        ) : undefined
+      }
+      primaryRow={
+        <div className="space-y-3 w-full">
+          {!inlineSessionSelector && (
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-end justify-between gap-3">
+              <div className="w-full @[640px]:max-w-sm">
+                {sessionSelector}
+              </div>
+              {!isTableMode && setActiveLens && (
+                <div className="flex items-center gap-2 shrink-0 justify-end">
+                  <TimetableLensSelector
+                    activeLens={activeLens}
+                    onChange={setActiveLens}
+                  />
                 </div>
               )}
-
-              {onAutoPopulate && (
-                <CustomButton
-                  type="button"
-                  variant="sub"
-                  size="sm"
-                  icon={SparklesIcon}
-                  onClick={onAutoPopulate}
-                  title={autoPopulateTitle || "Automatically generate and populate schedule"}
-                >
-                  {autoPopulateLabel || 'Auto-Populate'}
-                </CustomButton>
-              )}
-
-              {/* View Switcher Button */}
-              {onToggleViewMode && (
-                <CustomButton
-                  type="button"
-                  variant="sub"
-                  size="sm"
-                  icon={!isTableMode ? TableIcon : Squares2X2Icon}
-                  onClick={onToggleViewMode}
-                  title={!isTableMode ? "Switch to Subject Routine Table View" : "Open Interactive 2D Routine Studio"}
-                >
-                  {!isTableMode ? 'Matrix Table' : 'Routine Generator'}
-                </CustomButton>
-              )}
-
-              {rightActions}
-
-              {/* 3-Dot Action Menu (Positioned at the far right) */}
-              {menuItems.length > 0 && (
-                <ActionMenu
-                  items={menuItems}
-                  align="right"
-                  size="sm"
-                  variant="sub"
-                  ariaLabel="Subject Routine Options"
-                  menuClassName="w-48"
-                />
-              )}
             </div>
           )}
-        </div>
-      )}
 
-      {/* ── 2. Integrated Controls & Filters (Line 2) ── */}
-      {isTableMode ? (
-        /* Table Mode: Full Search & Multi-dimension DataViewToolbar */
-        <div className={!inlineSessionSelector ? 'border-t theme-border pt-3.5' : ''}>
-          <DataViewToolbar
-            className="!border-0 !shadow-none !p-0 !bg-transparent"
-            searchLabel="Search"
-            searchQuery={searchQuery}
-            onSearchChange={showSearch ? (val: string) => setSearchQuery?.(val) : null}
-            searchPlaceholder={searchPlaceholder}
-            searchSpanClassName="col-span-1"
-            filterGridClassName={resolvedGridClassName}
-            stackedSwitcher={true}
-            filteredCount={filteredCount}
-            totalCount={effectiveTotalCount}
-            itemLabel={itemLabel || (filteredCount === 1 ? 'subject' : 'subjects')}
-            hasActiveFilters={isFilterActive}
-            onResetFilters={handleResetFilters}
-            activeFilterCount={activeFilterCount}
-            customFilters={
-              <>
-                {inlineSessionSelector && (
-                  <div>
-                    <CustomSelect
-                      label="Active Examination Session"
-                      options={examOptions}
-                      value={selectedExamId}
-                      onChange={(val: string) => setSelectedExamId?.(val)}
-                      placeholder="Select Examination Session..."
-                      size="md"
-                      required
-                    />
-                  </div>
-                )}
-
-                {showDepartmentFilter && (
-                  <div>
-                    <DepartmentSelect
-                      label="Department"
-                      value={filterDepartmentId}
-                      allowAll={true}
-                      allValue="ALL"
-                      allLabel="All Departments"
-                      placeholder="All Departments"
-                      size="md"
-                      onChange={(val: string) => {
-                        setFilterDepartmentId?.(val || 'ALL');
-                      }}
-                    />
-                  </div>
-                )}
-
-                {showClassFilter && (
-                  <div>
-                    <ClassSelect
-                      label="Class"
-                      value={filterClassId}
-                      departmentId={filterDepartmentId !== 'ALL' ? filterDepartmentId : ''}
-                      classes={allAvailableClasses}
-                      allowAll={true}
-                      allValue="ALL"
-                      allLabel="All Classes"
-                      placeholder="All Classes"
-                      size="md"
-                      onChange={(val: string) => setFilterClassId?.(val || 'ALL')}
-                    />
-                  </div>
-                )}
-
-                {showExamDateFilter && (
-                  <div>
-                    <CustomSelect
-                      label="Exam Date"
-                      value={filterExamDate}
-                      options={dateFilterOptions}
-                      icon={CalendarIcon}
-                      placeholder="All Exam Dates"
-                      size="md"
-                      onChange={(val: string) => setFilterExamDate?.(val || 'ALL')}
-                    />
-                  </div>
-                )}
-
-                {showTeacherFilter && (
-                  <div>
-                    <TeacherSelect
-                      label={teacherLabel || 'Examiner'}
-                      value={filterTeacherId}
-                      allowAll={true}
-                      allValue="ALL"
-                      allLabel={`All ${teacherLabel ? `${teacherLabel}s` : 'Examiners'}`}
-                      placeholder={`All ${teacherLabel ? `${teacherLabel}s` : 'Examiners'}`}
-                      icon={UserCheckIcon}
-                      size="md"
-                      onChange={(val: string) => setFilterTeacherId?.(val || 'ALL')}
-                    />
-                  </div>
-                )}
-              </>
+          <div
+            className={
+              visibleFilterCount <= 2
+                ? FILTER_GRID_COMPACT_CLASS
+                : FILTER_GRID_4COL_CLASS
             }
-          />
-        </div>
-      ) : (
-        /* Studio Mode: Department, Class & Lens Switcher Toolbar */
-        <div className="border-t theme-border pt-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Left Side: Dept & Class Filters */}
-          <div className="flex items-center gap-2.5 flex-wrap flex-1">
-            {/* Department Filter */}
-            <div className="w-full sm:w-44">
-              <DepartmentSelect
-                value={filterDepartmentId}
-                allowAll={true}
-                allValue="ALL"
-                allLabel="All Departments"
-                placeholder="All Departments"
-                size="sm"
-                onChange={(val: string) => setFilterDepartmentId?.(val || 'ALL')}
-              />
-            </div>
-
-            {/* Class Filter */}
-            <div className="w-full sm:w-44">
-              <ClassSelect
-                value={filterClassId}
-                departmentId={filterDepartmentId !== 'ALL' ? filterDepartmentId : ''}
-                classes={allAvailableClasses}
-                allowAll={true}
-                allValue="ALL"
-                allLabel="All Classes"
-                placeholder="All Classes"
-                size="sm"
-                onChange={(val: string) => setFilterClassId?.(val || 'ALL')}
-              />
-            </div>
-
-            {/* Reset Filters */}
-            {isFilterActive && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-xs font-semibold theme-text-secondary hover:theme-text-primary px-2 py-1 rounded-lg border theme-border hover:theme-bg-sub transition-colors cursor-pointer"
-              >
-                Reset Filters
-              </button>
-            )}
+          >
+            {inlineSessionSelector && sessionSelector}
+            {filterControls}
           </div>
-
-          {/* Right Side: Lens Switcher */}
-          {setActiveLens && (
-            <div className="flex items-center gap-2 flex-wrap shrink-0 justify-end">
-              <TimetableLensSelector
-                activeLens={activeLens}
-                onChange={setActiveLens}
-              />
-            </div>
-          )}
         </div>
-      )}
-    </div>
+      }
+    />
   );
 }

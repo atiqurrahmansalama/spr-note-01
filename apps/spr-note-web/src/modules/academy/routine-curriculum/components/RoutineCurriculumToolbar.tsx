@@ -1,6 +1,8 @@
 import React from 'react';
-import FilterBox, { type FilterBoxScopeItem } from '@/components/ui/FilterBox';
-import CustomInput from '@/components/ui/custom-input';
+import FilterBox, {
+  FILTER_GRID_4COL_CLASS,
+  type FilterBoxScopeItem,
+} from '@/components/ui/FilterBox';
 import ViewModeToggle from '@/components/ui/ViewModeToggle';
 import { useRoutineCurriculumTranslation } from '../locales';
 
@@ -33,23 +35,16 @@ export interface RoutineCurriculumToolbarProps {
  * shared across Curriculum & Subjects, Period Slots, and Class Routines.
  */
 export default function RoutineCurriculumToolbar({
-  searchQuery = '',
-  onSearchChange,
-  showSearch = true,
-  searchLabel,
-  searchPlaceholder = 'Search...',
   primaryFilters,
   secondaryFilters,
-  primaryGridClassName = 'grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-4',
-  secondaryGridClassName = 'grid-cols-1 @[520px]:grid-cols-2 @[880px]:grid-cols-3',
+  primaryGridClassName = FILTER_GRID_4COL_CLASS,
+  secondaryGridClassName = FILTER_GRID_4COL_CLASS,
   scopeItems = [],
   hasActiveFilters = false,
   activeFilterCount = 0,
   onResetFilters,
   viewMode,
   onViewModeChange,
-  onRefresh,
-  loading = false,
   totalCount,
   entityName,
   storageKey,
@@ -66,67 +61,41 @@ export default function RoutineCurriculumToolbar({
       showCardWrapper={true}
       collapsible={Boolean(secondaryFilters)}
       defaultExpanded={false}
+      inlineActions={!secondaryFilters && !rightActions}
       storageKey={storageKey}
       hasActiveFilters={hasActiveFilters}
       activeFilterCount={activeFilterCount}
       onResetFilters={onResetFilters}
       resetLabel={t('resetFilters', 'Reset')}
+      moreLabel={t('moreFilters', 'More Filters')}
+      hideMoreLabel={t('hideFilters', 'Hide Filters')}
       scopeItems={scopeItems}
       className="!rounded-3xl p-3 @[520px]:p-4"
       primaryRow={
-        <div className={`grid ${primaryGridClassName} gap-2.5 w-full items-end`}>
-          {showSearch && onSearchChange && (
-            <div className="min-w-0 w-full">
-              <CustomInput
-                label={searchLabel || t('searchLabel', 'Search')}
-                type="search"
-                size="md"
-                variant="app"
-                value={searchQuery}
-                onChange={onSearchChange}
-                placeholder={searchPlaceholder}
-                clearable={true}
-              />
-            </div>
-          )}
+        <div className={primaryGridClassName}>
           {primaryFilters}
         </div>
       }
       secondaryRow={
         secondaryFilters ? (
-          <div className={`grid ${secondaryGridClassName} gap-2.5 w-full items-end pt-1`}>
+          <div className={`${secondaryGridClassName} pt-1`}>
             {secondaryFilters}
           </div>
         ) : undefined
       }
-    >
-      {({ moreButton }) => (
-        <div className="pt-1 flex flex-wrap items-center justify-between gap-2.5 w-full min-w-0">
-          <div className="flex items-center gap-2 text-xs font-semibold theme-text-secondary">
-            <span>
-              {t('showing', 'Showing')}{' '}
-              <strong className="theme-text-primary font-bold font-mono">
-                {formatNumber(totalCount)}
-              </strong>{' '}
-              {entityName}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 ml-auto shrink-0">
-            {moreButton}
-            {rightActions}
-
-            {onViewModeChange && (
-              <ViewModeToggle
-                viewMode={normalizedViewMode}
-                onChange={onViewModeChange}
-                tableLabel={t('tableView', 'Table View')}
-                cardsLabel={t('cardsView', 'Cards View')}
-              />
-            )}
-          </div>
+      footerActions={
+        <div className="flex flex-wrap items-center gap-2">
+          {rightActions}
+          {onViewModeChange && (
+            <ViewModeToggle
+              viewMode={normalizedViewMode}
+              onChange={onViewModeChange}
+              tableLabel={t('tableView', 'Table View')}
+              cardsLabel={t('cardsView', 'Cards View')}
+            />
+          )}
         </div>
-      )}
-    </FilterBox>
+      }
+    />
   );
 }

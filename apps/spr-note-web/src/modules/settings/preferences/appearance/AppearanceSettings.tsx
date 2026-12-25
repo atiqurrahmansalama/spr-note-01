@@ -56,7 +56,7 @@ export default function AppearanceSettings({
               <h2 className="text-sm @sm:text-base font-bold theme-text-primary tracking-tight">
                 {t("title", "Appearance & Customization")}
               </h2>
-              <p className="text-xs theme-text-secondary mt-0.5">
+              <p className="hidden @[480px]:block text-xs theme-text-secondary mt-0.5">
                 {t(
                   "subtitle",
                   "Personalize application theme presets, light/dark modes, and typography style."

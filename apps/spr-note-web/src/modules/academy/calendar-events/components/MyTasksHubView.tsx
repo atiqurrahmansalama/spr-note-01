@@ -17,7 +17,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import CustomInput from '../../../../components/ui/custom-input';
+import { useGlobalPageSearch } from '@/hooks/useGlobalPageSearch';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import CustomButton from '../../../../components/ui/CustomButton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -84,8 +84,9 @@ export function MyTasksHubView({
     refreshDuties,
   } = useInstitutionalDuties();
 
-  // Shared Filters
-  const [searchQuery, setSearchQuery] = useState('');
+  // Shared Filters (search powered by top Global Search on full pages)
+  const [globalSearchQuery] = useGlobalPageSearch();
+  const searchQuery = embeddedSurface ? '' : globalSearchQuery;
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('ALL');
 
   // Status Filter Menu Options
@@ -227,25 +228,6 @@ export function MyTasksHubView({
               </span>
             </button>
           )}
-        </div>
-
-        {/* Unified Search Box */}
-        <div className="flex-1 @[640px]:max-w-xs min-w-0">
-          <CustomInput
-            type="search"
-            size="md"
-            variant="app"
-            placeholder={
-              viewScope === 'duties'
-                ? t('searchDuties', 'Search duties...')
-                : viewScope === 'tasks'
-                  ? t('searchPersonalTasks', 'Search personal tasks...')
-                  : t('searchTasks', 'Search duties and personal tasks...')
-            }
-            value={searchQuery}
-            onChange={setSearchQuery}
-            clearable={true}
-          />
         </div>
       </div>
       )}

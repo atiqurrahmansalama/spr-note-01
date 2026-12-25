@@ -19,8 +19,9 @@ import { FloatingActionDock, CustomButton } from '../../components/ui';
 import { CheckIcon, PlusIcon } from '../../components/ui/Icons';
 import DashboardHeader from './components/DashboardHeader';
 import DashboardCustomizerPanel from './components/DashboardCustomizerPanel';
+import { DashboardPreviewBreakpointContext } from './components/DashboardGridEngine';
 import { getSavedLayout, saveLayout, resetLayout, syncDashboardConfigFromCloud } from './widgetRegistry';
-import type { DashboardRole, DashboardLayoutItem, RoleDashboardViewProps } from './types';
+import type { DashboardBreakpoint, DashboardRole, DashboardLayoutItem, RoleDashboardViewProps } from './types';
 import './locales'; // Self-contained 4-language i18n registration
 
 // Dynamically code-split role archetype presentation views to prevent downloading unused role layouts
@@ -34,13 +35,13 @@ const GuardianDashboardView = React.lazy(() => import('./views/GuardianDashboard
 function DashboardLoadingSkeleton() {
   const { t } = useTranslation('dashboard');
   return (
-    <div className="w-full space-y-4 animate-pulse select-none" aria-busy="true" aria-label={t('loadingWorkspace', 'Loading workspace')}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="@container w-full space-y-4 animate-pulse select-none" aria-busy="true" aria-label={t('loadingWorkspace', 'Loading workspace')}>
+      <div className="grid grid-cols-1 @[640px]:grid-cols-2 @[1024px]:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-28 rounded-3xl theme-bg-surface shadow-xs border-0" />
         ))}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 @[1024px]:grid-cols-2 gap-4">
         <div className="h-64 rounded-3xl theme-bg-surface shadow-xs border-0" />
         <div className="h-64 rounded-3xl theme-bg-surface shadow-xs border-0" />
       </div>
@@ -190,8 +191,9 @@ export default function DashboardHubView() {
     }
   }, [roleSlug, isSuperAdmin, effectiveRole, navigate]);
 
-  // Edit mode state for on-screen drag & resize
+  // Edit mode state for on-screen drag & resize + preview breakpoint
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
+  const [editPreviewBreakpoint, setEditPreviewBreakpoint] = useState<DashboardBreakpoint>('desktop');
 
   // Current layout state for the active effective role
   const [currentRoleLayout, setCurrentRoleLayout] = useState<DashboardLayoutItem[]>(() =>
@@ -368,36 +370,51 @@ export default function DashboardHubView() {
         isEditMode={isEditMode}
         onToggleEditMode={() => setIsEditMode(!isEditMode)}
         onOpenCustomizerDrawer={handleOpenCustomizer}
+        editPreviewBreakpoint={editPreviewBreakpoint}
+        onEditPreviewBreakpointChange={setEditPreviewBreakpoint}
       />
 
-      {/* 2. Role-Driven Dynamic View Dispatcher */}
-      <div className={`w-full min-w-0 transition-all duration-300 ${isEditMode ? 'pb-28 sm:pb-32' : ''}`}>
-        <React.Suspense fallback={<DashboardLoadingSkeleton />}>
-          <ActiveViewComponent
-            role={effectiveRole}
-            isEditMode={isEditMode}
-            onOpenWidgetCatalog={handleOpenCustomizer}
-            layoutItems={currentRoleLayout}
-            onUpdateLayout={handleSaveLayout}
-            isFeatureEnabled={effectiveFeatureEnabled}
-            isSuperAdmin={isSuperAdmin}
-          />
-        </React.Suspense>
+      {/* 2. Role-Driven Dynamic View Dispatcher (@container-scoped for accurate Tablet/Mobile previews) */}
+      <div
+        className={`@container w-full min-w-0 transition-[max-width,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] mx-auto ${
+          isEditMode && isSuperAdmin && editPreviewBreakpoint === 'tablet'
+            ? 'max-w-[768px]'
+            : isEditMode && isSuperAdmin && editPreviewBreakpoint === 'mobile'
+            ? 'max-w-[400px]'
+            : ''
+        } ${isEditMode ? 'pb-28 sm:pb-32' : ''}`}
+      >
+        <DashboardPreviewBreakpointContext.Provider
+          value={isEditMode && isSuperAdmin ? editPreviewBreakpoint : null}
+        >
+          <React.Suspense fallback={<DashboardLoadingSkeleton />}>
+            <ActiveViewComponent
+              role={effectiveRole}
+              isEditMode={isEditMode}
+              onOpenWidgetCatalog={handleOpenCustomizer}
+              layoutItems={currentRoleLayout}
+              onUpdateLayout={handleSaveLayout}
+              isFeatureEnabled={effectiveFeatureEnabled}
+              isSuperAdmin={isSuperAdmin}
+            />
+          </React.Suspense>
+        </DashboardPreviewBreakpointContext.Provider>
       </div>
 
-      {/* 3. Reusable Floating Action Dock when Layout Customization is Active */}
+      {/* 3. Reusable Floating Action Dock centered within the main workspace panel */}
       <FloatingActionDock
         visible={isEditMode}
+        positioning="sticky"
         title={t('customizeLayoutTitle', 'Customize Workspace Layout')}
         subtitle={t('customizeLayoutSubtitle', 'Drag handles to reorder, borders to resize')}
         showPulseDot
         extraActions={
           <CustomButton
             size="sm"
-            variant="sub"
+            variant="app"
             icon={PlusIcon}
             onClick={handleOpenCustomizer}
-            className="rounded-xl px-3.5"
+            className="rounded-xl px-3.5 border-0 ring-0"
           >
             {t('addMoreWidgets', 'Add More Widgets')}
           </CustomButton>

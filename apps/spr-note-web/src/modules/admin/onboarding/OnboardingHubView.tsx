@@ -27,7 +27,7 @@ export const OnboardingHubView: React.FC<OnboardingHubViewProps> = ({ embedded =
   const canOnboardAcademy = isSectionEnabled('app_onboarding');
 
   const body = canOnboardAcademy ? (
-    <div className="@container max-w-5xl mx-auto w-full text-left rtl:text-right">
+    <div className="@container w-full text-left rtl:text-right">
       <InstitutionOnboardingForm
         key={`onboarding-academy-${academyResetKey}`}
         isEmbedded={false}
@@ -56,7 +56,7 @@ export const OnboardingHubView: React.FC<OnboardingHubViewProps> = ({ embedded =
     return <div className="@container pb-12">{body}</div>;
   }
 
-  return <PageContainer className="@container pb-12">{body}</PageContainer>;
+  return <PageContainer size="medium" className="@container pb-12">{body}</PageContainer>;
 };
 
 export default OnboardingHubView;

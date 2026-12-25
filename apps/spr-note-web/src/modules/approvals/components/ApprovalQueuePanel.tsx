@@ -305,7 +305,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
 
   return (
     <div className="space-y-4 @container animate-fade-in text-start">
-      {/* Reused FilterBox (Search powered by top Global Search bar) */}
+      {/* Reused FilterBox (Compact inline layout for 2 filters + ViewModeToggle) */}
       <FilterBox
         variant="card"
         showCardWrapper={true}
@@ -317,33 +317,36 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
         scopeItems={scopeItems}
         className="!rounded-3xl p-3 @[520px]:p-4"
         primaryRow={
-          <div className={`grid gap-3 w-full items-end ${domain === 'ALL' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            {domain === 'ALL' && (
+          <div className="flex flex-col @[680px]:flex-row @[680px]:items-end @[680px]:justify-between gap-3 w-full">
+            <div className={`grid gap-3 items-end w-full @[680px]:w-auto @[680px]:flex-1 @[680px]:max-w-xl ${domain === 'ALL' ? 'grid-cols-2' : 'grid-cols-1 @[680px]:max-w-xs'}`}>
+              {domain === 'ALL' && (
+                <CustomSelect
+                  label={t('colDomain', 'Domain')}
+                  value={activeDomainFilter}
+                  onChange={(val: string) => setActiveDomainFilter(val || 'ALL')}
+                  options={domainFilterOptions}
+                  searchable={false}
+                />
+              )}
               <CustomSelect
-                label={t('colDomain', 'Domain')}
-                value={activeDomainFilter}
-                onChange={(val: string) => setActiveDomainFilter(val || 'ALL')}
-                options={domainFilterOptions}
+                label={t('colStatus', 'Status')}
+                value={statusFilter}
+                onChange={(val: string) => setStatusFilter(val || 'PENDING,IN_REVIEW')}
+                options={statusOptions}
                 searchable={false}
               />
-            )}
-            <CustomSelect
-              label={t('colStatus', 'Status')}
-              value={statusFilter}
-              onChange={(val: string) => setStatusFilter(val || 'PENDING,IN_REVIEW')}
-              options={statusOptions}
-              searchable={false}
-            />
+            </div>
+
+            <div className="flex items-center justify-end shrink-0">
+              <ViewModeToggle
+                viewMode={viewMode}
+                onChange={setViewMode}
+                tableLabel={t('tableView', 'Table')}
+                cardsLabel={t('cardGrid', 'Cards')}
+                className="!py-1.5 !px-3 !rounded-xl"
+              />
+            </div>
           </div>
-        }
-        footerActions={
-          <ViewModeToggle
-            viewMode={viewMode}
-            onChange={setViewMode}
-            tableLabel={t('tableView', 'Table')}
-            cardsLabel={t('cardGrid', 'Cards')}
-            className="!py-1.5 !px-3 !rounded-xl"
-          />
         }
       />
 
@@ -380,7 +383,6 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
             data={requests}
             keyExtractor={(item) => item.id}
             onRowClick={(item) => handleOpenReviewDrawer(item)}
-            transparent
           />
         </div>
       ) : (
@@ -398,7 +400,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                     {(item.total_stages || 1) > 1 && (item.status === 'PENDING' || item.status === 'IN_REVIEW') && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[var(--accent-main)]/15 theme-accent-text">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[var(--accent-main)]/15 theme-accent">
                         {t('stageProgressBadge', 'Stage {{current}}/{{total}}', {
                           current: formatNumber(item.current_stage || 1),
                           total: formatNumber(item.total_stages || 1),

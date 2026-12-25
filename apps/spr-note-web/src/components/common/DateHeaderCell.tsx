@@ -145,7 +145,7 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
       title={tooltipText}
       data-active={isSelected}
       data-today={isToday}
-      className={`py-1.5 px-0.5 sm:px-1 font-mono ${
+      className={`py-1.5 px-0.5 sm:px-1 font-mono transition-all duration-200 ease-out active:scale-95 ${
         borderless ? 'border-0 rounded-2xl' : 'border-r border-b theme-border'
       } cursor-pointer select-none align-middle ${statusClasses} ${className}`}
       {...restProps}

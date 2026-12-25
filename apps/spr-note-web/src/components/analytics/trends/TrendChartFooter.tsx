@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon } from "@/components/ui/Icons";
+import { useTranslation } from "@/i18n";
 import { formatCompactCount } from "../chartUtils";
 
 export interface TrendFooterFieldItemProps {
@@ -76,6 +77,7 @@ export const TrendChartFooter: React.FC<TrendChartFooterProps> = ({
   fields,
   className = "",
 }) => {
+  const { t } = useTranslation("common");
   const [isFooterExpanded, setIsFooterExpanded] = useState<boolean>(false);
   const [hasFooterOverflow, setHasFooterOverflow] = useState<boolean>(false);
   const footerGridRef = useRef<HTMLDivElement>(null);
@@ -138,9 +140,15 @@ export const TrendChartFooter: React.FC<TrendChartFooterProps> = ({
             type="button"
             onClick={() => setIsFooterExpanded((prev) => !prev)}
             className="bg-transparent hover:opacity-80 theme-accent text-[11px] font-semibold transition-opacity duration-150 flex items-center gap-1 cursor-pointer select-none border-0 p-0 shadow-none ring-0 focus:outline-hidden"
-            title={isFooterExpanded ? "Collapse to single line view" : "Expand to view full details"}
+            title={
+              isFooterExpanded
+                ? t("trendsCollapseDetailsTitle", "Collapse to single line view")
+                : t("trendsExpandDetailsTitle", "Expand to view full details")
+            }
           >
-            <span>{isFooterExpanded ? "Show Less" : "More"}</span>
+            <span>
+              {isFooterExpanded ? t("trendsShowLess", "Show Less") : t("trendsMore", "More")}
+            </span>
             <ChevronDownIcon
               className={`w-3 h-3 transition-transform duration-200 ${
                 isFooterExpanded ? "rotate-180" : ""

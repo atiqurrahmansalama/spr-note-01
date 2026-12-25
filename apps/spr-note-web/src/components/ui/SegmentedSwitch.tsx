@@ -41,20 +41,20 @@ export default function SegmentedSwitch<T extends string = string>({
 }: SegmentedSwitchProps<T>) {
   const sizeClasses = {
     xs: {
-      container: 'p-0.5 rounded-lg gap-0.5',
-      button: 'py-1 px-2.5 text-[11px] gap-1 rounded-md',
+      container: 'p-1 theme-radius-sm gap-0.5',
+      button: 'py-1 px-2.5 text-[11px] gap-1 theme-radius-xs',
       icon: 'w-3 h-3',
       badge: 'text-[9px] px-1 py-0.2',
     },
     sm: {
-      container: 'p-1 rounded-xl gap-1',
-      button: 'py-1.5 px-3 text-xs gap-1.5 rounded-lg',
+      container: 'p-1 theme-radius-md gap-1',
+      button: 'py-1.5 px-3 text-xs gap-1.5 theme-radius-sm',
       icon: 'w-3.5 h-3.5',
       badge: 'text-[10px] px-1.5 py-0.5',
     },
     md: {
-      container: 'p-1.5 rounded-xl gap-1.5',
-      button: 'py-2 px-4 text-xs font-semibold gap-2 rounded-lg',
+      container: 'p-1 theme-radius-md gap-1',
+      button: 'py-2 px-4 text-xs font-semibold gap-2 theme-radius-sm',
       icon: 'w-4 h-4',
       badge: 'text-[11px] px-2 py-0.5',
     },

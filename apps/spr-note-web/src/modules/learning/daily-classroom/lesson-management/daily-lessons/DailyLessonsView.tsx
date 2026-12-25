@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import UniversalManagementView from '@/components/common/UniversalManagementView';
+import Pagination from '@/components/ui/Pagination';
 import ActionMenu from '@/components/ui/ActionMenu';
 import DailyClassroomFilterControls from '../../components/DailyClassroomFilterControls';
 import DeleteImpactModal from '@/components/common/DeleteImpactModal';
@@ -20,10 +21,13 @@ import { learningStore } from '@/stores/learningStore';
 import { deleteDailyLesson as deleteDailyLessonAPI } from '@/api/learning';
 import { lessonsRepository, enqueueMutation } from '@/offline';
 import { useToast } from '@/context/ToastContext';
+import { useLessonManagementTranslation } from '../locales';
 import { DailyLessonsViewProps, DailyLessonItem } from './types';
 
 export default function DailyLessonsView({
   hideFilters = false,
+  viewMode: controlledViewMode,
+  onViewModeChange: controlledOnViewModeChange,
   filterProps = null,
   filteredLessons = [],
   lessonMetrics = [],
@@ -38,8 +42,20 @@ export default function DailyLessonsView({
   ...restFilterProps
 }: DailyLessonsViewProps) {
   const { showToast } = useToast();
+  const { t } = useLessonManagementTranslation();
   const [deletingLesson, setDeletingLesson] = useState<DailyLessonItem | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(12);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredLessons.length]);
+
+  const paginatedLessons = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredLessons.slice(start, start + pageSize);
+  }, [filteredLessons, currentPage, pageSize]);
 
   const handleConfirmDelete = async () => {
     if (!deletingLesson) return;
@@ -73,11 +89,11 @@ export default function DailyLessonsView({
         }
       }
 
-      showToast('Daily lesson plan deleted successfully.', 'success');
+      showToast(t('dailyLessons.deleteSuccess', 'Daily lesson plan deleted successfully.'), 'success');
       setDeletingLesson(null);
       loadData?.();
     } catch {
-      showToast('Failed to delete lesson.', 'error');
+      showToast(t('dailyLessons.deleteError', 'Failed to delete lesson.'), 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -86,24 +102,24 @@ export default function DailyLessonsView({
   // Columns for Lessons
   const lessonColumns = [
     {
-      header: 'Curriculum Book',
+      header: t('dailyLessons.columns.curriculumBook', 'Curriculum Book'),
       headerClassName: 'w-[28%] min-w-[200px]',
       cellClassName: 'w-[28%] min-w-[200px]',
       render: renderCurriculumBookCell,
     },
     {
-      header: 'Lesson & Assigned Range',
+      header: t('dailyLessons.columns.lessonRange', 'Lesson & Assigned Range'),
       headerClassName: 'w-[32%] min-w-[220px]',
       cellClassName: 'w-[32%] min-w-[220px]',
       render: renderLessonRangeCell,
     },
     {
-      header: 'Homework Task',
+      header: t('dailyLessons.columns.homeworkTask', 'Homework Task'),
       headerClassName: 'min-w-[180px]',
       cellClassName: 'min-w-[180px]',
       render: (row: DailyLessonItem) => (
         <span
-          className="text-xs theme-text-secondary line-clamp-2 block text-left"
+          className="text-xs theme-text-secondary line-clamp-2 block text-left rtl:text-right"
           title={row.homework_task || ''}
         >
           {row.homework_task ? row.homework_task : <span className="opacity-40">—</span>}
@@ -111,7 +127,7 @@ export default function DailyLessonsView({
       ),
     },
     {
-      header: 'Instructor',
+      header: t('dailyLessons.columns.instructor', 'Instructor'),
       headerClassName: 'w-[18%] min-w-[140px]',
       cellClassName: 'w-[18%] min-w-[140px]',
       render: (row: DailyLessonItem) => {
@@ -119,16 +135,16 @@ export default function DailyLessonsView({
         const hasTeacher = Boolean(teacher && teacher !== 'Assigned Instructor' && teacher !== 'Unassigned Instructor' && teacher !== 'Unassigned');
         return (
           <span
-            className={`text-xs block truncate text-left ${hasTeacher ? 'font-medium theme-text-primary' : 'font-medium theme-text-secondary/70 italic'}`}
-            title={hasTeacher ? teacher : 'Unassigned Instructor'}
+            className={`text-xs block truncate text-left rtl:text-right ${hasTeacher ? 'font-medium theme-text-primary' : 'font-medium theme-text-secondary/70 italic'}`}
+            title={hasTeacher ? teacher : t('dailyLessons.unassignedInstructor', 'Unassigned Instructor')}
           >
-            {hasTeacher ? teacher : 'Unassigned Instructor'}
+            {hasTeacher ? teacher : t('dailyLessons.unassignedInstructor', 'Unassigned Instructor')}
           </span>
         );
       },
     },
     {
-      header: 'Actions',
+      header: t('dailyLessons.columns.actions', 'Actions'),
       align: 'right',
       headerClassName: 'w-[80px] min-w-[80px] text-right',
       cellClassName: 'w-[80px] min-w-[80px] text-right',
@@ -136,7 +152,7 @@ export default function DailyLessonsView({
         if (!row.is_assigned) {
           const actionItems = [
             {
-              label: 'Assign Lesson',
+              label: t('dailyLessons.assignLesson', 'Assign Lesson'),
               icon: PlusIcon,
               onClick: () => onOpenAddLesson?.(row),
             },
@@ -146,17 +162,17 @@ export default function DailyLessonsView({
 
         const actionItems = [
           {
-            label: 'Carry Forward / Duplicate',
+            label: t('dailyLessons.duplicate', 'Carry Forward / Duplicate'),
             icon: CopyIcon,
             onClick: () => onDuplicateLesson?.(row),
           },
           {
-            label: 'Edit Lesson',
+            label: t('dailyLessons.editLesson', 'Edit Lesson'),
             icon: EditIcon,
             onClick: () => onEditLesson?.(row),
           },
           {
-            label: 'Delete Lesson',
+            label: t('dailyLessons.deleteLesson', 'Delete Lesson'),
             icon: DeleteIcon,
             variant: 'danger' as const,
             onClick: () => setDeletingLesson(row),
@@ -182,20 +198,20 @@ export default function DailyLessonsView({
         <div
           key={row.id}
           onClick={() => onOpenAddLesson?.(row)}
-          className="rounded-2xl border border-dashed theme-border theme-bg-primary/50 p-4 sm:p-5 flex flex-col justify-between space-y-3.5 hover:shadow-md transition-shadow text-left cursor-pointer group hover:theme-bg-sub/20"
+          className="theme-radius-card border-0 ring-0 theme-bg-surface/80 hover:theme-bg-surface p-4 sm:p-5 flex flex-col justify-between space-y-3.5 shadow-xs hover:shadow-md transition-all text-left cursor-pointer group"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${row.curriculum_book_name ? 'theme-bg-sub theme-text-secondary border theme-border' : 'theme-bg-sub/60 theme-text-secondary/70 italic border-dashed border-theme-border'}`}>
+                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border-0 ${row.curriculum_book_name ? 'theme-bg-app theme-text-secondary' : 'theme-bg-app/70 theme-text-secondary/75 italic'}`}>
                   {row.curriculum_book_name || 'No book assigned'}
                 </span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md theme-bg-sub theme-text-secondary border theme-border inline-flex items-center gap-1">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md theme-bg-app theme-text-secondary border-0 inline-flex items-center gap-1">
                   <TimerIcon className="w-3 h-3 theme-accent shrink-0" />
                   {row.period_name || 'Scheduled Slot'}
                 </span>
               </div>
-              <h4 className="text-sm font-semibold theme-text-secondary/70 italic pt-1">
+              <h4 className="text-sm font-semibold theme-text-secondary/75 italic pt-1">
                 No lesson assigned
               </h4>
             </div>
@@ -204,15 +220,15 @@ export default function DailyLessonsView({
             </div>
           </div>
 
-          <div className="pt-2 border-t theme-border flex items-center justify-between text-xs">
+          <div className="pt-2.5 flex items-center justify-between text-xs">
             <div>
               <span className="text-[10px] uppercase font-bold tracking-wider theme-text-secondary block">Instructor</span>
-              <span className={`truncate block ${row.teacher_name ? 'font-medium theme-text-primary' : 'font-medium theme-text-secondary/70 italic'}`}>
+              <span className={`truncate block ${row.teacher_name ? 'font-medium theme-text-primary' : 'font-medium theme-text-secondary/75 italic'}`}>
                 {row.teacher_name || 'Unassigned'}
               </span>
             </div>
-            <span className="font-semibold theme-text-accent shrink-0 flex items-center gap-1">
-              Assign Sabaq →
+            <span className="font-semibold theme-accent shrink-0 px-2.5 py-1 rounded-xl bg-[var(--accent-main)]/12">
+              Assign Sabaq
             </span>
           </div>
         </div>
@@ -242,15 +258,15 @@ export default function DailyLessonsView({
       <div
         key={row.id}
         onClick={() => onEditLesson?.(row)}
-        className="rounded-2xl border theme-border theme-bg-primary p-4 sm:p-5 flex flex-col justify-between space-y-3.5 hover:shadow-md transition-shadow text-left cursor-pointer group hover:theme-bg-sub/20"
+        className="theme-radius-card border-0 ring-0 theme-bg-surface p-4 sm:p-5 flex flex-col justify-between space-y-3.5 shadow-xs hover:shadow-md transition-all text-left cursor-pointer group"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--accent-main)]/12 theme-accent border-0">
                 {row.curriculum_book_name || 'No book assigned'}
               </span>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md theme-bg-sub theme-text-secondary border theme-border inline-flex items-center gap-1">
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md theme-bg-app theme-text-secondary border-0 inline-flex items-center gap-1">
                 <TimerIcon className="w-3 h-3 theme-accent shrink-0" />
                 {row.period_name || 'Assigned Slot'}
               </span>
@@ -264,12 +280,12 @@ export default function DailyLessonsView({
           </div>
         </div>
 
-        <div className="pt-2 border-t theme-border grid grid-cols-2 gap-2 text-xs">
-          <div>
+        <div className="pt-2.5 grid grid-cols-2 gap-2 text-xs">
+          <div className="p-2.5 rounded-xl theme-bg-app border-0">
             <span className="text-[10px] uppercase font-bold tracking-wider theme-text-secondary block">Page Bounds</span>
             <span className="font-semibold theme-text-primary">{formatRangeText(row.start_unit, row.end_unit)}</span>
           </div>
-          <div>
+          <div className="p-2.5 rounded-xl theme-bg-app border-0">
             <span className="text-[10px] uppercase font-bold tracking-wider theme-text-secondary block">Instructor</span>
             <span className="font-medium theme-text-primary truncate block">{row.teacher_name || 'Unassigned'}</span>
           </div>
@@ -281,15 +297,19 @@ export default function DailyLessonsView({
   return (
     <div className="animate-fade-in space-y-4">
       <UniversalManagementView
-        title="Daily Lesson Plans"
-        subtitle="Manage and track daily curriculum lesson deliveries"
+        title={t('dailyLessons.title', 'Daily Lesson Plans')}
+        subtitle={t('dailyLessons.subtitle', 'Manage and track daily curriculum lesson deliveries')}
         icon={BookOpenIcon}
         hideHeader={true}
+        hideMetrics={true}
+        hideToolbar={hideFilters}
         isEmbedded={true}
         storageKey="spr_daily_lesson_view"
         defaultViewMode="table"
+        viewMode={controlledViewMode ?? null}
+        onViewModeChange={controlledOnViewModeChange ?? null}
         stackedSwitcher={true}
-        metrics={lessonMetrics}
+        metrics={[]}
         filterGridClassName="grid-cols-1"
         filters={
           hideFilters ? null : (
@@ -304,9 +324,12 @@ export default function DailyLessonsView({
             />
           )
         }
-        data={filteredLessons}
+        data={paginatedLessons}
         columns={lessonColumns}
         renderCard={renderLessonCard}
+        showSerial={true}
+        startIndex={(currentPage - 1) * pageSize + 1}
+        hideFooter={true}
         onRowClick={(row: DailyLessonItem) => {
           if (row.is_assigned) {
             onEditLesson?.(row);
@@ -316,9 +339,24 @@ export default function DailyLessonsView({
         }}
         totalCount={filteredLessons.length}
         emptyIcon={BookOpenIcon}
-        emptyTitle="No routine period slots found"
-        emptySubMessage="Configure class period slots in Routine & Curriculum to manage daily lesson deliveries."
+        emptyTitle={t('dailyLessons.emptyTitle', 'No routine period slots found')}
+        emptySubMessage={t('dailyLessons.emptySubtitle', 'Configure class period slots in Routine & Curriculum to manage daily lesson deliveries.')}
       />
+
+      {filteredLessons.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredLessons.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[12, 24, 48, 100]}
+          itemLabel={t('dailyLessons.itemLabel', 'lessons')}
+        />
+      )}
 
       {/* Delete Impact Confirmation Modal */}
       {deletingLesson && (
@@ -326,15 +364,15 @@ export default function DailyLessonsView({
           isOpen={Boolean(deletingLesson)}
           onClose={() => setDeletingLesson(null)}
           onConfirm={handleConfirmDelete}
-          title="Delete Daily Lesson Plan"
-          subtitle={`You are about to delete lesson assignment "${deletingLesson?.lesson_title}".`}
+          title={t('dailyLessons.deleteTitle', 'Delete Daily Lesson Plan')}
+          subtitle={t('dailyLessons.deleteSubtitle', 'You are about to delete lesson assignment "{{title}}".', { title: deletingLesson?.lesson_title || '' })}
           entityName={deletingLesson?.lesson_title || ''}
           entityType="Daily Lesson Plan"
           requireAck={false}
           requireNameMatch={false}
           isDeleting={isDeleting}
-          confirmButtonText="Delete Lesson"
-          warningMessage="Deleting this lesson assignment will remove it from the classroom schedule and disconnect associated student evaluation records."
+          confirmButtonText={t('dailyLessons.deleteLesson', 'Delete Lesson')}
+          warningMessage={t('dailyLessons.deleteWarning', 'Deleting this lesson assignment will remove it from the classroom schedule and disconnect associated student evaluation records.')}
         />
       )}
     </div>

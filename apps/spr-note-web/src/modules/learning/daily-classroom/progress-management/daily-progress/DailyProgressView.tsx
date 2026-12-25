@@ -54,7 +54,7 @@ export default function DailyProgressView({
   dateFormat,
   filterProps = null,
   isEmbedded = false,
-  maxWidth = "7xl",
+  maxWidth = "medium",
   className = "",
 }: DailyProgressViewProps) {
   const { showToast } = useToast();
@@ -614,6 +614,7 @@ export default function DailyProgressView({
           storageKey: filterStorageKey,
         } : undefined}
         showDate={sectionConfig.headerDate?.enabled !== false}
+        moveDateToSecondary={true}
         dateLabel="Date"
         selectedDate={selectedDate || getClassroomTodayDate()}
         onDateChange={(dateStr: string) => {
@@ -713,7 +714,7 @@ export default function DailyProgressView({
         sectionConfig.mistakeTracker?.enabled ||
         sectionConfig.stuckTracker?.enabled ||
         progressMode === "BOOK") && (
-        <div className="theme-bg-surface rounded-2xl p-3.5 sm:p-5 shadow-xs border-0 space-y-3.5 sm:space-y-4">
+        <div className="theme-bg-surface theme-radius-card p-3.5 sm:p-5 shadow-xs border-0 space-y-3.5 sm:space-y-4">
           {/* Top Book / Subject Name & Lesson Controls - Displayed when in Book / Subject mode */}
           {progressMode === "BOOK" && (
             <>
