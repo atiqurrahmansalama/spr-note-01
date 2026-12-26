@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useToast } from "../../../../context/ToastContext";
 import { useTenant } from "../../../../context/TenantContext";
 import { useAcademicSession } from "../../../../context/AcademicSessionContext";
+import { useClassesSectionsTranslation } from "../locales";
+import { getLocalizedValue, normalizeLocalizedValue } from "@/i18n/localizedEntity";
 import {
   BookOpenIcon,
   BuildingIcon,
@@ -16,6 +18,29 @@ import { createDepartment, updateDepartment } from "../../../../api/academy";
 import { useFormAutoSave } from "../../../../hooks";
 import { DepartmentFormData, DepartmentFormProps } from "./types";
 
+function resolvePrimaryText(map: Record<string, string>, fallback: string, lang: any): string {
+  const localized = getLocalizedValue(map, lang)?.trim();
+  if (localized) return localized;
+  if (fallback.trim()) return fallback.trim();
+  const anyVal = Object.values(map || {}).find((v) => typeof v === "string" && v.trim().length > 0);
+  return anyVal ? anyVal.trim() : "";
+}
+
+function areDeptValuesEqual(a: DepartmentFormData, b: DepartmentFormData): boolean {
+  return (
+    a.institution === b.institution &&
+    a.branch === b.branch &&
+    a.name === b.name &&
+    a.code === b.code &&
+    a.department_head === b.department_head &&
+    a.has_quran_tracker === b.has_quran_tracker &&
+    a.order_rank === b.order_rank &&
+    a.is_active === b.is_active &&
+    JSON.stringify(a.name_i18n || {}) === JSON.stringify(b.name_i18n || {}) &&
+    JSON.stringify(a.code_i18n || {}) === JSON.stringify(b.code_i18n || {})
+  );
+}
+
 export default function DepartmentForm({
   department = null,
   editingDepartment = null,
@@ -24,6 +49,7 @@ export default function DepartmentForm({
 }: DepartmentFormProps) {
   const activeDept = department || editingDepartment;
   const { showToast } = useToast();
+  const { t, language } = useClassesSectionsTranslation();
   const { activeTenantId, institutions, isMultiTenantAdmin, currentInstitution } = useTenant();
   const { activeBranch, branches } = useAcademicSession();
   const isEdit = Boolean(activeDept?.id);
@@ -41,14 +67,27 @@ export default function DepartmentForm({
     const defaultBranchId =
       activeDept?.branch !== undefined && activeDept?.branch !== null
         ? String(activeDept.branch || "")
-        : (activeBranch?.id && String(activeBranch.id) !== "ALL" ? String(activeBranch.id) : "");
+        : activeBranch?.id && String(activeBranch.id) !== "ALL"
+        ? String(activeBranch.id)
+        : "";
 
     if (activeDept) {
+      const nameI18n = normalizeLocalizedValue(
+        activeDept.name_i18n || activeDept.name || "",
+        language
+      ) as Record<string, string>;
+      const codeI18n = normalizeLocalizedValue(
+        activeDept.code_i18n || activeDept.code || "",
+        language
+      ) as Record<string, string>;
+
       return {
         institution: String(defaultInstId),
         branch: defaultBranchId,
         name: activeDept.name || "",
+        name_i18n: nameI18n,
         code: activeDept.code || "",
+        code_i18n: codeI18n,
         department_head: activeDept.department_head || "",
         has_quran_tracker: Boolean(activeDept.has_quran_tracker),
         order_rank: activeDept.order_rank ?? 1,
@@ -59,19 +98,24 @@ export default function DepartmentForm({
       institution: String(defaultInstId),
       branch: defaultBranchId,
       name: "",
+      name_i18n: {},
       code: "",
+      code_i18n: {},
       department_head: "",
       has_quran_tracker: false,
       order_rank: 1,
       is_active: true,
     };
-  }, [activeDept, activeTenantId, activeBranch, currentInstitution, institutions]);
+  }, [activeDept, activeTenantId, activeBranch, currentInstitution, institutions, language]);
 
   const [formData, setFormData] = useState<DepartmentFormData>(initialValues);
   const [submitting, setSubmitting] = useState(false);
 
   // Auto-Save / Draft Persistence (Strictly tenant-scoped)
-  const scopedTenantKey = activeTenantId && activeTenantId !== "ALL" ? activeTenantId : formData.institution || "default";
+  const scopedTenantKey =
+    activeTenantId && activeTenantId !== "ALL"
+      ? activeTenantId
+      : formData.institution || "default";
   const storageKey = isEdit
     ? `dept_${scopedTenantKey}_edit_${activeDept?.id}`
     : `dept_create_${scopedTenantKey}`;
@@ -106,7 +150,9 @@ export default function DepartmentForm({
   const isQuotaReached = !isEdit && currentDeptCount >= deptQuotaLimit && !isMultiTenantAdmin;
 
   const hasMultipleBranches = useMemo(() => {
-    const branchCount = (branches && Array.isArray(branches) ? branches.length : 0) || (selectedInst?.total_branches_count ?? 0);
+    const branchCount =
+      (branches && Array.isArray(branches) ? branches.length : 0) ||
+      (selectedInst?.total_branches_count ?? 0);
     return branchCount > 1;
   }, [selectedInst, branches]);
 
@@ -114,62 +160,71 @@ export default function DepartmentForm({
     const targetBranchId =
       formData.branch && formData.branch !== "ALL"
         ? String(formData.branch)
-        : (activeBranch?.id && String(activeBranch.id) !== "ALL" ? String(activeBranch.id) : "");
+        : activeBranch?.id && String(activeBranch.id) !== "ALL"
+        ? String(activeBranch.id)
+        : "";
     if (!targetBranchId) {
-      return "All Campuses";
+      return t("forms.allCampuses", "All Campuses");
     }
     const matched = branches?.find((b: any) => String(b.id) === String(targetBranchId));
     return (
       matched?.branch_name ||
       matched?.name ||
       (activeBranch && String(activeBranch.id) === String(targetBranchId)
-        ? (activeBranch.branch_name || activeBranch.name)
+        ? activeBranch.branch_name || activeBranch.name
         : "") ||
-      "Assigned Campus"
+      t("forms.assignedCampus", "Assigned Campus")
     );
-  }, [formData.branch, activeBranch, branches]);
+  }, [formData.branch, activeBranch, branches, t]);
 
-  // Determine if form has been modified by the user
-  const isDirty = useMemo(() => {
-    return (Object.keys(initialValues) as Array<keyof DepartmentFormData>).some(
-      (key) => formData[key] !== initialValues[key]
-    );
-  }, [formData, initialValues]);
+  const resolvedPrimaryName = resolvePrimaryText(formData.name_i18n, formData.name, language);
+  const resolvedPrimaryCode = resolvePrimaryText(formData.code_i18n, formData.code, language);
 
-  const isFormValid = formData.name.trim().length > 0;
+  const isDirty = useMemo(() => !areDeptValuesEqual(formData, initialValues), [formData, initialValues]);
+  const isFormValid = resolvedPrimaryName.length > 0;
   const canSave = isDirty && isFormValid && !submitting && !isQuotaReached;
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
     if (isQuotaReached) {
-      showToast(`Department quota limit of ${deptQuotaLimit} reached for this academy.`, "error");
+      showToast(
+        t("forms.department.quotaToast", `Department quota limit of ${deptQuotaLimit} reached for this academy.`, {
+          limit: deptQuotaLimit,
+        }),
+        "error"
+      );
       return;
     }
-    if (!formData.name.trim()) {
-      showToast("Department name is required.", "warning");
+    if (!resolvedPrimaryName) {
+      showToast(t("forms.department.nameRequired", "Department name is required."), "warning");
       return;
     }
 
-    // Strictly resolve target institution to the currently selected active academy
     const targetInstId =
       (activeTenantId && activeTenantId !== "ALL" ? String(activeTenantId) : "") ||
       (currentInstitution?.id ? String(currentInstitution.id) : "") ||
       formData.institution ||
       (institutions?.[0]?.id ? String(institutions[0].id) : undefined);
 
-    // Strictly resolve branch: prioritize activeBranch context for new creation if not explicitly bound
     const targetBranchId =
       formData.branch && formData.branch !== "ALL"
         ? formData.branch
-        : (activeBranch?.id && String(activeBranch.id) !== "ALL" ? String(activeBranch.id) : null);
+        : activeBranch?.id && String(activeBranch.id) !== "ALL"
+        ? String(activeBranch.id)
+        : null;
 
     setSubmitting(true);
     const payload = {
       institution: targetInstId || undefined,
       branch: targetBranchId,
-      name: formData.name.trim(),
-      code: (formData.code || "").trim().toUpperCase(),
-      department_head: formData.department_head && formData.department_head !== "ALL" ? formData.department_head : null,
+      name: resolvedPrimaryName,
+      name_i18n: formData.name_i18n || {},
+      code: resolvedPrimaryCode,
+      code_i18n: formData.code_i18n || {},
+      department_head:
+        formData.department_head && formData.department_head !== "ALL"
+          ? formData.department_head
+          : null,
       has_quran_tracker: formData.has_quran_tracker,
       order_rank: Number(formData.order_rank) || 1,
       is_active: formData.is_active,
@@ -178,16 +233,16 @@ export default function DepartmentForm({
     try {
       if (isEdit && activeDept?.id) {
         await updateDepartment(activeDept.id, payload);
-        showToast("Department updated successfully.", "success");
+        showToast(t("forms.department.updated", "Department updated successfully."), "success");
       } else {
         await createDepartment(payload);
-        showToast("Department created successfully.", "success");
+        showToast(t("forms.department.created", "Department created successfully."), "success");
       }
       clearDraft();
       window.dispatchEvent(new CustomEvent("spr_departments_updated"));
       onSaved?.();
     } catch (err: any) {
-      showToast(err?.message || "Failed to save department.", "error");
+      showToast(err?.message || t("forms.department.saveError", "Failed to save department."), "error");
     } finally {
       setSubmitting(false);
     }
@@ -195,8 +250,8 @@ export default function DepartmentForm({
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <form onSubmit={handleSubmit} className="space-y-6 pt-2">
-        {/* Context Scope Indicator */}
+      <form onSubmit={handleSubmit} className="space-y-6 pt-2 text-start">
+        {/* Context Scope Indicator (Borderless Soft Surface) */}
         <div className="@container">
           <div
             className={`p-3 rounded-2xl theme-bg-app border-0 text-xs ${
@@ -206,27 +261,27 @@ export default function DepartmentForm({
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg theme-bg-surface-highlight flex items-center justify-center shrink-0">
-                <BuildingIcon className="w-3.5 h-3.5 theme-text-secondary" />
+              <div className="w-7 h-7 rounded-xl theme-bg-surface flex items-center justify-center shrink-0">
+                <BuildingIcon className="w-3.5 h-3.5 theme-accent" />
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] uppercase font-semibold tracking-wider theme-text-muted leading-tight">
-                  Academy
+                  {t("forms.academyLabel", "Academy")}
                 </div>
                 <div className="font-semibold theme-text-primary truncate text-xs">
-                  {selectedInst?.name || "Current Academy"}
+                  {selectedInst?.name || t("forms.currentAcademy", "Current Academy")}
                 </div>
               </div>
             </div>
 
             {hasMultipleBranches && (
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg theme-bg-surface-highlight flex items-center justify-center shrink-0">
-                  <DepartmentIcon className="w-3.5 h-3.5 theme-text-secondary" />
+                <div className="w-7 h-7 rounded-xl theme-bg-surface flex items-center justify-center shrink-0">
+                  <DepartmentIcon className="w-3.5 h-3.5 theme-accent" />
                 </div>
                 <div className="min-w-0">
                   <div className="text-[10px] uppercase font-semibold tracking-wider theme-text-muted leading-tight">
-                    Campus Scope
+                    {t("forms.campusScopeLabel", "Campus Scope")}
                   </div>
                   <div className="font-semibold theme-text-primary truncate text-xs">
                     {resolvedBranchName}
@@ -243,73 +298,103 @@ export default function DepartmentForm({
             <DepartmentIcon className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold">
-                Department Quota Limit Reached ({currentDeptCount}/{deptQuotaLimit})
+                {t(
+                  "forms.department.quotaTitle",
+                  `Department Quota Limit Reached (${currentDeptCount}/${deptQuotaLimit})`,
+                  { current: currentDeptCount, limit: deptQuotaLimit }
+                )}
               </p>
               <p className="opacity-90 text-[11px] mt-0.5">
-                This academy has allocated all {deptQuotaLimit} allowed departments. Update the institution's department quota limit to add more.
+                {t(
+                  "forms.department.quotaDesc",
+                  `This academy has allocated all ${deptQuotaLimit} allowed departments. Update the quota limit to add more.`,
+                  { limit: deptQuotaLimit }
+                )}
               </p>
             </div>
           </div>
         )}
 
         {/* Section 1: Department Information */}
-        <DrawerSection title="Department Information" icon={DepartmentIcon}>
-          <div className="@container">
-            <div className="space-y-3.5">
-              {/* Department Name & Code */}
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
-                <CustomInput
-                  label="Department Name"
-                  required
-                  placeholder="e.g. Hifzul Quran or General Studies"
-                  value={formData.name}
-                  onChange={(val: string) => setFormData({ ...formData, name: val })}
-                />
-                <CustomInput
-                  label="Department Code"
-                  placeholder="e.g. HIFZ or GEN"
-                  value={formData.code}
-                  onChange={(val: string) =>
-                    setFormData({ ...formData, code: val.toUpperCase() })
-                  }
-                />
-              </div>
-
-              {/* Department Head */}
-              <div>
-                <TeacherSelect
-                  label="Department Head"
-                  value={formData.department_head}
-                  onChange={(val: string | number) =>
-                    setFormData({ ...formData, department_head: val === "ALL" ? "" : val })
-                  }
-                  onlyTeachers={true}
-                  valueKey="user"
-                  allowAll={true}
-                  allValue=""
-                  allLabel="No Head Assigned"
-                  placeholder="Select Department Head..."
-                  searchable={true}
-                />
-              </div>
+        <DrawerSection
+          title={t("forms.department.sectionInfo", "Department Information")}
+          icon={DepartmentIcon}
+        >
+          <div className="@container space-y-3.5">
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
+              <CustomInput
+                multiLanguage={true}
+                label={t("forms.department.nameLabel", "Department Name")}
+                required
+                placeholder={t("forms.department.namePlaceholder", "e.g. Hifzul Quran or General Studies")}
+                value={formData.name_i18n}
+                onChange={(val: any) => {
+                  const map = normalizeLocalizedValue(val, language) as Record<string, string>;
+                  const primary = resolvePrimaryText(map, "", language);
+                  setFormData((prev) => ({
+                    ...prev,
+                    name: primary,
+                    name_i18n: map,
+                  }));
+                }}
+              />
+              <CustomInput
+                multiLanguage={true}
+                label={t("forms.department.codeLabel", "Department Code")}
+                placeholder={t("forms.department.codePlaceholder", "e.g. HIFZ or GEN")}
+                value={formData.code_i18n}
+                onChange={(val: any) => {
+                  const map = normalizeLocalizedValue(val, language) as Record<string, string>;
+                  const primary = resolvePrimaryText(map, "", language);
+                  setFormData((prev) => ({
+                    ...prev,
+                    code: primary,
+                    code_i18n: map,
+                  }));
+                }}
+              />
             </div>
+
+            <TeacherSelect
+              label={t("forms.department.headLabel", "Department Head")}
+              value={formData.department_head}
+              onChange={(val: string | number) =>
+                setFormData((prev) => ({ ...prev, department_head: val === "ALL" ? "" : val }))
+              }
+              onlyTeachers={true}
+              valueKey="user"
+              allowAll={true}
+              allValue=""
+              allLabel={t("forms.department.noHeadAssigned", "No Head Assigned")}
+              placeholder={t("forms.department.headPlaceholder", "Select Department Head...")}
+              searchable={false}
+            />
           </div>
         </DrawerSection>
 
         {/* Section 2: Curriculum & Assessment Presets */}
-        <DrawerSection title="Curriculum & Tracking Presets" icon={BookOpenIcon}>
+        <DrawerSection
+          title={t("forms.department.sectionPresets", "Curriculum & Tracking Presets")}
+          icon={BookOpenIcon}
+        >
           <div className="@container">
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
               <RadioCard
-                title="Class Assessment"
-                description="Standard subject-based syllabus coverage, daily lesson plans, homework dispatch and classroom evaluation."
+                title={t("forms.department.classAssessmentTitle", "Class Assessment")}
+                description={t(
+                  "forms.department.classAssessmentDesc",
+                  "Standard subject-based syllabus coverage, daily lesson plans, homework dispatch and classroom evaluation."
+                )}
                 icon={BookOpenIcon}
                 selected={!formData.has_quran_tracker}
                 onClick={() => setFormData((prev) => ({ ...prev, has_quran_tracker: false }))}
               />
               <RadioCard
-                title="Progress Assessment"
-                description="Individual student milestone tracking, daily progress logs and retention metrics."
+                title={t("forms.department.progressAssessmentTitle", "Progress Assessment")}
+                description={t(
+                  "forms.department.progressAssessmentDesc",
+                  "Individual student milestone tracking, daily progress logs and retention metrics."
+                )}
                 icon={TrendingUpIcon}
                 selected={formData.has_quran_tracker}
                 onClick={() => setFormData((prev) => ({ ...prev, has_quran_tracker: true }))}
@@ -325,7 +410,11 @@ export default function DepartmentForm({
           isSaveDisabled={!canSave}
           autoSaveStatus={autoSaveStatus}
           lastSavedAt={lastSavedAt}
-          saveLabel={isEdit ? "Save Changes" : "Create Department"}
+          saveLabel={
+            isEdit
+              ? t("forms.saveChanges", "Save Changes")
+              : t("forms.department.createBtn", "Create Department")
+          }
           onSubmit={true}
         />
       </form>

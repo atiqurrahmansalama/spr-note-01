@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { fetchWithAuth } from '../../../../utils/authService';
+import { useGlobalPageSearch } from '../../../../hooks/useGlobalPageSearch';
 import { RoleRecord, RoleFilters, RoleMetrics } from '../types';
 
 const STORAGE_KEY_ROLES = 'spr_local_roles_v1';
@@ -67,10 +68,13 @@ export const useRoleManagement = () => {
     return 'table';
   });
 
+  const [globalSearch, setGlobalSearch] = useGlobalPageSearch();
   const [filters, setFilters] = useState<RoleFilters>({
     searchQuery: '',
     typeFilter: 'ALL',
+    assignmentFilter: 'ALL',
   });
+  const effectiveSearchQuery = globalSearch || filters.searchQuery;
   const [selectedIds, setSelectedIds] = useState<(number | string)[]>([]);
 
   const handleSelectRow = useCallback((id: number | string) => {
@@ -146,27 +150,30 @@ export const useRoleManagement = () => {
   }, []);
 
   const resetFilters = useCallback(() => {
+    setGlobalSearch('');
     setFilters({
       searchQuery: '',
       typeFilter: 'ALL',
+      assignmentFilter: 'ALL',
     });
-  }, []);
+  }, [setGlobalSearch]);
 
   const hasActiveFilters = useMemo(
     () =>
       Boolean(
-        filters.searchQuery.trim() ||
-          filters.typeFilter !== 'ALL'
+        effectiveSearchQuery.trim() ||
+          filters.typeFilter !== 'ALL' ||
+          filters.assignmentFilter !== 'ALL'
       ),
-    [filters]
+    [effectiveSearchQuery, filters.typeFilter, filters.assignmentFilter]
   );
 
   // Filtered Roles
   const filteredRoles = useMemo(() => {
     return roles.filter((role) => {
-      // Search matching
-      if (filters.searchQuery.trim()) {
-        const query = filters.searchQuery.toLowerCase().trim();
+      // Search matching (driven by global top search bar)
+      if (effectiveSearchQuery.trim()) {
+        const query = effectiveSearchQuery.toLowerCase().trim();
         const matchesName = (role.name || '').toLowerCase().includes(query);
         const matchesCode = (role.code || '').toLowerCase().includes(query);
         const matchesDesc = (role.description || '').toLowerCase().includes(query);
@@ -182,9 +189,14 @@ export const useRoleManagement = () => {
         if (isSystem) return false;
       }
 
+      // Assignment filter (Has users vs Empty)
+      const count = role.user_count || 0;
+      if (filters.assignmentFilter === 'ASSIGNED' && count <= 0) return false;
+      if (filters.assignmentFilter === 'EMPTY' && count > 0) return false;
+
       return true;
     });
-  }, [roles, filters]);
+  }, [roles, effectiveSearchQuery, filters.typeFilter, filters.assignmentFilter]);
 
   // Aggregate Metrics
   const metrics: RoleMetrics = useMemo(() => {
@@ -209,11 +221,19 @@ export const useRoleManagement = () => {
     };
   }, [roles]);
 
+  const effectiveFilters = useMemo<RoleFilters>(
+    () => ({
+      ...filters,
+      searchQuery: effectiveSearchQuery,
+    }),
+    [filters, effectiveSearchQuery]
+  );
+
   return {
     roles,
     loading,
     viewMode,
-    filters,
+    filters: effectiveFilters,
     selectedIds,
     filteredRoles,
     metrics,

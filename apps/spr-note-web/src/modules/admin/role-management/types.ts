@@ -19,10 +19,12 @@ export interface RoleFormData {
 }
 
 export type RoleTypeFilter = 'ALL' | 'SYSTEM' | 'CUSTOM';
+export type RoleAssignmentFilter = 'ALL' | 'ASSIGNED' | 'EMPTY';
 
 export interface RoleFilters {
   searchQuery: string;
   typeFilter: RoleTypeFilter;
+  assignmentFilter: RoleAssignmentFilter;
 }
 
 export interface RoleMetrics {

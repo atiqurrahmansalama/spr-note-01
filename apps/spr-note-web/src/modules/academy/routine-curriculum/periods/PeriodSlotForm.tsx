@@ -8,7 +8,7 @@ import { ClockIcon, TimerIcon } from '@/components/ui/Icons';
 import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { TeacherSelect } from '@/components/selectors';
-import { CustomTimePicker, formatDisplayTime } from '@repo/ui';
+import { CustomTimePicker, formatTime12 } from '@repo/ui';
 import ReusableCalendar from '@/components/common/ReusableCalendar';
 import AcademicScopePicker from '@/components/common/AcademicScopePicker';
 import { createPeriodSlot, updatePeriodSlot } from '@/api/academy';
@@ -82,7 +82,7 @@ export default function PeriodSlotForm({
 }: PeriodSlotFormProps) {
   const { showToast } = useToast();
   const { activeTenantId } = useTenant();
-  const { t, language } = useRoutineCurriculumTranslation();
+  const { t, language, formatNumber, numeralSystem } = useRoutineCurriculumTranslation();
   const isEdit = Boolean(editingSlot?.id);
 
   const sessionMinDate = useMemo(() => {
@@ -275,11 +275,24 @@ export default function PeriodSlotForm({
   }, [periodCategories, language]);
 
   const periodOrderOptions = useMemo(() => {
-    return periodSequences.map((seq) => ({
-      value: String(seq.order),
-      label: getLocalizedValue(seq.name_i18n, language) || (seq as any).label || seq.name,
-    }));
-  }, [periodSequences, language]);
+    return periodSequences.map((seq) => {
+      const explicitLabel = getLocalizedValue(seq.name_i18n, language);
+      if (explicitLabel && explicitLabel !== seq.name) {
+        return {
+          value: String(seq.order),
+          label: explicitLabel,
+        };
+      }
+      const orderNum = formatNumber(seq.order);
+      return {
+        value: String(seq.order),
+        label:
+          language === 'en'
+            ? explicitLabel || (seq as any).label || seq.name
+            : `${t('period', 'Period')} ${orderNum}`,
+      };
+    });
+  }, [periodSequences, language, formatNumber, t]);
 
   const hasSectionsForClass = useMemo(() => {
     if (!formData.student_class) return false;
@@ -560,7 +573,7 @@ export default function PeriodSlotForm({
               rightElement={
                 durationMinutes > 0 ? (
                   <span className="px-2 py-0.5 bg-[var(--accent-main)]/15 theme-accent font-mono font-bold text-[10px] rounded-lg border-0 shrink-0">
-                    {durationMinutes} {t('minutesUnit', 'min')}
+                    {formatNumber(durationMinutes)} {t('minutesUnit', 'min')}
                   </span>
                 ) : null
               }
@@ -583,7 +596,7 @@ export default function PeriodSlotForm({
                   cSlot.student_class_name ||
                   classes.find((c) => String(c.id) === classId)?.name ||
                   cSlot.department_name ||
-                  'General Routine (All Classes)';
+                  t('institutionWideAllClasses', 'General Routine (All Classes)');
 
                 const rawSec = cSlot.section !== undefined ? cSlot.section : cSlot.section_id;
                 const secId = rawSec
@@ -596,15 +609,19 @@ export default function PeriodSlotForm({
                   sections.find((s) => String(s.id) === secId)?.section_name;
 
                 const scopeLabel = targetSecName
-                  ? `${targetClassName} (Section: ${targetSecName})`
+                  ? `${targetClassName} (${t('section', 'Section')}: ${targetSecName})`
                   : classId
-                    ? `${targetClassName} (All Sections)`
+                    ? `${targetClassName} (${t('allSections', 'All Sections')})`
                     : targetClassName;
 
-                const slotStart = formatDisplayTime(
-                  cSlot.start_time ? cSlot.start_time.slice(0, 5) : ''
+                const slotStart = formatTime12(
+                  cSlot.start_time ? cSlot.start_time.slice(0, 5) : '',
+                  { lang: language as any, numeralSystem: numeralSystem as any }
                 );
-                const slotEnd = formatDisplayTime(cSlot.end_time ? cSlot.end_time.slice(0, 5) : '');
+                const slotEnd = formatTime12(
+                  cSlot.end_time ? cSlot.end_time.slice(0, 5) : '',
+                  { lang: language as any, numeralSystem: numeralSystem as any }
+                );
 
                 return (
                   <div
@@ -612,16 +629,17 @@ export default function PeriodSlotForm({
                     className="flex items-start gap-2 text-xs theme-text-secondary bg-rose-500/10 border-0 px-3.5 py-2.5 rounded-2xl leading-relaxed"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 mt-1.5" />
-                    <span>
-                      Overlaps with{' '}
-                      <strong className="font-semibold text-rose-500 dark:text-rose-400">
-                        "{cSlot.period_name}"
-                      </strong>{' '}
-                      in{' '}
-                      <strong className="font-semibold text-rose-500 dark:text-rose-400">
-                        {scopeLabel}
-                      </strong>{' '}
-                      ({slotStart} to {slotEnd}).
+                    <span className="font-medium text-rose-600 dark:text-rose-400">
+                      {t(
+                        'timeConflictToast',
+                        `Time conflict: Overlaps with "${cSlot.period_name}" in ${scopeLabel} (${slotStart} to ${slotEnd}).`,
+                        {
+                          name: cSlot.period_name,
+                          scope: scopeLabel,
+                          start: slotStart,
+                          end: slotEnd,
+                        }
+                      )}
                     </span>
                   </div>
                 );
@@ -706,7 +724,7 @@ export default function PeriodSlotForm({
             allowAll={true}
             allLabel={t('noSpecificTeacher', 'No Specific Teacher')}
             allValue=""
-            searchable={true}
+            searchable={false}
           />
 
           <ReusableCalendar

@@ -14,8 +14,13 @@ export const en = {
   // Search & Filter
   searchPlaceholder: 'Search roles by name, code or description...',
   allTypes: 'All Role Types',
+  roleType: 'Role Type',
   typeSystem: 'System Protected',
   typeCustom: 'Custom Roles',
+  assignmentStatus: 'User Assignment',
+  allAssignments: 'All Roles',
+  assignmentAssigned: 'With Assigned Users',
+  assignmentEmpty: 'No Users Assigned',
 
   // Columns & Labels
   roleName: 'Role Name',

@@ -9,6 +9,7 @@ import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DocumentFilePicker from '@/components/ui/DocumentFilePicker';
 import AddressPickerInput from '@/components/ui/AddressPickerInput';
+import ReusableCalendar from '@/components/common/ReusableCalendar';
 import type {
   InstitutionCategoryOption,
   InstitutionOnboardingFormData,
@@ -85,6 +86,17 @@ export default function OnboardingSteps({
               placeholder={t('fields.regNoPlaceholder', 'e.g. 132456')}
             />
           </div>
+
+          <ReusableCalendar
+            id="onboard-field-established_date"
+            label={t('fields.establishedDate', 'Established Date')}
+            selectedDate={formData.established_date || ''}
+            onSelectDate={(val: string) =>
+              setFormData((prev) => ({ ...prev, established_date: val }))
+            }
+            placeholder={t('fields.establishedDatePlaceholder', 'Select Established Date')}
+            clearable={true}
+          />
         </div>
 
         <div className="space-y-4">

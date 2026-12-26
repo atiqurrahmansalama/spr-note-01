@@ -34,6 +34,7 @@ from core.models import (
     ResidentialBuilding, DormitoryRoom, BedAllocation
 )
 from core.services import get_scoped_tenant_id
+from core.i18n_utils import normalize_serializer_i18n_pair
 
 User = get_user_model()
 
@@ -57,7 +58,7 @@ class ClassSectionSerializer(serializers.ModelSerializer):
             'id', 'student_class', 'student_class_name', 'student_class_code',
             'department', 'department_name',
             'branch', 'branch_name', 'branch_code',
-            'section_name', 'section_type', 'room_number', 'max_capacity',
+            'section_name', 'section_name_i18n', 'code', 'code_i18n', 'section_type', 'room_number', 'max_capacity',
             'class_teacher', 'class_teacher_name', 'class_teacher_phone', 'class_teacher_avatar',
             'has_groups', 'is_active', 'is_deleted',
             'enrolled_students', 'capacity_percentage', 'group_count',
@@ -71,6 +72,12 @@ class ClassSectionSerializer(serializers.ModelSerializer):
             'class_teacher_name', 'class_teacher_phone', 'class_teacher_avatar',
             'enrolled_students', 'capacity_percentage', 'group_count'
         ]
+
+    def to_internal_value(self, data):
+        mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        normalize_serializer_i18n_pair(mutable_data, 'section_name', 'section_name_i18n', max_length=100)
+        normalize_serializer_i18n_pair(mutable_data, 'code', 'code_i18n', max_length=50, empty_scalar='')
+        return super().to_internal_value(mutable_data)
 
     def validate(self, attrs):
         if self.instance and attrs.get('has_groups') is False:
@@ -204,7 +211,7 @@ class StudentClassSerializer(serializers.ModelSerializer):
         model = StudentClass
         fields = [
             'id', 'institution', 'institution_name', 'department', 'department_name', 'department_code', 'has_quran_tracker',
-            'name', 'code', 'department_type',
+            'name', 'name_i18n', 'code', 'code_i18n', 'department_type',
             'class_teacher', 'class_teacher_name', 'class_teacher_phone',
             'order_rank', 'has_sections', 'has_groups', 'is_active', 'is_deleted',
             'student_count', 'section_count', 'group_count',
@@ -215,6 +222,12 @@ class StudentClassSerializer(serializers.ModelSerializer):
             'institution_name', 'department_name', 'department_code', 'has_quran_tracker'
         ]
         validators = []  # Uniqueness handled in validate() and database UniqueConstraint to support auto-resolved institution
+
+    def to_internal_value(self, data):
+        mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        normalize_serializer_i18n_pair(mutable_data, 'name', 'name_i18n', max_length=150)
+        normalize_serializer_i18n_pair(mutable_data, 'code', 'code_i18n', max_length=50, empty_scalar='')
+        return super().to_internal_value(mutable_data)
 
     def validate(self, attrs):
         dept = attrs.get('department') or getattr(self.instance, 'department', None)
@@ -308,7 +321,7 @@ class StudentGroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentGroup
         fields = [
-            'id', 'institution', 'institution_name', 'name',
+            'id', 'institution', 'institution_name', 'name', 'name_i18n', 'code', 'code_i18n',
             'student_class', 'student_class_name', 'student_class_code',
             'department', 'department_name',
             'section', 'section_name', 'section_type',
@@ -328,6 +341,8 @@ class StudentGroupSerializer(serializers.ModelSerializer):
         mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
         if 'group_name' in mutable_data and 'name' not in mutable_data:
             mutable_data['name'] = mutable_data['group_name']
+        normalize_serializer_i18n_pair(mutable_data, 'name', 'name_i18n', max_length=150)
+        normalize_serializer_i18n_pair(mutable_data, 'code', 'code_i18n', max_length=50, empty_scalar='')
         return super().to_internal_value(mutable_data)
 
     def validate(self, attrs):

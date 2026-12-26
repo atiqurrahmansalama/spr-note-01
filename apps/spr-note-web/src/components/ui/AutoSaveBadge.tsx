@@ -212,14 +212,16 @@ export default function AutoSaveBadge({
     );
   }
 
-  const label =
+  const shortLabel = t('autoSaved', 'Auto-saved');
+  const fullLabel =
     lastSavedAt && showTimestamp
       ? t('autoSavedAt', 'Auto-saved at {{time}}', { time: lastSavedAt })
-      : t('autoSaved', 'Auto-saved');
+      : shortLabel;
+  const hasTimestamp = Boolean(lastSavedAt && showTimestamp);
 
   if (variant === 'icon-only') {
     return (
-      <span dir={dir} className={`inline-flex items-center shrink-0 theme-accent ${className}`} title={label} aria-label={label}>
+      <span dir={dir} className={`inline-flex items-center shrink-0 theme-accent ${className}`} title={fullLabel} aria-label={fullLabel}>
         <CloudCheckIcon className={iconClass} />
       </span>
     );
@@ -227,9 +229,20 @@ export default function AutoSaveBadge({
 
   if (variant === 'text') {
     return (
-      <span dir={dir} className={`inline-flex items-center shrink-0 gap-1.5 text-xs theme-text-secondary ${className}`}>
+      <span
+        dir={dir}
+        title={fullLabel}
+        className={`inline-flex items-center shrink-0 gap-1.5 text-xs theme-text-secondary whitespace-nowrap ${className}`}
+      >
         <CloudCheckIcon className={`${iconClass} theme-accent`} />
-        <span>{label}</span>
+        {hasTimestamp ? (
+          <>
+            <span className="sm:hidden">{shortLabel}</span>
+            <span className="hidden sm:inline">{fullLabel}</span>
+          </>
+        ) : (
+          <span>{shortLabel}</span>
+        )}
       </span>
     );
   }
@@ -238,10 +251,18 @@ export default function AutoSaveBadge({
     <span
       dir={dir}
       role="status"
-      className={`inline-flex items-center shrink-0 font-medium rounded-full border-0 theme-bg-accent-soft theme-accent select-none shadow-2xs ${sizeClass} ${className}`}
+      title={fullLabel}
+      className={`inline-flex items-center shrink-0 font-medium rounded-full border-0 theme-bg-accent-soft theme-accent select-none shadow-2xs whitespace-nowrap ${sizeClass} ${className}`}
     >
       <CloudCheckIcon className={iconClass} />
-      <span>{label}</span>
+      {hasTimestamp ? (
+        <>
+          <span className="sm:hidden">{shortLabel}</span>
+          <span className="hidden sm:inline">{fullLabel}</span>
+        </>
+      ) : (
+        <span>{shortLabel}</span>
+      )}
     </span>
   );
 }

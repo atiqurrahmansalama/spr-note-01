@@ -117,7 +117,7 @@ export default function InvigilationDutyDrawerForm({
               value={formData.teacherId}
               teachers={teachers}
               allowAll={false}
-              searchable={true}
+              searchable={false}
               placeholder="Search and assign teacher..."
               onChange={(val, teacherObj) => {
                 const nameStr =

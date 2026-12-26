@@ -686,12 +686,12 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
   let sizeContainerClasses =
     {
       xs: isCompactNumber ? "h-[30px]" : "min-h-[30px] h-[30px] px-2.5 py-1 text-xs theme-radius-input-xs",
-      sm: isCompactNumber ? "h-[38px]" : "min-h-[38px] px-3 py-1.5 text-sm @[560px]:text-xs theme-radius-input-sm",
+      sm: isCompactNumber ? "h-[38px]" : "min-h-[38px] px-3 py-1.5 text-xs theme-radius-input-sm",
       md: isCompactNumber
         ? "h-[44px]"
-        : "min-h-[44px] px-4 py-2 text-base @[560px]:text-sm theme-radius-input-md",
-      lg: isCompactNumber ? "h-[52px]" : "min-h-[52px] px-5 py-3 text-base theme-radius-input-lg",
-    }[size] || "min-h-[44px] px-4 py-2 text-base @[560px]:text-sm theme-radius-input-md";
+        : "min-h-[44px] px-4 py-2 text-[13px] @[560px]:text-sm theme-radius-input-md",
+      lg: isCompactNumber ? "h-[52px]" : "min-h-[52px] px-5 py-3 text-sm @[560px]:text-[15px] theme-radius-input-lg",
+    }[size] || "min-h-[44px] px-4 py-2 text-[13px] @[560px]:text-sm theme-radius-input-md";
 
   if (isBorderless) sizeContainerClasses = "w-full h-full p-0 min-h-0";
 
@@ -1129,7 +1129,7 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
                   : restProps.style
               }
               className={`w-full bg-transparent border-none outline-none ${
-                isMultiLang ? "font-normal text-[15px] @[560px]:text-sm" : "font-semibold"
+                isMultiLang ? "font-normal text-[13px]" : "font-semibold"
               } theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent transition-all select-text ${
                 isCompactNumber ? "text-center font-mono" : ""
               } ${isMultiLang && primaryLang?.dir === "rtl" ? "text-right" : ""} ${inputClassName}`}

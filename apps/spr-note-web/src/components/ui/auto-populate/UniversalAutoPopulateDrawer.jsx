@@ -131,7 +131,7 @@ export default function UniversalAutoPopulateDrawer({
                       teachers={context.teachers || []}
                       allowAll={false}
                       onlyTeachers={true}
-                      searchable={true}
+                      searchable={false}
                       placeholder="Select designated invigilator..."
                       onChange={(tId, tObj) => {
                         handleFieldChange('invigilatorTeacherId', tId || '');
@@ -172,7 +172,7 @@ export default function UniversalAutoPopulateDrawer({
                       teachers={context.teachers || []}
                       allowAll={false}
                       onlyTeachers={true}
-                      searchable={true}
+                      searchable={false}
                       placeholder="Select chief examiner..."
                       onChange={(tId, tObj) => {
                         handleFieldChange('examinerTeacherId', tId || '');

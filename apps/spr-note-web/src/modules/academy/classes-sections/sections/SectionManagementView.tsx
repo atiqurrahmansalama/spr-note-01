@@ -205,11 +205,15 @@ export default function SectionManagementView({
         : null;
 
       return {
-        title: mode === 'edit' ? t('editSection', 'Edit Section') : 'Create New Section',
+        title: mode === 'edit' ? t('editSection', 'Edit Section') : t('createNewSectionTitle', 'Create New Section'),
         subtitle:
           mode === 'edit'
-            ? `Update configuration for ${foundSection?.section_name || foundSection?.name || 'Section'}`
-            : 'Add a section cohort or room division under a class',
+            ? t('editSectionSubtitle', `Update configuration for ${foundSection?.section_name || foundSection?.name || 'Section'}`, {
+                name: foundSection
+                  ? localizeEntity(foundSection, ['section_name', 'name'], foundSection.section_name || foundSection.name)
+                  : '',
+              })
+            : t('createNewSectionSubtitle', 'Add a section cohort or room division under a class'),
         size: 'md',
         content: (
           <SectionForm
@@ -416,7 +420,7 @@ export default function SectionManagementView({
   const tableColumns = [
     {
       key: 'index',
-      header: 'SL',
+      header: t('slHeader', 'SL'),
       align: 'center',
       sortable: false,
       headerClassName: 'w-14 px-2 text-center font-mono text-xs',
@@ -429,16 +433,25 @@ export default function SectionManagementView({
     },
     {
       key: 'section_name',
-      header: 'Section Name',
+      header: t('sectionNameHeader', 'Section Name'),
       headerClassName: 'min-w-[160px]',
       cellClassName: 'min-w-[160px]',
       render: (sec: AcademicSection) => (
         <div className="py-1 space-y-0.5">
-          <span className="font-bold text-sm theme-text-primary block">
-            {localizeEntity(sec, ['section_name', 'name'], sec.section_name || sec.name)}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-sm theme-text-primary block">
+              {localizeEntity(sec, ['section_name', 'name'], sec.section_name || sec.name)}
+            </span>
+            {sec.code && (
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary border-0">
+                {localizeEntity(sec, 'code', sec.code)}
+              </span>
+            )}
+          </div>
           {sec.room_number && (
-            <span className="text-[11px] theme-text-secondary block">Room {sec.room_number}</span>
+            <span className="text-[11px] theme-text-secondary block">
+              {t('roomPrefix', 'Room')} {formatNumber(sec.room_number)}
+            </span>
           )}
         </div>
       ),
@@ -450,13 +463,13 @@ export default function SectionManagementView({
       cellClassName: 'min-w-[140px]',
       render: (sec: AcademicSection) => (
         <span className="text-xs font-semibold theme-text-primary">
-          {(sec as any).student_class_name || 'Academic Class'}
+          {(sec as any).student_class_name || t('academicClassFallback', 'Academic Class')}
         </span>
       ),
     },
     {
       key: 'class_teacher_name',
-      header: 'In-Charge Teacher',
+      header: t('inChargeHeader', 'In-Charge Teacher'),
       headerClassName: 'min-w-[180px]',
       cellClassName: 'min-w-[180px]',
       render: (sec: AcademicSection) => (
@@ -467,7 +480,7 @@ export default function SectionManagementView({
               (sec as any).class_teacher_name ? 'theme-text-primary' : 'theme-text-muted italic'
             }`}
           >
-            {(sec as any).class_teacher_name || 'No In-Charge Teacher'}
+            {(sec as any).class_teacher_name || t('noInChargeTeacher', 'No In-Charge Teacher')}
           </span>
         </div>
       ),
@@ -486,7 +499,7 @@ export default function SectionManagementView({
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: t('actionsHeader', 'Actions'),
       align: 'right',
       headerClassName: 'w-16 text-right',
       cellClassName: 'w-16 text-right',
@@ -522,9 +535,9 @@ export default function SectionManagementView({
         </div>
 
         <div className="text-xs theme-text-secondary flex items-center justify-between">
-          <span>In-Charge:</span>
+          <span>{t('inChargeLabel', 'In-Charge:')}</span>
           <span className="font-semibold theme-text-primary">
-            {(sec as any).class_teacher_name || 'No In-Charge Teacher'}
+            {(sec as any).class_teacher_name || t('noInChargeTeacher', 'No In-Charge Teacher')}
           </span>
         </div>
 

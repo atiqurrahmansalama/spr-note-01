@@ -14,8 +14,13 @@ export const ar = {
   // Search & Filter
   searchPlaceholder: 'البحث عن الأدوار بالاسم أو الرمز أو الوصف...',
   allTypes: 'جميع أنواع الأدوار',
+  roleType: 'نوع الدور',
   typeSystem: 'محمي بواسطة النظام',
   typeCustom: 'أدوار مخصصة',
+  assignmentStatus: 'تعيين المستخدمين',
+  allAssignments: 'جميع الأدوار',
+  assignmentAssigned: 'بها مستخدمون معينون',
+  assignmentEmpty: 'بدون مستخدمين',
 
   // Columns & Labels
   roleName: 'اسم الدور',

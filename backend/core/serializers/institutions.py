@@ -58,7 +58,7 @@ class AcademicInstitutionSerializer(serializers.ModelSerializer):
         model = AcademicInstitution
         fields = [
             'id', 'name', 'name_i18n', 'bangla_name', 'slug', 'institution_type',
-            'eiin_or_reg_no', 'logo_url', 'logo_data', 'phone', 'email', 'address', 'address_i18n',
+            'eiin_or_reg_no', 'established_date', 'logo_url', 'logo_data', 'phone', 'email', 'address', 'address_i18n',
             'division', 'district', 'upazila_thana', 'post_code', 'postal_code', 'street_address',
             'latitude', 'longitude', 'map_place_id',
             'max_institutions', 'max_branches', 'max_departments',
@@ -145,6 +145,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
         default='MADRASA'
     )
     eiin_or_reg_no = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
+    established_date = serializers.DateField(required=False, allow_null=True, default=None)
     phone = serializers.CharField(max_length=30, required=True)
     max_institutions = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
     max_branches = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
@@ -241,6 +242,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
         slug = validated_data['slug']
         institution_type = validated_data.get('institution_type', 'MADRASA')
         eiin_or_reg_no = validated_data.get('eiin_or_reg_no', '')
+        established_date = validated_data.get('established_date', None)
         phone = validated_data['phone']
         logo_url = validated_data.get('logo_url') or None
         logo_data = validated_data.get('logo_data', '')
@@ -291,6 +293,7 @@ class InstitutionOnboardingSerializer(serializers.Serializer):
                 slug=slug,
                 institution_type=institution_type,
                 eiin_or_reg_no=eiin_or_reg_no,
+                established_date=established_date,
                 phone=phone,
                 email=email,
                 address=address,
@@ -473,13 +476,20 @@ class AcademicDepartmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = AcademicDepartment
         fields = [
-            'id', 'institution', 'institution_name', 'branch', 'branch_name', 'name', 'code', 'department_head',
+            'id', 'institution', 'institution_name', 'branch', 'branch_name',
+            'name', 'name_i18n', 'code', 'code_i18n', 'department_head',
             'department_head_name', 'department_head_phone',
             'has_quran_tracker', 'order_rank', 'is_active', 'is_deleted',
             'classes_count', 'sections_count', 'students_count',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'classes_count', 'sections_count', 'students_count', 'institution_name', 'branch_name']
+
+    def to_internal_value(self, data):
+        mutable_data = data.copy() if hasattr(data, 'copy') else dict(data)
+        normalize_serializer_i18n_pair(mutable_data, 'name', 'name_i18n', max_length=150)
+        normalize_serializer_i18n_pair(mutable_data, 'code', 'code_i18n', max_length=50, empty_scalar='')
+        return super().to_internal_value(mutable_data)
 
     def validate(self, attrs):
         inst = attrs.get('institution') or getattr(self.instance, 'institution', None)

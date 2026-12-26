@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { BuildingOfficeIcon } from '@/components/ui/Icons';
-import { useTranslation } from '@/i18n';
+import { useTranslation, SUPPORTED_LANGUAGES } from '@/i18n';
 import type { AcademyProfileFormData } from '../types';
 
 export interface AcademyCredentialsSectionProps {
@@ -32,12 +32,34 @@ export const AcademyCredentialsSection: React.FC<AcademyCredentialsSectionProps>
   formData,
   typeLabel,
 }) => {
-  const { t, formatDate, localizeEntity } = useTranslation('academyProfile');
+  const { t, formatDate } = useTranslation('academyProfile');
 
-  const establishedStr = formData.created_at
-    ? formatDate(formData.created_at, { day: '2-digit', month: 'short', year: 'numeric' })
+  // Strictly display actual Established Date (never registration/created_at date)
+  const establishedStr = formData.established_date
+    ? formatDate(formData.established_date, { day: '2-digit', month: 'short', year: 'numeric' })
     : '--';
-  const officialName = localizeEntity(formData, ['name', 'name_i18n'], formData.name);
+
+  // Display all populated languages of the institution name
+  const nameEntries = useMemo(() => {
+    const i18n = formData.name_i18n || {};
+    const list: Array<{ code: string; label: string; value: string; dir: 'ltr' | 'rtl' }> = [];
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const candidate =
+        (typeof i18n[lang.code] === 'string' && i18n[lang.code].trim()) ||
+        (lang.code === 'en' && formData.name?.trim()) ||
+        (lang.code === 'bn' && formData.bangla_name?.trim()) ||
+        '';
+      if (candidate) {
+        list.push({
+          code: lang.code,
+          label: lang.nativeName,
+          value: candidate,
+          dir: lang.dir,
+        });
+      }
+    }
+    return list;
+  }, [formData.name, formData.name_i18n, formData.bangla_name]);
 
   return (
     <section className="@container theme-bg-surface rounded-3xl p-5 @[640px]:p-6 shadow-xs border-0 space-y-5 flex flex-col justify-between">
@@ -53,16 +75,36 @@ export const AcademyCredentialsSection: React.FC<AcademyCredentialsSectionProps>
       </div>
 
       <div className="space-y-3">
-        <ReadTile
-          label={t('officialNameLabel', 'Institution Official Name')}
-          value={officialName}
-        />
-        {formData.bangla_name && (
-          <ReadTile
-            label={t('nativeNameLabel', 'Native / Regional Name')}
-            value={formData.bangla_name}
-          />
-        )}
+        {/* All Populated Languages for Institution Name */}
+        <div className="theme-bg-app rounded-2xl px-4 py-3 border-0 space-y-2.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
+            {t('officialNameLabel', 'Institution Official Name')}
+          </div>
+          {nameEntries.length > 0 ? (
+            <div className="space-y-2">
+              {nameEntries.map((entry) => (
+                <div
+                  key={entry.code}
+                  className="flex items-baseline justify-between gap-3"
+                >
+                  <span
+                    dir={entry.dir}
+                    style={{ fontFamily: `var(--font-${entry.code}, inherit)` }}
+                    className="text-sm font-semibold theme-text-primary break-words min-w-0 flex-1 text-start"
+                  >
+                    {entry.value}
+                  </span>
+                  <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-md theme-bg-surface theme-text-secondary shrink-0 border-0">
+                    {entry.code.toUpperCase()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-sm font-semibold theme-text-primary">--</div>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
           <ReadTile
             label={t('categoryLabel', 'Institution Category / Type')}
@@ -80,7 +122,7 @@ export const AcademyCredentialsSection: React.FC<AcademyCredentialsSectionProps>
             accent={Boolean(formData.slug)}
           />
           <ReadTile
-            label={t('establishedDateLabel', 'Established / Reg Date')}
+            label={t('establishedDateLabel', 'Established Date')}
             value={establishedStr}
           />
         </div>

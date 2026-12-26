@@ -15,6 +15,7 @@ export interface AcademyProfileFormData {
   slug: string;
   institution_type: string;
   eiin_or_reg_no: string;
+  established_date?: string | null;
   logo_url: string;
   logo_data: string;
   phone: string;

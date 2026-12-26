@@ -367,7 +367,7 @@ export const GuardianProfileHubView: React.FC = () => {
                 options={linkableStudentOptions}
                 value={selectedStudentId}
                 onChange={setSelectedStudentId}
-                searchable={true}
+                searchable={false}
               />
             </div>
             <CustomButton

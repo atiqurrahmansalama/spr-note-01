@@ -14,8 +14,13 @@ export const bn = {
   // Search & Filter
   searchPlaceholder: 'নাম, কোড অথবা বিবরণ দিয়ে ভূমিকা খুঁজুন...',
   allTypes: 'সকল ভূমিকার ধরন',
+  roleType: 'ভূমিকার ধরন',
   typeSystem: 'সিস্টেম সুরক্ষিত',
   typeCustom: 'কাস্টম ভূমিকা',
+  assignmentStatus: 'ব্যবহারকারী সংযুক্তি',
+  allAssignments: 'সকল ভূমিকা',
+  assignmentAssigned: 'ব্যবহারকারী যুক্ত আছে',
+  assignmentEmpty: 'কোনো ব্যবহারকারী নেই',
 
   // Columns & Labels
   roleName: 'ভূমিকার নাম',

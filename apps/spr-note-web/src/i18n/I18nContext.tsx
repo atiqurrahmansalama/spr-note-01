@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import type {
   LanguageCode,
   TextDirection,
@@ -352,8 +352,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
   const isRTL = autoRtl ? config.isRTL : false;
   const direction: TextDirection = isRTL ? 'rtl' : 'ltr';
 
-  // Synchronize document attributes and direction whenever language changes
-  useEffect(() => {
+  // Synchronize document attributes and direction synchronously before paint whenever language changes
+  useLayoutEffect(() => {
     if (typeof document === 'undefined') return;
 
     const html = document.documentElement;

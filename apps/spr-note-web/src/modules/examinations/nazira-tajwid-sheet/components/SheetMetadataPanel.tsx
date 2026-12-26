@@ -67,7 +67,7 @@ export default function SheetMetadataPanel({
           value={studentSelectValue}
           onChange={(val: unknown) => onSelectStudent(String(val || ''))}
           placeholder={t('selectStudentPlaceholder', 'Select or enter student name...')}
-          searchable={true}
+          searchable={false}
           allowCustom={true}
           customOptionLabel={t('useCustomLabel', 'Use custom:')}
         />
@@ -79,7 +79,7 @@ export default function SheetMetadataPanel({
           value={juzGroupSelectValue}
           onChange={(val: unknown) => onSelectJuzGroup(String(val || ''))}
           placeholder={t('selectJuzGroupPlaceholder', 'Select or enter Juz group...')}
-          searchable={true}
+          searchable={false}
           allowCustom={true}
           customOptionLabel={t('useCustomLabel', 'Use custom:')}
         />
@@ -91,7 +91,7 @@ export default function SheetMetadataPanel({
           value={teacherSelectValue}
           onChange={(val: unknown) => onSelectTeacher(String(val || ''))}
           placeholder={t('selectTeacherPlaceholder', 'Select or enter teacher...')}
-          searchable={true}
+          searchable={false}
           allowCustom={true}
           customOptionLabel={t('useCustomLabel', 'Use custom:')}
         />
@@ -103,7 +103,7 @@ export default function SheetMetadataPanel({
           value={evaluatorSelectValue}
           onChange={(val: unknown) => onSelectEvaluator(String(val || ''))}
           placeholder={t('selectEvaluatorPlaceholder', 'Select or enter evaluator...')}
-          searchable={true}
+          searchable={false}
           allowCustom={true}
           customOptionLabel={t('useCustomLabel', 'Use custom:')}
         />
@@ -118,7 +118,7 @@ export default function SheetMetadataPanel({
           value={metadata.examId || ''}
           onChange={(val: unknown) => onSelectExam(String(val || ''))}
           placeholder={t('selectExamPlaceholder', 'Link exam session (optional)...')}
-          searchable={true}
+          searchable={false}
         />
 
         <ReusableCalendar

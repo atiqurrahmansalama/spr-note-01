@@ -17,7 +17,7 @@ import { getBranchDisplayName } from '../../utils/localStore';
  * @param {string} [props.allLabel='All Branches'] - Label for the "All Branches" option
  * @param {boolean} [props.required=false] - Required indicator
  * @param {boolean} [props.disabled=false] - Disabled state
- * @param {boolean} [props.searchable=true] - Enable search filter
+ * @param {boolean} [props.searchable=false] - Enable search filter
  * @param {'sm'|'md'|'lg'} [props.size='md'] - Selector size
  * @param {React.ComponentType} [props.icon=BuildingOfficeIcon] - Icon
  */
@@ -31,7 +31,7 @@ export default function BranchSelect({
   allLabel = 'All Branches',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   size = 'md',
   icon = BuildingOfficeIcon,
   ...rest

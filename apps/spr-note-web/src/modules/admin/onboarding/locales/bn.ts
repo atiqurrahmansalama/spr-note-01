@@ -31,6 +31,8 @@ export default {
     academyType: 'প্রতিষ্ঠানের ধরন',
     regNo: 'সরকারি নিবন্ধন / ইআইআইএন নং',
     regNoPlaceholder: 'যেমন: ১৩২৪৫৬',
+    establishedDate: 'স্থাপিতের তারিখ',
+    establishedDatePlaceholder: 'স্থাপিতের তারিখ নির্বাচন করুন',
     officialPhone: 'অফিসিয়াল ফোন',
     officialPhonePlaceholder: 'যেমন: 01712345678',
     officialEmail: 'অফিসিয়াল ইমেইল',

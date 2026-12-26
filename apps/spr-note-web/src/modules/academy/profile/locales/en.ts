@@ -27,7 +27,7 @@ export default {
   eiinPlaceholder: "e.g. 132456",
   slugLabel: "Web Slug / Portal URL",
   slugPlaceholder: "e.g. darul-quran",
-  establishedDateLabel: "Established / Reg Date",
+  establishedDateLabel: "Established Date",
 
   // Contact & Location Card
   contactLocationTitle: "Contact & Campus Location",

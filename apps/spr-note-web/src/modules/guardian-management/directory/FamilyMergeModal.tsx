@@ -91,7 +91,7 @@ export const FamilyMergeModal: React.FC<FamilyMergeModalProps> = ({
             setPrimaryId(val);
             setDuplicateIds((prev) => prev.filter((id) => String(id) !== String(val)));
           }}
-          searchable={true}
+          searchable={false}
           required
         />
 

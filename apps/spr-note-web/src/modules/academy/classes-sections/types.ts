@@ -6,7 +6,9 @@
 export interface AcademicClass {
   id: number | string;
   name: string;
+  name_i18n?: Record<string, string>;
   code?: string;
+  code_i18n?: Record<string, string>;
   department?: number | string | null;
   department_name?: string;
   has_sections?: boolean;
@@ -29,7 +31,10 @@ export interface AcademicSection {
   student_class: number | string;
   class_name?: string;
   section_name?: string;
+  section_name_i18n?: Record<string, string>;
   name?: string;
+  code?: string;
+  code_i18n?: Record<string, string>;
   section_type?: string;
   room_number?: string;
   max_capacity?: number;
@@ -52,6 +57,9 @@ export interface AcademicSection {
 export interface AcademicGroup {
   id: number | string;
   name: string;
+  name_i18n?: Record<string, string>;
+  code?: string;
+  code_i18n?: Record<string, string>;
   student_class: number | string;
   class_name?: string;
   section?: number | string | null;
@@ -74,7 +82,9 @@ export interface AcademicDepartment {
   institution?: string | null;
   branch?: string | null;
   name: string;
+  name_i18n?: Record<string, string>;
   code?: string;
+  code_i18n?: Record<string, string>;
   department_head?: string | number | null;
   department_head_name?: string;
   dean_name?: string;
@@ -95,7 +105,9 @@ export interface DepartmentFormData {
   institution: string;
   branch: string;
   name: string;
+  name_i18n: Record<string, string>;
   code: string;
+  code_i18n: Record<string, string>;
   department_head: string | number;
   has_quran_tracker: boolean;
   order_rank: number;
@@ -163,7 +175,9 @@ export interface ClassFormData {
   department: string;
   department_type?: string;
   name: string;
+  name_i18n: Record<string, string>;
   code: string;
+  code_i18n: Record<string, string>;
   class_teacher?: string;
   order_rank: number;
   has_sections: boolean;
@@ -182,6 +196,9 @@ export interface SectionFormData {
 
 export interface GroupFormData {
   name: string;
+  name_i18n: Record<string, string>;
+  code: string;
+  code_i18n: Record<string, string>;
   student_class: string;
   section: string;
   mentor_teacher: string;

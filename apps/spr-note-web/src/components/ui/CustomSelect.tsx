@@ -204,10 +204,10 @@ export default function CustomSelect({
 
   const sizeClasses = {
     xs: 'min-h-[30px] h-[30px] px-2.5 py-1 text-xs theme-radius-input-xs',
-    sm: 'min-h-[38px] px-3 py-1.5 text-sm @[560px]:text-xs theme-radius-input-sm',
-    md: 'min-h-[44px] px-4 py-2 text-base @[560px]:text-sm theme-radius-input-md',
-    lg: 'min-h-[52px] px-5 py-3 text-base theme-radius-input-lg',
-  }[size] || 'min-h-[44px] px-4 py-2 text-base @[560px]:text-sm theme-radius-input-md';
+    sm: 'min-h-[38px] px-3 py-1.5 text-xs theme-radius-input-sm',
+    md: 'min-h-[44px] px-4 py-2 text-[13px] @[560px]:text-sm theme-radius-input-md',
+    lg: 'min-h-[52px] px-5 py-3 text-sm @[560px]:text-[15px] theme-radius-input-lg',
+  }[size] || 'min-h-[44px] px-4 py-2 text-[13px] @[560px]:text-sm theme-radius-input-md';
 
   return (
     <div

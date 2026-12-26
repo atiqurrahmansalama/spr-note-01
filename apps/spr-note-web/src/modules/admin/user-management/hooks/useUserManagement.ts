@@ -3,6 +3,7 @@ import { fetchWithAuth } from '../../../../utils/authService';
 import { useToast } from '../../../../context/ToastContext';
 import { useTenant } from '../../../../context/TenantContext';
 import { useAuth } from '../../../../context/AuthContext';
+import { useGlobalPageSearch } from '../../../../hooks/useGlobalPageSearch';
 import { isUserSuperAdmin } from '../../../../utils/roleUtils';
 import { UserRecord, UserRole, UserFilterState, UserMetrics } from '../types';
 import { resolveUserAuthProvider } from '../utils/authProvider';
@@ -25,6 +26,7 @@ export function useUserManagement() {
     }
   });
 
+  const [globalSearch, setGlobalSearch] = useGlobalPageSearch();
   const [filters, setFilters] = useState<UserFilterState>(() => ({
     role: 'ALL',
     status: 'ALL',
@@ -32,6 +34,7 @@ export function useUserManagement() {
     scope: isSuperAdmin ? 'ALL' : 'CURRENT',
     search: '',
   }));
+  const effectiveSearch = globalSearch || filters.search;
 
   // Ensure scope initializes to ALL once Super Admin session hydrates
   useEffect(() => {
@@ -173,8 +176,8 @@ export function useUserManagement() {
         providerMatch = resolvedProvider === filters.provider.toLowerCase();
       }
 
-      // 4. Search Filter
-      const search = filters.search.toLowerCase().trim();
+      // 4. Search Filter (driven by top global search bar)
+      const search = effectiveSearch.toLowerCase().trim();
       const nameMatch =
         !search ||
         (u.name || '').toLowerCase().includes(search) ||
@@ -186,12 +189,12 @@ export function useUserManagement() {
 
       return roleMatch && statusMatch && providerMatch && nameMatch;
     });
-  }, [users, filters]);
+  }, [users, filters.role, filters.status, filters.provider, effectiveSearch]);
 
   // Reset pagination when filtered list shrinks or filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [filters.role, filters.status, filters.provider, filters.scope, filters.search, activeTenantId]);
+  }, [filters.role, filters.status, filters.provider, filters.scope, effectiveSearch, activeTenantId]);
 
   const paginatedUsers = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -220,6 +223,7 @@ export function useUserManagement() {
   }, []);
 
   const resetFilters = useCallback(() => {
+    setGlobalSearch('');
     setFilters({
       role: 'ALL',
       status: 'ALL',
@@ -227,7 +231,7 @@ export function useUserManagement() {
       scope: isSuperAdmin ? 'ALL' : 'CURRENT',
       search: '',
     });
-  }, [isSuperAdmin]);
+  }, [isSuperAdmin, setGlobalSearch]);
 
   const hasActiveFilters = useMemo(() => {
     const defaultScope = isSuperAdmin ? 'ALL' : 'CURRENT';
@@ -236,9 +240,17 @@ export function useUserManagement() {
       filters.status !== 'ALL' ||
       filters.provider !== 'ALL' ||
       filters.scope !== defaultScope ||
-      Boolean(filters.search.trim())
+      Boolean(effectiveSearch.trim())
     );
-  }, [filters, isSuperAdmin]);
+  }, [filters, isSuperAdmin, effectiveSearch]);
+
+  const effectiveFilters = useMemo<UserFilterState>(
+    () => ({
+      ...filters,
+      search: effectiveSearch,
+    }),
+    [filters, effectiveSearch]
+  );
 
   return {
     users,
@@ -246,7 +258,7 @@ export function useUserManagement() {
     loading,
     isSuperAdmin,
     viewMode,
-    filters,
+    filters: effectiveFilters,
     selectedIds,
     filteredUsers,
     paginatedUsers,

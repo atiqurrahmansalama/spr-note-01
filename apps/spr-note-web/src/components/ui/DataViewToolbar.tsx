@@ -4,6 +4,7 @@ import { CloseIcon } from './Icons';
 import IconButton from './IconButton';
 import ViewModeToggle from './ViewModeToggle';
 import { useGlobalRefreshListener } from '../../hooks/useGlobalRefresh';
+import { useTranslation } from '../../i18n';
 
 export interface DataViewToolbarProps {
   searchLabel?: string | null;
@@ -57,8 +58,8 @@ export default function DataViewToolbar({
   viewMode = 'table',
   onToggleViewMode = null,
   onViewModeChange = null,
-  tableLabel = 'Table View',
-  cardsLabel = 'Card Grid',
+  tableLabel,
+  cardsLabel,
   searchVariant = 'app',
   onRefresh = null,
   loading = false,
@@ -76,6 +77,12 @@ export default function DataViewToolbar({
   selectionActions = null,
   className = '',
 }: DataViewToolbarProps) {
+  const { t } = useTranslation('common');
+  const resolvedTableLabel = tableLabel || t('tableView', 'Table View');
+  const resolvedCardsLabel = cardsLabel || t('cardGrid', 'Card Grid');
+  const resolvedSearchLabel = searchLabel || t('search', 'Search');
+  const resolvedResetLabel = t('reset', 'Reset');
+  const resolvedResetTitle = t('resetFilters', 'Reset active filters');
   const handleModeChange = (mode: 'grid' | 'table') => {
     if (onViewModeChange) onViewModeChange(mode);
     else if (onToggleViewMode) onToggleViewMode(mode);
@@ -103,8 +110,8 @@ export default function DataViewToolbar({
         <ViewModeToggle
           viewMode={viewMode}
           onChange={handleModeChange}
-          tableLabel={tableLabel}
-          cardsLabel={cardsLabel}
+          tableLabel={resolvedTableLabel}
+          cardsLabel={resolvedCardsLabel}
         />
       )}
     </div>
@@ -121,7 +128,7 @@ export default function DataViewToolbar({
           {onSearchChange && (
             <div className={searchSpanClassName}>
               <CustomInput
-                label={searchLabel || 'Search'}
+                label={resolvedSearchLabel}
                 type="search"
                 size="md"
                 variant={searchVariant}
@@ -145,10 +152,10 @@ export default function DataViewToolbar({
                 type="button"
                 onClick={onResetFilters}
                 className="px-2.5 py-1 rounded-xl text-[11px] font-semibold theme-bg-tile border-0 theme-text-secondary hover:theme-text-primary transition flex items-center gap-1 cursor-pointer shadow-xs hover:theme-bg-elevated/75"
-                title="Reset all active filters"
+                title={resolvedResetTitle}
               >
                 <CloseIcon className="w-3 h-3 theme-accent" />
-                <span>Reset</span>
+                <span>{resolvedResetLabel}</span>
                 {activeFilterCount > 0 && (
                   <span className="w-3.5 h-3.5 rounded-full theme-bg-accent theme-accent-text text-[9px] font-bold flex items-center justify-center">
                     {activeFilterCount}

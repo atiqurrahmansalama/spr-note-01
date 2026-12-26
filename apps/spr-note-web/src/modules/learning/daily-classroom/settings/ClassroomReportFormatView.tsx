@@ -161,7 +161,7 @@ export const ClassroomReportFormatView: React.FC = () => {
               options={dateFormatOptions}
               value={dateFormat}
               onChange={handleDateFormatChange}
-              searchable={true}
+              searchable={false}
               placeholder="Select date format..."
             />
           </div>

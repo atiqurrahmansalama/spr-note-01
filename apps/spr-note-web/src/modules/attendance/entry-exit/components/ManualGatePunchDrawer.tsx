@@ -298,7 +298,7 @@ export default function ManualGatePunchDrawer({
                 setError('');
               }}
               showDescription={true}
-              searchable={true}
+              searchable={false}
             />
           ) : personType === 'STAFF' ? (
             <CustomSelect
@@ -311,7 +311,7 @@ export default function ManualGatePunchDrawer({
                 setError('');
               }}
               showDescription={true}
-              searchable={true}
+              searchable={false}
             />
           ) : (
             <div className="grid grid-cols-1 @[460px]:grid-cols-2 gap-3">
@@ -349,7 +349,7 @@ export default function ManualGatePunchDrawer({
             onManage={() => setShowAddGate((prev) => !prev)}
             manageLabel={showAddGate ? 'Close' : '+ Add Gate'}
             allowCustom={true}
-            searchable={true}
+            searchable={false}
           />
 
           {showAddGate && (

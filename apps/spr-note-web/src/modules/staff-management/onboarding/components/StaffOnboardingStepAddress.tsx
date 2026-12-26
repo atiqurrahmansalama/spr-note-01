@@ -97,7 +97,7 @@ export const StaffOnboardingStepAddress: React.FC<StaffOnboardingStepAddressProp
           <div data-field-id="emergency_contact_relation">
             <CustomSelect
               label={t('emergencyRelation', 'Relationship')}
-              searchable={true}
+              searchable={false}
               allowCustom={true}
               customOptionLabel={t('customValueAction', 'Use custom:')}
               options={emergencyRelationOptions}

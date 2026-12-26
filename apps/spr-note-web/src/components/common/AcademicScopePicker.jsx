@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import DepartmentSelect from '../selectors/DepartmentSelect';
 import ClassSelect from '../selectors/ClassSelect';
 import CustomSelect from '../ui/CustomSelect';
+import { useTranslation } from '../../i18n';
 
 /**
  * Enterprise Reusable Academic Hierarchy & Scope Picker Component
@@ -64,6 +65,8 @@ export default function AcademicScopePicker({
   size = 'md',
   className = '',
 }) {
+  const { t, localizeEntity } = useTranslation('common');
+
   // 1. Filter Classes based on selected Department
   const filteredClasses = useMemo(() => {
     if (!departmentId || departmentId === 'ALL') return classes;
@@ -90,24 +93,25 @@ export default function AcademicScopePicker({
   const sectionOptions = useMemo(() => {
     return availableSections.map((sec) => ({
       value: String(sec.id),
-      label: sec.section_name || `Section ${sec.name || ''}`,
-      description: sec.room_number ? `Room: ${sec.room_number}` : '',
+      label:
+        localizeEntity(sec, ['section_name', 'name'], sec.section_name || `${t('academicScope.sectionPrefix', 'Section')} ${sec.name || ''}`),
+      description: sec.room_number ? `${t('academicScope.roomPrefix', 'Room')}: ${sec.room_number}` : '',
       raw: sec,
     }));
-  }, [availableSections]);
+  }, [availableSections, localizeEntity, t]);
 
   const sectionScopeOptions = useMemo(() => [
     {
       value: 'ALL',
-      label: 'All Sections (Class-Wide)',
-      description: 'Apply across all sections of this class',
+      label: t('academicScope.allSectionsWide', 'All Sections (Class-Wide)'),
+      description: t('academicScope.allSectionsDesc', 'Apply across all sections of this class'),
     },
     {
       value: 'SPECIFIC',
-      label: 'Specific Section',
-      description: 'Select a specific section for this scope',
+      label: t('academicScope.specificSection', 'Specific Section'),
+      description: t('academicScope.specificSectionDesc', 'Select a specific section for this scope'),
     },
-  ], []);
+  ], [t]);
 
   // 3. Filter Period Slots based on Class & Section (or directly Class if no sections)
   const filteredPeriods = useMemo(() => {
@@ -142,7 +146,7 @@ export default function AcademicScopePicker({
   const periodOptions = useMemo(() => {
     if (!showPeriod) return [];
     return [
-      { value: '', label: 'Unassigned / General Slot' },
+      { value: '', label: t('academicScope.unassignedSlot', 'Unassigned / General Slot') },
       ...filteredPeriods.map((p) => {
         const timeStr = p.start_time && p.end_time
           ? ` (${p.start_time.slice(0, 5)} - ${p.end_time.slice(0, 5)})`
@@ -150,16 +154,16 @@ export default function AcademicScopePicker({
         const rawSec = p.section !== undefined ? p.section : p.section_id;
         const secId = rawSec ? (typeof rawSec === 'object' ? String(rawSec.id || '') : String(rawSec)) : '';
         const secName = p.section_name || (secId ? sections.find((s) => String(s.id) === secId)?.section_name : null);
-        const secBadge = secName ? ` • Section: ${secName}` : '';
+        const secBadge = secName ? ` • ${t('academicScope.sectionPrefix', 'Section')}: ${secName}` : '';
 
         return {
           value: String(p.id),
-          label: `${p.period_name || 'Period'}${timeStr}${secBadge}`,
+          label: `${localizeEntity(p, ['period_name', 'name'], p.period_name || t('academicScope.periodFallback', 'Period'))}${timeStr}${secBadge}`,
           raw: p,
         };
       }),
     ];
-  }, [filteredPeriods, sections, showPeriod]);
+  }, [filteredPeriods, sections, showPeriod, localizeEntity, t]);
 
   // Handlers
   const handleDeptChange = (val, deptObj) => {
@@ -207,9 +211,9 @@ export default function AcademicScopePicker({
           {showDepartment && (
             <div>
               <DepartmentSelect
-                label="Department"
+                label={t('academicScope.department', 'Department')}
                 optional
-                placeholder="All Departments (Institution-Wide)"
+                placeholder={t('academicScope.allDepartmentsWide', 'All Departments (Institution-Wide)')}
                 value={departmentId}
                 onChange={handleDeptChange}
                 departments={departments}
@@ -222,12 +226,16 @@ export default function AcademicScopePicker({
           {showClass && (
             <div className={!showDepartment ? '@[480px]:col-span-2' : ''}>
               <ClassSelect
-                label="Assign Class"
+                label={t('academicScope.assignClass', 'Assign Class')}
                 value={classId}
                 onChange={handleClassSelectChange}
                 required={requiredClass}
                 classes={filteredClasses}
-                allLabel={departmentId ? 'Select Class in Department' : 'Select Class'}
+                allLabel={
+                  departmentId
+                    ? t('academicScope.selectClassInDept', 'Select Class in Department')
+                    : t('academicScope.selectClass', 'Select Class')
+                }
                 disabled={disabled}
                 size={size}
               />
@@ -241,7 +249,7 @@ export default function AcademicScopePicker({
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 @[480px]:gap-4 items-start animate-fade-in">
           <div className={sectionScope !== 'SPECIFIC' ? '@[480px]:col-span-2' : ''}>
             <CustomSelect
-              label="Section Applicability"
+              label={t('academicScope.sectionApplicability', 'Section Applicability')}
               options={sectionScopeOptions}
               value={sectionScope}
               onChange={handleScopeChange}
@@ -253,9 +261,9 @@ export default function AcademicScopePicker({
           {sectionScope === 'SPECIFIC' && (
             <div className="animate-fade-in">
               <CustomSelect
-                label="Target Section"
+                label={t('academicScope.targetSection', 'Target Section')}
                 required={requiredSection}
-                placeholder="Select Section"
+                placeholder={t('academicScope.selectSection', 'Select Section')}
                 options={sectionOptions}
                 value={sectionId}
                 onChange={handleSectionSelectChange}
@@ -271,7 +279,7 @@ export default function AcademicScopePicker({
       {showPeriod && (
         <div className="animate-fade-in">
           <CustomSelect
-            label="Routine Period Slot"
+            label={t('academicScope.routinePeriodSlot', 'Routine Period Slot')}
             required={requiredPeriod}
             options={periodOptions}
             value={periodSlotId}

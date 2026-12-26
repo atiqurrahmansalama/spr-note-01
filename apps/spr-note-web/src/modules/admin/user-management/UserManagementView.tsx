@@ -394,19 +394,14 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
           {/* Top Statistics Metrics Grid */}
           <UserMetricsGrid metrics={userMetrics} />
 
-          {/* Reusable Search & Multi-Filters Toolbar */}
+          {/* Reusable Multi-Filters Toolbar (Search connected to top global search bar) */}
           <DataViewToolbar
-            searchLabel={t('searchUsers', 'Search Users')}
-            searchQuery={userFilters.search}
-            onSearchChange={(val) => updateUserFilters({ search: val })}
-            searchPlaceholder={t('searchPlaceholder', 'Search users by name, email, or phone...')}
             stackedSwitcher={true}
             filterGridClassName={
               isSuperAdmin
-                ? 'grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-5'
-                : 'grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-4'
+                ? 'grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-4'
+                : 'grid-cols-1 @[520px]:grid-cols-3'
             }
-            searchSpanClassName="col-span-1 min-w-0"
             filterElement={
               <>
                 {/* Scope Filter (Super Admin Global & General Google Visibility) */}

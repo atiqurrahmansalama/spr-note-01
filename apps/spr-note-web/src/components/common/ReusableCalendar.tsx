@@ -246,6 +246,7 @@ export default function ReusableCalendar({
   const [tempEnd, setTempEnd] = useState<string>(endDate);
   const [hoverDate, setHoverDate] = useState<string>('');
   const [rawDigits, setRawDigits] = useState<string>(() => isoToDigits(selectedDate || startDate));
+  const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
   const [typedValue, setTypedValue] = useState<string>(() => {
     const digits = isoToDigits(selectedDate || startDate);
     return digits.length === 8 ? isoToDMY(selectedDate || startDate) : formatMaskedDate(digits);
@@ -343,6 +344,7 @@ export default function ReusableCalendar({
   };
 
   const handleFocus = () => {
+    setIsInputFocused(true);
     if (isRange || disabled || pickerMode !== 'date') return;
     setTimeout(() => {
       const pos = getMaskCursorPos(rawDigits.length);
@@ -351,6 +353,7 @@ export default function ReusableCalendar({
   };
 
   const handleInputBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    setIsInputFocused(false);
     if (isRange || disabled || pickerMode !== 'date') return;
     const nextFocused = e.relatedTarget as Node | null;
     if (nextFocused && popupRef.current?.contains(nextFocused)) return;
@@ -755,14 +758,14 @@ export default function ReusableCalendar({
     if (!dStr) return '';
     const [y, m, d] = dStr.split('-');
     if (!y || !m || !d) return dStr;
-    if (dateFormat) {
-      return dateFormat
-        .replace('YYYY', y)
-        .replace('YY', y.slice(2))
-        .replace('MM', m)
-        .replace('DD', d);
-    }
-    return `${d}/${m}/${y.slice(2)}`;
+    const raw = dateFormat
+      ? dateFormat
+          .replace('YYYY', y)
+          .replace('YY', y.slice(2))
+          .replace('MM', m)
+          .replace('DD', d)
+      : `${d}/${m}/${y.slice(2)}`;
+    return raw.replace(/[0-9]/g, (digit) => formatNumber(Number(digit), { useGrouping: false }));
   };
 
   const getLabel = () => {
@@ -860,7 +863,7 @@ export default function ReusableCalendar({
               className="flex items-center gap-1 px-1 py-0.5 rounded-md hover:theme-bg-elevated/60 theme-text-primary text-xs font-bold transition cursor-pointer active:scale-95 group"
               title="Click to select year"
             >
-              <span>{viewYear}</span>
+              <span>{formatNumber(viewYear, { useGrouping: false })}</span>
               <ChevronIcon isOpen={false} className="w-2.5 h-2.5 theme-accent group-hover:translate-y-0.5 transition-transform" />
             </button>
 
@@ -937,7 +940,7 @@ export default function ReusableCalendar({
           {/* Decade Stepper Header */}
           <div className="flex items-center justify-between pb-1.5">
             <span className="text-xs font-bold theme-text-primary pl-1">
-              {decadeStart} - {decadeStart + 11}
+              {formatNumber(decadeStart, { useGrouping: false })} - {formatNumber(decadeStart + 11, { useGrouping: false })}
             </span>
 
             <div className="flex items-center gap-0.5">
@@ -998,7 +1001,7 @@ export default function ReusableCalendar({
                       : 'theme-bg-app hover:theme-bg-elevated theme-text-primary active:scale-95'
                   }`}
                 >
-                  {yr}
+                  {formatNumber(yr, { useGrouping: false })}
                 </button>
               );
             })}
@@ -1019,7 +1022,7 @@ export default function ReusableCalendar({
                 className="flex items-center gap-1.5 px-1 py-0.5 rounded-md hover:theme-bg-elevated/60 theme-text-primary font-bold text-xs transition cursor-pointer active:scale-95 group"
                 title="Click to jump month or year"
               >
-                <span>{monthNames[viewMonth]} {viewYear}</span>
+                <span>{monthNames[viewMonth]} {formatNumber(viewYear, { useGrouping: false })}</span>
                 <ChevronIcon isOpen={false} className="w-2.5 h-2.5 theme-accent group-hover:translate-y-0.5 transition-transform" />
               </button>
 
@@ -1085,7 +1088,7 @@ export default function ReusableCalendar({
                   key={`prev-${i}`}
                   className="w-8 h-8 rounded-lg text-[11px] font-medium flex items-center justify-center opacity-25 theme-text-secondary select-none"
                 >
-                  {prevDateNum}
+                  {formatNumber(prevDateNum, { useGrouping: false })}
                 </span>
               );
             })}
@@ -1143,7 +1146,7 @@ export default function ReusableCalendar({
                       : 'rounded-lg hover:theme-bg-elevated theme-text-primary active:scale-95'
                   }`}
                 >
-                  {dayNum}
+                  {formatNumber(dayNum, { useGrouping: false })}
                 </button>
               );
             })}
@@ -1216,10 +1219,13 @@ export default function ReusableCalendar({
 
   const displayNonTypingValue = (() => {
     if (isRange) return getLabel() === placeholder ? '' : getLabel();
-    if (pickerMode === 'year') return String(selectedDate || '').slice(0, 4);
+    if (pickerMode === 'year') {
+      const y = String(selectedDate || '').slice(0, 4);
+      return y ? formatNumber(Number(y), { useGrouping: false }) : '';
+    }
     if (pickerMode === 'month') {
       const ym = parseIsoYearMonth(selectedDate);
-      return ym ? `${monthNames[ym.month]} ${ym.year}` : String(selectedDate || '');
+      return ym ? `${monthNames[ym.month]} ${formatNumber(ym.year, { useGrouping: false })}` : String(selectedDate || '');
     }
     return typedValue;
   })();
@@ -1263,7 +1269,13 @@ export default function ReusableCalendar({
                 ? 'Select Year'
                 : 'dd-mm-yyyy'
             }
-            value={isInteractiveTyping ? typedValue : displayNonTypingValue}
+            value={
+              isInteractiveTyping
+                ? isInputFocused
+                  ? typedValue
+                  : typedValue.replace(/[0-9]/g, (digit) => formatNumber(Number(digit), { useGrouping: false }))
+                : displayNonTypingValue
+            }
             onKeyDown={isInteractiveTyping ? handleKeyDown : undefined}
             onFocus={isInteractiveTyping ? handleFocus : undefined}
             onBlur={isInteractiveTyping ? handleInputBlur : undefined}

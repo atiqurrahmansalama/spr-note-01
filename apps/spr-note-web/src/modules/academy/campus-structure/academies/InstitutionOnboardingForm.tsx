@@ -47,6 +47,7 @@ const createInitialOnboardingForm = (): InstitutionOnboardingFormData => ({
   bangla_name: '',
   institution_type: 'MADRASA',
   eiin_or_reg_no: '',
+  established_date: '',
   phone: '',
   email: '',
   slug: '',
@@ -556,12 +557,12 @@ export default function InstitutionOnboardingForm({
       <DrawerContainer padding="none" spacing="normal">
         <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full space-y-5 text-start">
           <div className="p-4 rounded-2xl theme-bg-app border-0 shrink-0 w-full space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-2 text-xs font-bold">
-                <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+            <div className="flex items-center justify-between gap-2 flex-nowrap min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold min-w-0 truncate">
+                <span className="theme-text-secondary uppercase tracking-wider text-[10px] @[420px]:text-[11px] shrink-0">
                   {t('review.registrationNumber', 'Registration Number')}:
                 </span>
-                <span className="font-mono theme-accent">{registrationNumberDisplay}</span>
+                <span className="font-mono theme-accent truncate">{registrationNumberDisplay}</span>
               </span>
               <AutoSaveBadge
                 status={autoSaveStatus}
@@ -595,14 +596,14 @@ export default function InstitutionOnboardingForm({
     <div dir={isRTL ? 'rtl' : 'ltr'} className="@container w-full select-none space-y-5 text-start">
       {/* Admission-Style Top Progress Card */}
       <div className="theme-bg-surface rounded-3xl p-4 @[560px]:px-6 @[560px]:py-5 shadow-xs border-0 space-y-4">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <span className="inline-flex items-center gap-2 text-xs font-bold">
-            <span className="theme-text-secondary uppercase tracking-wider text-[11px]">
+        <div className="flex items-center justify-between gap-2 flex-nowrap min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold min-w-0 truncate">
+            <span className="theme-text-secondary uppercase tracking-wider text-[10px] @[420px]:text-[11px] shrink-0">
               {t('review.registrationNumber', 'Registration Number')}:
             </span>
-            <span className="font-mono theme-accent">{registrationNumberDisplay}</span>
+            <span className="font-mono theme-accent truncate">{registrationNumberDisplay}</span>
           </span>
-          <div className="ms-auto">
+          <div className="ms-auto shrink-0">
             <AutoSaveBadge
               status={autoSaveStatus}
               lastSavedAt={lastSavedAt}

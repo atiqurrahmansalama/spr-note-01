@@ -309,7 +309,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
                 options={rankOptions}
                 value={designation}
                 onChange={(val) => handleRankSelect(val)}
-                searchable={true}
+                searchable={false}
                 disabled={!isPending}
               />
 

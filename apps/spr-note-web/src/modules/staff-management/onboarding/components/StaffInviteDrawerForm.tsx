@@ -311,7 +311,7 @@ export const StaffInviteDrawerForm: React.FC<StaffInviteDrawerFormProps> = ({
             <CustomSelect
               label={t('allowedDepartmentsLabel', 'Allowed Departments')}
               multiple={true}
-              searchable={true}
+              searchable={false}
               showBadge={true}
               showDescription={false}
               options={departmentOptions}

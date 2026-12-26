@@ -2,6 +2,7 @@ from django.db import models
 from django.db.models import Max, Q, Count, Sum, Avg
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.utils import timezone
+from core.i18n_utils import sync_model_i18n_pair
 import uuid
 import json
 
@@ -26,7 +27,9 @@ class StudentClass(models.Model):
         related_name='classes'
     )
     name = models.CharField(max_length=150)
+    name_i18n = models.JSONField(default=dict, blank=True)
     code = models.CharField(max_length=50, blank=True)
+    code_i18n = models.JSONField(default=dict, blank=True)
     department_type = models.CharField(max_length=20, choices=DEPARTMENT_CHOICES, default='HIFZ')
     class_teacher = models.ForeignKey(
         'User',
@@ -66,6 +69,8 @@ class StudentClass(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        sync_model_i18n_pair(self, 'name', 'name_i18n', max_length=150)
+        sync_model_i18n_pair(self, 'code', 'code_i18n', max_length=50, empty_scalar='')
         if self.department:
             if not self.institution and self.department.institution:
                 self.institution = self.department.institution
@@ -98,6 +103,9 @@ class ClassSection(models.Model):
         related_name='sections'
     )
     section_name = models.CharField(max_length=100)
+    section_name_i18n = models.JSONField(default=dict, blank=True)
+    code = models.CharField(max_length=50, blank=True, default='')
+    code_i18n = models.JSONField(default=dict, blank=True)
     section_type = models.CharField(
         max_length=50,
         choices=SECTION_TYPE_CHOICES,
@@ -135,6 +143,11 @@ class ClassSection(models.Model):
                 name='unique_class_section_name'
             )
         ]
+
+    def save(self, *args, **kwargs):
+        sync_model_i18n_pair(self, 'section_name', 'section_name_i18n', max_length=100)
+        sync_model_i18n_pair(self, 'code', 'code_i18n', max_length=50, empty_scalar='')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.student_class.name} - Section {self.section_name}"
@@ -268,6 +281,9 @@ class StudentGroup(models.Model):
         related_name='groups'
     )
     name = models.CharField(max_length=150)
+    name_i18n = models.JSONField(default=dict, blank=True)
+    code = models.CharField(max_length=50, blank=True, default='')
+    code_i18n = models.JSONField(default=dict, blank=True)
     mentor_teacher = models.ForeignKey(
         'User',
         null=True,
@@ -294,6 +310,8 @@ class StudentGroup(models.Model):
         verbose_name_plural = "Student Groups"
 
     def save(self, *args, **kwargs):
+        sync_model_i18n_pair(self, 'name', 'name_i18n', max_length=150)
+        sync_model_i18n_pair(self, 'code', 'code_i18n', max_length=50, empty_scalar='')
         if self.section:
             if not self.student_class_id and self.section.student_class_id:
                 self.student_class = self.section.student_class

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import CustomButton from "../ui/CustomButton";
 import AutoSaveBadge from "../ui/AutoSaveBadge";
 import { ChevronIcon } from "../ui/Icons";
+import { useTranslation } from "@/i18n";
 
 export interface DrawerContainerProps {
   children?: React.ReactNode;
@@ -331,8 +332,9 @@ export function DrawerFooter({
   children,
   ...rest
 }: DrawerFooterProps): React.JSX.Element {
-  const resolvedCancelLabel = cancelLabel || cancelText || "Cancel";
-  const resolvedSaveLabel = saveLabel || saveText || confirmText || "Save Changes";
+  const { t } = useTranslation("common");
+  const resolvedCancelLabel = cancelLabel || cancelText || t("cancel", "Cancel");
+  const resolvedSaveLabel = saveLabel || saveText || confirmText || t("saveChanges", "Save Changes");
   const resolvedSaveIcon = saveIcon || confirmIcon;
   const resolvedIsSubmitting = Boolean(isSubmitting || confirmLoading);
   const resolvedIsSaveDisabled = Boolean(isSaveDisabled || saveDisabled || confirmDisabled || isDisabled);

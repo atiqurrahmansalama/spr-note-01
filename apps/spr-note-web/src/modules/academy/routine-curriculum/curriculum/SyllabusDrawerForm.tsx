@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   BookOpenIcon,
   TrashIcon,
@@ -800,7 +800,7 @@ export default function SyllabusDrawerForm({
               allValue=""
               allLabel={t('unassignedLabel', 'Unassigned')}
               placeholder={t('selectInstructorPlaceholder', 'Select Instructor')}
-              searchable={true}
+              searchable={false}
             />
           </div>
         </DrawerSection>

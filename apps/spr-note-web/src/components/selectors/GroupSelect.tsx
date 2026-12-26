@@ -60,7 +60,7 @@ export default function GroupSelect({
   allLabel = 'All Groups',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   showBadge = false,
   size = 'md',
   compactMode = false,

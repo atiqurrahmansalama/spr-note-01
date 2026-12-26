@@ -143,29 +143,6 @@ export const RoleTable: React.FC<RoleTableProps> = ({
       ),
     },
     {
-      key: 'status',
-      header: t('protection', 'Status'),
-      headerClassName: 'min-w-[130px] text-center',
-      render: (role) => {
-        const isProtected = role.code === 'SUPER_ADMIN';
-
-        return (
-          <div className="text-center">
-            {isProtected ? (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>{t('protected', 'Protected')}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-lg theme-bg-app theme-text-secondary border-0">
-                {t('configurable', 'Configurable')}
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
       key: 'actions',
       header: t('actions', 'Actions'),
       headerClassName: 'w-[80px] text-right',

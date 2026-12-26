@@ -26,7 +26,7 @@ export default {
   eiinPlaceholder: "যেমন: 132456",
   slugLabel: "ওয়েব স্লাগ / পোর্টাল ইউআরএল",
   slugPlaceholder: "যেমন: darul-quran",
-  establishedDateLabel: "স্থাপিত / নিবন্ধনের তারিখ",
+  establishedDateLabel: "স্থাপিতের তারিখ",
 
   contactLocationTitle: "যোগাযোগ ও ক্যাম্পাসের ঠিকানা",
   contactLocationSubtitle: "অফিশিয়াল যোগাযোগ মাধ্যম এবং ক্যাম্পাসের ভৌত ঠিকানা",

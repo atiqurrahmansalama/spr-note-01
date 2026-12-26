@@ -176,7 +176,7 @@ export const AdmissionSettingsPanel: React.FC<AdmissionSettingsPanelProps> = ({
                 handleSave({ allowed_admission_branches: Array.isArray(val) ? val : [val] })
               }
               placeholder={t('policies.allowedBranchesPlaceholder', 'Select allowed branches...')}
-              searchable={true}
+              searchable={false}
             />
           )}
         </div>
@@ -244,7 +244,7 @@ export const AdmissionSettingsPanel: React.FC<AdmissionSettingsPanelProps> = ({
         }
         ruleMultiple={true}
         rulePlaceholder={t('policies.selectDeptsPlaceholder', 'Select departments...')}
-        ruleSearchable={true}
+        rulesearchable={false}
         branches={openBranches}
         renderBranchCardContent={(b: any) => {
           const count = (settings.branch_department_rules?.[b.id] || []).length;
@@ -298,7 +298,7 @@ export const AdmissionSettingsPanel: React.FC<AdmissionSettingsPanelProps> = ({
         }
         ruleMultiple={true}
         rulePlaceholder={t('policies.selectClassesPlaceholder', 'Select classes...')}
-        ruleSearchable={true}
+        rulesearchable={false}
         branches={openBranches}
         renderBranchCardContent={(b: any) => {
           const count = (settings.branch_class_rules?.[b.id] || []).length;

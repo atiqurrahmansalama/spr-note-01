@@ -147,7 +147,7 @@ export default function StudentAssessmentDrawer({
                 value={form.selectedStudentId}
                 onChange={form.setSelectedStudentId}
                 required
-                searchable={true}
+                searchable={false}
                 placeholder={t('assessmentDrawer.searchStudent', 'Search & select student...')}
               />
 
@@ -266,7 +266,7 @@ export default function StudentAssessmentDrawer({
               value={form.selectedStudentId}
               onChange={form.setSelectedStudentId}
               required
-              searchable={true}
+              searchable={false}
               placeholder={t('assessmentDrawer.searchStudent', 'Search & select student...')}
             />
           </div>

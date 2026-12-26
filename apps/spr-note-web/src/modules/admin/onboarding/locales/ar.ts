@@ -31,6 +31,8 @@ export default {
     academyType: 'نوع المؤسسة',
     regNo: 'رقم التسجيل الرسمي',
     regNoPlaceholder: 'مثال: 132456',
+    establishedDate: 'تاريخ التأسيس',
+    establishedDatePlaceholder: 'اختر تاريخ التأسيس',
     officialPhone: 'الهاتف الرسمي',
     officialPhonePlaceholder: 'مثال: 01712345678',
     officialEmail: 'البريد الرسمي',

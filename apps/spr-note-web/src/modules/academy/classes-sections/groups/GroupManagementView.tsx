@@ -224,11 +224,13 @@ export default function GroupManagementView({
       const foundGroup = groupId ? groups.find((g) => String(g.id) === String(groupId)) : null;
 
       return {
-        title: mode === 'edit' ? t('editGroup', 'Edit Study Group') : 'Create New Group',
+        title: mode === 'edit' ? t('editStudyGroup', 'Edit Study Group') : t('createNewGroupTitle', 'Create New Group'),
         subtitle:
           mode === 'edit'
-            ? `Update settings for ${foundGroup?.name || 'Group'}`
-            : 'Configure a new study circle, batch, or student squad',
+            ? t('editGroupSubtitle', `Update settings for ${foundGroup?.name || 'Group'}`, {
+                name: foundGroup ? localizeEntity(foundGroup, 'name', foundGroup.name) : '',
+              })
+            : t('createNewGroupSubtitle', 'Configure a new study circle, batch, or student squad'),
         size: 'md',
         content: (
           <GroupForm
@@ -479,7 +481,7 @@ export default function GroupManagementView({
   const tableColumns = [
     {
       key: 'index',
-      header: 'SL',
+      header: t('slHeader', 'SL'),
       align: 'center',
       sortable: false,
       headerClassName: 'w-14 px-2 text-center font-mono text-xs',
@@ -492,13 +494,20 @@ export default function GroupManagementView({
     },
     {
       key: 'name',
-      header: 'Group Name',
+      header: t('groupNameHeader', 'Group Name'),
       headerClassName: 'min-w-[160px]',
       cellClassName: 'min-w-[160px]',
       render: (grp: AcademicGroup) => (
-        <span className="font-bold text-sm theme-text-primary block py-1">
-          {localizeEntity(grp, 'name', grp.name)}
-        </span>
+        <div className="flex items-center gap-2 flex-wrap py-1">
+          <span className="font-bold text-sm theme-text-primary block">
+            {localizeEntity(grp, 'name', grp.name)}
+          </span>
+          {grp.code && (
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary border-0">
+              {localizeEntity(grp, 'code', grp.code)}
+            </span>
+          )}
+        </div>
       ),
     },
     {
@@ -508,7 +517,7 @@ export default function GroupManagementView({
       cellClassName: 'min-w-[140px]',
       render: (grp: AcademicGroup) => (
         <span className="text-xs font-semibold theme-text-primary">
-          {(grp as any).student_class_name || 'Academic Class'}
+          {(grp as any).student_class_name || t('academicClassFallback', 'Academic Class')}
         </span>
       ),
     },
@@ -519,13 +528,13 @@ export default function GroupManagementView({
       cellClassName: 'min-w-[140px]',
       render: (grp: AcademicGroup) => (
         <span className="text-xs font-semibold theme-text-secondary">
-          {(grp as any).section_name || 'Direct Class Level'}
+          {(grp as any).section_name || t('directClassLevel', 'Direct Class Level')}
         </span>
       ),
     },
     {
       key: 'mentor_teacher_name',
-      header: 'Assigned Mentor',
+      header: t('assignedMentorHeader', 'Assigned Mentor'),
       headerClassName: 'min-w-[160px]',
       cellClassName: 'min-w-[160px]',
       render: (grp: AcademicGroup) => (
@@ -536,14 +545,14 @@ export default function GroupManagementView({
               (grp as any).mentor_teacher_name ? 'theme-text-primary' : 'theme-text-muted italic'
             }`}
           >
-            {(grp as any).mentor_teacher_name || 'No Mentor Assigned'}
+            {(grp as any).mentor_teacher_name || t('noMentorAssigned', 'No Mentor Assigned')}
           </span>
         </div>
       ),
     },
     {
       key: 'student_count',
-      header: 'Students',
+      header: t('studentsHeader', 'Students'),
       align: 'center',
       headerClassName: 'w-24 text-center',
       cellClassName: 'w-24 text-center',
@@ -555,7 +564,7 @@ export default function GroupManagementView({
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: t('actionsHeader', 'Actions'),
       align: 'right',
       headerClassName: 'w-16 text-right',
       cellClassName: 'w-16 text-right',
@@ -593,10 +602,10 @@ export default function GroupManagementView({
         <div className="grid grid-cols-2 gap-2 p-2.5 rounded-2xl theme-bg-app border-0 text-center">
           <div className="min-w-0">
             <span className="block text-xs font-bold theme-text-primary truncate">
-              {(grp as any).mentor_teacher_name || 'No Mentor Assigned'}
+              {(grp as any).mentor_teacher_name || t('noMentorAssigned', 'No Mentor Assigned')}
             </span>
             <span className="text-[9px] theme-text-secondary uppercase tracking-wider font-semibold">
-              Mentor
+              {t('mentorShortLabel', 'Mentor')}
             </span>
           </div>
           <div>

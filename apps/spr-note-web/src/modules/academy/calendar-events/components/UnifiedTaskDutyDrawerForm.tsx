@@ -843,7 +843,7 @@ export function UnifiedTaskDutyDrawerForm({
                         ? t('loadingStaff', 'Loading staff directory...')
                         : t('selectStaff', 'Select staff member...')
                     }
-                    searchable={true}
+                    searchable={false}
                   />
                 </div>
                 <div>

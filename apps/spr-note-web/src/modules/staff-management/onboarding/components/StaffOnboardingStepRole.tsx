@@ -156,7 +156,7 @@ export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = (
                 }
               }}
               placeholder={t('selectDesignation', 'Select Designation')}
-              searchable={designationOptions.length > 6}
+              searchable={false}
               error={errors.designation}
               required={true}
             />
@@ -168,7 +168,7 @@ export const StaffOnboardingStepRole: React.FC<StaffOnboardingStepRoleProps> = (
             value={formData.department}
             onChange={(val) => onChange('department', val)}
             placeholder={t('selectDepartment', 'Select Department')}
-            searchable={departmentOptions.length > 6}
+            searchable={false}
             error={errors.department}
           />
         </div>

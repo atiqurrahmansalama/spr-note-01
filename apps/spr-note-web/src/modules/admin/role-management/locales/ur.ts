@@ -14,8 +14,13 @@ export const ur = {
   // Search & Filter
   searchPlaceholder: 'نام، کوڈ یا تفصیل سے کردار تلاش کریں...',
   allTypes: 'تمام کردار کی اقسام',
+  roleType: 'کردار کی قسم',
   typeSystem: 'سسٹم سے محفوظ',
   typeCustom: 'کسٹم کردار',
+  assignmentStatus: 'صارف کی تفویض',
+  allAssignments: 'تمام کردار',
+  assignmentAssigned: 'صارفین تفویض شدہ',
+  assignmentEmpty: 'بغیر صارفین',
 
   // Columns & Labels
   roleName: 'کردار کا نام',

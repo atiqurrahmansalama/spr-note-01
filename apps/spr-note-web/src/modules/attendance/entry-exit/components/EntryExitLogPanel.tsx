@@ -635,7 +635,7 @@ export default function EntryExitLogPanel({
                 options={gateFilterOptions}
                 value={gateFilter}
                 onChange={(val: string) => setGateFilter(String(val || 'ALL'))}
-                searchable={true}
+                searchable={false}
               />
             </div>
           }

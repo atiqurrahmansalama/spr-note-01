@@ -31,6 +31,8 @@ export default {
     academyType: 'ادارے کی قسم',
     regNo: 'سرکاری رجسٹریشن / ای آئی آئی این نمبر',
     regNoPlaceholder: 'مثلاً: 132456',
+    establishedDate: 'تاریخِ قیام',
+    establishedDatePlaceholder: 'تاریخِ قیام منتخب کریں',
     officialPhone: 'سرکاری فون',
     officialPhonePlaceholder: 'مثلاً: 01712345678',
     officialEmail: 'سرکاری ای میل',

@@ -260,7 +260,7 @@ export default function DepartmentManagementView({
   const tableColumns = [
     {
       key: 'index',
-      header: 'SL',
+      header: t('slHeader', 'SL'),
       align: 'center',
       sortable: false,
       headerClassName: 'w-14 px-2 text-center font-mono text-xs',
@@ -285,7 +285,7 @@ export default function DepartmentManagementView({
             </span>
             {dept.code && (
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary border-0 inline-block">
-                {dept.code}
+                {localizeEntity(dept, 'code', dept.code)}
               </span>
             )}
           </div>
@@ -311,7 +311,7 @@ export default function DepartmentManagementView({
     },
     {
       key: 'dean_name',
-      header: 'Department Head',
+      header: t('departmentHeadHeader', 'Department Head'),
       headerClassName: 'min-w-[180px]',
       cellClassName: 'min-w-[180px]',
       render: (dept: AcademicDepartment) => (
@@ -322,7 +322,7 @@ export default function DepartmentManagementView({
               dept.dean_name || dept.department_head_name ? 'theme-text-primary' : 'theme-text-muted italic'
             }`}
           >
-            {dept.dean_name || dept.department_head_name || 'No Department Head'}
+            {dept.dean_name || dept.department_head_name || t('noDepartmentHead', 'No Department Head')}
           </span>
         </div>
       ),
@@ -353,7 +353,7 @@ export default function DepartmentManagementView({
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: t('actionsHeader', 'Actions'),
       align: 'right',
       headerClassName: 'w-16 text-right',
       cellClassName: 'w-16 text-right',
@@ -380,7 +380,7 @@ export default function DepartmentManagementView({
               </h3>
               {dept.code && (
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg theme-bg-app theme-text-secondary border-0">
-                  {dept.code}
+                  {localizeEntity(dept, 'code', dept.code)}
                 </span>
               )}
             </div>
@@ -404,7 +404,7 @@ export default function DepartmentManagementView({
                   dept.dean_name || dept.department_head_name ? 'theme-text-primary' : 'theme-text-muted italic'
                 }`}
               >
-                {dept.dean_name || dept.department_head_name || 'No Department Head'}
+                {dept.dean_name || dept.department_head_name || t('noDepartmentHead', 'No Department Head')}
               </span>
             </div>
           </div>

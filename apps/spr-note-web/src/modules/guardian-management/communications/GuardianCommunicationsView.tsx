@@ -97,7 +97,7 @@ const NewCommunicationDrawer: React.FC<NewCommDrawerProps> = ({
           options={guardianOptions}
           value={guardianId}
           onChange={setGuardianId}
-          searchable={true}
+          searchable={false}
           required
         />
 

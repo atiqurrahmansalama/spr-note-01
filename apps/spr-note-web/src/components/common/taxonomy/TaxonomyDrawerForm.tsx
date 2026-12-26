@@ -298,7 +298,7 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
                     ? `No ${typeLabel.toLowerCase()}s added yet â€” click Manage ${typeLabel}s`
                     : `Select ${typeLabel}...`
                 }
-                searchable={kindsList.length > 4}
+                searchable={false}
               />
 
               {isManageOpen && (

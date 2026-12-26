@@ -168,7 +168,7 @@ export const ClassroomTimezoneConfigView: React.FC = () => {
                 options={timezoneOptions}
                 value={timezoneId}
                 onChange={handleTimezoneChange}
-                searchable={true}
+                searchable={false}
                 placeholder="Select classroom timezone..."
               />
             </div>

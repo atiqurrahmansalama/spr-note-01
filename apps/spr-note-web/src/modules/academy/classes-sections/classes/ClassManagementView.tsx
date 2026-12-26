@@ -203,11 +203,13 @@ export default function ClassManagementView({
       const foundClass = classId ? classes.find((c) => String(c.id) === String(classId)) : null;
 
       return {
-        title: mode === 'edit' ? t('editClass', 'Edit Class') : 'Create New Class',
+        title: mode === 'edit' ? t('editClass', 'Edit Class') : t('createNewClassTitle', 'Create New Class'),
         subtitle:
           mode === 'edit'
-            ? `Update settings for ${foundClass?.name || 'Class'}`
-            : 'Define a new academic grade or classroom unit',
+            ? t('editClassSubtitle', `Update settings for ${foundClass?.name || 'Class'}`, {
+                name: foundClass ? localizeEntity(foundClass, 'name', foundClass.name) : '',
+              })
+            : t('createNewClassSubtitle', 'Define a new academic grade or classroom unit'),
         size: 'md',
         content: (
           <ClassForm
@@ -302,7 +304,7 @@ export default function ClassManagementView({
   const tableColumns = [
     {
       key: 'index',
-      header: 'SL',
+      header: t('slHeader', 'SL'),
       align: 'center',
       sortable: false,
       headerClassName: 'w-14 px-2 text-center font-mono text-xs',
@@ -315,7 +317,7 @@ export default function ClassManagementView({
     },
     {
       key: 'name',
-      header: 'Class Name & Code',
+      header: t('classNameCodeHeader', 'Class Name & Code'),
       headerClassName: 'min-w-[200px]',
       cellClassName: 'min-w-[200px]',
       render: (cls: AcademicClass) => (
@@ -324,7 +326,9 @@ export default function ClassManagementView({
             {localizeEntity(cls, 'name', cls.name)}
           </span>
           {cls.code && (
-            <span className="text-xs font-mono theme-text-secondary block">{cls.code}</span>
+            <span className="text-xs font-mono theme-text-secondary block">
+              {localizeEntity(cls, 'code', cls.code)}
+            </span>
           )}
         </div>
       ),
@@ -336,13 +340,13 @@ export default function ClassManagementView({
       cellClassName: 'min-w-[140px]',
       render: (cls: AcademicClass) => (
         <span className="text-xs font-semibold theme-text-primary">
-          {cls.department_name || (cls as any).department_type || 'General'}
+          {cls.department_name || (cls as any).department_type || t('generalLabel', 'General')}
         </span>
       ),
     },
     {
       key: 'class_teacher_name',
-      header: 'Class Teacher',
+      header: t('classTeacherHeader', 'Class Teacher'),
       headerClassName: 'min-w-[160px]',
       cellClassName: 'min-w-[160px]',
       render: (cls: AcademicClass) => (
@@ -353,14 +357,14 @@ export default function ClassManagementView({
               cls.class_teacher_name ? 'theme-text-primary' : 'theme-text-muted italic'
             }`}
           >
-            {cls.class_teacher_name || 'No Class Teacher'}
+            {cls.class_teacher_name || t('noClassTeacher', 'No Class Teacher')}
           </span>
         </div>
       ),
     },
     {
       key: 'student_count',
-      header: 'Students',
+      header: t('studentsHeader', 'Students'),
       align: 'center',
       headerClassName: 'w-24 text-center',
       cellClassName: 'w-24 text-center',
@@ -396,7 +400,7 @@ export default function ClassManagementView({
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: t('actionsHeader', 'Actions'),
       align: 'right',
       headerClassName: 'w-16 text-right',
       cellClassName: 'w-16 text-right',

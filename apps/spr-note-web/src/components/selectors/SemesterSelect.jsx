@@ -19,7 +19,7 @@ export default function SemesterSelect({
   allLabel = 'All Semesters',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   size = 'md',
   compactMode = false,
   error = null,

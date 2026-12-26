@@ -31,6 +31,8 @@ export default {
     academyType: 'Academy Type',
     regNo: 'Govt. Reg. / EIIN No.',
     regNoPlaceholder: 'e.g. 132456',
+    establishedDate: 'Established Date',
+    establishedDatePlaceholder: 'Select Established Date',
     officialPhone: 'Official Phone',
     officialPhonePlaceholder: 'e.g. 01712345678',
     officialEmail: 'Official Email',

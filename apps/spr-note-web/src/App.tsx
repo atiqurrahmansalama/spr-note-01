@@ -7,7 +7,6 @@ import { auth as authStore } from "./utils/localStore";
 import { FeatureGuard } from "./components/common/FeatureGuard";
 import { UndoRedoProvider } from "./context/UndoRedoContext";
 import { GlobalTooltipLayer } from "./components/ui";
-import { I18nProvider } from "./i18n";
 import { lazyWithRetry as lazy } from "./utils/lazyWithRetry";
 import { getLastActiveRoute } from "./utils/navigationHistory";
 import { hasInstitutionalWorkspaceAccess } from "./utils/roleUtils";
@@ -148,9 +147,8 @@ function RootRoute(): React.ReactElement {
 export default function App(): React.ReactElement {
   return (
     <BrowserRouter>
-      <I18nProvider>
-        <UndoRedoProvider>
-          <GlobalTooltipLayer />
+      <UndoRedoProvider>
+        <GlobalTooltipLayer />
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               {/* Standalone Public Auth & Verification Routes */}
@@ -421,8 +419,7 @@ export default function App(): React.ReactElement {
               </Route>
             </Routes>
           </Suspense>
-        </UndoRedoProvider>
-      </I18nProvider>
+      </UndoRedoProvider>
     </BrowserRouter>
   );
 }

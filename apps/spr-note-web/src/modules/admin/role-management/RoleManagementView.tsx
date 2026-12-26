@@ -6,6 +6,7 @@ import PageContainer from '../../../components/layout/PageContainer';
 import PageHeader from '../../../components/ui/PageHeader';
 import DataViewToolbar from '../../../components/ui/DataViewToolbar';
 import DataViewFooter from '../../../components/ui/DataViewFooter';
+import CustomSelect from '../../../components/ui/CustomSelect';
 import SelectionActionBar from '../../../components/ui/SelectionActionBar';
 import ActionMenu from '../../../components/ui/ActionMenu';
 import IconButton from '../../../components/ui/IconButton';
@@ -27,7 +28,7 @@ import {
   RoleDetailDrawer,
   RoleDeleteModal,
 } from './components';
-import { RoleRecord } from './types';
+import { RoleRecord, RoleTypeFilter, RoleAssignmentFilter } from './types';
 
 export interface RoleManagementViewProps {
   showHeaderCard?: boolean;
@@ -76,6 +77,24 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
     setGoogleDefault,
     exportRolesCsv,
   } = useRoleActions(handleRefreshAll);
+
+  const roleTypeOptions = useMemo(
+    () => [
+      { value: 'ALL', label: t('allTypes', 'All Role Types') },
+      { value: 'SYSTEM', label: t('typeSystem', 'System Protected') },
+      { value: 'CUSTOM', label: t('typeCustom', 'Custom Roles') },
+    ],
+    [t]
+  );
+
+  const assignmentOptions = useMemo(
+    () => [
+      { value: 'ALL', label: t('allAssignments', 'All Roles') },
+      { value: 'ASSIGNED', label: t('assignmentAssigned', 'With Assigned Users') },
+      { value: 'EMPTY', label: t('assignmentEmpty', 'No Users Assigned') },
+    ],
+    [t]
+  );
 
   // Local Modal States
   const [deleteConfirmRole, setDeleteConfirmRole] = useState<RoleRecord | null>(null);
@@ -186,11 +205,36 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
       {/* 2. Aggregate Metrics Grid */}
       <RoleMetricsGrid metrics={metrics} />
 
-      {/* 3. Filter & View Controls Toolbar */}
+      {/* 3. Filter & View Controls Toolbar (Search handled via top global search bar) */}
       <DataViewToolbar
-        searchPlaceholder={t('searchPlaceholder', 'Search roles by name, code or description...')}
-        searchQuery={filters.searchQuery}
-        onSearchChange={(val) => updateFilters({ searchQuery: val })}
+        filterElement={
+          <>
+            <div className="w-full @[540px]:w-48">
+              <CustomSelect
+                label={t('roleType', 'Role Type')}
+                value={filters.typeFilter}
+                onChange={(val: any) =>
+                  updateFilters({ typeFilter: val as RoleTypeFilter })
+                }
+                options={roleTypeOptions}
+                placeholder={t('allTypes', 'All Role Types')}
+                size="md"
+              />
+            </div>
+            <div className="w-full @[540px]:w-48">
+              <CustomSelect
+                label={t('assignmentStatus', 'User Assignment')}
+                value={filters.assignmentFilter}
+                onChange={(val: any) =>
+                  updateFilters({ assignmentFilter: val as RoleAssignmentFilter })
+                }
+                options={assignmentOptions}
+                placeholder={t('allAssignments', 'All Roles')}
+                size="md"
+              />
+            </div>
+          </>
+        }
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
         filteredCount={filteredRoles.length}

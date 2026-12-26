@@ -20,7 +20,7 @@ export default function SubjectSelect({
   allLabel = 'All Subjects',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   size = 'md',
   compactMode = false,
   error = null,

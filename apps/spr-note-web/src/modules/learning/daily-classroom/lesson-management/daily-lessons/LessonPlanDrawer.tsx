@@ -276,7 +276,7 @@ export default function LessonPlanDrawer({
                       else form.setTargetStudentIds([]);
                     }}
                     multiple={true}
-                    searchable={true}
+                    searchable={false}
                     placeholder={t("lessonDrawer.searchStudents", "Search and select students...")}
                     required
                   />

@@ -14,7 +14,7 @@ import {
 } from '../../../../components/ui/Icons';
 import CustomInput from '../../../../components/ui/custom-input';
 import { RoleSelect } from '../../../../components/selectors';
-import { DrawerContainer, DrawerFooter } from '../../../../components/layout';
+import { DrawerContainer, DrawerSection, DrawerFooter } from '../../../../components/layout';
 import { useFormAutoSave } from '../../../../hooks';
 import {
   validateEmail,
@@ -141,23 +141,6 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
   }, [user, isEditing]);
 
   const [formData, setFormData] = useState<InternalFormState>(initialData);
-  const [selectedRoleMeta, setSelectedRoleMeta] = useState<{
-    name?: string;
-    code?: string;
-    description?: string;
-  } | null>(() => {
-    if (isEditing && user) {
-      const roleObj = user.role || user.role_info;
-      if (roleObj) {
-        return {
-          name: roleObj.name,
-          code: roleObj.code,
-          description: roleObj.description,
-        };
-      }
-    }
-    return null;
-  });
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   const storageKey = `admin_user_form_${user?.id || 'new'}`;
@@ -194,16 +177,9 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
   const isDirty = useMemo(() => {
     if (!initialData) return false;
     if (!isEditing) {
-      return Boolean(
-        formData.first_name ||
-          formData.last_name ||
-          formData.contact_identifier ||
-          formData.password
-      );
+      return Boolean(formData.contact_identifier || formData.password);
     }
     return (
-      formData.first_name !== initialData.first_name ||
-      formData.last_name !== initialData.last_name ||
       formData.contact_identifier !== initialData.contact_identifier ||
       formData.user_type !== initialData.user_type ||
       formData.is_active !== initialData.is_active ||
@@ -278,11 +254,7 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
 
     setSubmitting(true);
     try {
-      const fullName = `${formData.first_name || ''} ${formData.last_name || ''}`.trim();
       const payload: Record<string, any> = {
-        name: fullName,
-        first_name: (formData.first_name || '').trim(),
-        last_name: (formData.last_name || '').trim(),
         user_type: formData.user_type,
         is_active: formData.is_active,
       };
@@ -374,49 +346,12 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <form onSubmit={handleSubmit} className="space-y-6 pt-2 text-start">
-        {/* Section 1: Personal Information (Borderless Header) */}
-        <div className="space-y-3.5">
-          <div className="flex items-center gap-2 pb-1">
-            <span className="w-7 h-7 rounded-xl theme-bg-accent-soft flex items-center justify-center shrink-0">
-              <UserIcon className="w-4 h-4 theme-accent" />
-            </span>
-            <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-              {t('drawers.personalInfoSection', 'Personal Information')}
-            </h3>
-          </div>
-
-          <div className="@container">
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-              <CustomInput
-                label={t('fields.firstName', 'First Name')}
-                placeholder={t('fields.firstNamePlaceholder', 'e.g. Abdullah')}
-                value={formData.first_name}
-                onChange={(val) => setFormData((prev) => ({ ...prev, first_name: val }))}
-                autoComplete="given-name"
-              />
-              <CustomInput
-                label={t('fields.lastName', 'Last Name')}
-                placeholder={t('fields.lastNamePlaceholder', 'e.g. Rahman')}
-                value={formData.last_name}
-                onChange={(val) => setFormData((prev) => ({ ...prev, last_name: val }))}
-                autoComplete="family-name"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: Unified Contact & Authentication */}
-        <div className="space-y-3.5">
-          <div className="flex items-center gap-2 pb-1">
-            <span className="w-7 h-7 rounded-xl theme-bg-accent-soft flex items-center justify-center shrink-0">
-              <ShieldCheckIcon className="w-4 h-4 theme-accent" />
-            </span>
-            <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-              {t('drawers.contactAuthSection', 'Contact & Credentials')}
-            </h3>
-          </div>
-
+      <form onSubmit={handleSubmit} className="space-y-4 pt-1 text-start">
+        {/* Section 1: Unified Contact & Authentication */}
+        <DrawerSection
+          title={t('drawers.contactAuthSection', 'Contact & Credentials')}
+          icon={ShieldCheckIcon}
+        >
           <div className="@container space-y-3.5">
             <CustomInput
               label={t('fields.contactIdentifier', 'Email or Phone Number')}
@@ -474,80 +409,27 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
               </div>
             )}
           </div>
-        </div>
+        </DrawerSection>
 
-        {/* Section 3: Account Role & Access Status (Borderless Soft-Surface Cards) */}
-        <div className="space-y-3.5">
-          <div className="flex items-center gap-2 pb-1">
-            <span className="w-7 h-7 rounded-xl theme-bg-accent-soft flex items-center justify-center shrink-0">
-              <UsersIcon className="w-4 h-4 theme-accent" />
-            </span>
-            <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-              {t('drawers.roleSection', 'Role Assignment')}
-            </h3>
-          </div>
-
+        {/* Section 2: Account Role & Access Status */}
+        <DrawerSection
+          title={t('drawers.roleSection', 'Role Assignment')}
+          icon={UsersIcon}
+        >
           <div className="@container space-y-3">
             <RoleSelect
               label={t('fields.accountRole', 'Account Role')}
               value={formData.user_type}
-              onChange={(val: string, roleObj?: any) => {
+              onChange={(val: string) => {
                 setFormData((prev) => ({ ...prev, user_type: val }));
-                if (roleObj) {
-                  setSelectedRoleMeta({
-                    name: roleObj.name,
-                    code: roleObj.code,
-                    description: roleObj.description,
-                  });
-                }
-              }}
-              onRolesLoaded={(roles: any[]) => {
-                const matched = roles.find(
-                  (r) => String(r?.code || '').toUpperCase() === String(formData.user_type || '').toUpperCase()
-                );
-                if (matched) {
-                  setSelectedRoleMeta({
-                    name: matched.name,
-                    code: matched.code,
-                    description: matched.description,
-                  });
-                }
               }}
               valueKey="code"
               allowAll={false}
-              searchable={true}
+              searchable={false}
               showBadge={true}
               required={true}
               placeholder={t('fields.selectRolePlaceholder', 'Select Role...')}
             />
-
-            {/* Selected Role Summary Card (Borderless Soft Surface) */}
-            {selectedRoleMeta?.name && (
-              <div className="p-3.5 rounded-2xl theme-bg-surface border-0 ring-0 shadow-xs flex items-start gap-3">
-                <span className="w-8 h-8 rounded-xl theme-bg-accent-soft flex items-center justify-center shrink-0">
-                  <ShieldCheckIcon className="w-4 h-4 theme-accent" />
-                </span>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold theme-text-primary">
-                      {selectedRoleMeta.name}
-                    </span>
-                    {selectedRoleMeta.code && (
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md theme-bg-app theme-text-secondary border-0">
-                        {selectedRoleMeta.code}
-                      </span>
-                    )}
-                  </div>
-                  <p className="hidden @[480px]:block text-[11px] theme-text-secondary leading-relaxed">
-                    {selectedRoleMeta.description ||
-                      t(
-                        'fields.rolePreviewFallback',
-                        'Access permissions are governed by this role inside Feature & Module Control.'
-                      )}
-                  </p>
-                </div>
-              </div>
-            )}
 
             {/* Borderless Active Account Status Card (Check Icon Badge Indicator per Rule 14) */}
             <button
@@ -585,7 +467,7 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
               </span>
             </button>
           </div>
-        </div>
+        </DrawerSection>
 
         {/* Action Footer */}
         <DrawerFooter

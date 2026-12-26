@@ -40,7 +40,7 @@ export default function DormitoryRoomSelect({
   allLabel = 'All Rooms',
   required = false,
   disabled = false,
-  searchable = true,
+  searchable = false,
   size = 'md',
   icon = HomeIcon,
   ...rest

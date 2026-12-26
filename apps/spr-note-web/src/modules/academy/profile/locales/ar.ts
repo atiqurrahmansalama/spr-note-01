@@ -26,7 +26,7 @@ export default {
   eiinPlaceholder: "مثال: 132456",
   slugLabel: "رابط البوابة المخصص",
   slugPlaceholder: "مثال: darul-quran",
-  establishedDateLabel: "تاريخ التأسيس / التسجيل",
+  establishedDateLabel: "تاريخ التأسيس",
 
   contactLocationTitle: "الاتصال وموقع الحرم الأكاديمي",
   contactLocationSubtitle: "قنوات التواصل الرسمية والعنوان الفعلي للحرم",

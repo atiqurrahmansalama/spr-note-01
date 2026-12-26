@@ -232,7 +232,7 @@ export default function Step2AcademicBackground({
           <div className="grid grid-cols-1 @[520px]:grid-cols-2 @[820px]:grid-cols-4 gap-4 items-start">
             <CustomSelect
               label={t('step2.previousClass', 'Previous Class / Stage')}
-              searchable={true}
+              searchable={false}
               allowCustom={true}
               customOptionLabel={t('step2.customValueAction', 'Use custom:')}
               options={previousClassOptions}

@@ -150,7 +150,7 @@ export const StaffRosterToolbar: React.FC<StaffRosterToolbarProps> = ({
               value={rankFilter}
               onChange={(val) => onRankChange(val)}
               placeholder={t('allRanks', 'All Designations')}
-              searchable={true}
+              searchable={false}
               size="md"
             />
           </div>

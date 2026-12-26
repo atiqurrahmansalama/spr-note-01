@@ -2,6 +2,7 @@ from django.db import models
 from django.db.models import Max, Q, Count, Sum, Avg
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.utils import timezone
+from core.i18n_utils import sync_model_i18n_pair
 import uuid
 import json
 
@@ -44,6 +45,7 @@ class AcademicInstitution(models.Model):
         default='MADRASA'
     )
     eiin_or_reg_no = models.CharField(max_length=100, blank=True, default='')
+    established_date = models.DateField(null=True, blank=True)
     logo_url = models.URLField(blank=True, null=True)
     logo_data = models.TextField(blank=True, default='')  # SVG or Base64 Image/PDF preview data
     phone = models.CharField(max_length=30, blank=True, default='')
@@ -183,7 +185,9 @@ class AcademicDepartment(models.Model):
         related_name='departments'
     )
     name = models.CharField(max_length=150)
+    name_i18n = models.JSONField(default=dict, blank=True)
     code = models.CharField(max_length=50, blank=True)
+    code_i18n = models.JSONField(default=dict, blank=True)
     department_head = models.ForeignKey(
         'User',
         null=True,
@@ -205,6 +209,11 @@ class AcademicDepartment(models.Model):
         ordering = ['order_rank', 'name']
         verbose_name = "Academic Department"
         verbose_name_plural = "Academic Departments"
+
+    def save(self, *args, **kwargs):
+        sync_model_i18n_pair(self, 'name', 'name_i18n', max_length=150)
+        sync_model_i18n_pair(self, 'code', 'code_i18n', max_length=50, empty_scalar='')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} ({self.code})" if self.code else self.name

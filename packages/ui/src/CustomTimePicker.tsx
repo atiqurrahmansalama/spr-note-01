@@ -553,7 +553,10 @@ export default function CustomTimePicker({
   return (
     <div ref={containerRef} className={`relative flex-1 min-w-0 ${className}`}>
       {(label || rightElement) && (
-        <div className="flex items-center justify-between gap-1.5 mb-2 min-w-0">
+        <div
+          className="flex items-center justify-between gap-1.5 mb-2 min-w-0"
+          style={{ fontFamily: 'var(--font-active, inherit)' }}
+        >
           {label ? (
             <label
               htmlFor={triggerId}
@@ -573,6 +576,7 @@ export default function CustomTimePicker({
         id={triggerId}
         type="button"
         disabled={disabled}
+        style={{ fontFamily: 'var(--font-active, inherit)' }}
         onClick={() => {
           if (disabled || readOnly) return;
           setIsOpen((prev) => !prev);
@@ -614,6 +618,7 @@ export default function CustomTimePicker({
             left: coords.left,
             zIndex: 99999,
             width: popoverWidth,
+            fontFamily: 'var(--font-active, inherit)',
           }}
           className="p-2.5 rounded-2xl theme-bg-surface border-0 shadow-2xl animate-fade-in flex flex-col gap-2 select-none"
         >

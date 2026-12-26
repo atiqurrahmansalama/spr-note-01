@@ -314,7 +314,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
                   value={selectedAcademy || ''}
                   onChange={(val) => onSelectAcademy?.(String(val || ''))}
                   placeholder={t('targets.academySearchPlaceholder', 'Select target academy...')}
-                  searchable={true}
+                  searchable={false}
                   size="md"
                 />
               </div>
@@ -346,7 +346,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
                       ? t('targets.noUsersInAcademy', 'No users in this academy')
                       : t('targets.selectUserOverride', 'All Users (No User Override)')
                   }
-                  searchable={true}
+                  searchable={false}
                   size="md"
                   disabled={!selectedAcademy || filteredAcademyUsers.length === 0}
                 />
@@ -413,7 +413,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
                 value={selectedUser}
                 onChange={(val) => onSelectUser(String(val))}
                 placeholder={t('targets.userSearchPlaceholder', 'Select target user...')}
-                searchable={true}
+                searchable={false}
                 size="sm"
               />
             </div>

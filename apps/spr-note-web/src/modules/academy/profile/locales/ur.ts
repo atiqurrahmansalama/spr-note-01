@@ -26,7 +26,7 @@ export default {
   eiinPlaceholder: "مثلاً 132456",
   slugLabel: "ویب سلگ / پورٹل URL",
   slugPlaceholder: "مثلاً darul-quran",
-  establishedDateLabel: "قیام / رجسٹریشن کی تاریخ",
+  establishedDateLabel: "تاریخِ قیام",
 
   contactLocationTitle: "رابطہ اور کیمپس کا مقام",
   contactLocationSubtitle: "سرکاری رابطہ ذرائع اور کیمپس کا پتہ",

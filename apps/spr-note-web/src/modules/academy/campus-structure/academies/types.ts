@@ -31,6 +31,7 @@ export interface InstitutionRecord {
   code?: string;
   institution_type?: string;
   eiin_or_reg_no?: string;
+  established_date?: string | null;
   phone?: string;
   email?: string;
   address?: string;
@@ -61,6 +62,7 @@ export interface InstitutionEditFormData {
   bangla_name: string;
   institution_type: string;
   eiin_or_reg_no: string;
+  established_date?: string;
   phone: string;
   email: string;
   division: string;
@@ -127,6 +129,7 @@ export interface InstitutionOnboardingFormData {
   bangla_name: string;
   institution_type: string;
   eiin_or_reg_no: string;
+  established_date?: string;
   phone: string;
   email: string;
   slug: string;

@@ -102,7 +102,7 @@ export default function SubjectAcademicScopeSection({
               label="Hall Invigilator"
               value={formData.invigilatorId || formData.teacherId}
               allowAll={false}
-              searchable={true}
+              searchable={false}
               placeholder="Assign hall supervisor..."
               onChange={(selectedVal: string, teacherObj: any) => {
                 const teacherNameStr =
@@ -126,7 +126,7 @@ export default function SubjectAcademicScopeSection({
               label="Paper Setter & Examiner"
               value={formData.examinerId || formData.evaluatorId}
               allowAll={false}
-              searchable={true}
+              searchable={false}
               placeholder="Assign evaluator..."
               onChange={(selectedVal: string, teacherObj: any) => {
                 const teacherNameStr =

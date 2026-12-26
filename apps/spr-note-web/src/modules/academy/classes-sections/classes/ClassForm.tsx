@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { fetchWithAuth } from '@/utils/authService';
 import { useToast } from '@/context/ToastContext';
 import { useTenant } from '@/context/TenantContext';
+import { useClassesSectionsTranslation } from '../locales';
+import { getLocalizedValue, normalizeLocalizedValue } from '@/i18n/localizedEntity';
 import { ClassIcon, SectionIcon } from '@/components/ui/Icons';
 import CustomInput from '@/components/ui/custom-input';
 import CustomCheckbox from '@/components/ui/CustomCheckbox';
@@ -15,6 +17,30 @@ import type {
   AcademicGroup,
 } from '../types';
 
+function resolvePrimaryText(map: Record<string, string>, fallback: string, lang: any): string {
+  const localized = getLocalizedValue(map, lang)?.trim();
+  if (localized) return localized;
+  if (fallback.trim()) return fallback.trim();
+  const anyVal = Object.values(map || {}).find((v) => typeof v === 'string' && v.trim().length > 0);
+  return anyVal ? anyVal.trim() : '';
+}
+
+function areClassValuesEqual(a: ClassFormData, b: ClassFormData): boolean {
+  return (
+    a.department === b.department &&
+    a.department_type === b.department_type &&
+    a.name === b.name &&
+    a.code === b.code &&
+    a.class_teacher === b.class_teacher &&
+    a.order_rank === b.order_rank &&
+    a.has_sections === b.has_sections &&
+    a.has_groups === b.has_groups &&
+    a.is_active === b.is_active &&
+    JSON.stringify(a.name_i18n || {}) === JSON.stringify(b.name_i18n || {}) &&
+    JSON.stringify(a.code_i18n || {}) === JSON.stringify(b.code_i18n || {})
+  );
+}
+
 export default function ClassForm({
   editingClass,
   departments: propDepartments,
@@ -23,6 +49,7 @@ export default function ClassForm({
   onCancel,
 }: ClassFormProps) {
   const { showToast } = useToast();
+  const { t, language } = useClassesSectionsTranslation();
   const { activeTenantId } = useTenant();
   const isEdit = Boolean(editingClass?.id);
 
@@ -32,20 +59,30 @@ export default function ClassForm({
       const knownGrpCount = Number(editingClass.groups_count) || 0;
       return {
         name: editingClass.name || '',
+        name_i18n: normalizeLocalizedValue(
+          editingClass.name_i18n || editingClass.name || '',
+          language
+        ) as Record<string, string>,
         code: editingClass.code || '',
+        code_i18n: normalizeLocalizedValue(
+          editingClass.code_i18n || editingClass.code || '',
+          language
+        ) as Record<string, string>,
         department: editingClass.department ? String(editingClass.department) : '',
         department_type: (editingClass as any).department_type || 'HIFZ',
         class_teacher: editingClass.class_teacher ? String(editingClass.class_teacher) : '',
         order_rank: editingClass.order_rank ?? 1,
-        has_sections: knownSecCount > 0 ? true : (editingClass.has_sections ?? true),
-        has_groups: knownGrpCount > 0 ? true : (editingClass.has_groups ?? true),
+        has_sections: knownSecCount > 0 ? true : editingClass.has_sections ?? true,
+        has_groups: knownGrpCount > 0 ? true : editingClass.has_groups ?? true,
         is_active: editingClass.is_active ?? true,
       };
     }
 
     return {
       name: '',
+      name_i18n: {},
       code: '',
+      code_i18n: {},
       department: defaultDepartmentId ? String(defaultDepartmentId) : '',
       department_type: 'HIFZ',
       class_teacher: '',
@@ -54,12 +91,13 @@ export default function ClassForm({
       has_groups: true,
       is_active: true,
     };
-  }, [editingClass, defaultDepartmentId]);
+  }, [editingClass, defaultDepartmentId, language]);
 
   const [formData, setFormData] = useState<ClassFormData>(initialValues);
 
   // Strictly tenant-scoped Auto-Save / Draft Persistence
-  const scopedTenantKey = activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : 'default';
+  const scopedTenantKey =
+    activeTenantId && activeTenantId !== 'ALL' ? String(activeTenantId) : 'default';
   const storageKey = isEdit
     ? `class_${scopedTenantKey}_edit_${editingClass?.id}`
     : `class_${scopedTenantKey}_create_${formData.department || 'default'}`;
@@ -71,8 +109,12 @@ export default function ClassForm({
     enabled: true,
   });
 
-  const [activeSectionCount, setActiveSectionCount] = useState<number>(editingClass?.sections_count || 0);
-  const [activeGroupCount, setActiveGroupCount] = useState<number>(editingClass?.groups_count || 0);
+  const [activeSectionCount, setActiveSectionCount] = useState<number>(
+    editingClass?.sections_count || 0
+  );
+  const [activeGroupCount, setActiveGroupCount] = useState<number>(
+    editingClass?.groups_count || 0
+  );
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
@@ -115,7 +157,11 @@ export default function ClassForm({
   const handleSectionToggle = (checked: boolean) => {
     if (!checked && activeSectionCount > 0) {
       showToast(
-        `Cannot disable sections because this class currently has ${activeSectionCount} active section(s). Delete or reassign sections first.`,
+        t(
+          'forms.class.cannotDisableSections',
+          `Cannot disable sections because this class has ${activeSectionCount} active section(s).`,
+          { count: activeSectionCount }
+        ),
         'warning'
       );
       return;
@@ -126,7 +172,11 @@ export default function ClassForm({
   const handleGroupToggle = (checked: boolean) => {
     if (!checked && activeGroupCount > 0) {
       showToast(
-        `Cannot disable groups because this class currently has ${activeGroupCount} active group(s). Delete or reassign groups first.`,
+        t(
+          'forms.class.cannotDisableGroups',
+          `Cannot disable groups because this class has ${activeGroupCount} active group(s).`,
+          { count: activeGroupCount }
+        ),
         'warning'
       );
       return;
@@ -134,21 +184,29 @@ export default function ClassForm({
     setFormData((prev) => ({ ...prev, has_groups: checked }));
   };
 
+  const resolvedPrimaryName = resolvePrimaryText(formData.name_i18n, formData.name, language);
+  const resolvedPrimaryCode = resolvePrimaryText(formData.code_i18n, formData.code, language);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
-    if (!formData.name.trim()) {
-      showToast('Class Name is required.', 'warning');
+    if (!resolvedPrimaryName) {
+      showToast(t('forms.class.nameRequired', 'Class name is required.'), 'warning');
       return;
     }
     if (!formData.department) {
-      showToast('Parent Academic Department is strictly required for every class.', 'warning');
+      showToast(
+        t('forms.class.departmentRequired', 'Parent academic department is required for every class.'),
+        'warning'
+      );
       return;
     }
 
     setSubmitting(true);
     const payload = {
-      name: formData.name.trim(),
-      code: formData.code.trim(),
+      name: resolvedPrimaryName,
+      name_i18n: formData.name_i18n || {},
+      code: resolvedPrimaryCode,
+      code_i18n: formData.code_i18n || {},
       department: formData.department,
       department_type: formData.department_type || 'HIFZ',
       class_teacher:
@@ -172,8 +230,12 @@ export default function ClassForm({
       if (res.ok) {
         showToast(
           isEdit
-            ? `Class "${formData.name}" updated successfully!`
-            : `Class "${formData.name}" created successfully!`,
+            ? t('forms.class.updated', `Class "${resolvedPrimaryName}" updated successfully!`, {
+                name: resolvedPrimaryName,
+              })
+            : t('forms.class.created', `Class "${resolvedPrimaryName}" created successfully!`, {
+                name: resolvedPrimaryName,
+              }),
           'success'
         );
         window.dispatchEvent(new CustomEvent('spr_class_updated'));
@@ -188,32 +250,27 @@ export default function ClassForm({
           err.name?.[0] ||
           err.detail ||
           err.error ||
-          'Failed to save class.';
+          t('forms.class.saveError', 'Failed to save class.');
         showToast(msg, 'error');
       }
     } catch {
-      showToast('Network error while saving class.', 'error');
+      showToast(t('forms.networkError', 'Network error while saving. Please try again.'), 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isDirty = useMemo(() => {
-    return (Object.keys(initialValues) as Array<keyof ClassFormData>).some(
-      (key) => formData[key] !== initialValues[key]
-    );
-  }, [formData, initialValues]);
-
-  const isFormValid = Boolean(formData.name.trim() && formData.department);
+  const isDirty = useMemo(() => !areClassValuesEqual(formData, initialValues), [formData, initialValues]);
+  const isFormValid = Boolean(resolvedPrimaryName && formData.department);
   const canSave = isDirty && isFormValid && !submitting;
 
   return (
     <DrawerContainer padding="none" spacing="normal">
-      <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-left">
-        {/* â”€â”€â”€ 1. Class Information â”€â”€â”€ */}
-        <DrawerSection title="Class Information" icon={ClassIcon}>
+      <form onSubmit={handleSubmit} className="@container space-y-6 pt-2 text-start">
+        {/* Section 1: Class Information */}
+        <DrawerSection title={t('forms.class.sectionInfo', 'Class Information')} icon={ClassIcon}>
           <DepartmentSelect
-            label="Academic Department"
+            label={t('forms.class.departmentLabel', 'Academic Department')}
             departments={propDepartments}
             value={formData.department}
             onChange={(val: string, selectedDept?: any) => {
@@ -230,31 +287,47 @@ export default function ClassForm({
             }}
             allowAll={false}
             autoSelectFirst={!isEdit && !defaultDepartmentId}
-            placeholder="Select Academic Department (Required)..."
+            placeholder={t('forms.class.departmentPlaceholder', 'Select Academic Department (Required)...')}
             required={true}
           />
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <CustomInput
-              label="Class / Grade Name"
+              multiLanguage={true}
+              label={t('forms.class.nameLabel', 'Class / Grade Name')}
               required
-              placeholder="e.g. Class 5, Hifz Division, Nazera"
-              value={formData.name}
-              onChange={(val: string) => setFormData((prev) => ({ ...prev, name: val }))}
+              placeholder={t('forms.class.namePlaceholder', 'e.g. Class 5, Hifz Division, Nazera')}
+              value={formData.name_i18n}
+              onChange={(val: any) => {
+                const map = normalizeLocalizedValue(val, language) as Record<string, string>;
+                const primary = resolvePrimaryText(map, '', language);
+                setFormData((prev) => ({
+                  ...prev,
+                  name: primary,
+                  name_i18n: map,
+                }));
+              }}
             />
             <CustomInput
-              label="Class Code"
-              placeholder="e.g. HIFZ-01, CLS-5"
-              value={formData.code}
-              onChange={(val: string) =>
-                setFormData((prev) => ({ ...prev, code: val.toUpperCase() }))
-              }
+              multiLanguage={true}
+              label={t('forms.class.codeLabel', 'Class Code')}
+              placeholder={t('forms.class.codePlaceholder', 'e.g. HIFZ-01, CLS-5')}
+              value={formData.code_i18n}
+              onChange={(val: any) => {
+                const map = normalizeLocalizedValue(val, language) as Record<string, string>;
+                const primary = resolvePrimaryText(map, '', language);
+                setFormData((prev) => ({
+                  ...prev,
+                  code: primary,
+                  code_i18n: map,
+                }));
+              }}
             />
           </div>
 
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
             <TeacherSelect
-              label="Assigned Class Teacher"
+              label={t('forms.class.teacherLabel', 'Assigned Class Teacher')}
               value={formData.class_teacher}
               onChange={(val: string) =>
                 setFormData((prev) => ({ ...prev, class_teacher: val === 'ALL' ? '' : val }))
@@ -263,13 +336,13 @@ export default function ClassForm({
               valueKey="user"
               allowAll={true}
               allValue=""
-              allLabel="No Class Teacher"
-              placeholder="Select Class Teacher..."
-              searchable={true}
+              allLabel={t('forms.class.noTeacher', 'No Class Teacher')}
+              placeholder={t('forms.class.teacherPlaceholder', 'Select Class Teacher...')}
+              searchable={false}
             />
             <CustomInput
               type="number"
-              label="Display Order Rank"
+              label={t('forms.class.orderRankLabel', 'Display Order Rank')}
               min={1}
               max={999}
               value={formData.order_rank}
@@ -280,8 +353,8 @@ export default function ClassForm({
           </div>
         </DrawerSection>
 
-        {/* â”€â”€â”€ 2. Structure & Divisions â”€â”€â”€ */}
-        <DrawerSection title="Structure & Divisions" icon={SectionIcon}>
+        {/* Section 2: Structure & Divisions */}
+        <DrawerSection title={t('forms.class.sectionStructure', 'Structure & Divisions')} icon={SectionIcon}>
           <div className="p-4 rounded-2xl theme-bg-app border-0 shadow-2xs space-y-3">
             <CustomCheckbox
               id="class_has_sections_toggle"
@@ -291,23 +364,28 @@ export default function ClassForm({
               label={
                 <span className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">
-                    Enable Section Divisions
+                    {t('forms.class.enableSectionsLabel', 'Enable Section Divisions')}
                   </span>
                   {activeSectionCount > 0 && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border-0 bg-[var(--accent-main)]/15 theme-accent">
-                      {activeSectionCount} Section{activeSectionCount > 1 ? 's' : ''} Active
+                      {t('forms.class.activeSectionsBadge', `${activeSectionCount} Active`, {
+                        count: activeSectionCount,
+                      })}
                     </span>
                   )}
                 </span>
               }
               description={
-                activeSectionCount > 0 ? (
-                  <span>
-                    This class has <strong className="theme-accent font-semibold">{activeSectionCount} active section(s)</strong>. To disable section divisions, delete or reassign sections under this class first.
-                  </span>
-                ) : (
-                  'Enable if this class will have multiple sections (e.g. Section A, Section B). If disabled, students will belong directly to this class without section division.'
-                )
+                activeSectionCount > 0
+                  ? t(
+                      'forms.class.activeSectionsLockedDesc',
+                      `This class has ${activeSectionCount} active section(s). Delete or reassign sections first to disable divisions.`,
+                      { count: activeSectionCount }
+                    )
+                  : t(
+                      'forms.class.enableSectionsDesc',
+                      'Enable if this class will have multiple sections (e.g. Section A, Section B). Otherwise students belong directly to this class.'
+                    )
               }
             />
 
@@ -321,23 +399,28 @@ export default function ClassForm({
                   label={
                     <span className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-xs @[480px]:text-sm theme-text-primary">
-                        Enable Group Divisions
+                        {t('forms.class.enableGroupsLabel', 'Enable Group Divisions')}
                       </span>
                       {activeGroupCount > 0 && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border-0 bg-[var(--accent-main)]/15 theme-accent">
-                          {activeGroupCount} Group{activeGroupCount > 1 ? 's' : ''} Active
+                          {t('forms.class.activeSectionsBadge', `${activeGroupCount} Active`, {
+                            count: activeGroupCount,
+                          })}
                         </span>
                       )}
                     </span>
                   }
                   description={
-                    activeGroupCount > 0 ? (
-                      <span>
-                        This class has <strong className="theme-accent font-semibold">{activeGroupCount} active group(s)</strong>. To disable group divisions, delete or migrate all existing groups under this class first.
-                      </span>
-                    ) : (
-                      'Enable if this direct class will be divided into study groups, batches, or circles (e.g. Group A, Group B).'
-                    )
+                    activeGroupCount > 0
+                      ? t(
+                          'forms.class.activeGroupsLockedDesc',
+                          `This class has ${activeGroupCount} active group(s). Delete or migrate groups first to disable divisions.`,
+                          { count: activeGroupCount }
+                        )
+                      : t(
+                          'forms.class.enableGroupsDesc',
+                          'Enable if this direct class will be divided into study groups, batches, or circles.'
+                        )
                   }
                 />
               </div>
@@ -351,7 +434,9 @@ export default function ClassForm({
           isSaveDisabled={!canSave}
           autoSaveStatus={autoSaveStatus}
           lastSavedAt={lastSavedAt}
-          saveLabel={isEdit ? 'Save Changes' : 'Create Class'}
+          saveLabel={
+            isEdit ? t('forms.saveChanges', 'Save Changes') : t('forms.class.createBtn', 'Create Class')
+          }
           onSubmit={true}
         />
       </form>

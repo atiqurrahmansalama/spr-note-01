@@ -152,7 +152,7 @@ export default function Step3GuardianAddress({
             <CustomSelect
               label={t('step3.guardianRelation', 'Guardian Relation')}
               required
-              searchable={true}
+              searchable={false}
               allowCustom={true}
               customOptionLabel={t('step2.customValueAction', 'Use custom:')}
               options={relationOptions}

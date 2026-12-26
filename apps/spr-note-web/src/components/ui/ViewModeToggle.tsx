@@ -1,5 +1,6 @@
 import React from 'react';
 import { TableIcon, Squares2X2Icon } from './Icons';
+import { useTranslation } from '../../i18n';
 
 export interface ViewModeToggleProps {
   /** Current active view mode ('table' or 'grid') */
@@ -26,11 +27,17 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
   viewMode,
   onChange,
   onToggle,
-  tableLabel = 'Table View',
-  cardsLabel = 'Card Grid',
+  tableLabel,
+  cardsLabel,
   className = '',
   disabled = false,
 }) => {
+  const { t } = useTranslation('common');
+  const resolvedTableLabel = tableLabel || t('tableView', 'Table View');
+  const resolvedCardsLabel = cardsLabel || t('cardGrid', 'Card Grid');
+  const nextLabel = viewMode === 'grid' ? resolvedTableLabel : resolvedCardsLabel;
+  const switchTitle = t('switchToView', `Switch to ${nextLabel}`, { view: nextLabel });
+
   const handleToggle = () => {
     if (disabled) return;
     const nextMode = viewMode === 'grid' ? 'table' : 'grid';
@@ -47,18 +54,18 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
       onClick={handleToggle}
       disabled={disabled}
       className={`px-3.5 py-2.5 rounded-2xl text-xs font-semibold theme-bg-tile border-0 hover:theme-bg-elevated/75 theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 select-none disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
-      title={viewMode === 'grid' ? `Switch to ${tableLabel}` : `Switch to ${cardsLabel}`}
-      aria-label={viewMode === 'grid' ? `Switch to ${tableLabel}` : `Switch to ${cardsLabel}`}
+      title={switchTitle}
+      aria-label={switchTitle}
     >
       {viewMode === 'grid' ? (
         <>
           <TableIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
-          <span>{tableLabel}</span>
+          <span>{resolvedTableLabel}</span>
         </>
       ) : (
         <>
           <Squares2X2Icon className="w-3.5 h-3.5 theme-accent shrink-0" />
-          <span>{cardsLabel}</span>
+          <span>{resolvedCardsLabel}</span>
         </>
       )}
     </button>
