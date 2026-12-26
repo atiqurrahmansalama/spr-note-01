@@ -104,4 +104,13 @@ export default {
   selectAcademyTitle: "اختر الأكاديمية الخاصة بك",
   selectAcademySubtitle: "اختر مساحة العمل الأكاديمية التي تريد الدخول إليها عبر حساب جوجل الموثق",
   backToSignInOptions: "استخدام حساب آخر",
+  noAcademyTitle: "لم يتم العثور على بيانات أكاديمية",
+  noAcademyMessage: "لم يتم العثور على أي معلومات أكاديمية لحسابك. يرجى التواصل مع المسؤول أو تسجيل أكاديميتك.",
+  noAcademyAttemptedLabel: "الحساب المستخدم:",
+  noAcademyTipTitle: "ما يمكنك فعله الآن",
+  noAcademyTipContact: "اطلب من مسؤول الأكاديمية إضافة بريدك الإلكتروني أو رقم هاتفك إلى سجل المؤسسة.",
+  noAcademyTipOnboard: "أو ابدأ بتسجيل أكاديمية جديدة على TaleemOS إذا كنت تقوم بإعداد مؤسستك.",
+  noAcademyOnboardAction: "تسجيل الأكاديمية",
+  noAcademyContactAction: "التواصل مع المسؤول",
+  noAcademyBackToLogin: "العودة لتسجيل الدخول",
 };

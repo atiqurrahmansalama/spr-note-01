@@ -38,7 +38,7 @@ class UserViewSet(viewsets.ModelViewSet):
             if user.institution_id:
                 qs = User.objects.filter(institution_id=user.institution_id).select_related('role', 'institution').order_by('-date_joined')
             else:
-                qs = User.objects.filter(Q(id=user.id) | Q(created_by=user)).select_related('role', 'institution').order_by('-date_joined')
+                qs = User.objects.filter(Q(id=user.id) | Q(parent=user)).select_related('role', 'institution').order_by('-date_joined')
         else:
             if user.institution_id:
                 qs = User.objects.filter(institution_id=user.institution_id).select_related('role', 'institution').order_by('-date_joined')
@@ -88,11 +88,11 @@ class UserViewSet(viewsets.ModelViewSet):
 
         tenant_id = get_scoped_tenant_id(self.request)
         if tenant_id and not serializer.validated_data.get('institution'):
-            serializer.save(role=role_obj, institution_id=tenant_id, created_by=self.request.user)
+            serializer.save(role=role_obj, institution_id=tenant_id, parent=self.request.user)
         elif not serializer.validated_data.get('institution') and self.request.user.institution_id:
-            serializer.save(role=role_obj, institution_id=self.request.user.institution_id, created_by=self.request.user)
+            serializer.save(role=role_obj, institution_id=self.request.user.institution_id, parent=self.request.user)
         else:
-            serializer.save(role=role_obj, created_by=self.request.user)
+            serializer.save(role=role_obj, parent=self.request.user)
 
     def perform_update(self, serializer):
         user_type = self.request.data.get('user_type') or self.request.data.get('role') or self.request.data.get('role_code')

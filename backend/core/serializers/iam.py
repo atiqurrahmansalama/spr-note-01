@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from datetime import datetime, date, timedelta
 from decimal import Decimal
@@ -67,16 +68,18 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         if raw_identifier:
             identifier = str(raw_identifier).strip()
             if "@" in identifier:
-                try:
-                    user_obj = User.objects.get(email__iexact=identifier)
+                user_obj = (
+                    User.objects.filter(email__iexact=identifier)
+                    .order_by('-is_active', '-institution_id', '-is_superuser', 'id')
+                    .first()
+                )
+                if user_obj and user_obj.phone_number:
                     identifier = user_obj.phone_number
-                except User.DoesNotExist:
-                    pass
             else:
-                try:
-                    user_obj = User.objects.get(phone_number=identifier)
+                user_obj = User.objects.filter(phone_number=identifier).first()
+                if user_obj and user_obj.phone_number:
                     identifier = user_obj.phone_number
-                except User.DoesNotExist:
+                else:
                     stu_match = Student.objects.filter(
                         Q(uniq_id__iexact=identifier) | Q(student_id_card_number__iexact=identifier),
                         is_deleted=False,
@@ -103,11 +106,12 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         if phone_input:
             phone_clean = str(phone_input).strip()
             if "@" in phone_clean:
-                try:
-                    user_obj = User.objects.get(email__iexact=phone_clean)
-                    attrs[self.username_field] = user_obj.phone_number
-                except User.DoesNotExist:
-                    attrs[self.username_field] = phone_clean
+                user_obj = (
+                    User.objects.filter(email__iexact=phone_clean)
+                    .order_by('-is_active', '-institution_id', '-is_superuser', 'id')
+                    .first()
+                )
+                attrs[self.username_field] = user_obj.phone_number if (user_obj and user_obj.phone_number) else phone_clean
             else:
                 if not User.objects.filter(phone_number=phone_clean).exists():
                     stu_match = Student.objects.filter(
@@ -420,15 +424,67 @@ class UserAdminSerializer(serializers.ModelSerializer):
         return 'id' if user_type in ('STUDENT', 'GUARDIAN') else 'email'
 
 
+    def validate(self, attrs):
+        is_create = self.instance is None
+        email = attrs.get('email')
+        phone = attrs.get('phone_number')
+
+        if 'email' in attrs:
+            email_clean = (email or '').strip().lower()
+            attrs['email'] = email_clean or None
+
+        if 'phone_number' in attrs:
+            raw_phone = (phone or '').strip()
+            cleaned_phone = re.sub(r'[\s\-().]', '', raw_phone)
+            if cleaned_phone and not cleaned_phone.lower().startswith('user_'):
+                if cleaned_phone.startswith(('+880', '00880', '880', '01')):
+                    if not re.match(r'^(\+880|00880|880|0)1[3-9]\d{8}$', cleaned_phone):
+                        raise serializers.ValidationError({
+                            'phone_number': 'Enter a valid Bangladesh mobile number (e.g. 017XXXXXXXX or +88017XXXXXXXX).'
+                        })
+                elif not re.match(r'^\+?\d{7,15}$', cleaned_phone):
+                    raise serializers.ValidationError({
+                        'phone_number': 'Enter a valid international phone number (7–15 digits, optional + country code).'
+                    })
+                # Prevent duplicate phone_number IntegrityError (500)
+                dup_qs = User.objects.filter(phone_number=cleaned_phone)
+                if self.instance is not None:
+                    dup_qs = dup_qs.exclude(pk=self.instance.pk)
+                if dup_qs.exists():
+                    raise serializers.ValidationError({
+                        'phone_number': 'An account with this phone number already exists.'
+                    })
+                attrs['phone_number'] = cleaned_phone
+            else:
+                attrs['phone_number'] = cleaned_phone or None
+
+        if is_create:
+            has_email = bool(attrs.get('email'))
+            has_phone = bool(attrs.get('phone_number'))
+            if not has_email and not has_phone:
+                raise serializers.ValidationError({
+                    'detail': 'Either an email address or a phone number is required.'
+                })
+            password = (attrs.get('password') or '').strip()
+            if len(password) < 8:
+                raise serializers.ValidationError({
+                    'password': 'Password must be at least 8 characters long.'
+                })
+        return attrs
+
     def create(self, validated_data):
         password = validated_data.pop('password', None)
         phone = validated_data.get('phone_number') or f"user_{uuid.uuid4().hex[:10]}"
         validated_data['phone_number'] = phone
+        if validated_data.get('email') == '':
+            validated_data['email'] = None
         user_type = validated_data.get('user_type')
-        if user_type and 'role' not in validated_data:
+        if user_type and not validated_data.get('role'):
             role_obj = UserRole.objects.filter(code__iexact=user_type).first()
             if role_obj:
                 validated_data['role'] = role_obj
+        if not validated_data.get('name') and (validated_data.get('first_name') or validated_data.get('last_name')):
+            validated_data['name'] = f"{validated_data.get('first_name') or ''} {validated_data.get('last_name') or ''}".strip()
         user = User.objects.create_user(password=password, **validated_data)
         return user
 

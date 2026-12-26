@@ -5,7 +5,6 @@
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_STRIP_PATTERN = /[\s\-().]/g;
-const PHONE_DIGIT_PATTERN = /^\+?\d{7,16}$/;
 
 /** Validates standard email format (user@domain.tld). */
 export function isValidEmailAddress(value: string): boolean {
@@ -13,10 +12,23 @@ export function isValidEmailAddress(value: string): boolean {
   return EMAIL_PATTERN.test(trimmed);
 }
 
-/** Validates mobile/telephone numbers allowing country codes, spaces, dashes, and parentheses. */
+/**
+ * Validates mobile/telephone numbers:
+ * - If starting with +880, 00880, 880, or 01 -> strictly enforces Bangladeshi mobile format.
+ * - Otherwise (foreign/international) -> allows standard international format (7-15 digits, optional leading +).
+ */
 export function isValidPhoneNumber(value: string): boolean {
   const normalized = value.trim().replace(PHONE_STRIP_PATTERN, "");
-  return PHONE_DIGIT_PATTERN.test(normalized);
+  if (!normalized) return false;
+  if (
+    normalized.startsWith("+880") ||
+    normalized.startsWith("00880") ||
+    normalized.startsWith("880") ||
+    normalized.startsWith("01")
+  ) {
+    return /^(\+880|00880|880|0)1[3-9]\d{8}$/.test(normalized);
+  }
+  return /^\+?\d{7,15}$/.test(normalized);
 }
 
 /**

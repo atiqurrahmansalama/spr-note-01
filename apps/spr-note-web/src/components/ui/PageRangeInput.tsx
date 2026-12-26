@@ -273,10 +273,10 @@ export default function PageRangeInput({
 
   // Size styling matching Juz & centralized medium input radius tokens
   const sizeClasses = {
-    sm: 'h-9 theme-radius-input-sm text-xs sm:text-sm',
-    md: 'h-10 theme-radius-input-md text-xs sm:text-sm',
-    lg: 'h-[44px] theme-radius-input-lg text-sm sm:text-base',
-  }[size] || 'h-10 theme-radius-input-md text-xs sm:text-sm';
+    sm: 'h-9 theme-radius-input-sm text-sm',
+    md: 'h-10 theme-radius-input-md text-base sm:text-sm',
+    lg: 'h-[44px] theme-radius-input-lg text-base',
+  }[size] || 'h-10 theme-radius-input-md text-base sm:text-sm';
 
   // Variant classes (Unified borderless recessed surface matching CustomInput & CustomSelect)
   let variantClasses = 'theme-input-surface border-0 ring-0';
@@ -330,12 +330,12 @@ export default function PageRangeInput({
           required={required}
           className="w-full h-full p-0 min-h-0"
           wrapperClassName="w-full h-full"
-          inputClassName="w-full h-full text-center text-xs sm:text-sm theme-text-primary font-semibold font-mono p-0"
+          inputClassName="w-full h-full text-center text-base sm:text-sm theme-text-primary font-semibold font-mono p-0"
         />
       </div>
 
       {/* Linked Divider & Dash */}
-      <span className="theme-text-secondary font-mono px-0.5 select-none font-semibold text-center text-xs sm:text-sm shrink-0">
+      <span className="theme-text-secondary font-mono px-0.5 select-none font-semibold text-center text-base sm:text-sm shrink-0">
         -
       </span>
 
@@ -365,7 +365,7 @@ export default function PageRangeInput({
           required={required}
           className="w-full h-full p-0 min-h-0"
           wrapperClassName="w-full h-full"
-          inputClassName="w-full h-full text-center text-xs sm:text-sm theme-text-primary font-semibold font-mono p-0"
+          inputClassName="w-full h-full text-center text-base sm:text-sm theme-text-primary font-semibold font-mono p-0"
         />
       </div>
     </div>

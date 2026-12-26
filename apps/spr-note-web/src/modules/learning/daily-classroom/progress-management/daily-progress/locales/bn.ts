@@ -70,6 +70,8 @@ export const bn = {
   allGroupsPlaceholder: 'সকল গ্রুপ',
   selectTeacherPlaceholder: 'শিক্ষক নির্বাচন করুন...',
   addStudent: '+ শিক্ষার্থী যোগ',
+  selectStudentPlaceholder: 'শিক্ষার্থী নির্বাচন করুন...',
+  addStudentTitle: 'নতুন শিক্ষার্থী যোগ করুন (দ্রুত ভর্তি)',
 
   // Detail Sections & Controls
   juzPageDetailsTitle: 'পারা / পৃষ্ঠার বিবরণ',

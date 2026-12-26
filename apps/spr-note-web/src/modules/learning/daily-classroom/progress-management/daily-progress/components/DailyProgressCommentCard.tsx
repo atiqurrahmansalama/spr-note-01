@@ -49,7 +49,7 @@ export function CommentSection({
           <CustomButton
             type="button"
             size="lg"
-            variant={isEditMode ? "primary" : "app"}
+            variant={isEditMode ? "primary" : "card"}
             loading={isSaving}
             loadingText={
               isEditMode
@@ -58,7 +58,11 @@ export function CommentSection({
             }
             icon={false}
             onClick={onAddToRecord}
-            className="flex-1 lg:flex-initial lg:w-auto lg:min-w-[180px] shadow-md hover:shadow-lg border-0 ring-0 text-xs sm:text-sm md:text-base px-2 sm:px-4"
+            className={`flex-1 lg:flex-initial lg:w-auto lg:min-w-[180px] shadow-sm hover:shadow-md border-0 ring-0 text-sm sm:text-sm md:text-base px-3 sm:px-4 ${
+              isEditMode
+                ? ""
+                : "theme-bg-surface theme-text-primary hover:bg-[var(--accent-main)]/15 hover:theme-accent"
+            }`}
           >
             {isEditMode
               ? t("confirmEdit", "Confirm Edit")

@@ -104,4 +104,13 @@ export default {
   selectAcademyTitle: "আপনার একাডেমি নির্বাচন করুন",
   selectAcademySubtitle: "যাচাইকৃত গুগল অ্যাকাউন্ট দিয়ে প্রবেশের জন্য আপনার কাঙ্ক্ষিত একাডেমি ওয়ার্কস্পেস বেছে নিন",
   backToSignInOptions: "অন্য অ্যাকাউন্ট ব্যবহার করুন",
+  noAcademyTitle: "একাডেমিক তথ্য পাওয়া যায়নি",
+  noAcademyMessage: "আপনার একাডেমিক কোনো তথ্য পাওয়া যায়নি। আপনি অ্যাডমিনের সাথে যোগাযোগ করুন অথবা আপনার একাডেমি অনবোর্ড করুন।",
+  noAcademyAttemptedLabel: "চেষ্টা করা অ্যাকাউন্ট:",
+  noAcademyTipTitle: "পরবর্তী করণীয়",
+  noAcademyTipContact: "আপনার প্রতিষ্ঠানের অ্যাডমিনকে অনুরোধ করুন যেন আপনার ইমেইল বা ফোন নম্বরটি প্রতিষ্ঠানের অ্যাকাউন্টে যুক্ত করে দেন।",
+  noAcademyTipOnboard: "অথবা নতুন কোনো প্রতিষ্ঠান চালু করতে চাইলে TaleemOS-এ আপনার একাডেমি অনবোর্ড করুন।",
+  noAcademyOnboardAction: "একাডেমি অনবোর্ড করুন",
+  noAcademyContactAction: "অ্যাডমিনের সাথে যোগাযোগ করুন",
+  noAcademyBackToLogin: "লগইন পেজে ফিরে যান",
 };

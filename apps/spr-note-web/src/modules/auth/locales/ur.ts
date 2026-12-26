@@ -104,4 +104,13 @@ export default {
   selectAcademyTitle: "اپنی اکیڈمی منتخب کریں",
   selectAcademySubtitle: "اپنے تصدیق شدہ گوگل اکاؤنٹ کے ساتھ کھولنے کے لیے اکیڈمی ورک اسپیس منتخب کریں",
   backToSignInOptions: "کوئی دوسرا اکاؤنٹ استعمال کریں",
+  noAcademyTitle: "تعلیمی معلومات نہیں ملیں",
+  noAcademyMessage: "آپ کے اکاؤنٹ کے لیے کوئی تعلیمی معلومات نہیں ملیں۔ براہ کرم ایڈمن سے رابطہ کریں یا اپنی اکیڈمی آن بورڈ کریں۔",
+  noAcademyAttemptedLabel: "استعمال کیا گیا اکاؤنٹ:",
+  noAcademyTipTitle: "اگلا قدم",
+  noAcademyTipContact: "اپنی اکیڈمی کے ایڈمن سے درخواست کریں کہ وہ آپ کا ای میل یا فون نمبر ادارے میں شامل کر دیں۔",
+  noAcademyTipOnboard: "یا اگر آپ نیا ادارہ شروع کر رہے ہیں تو TaleemOS پر اپنی اکیڈمی آن بورڈ کریں۔",
+  noAcademyOnboardAction: "اکیڈمی آن بورڈ کریں",
+  noAcademyContactAction: "ایڈمن سے رابطہ کریں",
+  noAcademyBackToLogin: "لاگ ان پیج پر واپس جائیں",
 };

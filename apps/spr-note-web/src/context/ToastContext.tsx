@@ -46,7 +46,6 @@ export interface ToastProviderProps {
 
 export function ToastProvider({ children }: ToastProviderProps): React.JSX.Element {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
   const [mounted, setMounted] = useState<boolean>(false);
   const [pinnedIds, setPinnedIds] = useState<number[]>([]);
   const containerRef = useRef<HTMLElement>(null);
@@ -136,6 +135,8 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
     []
   );
 
+  const [srAnnouncement, setSrAnnouncement] = useState<string>('');
+
   const handleCopyToast = useCallback(async (e: React.MouseEvent<HTMLDivElement>, toast: ToastItem) => {
     if ((e.target as HTMLElement)?.closest?.('[data-toast-close="true"]')) {
       return;
@@ -155,14 +156,14 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
         document.execCommand('copy');
         document.body.removeChild(textArea);
       }
-      setCopiedId(toast.id);
-      setTimeout(() => {
-        setCopiedId((prev) => (prev === toast.id ? null : prev));
-      }, 1500);
+      // Immediately dismiss toast upon successful copy
+      removeToast(toast.id);
+      setSrAnnouncement('Copied to clipboard');
+      window.setTimeout(() => setSrAnnouncement(''), 1000);
     } catch (err) {
       console.warn('[Toast] Failed to copy toast message to clipboard:', err);
     }
-  }, []);
+  }, [removeToast]);
 
   useEffect(() => {
     const handleGlobalToast = (e: Event) => {
@@ -183,16 +184,17 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
       aria-label="Notifications"
       className="fixed bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 sm:translate-x-0 z-[99999999] flex flex-col items-center sm:items-end gap-2.5 max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-full pointer-events-none select-none"
     >
+      <span className="sr-only" role="status" aria-live="polite">
+        {srAnnouncement}
+      </span>
       {toasts.map((toast) => {
-        const isCopied = copiedId === toast.id;
-
         return (
           <div
             key={toast.id}
             role="alert"
             onMouseEnter={() => pinToastOnHover(toast.id)}
             onClick={(e) => handleCopyToast(e, toast)}
-            title="Click to copy message"
+            title="Click to copy & dismiss"
             className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl theme-bg-surface border-0 ring-0 theme-text-primary shadow-2xl relative overflow-hidden backdrop-blur-xl transition-all duration-200 w-full sm:w-auto animate-fade-in cursor-pointer select-none active:scale-[0.98]"
           >
             {/* Left Status Bar / Accent */}
@@ -223,7 +225,7 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
               </span>
 
               <p className="text-xs font-semibold theme-text-primary leading-relaxed truncate-2-lines break-words">
-                {isCopied ? 'Copied to clipboard!' : toast.message}
+                {toast.message}
               </p>
             </div>
 

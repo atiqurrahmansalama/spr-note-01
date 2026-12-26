@@ -70,6 +70,8 @@ export const ur = {
   allGroupsPlaceholder: 'تمام گروپس',
   selectTeacherPlaceholder: 'استاد منتخب کریں...',
   addStudent: '+ طالب علم شامل کریں',
+  selectStudentPlaceholder: 'طالب علم منتخب کریں...',
+  addStudentTitle: 'نیا طالب علم شامل کریں (فوری داخلہ)',
 
   // Detail Sections & Controls
   juzPageDetailsTitle: 'پارہ / صفحہ کی تفصیل',

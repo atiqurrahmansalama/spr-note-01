@@ -101,7 +101,7 @@ export default function CustomInputMultiLangField({
                   fitTextareaHeight(e.currentTarget);
                 }}
                 placeholder={getLocalizedPlaceholder(placeholder, lang.code, typeof label === "string" ? label : "")}
-                className={`w-full bg-transparent border-none outline-none font-normal theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-[13px] select-text resize-none leading-5 ${
+                className={`w-full bg-transparent border-none outline-none font-normal theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-[15px] @[560px]:text-sm select-text resize-none leading-5 ${
                   isRTL ? "text-right" : "text-left"
                 }`}
                 style={{ fontFamily: `var(--font-${lang.code}, ${lang.fontFamily})` }}
@@ -126,7 +126,7 @@ export default function CustomInputMultiLangField({
                   onFieldChange(lang.code, e.currentTarget.value, { isComposing: false });
                 }}
                 placeholder={getLocalizedPlaceholder(placeholder, lang.code, typeof label === "string" ? label : "")}
-                className={`w-full bg-transparent border-none outline-none font-normal theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-[13px] select-text ${
+                className={`w-full bg-transparent border-none outline-none font-normal theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 focus:placeholder-transparent text-[15px] @[560px]:text-sm select-text ${
                   isRTL ? "text-right" : "text-left"
                 }`}
                 style={{ fontFamily: `var(--font-${lang.code}, ${lang.fontFamily})` }}

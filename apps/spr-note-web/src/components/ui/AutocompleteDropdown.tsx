@@ -300,10 +300,10 @@ export default function AutocompleteDropdown({
 
   // Size classes matching CustomInput and CustomSelect centralized radius tokens
   const sizeClasses = {
-    sm: 'min-h-[38px] px-3 py-1.5 text-xs theme-radius-input-sm',
-    md: 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm theme-radius-input-md',
-    lg: 'min-h-[54px] px-5 py-3.5 text-sm sm:text-base theme-radius-input-lg',
-  }[size] || 'min-h-[46px] px-4 py-2.5 sm:py-3 text-xs sm:text-sm theme-radius-input-md';
+    sm: 'min-h-[38px] px-3 py-1.5 text-sm sm:text-xs theme-radius-input-sm',
+    md: 'min-h-[46px] px-4 py-2.5 sm:py-3 text-base sm:text-sm theme-radius-input-md',
+    lg: 'min-h-[54px] px-5 py-3.5 text-base theme-radius-input-lg',
+  }[size] || 'min-h-[46px] px-4 py-2.5 sm:py-3 text-base sm:text-sm theme-radius-input-md';
 
   // Variant classes (Unified borderless recessed surface matching CustomInput & CustomSelect)
   let variantClasses = 'theme-input-surface border-0 ring-0';
@@ -420,7 +420,7 @@ export default function AutocompleteDropdown({
               if (onChange && term) onChange(term);
             }}
             placeholder={placeholder}
-            className={`w-full bg-transparent border-0 outline-none p-0 font-medium theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 text-xs sm:text-sm ${
+            className={`w-full bg-transparent border-0 outline-none p-0 font-medium theme-text-primary placeholder:theme-text-secondary placeholder:opacity-50 text-base sm:text-sm ${
               readOnly ? 'cursor-pointer select-none' : ''
             } ${inputClassName}`}
           />

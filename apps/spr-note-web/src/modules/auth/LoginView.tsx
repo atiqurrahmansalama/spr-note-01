@@ -55,7 +55,7 @@ export default function LoginView(): React.JSX.Element {
 
   const resolvePostLoginTarget = useCallback((loggedInUser?: any) => {
     if (loggedInUser && !hasInstitutionalWorkspaceAccess(loggedInUser)) {
-      return "/landing";
+      return "/no-academy";
     }
     if (returnToRef.current) {
       return returnToRef.current;
@@ -178,9 +178,25 @@ export default function LoginView(): React.JSX.Element {
     setLoading(false);
 
     if (result.success) {
+      const loggedInUser = (result as any).user;
+      if (loggedInUser && !hasInstitutionalWorkspaceAccess(loggedInUser)) {
+        navigate("/no-academy", {
+          replace: true,
+          state: { identifier: usernameOrEmail.trim(), provider: "email" },
+        });
+        return;
+      }
       showToast(t("loginSuccess", "Signed in successfully!"), "success");
-      navigate(resolvePostLoginTarget((result as any).user), { replace: true });
+      navigate(resolvePostLoginTarget(loggedInUser), { replace: true });
     } else {
+      const resAny = result as any;
+      if (resAny?.code === "NO_ACADEMY_MEMBERSHIP") {
+        navigate(resAny?.redirectTo || "/no-academy", {
+          replace: true,
+          state: { identifier: usernameOrEmail.trim(), provider: "email" },
+        });
+        return;
+      }
       const errMsg = result.error || t("authFailed", "Authentication failed.");
       setAuthErrorBanner(errMsg);
       showToast(errMsg, "error");
@@ -214,9 +230,23 @@ export default function LoginView(): React.JSX.Element {
         portalContext: "portal_login",
       });
       if (result?.success) {
+        if (result.user && !hasInstitutionalWorkspaceAccess(result.user)) {
+          navigate("/no-academy", {
+            replace: true,
+            state: { email: result.user?.email || academySelection.email || "", provider: "google" },
+          });
+          return;
+        }
         showToast(t("googleSuccess", "Signed in with Google successfully!"), "success");
         navigate(resolvePostLoginTarget(result.user), { replace: true });
       } else {
+        if (result?.code === "NO_ACADEMY_MEMBERSHIP") {
+          navigate("/no-academy", {
+            replace: true,
+            state: { email: academySelection.email || "", provider: "google" },
+          });
+          return;
+        }
         const errMsg = result?.error || t("googleFailed", "Google authentication failed.");
         setAuthErrorBanner(errMsg);
         showToast(errMsg, "error");
@@ -349,6 +379,13 @@ export default function LoginView(): React.JSX.Element {
               disabled={loading}
               showDivider={true}
               onSuccess={(loggedUser) => {
+                if (loggedUser && !hasInstitutionalWorkspaceAccess(loggedUser)) {
+                  navigate("/no-academy", {
+                    replace: true,
+                    state: { email: loggedUser?.email || "", provider: "google" },
+                  });
+                  return;
+                }
                 showToast(t("googleSuccess", "Signed in with Google successfully!"), "success");
                 navigate(resolvePostLoginTarget(loggedUser), { replace: true });
               }}
@@ -356,7 +393,14 @@ export default function LoginView(): React.JSX.Element {
                 setAuthErrorBanner(null);
                 setAcademySelection(selectionPayload);
               }}
-              onError={(errMsg) => {
+              onError={(errMsg, meta) => {
+                if (meta?.code === "NO_ACADEMY_MEMBERSHIP") {
+                  navigate(meta?.redirectTo || "/no-academy", {
+                    replace: true,
+                    state: { provider: "google" },
+                  });
+                  return;
+                }
                 setAuthErrorBanner(errMsg);
                 showToast(errMsg, "error");
               }}

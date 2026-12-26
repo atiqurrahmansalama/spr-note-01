@@ -376,8 +376,8 @@ class GoogleOAuthExchangeView(APIView):
                 return Response({
                     'error': 'No Academy Membership Found',
                     'code': 'NO_ACADEMY_MEMBERSHIP',
-                    'redirect_to': '/landing',
-                    'detail': 'No active academy account is registered with this Google email. Sign in with your institutional ID and password or link Google inside Profile Settings first.',
+                    'redirect_to': '/no-academy',
+                    'detail': 'No academic information was found for your account. Please contact your administrator or onboard your academy.',
                 }, status=status.HTTP_403_FORBIDDEN)
 
             active_matches = [

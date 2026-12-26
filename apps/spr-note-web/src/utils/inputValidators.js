@@ -10,35 +10,91 @@
 // ============================================================================
 
 /**
+ * Normalizes Bengali, Arabic, and Urdu numerals to ASCII digits and strips formatting symbols.
+ */
+export function normalizePhoneDigits(phone) {
+  if (!phone) return "";
+  const map = {
+    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
+    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
+    "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
+    "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+    "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
+    "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  };
+  return String(phone)
+    .trim()
+    .replace(/[০-৯٠-٩۰-۹]/g, (d) => map[d] ?? d)
+    .replace(/[\s\-().]/g, "");
+}
+
+/**
+ * Detects whether a phone number uses a Bangladeshi prefix (+880, 00880, 880, or 01).
+ */
+export function isBangladeshiPhonePrefix(phone) {
+  const cleaned = normalizePhoneDigits(phone);
+  return (
+    cleaned.startsWith("+880") ||
+    cleaned.startsWith("00880") ||
+    cleaned.startsWith("880") ||
+    cleaned.startsWith("01")
+  );
+}
+
+/**
  * Validates Bangladesh mobile phone numbers.
- * Supports standard local 11 digits (01XXXXXXXX) as well as +880 / 880 country codes
- * (+8801XXXXXXXX or 8801XXXXXXXX) and handles optional spaces/dashes.
+ * Supports standard local 11 digits (01[3-9]XXXXXXXX) as well as +880 / 00880 / 880 country codes.
  */
 export function validateBDPhone(phone) {
   if (!phone) return false;
-  const str = String(phone).trim();
-  const cleaned = str.replace(/[\s\-()]/g, "");
-  
-  // 1) +8801[3-9]XXXXXXXX (14 chars)
-  if (/^\+8801[3-9]\d{8}$/.test(cleaned)) return true;
-  
+  const cleaned = normalizePhoneDigits(phone);
+
+  // 1) +8801[3-9]XXXXXXXX (14 chars) or 008801[3-9]XXXXXXXX (16 chars)
+  if (/^(\+880|00880)1[3-9]\d{8}$/.test(cleaned)) return true;
+
   // 2) 8801[3-9]XXXXXXXX (13 digits)
   if (/^8801[3-9]\d{8}$/.test(cleaned)) return true;
-  
+
   // 3) Standard local 01[3-9]XXXXXXXX (11 digits)
   if (/^01[3-9]\d{8}$/.test(cleaned)) return true;
-  
+
   return false;
 }
 
 /**
- * Validates international phone numbers (+ followed by 7 to 18 digits, allowing spaces/dashes/parens).
+ * Smart phone validator:
+ * - If input starts with +880, 00880, 880, or 01 -> strictly enforces Bangladeshi mobile format.
+ * - Otherwise (foreign/international number) -> accepts standard international format (7-15 digits, optional leading +).
+ */
+export function validateSmartPhone(phone) {
+  if (!phone) return { valid: false, region: "unknown", reason: "empty" };
+  const cleaned = normalizePhoneDigits(phone);
+  if (!cleaned) return { valid: false, region: "unknown", reason: "empty" };
+
+  if (isBangladeshiPhonePrefix(cleaned)) {
+    const valid = validateBDPhone(cleaned);
+    return {
+      valid,
+      region: "BD",
+      reason: valid ? null : "invalid_bd",
+    };
+  }
+
+  // Foreign/international number: optional leading +, 7 to 15 digits (E.164 compliant, no BD restriction)
+  const digits = cleaned.replace(/[^\d]/g, "");
+  const valid = /^\+?\d{7,15}$/.test(cleaned) && digits.length >= 7 && digits.length <= 15;
+  return {
+    valid,
+    region: "INTL",
+    reason: valid ? null : "invalid_intl",
+  };
+}
+
+/**
+ * Validates international phone numbers while strictly enforcing BD rules for +880 / 880 / 01 prefixes.
  */
 export function validateInternationalPhone(phone) {
-  if (!phone) return false;
-  const str = String(phone).trim();
-  const digits = str.replace(/[^\d]/g, "");
-  return /^\+?[0-9\s\-()]{7,24}$/.test(str) && digits.length >= 7 && digits.length <= 18;
+  return validateSmartPhone(phone).valid;
 }
 
 /**
@@ -211,7 +267,7 @@ export const INPUT_TYPE_CONFIGS = {
     autoSanitize: sanitizePhone,
     validate: validateInternationalPhone,
     defaultPlaceholder: "e.g. +8801712345678, +966501234567, +1...",
-    errorMessage: "Enter a valid phone number (7–18 digits, optional + country code).",
+    errorMessage: "Enter a valid BD number (01[3-9]XXXXXXXX / +8801[3-9]XXXXXXXX) or international number (7–15 digits).",
     showDigitCounter: false,
   },
   tel: {
@@ -220,7 +276,7 @@ export const INPUT_TYPE_CONFIGS = {
     autoSanitize: sanitizePhone,
     validate: validateInternationalPhone,
     defaultPlaceholder: "e.g. +8801712345678, +966501234567, +1...",
-    errorMessage: "Enter a valid phone number (7–18 digits, optional + country code).",
+    errorMessage: "Enter a valid BD number (01[3-9]XXXXXXXX / +8801[3-9]XXXXXXXX) or international number (7–15 digits).",
     showDigitCounter: false,
   },
   "bd-phone": {

@@ -19,6 +19,7 @@ const RegisterView = lazy(() => import("./modules/auth/RegisterView"));
 const VerifyEmailView = lazy(() => import("./modules/auth/VerifyEmailView"));
 const ResetPasswordView = lazy(() => import("./modules/auth/ResetPasswordView"));
 const ForgotPasswordView = lazy(() => import("./modules/auth/ForgotPasswordView"));
+const NoAcademyAccessView = lazy(() => import("./modules/auth/NoAcademyAccessView"));
 const PublicVerifyReportView = lazy(() => import("./modules/verification/PublicVerifyReportView"));
 const JoinWithInviteView = lazy(() => import("./modules/auth/JoinWithInviteView"));
 const PublicOnlineAdmissionView = lazy(() => import("./modules/student-management/admission/PublicOnlineAdmissionView"));
@@ -130,7 +131,7 @@ function ProtectedRoute({ children }: ProtectedRouteProps): React.ReactElement {
   // Standalone Google / unaffiliated accounts without institutional membership cannot enter the ERP workspace
   const currentUser = authStore.getUserProfile();
   if (!hasInstitutionalWorkspaceAccess(currentUser)) {
-    return <Navigate to="/landing" replace />;
+    return <Navigate to="/no-academy" replace />;
   }
 
   return children;
@@ -157,6 +158,7 @@ export default function App(): React.ReactElement {
               <Route path="/landing" element={<LandingPageView />} />
               <Route path="/official-website" element={<LandingPageView />} />
               <Route path="/login" element={<LoginView />} />
+              <Route path="/no-academy" element={<NoAcademyAccessView />} />
               <Route path="/register" element={<RegisterView />} />
               <Route path="/verify-email/:token" element={<VerifyEmailView />} />
               <Route path="/reset-password/:token" element={<ResetPasswordView />} />

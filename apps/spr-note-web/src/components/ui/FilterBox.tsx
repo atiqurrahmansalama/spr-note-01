@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronIcon, CloseIcon } from './Icons';
 import { useGlobalRefreshListener } from '../../hooks/useGlobalRefresh';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface FilterBoxScopeItem {
   label: string;
@@ -174,8 +175,8 @@ export default function FilterBox({
   expanded: controlledExpanded,
   onToggleExpanded,
   storageKey,
-  moreLabel = 'More',
-  hideMoreLabel = 'Hide More',
+  moreLabel,
+  hideMoreLabel,
   scopeSummary,
   scopeItems = [],
   scopeLabel = '',
@@ -184,15 +185,22 @@ export default function FilterBox({
   onReset,
   activeFilterCount,
   activeCount,
-  resetLabel = 'Reset',
+  resetLabel,
   onRefresh,
   isRefreshing = false,
-  refreshLabel = 'Refresh',
+  refreshLabel,
   footerActions,
   actionMenu,
   inlineActions = false,
   children,
 }: FilterBoxProps) {
+  const { t } = useTranslation('common');
+  const resolvedMoreLabel = moreLabel ?? t('more', 'More');
+  const resolvedHideMoreLabel = hideMoreLabel ?? t('hideMore', 'Hide More');
+  const resolvedResetLabel = resetLabel ?? t('reset', 'Reset');
+  const resolvedResetTitle = t('resetFilters', 'Reset active filters');
+  void refreshLabel;
+
   const [internalExpanded, setInternalExpanded] = useState<boolean>(() => {
     if (storageKey && typeof window !== 'undefined') {
       try {
@@ -229,10 +237,10 @@ export default function FilterBox({
             type="button"
             onClick={effectiveReset}
             className="px-2.5 py-1.5 rounded-xl text-xs font-semibold theme-bg-sub border-0 ring-0 theme-text-secondary hover:theme-text-primary transition flex items-center gap-1.5 cursor-pointer shrink-0 hover:theme-bg-elevated select-none outline-none"
-            title="Reset all active filters"
+            title={resolvedResetTitle}
           >
             <CloseIcon className="w-3 h-3 theme-accent" />
-            <span>{resetLabel}</span>
+            <span>{resolvedResetLabel}</span>
             {effectiveCount > 0 && (
               <span className="w-4 h-4 rounded-full theme-bg-accent theme-accent-text text-[9px] font-bold flex items-center justify-center">
                 {effectiveCount}
@@ -271,9 +279,9 @@ export default function FilterBox({
         type="button"
         onClick={handleToggle}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary border-0 ring-0 transition-colors cursor-pointer active:scale-95 text-xs font-semibold select-none outline-none ${customClass}`}
-        title={isExpanded ? hideMoreLabel : moreLabel}
+        title={isExpanded ? resolvedHideMoreLabel : resolvedMoreLabel}
       >
-        <span>{isExpanded ? hideMoreLabel : moreLabel}</span>
+        <span>{isExpanded ? resolvedHideMoreLabel : resolvedMoreLabel}</span>
         <ChevronIcon isOpen={isExpanded} className="w-3 h-3 theme-text-secondary" />
       </button>
     );
@@ -287,10 +295,10 @@ export default function FilterBox({
         type="button"
         onClick={effectiveReset}
         className="flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-sub hover:theme-bg-elevated theme-text-secondary hover:theme-text-primary border-0 ring-0 transition-colors cursor-pointer text-xs font-semibold select-none outline-none"
-        title="Reset active filters"
+        title={resolvedResetTitle}
       >
         <CloseIcon className="w-3 h-3 theme-accent" />
-        <span>{resetLabel}</span>
+        <span>{resolvedResetLabel}</span>
         {effectiveCount > 0 && (
           <span className="w-4 h-4 rounded-full theme-bg-accent theme-accent-text text-[9px] font-bold flex items-center justify-center">
             {effectiveCount}

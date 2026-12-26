@@ -70,6 +70,8 @@ export const en = {
   allGroupsPlaceholder: 'All Groups',
   selectTeacherPlaceholder: 'Select Teacher...',
   addStudent: '+ Add Student',
+  selectStudentPlaceholder: 'Select student...',
+  addStudentTitle: 'Add new student (Quick Admission)',
 
   // Detail Sections & Controls
   juzPageDetailsTitle: 'JUZ / PAGE DETAILS',

@@ -415,7 +415,12 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
         err.response?.data?.detail ||
         err.response?.data?.non_field_errors?.[0] ||
         'Invalid credentials. Please check your username and password.';
-      return { success: false, error: errorMsg };
+      return {
+        success: false,
+        error: errorMsg,
+        code: err.response?.data?.code,
+        redirectTo: err.response?.data?.redirect_to,
+      } as any;
     } finally {
       setIsLoading(false);
     }
@@ -471,7 +476,7 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
         success: false,
         error: errorMsg,
         code: err.response?.data?.code,
-        redirectTo: err.response?.data?.redirect_to || '/landing',
+        redirectTo: err.response?.data?.redirect_to || '/no-academy',
       };
     } finally {
       setIsLoading(false);

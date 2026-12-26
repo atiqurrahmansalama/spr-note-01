@@ -683,7 +683,10 @@ export default function DailyProgressView({
               sortMode="frequency"
               trackUsage={false}
               onStudentSelect={handleStudentSelect}
+              label={t("studentLabel", "Student")}
+              placeholder={t("selectStudentPlaceholder", "Select student...")}
               actionLabel={isFeatureEnabled("progress_action_add_student") ? t("addStudent", "+ Add Student") : null}
+              actionTitle={t("addStudentTitle", "Add new student (Quick Admission)")}
               actionTo={isFeatureEnabled("progress_action_add_student") ? undefined : null}
             />
           )

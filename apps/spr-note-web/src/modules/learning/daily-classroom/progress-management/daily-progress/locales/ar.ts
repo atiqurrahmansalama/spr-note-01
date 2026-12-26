@@ -70,6 +70,8 @@ export const ar = {
   allGroupsPlaceholder: 'جميع المجموعات',
   selectTeacherPlaceholder: 'اختر المعلم...',
   addStudent: '+ إضافة طالب',
+  selectStudentPlaceholder: 'اختر الطالب...',
+  addStudentTitle: 'إضافة طالب جديد (تسجيل سريع)',
 
   // Detail Sections & Controls
   juzPageDetailsTitle: 'تفاصيل الجزء / الصفحة',

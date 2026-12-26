@@ -104,4 +104,13 @@ export default {
   selectAcademyTitle: "Select your academy",
   selectAcademySubtitle: "Choose the academy workspace you want to open with your verified Google account",
   backToSignInOptions: "Use a different account",
+  noAcademyTitle: "No Academy Information Found",
+  noAcademyMessage: "No academic information was found for your account. Please contact your administrator or onboard your academy.",
+  noAcademyAttemptedLabel: "Attempted account:",
+  noAcademyTipTitle: "What you can do next",
+  noAcademyTipContact: "Ask your academy administrator to add your email or phone number to the institution's roster.",
+  noAcademyTipOnboard: "Or start onboarding a new academy workspace on TaleemOS if you are setting up your institution.",
+  noAcademyOnboardAction: "Onboard Your Academy",
+  noAcademyContactAction: "Contact Admin",
+  noAcademyBackToLogin: "Back to Sign In",
 };
