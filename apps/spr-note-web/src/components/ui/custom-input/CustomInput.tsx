@@ -879,11 +879,6 @@ const CustomInput = forwardRef<any, CustomInputProps>(function CustomInput(
                   {label} {required && <span className="text-[var(--danger-text)] font-semibold ml-0.5">*</span>}
                 </label>
               )}
-              {optional && (
-                <span className="text-[10px] font-semibold theme-text-secondary opacity-60 uppercase tracking-wider">
-                  ({tCommon("optionalTag", "Optional")})
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-1.5">

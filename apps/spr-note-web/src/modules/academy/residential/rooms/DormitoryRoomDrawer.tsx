@@ -245,7 +245,7 @@ export default function DormitoryRoomDrawer({
             </div>
 
             <CustomInput
-              label={t('labels.roomTitleInput', 'Room Title / Label (Optional)')}
+              label={t('labels.roomTitleInput', 'Room Title / Label')}
               placeholder={t('labels.roomTitlePlaceholder', 'e.g. Junior Dormitory Hall')}
               value={formData.room_name}
               onChange={(val: string) => setFormData((prev) => ({ ...prev, room_name: val }))}

@@ -477,7 +477,7 @@ export const DocLabTemplatesTab: React.FC<DocLabTemplatesTabProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold theme-text-primary mb-1.5">
-              Description (Optional)
+              Description
             </label>
             <CustomInput
               value={renameDescription}

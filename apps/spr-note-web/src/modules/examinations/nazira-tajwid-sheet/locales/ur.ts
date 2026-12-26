@@ -21,7 +21,7 @@ export const ur = {
   selectJuzGroupPlaceholder: 'پارہ گروپ منتخب یا درج کریں...',
   selectTeacherPlaceholder: 'استاد منتخب یا درج کریں...',
   selectEvaluatorPlaceholder: 'ممتحن منتخب یا درج کریں...',
-  selectExamPlaceholder: 'امتحانی سیشن منسلک کریں (اختیاری)...',
+  selectExamPlaceholder: 'امتحانی سیشن منسلک کریں...',
   recitedPagePlaceholder: 'مثلاً: پارہ 14، صفحہ 268 (سورۃ الحجر)',
   remarksPlaceholder: 'تلاوت کی روانی یا تجوید کی اصلاح سے متعلق اختیاری نوٹ...',
   useCustomLabel: 'کسٹم استعمال کریں:',

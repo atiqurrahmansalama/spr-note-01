@@ -277,7 +277,7 @@ export const StaffInviteDrawerForm: React.FC<StaffInviteDrawerFormProps> = ({
             />
 
             <CustomInput
-              label={t('labelSubtitle', 'Campaign Subtitle (Optional)')}
+              label={t('labelSubtitle', 'Campaign Subtitle')}
               type="text"
               placeholder="e.g. Personnel registration and academic onboarding"
               value={formData.subtitle}

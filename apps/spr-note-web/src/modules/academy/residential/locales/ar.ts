@@ -118,7 +118,7 @@ export const ar = {
     floorLevelInput: 'الطابق',
     maxCapacityInput: 'السعة القصوى للأسرّة',
     roomCategoryInput: 'فئة الغرفة',
-    roomTitleInput: 'عنوان الغرفة (اختياري)',
+    roomTitleInput: 'عنوان الغرفة',
     roomTitlePlaceholder: 'مثال: قاعة الطلاب',
     supervisionTitle: 'الإشراف والانضباط',
     roomSupervisorInput: 'مشرف الغرفة',

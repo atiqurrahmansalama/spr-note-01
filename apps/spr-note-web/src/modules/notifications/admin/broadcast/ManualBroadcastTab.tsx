@@ -307,7 +307,7 @@ export default function ManualBroadcastTab() {
             )}
 
             <CustomSelect
-              label={t('broadcast.templateLoader', 'Load from Smart Template (Optional)')}
+              label={t('broadcast.templateLoader', 'Load from Smart Template')}
               options={templateOptions}
               value={payload.template_id || ''}
               onChange={handleSelectTemplate}
@@ -338,7 +338,7 @@ export default function ManualBroadcastTab() {
               />
 
               <CustomInput
-                label={t('broadcast.actionUrlLabel', 'Action Link / URL (Optional)')}
+                label={t('broadcast.actionUrlLabel', 'Action Link / URL')}
                 placeholder={t('broadcast.actionUrlPlaceholder', 'e.g. /academy/routines')}
                 value={payload.action_url || ''}
                 onChange={(val: string) =>
@@ -385,7 +385,7 @@ export default function ManualBroadcastTab() {
                 <CalendarIcon className="w-4 h-4 theme-accent shrink-0" />
                 <div>
                   <span className="text-xs font-semibold theme-text-primary block">
-                    {t('broadcast.scheduleLabel', 'Schedule Dispatch Time (Optional)')}
+                    {t('broadcast.scheduleLabel', 'Schedule Dispatch Time')}
                   </span>
                   <span className="text-[10px] theme-text-secondary">
                     {t('broadcast.scheduleHint', 'Leave empty to dispatch immediately')}

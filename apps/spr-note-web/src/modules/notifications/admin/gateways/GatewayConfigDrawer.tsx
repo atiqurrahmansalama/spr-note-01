@@ -206,7 +206,7 @@ export default function GatewayConfigDrawer({
                 />
 
                 <CustomInput
-                  label="API Endpoint URL (Optional)"
+                  label="API Endpoint URL"
                   placeholder="https://api.greenweb.com.bd/api.php"
                   value={formData.api_url}
                   onChange={(val: string) => setFormData((prev) => ({ ...prev, api_url: val }))}

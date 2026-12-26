@@ -56,7 +56,7 @@ const adhocHeadcountUr = {
   fieldSessionTitle: 'سیشن کا عنوان',
   fieldSessionTitlePlaceholder: 'مثلاً شبینہ مطالعہ معائنہ، ہاسٹل چیک',
   fieldTargetClass: 'مطلوبہ جماعت',
-  fieldGroupOptional: 'گروپ (اختیاری)',
+  fieldGroupOptional: 'گروپ',
   allGroupsInClass: 'جماعت کے تمام گروپس',
   fieldNotes: 'نوٹس / مقاصد',
   fieldNotesPlaceholder: 'معائنے کے اختیاری نوٹس...',

@@ -56,7 +56,7 @@ const adhocHeadcountEn = {
   fieldSessionTitle: 'Session Title',
   fieldSessionTitlePlaceholder: "e.g. Night Mutala'a Inspection, Dormitory Check",
   fieldTargetClass: 'Target Class / Grade',
-  fieldGroupOptional: 'Group (Optional)',
+  fieldGroupOptional: 'Group',
   allGroupsInClass: 'All Groups in Class',
   fieldNotes: 'Notes / Objectives',
   fieldNotesPlaceholder: 'Optional inspection notes...',

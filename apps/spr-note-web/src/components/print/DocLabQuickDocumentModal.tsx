@@ -473,13 +473,13 @@ export default function DocLabQuickDocumentModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <CustomInput
-              label="Template Name (Optional)"
+              label="Template Name"
               placeholder={`e.g. Official ${scopeName} Template`}
               value={uploadName}
               onChange={(val: any) => setUploadName(typeof val === 'string' ? val : val?.target?.value ?? '')}
             />
             <CustomInput
-              label="Description (Optional)"
+              label="Description"
               placeholder="e.g. Standard institutional design"
               value={uploadDescription}
               onChange={(val: any) => setUploadDescription(typeof val === 'string' ? val : val?.target?.value ?? '')}

@@ -139,7 +139,7 @@ export const attendanceSettingsUr = {
   deviceSerialLabel: 'سیریل / ہارڈویئر آئی ڈی',
   deviceTypeLabel: 'ڈیوائس کی قسم',
   deviceLocationLabel: 'گیٹ یا کمرے کا مقام',
-  deviceIpLabel: 'لوکل آئی پی (اختیاری)',
+  deviceIpLabel: 'لوکل آئی پی',
   registerDeviceSubmit: 'ڈیوائس رجسٹر کریں',
   pingDeviceButton: 'پنگ ٹیسٹ',
   deviceOnlineStatus: 'آن لائن',

@@ -198,7 +198,7 @@ export const TeacherAssignmentModal: React.FC<TeacherAssignmentModalProps> = ({
               classId={form.student_class}
               value={form.student_group}
               onChange={(val: any) => setForm((prev) => ({ ...prev, student_group: val }))}
-              placeholder="Section / Group (Optional)"
+              placeholder="Section / Group"
             />
           </div>
           <CustomSelect

@@ -117,7 +117,7 @@ export default function SheetMetadataPanel({
           options={examOptions}
           value={metadata.examId || ''}
           onChange={(val: unknown) => onSelectExam(String(val || ''))}
-          placeholder={t('selectExamPlaceholder', 'Link exam session (optional)...')}
+          placeholder={t('selectExamPlaceholder', 'Link exam session...')}
           searchable={false}
         />
 

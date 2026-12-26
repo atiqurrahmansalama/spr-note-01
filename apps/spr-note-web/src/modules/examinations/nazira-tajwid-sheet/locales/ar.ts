@@ -21,7 +21,7 @@ export const ar = {
   selectJuzGroupPlaceholder: 'اختر أو أدخل مجموعة الجزء...',
   selectTeacherPlaceholder: 'اختر أو أدخل المعلم...',
   selectEvaluatorPlaceholder: 'اختر أو أدخل المُقيّم...',
-  selectExamPlaceholder: 'ربط دورة اختبار (اختياري)...',
+  selectExamPlaceholder: 'ربط دورة اختبار...',
   recitedPagePlaceholder: 'مثال: الجزء ١٤، صفحة ٢٦٨ (سورة الحجر)',
   remarksPlaceholder: 'ملاحظات اختيارية حول طلاقة التلاوة أو تصحيح التجويد...',
   useCustomLabel: 'استخدام مخصص:',

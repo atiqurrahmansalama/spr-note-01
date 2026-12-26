@@ -22,7 +22,7 @@ const ur = {
   descriptionPlaceholder: 'بیان کریں کہ کیا ہوا اور کیا متوقع تھا...',
   stepsLabel: 'دوبارہ پیدا کرنے کے مراحل',
   stepsPlaceholder: '1. جائیں...\n2. کلک کریں...\n3. خرابی دیکھیں...',
-  screenshotLabel: 'سکرین شاٹ یو آر ایل (اختیاری)',
+  screenshotLabel: 'سکرین شاٹ یو آر ایل',
   screenshotPlaceholder: 'https://...',
   diagnosticsNote: 'براؤزر، سسٹم، موجودہ لنک اور سکرین کی تفصیلات خودکار شامل کی جائیں گی۔',
   sevLow: 'کم',

@@ -64,7 +64,7 @@ export function CreateBackupModal({
             <div className="flex items-center gap-2">
               <LockIcon className="w-4 h-4 text-amber-500" />
               <label className="text-xs font-bold theme-text-primary">
-                Military-Grade AES-256 Encryption (Optional)
+                Military-Grade AES-256 Encryption
               </label>
             </div>
             <p className="text-[11px] theme-text-secondary leading-relaxed">

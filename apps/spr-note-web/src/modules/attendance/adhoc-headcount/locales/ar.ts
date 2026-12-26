@@ -56,7 +56,7 @@ const adhocHeadcountAr = {
   fieldSessionTitle: 'عنوان الجلسة',
   fieldSessionTitlePlaceholder: 'مثال: تفتيش المطالعة الليلية، فحص السكن',
   fieldTargetClass: 'الصف المستهدف',
-  fieldGroupOptional: 'المجموعة (اختياري)',
+  fieldGroupOptional: 'المجموعة',
   allGroupsInClass: 'جميع مجموعات الصف',
   fieldNotes: 'الملاحظات / الأهداف',
   fieldNotesPlaceholder: 'ملاحظات اختيارية للتفتيش...',

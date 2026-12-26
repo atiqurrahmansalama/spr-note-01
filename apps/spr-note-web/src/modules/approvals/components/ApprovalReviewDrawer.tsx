@@ -338,7 +338,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
 
             <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 items-start pt-1">
               <CustomInput
-                label="Base Monthly Salary (Optional)"
+                label="Base Monthly Salary"
                 type="number"
                 placeholder="0.00"
                 value={String(baseSalary || '')}
@@ -348,7 +348,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
 
               <div>
                 <label className="text-xs font-bold theme-text-secondary uppercase tracking-wider block mb-1.5">
-                  {t('effectiveDateLabel', 'Effective Date (Optional)')}
+                  {t('effectiveDateLabel', 'Effective Date')}
                 </label>
                 <ReusableCalendar
                   selectedDate={effectiveDate}
@@ -459,7 +459,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
               />
 
               <CustomInput
-                label="Group / Section (Optional)"
+                label="Group / Section"
                 placeholder="e.g. General, Science, Hifz A"
                 value={targetGroup}
                 onChange={(val) => setTargetGroup(val)}
@@ -467,7 +467,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
               />
 
               <CustomInput
-                label="Roll / Student ID (Optional)"
+                label="Roll / Student ID"
                 placeholder="Leave blank to auto-generate"
                 value={rollNumber}
                 onChange={(val) => setRollNumber(val)}
@@ -476,7 +476,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
 
               <div>
                 <label className="text-xs font-bold theme-text-secondary uppercase tracking-wider block mb-1.5">
-                  {t('effectiveDateLabel', 'Effective Date (Optional)')}
+                  {t('effectiveDateLabel', 'Effective Date')}
                 </label>
                 <ReusableCalendar
                   selectedDate={effectiveDate}
@@ -494,7 +494,7 @@ export const ApprovalReviewDrawer: React.FC<ApprovalReviewDrawerProps> = ({
           title={t('decisionRemarksSection', 'Reviewer Notes & Decision')}
         >
           <CustomInput
-            label={t('adminRemarksLabel', 'Reviewer Remarks (Optional)')}
+            label={t('adminRemarksLabel', 'Reviewer Remarks')}
             placeholder="e.g. Verified by Nazem-e-Ta'limat on campus visit"
             value={adminRemarks}
             onChange={(val) => setAdminRemarks(val)}

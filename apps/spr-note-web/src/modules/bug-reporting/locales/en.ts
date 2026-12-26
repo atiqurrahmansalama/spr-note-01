@@ -22,7 +22,7 @@ const en = {
   descriptionPlaceholder: 'Describe what happened and what you expected...',
   stepsLabel: 'Steps to Reproduce',
   stepsPlaceholder: '1. Go to...\n2. Click on...\n3. Observe error...',
-  screenshotLabel: 'Screenshot URL (Optional)',
+  screenshotLabel: 'Screenshot URL',
   screenshotPlaceholder: 'https://...',
   diagnosticsNote: 'Browser, OS, current URL, and viewport diagnostics are attached automatically.',
   sevLow: 'Low',

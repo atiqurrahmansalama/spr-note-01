@@ -139,7 +139,7 @@ export const attendanceSettingsEn = {
   deviceSerialLabel: 'Serial / Hardware ID',
   deviceTypeLabel: 'Hardware Type',
   deviceLocationLabel: 'Gate / Room Location',
-  deviceIpLabel: 'Local IP (Optional)',
+  deviceIpLabel: 'Local IP',
   registerDeviceSubmit: 'Register Device',
   pingDeviceButton: 'Test Ping',
   deviceOnlineStatus: 'Online',

@@ -526,7 +526,7 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
             <CustomInput
               type="textarea"
               multiLanguage={true}
-              label="Description / Remarks (Optional)"
+              label="Description / Remarks"
               value={formData.description_i18n}
               onChange={(val: any) => {
                 const map = normalizeLocalizedValue(val, language);
@@ -539,7 +539,7 @@ export const TaxonomyDrawerForm: React.FC<TaxonomyDrawerFormProps> = ({
           ) : (
             <CustomInput
               type="textarea"
-              label="Description / Remarks (Optional)"
+              label="Description / Remarks"
               value={formData.description}
               onChange={(val: string) => setFormData((prev) => ({ ...prev, description: val }))}
               placeholder={`Optional details about this ${itemTypeName.toLowerCase()}...`}

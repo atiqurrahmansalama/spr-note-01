@@ -56,7 +56,7 @@ const entryExitEn = {
   fieldSelectStaff: 'Select Staff Member',
   fieldVisitorName: 'Visitor / Pass Holder Name',
   fieldVisitorPlaceholder: 'Enter visitor or pass holder full name',
-  fieldBarcodeOptional: 'ID Card / Pass Code (Optional)',
+  fieldBarcodeOptional: 'ID Card / Pass Code',
   fieldGateDevice: 'Gate / Checkpoint',
   gateMain: 'Main Gate',
   gateHostel: 'Hostel Gate',

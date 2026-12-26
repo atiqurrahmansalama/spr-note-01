@@ -21,7 +21,7 @@ export const bn = {
   selectJuzGroupPlaceholder: 'জুয গ্রুপ নির্বাচন বা লিখুন...',
   selectTeacherPlaceholder: 'শিক্ষক নির্বাচন বা লিখুন...',
   selectEvaluatorPlaceholder: 'মূল্যায়নকারী নির্বাচন বা লিখুন...',
-  selectExamPlaceholder: 'পরীক্ষা সেশন যুক্ত করুন (ঐচ্ছিক)...',
+  selectExamPlaceholder: 'পরীক্ষা সেশন যুক্ত করুন...',
   recitedPagePlaceholder: 'যেমন: জুয ১৪, পৃষ্ঠা ২৬৮ (সূরা আল-হিজর)',
   remarksPlaceholder: 'তিলাওয়াতের সাবলীলতা বা তাজবিদ সংশোধনের বিষয়ে ঐচ্ছিক নোট...',
   useCustomLabel: 'কাস্টম ব্যবহার করুন:',

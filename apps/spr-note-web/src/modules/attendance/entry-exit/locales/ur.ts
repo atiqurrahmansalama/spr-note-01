@@ -56,7 +56,7 @@ const entryExitUr = {
   fieldSelectStaff: 'اسٹاف منتخب کریں',
   fieldVisitorName: 'ملاقاتی کا نام',
   fieldVisitorPlaceholder: 'ملاقاتی کا مکمل نام درج کریں',
-  fieldBarcodeOptional: 'آئی ڈی کارڈ / پاس کوڈ (اختیاری)',
+  fieldBarcodeOptional: 'آئی ڈی کارڈ / پاس کوڈ',
   fieldGateDevice: 'گیٹ / چیک پوائنٹ',
   gateMain: 'مین گیٹ',
   gateHostel: 'ہاسٹل گیٹ',

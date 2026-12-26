@@ -207,7 +207,7 @@ export const ur = {
       targetClassLabel: 'متعلقہ کلاس',
       targetClassPlaceholder: 'کلاس منتخب کریں (لازمی)...',
       targetSectionLabel: 'متعلقہ سیکشن',
-      targetSectionPlaceholder: 'سیکشن منتخب کریں (اختیاری)...',
+      targetSectionPlaceholder: 'سیکشن منتخب کریں...',
       noSectionLabel: 'بغیر سیکشن (براہِ راست کلاس سطح)',
       nameLabel: 'گروپ کا نام',
       namePlaceholder: 'مثال: گروپ الف، حلقہ نور',

@@ -239,7 +239,7 @@ export default function GroupForm({
               allowAll={false}
               optional={true}
               optionalLabel={t('forms.group.noSectionLabel', 'No Section (Direct Class Level)')}
-              placeholder={t('forms.group.targetSectionPlaceholder', 'Select Section (Optional)...')}
+              placeholder={t('forms.group.targetSectionPlaceholder', 'Select Section...')}
               icon={SectionIcon}
             />
           </div>

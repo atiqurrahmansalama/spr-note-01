@@ -168,7 +168,7 @@ export const en = {
   periodCreatedToast: 'Period slot created successfully.',
   periodSaveErrorToast: 'Failed to save period slot.',
   searchLabel: 'Search',
-  assignedTeacherLabel: 'Assigned Teacher (Optional)',
+  assignedTeacherLabel: 'Assigned Teacher',
   noSpecificTeacher: 'No Specific Teacher',
   teacherLabel: 'Teacher',
   configureSyllabusTitle: 'Configure Course Syllabus',

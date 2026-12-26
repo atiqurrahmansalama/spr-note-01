@@ -179,7 +179,7 @@ export const HardwareDeviceDrawerForm: React.FC<HardwareDeviceDrawerFormProps> =
           </div>
 
           <CustomInput
-            label="Local IP Address (Optional)"
+            label="Local IP Address"
             value={deviceIp}
             onChange={(val) => setDeviceIp(String(val ?? ''))}
             placeholder="192.168.1.50"

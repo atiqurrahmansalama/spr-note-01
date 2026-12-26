@@ -208,7 +208,7 @@ export const en = {
       targetClassLabel: 'Target Class',
       targetClassPlaceholder: 'Select Class (Required)...',
       targetSectionLabel: 'Target Section',
-      targetSectionPlaceholder: 'Select Section (Optional)...',
+      targetSectionPlaceholder: 'Select Section...',
       noSectionLabel: 'No Section (Direct Class Level)',
       nameLabel: 'Group Name',
       namePlaceholder: 'e.g. Group A, Circle Alpha',

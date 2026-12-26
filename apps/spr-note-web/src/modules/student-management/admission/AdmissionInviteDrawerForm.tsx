@@ -215,7 +215,7 @@ export default function AdmissionInviteDrawerForm({
           />
 
           <CustomSelect
-            label={t('inviteDrawer.targetClass', 'Target Class (Optional)')}
+            label={t('inviteDrawer.targetClass', 'Target Class')}
             value={formData.target_class}
             onChange={(val: string) => handleChange('target_class', val)}
             options={[
@@ -246,7 +246,7 @@ export default function AdmissionInviteDrawerForm({
 
           <div>
             <label className="block text-xs font-bold theme-text-secondary uppercase tracking-wider mb-2 select-none">
-              {t('inviteDrawer.expiryDate', 'Admission Deadline / Expiry (Optional)')}
+              {t('inviteDrawer.expiryDate', 'Admission Deadline / Expiry')}
             </label>
             <ReusableCalendar
               selectedDate={formData.expires_at}

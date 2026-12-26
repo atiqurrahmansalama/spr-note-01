@@ -207,7 +207,7 @@ export const bn = {
       targetClassLabel: 'নির্ধারিত ক্লাস',
       targetClassPlaceholder: 'ক্লাস নির্বাচন করুন (আবশ্যক)...',
       targetSectionLabel: 'নির্ধারিত সেকশন',
-      targetSectionPlaceholder: 'সেকশন নির্বাচন করুন (ঐচ্ছিক)...',
+      targetSectionPlaceholder: 'সেকশন নির্বাচন করুন...',
       noSectionLabel: 'কোনো সেকশন নেই (সরাসরি ক্লাস স্তর)',
       nameLabel: 'গ্রুপের নাম',
       namePlaceholder: 'যেমন: গ্রুপ ক, সার্কেল আলফা',

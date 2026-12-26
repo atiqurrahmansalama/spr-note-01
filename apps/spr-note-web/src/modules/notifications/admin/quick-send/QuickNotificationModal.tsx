@@ -497,7 +497,7 @@ export default function QuickNotificationModal({
             </div>
 
             <ReusableDateTimePicker
-              label={t('broadcast.scheduleLabel', 'Schedule Dispatch Time (Optional)')}
+              label={t('broadcast.scheduleLabel', 'Schedule Dispatch Time')}
               size="sm"
               value={scheduledFor}
               onChange={(val: string) => setScheduledFor(val)}

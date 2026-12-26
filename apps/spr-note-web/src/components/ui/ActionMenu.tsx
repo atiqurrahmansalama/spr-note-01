@@ -204,6 +204,7 @@ export default function ActionMenu({
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuPortalRef = useRef<HTMLDivElement | null>(null);
+  const subMenuPortalRef = useRef<HTMLDivElement | null>(null);
   const menuItemRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   // Check if opening in mouse coordinate mode (external anchorRef uses anchored mode instead)
@@ -293,9 +294,10 @@ export default function ActionMenu({
       const anchorEl = anchorRef?.current || buttonRef.current;
       const isButtonClicked = anchorEl && anchorEl.contains(target);
       const isMenuClicked = menuPortalRef.current && menuPortalRef.current.contains(target);
+      const isSubMenuClicked = subMenuPortalRef.current && subMenuPortalRef.current.contains(target);
       const isIgnoredClicked = outsideClickIgnoreRef?.current && outsideClickIgnoreRef.current.contains(target);
 
-      if (!isButtonClicked && !isMenuClicked && !isIgnoredClicked) {
+      if (!isButtonClicked && !isMenuClicked && !isSubMenuClicked && !isIgnoredClicked) {
         closeMenu();
       }
     }
@@ -673,6 +675,7 @@ export default function ActionMenu({
         activeItems[openSubIndex]?.subItems &&
         createPortal(
           <div
+            ref={subMenuPortalRef}
             role="menu"
             onMouseEnter={clearSubCloseTimer}
             onMouseLeave={scheduleCloseSubMenu}

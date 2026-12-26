@@ -139,7 +139,7 @@ export const attendanceSettingsAr = {
   deviceSerialLabel: 'الرقم التسلسلي',
   deviceTypeLabel: 'نوع الجهاز',
   deviceLocationLabel: 'الموقع / البوابة',
-  deviceIpLabel: 'عنوان IP (اختياري)',
+  deviceIpLabel: 'عنوان IP',
   registerDeviceSubmit: 'تسجيل الجهاز',
   pingDeviceButton: 'فحص الاتصال',
   deviceOnlineStatus: 'متصل',

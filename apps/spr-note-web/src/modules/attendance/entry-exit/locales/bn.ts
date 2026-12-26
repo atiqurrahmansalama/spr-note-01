@@ -56,7 +56,7 @@ const entryExitBn = {
   fieldSelectStaff: 'স্টাফ নির্বাচন করুন',
   fieldVisitorName: 'দর্শনার্থীর নাম',
   fieldVisitorPlaceholder: 'দর্শনার্থী বা পাসধারীর পূর্ণ নাম লিখুন',
-  fieldBarcodeOptional: 'আইডি কার্ড / পাস কোড (ঐচ্ছিক)',
+  fieldBarcodeOptional: 'আইডি কার্ড / পাস কোড',
   fieldGateDevice: 'গেট / চেকপয়েন্ট',
   gateMain: 'প্রধান গেট',
   gateHostel: 'হোস্টেল গেট',

@@ -714,7 +714,7 @@ export default function PeriodSlotForm({
           />
 
           <TeacherSelect
-            label={t('assignedTeacherLabel', 'Assigned Teacher (Optional)')}
+            label={t('assignedTeacherLabel', 'Assigned Teacher')}
             value={formData.teacher}
             onChange={(val: string) =>
               setFormData((prev) => ({ ...prev, teacher: String(val || '') }))

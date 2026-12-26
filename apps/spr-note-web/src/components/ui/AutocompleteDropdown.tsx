@@ -327,11 +327,6 @@ export default function AutocompleteDropdown({
                 {label} {required && <span className="text-[var(--danger-text)] font-semibold ml-0.5">*</span>}
               </label>
             )}
-            {optional && (
-              <span className="text-[10px] font-semibold theme-text-secondary opacity-60 uppercase tracking-wider">
-                (Optional)
-              </span>
-            )}
             {badge && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md theme-bg-accent-soft theme-accent border-0">
                 {badge}

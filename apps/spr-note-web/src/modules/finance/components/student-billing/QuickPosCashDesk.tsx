@@ -810,7 +810,7 @@ export const QuickPosCashDesk: React.FC<QuickPosCashDeskProps> = ({
               </div>
 
               <CustomSelect
-                label={t('pendingInvoiceOptional', 'Link Pending Invoice (Optional)')}
+                label={t('pendingInvoiceOptional', 'Link Pending Invoice')}
                 value={selectedInvoiceId}
                 onChange={(val: string) => handleSelectInvoice(val)}
                 options={invoiceOptions}

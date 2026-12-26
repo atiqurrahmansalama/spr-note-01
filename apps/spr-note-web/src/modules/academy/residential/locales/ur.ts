@@ -118,7 +118,7 @@ export const ur = {
     floorLevelInput: 'منزل نمبر',
     maxCapacityInput: 'زیادہ سے زیادہ بیڈز',
     roomCategoryInput: 'کمرے کی قسم',
-    roomTitleInput: 'کمرے کا عنوان (اختیاری)',
+    roomTitleInput: 'کمرے کا عنوان',
     roomTitlePlaceholder: 'مثال: جونیئر ڈارمیٹری ہال',
     supervisionTitle: 'نگرانی اور نظم و ضبط',
     roomSupervisorInput: 'کمرے کا نگران',

@@ -327,7 +327,7 @@ export default function ManualGatePunchDrawer({
                 fullWidth
               />
               <CustomInput
-                label={t('fieldBarcodeOptional', 'ID Card / Pass Code (Optional)')}
+                label={t('fieldBarcodeOptional', 'ID Card / Pass Code')}
                 value={barcode}
                 onChange={(val) => setBarcode(String(val ?? ''))}
                 fullWidth

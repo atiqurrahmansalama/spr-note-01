@@ -187,7 +187,7 @@ export default function Step2AcademicBackground({
             classId={sharedData.student_class || null}
             branchId={sharedData.branch_id || null}
             optional={true}
-            placeholder={t('step2.enrollingSectionPlaceholder', 'Select Section (Optional)...')}
+            placeholder={t('step2.enrollingSectionPlaceholder', 'Select Section...')}
           />
         </div>
       </div>

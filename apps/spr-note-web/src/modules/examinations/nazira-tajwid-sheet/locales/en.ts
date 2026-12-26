@@ -21,7 +21,7 @@ export const en = {
   selectJuzGroupPlaceholder: 'Select or enter Juz group...',
   selectTeacherPlaceholder: 'Select or enter teacher...',
   selectEvaluatorPlaceholder: 'Select or enter evaluator...',
-  selectExamPlaceholder: 'Link exam session (optional)...',
+  selectExamPlaceholder: 'Link exam session...',
   recitedPagePlaceholder: 'e.g. Juz 14, Page 268 (Surah Al-Hijr)',
   remarksPlaceholder: 'Optional observation notes for recitation fluency or Tajwid correction...',
   useCustomLabel: 'Use custom:',

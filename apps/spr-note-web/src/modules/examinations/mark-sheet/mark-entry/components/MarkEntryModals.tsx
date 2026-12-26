@@ -138,7 +138,7 @@ export function SupervisorUnlockModal({
       }}
     >
       <CustomInput
-        label="Supervisor Reason / Audit Note (Optional)"
+        label="Supervisor Reason / Audit Note"
         placeholder="e.g. Re-checking authorized by Controller, clerical error correction..."
         value={reason}
         onChange={(val: any) => setReason(typeof val === 'string' ? val : val?.target?.value || '')}

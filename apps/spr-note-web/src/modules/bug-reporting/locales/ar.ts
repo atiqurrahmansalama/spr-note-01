@@ -22,7 +22,7 @@ const ar = {
   descriptionPlaceholder: 'اشرح ما حدث وما كان متوقعاً...',
   stepsLabel: 'خطوات إعادة الإنتاج',
   stepsPlaceholder: '1. انتقل إلى...\n2. انقر فوق...\n3. لاحظ الخطأ...',
-  screenshotLabel: 'رابط لقطة الشاشة (اختياري)',
+  screenshotLabel: 'رابط لقطة الشاشة',
   screenshotPlaceholder: 'https://...',
   diagnosticsNote: 'يتم إرفاق معلومات المتصفح والنظام والرابط الحالي تلقائياً.',
   sevLow: 'منخفضة',

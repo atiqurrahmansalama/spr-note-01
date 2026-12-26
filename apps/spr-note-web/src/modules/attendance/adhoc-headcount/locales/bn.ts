@@ -56,7 +56,7 @@ const adhocHeadcountBn = {
   fieldSessionTitle: 'পরিদর্শনের শিরোনাম',
   fieldSessionTitlePlaceholder: 'যেমন: নৈশ মুতালাআ পরিদর্শন, ডরমিটরি চেক',
   fieldTargetClass: 'লক্ষ্য শ্রেণি',
-  fieldGroupOptional: 'গ্রুপ (ঐচ্ছিক)',
+  fieldGroupOptional: 'গ্রুপ',
   allGroupsInClass: 'শ্রেণির সকল গ্রুপ',
   fieldNotes: 'মন্তব্য / উদ্দেশ্য',
   fieldNotesPlaceholder: 'ঐচ্ছিক পরিদর্শন নোট লিখুন...',

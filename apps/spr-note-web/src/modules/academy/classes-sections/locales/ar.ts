@@ -207,7 +207,7 @@ export const ar = {
       targetClassLabel: 'الصف المستهدف',
       targetClassPlaceholder: 'اختر الصف (مطلوب)...',
       targetSectionLabel: 'الشعبة المستهدفة',
-      targetSectionPlaceholder: 'اختر الشعبة (اختياري)...',
+      targetSectionPlaceholder: 'اختر الشعبة...',
       noSectionLabel: 'بدون شعبة (مستوى الصف مباشرة)',
       nameLabel: 'اسم المجموعة',
       namePlaceholder: 'مثال: المجموعة أ، حلقة النور',

@@ -56,7 +56,7 @@ const entryExitAr = {
   fieldSelectStaff: 'اختر الموظف',
   fieldVisitorName: 'اسم الزائر',
   fieldVisitorPlaceholder: 'أدخل اسم الزائر الكامل',
-  fieldBarcodeOptional: 'رمز البطاقة / التصريح (اختياري)',
+  fieldBarcodeOptional: 'رمز البطاقة / التصريح',
   fieldGateDevice: 'البوابة / نقطة التفتيش',
   gateMain: 'البوابة الرئيسية',
   gateHostel: 'بوابة السكن',

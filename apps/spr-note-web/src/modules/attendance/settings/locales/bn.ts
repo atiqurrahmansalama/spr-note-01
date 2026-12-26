@@ -139,7 +139,7 @@ export const attendanceSettingsBn = {
   deviceSerialLabel: 'সিরিয়াল / হার্ডওয়্যার আইডি',
   deviceTypeLabel: 'ডিভাইসের ধরন',
   deviceLocationLabel: 'গেট বা কক্ষের অবস্থান',
-  deviceIpLabel: 'লোকাল আইপি (ঐচ্ছিক)',
+  deviceIpLabel: 'লোকাল আইপি',
   registerDeviceSubmit: 'ডিভাইস নিবন্ধন করুন',
   pingDeviceButton: 'পিং টেস্ট',
   deviceOnlineStatus: 'সক্রিয়',

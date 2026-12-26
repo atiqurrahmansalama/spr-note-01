@@ -118,7 +118,7 @@ export const en = {
     floorLevelInput: 'Floor Level',
     maxCapacityInput: 'Max Bed Capacity',
     roomCategoryInput: 'Room Category',
-    roomTitleInput: 'Room Title / Label (Optional)',
+    roomTitleInput: 'Room Title / Label',
     roomTitlePlaceholder: 'e.g. Junior Dormitory Hall',
     supervisionTitle: 'Supervision & Discipline',
     roomSupervisorInput: 'Room Supervisor (Staff / Ustadh)',

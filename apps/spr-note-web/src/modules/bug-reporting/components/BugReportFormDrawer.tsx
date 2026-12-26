@@ -94,7 +94,7 @@ export const BugReportFormDrawer: React.FC<BugReportFormDrawerProps> = ({
               searchable={false}
             />
             <CustomInput
-              label={t('screenshotLabel', 'Screenshot URL (Optional)')}
+              label={t('screenshotLabel', 'Screenshot URL')}
               type="url"
               value={screenshotUrl}
               onChange={(val: string) => setScreenshotUrl(String(val ?? ''))}

@@ -168,7 +168,7 @@ export const ur = {
   periodCreatedToast: 'پیریڈ سلاٹ کامیابی سے بن گیا۔',
   periodSaveErrorToast: 'پیریڈ سلاٹ محفوظ کرنے میں ناکامی۔',
   searchLabel: 'تلاش',
-  assignedTeacherLabel: 'مقرر کردہ استاد (اختیاری)',
+  assignedTeacherLabel: 'مقرر کردہ استاد',
   noSpecificTeacher: 'کوئی مخصوص استاد نہیں',
   teacherLabel: 'استاد',
   configureSyllabusTitle: 'کورس کا نصاب ترتیب دیں',

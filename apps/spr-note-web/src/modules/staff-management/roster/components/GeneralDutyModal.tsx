@@ -199,7 +199,7 @@ export const GeneralDutyModal: React.FC<GeneralDutyModalProps> = ({
           />
           <CustomInput
             type="text"
-            placeholder="Location / Building (Optional)"
+            placeholder="Location / Building"
             value={form.location}
             onChange={(val) => setForm((prev) => ({ ...prev, location: val }))}
           />

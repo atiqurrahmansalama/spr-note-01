@@ -258,7 +258,7 @@ export default function BroadcastAudienceSelector({
           <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-3">
             {onDepartmentChange && (
               <DepartmentSelect
-                label={t('broadcast.filters.department', 'Department (Optional)')}
+                label={t('broadcast.filters.department', 'Department')}
                 value={selectedDepartmentId}
                 onChange={(val: string) => onDepartmentChange(val)}
                 allowAll
@@ -277,7 +277,7 @@ export default function BroadcastAudienceSelector({
 
             {onSectionChange && (
               <SectionSelect
-                label={t('broadcast.filters.section', 'Section (Optional)')}
+                label={t('broadcast.filters.section', 'Section')}
                 classId={selectedClassId || null}
                 value={selectedSectionId}
                 onChange={(val: string) => onSectionChange(val)}
@@ -291,7 +291,7 @@ export default function BroadcastAudienceSelector({
             <div className="space-y-2 rounded-2xl theme-bg-app p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold theme-text-secondary">
-                  {t('broadcast.filters.specificStudents', 'Specific Students (Optional)')}
+                  {t('broadcast.filters.specificStudents', 'Specific Students')}
                 </span>
                 {pickedStudents.length > 0 && (
                   <button
@@ -366,7 +366,7 @@ export default function BroadcastAudienceSelector({
         <div className="space-y-2 rounded-2xl theme-bg-app p-3.5 animate-fade-in">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold theme-text-secondary">
-              {t('broadcast.filters.specificStaff', 'Specific Staff Members (Optional)')}
+              {t('broadcast.filters.specificStaff', 'Specific Staff Members')}
             </span>
             {pickedStaff.length > 0 && (
               <button

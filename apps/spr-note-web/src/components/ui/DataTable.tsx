@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import CustomCheckbox from './CustomCheckbox';
 import { SortIcon, SortAscIcon, SortDescIcon, ChevronIcon } from './Icons';
+import { useTranslation } from '../../i18n';
 import {
   SortDirection,
   SortConfig,
@@ -317,7 +318,7 @@ function DataTable<T = any>({
   // --- Serial / Index Props ---
   showIndex = false,
   showSerial = false,
-  indexHeader = 'SL',
+  indexHeader,
   serialHeader = null,
   startIndex = 1,
   indexHeaderClassName = 'w-12 text-center text-xs font-bold',
@@ -357,6 +358,7 @@ function DataTable<T = any>({
   onRowContextMenu = null,
 }: DataTableProps<T>) {
   // Consolidated normalization of legacy alias props
+  const { formatNumber } = useTranslation('common');
   const isNestedTable = Boolean(nested || isNested);
   const isTransparentBg = isTransparent !== undefined ? Boolean(isTransparent) : Boolean(transparent);
   const shouldShowSerial = Boolean(showIndex || showSerial);
@@ -753,10 +755,10 @@ function DataTable<T = any>({
 
     const rowSerial =
       level === 0
-        ? String(startIndex + rowIdx)
+        ? formatNumber(startIndex + rowIdx, { useGrouping: false })
         : parentSerial
-        ? `${parentSerial}.${rowIdx + 1}`
-        : `${startIndex + rowIdx}.${rowIdx + 1}`;
+        ? `${parentSerial}.${formatNumber(rowIdx + 1, { useGrouping: false })}`
+        : `${formatNumber(startIndex + rowIdx, { useGrouping: false })}.${formatNumber(rowIdx + 1, { useGrouping: false })}`;
 
     const depthBgClass =
       level === 0

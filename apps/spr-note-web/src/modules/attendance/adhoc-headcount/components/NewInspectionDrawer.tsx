@@ -111,7 +111,7 @@ export default function NewInspectionDrawer({
               />
 
               <GroupSelect
-                label={t('fieldGroupOptional', 'Group (Optional)')}
+                label={t('fieldGroupOptional', 'Group')}
                 value={groupId === 'ALL' ? '' : groupId}
                 onChange={(val: string) => setGroupId(val || 'ALL')}
                 classId={classId}

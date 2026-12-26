@@ -493,7 +493,7 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
 
           {/* Expiry Date reusing project calendar picker */}
           <ReusableCalendar
-            label={t('fieldExpiresAt', 'Expiry Date (Optional)')}
+            label={t('fieldExpiresAt', 'Expiry Date')}
             optional
             clearable
             selectedDate={expiresAt}
@@ -575,7 +575,7 @@ export const AnnouncementFormDrawer: React.FC<AnnouncementFormDrawerProps> = ({
             {isPublished && (
               <div className="pt-2 space-y-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary block">
-                  {t('externalChannelsHeading', 'Also notify via external channels (Optional)')}
+                  {t('externalChannelsHeading', 'Also notify via external channels')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   {EXTERNAL_CHANNEL_OPTIONS.map(({ id, labelKey, fallback, Icon }) => {

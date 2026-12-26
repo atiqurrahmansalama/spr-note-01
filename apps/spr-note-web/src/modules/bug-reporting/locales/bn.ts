@@ -22,7 +22,7 @@ const bn = {
   descriptionPlaceholder: 'কী ঘটেছে এবং কী হওয়ার কথা ছিল তা লিখুন...',
   stepsLabel: 'পুনরায় ঘটানোর ধাপ',
   stepsPlaceholder: '১. পেজে যান...\n২. ক্লিক করুন...\n৩. এরর দেখুন...',
-  screenshotLabel: 'স্ক্রিনশট লিংক (ঐচ্ছিক)',
+  screenshotLabel: 'স্ক্রিনশট লিংক',
   screenshotPlaceholder: 'https://...',
   diagnosticsNote: 'ব্রাউজার, অপারেটিং সিস্টেম, বর্তমান URL ও স্ক্রিন সাইজ স্বয়ংক্রিয়ভাবে সংযুক্ত হবে।',
   sevLow: 'কম',

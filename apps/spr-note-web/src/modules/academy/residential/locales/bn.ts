@@ -118,7 +118,7 @@ export const bn = {
     floorLevelInput: 'তলা নম্বর',
     maxCapacityInput: 'সর্বোচ্চ সিট সংখ্যা',
     roomCategoryInput: 'কক্ষের ধরন',
-    roomTitleInput: 'কক্ষের শিরোনাম (ঐচ্ছিক)',
+    roomTitleInput: 'কক্ষের শিরোনাম',
     roomTitlePlaceholder: 'যেমন: জুনিয়র ডরমিটরি হল',
     supervisionTitle: 'তত্ত্বাবধান ও শৃঙ্খলা',
     roomSupervisorInput: 'রুম সুপারভাইজার (শিক্ষক / স্টাফ)',

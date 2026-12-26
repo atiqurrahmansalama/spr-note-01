@@ -117,9 +117,9 @@ _unpooled_database_url = os.getenv("DATABASE_URL_UNPOOLED")
 # Neon Postgres best practice: Direct (unpooled) connection for migrations/DDL, pooled (-pooler) for runtime traffic.
 DATABASE_URL = (_unpooled_database_url or _pooled_database_url) if _is_migration_cmd else _pooled_database_url
 
-# Auto-heal Supabase connection string: enforce port 6543 (Transaction Mode)
-# Port 5432 is Session Mode (limited to 15 clients max, causes EMAXCONNSESSION exhaustion)
-if DATABASE_URL and "pooler.supabase.com" in DATABASE_URL:
+# Auto-heal Supabase connection string: enforce port 6543 (Transaction Mode) for runtime traffic only.
+# Keep port 5432 (Session Mode) for migrations/DDL because Transaction Mode does not support advisory locks/DDL reliably.
+if DATABASE_URL and "pooler.supabase.com" in DATABASE_URL and not _is_migration_cmd:
     if ":5432" in DATABASE_URL:
         DATABASE_URL = DATABASE_URL.replace(":5432", ":6543")
 
@@ -157,7 +157,7 @@ else:
 # Dedicated Isolated Database for Our Little Universe (`modules.our_little_universe`)
 UNIVERSE_USE_SQLITE = os.getenv("UNIVERSE_USE_SQLITE", os.getenv("USE_SQLITE", "False")).lower() in ("true", "1", "t")
 UNIVERSE_DATABASE_URL = os.getenv("UNIVERSE_DATABASE_URL", "").strip()
-if UNIVERSE_DATABASE_URL and "pooler.supabase.com" in UNIVERSE_DATABASE_URL and ":5432" in UNIVERSE_DATABASE_URL:
+if UNIVERSE_DATABASE_URL and "pooler.supabase.com" in UNIVERSE_DATABASE_URL and not _is_migration_cmd and ":5432" in UNIVERSE_DATABASE_URL:
     UNIVERSE_DATABASE_URL = UNIVERSE_DATABASE_URL.replace(":5432", ":6543")
 
 _effective_universe_pg_url = UNIVERSE_DATABASE_URL or (DATABASE_URL if not UNIVERSE_USE_SQLITE else "")
