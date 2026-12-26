@@ -277,7 +277,7 @@ export default function QuickActionsWidget({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-4 gap-2">
             {visiblePinnedPages.map((pin) => {
               const style = ACTION_COLOR_STYLES[pin.color || 'accent'] || ACTION_COLOR_STYLES.accent;
               const ItemIcon = getShortcutIcon(pin.path);
@@ -351,7 +351,7 @@ export default function QuickActionsWidget({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-4 gap-2">
             {visibleRecentPages.map((recent) => {
               const ItemIcon = getShortcutIcon(recent.path);
 

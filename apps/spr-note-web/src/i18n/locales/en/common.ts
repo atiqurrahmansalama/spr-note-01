@@ -225,4 +225,18 @@ export const common = {
     lessons: 'lessons',
     users: 'users',
   },
+  attendanceFooter: {
+    present: 'Present',
+    absent: 'Absent',
+    late: 'Late',
+    leave: 'Leave',
+    unmarked: 'Unmarked',
+    rate: 'Rate',
+    calculatedSince: 'Calculated Since',
+    totalRecords: 'Total',
+    presentCode: 'P',
+    absentCode: 'A',
+    lateCode: 'L',
+    leaveCode: 'LV',
+  },
 };

@@ -42,6 +42,7 @@ export const en = {
   cloneRole: 'Clone Role',
   deleteRole: 'Delete Role',
   viewDetails: 'View Details',
+  permissionAndControl: 'Permission & Control',
   setGoogleDefault: 'Set as Google Default',
   exportCsv: 'Export CSV',
   rolesItemLabel: 'roles',

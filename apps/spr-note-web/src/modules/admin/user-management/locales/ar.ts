@@ -51,6 +51,7 @@ export const ar = {
 
   // Action Buttons
   addUser: 'إضافة مستخدم',
+  addInviteUser: 'إضافة / دعوة مستخدم',
   onboardAcademy: 'تسجيل أكاديمية',
   createAccountSubtitle: 'إنشاء حساب مستخدم فردي',
   onboardAcademySubtitle: 'تسجيل فرع أو مؤسسة جديدة',
@@ -58,6 +59,7 @@ export const ar = {
   resetPassword: 'إعادة تعيين كلمة المرور',
   viewSessions: 'الجلسات النشطة',
   viewDetails: 'عرض التفاصيل',
+  permissionAndControl: 'الصلاحيات والتحكم',
   revokeSessions: 'إلغاء جميع الجلسات',
   deactivateAccount: 'تعطيل الحساب',
   activateAccount: 'تفعيل الحساب',
@@ -76,6 +78,9 @@ export const ar = {
 
   // Drawers & Modals
   drawers: {
+    addInviteTitle: 'إضافة / دعوة مستخدم',
+    directAccountTab: 'حساب مباشر',
+    inviteLinkTab: 'رابط دعوة / QR',
     createUserTitle: 'إنشاء حساب مستخدم',
     editUserTitle: 'تعديل المستخدم: {{name}}',
     resetPasswordTitle: 'إعادة تعيين كلمة المرور: {{name}}',
@@ -115,6 +120,13 @@ export const ar = {
     confirmPassword: 'تأكيد كلمة المرور',
     accountRole: 'دور الحساب',
     selectRolePlaceholder: 'اختر الدور...',
+    accessDuration: 'مدة الصلاحية',
+    accessKeepCurrent: 'الإبقاء على الحالي ({{date}})',
+    accessPermanent: 'دائم (بدون انتهاء)',
+    access1d: 'يوم واحد (24 ساعة)',
+    access7d: '7 أيام (أسبوع)',
+    access30d: '30 يوماً (شهر)',
+    access90d: '90 يوماً (3 أشهر)',
     rolePreviewFallback: 'تُدار صلاحيات هذا الدور داخل التحكم بالميزات والوحدات.',
     activeStatusLabel: 'حالة الحساب النشط',
     activeStatusDesc: 'عند التفعيل، يمكن للمستخدم تسجيل الدخول والوصول إلى الصلاحيات المخصصة لدوره.',

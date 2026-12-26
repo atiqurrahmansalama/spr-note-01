@@ -129,8 +129,8 @@ const en = {
       description: 'Configure late thresholds, lockout windows, auto-absent triggers, and overrides',
     },
     'event-restrictions': {
-      title: 'Class Attendance Off Events',
-      description: 'Configure which calendar events disable class attendance and mark recess',
+      title: 'Attendance Off Events',
+      description: 'Configure which event types and events turn attendance off',
     },
     'qr-settings': {
       title: 'QR & Scanner Policies',

@@ -39,9 +39,10 @@ import {
   RoleInviteCardGrid,
   RoleInviteQRModal,
   RoleInviteDeleteModal,
-  RoleInviteDrawerForm,
+  AddInviteUserDrawer,
 } from './components';
 import { RoleDrawerForm } from '../role-management/components';
+import { SectionControlView } from '../section-control';
 import {
   UserRecord,
   UserStatusFilter,
@@ -226,24 +227,40 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         title:
           mode === 'edit'
             ? t('drawers.editUserTitle', `Edit User: ${userName}`, { name: userName })
-            : t('drawers.createUserTitle', 'Create User Account'),
+            : t('drawers.addInviteTitle', 'Add / Invite User'),
         category: t('title', 'User Management'),
         size: 'md',
-        content: (
-          <UserDrawerForm
-            key={`user-form-${userId || 'new'}-${mode}`}
-            user={foundUser}
-            mode={mode}
-            onSaved={() => {
-              loadUsersAndRoles();
-              closeDrawer();
-            }}
-            onCancel={closeDrawer}
-          />
-        ),
+        content:
+          mode === 'edit' ? (
+            <UserDrawerForm
+              key={`user-form-${userId || 'new'}-edit`}
+              user={foundUser}
+              mode="edit"
+              onSaved={() => {
+                loadUsersAndRoles();
+                closeDrawer();
+              }}
+              onCancel={closeDrawer}
+            />
+          ) : (
+            <AddInviteUserDrawer
+              key="add-invite-direct"
+              roles={roles}
+              initialMode="direct"
+              onUserSaved={() => {
+                loadUsersAndRoles();
+                closeDrawer();
+              }}
+              onInviteSaved={() => {
+                loadInvites();
+                closeDrawer();
+              }}
+              onCancel={closeDrawer}
+            />
+          ),
       };
     },
-    [users, loadUsersAndRoles, closeDrawer, t]
+    [users, roles, loadUsersAndRoles, loadInvites, closeDrawer, t]
   );
 
   useDrawerRegistration(
@@ -288,6 +305,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             user={foundUser}
             roles={roles}
             onEdit={(u) => openDrawer('user', { mode: 'edit', id: String(u.id) })}
+            onManagePermissions={(u) => openDrawer('user-permissions', { id: String(u.id) })}
             onResetPassword={(u) => openDrawer('user-password', { id: String(u.id) })}
             onViewSessions={(u) => setSessionModalUser(u)}
             onRevokeSessions={(u) => revokeAllSessions(u.id)}
@@ -333,16 +351,51 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   );
 
   useDrawerRegistration(
+    'user-permissions',
+    (params) => {
+      const userId = params.get('id');
+      const foundUser = userId ? users.find((u) => String(u.id) === String(userId)) : null;
+      const userName =
+        `${foundUser?.first_name || ''} ${foundUser?.last_name || ''}`.trim() ||
+        foundUser?.name ||
+        foundUser?.email ||
+        'User';
+
+      return {
+        title: `${t('permissionAndControl', 'Permission & Control')}: ${userName}`,
+        category: t('title', 'User Management'),
+        size: 'xl',
+        content: (
+          <SectionControlView
+            key={`user-permissions-${userId || 'none'}`}
+            embedded={true}
+            isolatedMode={true}
+            hideTabs={true}
+            forcedScope="user"
+            forcedUser={userId || ''}
+          />
+        ),
+      };
+    },
+    [users, t]
+  );
+
+  useDrawerRegistration(
     'invite',
     () => ({
-      title: t('invites.drawerTitle', 'Generate User Invite'),
+      title: t('drawers.addInviteTitle', 'Add / Invite User'),
       category: t('invites.drawerCategory', 'Access & Users'),
-      size: 'sm',
+      size: 'md',
       content: (
-        <RoleInviteDrawerForm
-          key="role-invite-form"
+        <AddInviteUserDrawer
+          key="add-invite-token"
           roles={roles}
-          onSaved={() => {
+          initialMode="invite"
+          onUserSaved={() => {
+            loadUsersAndRoles();
+            closeDrawer();
+          }}
+          onInviteSaved={() => {
             loadInvites();
             closeDrawer();
           }}
@@ -350,7 +403,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         />
       ),
     }),
-    [roles, loadInvites, closeDrawer, t]
+    [roles, loadUsersAndRoles, loadInvites, closeDrawer, t]
   );
 
   const innerContent = (
@@ -373,16 +426,14 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             activeTab={activeTab}
             onChange={handleTabChange}
             rightContent={
-              activeTab === 'invites' ? (
-                <button
-                  type="button"
-                  onClick={() => openDrawer('invite')}
-                  className="px-3 py-1.5 rounded-xl font-bold text-xs theme-bg-accent theme-accent-text hover:opacity-95 transition flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
-                >
-                  <PlusIcon className="w-3.5 h-3.5" />
-                  <span>{t('invites.generateInvite', 'Generate Invite')}</span>
-                </button>
-              ) : undefined
+              <button
+                type="button"
+                onClick={() => openDrawer(activeTab === 'invites' ? 'invite' : 'user', { mode: 'add' })}
+                className="px-3.5 py-1.5 rounded-xl font-bold text-xs theme-bg-accent theme-accent-text hover:opacity-95 transition flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 border-0"
+              >
+                <PlusIcon className="w-3.5 h-3.5" />
+                <span>{t('addInviteUser', 'Add / Invite User')}</span>
+              </button>
             }
           />
         </>
@@ -534,6 +585,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 selectedIds={selectedIds}
                 onSelectRow={handleSelectRow}
                 onViewDetails={(u) => openDrawer('user-details', { id: String(u.id) })}
+                onManagePermissions={(u) => openDrawer('user-permissions', { id: String(u.id) })}
                 onEditUser={(u) => openDrawer('user', { mode: 'edit', id: String(u.id) })}
                 onResetPassword={(u) => openDrawer('user-password', { id: String(u.id) })}
                 onViewSessions={(u) => setSessionModalUser(u)}
@@ -552,6 +604,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 onSelectRow={handleSelectRow}
                 onSelectAll={handleSelectAll}
                 onViewDetails={(u) => openDrawer('user-details', { id: String(u.id) })}
+                onManagePermissions={(u) => openDrawer('user-permissions', { id: String(u.id) })}
                 onEditUser={(u) => openDrawer('user', { mode: 'edit', id: String(u.id) })}
                 onResetPassword={(u) => openDrawer('user-password', { id: String(u.id) })}
                 onViewSessions={(u) => setSessionModalUser(u)}
@@ -587,15 +640,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
           {/* Invites Metrics Grid */}
           <RoleInviteMetricsGrid metrics={inviteMetrics} />
 
-          {/* Invites Search & Multi-Filters Toolbar */}
+          {/* Invites Multi-Filters Toolbar (Search connected to top global search bar) */}
           <DataViewToolbar
-            searchLabel={t('invites.searchInvites', 'Search Invites')}
-            searchQuery={inviteFilters.search}
-            onSearchChange={(val) => updateInviteFilters({ search: val })}
-            searchPlaceholder={t('invites.searchPlaceholder', 'Search invites by title, role, or token...')}
             stackedSwitcher={true}
-            filterGridClassName="grid-cols-1 @[520px]:grid-cols-2 @[920px]:grid-cols-4"
-            searchSpanClassName="col-span-1 @[520px]:col-span-2 min-w-0"
+            filterGridClassName="grid-cols-1 @[480px]:grid-cols-2"
             filterElement={
               <>
                 {/* Role Filter */}
@@ -782,7 +830,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               type="button"
               onClick={() => setDeleteConfirmUser(null)}
               disabled={userSubmitting}
-              className="px-4 py-2 rounded-xl theme-bg-sub border theme-border hover:theme-bg-elevated text-xs font-bold theme-text-secondary hover:theme-text-primary transition cursor-pointer"
+              className="px-4 py-2 rounded-xl theme-bg-sub border-0 hover:theme-bg-elevated text-xs font-bold theme-text-secondary hover:theme-text-primary transition cursor-pointer"
             >
               {t('deactivateModal.cancel', 'Cancel')}
             </button>
@@ -805,7 +853,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         }
       >
         <div className="space-y-4 text-left">
-          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 space-y-1 leading-relaxed">
+          <div className="p-3.5 rounded-2xl bg-rose-500/10 border-0 text-xs text-rose-500 dark:text-rose-300 space-y-1 leading-relaxed">
             <p className="font-bold flex items-center gap-1.5">
               <AlertTriangleIcon className="w-4 h-4 shrink-0 theme-text-rose" />
               <span>{t('deactivateModal.warningTitle', 'Warning: Deactivating Account Access')}</span>

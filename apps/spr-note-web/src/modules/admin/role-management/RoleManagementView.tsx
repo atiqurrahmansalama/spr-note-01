@@ -28,6 +28,7 @@ import {
   RoleDetailDrawer,
   RoleDeleteModal,
 } from './components';
+import { SectionControlView } from '../section-control';
 import { RoleRecord, RoleTypeFilter, RoleAssignmentFilter } from './types';
 
 export interface RoleManagementViewProps {
@@ -156,6 +157,32 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
       };
     },
     [roles, cloneRole, openDrawer, closeDrawer, t]
+  );
+
+  useDrawerRegistration(
+    'role-permissions',
+    (params) => {
+      const roleId = params.get('id');
+      const foundRole = roleId ? roles.find((r) => String(r.id) === String(roleId)) : null;
+      const roleName = foundRole?.name || foundRole?.code || 'Role';
+
+      return {
+        title: `${t('permissionAndControl', 'Permission & Control')}: ${roleName}`,
+        category: t('title', 'Role & Access Control'),
+        size: 'xl',
+        content: (
+          <SectionControlView
+            key={`role-permissions-${foundRole?.code || roleId || 'none'}`}
+            embedded={true}
+            isolatedMode={true}
+            hideTabs={true}
+            forcedScope="role"
+            forcedRole={foundRole?.code || ''}
+          />
+        ),
+      };
+    },
+    [roles, t]
   );
 
   const contentBody = (
@@ -312,6 +339,7 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
             searchQuery={filters.searchQuery}
             hasActiveFilters={hasActiveFilters}
             onViewDetails={(r) => openDrawer('role-details', { id: String(r.id) })}
+            onManagePermissions={(r) => openDrawer('role-permissions', { id: String(r.id) })}
             onEditRole={(r) => openDrawer('role', { mode: 'edit', id: String(r.id) })}
             onCloneRole={(r) => cloneRole(r)}
             onDeleteRole={(r) => setDeleteConfirmRole(r)}
@@ -328,6 +356,7 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
             searchQuery={filters.searchQuery}
             hasActiveFilters={hasActiveFilters}
             onViewDetails={(r) => openDrawer('role-details', { id: String(r.id) })}
+            onManagePermissions={(r) => openDrawer('role-permissions', { id: String(r.id) })}
             onEditRole={(r) => openDrawer('role', { mode: 'edit', id: String(r.id) })}
             onCloneRole={(r) => cloneRole(r)}
             onDeleteRole={(r) => setDeleteConfirmRole(r)}

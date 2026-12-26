@@ -225,4 +225,18 @@ export const common = {
     lessons: 'টি পাঠ',
     users: 'জন ব্যবহারকারী',
   },
+  attendanceFooter: {
+    present: 'উপস্থিত',
+    absent: 'অনুপস্থিত',
+    late: 'বিলম্ব',
+    leave: 'ছুটি',
+    unmarked: 'অচিহ্নিত',
+    rate: 'হার',
+    calculatedSince: 'হিসাবের শুরু',
+    totalRecords: 'মোট',
+    presentCode: 'P',
+    absentCode: 'A',
+    lateCode: 'L',
+    leaveCode: 'LV',
+  },
 };

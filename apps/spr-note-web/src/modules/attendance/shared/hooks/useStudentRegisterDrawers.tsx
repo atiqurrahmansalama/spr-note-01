@@ -5,6 +5,7 @@ import AttendanceRegisterDetailsDrawer, {
   type RegisterScopeBadgeItem,
 } from '../components/AttendanceRegisterDetailsDrawer';
 import { useAttendanceRegisterDetailsTranslation } from '../components/register-details/locales';
+import { useQrAttendanceTranslation } from '@/modules/attendance/qr-scanner/locales';
 import type { DayHeaderItem } from '../components/AttendanceTable';
 import AdminAttendanceDrawer from '../components/AdminAttendanceDrawer';
 import ScheduleTimelineDrawer from '@/components/common/ScheduleTimelineDrawer';
@@ -111,6 +112,7 @@ export function useStudentRegisterDrawers({
 }: UseStudentRegisterDrawersParams) {
   const { openDrawer, closeDrawer } = useRightSidebar() as any;
   const { t: tDetails } = useAttendanceRegisterDetailsTranslation();
+  const { t: tQr } = useQrAttendanceTranslation();
   const rowsRef = useRef<any[]>(rows);
   rowsRef.current = rows;
   const activeSlotsRef = useRef<AttendanceSlotItem[]>(activeSlots);
@@ -474,7 +476,7 @@ export function useStudentRegisterDrawers({
 
       const currentAllowedIds = allowedIdsRef.current || [];
       return {
-        title: t('openQrTerminal', 'QR Check-In'),
+        title: tQr('openQrTerminal', 'QR Check-In'),
         subtitle:
           qrMode === 'RESIDENTIAL'
             ? t('residentialQrSubtitle', 'Scan student QR IDs for residential roll call')

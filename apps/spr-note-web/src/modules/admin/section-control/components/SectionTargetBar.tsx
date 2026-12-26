@@ -399,45 +399,45 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
         />
       )}
 
-      {/* 4. Target User Scope: User Dropdown (Left) + Search & Stats More Button (Right) */}
+      {/* 4. Target User Scope: Reusable FilterBox (no Selected User ID, no Clear Search text) */}
       {activeScope === 'user' && (
-        <div className="flex flex-col @[760px]:flex-row @[760px]:items-center justify-between gap-3 w-full">
-          <div className="flex flex-col @[520px]:flex-row @[520px]:items-center gap-2.5 @[520px]:gap-3 min-w-0 flex-1">
-            <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider shrink-0 whitespace-nowrap">
-              {t('targets.targetUser', 'Target User:')}
-            </span>
-
-            <div className="w-full @[520px]:w-72 @[760px]:w-80">
-              <CustomSelect
-                options={userOptions}
-                value={selectedUser}
-                onChange={(val) => onSelectUser(String(val))}
-                placeholder={t('targets.userSearchPlaceholder', 'Select target user...')}
-                searchable={false}
-                size="sm"
-              />
-            </div>
-
-            {selectedUser && (
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold theme-bg-accent-soft theme-accent border-0 shadow-2xs">
-                  {t('targets.selectedUserId', `Selected User ID: #${selectedUser}`, { id: selectedUser })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onSelectUser('')}
-                  className="text-xs theme-text-secondary hover:text-[var(--danger-text)] font-semibold transition cursor-pointer"
-                >
-                  {t('empty.clearSearch', 'Clear')}
-                </button>
+        <FilterBox
+          showCardWrapper={false}
+          collapsible={false}
+          className="w-full !p-0"
+          primaryRow={
+            <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-2.5 @[480px]:gap-3 w-full items-end">
+              <div className="min-w-0">
+                <CustomSelect
+                  label={t('targets.targetUser', 'Target User')}
+                  options={userOptions}
+                  value={selectedUser}
+                  onChange={(val) => onSelectUser(String(val))}
+                  placeholder={t('targets.userSearchPlaceholder', 'Select target user...')}
+                  searchable={false}
+                  size="md"
+                />
               </div>
-            )}
-          </div>
 
-          <div className="flex items-center gap-2 w-full @[760px]:w-auto shrink-0">
-            <div className="flex-1 @[760px]:flex-none @[760px]:w-80 min-w-0">
-              <SectionSearchInput value={searchFilter} onChange={onSearchFilterChange} />
+              <div className="min-w-0">
+                <CustomInput
+                  label={t('targets.searchFeatures', 'Search Features')}
+                  type="search"
+                  size="md"
+                  value={searchFilter}
+                  onChange={(val: any) =>
+                    onSearchFilterChange(typeof val === 'string' ? val : val?.target?.value || '')
+                  }
+                  placeholder={t('search.placeholder', 'Filter features & modules...')}
+                  clearable={true}
+                />
+              </div>
             </div>
+          }
+          scopeItems={[]}
+          scopeLabel=""
+          hasActiveFilters={false}
+          footerActions={
             <SectionStatsMetaCard
               activeScope={activeScope}
               totalCount={totalSectionsCount}
@@ -450,8 +450,8 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
               modifiedFlags={modifiedFlags}
               modifiedCount={modifiedCount}
             />
-          </div>
-        </div>
+          }
+        />
       )}
 
       {/* 5. Target Audit Scope: Scope Filter Dropdown + Refresh Button (Left) + Reused SectionSearchInput (Right) */}

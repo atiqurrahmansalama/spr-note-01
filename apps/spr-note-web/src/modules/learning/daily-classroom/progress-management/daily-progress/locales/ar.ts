@@ -89,4 +89,6 @@ export const ar = {
   mistakesResetToast: 'تم إعادة ضبط قسم الأخطاء',
   mistakesStuckResetToast: 'تم إعادة ضبط قسمي الأخطاء والتوقف',
   stuckResetToast: 'تم إعادة ضبط قسم التوقف',
+  juzPageResetToast: 'تم إعادة ضبط قسم الجزء والصفحة',
+  pageResetToast: 'تم إعادة ضبط قسم الصفحة',
 };

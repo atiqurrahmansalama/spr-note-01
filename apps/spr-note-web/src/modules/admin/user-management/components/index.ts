@@ -5,4 +5,5 @@ export * from './UserDrawerForm';
 export * from './UserResetPasswordDrawerForm';
 export * from './UserDetailDrawer';
 export * from './UserSessionsModal';
+export * from './AddInviteUserDrawer';
 export * from './invites';

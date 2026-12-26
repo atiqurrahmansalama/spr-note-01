@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '../../../../context/ToastContext';
 import { fetchWithAuth } from '../../../../utils/authService';
+import { useGlobalPageSearch } from '../../../../hooks/useGlobalPageSearch';
 import {
   RoleInviteRecord,
   RoleInviteFormData,
@@ -30,11 +31,13 @@ export const useRoleInvites = (onRefresh?: () => void) => {
     return 'table';
   });
 
+  const [globalSearch, setGlobalSearch] = useGlobalPageSearch();
   const [filters, setFilters] = useState<RoleInviteFilterState>({
     role: 'ALL',
     status: 'ALL',
     search: '',
   });
+  const effectiveSearch = globalSearch || filters.search;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const handleSelectRow = useCallback((id: string) => {
@@ -94,29 +97,30 @@ export const useRoleInvites = (onRefresh?: () => void) => {
   }, []);
 
   const resetFilters = useCallback(() => {
+    setGlobalSearch('');
     setFilters({
       role: 'ALL',
       status: 'ALL',
       search: '',
     });
-  }, []);
+  }, [setGlobalSearch]);
 
   const hasActiveFilters = useMemo(
     () =>
       Boolean(
-        filters.search.trim() ||
+        effectiveSearch.trim() ||
           filters.role !== 'ALL' ||
           filters.status !== 'ALL'
       ),
-    [filters]
+    [effectiveSearch, filters.role, filters.status]
   );
 
-  // 4. Filtered Invites
+  // 4. Filtered Invites (driven by top global search bar)
   const filteredInvites = useMemo(() => {
     return invites.filter((invite) => {
       // Search matching
-      if (filters.search.trim()) {
-        const query = filters.search.toLowerCase().trim();
+      if (effectiveSearch.trim()) {
+        const query = effectiveSearch.toLowerCase().trim();
         const matchesTitle = (invite.title || '').toLowerCase().includes(query);
         const matchesRole = (invite.target_role_name || '').toLowerCase().includes(query);
         const matchesToken = (invite.token || '').toLowerCase().includes(query);
@@ -148,7 +152,7 @@ export const useRoleInvites = (onRefresh?: () => void) => {
 
       return true;
     });
-  }, [invites, filters]);
+  }, [invites, filters.role, filters.status, effectiveSearch]);
 
   // 5. Aggregate Metrics
   const metrics: RoleInviteMetrics = useMemo(() => {
@@ -418,12 +422,20 @@ export const useRoleInvites = (onRefresh?: () => void) => {
     [filteredInvites, showToast, t]
   );
 
+  const effectiveFilters = useMemo<RoleInviteFilterState>(
+    () => ({
+      ...filters,
+      search: effectiveSearch,
+    }),
+    [filters, effectiveSearch]
+  );
+
   return {
     invites,
     loading,
     submitting,
     viewMode,
-    filters,
+    filters: effectiveFilters,
     selectedIds,
     filteredInvites,
     metrics,

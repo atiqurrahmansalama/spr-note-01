@@ -306,6 +306,8 @@ class GoogleOAuthExchangeView(APIView):
                 )
                 if not chosen_user or not chosen_user.is_active or getattr(chosen_user, 'is_deactivated', False):
                     raise PermissionError("Your account has been deactivated. Please contact support.")
+                if getattr(chosen_user, 'is_access_expired', False):
+                    raise PermissionError("Your temporary access has expired. Please contact your administrator.")
 
                 self._bind_google_identity_safely(
                     chosen_user,
@@ -382,10 +384,12 @@ class GoogleOAuthExchangeView(APIView):
 
             active_matches = [
                 u for u in matched_users
-                if u.is_active and not getattr(u, 'is_deactivated', False)
+                if u.is_active and not getattr(u, 'is_deactivated', False) and not getattr(u, 'is_access_expired', False)
             ]
 
             if not active_matches:
+                if any(getattr(u, 'is_access_expired', False) for u in matched_users):
+                    raise PermissionError("Your temporary access has expired. Please contact your administrator.")
                 raise PermissionError("Your account has been deactivated. Please contact support.")
 
             if len(active_matches) == 1:

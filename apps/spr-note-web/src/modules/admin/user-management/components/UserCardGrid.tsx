@@ -27,6 +27,7 @@ export interface UserCardGridProps {
   selectedIds: (number | string)[];
   onSelectRow: (id: number | string) => void;
   onViewDetails: (user: UserRecord) => void;
+  onManagePermissions?: (user: UserRecord) => void;
   onEditUser: (user: UserRecord) => void;
   onResetPassword: (user: UserRecord) => void;
   onViewSessions: (user: UserRecord) => void;
@@ -44,6 +45,7 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
   selectedIds,
   onSelectRow,
   onViewDetails,
+  onManagePermissions,
   onEditUser,
   onResetPassword,
   onViewSessions,
@@ -61,6 +63,15 @@ export const UserCardGrid: React.FC<UserCardGridProps> = ({
       icon: EyeIcon,
       onClick: () => onViewDetails(u),
     },
+    ...(onManagePermissions
+      ? [
+          {
+            label: t('permissionAndControl', 'Permission & Control'),
+            icon: ShieldCheckIcon,
+            onClick: () => onManagePermissions(u),
+          },
+        ]
+      : []),
     {
       label: t('editProfile', 'Edit Profile'),
       icon: EditIcon,

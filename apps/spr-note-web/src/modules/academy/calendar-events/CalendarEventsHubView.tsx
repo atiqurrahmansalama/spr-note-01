@@ -15,6 +15,11 @@ import {
 } from './components';
 import { masterCalendarStore, calendarSettings, calendarEventTypesStore } from '../../../utils/localStore';
 import {
+  isAutoWeeklyHolidayTitle,
+  isAutoWeeklyHolidayDescription,
+  WEEKDAY_OPTIONS,
+} from '../../../stores/calendar';
+import {
   syncCalendarEventsFromServer,
   pushCalendarEventToServer,
   syncCalendarDeleteToServer,
@@ -176,6 +181,44 @@ export default function CalendarEventsHubView() {
       }
       loadEvents();
       calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(activeTenantId);
+      if (savedRecord?.isWeeklyHolidayEvent && Array.isArray(savedRecord.repeatDays) && savedRecord.repeatDays.length > 0) {
+        const dayIndexToCode: Record<number, string> = {
+          0: 'SUNDAY',
+          1: 'MONDAY',
+          2: 'TUESDAY',
+          3: 'WEDNESDAY',
+          4: 'THURSDAY',
+          5: 'FRIDAY',
+          6: 'SATURDAY',
+        };
+        const codes = Array.from(
+          new Set(savedRecord.repeatDays.map((d: number) => dayIndexToCode[d]).filter(Boolean))
+        );
+        if (codes.length > 0) {
+          const dayLabels = codes
+            .map((code) => WEEKDAY_OPTIONS.find((w) => w.code === code)?.label || code)
+            .join(', ');
+          const autoPatch: Record<string, any> = {};
+          if (isAutoWeeklyHolidayTitle(savedRecord.title)) {
+            autoPatch.title = `Weekly Holiday (${dayLabels})`;
+          }
+          if (isAutoWeeklyHolidayDescription(savedRecord.description)) {
+            autoPatch.description = `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`;
+          }
+          if (Object.keys(autoPatch).length > 0) {
+            savedRecord = masterCalendarStore.updateEvent(activeTenantId, savedRecord.id, autoPatch) || savedRecord;
+            loadEvents();
+          }
+          const storageKey = `spr_weekly_holidays_${activeTenantId || 'default'}`;
+          try {
+            const raw = localStorage.getItem(storageKey);
+            const current = raw ? JSON.parse(raw) : {};
+            const nextHol = { ...current, weekendDays: codes, updatedAt: new Date().toISOString() };
+            localStorage.setItem(storageKey, JSON.stringify(nextHol));
+            window.dispatchEvent(new CustomEvent('spr_weekly_holidays_updated', { detail: nextHol }));
+          } catch {}
+        }
+      }
       void pushCalendarEventToServer(activeTenantId, savedRecord);
     } catch (err) {
       showToast(t('saveError', 'Failed to save event'), 'error');

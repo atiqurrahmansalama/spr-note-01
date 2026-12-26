@@ -13,6 +13,7 @@ import {
   CheckIcon,
 } from '../../../../components/ui/Icons';
 import CustomInput from '../../../../components/ui/custom-input';
+import CustomSelect from '../../../../components/ui/CustomSelect';
 import { RoleSelect } from '../../../../components/selectors';
 import { DrawerContainer, DrawerSection, DrawerFooter } from '../../../../components/layout';
 import { useFormAutoSave } from '../../../../hooks';
@@ -106,7 +107,7 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
   onCancel,
 }) => {
   const { showToast } = useToast();
-  const { t } = useUserTranslation();
+  const { t, formatDate } = useUserTranslation();
   const isEditing = mode === 'edit' && Boolean(user);
 
   const initialData = useMemo<InternalFormState>(() => {
@@ -126,6 +127,8 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
         password: '',
         user_type: user.role?.code || user.role_info?.code || user.user_type || 'GUARDIAN',
         is_active: user.is_active !== false && !user.is_deactivated,
+        access_duration: user.access_expires_at ? 'keep' : 'permanent',
+        access_expires_at: user.access_expires_at || null,
       };
     }
     return {
@@ -137,6 +140,8 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
       password: '',
       user_type: 'GUARDIAN',
       is_active: true,
+      access_duration: 'permanent',
+      access_expires_at: null,
     };
   }, [user, isEditing]);
 
@@ -183,6 +188,7 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
       formData.contact_identifier !== initialData.contact_identifier ||
       formData.user_type !== initialData.user_type ||
       formData.is_active !== initialData.is_active ||
+      formData.access_duration !== initialData.access_duration ||
       Boolean(formData.password)
     );
   }, [formData, initialData, isEditing]);
@@ -258,6 +264,18 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
         user_type: formData.user_type,
         is_active: formData.is_active,
       };
+
+      // Resolve optional temporary access duration into UTC ISO timestamp
+      if (formData.access_duration === 'permanent') {
+        payload.access_expires_at = null;
+      } else if (formData.access_duration && formData.access_duration !== 'keep') {
+        const expiresAt = new Date();
+        if (formData.access_duration === '1d') expiresAt.setDate(expiresAt.getDate() + 1);
+        else if (formData.access_duration === '7d') expiresAt.setDate(expiresAt.getDate() + 7);
+        else if (formData.access_duration === '30d') expiresAt.setDate(expiresAt.getDate() + 30);
+        else if (formData.access_duration === '90d') expiresAt.setDate(expiresAt.getDate() + 90);
+        payload.access_expires_at = expiresAt.toISOString();
+      }
 
       if (contactInfo.kind === 'email') {
         payload.email = contactInfo.email;
@@ -429,6 +447,32 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
               showBadge={true}
               required={true}
               placeholder={t('fields.selectRolePlaceholder', 'Select Role...')}
+            />
+
+            <CustomSelect
+              label={t('fields.accessDuration', 'Access Duration')}
+              value={formData.access_duration || 'permanent'}
+              onChange={(val: string) =>
+                setFormData((prev) => ({ ...prev, access_duration: val }))
+              }
+              searchable={false}
+              options={[
+                ...(isEditing && initialData.access_expires_at
+                  ? [
+                      {
+                        value: 'keep',
+                        label: t('fields.accessKeepCurrent', 'Keep Current ({{date}})', {
+                          date: formatDate(initialData.access_expires_at),
+                        }),
+                      },
+                    ]
+                  : []),
+                { value: 'permanent', label: t('fields.accessPermanent', 'Permanent (No Expiry)') },
+                { value: '1d', label: t('fields.access1d', '1 Day (24 Hours)') },
+                { value: '7d', label: t('fields.access7d', '7 Days (1 Week)') },
+                { value: '30d', label: t('fields.access30d', '30 Days (1 Month)') },
+                { value: '90d', label: t('fields.access90d', '90 Days (3 Months)') },
+              ]}
             />
 
             {/* Borderless Active Account Status Card (Check Icon Badge Indicator per Rule 14) */}

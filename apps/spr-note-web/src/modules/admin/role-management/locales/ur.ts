@@ -42,6 +42,7 @@ export const ur = {
   cloneRole: 'کردار کی نقل بنائیں',
   deleteRole: 'کردار حذف کریں',
   viewDetails: 'تفصیلات دیکھیں',
+  permissionAndControl: 'اجازتیں اور کنٹرول',
   setGoogleDefault: 'گوگل ڈیفالٹ مقرر کریں',
   exportCsv: 'سی ایس وی برآمد کریں',
   rolesItemLabel: 'کردار',

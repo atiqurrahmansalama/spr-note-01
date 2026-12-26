@@ -22,6 +22,17 @@ import {
   calendarSettings,
   getDynamicPriorityRankOptions,
 } from "../../../../utils/localStore";
+import {
+  attendanceEventRestrictionsStore,
+  expandSettingsScopesToModules,
+  normalizeAttendanceModuleKey,
+  type AttendanceModuleKey,
+} from "../../../../stores/calendar";
+import {
+  AttendanceScopeSelect,
+  ALL_ATTENDANCE_SCOPES,
+  type AttendanceScopeKey,
+} from "../../../../components/selectors";
 import { useTenant } from "../../../../context/TenantContext";
 import { useToast } from "../../../../context/ToastContext";
 import { useRightSidebar } from "../../../../context/RightSidebarContext";
@@ -254,26 +265,50 @@ export default function TimeScheduleDrawerForm({
     return opts;
   }, [availableRoles, t]);
 
-  // System Impact Options (strictly attendance integrations only)
+  // System Impact Options (strictly attendance integrations only — simple concise names)
   const impactOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string; badge: string; description?: string }> = [
-      { value: "ALL", label: t("allIntegrations", "All Integrations (Entire System)"), badge: "ALL", description: "" },
+      { value: "ALL", label: t("allIntegrations", "All Attendance"), badge: "ALL", description: "" },
     ];
     DEFAULT_SYSTEM_IMPACT_SCOPES.forEach((s) => {
       const code = s.id || s.code;
       const localizedName = t(`impact_${s.id}`, s.name || s.code);
-      const badge = s.badge || s.code || s.name;
       if (code && !opts.some((o) => o.value === code)) {
         opts.push({
           value: code,
           label: localizedName,
           badge: localizedName,
-          description: s.description || "",
+          description: "",
         });
       }
     });
     return opts;
   }, [t]);
+
+  const collapseModulesToScopes = useCallback((modules: AttendanceModuleKey[]): AttendanceScopeKey[] => {
+    const result: AttendanceScopeKey[] = [];
+    if (modules.includes("class_attendance") || modules.includes("teacher_attendance")) {
+      result.push("class_attendance");
+    }
+    if (modules.includes("residential_attendance")) {
+      result.push("residential_attendance");
+    }
+    if (modules.includes("staff_attendance")) {
+      result.push("staff_attendance");
+    }
+    return result;
+  }, []);
+
+  const resolveSelectedAttendanceScopes = useCallback((impactsList: string[]): AttendanceScopeKey[] => {
+    if (!Array.isArray(impactsList) || impactsList.length === 0) return [];
+    if (impactsList.some((x) => String(x).toUpperCase() === "ALL")) {
+      return [...ALL_ATTENDANCE_SCOPES];
+    }
+    const mapped = impactsList
+      .map((x) => normalizeAttendanceModuleKey(x))
+      .filter((k): k is AttendanceModuleKey => k !== "ALL");
+    return collapseModulesToScopes(Array.from(new Set(mapped)));
+  }, [collapseModulesToScopes]);
 
   const normalizeImpacts = (rawList, scopes = []) => {
     if (!Array.isArray(rawList)) return ["ALL"];
@@ -564,6 +599,23 @@ export default function TimeScheduleDrawerForm({
   const effectiveTargetDate = initialDate || (event ? event.startDate : formData.startDate) || new Date().toISOString().split("T")[0];
   const [editScope, setEditScope] = useState("ALL_EVENTS"); // "ALL_EVENTS" | "THIS_EVENT" | "THIS_AND_FOLLOWING"
 
+  // Attendance Off scopes synced with Institution Settings -> Attendance Off Events (3 canonical scopes; empty = active)
+  const [attendanceOffScopes, setAttendanceOffScopes] = useState<AttendanceScopeKey[]>(() => {
+    if (event) {
+      const isOff = attendanceEventRestrictionsStore.isAttendanceDisabledForEvent(activeTenantId, event);
+      if (!isOff) return [];
+      const existingMods = attendanceEventRestrictionsStore.getDisabledModulesForEvent(activeTenantId, event);
+      return collapseModulesToScopes(existingMods);
+    }
+    const typeCode = String(formData.type || formData.category || "").toUpperCase();
+    const typeMods = attendanceEventRestrictionsStore.getDisabledModulesForType(activeTenantId, typeCode);
+    return collapseModulesToScopes(typeMods);
+  });
+
+  const hasAttendanceImpactSelected = useMemo(() => {
+    return Array.isArray(formData.impacts) && formData.impacts.length > 0;
+  }, [formData.impacts]);
+
   const editScopeOptions = useMemo(() => {
     return [
       {
@@ -649,13 +701,48 @@ export default function TimeScheduleDrawerForm({
       priorityRank: Number(formData.priorityRank) || 1,
       audience: audienceString,
       impacts: Array.isArray(formData.impacts) ? formData.impacts : (formData.impacts ? [formData.impacts] : ["ALL"]),
+      attendanceOff: hasAttendanceImpactSelected && attendanceOffScopes.length > 0,
+      attendanceOffModules:
+        hasAttendanceImpactSelected && attendanceOffScopes.length > 0
+          ? expandSettingsScopesToModules(attendanceOffScopes)
+          : [],
       id: event ? event.id : undefined,
+      clientUid: event?.clientUid,
+      isWeeklyHolidayEvent: event?.isWeeklyHolidayEvent,
       targetDate: effectiveTargetDate,
       editScope: isRecurringOrMultiDay ? editScope : "ALL_EVENTS",
       endDate: formData.until === "DATE" ? (formData.untilDate || formData.endDate) : "",
       startTime: formData.isFullDay ? "" : formData.startTime,
       endTime: formData.isFullDay ? "" : formData.endTime,
     };
+
+    // Sync event attendance ON/OFF decision directly with Attendance Off Events settings store
+    if (hasAttendanceImpactSelected) {
+      const targetPresetId =
+        matchedPreset?.id && matchedPreset.id !== formData.title ? matchedPreset.id : undefined;
+      const syncKey =
+        targetPresetId ||
+        (formData.category === "WORKING_HOURS" ? event?.workingScheduleId : event?.eventTypeId) ||
+        event?.id ||
+        String(formData.title || "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9_]/g, "_");
+      const isOff = attendanceOffScopes.length > 0;
+      const expandedModules = isOff ? expandSettingsScopesToModules(attendanceOffScopes) : [];
+      if (syncKey) {
+        attendanceEventRestrictionsStore.setEventDisabled(
+          activeTenantId,
+          String(syncKey),
+          isOff,
+          {
+            disabledModules: expandedModules,
+            auto_excuse: isOff,
+            eventName: formData.title,
+            eventType: matchedPreset?.type || formData.type || formData.category,
+          }
+        );
+      }
+    }
 
     if (onSave) {
       onSave(payload);
@@ -865,18 +952,38 @@ export default function TimeScheduleDrawerForm({
             </div>
           </div>
 
-          {/* System Impact Multi-Select */}
-          <div>
+          {/* System Impacts Multi-Select */}
+          <div className="space-y-3">
             <CustomSelect
               label={t("impacts", "System Impacts")}
               multiple={true}
               value={formData.impacts}
-              onChange={(val) => setFormData({ ...formData, impacts: val })}
+              onChange={(val) => {
+                const nextImpacts = Array.isArray(val) ? val : val ? [val] : [];
+                setFormData({ ...formData, impacts: nextImpacts });
+                const resolvedScopes = resolveSelectedAttendanceScopes(nextImpacts);
+                if (resolvedScopes.length > 0) {
+                  setAttendanceOffScopes(resolvedScopes);
+                }
+              }}
               options={impactOptions}
               placeholder={t("selectImpactedModules", "Select Impacted Modules...")}
               showBadge={false}
               showDescription={false}
             />
+
+            {/* 3-Scope Attendance Off Dropdown (no extra On/Off button; empty = none turned off) */}
+            {hasAttendanceImpactSelected && (
+              <div className="animate-fade-in">
+                <AttendanceScopeSelect
+                  label={t("attendanceOffModulesLabel", "Attendance Off")}
+                  value={attendanceOffScopes}
+                  onChange={setAttendanceOffScopes}
+                  minSelected={0}
+                  size="md"
+                />
+              </div>
+            )}
           </div>
 
           {/* Event Color Swatch */}

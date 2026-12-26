@@ -183,13 +183,15 @@ export const masterCalendarStore = {
           exceptions.push(targetDate);
         }
 
+        const singleOverrideId = `evt_ovr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const singleOverride: CalendarEventRecord = {
           ...existing,
           ...updatedData,
           priorityRank:
             cleanPriorityRank !== undefined ? cleanPriorityRank : existing.priorityRank || 1,
           impacts: cleanImpacts,
-          id: `evt_ovr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: singleOverrideId,
+          clientUid: singleOverrideId,
           startDate: targetDate,
           endDate: targetDate,
           repeats: false,
@@ -198,6 +200,9 @@ export const masterCalendarStore = {
           untilDate: targetDate,
           parentEventId: eventId,
           isOverride: true,
+          isWeeklyHolidayEvent: false,
+          server_synced: false,
+          pending_sync: true,
           createdAt: new Date().toISOString(),
         };
 
@@ -223,13 +228,18 @@ export const masterCalendarStore = {
           updatedAt: new Date().toISOString(),
         };
 
+        const newFutureId = `evt_fut_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const newFutureSeries: CalendarEventRecord = {
           ...existing,
           ...updatedData,
           impacts: cleanImpacts,
-          id: `evt_fut_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: newFutureId,
+          clientUid: newFutureId,
           startDate: targetDate,
           previousEventId: eventId,
+          isWeeklyHolidayEvent: false,
+          server_synced: false,
+          pending_sync: true,
           createdAt: new Date().toISOString(),
         };
 
@@ -244,7 +254,7 @@ export const masterCalendarStore = {
       e.id === eventId ? { ...e, ...updatedData, updatedAt: new Date().toISOString() } : e
     );
     masterCalendarStore.saveEvents(tenantId, updated);
-    return updated;
+    return updated.find((e) => String(e.id) === String(eventId)) || null;
   },
   deleteEvent: (
     tenantId: string | null | undefined,

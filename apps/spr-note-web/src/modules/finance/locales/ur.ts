@@ -173,6 +173,8 @@ export const financeUr = {
   otherIncomeLabel: 'ادارہ جاتی آمدنی',
   otherIncomeShortDesc: 'عطیات، گرانٹس، ہاسٹل، زکوٰۃ اور دیگر متفرق آمدنی واؤچرز',
   otherIncomeEmptyDesc: 'فیس کے علاوہ عطیات، گرانٹس یا کرایہ جیسی ادارہ جاتی آمدنی درج کریں۔',
+  noReceiptsFoundTitle: 'ابھی تک کوئی رسید درج نہیں ہوئی',
+  receiptsEmptyDesc: 'وصول شدہ ادائیگیاں QR پرنٹ اور آڈٹ لاگز کے ساتھ یہاں ظاہر ہوں گی۔',
   allIncomeSub: 'طلباء کی فیس رسیدیں + عطیات + گرانٹس + متفرق',
   allExpensesLabel: 'ادارہ جاتی اخراجات',
   expensesEmptyDesc: 'بجلی/گیس کے بل، مرمت، اسٹیشنری، کرایہ یا وینڈر کی ادائیگیاں درج کریں۔',

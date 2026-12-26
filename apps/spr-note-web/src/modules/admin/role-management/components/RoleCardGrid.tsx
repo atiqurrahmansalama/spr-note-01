@@ -22,6 +22,7 @@ export interface RoleCardGridProps {
   searchQuery?: string;
   hasActiveFilters?: boolean;
   onViewDetails: (role: RoleRecord) => void;
+  onManagePermissions?: (role: RoleRecord) => void;
   onEditRole: (role: RoleRecord) => void;
   onCloneRole: (role: RoleRecord) => void;
   onDeleteRole: (role: RoleRecord) => void;
@@ -38,6 +39,7 @@ export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
   searchQuery = '',
   hasActiveFilters = false,
   onViewDetails,
+  onManagePermissions,
   onEditRole,
   onCloneRole,
   onDeleteRole,
@@ -56,6 +58,15 @@ export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
         icon: EyeIcon,
         onClick: () => onViewDetails(role),
       },
+      ...(onManagePermissions && !isProtected
+        ? [
+            {
+              label: t('permissionAndControl', 'Permission & Control'),
+              icon: ShieldCheckIcon,
+              onClick: () => onManagePermissions(role),
+            },
+          ]
+        : []),
       {
         label: t('editRole', 'Edit Role'),
         icon: EditIcon,

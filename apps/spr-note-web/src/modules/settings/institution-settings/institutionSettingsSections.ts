@@ -171,8 +171,8 @@ export const attendanceTimingSectionConfig: InstitutionSettingsSectionItem = {
 export const attendanceEventRestrictionsSectionConfig: InstitutionSettingsSectionItem = {
   id: "event-restrictions",
   group: "Attendance Policies",
-  title: "Class Attendance Off Events",
-  description: "Configure which calendar event types and specific events disable class attendance and mark recess",
+  title: "Attendance Off Events",
+  description: "Configure which event types and events disable attendance across class, residential, and staff registers",
   icon: CalendarIcon,
   featureKey: ["nav_academic_studies", "monthly_attendance_matrix"],
 };

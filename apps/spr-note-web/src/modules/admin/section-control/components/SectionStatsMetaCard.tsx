@@ -90,19 +90,17 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
         return rName ? `Role: ${rName}` : t('tabs.role', 'Role Scopes');
       }
       case 'academy': {
-        const instName = activeAcademyName || (activeAcademy ? `Academy: #${activeAcademy.slice(0, 8)}...` : t('tabs.academy', 'Academy Overrides'));
+        const instName = activeAcademyName || t('tabs.academy', 'Academy Overrides');
         if (activeAcademyRole && activeAcademyRole !== 'ALL') {
-          return `${instName} • Role: ${activeAcademyRole}`;
+          return `${instName} • ${activeAcademyRole}`;
         }
-        if (activeAcademyUser && activeAcademyUser !== 'ALL') {
-          const uName = activeAcademyUserName || `#${activeAcademyUser}`;
-          return `${instName} • User: ${uName}`;
+        if (activeAcademyUser && activeAcademyUser !== 'ALL' && activeAcademyUserName) {
+          return `${instName} • ${activeAcademyUserName}`;
         }
-        return activeAcademyName ? `Academy: ${activeAcademyName}` : instName;
+        return instName;
       }
       case 'user': {
-        const uName = activeUserName || (activeUser ? `#${activeUser}` : '');
-        return uName ? `User: ${uName}` : t('tabs.user', 'User Overrides');
+        return activeUserName || t('tabs.user', 'User Overrides');
       }
       default:
         return 'Feature Scope';
@@ -204,15 +202,15 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
 
       {/* 2. Floating Metacard Popover (Rule 14: Borderless, soft-surface, Apple/Linear minimalist, reusable theme shadow) */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-80 @[520px]:w-96 p-4 rounded-3xl theme-bg-surface theme-shadow-popover border-0 ring-0 animate-in fade-in zoom-in-95 duration-150 select-none space-y-3.5">
+        <div className="absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 z-50 w-72 @[420px]:w-80 max-w-[calc(100vw-2rem)] p-4 rounded-3xl theme-bg-surface theme-shadow-popover border-0 ring-0 animate-in fade-in zoom-in-95 duration-150 select-none space-y-3.5">
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b theme-border">
+          <div className="flex items-center justify-between gap-2 pb-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
                 <AdjustmentsHorizontalIcon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h4 className="text-xs font-bold theme-text-primary leading-tight truncate">
+                <h4 className="text-xs font-bold theme-text-primary leading-tight whitespace-normal break-words">
                   {t('stats.title', 'Feature Controls Overview')}
                 </h4>
                 <p className="text-[11px] theme-text-secondary truncate mt-0.5" title={scopeLabel}>
@@ -221,8 +219,8 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
               </div>
             </div>
 
-            <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full theme-bg-sub theme-text-secondary shrink-0">
-              {percentage}% Active
+            <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full theme-bg-accent-soft theme-accent shrink-0">
+              {formatNumber(percentage, { useGrouping: false })}%
             </span>
           </div>
 
@@ -244,7 +242,7 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
                 {t('stats.activeRate', 'Active Rate')}
               </div>
               <div className="text-lg font-bold font-mono theme-accent leading-none">
-                {percentage}%
+                {formatNumber(percentage, { useGrouping: false })}%
               </div>
             </div>
 
@@ -274,7 +272,9 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
           <div className="space-y-1.5 pt-0.5">
             <div className="flex items-center justify-between text-[10px] font-semibold theme-text-secondary">
               <span>{t('stats.overallDeployment', 'Overall Deployment')}</span>
-              <span className="font-mono">{formatNumber(enabledCount)} / {formatNumber(totalCount)} ({percentage}%)</span>
+              <span className="font-mono">
+                {formatNumber(enabledCount, { useGrouping: false })} / {formatNumber(totalCount, { useGrouping: false })} ({formatNumber(percentage, { useGrouping: false })}%)
+              </span>
             </div>
             <div className="h-1.5 w-full rounded-full theme-bg-sub overflow-hidden">
               <div
@@ -284,24 +284,24 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
             </div>
           </div>
 
-          {/* Core Modules Breakdown List (Requested by User) */}
+          {/* Core Modules Breakdown List */}
           {coreModuleStats.categoryList.length > 0 && (
-            <div className="space-y-2 pt-1 border-t theme-border">
+            <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider theme-text-secondary px-0.5">
                 <span>{t('stats.coreModules', 'Core Modules')}</span>
-                <span>Active / Total</span>
+                <span>{t('stats.enabled', 'Active')}</span>
               </div>
 
-              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 no-scrollbar">
+              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
                 {coreModuleStats.categoryList.map((cat) => (
                   <div
                     key={cat.key}
                     className="p-2.5 rounded-xl theme-bg-app hover:theme-bg-elevated/40 border-0 transition-colors space-y-1.5"
                   >
-                    <div className="flex items-center justify-between text-xs font-semibold theme-text-primary">
-                      <span className="truncate pr-2">{cat.title}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold theme-text-primary">
+                      <span className="whitespace-normal break-words leading-snug">{cat.title}</span>
                       <span className="font-mono text-[11px] shrink-0 font-bold">
-                        {formatNumber(cat.enabled)} / {formatNumber(cat.total)}
+                        {formatNumber(cat.enabled, { useGrouping: false })} / {formatNumber(cat.total, { useGrouping: false })}
                       </span>
                     </div>
 
@@ -318,7 +318,7 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
           )}
 
           {/* Footer Notice */}
-          <div className="pt-2 text-[10px] theme-text-secondary flex items-center justify-between border-t theme-border">
+          <div className="pt-1 text-[10px] theme-text-secondary flex items-center justify-between">
             {modifiedCount > 0 ? (
               <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />

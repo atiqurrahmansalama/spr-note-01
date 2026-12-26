@@ -89,4 +89,6 @@ export const en = {
   mistakesResetToast: 'Mistakes section reset',
   mistakesStuckResetToast: 'Mistakes & Stuck sections reset',
   stuckResetToast: 'Stuck section reset',
+  juzPageResetToast: 'Juz & Page section reset',
+  pageResetToast: 'Page section reset',
 };

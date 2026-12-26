@@ -29,9 +29,23 @@ import {
  */
 export interface SectionControlViewProps {
   embedded?: boolean;
+  isolatedMode?: boolean;
+  forcedScope?: ScopeType;
+  forcedRole?: string;
+  forcedUser?: string;
+  forcedAcademy?: string;
+  hideTabs?: boolean;
 }
 
-export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded = false }) => {
+export const SectionControlView: React.FC<SectionControlViewProps> = ({
+  embedded = false,
+  isolatedMode = false,
+  forcedScope,
+  forcedRole,
+  forcedUser,
+  forcedAcademy,
+  hideTabs = false,
+}) => {
   const { t, formatNumber } = useSectionTranslation();
   const {
     activeScope,
@@ -70,7 +84,13 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
     handleDiscardChanges,
     handleResetOverrides,
     loadAuditLogs,
-  } = useSectionControl();
+  } = useSectionControl({
+    isolatedMode: isolatedMode || Boolean(forcedScope),
+    forcedScope,
+    forcedRole,
+    forcedUser,
+    forcedAcademy,
+  });
 
   const [auditSearchQuery, setAuditSearchQuery] = React.useState<string>('');
   const [auditScopeFilter, setAuditScopeFilter] = React.useState<string>('ALL');
@@ -193,12 +213,14 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
 
   const innerContent = (
     <>
-      {/* 1. Scope Tabs */}
-      <TabSwitcher
-        tabs={tabs}
-        activeTab={activeScope}
-        onChange={(scopeId: string) => setActiveScope(scopeId as ScopeType)}
-      />
+      {/* 1. Scope Tabs (hidden when scoped directly inside a User / Role drawer) */}
+      {!hideTabs && (
+        <TabSwitcher
+          tabs={tabs}
+          activeTab={activeScope}
+          onChange={(scopeId: string) => setActiveScope(scopeId as ScopeType)}
+        />
+      )}
 
       {/* 2. Reusable Scope Target & Section Filter Toolbar below tabs (Reused across ALL tabs including Audit Trail) */}
       <SectionTargetBar
@@ -265,10 +287,8 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
                 <button
                   type="button"
                   onClick={() => setSearchFilter('')}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-bg-app border-0 theme-text-primary hover:theme-bg-elevated cursor-pointer transition shadow-2xs"
-                >
-                  {t('empty.clearSearch', 'Clear Search')}
-                </button>
+                  className="hidden"
+                />
               </div>
             ) : (
               categories.map((category) => (
@@ -278,6 +298,7 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({ embedded
                   modifiedFlags={modifiedFlags}
                   searchFilter={searchFilter}
                   isGlobalScope={activeScope === 'global'}
+                  hideDescriptions={embedded}
                   onToggle={handleToggle}
                   showStructureQuotas={isStructureScope}
                   structureQuotas={structureQuotas}

@@ -228,6 +228,8 @@ export const navigation = {
     'Finance & Accounts': 'المالية والحسابات',
     'Finance Overview': 'نظرة عامة مالية',
     'Income & Billing': 'الإيرادات والفوترة',
+    'Money Receipt': 'إيصال استلام مالي',
+    'Income & Fee Register': 'سجل الإيرادات والرسوم',
     'Expenses & Payroll': 'المصروفات والرواتب',
     'General Ledger & Vouchers': 'دفتر الأستاذ العام والسندات',
     'Financial Statements': 'القوائم المالية',

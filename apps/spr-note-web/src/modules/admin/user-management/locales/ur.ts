@@ -51,6 +51,7 @@ export const ur = {
 
   // Action Buttons
   addUser: 'صارف شامل کریں',
+  addInviteUser: 'شامل / دعوت دیں',
   onboardAcademy: 'اکیڈمی رجسٹر کریں',
   createAccountSubtitle: 'نیا انفرادی صارف اکاؤنٹ بنائیں',
   onboardAcademySubtitle: 'نیا کیمپس یا ادارہ رجسٹر کریں',
@@ -58,6 +59,7 @@ export const ur = {
   resetPassword: 'پاس ورڈ دوبارہ ترتیب دیں',
   viewSessions: 'فعال سیشنز',
   viewDetails: 'تفصیلات دیکھیں',
+  permissionAndControl: 'اجازتیں اور کنٹرول',
   revokeSessions: 'تمام سیشنز منسوخ کریں',
   deactivateAccount: 'اکاؤنٹ غیر فعال کریں',
   activateAccount: 'اکاؤنٹ فعال کریں',
@@ -76,6 +78,9 @@ export const ur = {
 
   // Drawers & Modals
   drawers: {
+    addInviteTitle: 'صارف شامل / دعوت دیں',
+    directAccountTab: 'براہ راست اکاؤنٹ',
+    inviteLinkTab: 'دعوتی لنک / QR',
     createUserTitle: 'صارف کا اکاؤنٹ بنائیں',
     editUserTitle: 'صارف میں ترمیم: {{name}}',
     resetPasswordTitle: 'پاس ورڈ دوبارہ ترتیب دیں: {{name}}',
@@ -115,6 +120,13 @@ export const ur = {
     confirmPassword: 'نئے پاس ورڈ کی تصدیق کریں',
     accountRole: 'اکاؤنٹ کا کردار',
     selectRolePlaceholder: 'کردار منتخب کریں...',
+    accessDuration: 'رسائی کی مدت',
+    accessKeepCurrent: 'موجودہ برقرار رکھیں ({{date}})',
+    accessPermanent: 'مستقل (بغیر میعاد)',
+    access1d: '1 دن (24 گھنٹے)',
+    access7d: '7 دن (1 ہفتہ)',
+    access30d: '30 دن (1 مہینہ)',
+    access90d: '90 دن (3 مہینے)',
     rolePreviewFallback: 'اس کردار کی اجازتیں فیچر اور ماڈیول کنٹرول سے منظم ہوتی ہیں۔',
     activeStatusLabel: 'فعال اکاؤنٹ کی حالت',
     activeStatusDesc: 'فعال ہونے پر صارف لاگ ان کر سکتا ہے اور اپنے کردار کی اجازتوں تک رسائی حاصل کر سکتا ہے۔',

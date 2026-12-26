@@ -10,7 +10,7 @@ import {
 } from '@/utils/localStore';
 import { syncCalendarEventsFromServer } from '@/utils/sync/calendarSync';
 export { isEventImpactedForModule };
-import { getHijriDateString } from '@/utils/hijriUtils';
+import { getLocalizedHijriDateString } from '@/utils/hijriUtils';
 import {
   resolveDateRangePreset,
   detectAttendancePeriodMetadata,
@@ -71,7 +71,7 @@ export function useAttendanceDateManager({
   hasCustomDateOverride = false,
 }: UseAttendanceDateManagerParams = {}): UseAttendanceDateManagerReturn {
   const clampToBounds = !isAdmin || Boolean(enforceAcademicBounds);
-  const { t: tCommon } = useTranslation('common');
+  const { t: tCommon, language, formatNumber } = useTranslation('common');
   const todayObj = useMemo(() => new Date(), []);
   const todayStr = useMemo(
     () =>
@@ -327,7 +327,12 @@ export function useAttendanceDateManager({
 
       const matched: any = matchedEvents[0] || null;
       const isAttendanceDisabled = Boolean(
-        matched && attendanceEventRestrictionsStore.isAttendanceDisabledForEvent(activeTenantId, matched)
+        matched &&
+          attendanceEventRestrictionsStore.isAttendanceDisabledForEvent(
+            activeTenantId,
+            matched,
+            moduleType
+          )
       );
       const isCalHoliday = Boolean(
         matched && ((matched as any).category === 'HOLIDAY' || (matched as any).is_holiday || isAttendanceDisabled)
@@ -355,6 +360,25 @@ export function useAttendanceDateManager({
   );
 
   const getHeaderDateDetails = useCallback(() => {
+    const intlLocale =
+      language === 'bn' ? 'bn-BD' : language === 'ar' ? 'ar-SA' : language === 'ur' ? 'ur-PK' : 'en-US';
+    const fmtNum = (n: number) => formatNumber(n, { useGrouping: false });
+    const formatGregorianMonthYear = (d: Date) => {
+      const monthName = new Intl.DateTimeFormat(intlLocale, { month: 'long' }).format(d);
+      return `${monthName} ${fmtNum(d.getFullYear())}`;
+    };
+    const formatGregorianDay = (dateStr: string) => {
+      const parsed = parseLocalDate(dateStr);
+      if (!parsed) return dateStr;
+      return new Intl.DateTimeFormat(intlLocale, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(parsed);
+    };
+    const formatHijri = (dateStr: string) =>
+      getLocalizedHijriDateString(dateStr, language, fmtNum, '');
+
     if (startDate && endDate) {
       const isSingleDay = startDate === endDate;
       const isFullHijri = detectedPeriod.isFullHijriMonth;
@@ -362,24 +386,26 @@ export function useAttendanceDateManager({
       if (detectedPeriod.periodMode === 'full_month') {
         const parsedStart = parseLocalDate(startDate);
         if (parsedStart) {
-          const gregorianTitle = `${MONTH_NAMES[parsedStart.getMonth()]} ${parsedStart.getFullYear()}`;
-          const hijriTitle = getHijriDateString(startDate);
+          const gregorianTitle = formatGregorianMonthYear(parsedStart);
+          const hijriTitle = formatHijri(startDate);
           return { gregorianTitle, hijriTitle, isSingleDay: false, isFullHijriMonth: false };
         }
       }
 
-      const gregorianTitle = isSingleDay ? startDate : `${startDate} to ${endDate}`;
+      const gregorianTitle = isSingleDay
+        ? formatGregorianDay(startDate)
+        : `${formatGregorianDay(startDate)} — ${formatGregorianDay(endDate)}`;
       const hijriTitle = isSingleDay
-        ? getHijriDateString(startDate)
-        : `${getHijriDateString(startDate)} — ${getHijriDateString(endDate)}`;
+        ? formatHijri(startDate)
+        : `${formatHijri(startDate)} — ${formatHijri(endDate)}`;
 
       return { gregorianTitle, hijriTitle, isSingleDay, isFullHijriMonth: isFullHijri };
     }
-    const gregorianTitle = `${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`;
+    const gregorianTitle = formatGregorianMonthYear(new Date(selectedYear, selectedMonth - 1, 1, 12, 0, 0));
     const firstDayStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
-    const hijriTitle = getHijriDateString(firstDayStr);
+    const hijriTitle = formatHijri(firstDayStr);
     return { gregorianTitle, hijriTitle, isSingleDay: false, isFullHijriMonth: false };
-  }, [startDate, endDate, selectedYear, selectedMonth, detectedPeriod.isFullHijriMonth, detectedPeriod.periodMode]);
+  }, [startDate, endDate, selectedYear, selectedMonth, detectedPeriod.isFullHijriMonth, detectedPeriod.periodMode, language, formatNumber]);
 
   const { gregorianTitle, hijriTitle, isSingleDay, isFullHijriMonth } = getHeaderDateDetails();
 

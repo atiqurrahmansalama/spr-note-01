@@ -146,7 +146,21 @@ export const weeklyHolidaysStore = {
 };
 
 /**
- * Synchronizes weekly holiday recurring events directly into the Master Event Calendar.
+ * Returns true when a title/description still matches the system auto-generated weekly holiday text.
+ */
+export const isAutoWeeklyHolidayTitle = (title?: string | null): boolean => {
+  const normalized = String(title || "").trim();
+  return !normalized || /^Weekly Holiday\s*\(.*\)$/i.test(normalized);
+};
+
+export const isAutoWeeklyHolidayDescription = (description?: string | null): boolean => {
+  const normalized = String(description || "").trim();
+  return !normalized || /^Official recurring weekly holiday on .+ with automatic attendance excuse\.?$/i.test(normalized);
+};
+
+/**
+ * Synchronizes weekly holiday recurring events directly into the Master Event Calendar
+ * while preserving any user-customized fields (title, color, description, dates, priority, etc.).
  */
 export const syncWeeklyHolidayEvents = (
   tenantId: string | null | undefined,
@@ -156,8 +170,13 @@ export const syncWeeklyHolidayEvents = (
   const targetTenant = tenantId || "default";
   const syncEventId = `weekly_holidays_sync_${targetTenant}`;
 
+  const existingWeekly =
+    allEvents.find((e) => e.clientUid === syncEventId || e.id === syncEventId) ||
+    allEvents.find((e) => e.isWeeklyHolidayEvent) ||
+    null;
+
   const remaining = allEvents.filter(
-    (e) => !e.isWeeklyHolidayEvent && e.id !== syncEventId
+    (e) => !e.isWeeklyHolidayEvent && e.id !== syncEventId && e.clientUid !== syncEventId
   );
 
   if (
@@ -190,29 +209,45 @@ export const syncWeeklyHolidayEvents = (
     const holidayKind = calendarEventKindsStore
       .getKinds(tenantId)
       .find((k) => k.value === "HOLIDAY" || k.id === "HOLIDAY");
-    const holidayColor = holidayKind?.color || "radicchio";
+    const defaultHolidayColor = holidayKind?.color || "radicchio";
+
+    const nextTitle =
+      existingWeekly && !isAutoWeeklyHolidayTitle(existingWeekly.title)
+        ? existingWeekly.title
+        : `Weekly Holiday (${dayLabels})`;
+    const nextDescription =
+      existingWeekly && !isAutoWeeklyHolidayDescription(existingWeekly.description)
+        ? existingWeekly.description
+        : `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`;
 
     const syncedEvent: CalendarEventRecord = {
-      id: syncEventId,
-      clientUid: syncEventId,
-      title: `Weekly Holiday (${dayLabels})`,
-      category: "HOLIDAY",
-      color: holidayColor,
-      audience: "ALL",
-      startDate: `${new Date().getFullYear()}-01-01`,
-      isFullDay: true,
+      ...(existingWeekly || {}),
+      id: existingWeekly?.id || syncEventId,
+      clientUid: existingWeekly?.clientUid || syncEventId,
+      title: nextTitle,
+      category: existingWeekly?.category || "HOLIDAY",
+      color: existingWeekly?.color || defaultHolidayColor,
+      audience: existingWeekly?.audience || "ALL",
+      startDate: existingWeekly?.startDate || `${new Date().getFullYear()}-01-01`,
+      isFullDay: existingWeekly?.isFullDay !== undefined ? existingWeekly.isFullDay : true,
       repeats: true,
-      frequency: "WEEKLY",
+      frequency: existingWeekly?.frequency || "WEEKLY",
       repeatDays: dayNumbers,
-      until: "ONGOING",
-      priorityRank: 2,
-      impacts: ["ALL"],
-      description: `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`,
+      until: existingWeekly?.until || "ONGOING",
+      untilDate: existingWeekly?.untilDate,
+      endDate: existingWeekly?.endDate,
+      priorityRank: existingWeekly?.priorityRank ?? 2,
+      impacts:
+        Array.isArray(existingWeekly?.impacts) && existingWeekly.impacts.length > 0
+          ? existingWeekly.impacts
+          : ["ALL"],
+      description: nextDescription,
       isWeeklyHolidayEvent: true,
       auto_excuse: true,
-      pending_sync: true,
-      server_synced: false,
-      createdAt: new Date().toISOString(),
+      pending_sync: existingWeekly?.server_synced ? false : true,
+      server_synced: Boolean(existingWeekly?.server_synced),
+      createdAt: existingWeekly?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
 
     const updated = [syncedEvent, ...remaining];

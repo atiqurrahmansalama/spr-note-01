@@ -14,6 +14,7 @@ export interface SectionToggleCardProps {
   isGlobalScope?: boolean;
   sourceActive?: boolean;
   sourceLabel?: string;
+  hideDescription?: boolean;
   onToggle: (sectionKey: string, currentVal: boolean) => void;
   hasChildren?: boolean;
   childrenCount?: number;
@@ -31,6 +32,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
   isGlobalScope = true,
   sourceActive = true,
   sourceLabel,
+  hideDescription = false,
   onToggle,
   hasChildren = false,
   childrenCount = 0,
@@ -165,7 +167,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
             </button>
           )}
 
-          <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary truncate">
+          <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary whitespace-normal break-words leading-snug">
             {section.title}
           </span>
 
@@ -204,10 +206,10 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           )}
         </div>
 
-        {/* Line 2: Subtitle / Description */}
-        {section.description ? (
-          <div className="text-[11px] theme-text-secondary min-w-0 leading-tight">
-            <span className="truncate opacity-85 block">
+        {/* Line 2: Subtitle / Description (hidden inside drawers and small screens) */}
+        {!hideDescription && section.description ? (
+          <div className="hidden @[560px]:block text-[11px] theme-text-secondary min-w-0 leading-tight">
+            <span className="opacity-85 block whitespace-normal break-words">
               {section.description}
             </span>
           </div>

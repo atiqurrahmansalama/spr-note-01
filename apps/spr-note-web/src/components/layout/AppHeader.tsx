@@ -52,7 +52,7 @@ export default function AppHeader({
   versionControl,
 }: AppHeaderProps) {
   const navigate = useNavigate();
-  const { t, formatNumber } = useTranslation("navigation");
+  const { t, formatNumber, localizeEntity, language } = useTranslation("navigation");
   const themeContext = useTheme();
   const { activeFont, fontRevision } = useFont();
   const {
@@ -68,13 +68,51 @@ export default function AppHeader({
   const availableBranches: any[] = Array.isArray(sessionCtx?.branches) ? sessionCtx.branches : [];
   const setActiveBranch: ((branch: any) => void) | undefined = sessionCtx?.setActiveBranch;
 
+  const resolveInstitutionLabel = (inst: any, fallbackKey = "headerAcademicInstitution"): string => {
+    if (!inst) return "";
+    const localized = localizeEntity(
+      inst,
+      ["name_i18n", "name", "name_en"],
+      language === "bn" ? inst.bangla_name || inst.name_bn || "" : ""
+    );
+    if (localized) return localized;
+    return (
+      (language === "bn" ? inst.bangla_name || inst.name_bn : "") ||
+      inst.name_en ||
+      inst.name ||
+      t(fallbackKey, "Academic Institution")
+    );
+  };
+
+  const resolveBranchLabel = (branch: any): string => {
+    if (!branch) return "";
+    const localized = localizeEntity(branch, ["name_i18n", "branch_name", "name_en", "name"], "");
+    if (localized) return localized;
+    return (
+      getBranchDisplayName(branch) ||
+      branch.branch_name ||
+      branch.name_en ||
+      branch.name ||
+      t("headerBranch", "Branch")
+    );
+  };
+
+  const resolveYearLabel = (year: any): string => {
+    if (!year) return "";
+    const raw = localizeEntity(year, ["name_i18n", "name"], year.name || "");
+    if (!raw) return "";
+    return String(raw).replace(/\d+/g, (digits) =>
+      formatNumber(Number(digits), { useGrouping: false })
+    );
+  };
+
   const handleSelectInstitution = (inst: any) => {
     const targetId = String(inst.id);
     if (targetId === String(activeTenantId)) {
       return;
     }
     switchInstitution(targetId);
-    const instLabel = inst.name_en || inst.name || t("headerAcademicInstitution", "Academic Institution");
+    const instLabel = resolveInstitutionLabel(inst);
     showToast(t("headerSwitchedWorkspace", "Switched academic workspace to {name}", { name: instLabel }), "success");
   };
 
@@ -84,12 +122,7 @@ export default function AppHeader({
       switchInstitution(instId);
     }
     setActiveBranch?.(branch);
-    const branchLabel =
-      getBranchDisplayName(branch) ||
-      branch.branch_name ||
-      branch.name_en ||
-      branch.name ||
-      t("headerBranch", "Branch");
+    const branchLabel = resolveBranchLabel(branch);
     showToast(t("headerSwitchedBranch", "Switched campus branch to {name}", { name: branchLabel }), "success");
   };
 
@@ -120,13 +153,13 @@ export default function AppHeader({
 
     availableInstitutions.forEach((inst: any) => {
       const isActive = String(inst.id) === String(activeTenantId);
-      const englishName = inst.name_en || inst.name || t("headerAcademicInstitution", "Academic Institution");
+      const displayName = resolveInstitutionLabel(inst);
       const subParts: string[] = [];
-      if (inst.code) subParts.push(inst.code);
+      if (inst.code) subParts.push(localizeEntity(inst, ["code_i18n", "code"], inst.code));
       if (inst.district || inst.city) subParts.push(inst.district || inst.city);
 
       items.push({
-        label: englishName,
+        label: displayName,
         subtitle: subParts.join(" • "),
         active: isActive,
         icon: () => (
@@ -134,14 +167,14 @@ export default function AppHeader({
             {inst.logo_url ? (
               <img src={inst.logo_url} alt="" className="w-full h-full object-cover" />
             ) : (
-              englishName.charAt(0).toUpperCase()
+              displayName.charAt(0).toUpperCase()
             )}
           </div>
         ),
         onClick: () => handleSelectInstitution(inst),
       });
 
-      // Render branch sub-items in English only under the academy
+      // Render localized branch sub-items under the academy
       const instBranches: any[] =
         Array.isArray(inst.branches) && inst.branches.length > 0
           ? inst.branches.filter((b: any) => !b?.is_deleted)
@@ -157,12 +190,7 @@ export default function AppHeader({
               {instBranches.map((branch: any) => {
                 const isBranchActive =
                   isActive && activeBranch && String(activeBranch.id) === String(branch.id);
-                const branchEnglishName =
-                  getBranchDisplayName(branch) ||
-                  branch.branch_name ||
-                  branch.name_en ||
-                  branch.name ||
-                  t("headerBranch", "Branch");
+                const branchLabel = resolveBranchLabel(branch);
 
                 return (
                   <button
@@ -172,7 +200,7 @@ export default function AppHeader({
                       e.stopPropagation();
                       handleSelectBranch(inst, branch);
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs transition-all cursor-pointer border-0 ${
+                    className={`w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-start text-xs transition-all cursor-pointer border-0 ${
                       isBranchActive
                         ? "bg-[var(--accent-main)]/15 theme-accent font-bold"
                         : "theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/60"
@@ -180,7 +208,7 @@ export default function AppHeader({
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0" />
-                      <span className="truncate">{branchEnglishName}</span>
+                      <span className="truncate">{branchLabel}</span>
                     </span>
                     {isBranchActive && <CheckIcon className="w-3.5 h-3.5 theme-accent shrink-0" />}
                   </button>
@@ -193,15 +221,23 @@ export default function AppHeader({
     });
 
     return items;
-  }, [availableInstitutions, availableBranches, activeBranch, activeTenantId, isMultiTenantAdmin, t]);
+  }, [availableInstitutions, availableBranches, activeBranch, activeTenantId, isMultiTenantAdmin, t, localizeEntity, language]);
 
   const institutionDisplayName =
-    currentInstitution?.name_en ||
-    currentInstitution?.name ||
+    resolveInstitutionLabel(currentInstitution, "headerDefaultInstitution") ||
+    resolveInstitutionLabel(user?.institution_details, "headerDefaultInstitution") ||
     user?.institution_name ||
-    user?.institution_details?.name_en ||
-    user?.institution_details?.name ||
     (user?.staff_profile ? t("headerDefaultInstitution", "Campus Workspace") : "");
+
+  const activeBranchDisplayName = resolveBranchLabel(activeBranch);
+  const activeYearDisplayName = resolveYearLabel(activeYear);
+  const shouldShowBranchName = Boolean(
+    activeBranchDisplayName &&
+      institutionDisplayName &&
+      String(activeBranchDisplayName).toLowerCase() !== String(institutionDisplayName).toLowerCase() &&
+      String(getBranchDisplayName(activeBranch) || "").toLowerCase() !==
+        String(currentInstitution?.name || "").toLowerCase()
+  );
 
   return (
     <header
@@ -255,26 +291,19 @@ export default function AppHeader({
                   <span className="text-xs sm:text-sm md:text-[14.5px] font-bold theme-text-primary group-hover/inst:theme-accent transition-colors truncate tracking-tight">
                     {institutionDisplayName}
                   </span>
-                  {(() => {
-                    const branchName = getBranchDisplayName(activeBranch);
-                    const instName = currentInstitution?.name || "";
-                    if (branchName && instName && String(branchName).toLowerCase() !== String(instName).toLowerCase()) {
-                      return (
-                        <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
-                          <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
-                          <span className="text-xs sm:text-sm font-medium theme-text-secondary truncate max-w-[140px] sm:max-w-[200px]">
-                            {branchName}
-                          </span>
-                        </span>
-                      );
-                    }
-                    return null;
-                  })()}
-                  {activeYear?.name && (
+                  {shouldShowBranchName && (
+                    <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
+                      <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
+                      <span className="text-xs sm:text-sm font-medium theme-text-secondary truncate max-w-[140px] sm:max-w-[200px]">
+                        {activeBranchDisplayName}
+                      </span>
+                    </span>
+                  )}
+                  {activeYearDisplayName && (
                     <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
                       <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
                       <span className="text-xs sm:text-sm font-semibold theme-accent truncate">
-                        {activeYear.name}
+                        {activeYearDisplayName}
                       </span>
                     </span>
                   )}
@@ -287,26 +316,19 @@ export default function AppHeader({
               <span className="text-xs sm:text-sm md:text-[14.5px] font-bold theme-text-primary truncate tracking-tight">
                 {institutionDisplayName}
               </span>
-              {(() => {
-                const branchName = getBranchDisplayName(activeBranch);
-                const instName = currentInstitution?.name || "";
-                if (branchName && instName && String(branchName).toLowerCase() !== String(instName).toLowerCase()) {
-                  return (
-                    <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
-                      <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
-                      <span className="text-xs sm:text-sm font-medium theme-text-secondary truncate max-w-[140px] sm:max-w-[240px]">
-                        {branchName}
-                      </span>
-                    </span>
-                  );
-                }
-                return null;
-              })()}
-              {activeYear?.name && (
+              {shouldShowBranchName && (
+                <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
+                  <span className="text-xs sm:text-sm font-medium theme-text-secondary truncate max-w-[140px] sm:max-w-[240px]">
+                    {activeBranchDisplayName}
+                  </span>
+                </span>
+              )}
+              {activeYearDisplayName && (
                 <span className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
                   <span className="text-xs theme-text-secondary opacity-40 font-bold select-none">•</span>
                   <span className="text-xs sm:text-sm font-semibold theme-accent truncate">
-                    {activeYear.name}
+                    {activeYearDisplayName}
                   </span>
                 </span>
               )}

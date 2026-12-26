@@ -8,6 +8,7 @@ import {
   InfoIcon,
 } from '@/components/ui/Icons';
 import { useAttendanceRegisterDetailsTranslation } from './register-details/locales';
+import { useQrAttendanceTranslation } from '@/modules/attendance/qr-scanner/locales';
 import CustomButton from '@/components/ui/CustomButton';
 import FullscreenButton from '@/components/ui/FullscreenButton';
 import { PageContainer } from '@/components/layout';
@@ -128,6 +129,7 @@ export default function StudentAttendanceRegister({
   const { activeTenantId, isMultiTenantAdmin, isAcademyAdmin } = useTenant() as any;
   const { activeYear: globalActiveYear } = useAcademicSession();
   const { t: tDetails } = useAttendanceRegisterDetailsTranslation();
+  const { t: tQr } = useQrAttendanceTranslation();
 
   const userProfile = useMemo(() => {
     const authUser = authStore.getUser();
@@ -790,7 +792,7 @@ export default function StudentAttendanceRegister({
         onClick: handleOpenRegisterDetails,
       },
       {
-        label: t('openQrTerminal', 'QR Check-In'),
+        label: tQr('openQrTerminal', 'QR Check-In'),
         icon: QrCodeIcon,
         onClick: handleOpenQrCheckIn,
       },
@@ -847,6 +849,7 @@ export default function StudentAttendanceRegister({
       showToast,
       handleOpenQuickNotify,
       t,
+      tQr,
     ]
   );
 
@@ -960,7 +963,7 @@ export default function StudentAttendanceRegister({
               onClick={handleOpenQrCheckIn}
               disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
             >
-              {t('openQrTerminal', 'QR Check-In')}
+              {tQr('openQrTerminal', 'QR Check-In')}
             </CustomButton>
             <TakeAttendanceButton
               isEditing={isEditing}
@@ -981,6 +984,7 @@ export default function StudentAttendanceRegister({
       isSyncing,
       handleSyncOutbox,
       t,
+      tQr,
       handleOpenQrCheckIn,
       emptySlotsConfig,
       externalSlotsLoaded,
@@ -1020,7 +1024,7 @@ export default function StudentAttendanceRegister({
               onClick={handleOpenQrCheckIn}
               disabled={Boolean(emptySlotsConfig && externalSlotsLoaded && activeSlots.length === 0)}
             >
-              {t('openQrTerminal', 'QR Check-In')}
+              {tQr('openQrTerminal', 'QR Check-In')}
             </CustomButton>
             <TakeAttendanceButton
               isEditing={isEditing}

@@ -725,8 +725,20 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
                     setattr(existing, attr, val)
                 existing.save()
                 serializer.instance = existing
+                if existing.is_weekly_holiday_event:
+                    from core.services import sync_policy_from_weekly_holiday_event
+                    sync_policy_from_weekly_holiday_event(existing)
                 return
-        serializer.save(institution_id=tenant_id, created_by=self.request.user)
+        instance = serializer.save(institution_id=tenant_id, created_by=self.request.user)
+        if instance.is_weekly_holiday_event:
+            from core.services import sync_policy_from_weekly_holiday_event
+            sync_policy_from_weekly_holiday_event(instance)
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        if instance.is_weekly_holiday_event:
+            from core.services import sync_policy_from_weekly_holiday_event
+            sync_policy_from_weekly_holiday_event(instance)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()

@@ -33,6 +33,8 @@ export interface UserRecord {
   assigned_group?: string | null;
   is_active: boolean;
   is_deactivated?: boolean;
+  access_expires_at?: string | null;
+  is_access_expired?: boolean;
   is_online?: boolean;
   last_activity?: string | null;
   date_joined?: string;
@@ -81,6 +83,8 @@ export interface UserFormData {
   password?: string;
   user_type: string;
   is_active: boolean;
+  access_duration?: string;
+  access_expires_at?: string | null;
 }
 
 // ── Role Invite & QR Management Interfaces ──────────────────────────────────

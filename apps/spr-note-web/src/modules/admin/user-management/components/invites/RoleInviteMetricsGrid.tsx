@@ -41,7 +41,7 @@ export const RoleInviteMetricsGrid: React.FC<RoleInviteMetricsGridProps> = ({ me
     },
     {
       id: 'onboarded',
-      label: t('invites.metrics.totalUses', 'Claimed Onboardings'),
+      label: t('invites.metrics.totalUsages', 'Total Onboarded'),
       value: formatNumber(metrics.totalUses),
       icon: UsersIcon,
       color: 'sky',

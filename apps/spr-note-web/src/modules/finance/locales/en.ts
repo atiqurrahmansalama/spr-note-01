@@ -184,6 +184,8 @@ export const financeEn = {
   otherIncomeLabel: 'Institutional Income',
   otherIncomeShortDesc: 'Donations, Grants, Hostel, Zakat & Miscellaneous Revenue Vouchers',
   otherIncomeEmptyDesc: 'Record non-fee institutional revenue such as donations, grants, or rentals.',
+  noReceiptsFoundTitle: 'No receipts recorded yet',
+  receiptsEmptyDesc: 'Collected payments appear here with QR print & audit logs.',
   allIncomeSub: 'Student Fee Receipts + Donations + Grants + Misc',
   allExpensesLabel: 'Institutional Expenses',
   expensesEmptyDesc: 'Record utility bills, repairs, stationery, rent, or vendor disbursements.',

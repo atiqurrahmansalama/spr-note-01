@@ -102,6 +102,7 @@ export interface SystemImpactScopeRecord {
 
 export interface AttendanceRestrictionEntry {
   disabled: boolean;
+  disabledModules?: string[];
   auto_excuse?: boolean;
   code?: string;
   eventName?: string;

@@ -51,6 +51,7 @@ export const en = {
 
   // Action Buttons
   addUser: 'Add User',
+  addInviteUser: 'Add / Invite User',
   onboardAcademy: 'Onboard Academy',
   createAccountSubtitle: 'Create individual user account',
   onboardAcademySubtitle: 'Register new campus or institution',
@@ -58,6 +59,7 @@ export const en = {
   resetPassword: 'Reset Password',
   viewSessions: 'Active Sessions',
   viewDetails: 'View Details',
+  permissionAndControl: 'Permission & Control',
   revokeSessions: 'Revoke All Sessions',
   deactivateAccount: 'Deactivate Account',
   activateAccount: 'Activate Account',
@@ -76,6 +78,9 @@ export const en = {
 
   // Drawers & Modals
   drawers: {
+    addInviteTitle: 'Add / Invite User',
+    directAccountTab: 'Direct Account',
+    inviteLinkTab: 'Invite Link / QR',
     createUserTitle: 'Create User Account',
     editUserTitle: 'Edit User: {{name}}',
     resetPasswordTitle: 'Reset Password: {{name}}',
@@ -115,6 +120,13 @@ export const en = {
     confirmPassword: 'Confirm New Password',
     accountRole: 'Account Role',
     selectRolePlaceholder: 'Select Role...',
+    accessDuration: 'Access Duration',
+    accessKeepCurrent: 'Keep Current ({{date}})',
+    accessPermanent: 'Permanent (No Expiry)',
+    access1d: '1 Day (24 Hours)',
+    access7d: '7 Days (1 Week)',
+    access30d: '30 Days (1 Month)',
+    access90d: '90 Days (3 Months)',
     rolePreviewFallback: 'Access permissions are governed by this role inside Feature & Module Control.',
     activeStatusLabel: 'Active Account Status',
     activeStatusDesc: 'When active, the user can authenticate and access permissions assigned to their role.',

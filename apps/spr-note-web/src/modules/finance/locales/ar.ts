@@ -173,6 +173,8 @@ export const financeAr = {
   otherIncomeLabel: 'الإيرادات المؤسسية',
   otherIncomeShortDesc: 'سندات التبرعات والمنح والسكن والزكاة والإيرادات المتنوعة',
   otherIncomeEmptyDesc: 'سجل الإيرادات غير الدراسية مثل التبرعات أو المنح أو الإيجارات.',
+  noReceiptsFoundTitle: 'لا توجد إيصالات مسجلة بعد',
+  receiptsEmptyDesc: 'تظهر المدفوعات المحصلة هنا مع طباعة رمز QR وسجلات التدقيق.',
   allIncomeSub: 'إيصالات رسوم الطلاب + التبرعات + المنح + الإيرادات المتنوعة',
   allExpensesLabel: 'المصروفات المؤسسية',
   expensesEmptyDesc: 'سجل فواتير الخدمات أو الصيانة أو القرطاسية أو الإيجار أو مدفوعات الموردين.',

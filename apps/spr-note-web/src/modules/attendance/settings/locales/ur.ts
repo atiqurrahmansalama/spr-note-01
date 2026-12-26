@@ -9,7 +9,7 @@ export const attendanceSettingsUr = {
   sectionDefaultViewDesc: 'حاضری رجسٹر میں خودکار طور پر کھلنے والی تاریخ کی حد، رول کال موڈ اور آٹومیشن مقرر کریں۔',
   sectionTimingTitle: 'حاضری کے اوقات کی پالیسیاں',
   sectionTimingDesc: 'فعال اوقات، تاخیر کی حد، استاد کے لیے ترمیم کی مہلت، خودکار غیر حاضری اور ورژن ہسٹری ترتیب دیں۔',
-  sectionEventRestrictionsTitle: 'کلاس حاضری بند ہونے کے ایونٹس',
+  sectionEventRestrictionsTitle: 'حاضری بند ایونٹس',
   sectionEventRestrictionsDesc: 'طے کریں کہ کون سے کیلنڈر ایونٹس اور ورکنگ شیڈول کلاس حاضری کو خودکار بند رکھیں گے۔',
   sectionQrSettingsTitle: 'QR اور سکینر پالیسیاں',
   sectionQrSettingsDesc: 'QR ڈپلیکیٹ سکین وقفہ، متغیر بیج مدت، سادہ آئی ڈی فال بیک اور رجسٹرڈ سکینر ڈیوائسز ترتیب دیں۔',

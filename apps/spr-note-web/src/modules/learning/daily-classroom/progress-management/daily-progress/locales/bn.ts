@@ -89,4 +89,6 @@ export const bn = {
   mistakesResetToast: 'ভুলের অংশ রিসেট হয়েছে',
   mistakesStuckResetToast: 'ভুল ও আটকে যাওয়ার অংশ রিসেট হয়েছে',
   stuckResetToast: 'আটকে যাওয়ার অংশ রিসেট হয়েছে',
+  juzPageResetToast: 'পারা ও পৃষ্ঠার অংশ রিসেট হয়েছে',
+  pageResetToast: 'পৃষ্ঠার অংশ রিসেট হয়েছে',
 };

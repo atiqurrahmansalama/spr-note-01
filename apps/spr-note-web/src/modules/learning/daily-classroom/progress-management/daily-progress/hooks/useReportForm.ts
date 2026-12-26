@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useToast } from "@/context/ToastContext";
 import { useAuth } from "@/context/AuthContext";
+import { useDailyProgressTranslation } from "../locales";
 import {
   auth as authStore,
   students as studentStore,
@@ -108,6 +109,7 @@ const getOrCreateTabDraftId = (): string => {
 
 export function useReportForm() {
   const { showToast } = useToast();
+  const { t: tDaily } = useDailyProgressTranslation();
   const academicData = (useAcademicData() as any) || {};
   const {
     departments: defaultDepartments = [],
@@ -2220,7 +2222,7 @@ export function useReportForm() {
         ranges: [{ id: crypto.randomUUID(), start: "", end: "" }],
       },
     ]);
-    showToast("Juz & Page section reset", "info");
+    showToast(tDaily("juzPageResetToast", "Juz & Page section reset"), "info");
   };
 
   const handleBookPageReset = () => {
@@ -2231,21 +2233,21 @@ export function useReportForm() {
         ranges: [{ id: crypto.randomUUID(), start: "", end: "" }],
       },
     ]);
-    showToast("Page section reset", "info");
+    showToast(tDaily("pageResetToast", "Page section reset"), "info");
   };
 
   const handleBookMistakeReset = () => {
     setBookMistakeData([
       { id: crypto.randomUUID(), juz: "", page: "", ayahs: [{ id: crypto.randomUUID(), value: "" }] },
     ]);
-    showToast("Mistakes section reset", "info");
+    showToast(tDaily("mistakesResetToast", "Mistakes section reset"), "info");
   };
 
   const handleBookStuckReset = () => {
     setBookStuckData([
       { id: crypto.randomUUID(), juz: "", page: "", ayahs: [{ id: crypto.randomUUID(), value: "" }] },
     ]);
-    showToast("Stuck section reset", "info");
+    showToast(tDaily("stuckResetToast", "Stuck section reset"), "info");
   };
 
   return {

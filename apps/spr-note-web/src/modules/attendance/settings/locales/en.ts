@@ -9,7 +9,7 @@ export const attendanceSettingsEn = {
   sectionDefaultViewDesc: 'Configure the default date range loaded in attendance sheets, roll-call mode, and automation.',
   sectionTimingTitle: 'Attendance Timing Policies',
   sectionTimingDesc: 'Configure active windows, late grace thresholds, teacher edit lockouts, auto-absent triggers, and version history.',
-  sectionEventRestrictionsTitle: 'Class Attendance Off Events',
+  sectionEventRestrictionsTitle: 'Attendance Off Events',
   sectionEventRestrictionsDesc: 'Configure which calendar event types and working schedules turn class attendance off.',
   sectionQrSettingsTitle: 'QR & Scanner Policies',
   sectionQrSettingsDesc: 'Configure QR anti-bounce cooldowns, dynamic badge TTL, plain ID fallback, and registered hardware scanners.',

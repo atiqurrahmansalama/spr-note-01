@@ -538,28 +538,28 @@ function AttendanceRegisterFilterPanel({
 
   return (
     <div className="@container rounded-3xl theme-bg-surface border-0 shadow-xs p-4 @[640px]:p-5 space-y-4 print:hidden">
-      {/* Period Title & Adaptive Date Stepper */}
-      <div className="flex flex-col @[720px]:flex-row items-start @[720px]:items-center justify-between gap-3">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
+      {/* Period Title & Adaptive Date Stepper (Always single line even on small screens) */}
+      <div className="flex flex-row flex-nowrap items-center justify-between gap-2 @[640px]:gap-3 min-w-0">
+        <div className="space-y-0.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 @[640px]:gap-2 min-w-0">
             <CalendarIcon className="w-4 h-4 theme-accent shrink-0" />
-            <h2 className="text-base @[640px]:text-lg font-bold tracking-tight theme-text-primary">
+            <h2 className="text-sm @[520px]:text-base @[640px]:text-lg font-bold tracking-tight theme-text-primary truncate">
               {isFullHijriMonth ? hijriTitle : gregorianTitle}
             </h2>
             {isEditing && (
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-accent-soft theme-accent border-0 uppercase tracking-wider animate-pulse">
+              <span className="hidden @[560px]:inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-accent-soft theme-accent border-0 uppercase tracking-wider animate-pulse shrink-0">
                 {t('attendanceMarkingActive', 'Attendance Marking Active')}
               </span>
             )}
           </div>
 
           {isFullHijriMonth ? (
-            <p className="text-xs theme-accent font-medium ps-6">
+            <p className="text-[11px] @[520px]:text-xs theme-accent font-medium ps-5.5 @[640px]:ps-6 truncate">
               {t('gregorianRange', 'Gregorian Range')}:{' '}
               <span className="font-semibold">{gregorianTitle}</span>
             </p>
           ) : isHijriEnabled ? (
-            <p className="text-xs theme-accent font-medium ps-6">
+            <p className="text-[11px] @[520px]:text-xs theme-accent font-medium ps-5.5 @[640px]:ps-6 truncate">
               <span className="font-semibold">{hijriTitle}</span>
             </p>
           ) : null}

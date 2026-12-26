@@ -125,6 +125,11 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         data = super().validate(attrs)
 
+        if getattr(self.user, 'is_access_expired', False):
+            raise serializers.ValidationError({
+                'detail': 'Your temporary access has expired. Please contact your administrator.'
+            })
+
         teacher_data = None
         if hasattr(self.user, 'teacher_profile'):
             teacher_data = TeacherProfileSerializer(self.user.teacher_profile).data
@@ -342,6 +347,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
     is_online = serializers.SerializerMethodField()
     last_activity = serializers.SerializerMethodField()
     resolved_auth_provider = serializers.SerializerMethodField()
+    is_access_expired = serializers.BooleanField(read_only=True)
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
@@ -366,13 +372,15 @@ class UserAdminSerializer(serializers.ModelSerializer):
             'assigned_group',
             'is_active',
             'is_deactivated',
+            'access_expires_at',
+            'is_access_expired',
             'is_online',
             'last_activity',
             'date_joined',
             'formatted_created_at',
             'password',
         ]
-        read_only_fields = ['id', 'formatted_created_at', 'institution_name', 'is_online', 'last_activity']
+        read_only_fields = ['id', 'formatted_created_at', 'institution_name', 'is_access_expired', 'is_online', 'last_activity']
         extra_kwargs = {
             'password': {'write_only': True, 'required': False},
             'phone_number': {'required': False, 'allow_null': True, 'allow_blank': True},

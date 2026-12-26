@@ -115,6 +115,7 @@ class User(AbstractUser):
     is_deactivated = models.BooleanField(default=False)
     is_demo_readonly = models.BooleanField(default=False, db_index=True)
     deactivated_at = models.DateTimeField(null=True, blank=True)
+    access_expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
     # Legacy fields & hierarchy
     parent = models.ForeignKey(
@@ -188,6 +189,10 @@ class User(AbstractUser):
     @property
     def unique_key(self):
         return f"USR-{self.id:04d}" if self.id else "USR-0000"
+
+    @property
+    def is_access_expired(self):
+        return bool(self.access_expires_at and self.access_expires_at <= timezone.now())
 
     @property
     def formatted_created_at(self):

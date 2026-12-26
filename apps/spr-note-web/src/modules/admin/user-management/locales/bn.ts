@@ -51,6 +51,7 @@ export const bn = {
 
   // Action Buttons
   addUser: 'ব্যবহারকারী যোগ করুন',
+  addInviteUser: 'যোগ / ইনভাইট করুন',
   onboardAcademy: 'একাডেমি অনবোর্ড করুন',
   createAccountSubtitle: 'নতুন ব্যবহারকারী অ্যাকাউন্ট তৈরি করুন',
   onboardAcademySubtitle: 'নতুন ক্যাম্পাস বা প্রতিষ্ঠান যুক্ত করুন',
@@ -58,6 +59,7 @@ export const bn = {
   resetPassword: 'পাসওয়ার্ড পরিবর্তন',
   viewSessions: 'সক্রিয় সেশনসমূহ',
   viewDetails: 'বিস্তারিত দেখুন',
+  permissionAndControl: 'পারমিশন ও কন্ট্রোল',
   revokeSessions: 'সকল সেশন বাতিল করুন',
   deactivateAccount: 'অ্যাকাউন্ট নিষ্ক্রিয় করুন',
   activateAccount: 'অ্যাকাউন্ট সক্রিয় করুন',
@@ -76,6 +78,9 @@ export const bn = {
 
   // Drawers & Modals
   drawers: {
+    addInviteTitle: 'ব্যবহারকারী যোগ / ইনভাইট',
+    directAccountTab: 'সরাসরি অ্যাকাউন্ট',
+    inviteLinkTab: 'ইনভাইট লিঙ্ক / কিউআর',
     createUserTitle: 'ব্যবহারকারী অ্যাকাউন্ট তৈরি করুন',
     editUserTitle: 'ব্যবহারকারী সম্পাদনা: {{name}}',
     resetPasswordTitle: 'পাসওয়ার্ড পরিবর্তন: {{name}}',
@@ -115,6 +120,13 @@ export const bn = {
     confirmPassword: 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
     accountRole: 'অ্যাকাউন্ট ভূমিকা',
     selectRolePlaceholder: 'ভূমিকা নির্বাচন করুন...',
+    accessDuration: 'অ্যাক্সেসের মেয়াদ',
+    accessKeepCurrent: 'বর্তমান মেয়াদ রাখুন ({{date}})',
+    accessPermanent: 'স্থায়ী (কোনো মেয়াদ নেই)',
+    access1d: '১ দিন (২৪ ঘণ্টা)',
+    access7d: '৭ দিন (১ সপ্তাহ)',
+    access30d: '৩০ দিন (১ মাস)',
+    access90d: '৯০ দিন (৩ মাস)',
     rolePreviewFallback: 'এই ভূমিকার অনুমতিসমূহ ফিচার ও মডিউল কন্ট্রোল থেকে নির্ধারিত হয়।',
     activeStatusLabel: 'সক্রিয় অ্যাকাউন্ট স্ট্যাটাস',
     activeStatusDesc: 'সক্রিয় থাকলে ব্যবহারকারী লগইন করতে এবং তাদের ভূমিকার পারমিশন ব্যবহার করতে পারবেন।',

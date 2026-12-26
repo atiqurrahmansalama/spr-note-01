@@ -173,6 +173,8 @@ export const financeBn = {
   otherIncomeLabel: 'প্রাতিষ্ঠানিক আয়',
   otherIncomeShortDesc: 'দান, অনুদান, হোস্টেল, যাকাত ও অন্যান্য বিবিধ আয়ের ভাউচার',
   otherIncomeEmptyDesc: 'ফি ছাড়াও প্রতিষ্ঠানের দান, অনুদান বা ভাড়া জাতীয় অন্যান্য আয় যোগ করুন।',
+  noReceiptsFoundTitle: 'এখনো কোনো রসিদ রেকর্ড হয়নি',
+  receiptsEmptyDesc: 'সংগৃহীত পেমেন্টগুলো QR প্রিন্ট ও অডিট লগসহ এখানে দেখা যাবে।',
   allIncomeSub: 'শিক্ষার্থী ফি রসিদ + দান + অনুদান + বিবিধ আয়',
   allExpensesLabel: 'প্রাতিষ্ঠানিক ব্যয়সমূহ',
   expensesEmptyDesc: 'বিদ্যুৎ/গ্যাস বিল, মেরামত, স্টেশনারি, ভাড়া বা ভেন্ডর খরচ রেকর্ড করুন।',

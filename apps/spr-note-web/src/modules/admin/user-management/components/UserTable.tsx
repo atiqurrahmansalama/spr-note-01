@@ -31,6 +31,7 @@ export interface UserTableProps {
   onSelectRow: (id: number | string) => void;
   onSelectAll: (selectedList: (number | string)[] | boolean) => void;
   onViewDetails: (user: UserRecord) => void;
+  onManagePermissions?: (user: UserRecord) => void;
   onEditUser: (user: UserRecord) => void;
   onResetPassword: (user: UserRecord) => void;
   onViewSessions: (user: UserRecord) => void;
@@ -50,6 +51,7 @@ export const UserTable: React.FC<UserTableProps> = ({
   onSelectRow,
   onSelectAll,
   onViewDetails,
+  onManagePermissions,
   onEditUser,
   onResetPassword,
   onViewSessions,
@@ -68,6 +70,15 @@ export const UserTable: React.FC<UserTableProps> = ({
       icon: EyeIcon,
       onClick: () => onViewDetails(u),
     },
+    ...(onManagePermissions
+      ? [
+          {
+            label: t('permissionAndControl', 'Permission & Control'),
+            icon: ShieldCheckIcon,
+            onClick: () => onManagePermissions(u),
+          },
+        ]
+      : []),
     {
       label: t('editProfile', 'Edit Profile'),
       icon: EditIcon,

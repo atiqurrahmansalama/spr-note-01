@@ -17,6 +17,7 @@ import {
   ATTENDANCE_STATUSES,
   getAttendanceRateColor,
 } from '@/constants/attendanceConstants';
+import { useTranslation } from '@/i18n';
 
 export interface DayHeaderItem {
   date?: string;
@@ -679,6 +680,7 @@ function AttendanceTable({
   isFullscreen = false,
   onToggleFullscreen = null,
 }: AttendanceTableProps) {
+  const { t, formatNumber } = useTranslation('common');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scrollState, setScrollState] = useState<{ scrollTop: number; viewportHeight: number }>({
     scrollTop: 0,
@@ -953,7 +955,8 @@ function AttendanceTable({
 
   const handleRowClick = onRowClick || onStudentClick;
   const countDisplay = totalCount !== undefined && totalCount > 0 ? totalCount : rows.length;
-  const countLabelDisplay = totalCountLabel || `Total ${nameLabel}s`;
+  const countLabelDisplay =
+    totalCountLabel || `${t('attendanceFooter.totalRecords', 'Total')} ${nameLabel}`;
 
   // Event delegation for day cell clicks & context menus (zero per-cell closures)
   const handleBodyClick = useCallback(
@@ -1148,58 +1151,81 @@ function AttendanceTable({
 
       {/* Built-in Enterprise Footer Legend & Summary Metrics Strip */}
       {showFooter && (
-        <div className="@container px-3.5 py-3 sm:px-4 border-t theme-border theme-bg-sub flex flex-col @[780px]:flex-row @[780px]:items-center justify-between gap-3 text-[11px] theme-text-secondary shrink-0 select-none">
+        <div className="@container px-3.5 py-3 sm:px-4 border-t theme-border theme-bg-sub flex flex-col items-center @[780px]:flex-row @[780px]:items-center justify-between gap-3 text-[11px] theme-text-secondary shrink-0 select-none">
           {/* Left: Unified Letter-Badge Legend */}
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center justify-center @[780px]:justify-start gap-3 flex-wrap text-center @[780px]:text-start">
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.PRESENT.bgSoftClass} ${ATTENDANCE_STATUSES.PRESENT.textClass} flex items-center justify-center text-[9px] font-bold font-mono`}>P</span>
-              <span>Present</span>
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.PRESENT.bgSoftClass} ${ATTENDANCE_STATUSES.PRESENT.textClass} flex items-center justify-center text-[9px] font-bold font-mono`}>
+                {t('attendanceFooter.presentCode', 'P')}
+              </span>
+              <span>{t('attendanceFooter.present', 'Present')}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ABSENT.bgSoftClass} ${ATTENDANCE_STATUSES.ABSENT.textClass} flex items-center justify-center text-[9px] font-bold font-mono`}>A</span>
-              <span>Absent</span>
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ABSENT.bgSoftClass} ${ATTENDANCE_STATUSES.ABSENT.textClass} flex items-center justify-center text-[9px] font-bold font-mono`}>
+                {t('attendanceFooter.absentCode', 'A')}
+              </span>
+              <span>{t('attendanceFooter.absent', 'Absent')}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} flex items-center justify-center text-[9px] font-bold font-mono`}>L</span>
-              <span>Late</span>
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.LATE.circleClass} flex items-center justify-center text-[9px] font-bold font-mono`}>
+                {t('attendanceFooter.lateCode', 'L')}
+              </span>
+              <span>{t('attendanceFooter.late', 'Late')}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ON_LEAVE.circleClass} flex items-center justify-center text-[9px] font-bold font-mono`}>LV</span>
-              <span>Leave</span>
+              <span className={`w-4 h-4 rounded-full ${ATTENDANCE_STATUSES.ON_LEAVE.circleClass} flex items-center justify-center text-[9px] font-bold font-mono`}>
+                {t('attendanceFooter.leaveCode', 'LV')}
+              </span>
+              <span>{t('attendanceFooter.leave', 'Leave')}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="opacity-40 font-mono text-xs">—</span>
-              <span>Unmarked</span>
+              <span>{t('attendanceFooter.unmarked', 'Unmarked')}</span>
             </span>
           </div>
 
           {/* Right: Clean Summary Stat Pills + Fullscreen Control */}
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div className="flex items-center justify-center @[780px]:justify-end gap-1.5 sm:gap-2 flex-wrap">
             {calculationBaselineDate && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px] theme-text-secondary">
-                <span>{calculationBaselineLabel}:</span>
+                <span>
+                  {calculationBaselineLabel && calculationBaselineLabel !== 'Calculated Since'
+                    ? calculationBaselineLabel
+                    : t('attendanceFooter.calculatedSince', 'Calculated Since')}
+                  :
+                </span>
                 <strong className="theme-text-primary font-semibold tabular-nums">{calculationBaselineDate}</strong>
               </span>
             )}
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px] theme-text-secondary">
               <span>{countLabelDisplay}:</span>
-              <strong className="theme-text-primary font-bold font-mono tabular-nums">{countDisplay}</strong>
+              <strong className="theme-text-primary font-bold font-mono tabular-nums">
+                {formatNumber(countDisplay, { useGrouping: false })}
+              </strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px]">
-              <span className={ATTENDANCE_STATUSES.PRESENT.textClass}>P</span>
-              <strong className={`${ATTENDANCE_STATUSES.PRESENT.textClass} font-bold font-mono tabular-nums`}>{summaryMetrics.present}</strong>
+              <span className={ATTENDANCE_STATUSES.PRESENT.textClass}>{t('attendanceFooter.presentCode', 'P')}</span>
+              <strong className={`${ATTENDANCE_STATUSES.PRESENT.textClass} font-bold font-mono tabular-nums`}>
+                {formatNumber(summaryMetrics.present, { useGrouping: false })}
+              </strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px]">
-              <span className={ATTENDANCE_STATUSES.LATE.textClass}>L</span>
-              <strong className={`${ATTENDANCE_STATUSES.LATE.textClass} font-bold font-mono tabular-nums`}>{summaryMetrics.late}</strong>
+              <span className={ATTENDANCE_STATUSES.LATE.textClass}>{t('attendanceFooter.lateCode', 'L')}</span>
+              <strong className={`${ATTENDANCE_STATUSES.LATE.textClass} font-bold font-mono tabular-nums`}>
+                {formatNumber(summaryMetrics.late, { useGrouping: false })}
+              </strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-surface shadow-2xs text-[11px]">
-              <span className={ATTENDANCE_STATUSES.ABSENT.textClass}>A</span>
-              <strong className={`${ATTENDANCE_STATUSES.ABSENT.textClass} font-bold font-mono tabular-nums`}>{summaryMetrics.absent}</strong>
+              <span className={ATTENDANCE_STATUSES.ABSENT.textClass}>{t('attendanceFooter.absentCode', 'A')}</span>
+              <strong className={`${ATTENDANCE_STATUSES.ABSENT.textClass} font-bold font-mono tabular-nums`}>
+                {formatNumber(summaryMetrics.absent, { useGrouping: false })}
+              </strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl theme-bg-accent-soft text-[11px]">
-              <span className="theme-accent font-medium">Rate</span>
-              <strong className="theme-accent font-bold font-mono tabular-nums">{summaryMetrics.rate}%</strong>
+              <span className="theme-accent font-medium">{t('attendanceFooter.rate', 'Rate')}</span>
+              <strong className="theme-accent font-bold font-mono tabular-nums">
+                {formatNumber(summaryMetrics.rate, { useGrouping: false })}%
+              </strong>
             </span>
 
             {onToggleFullscreen && (

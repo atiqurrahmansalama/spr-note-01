@@ -3,6 +3,42 @@ import { getLocalizedHijriDateString } from '../../utils/hijriUtils';
 import { useTranslation } from '../../i18n';
 
 const WEEKDAY_2LETTER = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+const WEEKDAY_PREFIX_TO_INDEX: Record<string, number> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+};
+
+function resolveWeekdayIndex(weekday?: number | string, dateStr?: string): number | null {
+  if (typeof weekday === 'number' && Number.isFinite(weekday)) {
+    return ((Math.trunc(weekday) % 7) + 7) % 7;
+  }
+  if (typeof weekday === 'string' && weekday.trim().length > 0) {
+    const trimmed = weekday.trim();
+    const numeric = Number(trimmed);
+    if (!Number.isNaN(numeric) && trimmed !== '') {
+      return ((Math.trunc(numeric) % 7) + 7) % 7;
+    }
+    const prefix = trimmed.slice(0, 3).toLowerCase();
+    if (WEEKDAY_PREFIX_TO_INDEX[prefix] !== undefined) {
+      return WEEKDAY_PREFIX_TO_INDEX[prefix];
+    }
+  }
+  if (dateStr) {
+    const parts = String(dateStr).split('-').map(Number);
+    if (parts.length === 3 && parts.every((n) => !Number.isNaN(n))) {
+      const localDate = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+      if (!Number.isNaN(localDate.getDay())) return localDate.getDay();
+    }
+    const fallbackDate = new Date(dateStr);
+    if (!Number.isNaN(fallbackDate.getDay())) return fallbackDate.getDay();
+  }
+  return null;
+}
 
 export interface DateHeaderCellProps {
   as?: React.ElementType;
@@ -105,20 +141,14 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
             : null))
     : null;
 
-  // Resolve localized short weekday label
-  let resolvedWeekdayLabel = '';
-  if (typeof weekday === 'number') {
-    const wdIdx = ((weekday % 7) + 7) % 7;
-    resolvedWeekdayLabel = t(`weekdayShort_${wdIdx}`, WEEKDAY_2LETTER[wdIdx] || '');
-  } else if (typeof weekday === 'string' && weekday.length > 0) {
-    resolvedWeekdayLabel = weekday.slice(0, 2).toUpperCase();
-  } else if (dateStr) {
-    const dObj = new Date(dateStr);
-    if (!isNaN(dObj.getDay())) {
-      const wdIdx = dObj.getDay();
-      resolvedWeekdayLabel = t(`weekdayShort_${wdIdx}`, WEEKDAY_2LETTER[wdIdx]);
-    }
-  }
+  // Resolve localized short weekday label (handles numeric indices, English strings, and date fallbacks)
+  const resolvedWeekdayIndex = resolveWeekdayIndex(weekday, dateStr);
+  const resolvedWeekdayLabel =
+    resolvedWeekdayIndex !== null
+      ? t(`weekdayShort_${resolvedWeekdayIndex}`, WEEKDAY_2LETTER[resolvedWeekdayIndex] || '')
+      : typeof weekday === 'string' && weekday.trim().length > 0
+      ? weekday.trim().slice(0, 2).toUpperCase()
+      : '';
 
   // Construct comprehensive title tooltip if not provided
   const tooltipText = title || (
@@ -230,10 +260,10 @@ const DateHeaderCellComponent: React.FC<DateHeaderCellProps> = ({
           </div>
         </div>
 
-        {/* Tier 3: Centered 2-Letter Weekday Name (No top divider line) */}
-        <div className="w-full h-4 sm:h-4.5 flex items-center justify-center shrink-0 border-0">
+        {/* Tier 3: Centered Localized Weekday Name (No top divider line) */}
+        <div className="w-full h-4 sm:h-4.5 flex items-center justify-center shrink-0 border-0 px-0.5">
           <span
-            className={`text-[8px] sm:text-[9px] font-semibold uppercase leading-none text-center block ${
+            className={`text-[8px] sm:text-[9px] font-semibold uppercase leading-none text-center block max-w-full whitespace-nowrap truncate ${
               isSelected ? 'text-white/80' : 'opacity-60 theme-text-primary'
             }`}
           >

@@ -42,6 +42,7 @@ export const bn = {
   cloneRole: 'ভূমিকা ক্লোন করুন',
   deleteRole: 'ভূমিকা মুছুন',
   viewDetails: 'বিস্তারিত দেখুন',
+  permissionAndControl: 'পারমিশন ও কন্ট্রোল',
   setGoogleDefault: 'গুগল ডিফল্ট নির্ধারণ করুন',
   exportCsv: 'সিএসভি এক্সপোর্ট',
   rolesItemLabel: 'টি রোল',

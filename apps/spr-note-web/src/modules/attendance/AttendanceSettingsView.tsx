@@ -35,9 +35,9 @@ export const attendanceTimingSectionConfig: AttendanceSettingsSectionItem = {
 export const attendanceEventRestrictionsSectionConfig: AttendanceSettingsSectionItem = {
   id: 'event-restrictions',
   group: 'Attendance Policies',
-  title: 'Class Attendance Off Events',
+  title: 'Attendance Off Events',
   description:
-    'Configure which calendar event types and working schedules disable class attendance and mark recess',
+    'Configure which event types and events disable attendance across class, residential, and staff registers',
   icon: CalendarIcon,
 };
 

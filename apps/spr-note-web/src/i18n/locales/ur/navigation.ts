@@ -228,6 +228,8 @@ export const navigation = {
     'Finance & Accounts': 'مالیات اور اکاؤنٹس',
     'Finance Overview': 'مالیاتی خلاصہ',
     'Income & Billing': 'آمدنی اور بلنگ',
+    'Money Receipt': 'منی رسید',
+    'Income & Fee Register': 'آمدنی اور فیس رجسٹر',
     'Expenses & Payroll': 'اخراجات اور پے رول',
     'General Ledger & Vouchers': 'جنرل لیجر اور واؤچرز',
     'Financial Statements': 'مالیاتی گوشوارے',

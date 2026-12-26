@@ -42,6 +42,7 @@ export const ar = {
   cloneRole: 'استنساخ الدور',
   deleteRole: 'حذف الدور',
   viewDetails: 'عرض التفاصيل',
+  permissionAndControl: 'الصلاحيات والتحكم',
   setGoogleDefault: 'تعيين كافتراضي لجوجل',
   exportCsv: 'تصدير CSV',
   rolesItemLabel: 'أدوار',

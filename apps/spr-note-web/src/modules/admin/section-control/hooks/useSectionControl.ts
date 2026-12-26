@@ -37,18 +37,55 @@ const QUOTA_MAX_LIMITS: Record<keyof StructureQuotas, number> = {
   max_groups: 999,
 };
 
-export function useSectionControl() {
+export interface UseSectionControlOptions {
+  isolatedMode?: boolean;
+  forcedScope?: ScopeType;
+  forcedRole?: string;
+  forcedUser?: string;
+  forcedAcademy?: string;
+}
+
+export function useSectionControl(options: UseSectionControlOptions = {}) {
+  const {
+    isolatedMode = false,
+    forcedScope,
+    forcedRole,
+    forcedUser,
+    forcedAcademy,
+  } = options;
   const { showToast } = useToast();
   const { refetchConfig } = useFeatureControl();
   const { refreshInstitutions } = useTenant();
   const { t } = useSectionTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // 1. Unified URL-Derived State as Single Source of Truth (Prevents multi-render ping-pong)
+  // Isolated drawer state (used when opened inside User / Role drawers so URL stays untouched)
+  const [localScope, setLocalScope] = useState<ScopeType>(forcedScope || 'global');
+  const [localRole, setLocalRole] = useState<string>(forcedRole || '');
+  const [localAcademy, setLocalAcademy] = useState<string>(forcedAcademy || '');
+  const [localUser, setLocalUser] = useState<string>(forcedUser || '');
+  const [localAcademyRole, setLocalAcademyRole] = useState<string>('');
+  const [localAcademyUser, setLocalAcademyUser] = useState<string>('');
+
+  useEffect(() => {
+    if (isolatedMode && forcedScope) setLocalScope(forcedScope);
+  }, [isolatedMode, forcedScope]);
+  useEffect(() => {
+    if (isolatedMode && forcedRole !== undefined) setLocalRole(forcedRole);
+  }, [isolatedMode, forcedRole]);
+  useEffect(() => {
+    if (isolatedMode && forcedUser !== undefined) setLocalUser(forcedUser);
+  }, [isolatedMode, forcedUser]);
+  useEffect(() => {
+    if (isolatedMode && forcedAcademy !== undefined) setLocalAcademy(forcedAcademy);
+  }, [isolatedMode, forcedAcademy]);
+
+  // 1. Unified URL-Derived State (or isolated drawer state) as Single Source of Truth
   const activeScope = useMemo<ScopeType>(() => {
+    if (isolatedMode) return forcedScope || localScope;
     const tabParam = searchParams.get('tab') as ScopeType | null;
     return tabParam && VALID_SCOPES.includes(tabParam) ? tabParam : 'global';
-  }, [searchParams]);
+  }, [isolatedMode, forcedScope, localScope, searchParams]);
 
   const [dbRoles, setDbRoles] = useState<RoleOption[]>(() => {
     try {
@@ -63,12 +100,13 @@ export function useSectionControl() {
   });
 
   const selectedRole = useMemo(() => {
+    if (isolatedMode) return forcedRole || localRole;
     const roleParam = searchParams.get('role');
     if (roleParam && roleParam.toUpperCase() !== 'SUPER_ADMIN') return roleParam;
     const nonSuperRoles = dbRoles.filter((r) => r.code?.toUpperCase() !== 'SUPER_ADMIN');
     if (nonSuperRoles.length > 0) return nonSuperRoles[0].code;
     return '';
-  }, [searchParams, dbRoles]);
+  }, [isolatedMode, forcedRole, localRole, searchParams, dbRoles]);
 
   const [dbAcademies, setDbAcademies] = useState<AcademyOption[]>(() => {
     try {
@@ -80,23 +118,27 @@ export function useSectionControl() {
   });
 
   const selectedAcademy = useMemo(() => {
+    if (isolatedMode) return forcedAcademy || localAcademy || (dbAcademies[0] ? String(dbAcademies[0].id) : '');
     const academyParam = searchParams.get('academy');
     if (academyParam) return academyParam;
     if (dbAcademies.length > 0) return String(dbAcademies[0].id);
     return '';
-  }, [searchParams, dbAcademies]);
+  }, [isolatedMode, forcedAcademy, localAcademy, searchParams, dbAcademies]);
 
   const selectedUser = useMemo(() => {
+    if (isolatedMode) return forcedUser || localUser;
     return searchParams.get('user') || '';
-  }, [searchParams]);
+  }, [isolatedMode, forcedUser, localUser, searchParams]);
 
   const selectedAcademyRole = useMemo(() => {
+    if (isolatedMode) return localAcademyRole;
     return searchParams.get('academy_role') || '';
-  }, [searchParams]);
+  }, [isolatedMode, localAcademyRole, searchParams]);
 
   const selectedAcademyUser = useMemo(() => {
+    if (isolatedMode) return localAcademyUser;
     return searchParams.get('academy_user') || '';
-  }, [searchParams]);
+  }, [isolatedMode, localAcademyUser, searchParams]);
 
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
   const [userSearchResults, setUserSearchResults] = useState<UserSearchResult[]>([]);
@@ -143,9 +185,13 @@ export function useSectionControl() {
     });
   }, [dbUsers, selectedAcademy]);
 
-  // URL-synchronized atomic setters
+  // URL-synchronized atomic setters (or isolated local state when rendered in drawer)
   const setActiveScope = useCallback(
     (scope: ScopeType) => {
+      if (isolatedMode) {
+        setLocalScope(scope);
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -155,11 +201,15 @@ export function useSectionControl() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [isolatedMode, setSearchParams]
   );
 
   const setSelectedRole = useCallback(
     (role: string) => {
+      if (isolatedMode) {
+        setLocalRole(role);
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -173,12 +223,16 @@ export function useSectionControl() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [isolatedMode, setSearchParams]
   );
 
 
   const setSelectedAcademy = useCallback(
     (academyId: string) => {
+      if (isolatedMode) {
+        setLocalAcademy(academyId);
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -192,11 +246,15 @@ export function useSectionControl() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [isolatedMode, setSearchParams]
   );
 
   const setSelectedUser = useCallback(
     (userId: string) => {
+      if (isolatedMode) {
+        setLocalUser(userId);
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -210,11 +268,15 @@ export function useSectionControl() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [isolatedMode, setSearchParams]
   );
 
   const setSelectedAcademyRole = useCallback(
     (roleCode: string) => {
+      if (isolatedMode) {
+        setLocalAcademyRole(roleCode && roleCode !== 'ALL' ? roleCode : '');
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -228,11 +290,15 @@ export function useSectionControl() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [isolatedMode, setSearchParams]
   );
 
   const setSelectedAcademyUser = useCallback(
     (userId: string) => {
+      if (isolatedMode) {
+        setLocalAcademyUser(userId && userId !== 'ALL' ? userId : '');
+        return;
+      }
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -246,7 +312,7 @@ export function useSectionControl() {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [isolatedMode, setSearchParams]
   );
 
   // Auto-reset selected academy user if the user changes target academy or picked invalid/super_admin user
@@ -266,8 +332,9 @@ export function useSectionControl() {
     }
   }, [activeScope, selectedAcademyRole, setSelectedAcademyRole]);
 
-  // Ensure initial URL contains explicit ?tab= param for shareable tab links
+  // Ensure initial URL contains explicit ?tab= param for shareable tab links (skipped in isolated drawer mode)
   useEffect(() => {
+    if (isolatedMode) return;
     if (!searchParams.get('tab')) {
       setSearchParams(
         (prev) => {
@@ -278,7 +345,7 @@ export function useSectionControl() {
         { replace: true }
       );
     }
-  }, []);
+  }, [isolatedMode]);
 
   // 1. Fetch available Roles & Users for Scope Selectors
   useEffect(() => {

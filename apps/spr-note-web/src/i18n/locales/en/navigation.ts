@@ -228,6 +228,8 @@ export const navigation = {
     'Finance & Accounts': 'Finance & Accounts',
     'Finance Overview': 'Finance Overview',
     'Income & Billing': 'Income & Billing',
+    'Money Receipt': 'Money Receipt',
+    'Income & Fee Register': 'Income & Fee Register',
     'Expenses & Payroll': 'Expenses & Payroll',
     'General Ledger & Vouchers': 'General Ledger & Vouchers',
     'Financial Statements': 'Financial Statements',

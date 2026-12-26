@@ -26,6 +26,32 @@ if (typeof window !== 'undefined') {
         });
     });
   }
+
+  // Lightweight global scroll activity flag so thin scrollbars appear only while scrolling
+  const scrollTimers = new WeakMap<Element, number>();
+  window.addEventListener(
+    'scroll',
+    (event: Event) => {
+      const target = event.target;
+      const el =
+        target === document || target === window
+          ? document.documentElement
+          : target instanceof Element
+          ? target
+          : null;
+      if (!el) return;
+      el.setAttribute('data-scrolling', 'true');
+      const prevTimer = scrollTimers.get(el);
+      if (prevTimer) window.clearTimeout(prevTimer);
+      scrollTimers.set(
+        el,
+        window.setTimeout(() => {
+          el.removeAttribute('data-scrolling');
+        }, 750)
+      );
+    },
+    { capture: true, passive: true }
+  );
 }
 
 import React from 'react'

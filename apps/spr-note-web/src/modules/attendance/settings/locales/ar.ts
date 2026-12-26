@@ -9,7 +9,7 @@ export const attendanceSettingsAr = {
   sectionDefaultViewDesc: 'تحديد النطاق الزمني الافتراضي في سجلات الحضور ونمط التسجيل والأتمتة.',
   sectionTimingTitle: 'سياسات توقيت الحضور',
   sectionTimingDesc: 'تكوين نوافذ الحضور، حدود التأخير، مهلة تعديل المعلم، الغياب التلقائي، وسجل الإصدارات.',
-  sectionEventRestrictionsTitle: 'فعاليات إيقاف حضور الفصول',
+  sectionEventRestrictionsTitle: 'أحداث إيقاف الحضور',
   sectionEventRestrictionsDesc: 'تحديد أنواع الفعاليات وجداول العمل التي تعطل تسجيل حضور الفصول تلقائياً.',
   sectionQrSettingsTitle: 'سياسات QR والماسح الضوئي',
   sectionQrSettingsDesc: 'تكوين مهلة منع التكرار لرموز QR، مدة صلاحية الرمز المتغير، التحقق الاحتياطي وأجهزة المسح المسجلة.',

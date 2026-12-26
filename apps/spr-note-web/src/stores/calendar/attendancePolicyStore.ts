@@ -13,6 +13,86 @@ import type {
 
 export const DEFAULT_ATTENDANCE_EVENT_RESTRICTIONS: AttendanceRestrictionsMap = {};
 
+export const ALL_ATTENDANCE_MODULE_KEYS = [
+  "class_attendance",
+  "residential_attendance",
+  "teacher_attendance",
+  "staff_attendance",
+] as const;
+
+export type AttendanceModuleKey = (typeof ALL_ATTENDANCE_MODULE_KEYS)[number];
+
+/**
+ * Normalizes any module string (e.g. 'CLASS', 'TEACHER_ATTENDANCE', 'RESIDENTIAL')
+ * into one of the 4 canonical attendance module keys.
+ */
+export function normalizeAttendanceModuleKey(moduleType?: string | null): AttendanceModuleKey | "ALL" {
+  const norm = String(moduleType || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (!norm || norm === "ALL") return "ALL";
+  if (norm === "CLASS" || norm === "CLASS_ATTENDANCE" || norm === "STUDENT_ATTENDANCE") {
+    return "class_attendance";
+  }
+  if (norm === "RESIDENTIAL" || norm === "RESIDENTIAL_ATTENDANCE") {
+    return "residential_attendance";
+  }
+  if (norm === "TEACHER" || norm === "TEACHER_ATTENDANCE") {
+    return "teacher_attendance";
+  }
+  if (norm === "STAFF" || norm === "STAFF_ATTENDANCE") {
+    return "staff_attendance";
+  }
+  return "ALL";
+}
+
+/**
+ * Resolves the canonical list of disabled attendance modules for a stored restriction entry.
+ * Preserves legacy entries where `disabled === true` without explicit `disabledModules` (= all 4 modules).
+ */
+export function getDisabledModulesForEntry(
+  entry?: Partial<AttendanceRestrictionEntry> | null
+): AttendanceModuleKey[] {
+  if (!entry || !entry.disabled) return [];
+  if (Array.isArray(entry.disabledModules) && entry.disabledModules.length > 0) {
+    const normalized = entry.disabledModules
+      .map((m) => normalizeAttendanceModuleKey(m))
+      .filter((m): m is AttendanceModuleKey => m !== "ALL");
+    if (normalized.length > 0) return Array.from(new Set(normalized));
+  }
+  return [...ALL_ATTENDANCE_MODULE_KEYS];
+}
+
+function isEntryDisabledForModule(
+  entry: Partial<AttendanceRestrictionEntry> | null | undefined,
+  moduleType?: string | null
+): boolean {
+  if (!entry) return false;
+  if (!entry.disabled) return false;
+  const target = normalizeAttendanceModuleKey(moduleType);
+  if (target === "ALL") return true;
+  const modules = getDisabledModulesForEntry(entry);
+  return modules.includes(target);
+}
+
+/**
+ * Expands the 3 settings-level scopes (`class_attendance` covers both Student Class & Teacher Class)
+ * into the canonical 4 module keys stored in `disabledModules`.
+ */
+export function expandSettingsScopesToModules(scopes: string[]): AttendanceModuleKey[] {
+  const result = new Set<AttendanceModuleKey>();
+  scopes.forEach((raw) => {
+    const key = normalizeAttendanceModuleKey(raw);
+    if (key === "ALL") {
+      ALL_ATTENDANCE_MODULE_KEYS.forEach((k) => result.add(k));
+    } else if (key === "class_attendance") {
+      result.add("class_attendance");
+      result.add("teacher_attendance");
+    } else {
+      result.add(key);
+    }
+  });
+  return Array.from(result);
+}
+
 export const attendanceEventRestrictionsStore = {
   getRestrictions: (tenantId?: string | null): AttendanceRestrictionsMap => {
     const key = `spr_attendance_event_restrictions_${tenantId || "default"}`;
@@ -42,12 +122,24 @@ export const attendanceEventRestrictionsStore = {
     extra: Partial<AttendanceRestrictionEntry> = {}
   ) => {
     const current = attendanceEventRestrictionsStore.getRestrictions(tenantId);
+    const nextModules = isDisabled
+      ? Array.isArray(extra.disabledModules) && extra.disabledModules.length > 0
+        ? Array.from(
+            new Set(
+              extra.disabledModules
+                .map((m) => normalizeAttendanceModuleKey(m))
+                .filter((m): m is AttendanceModuleKey => m !== "ALL")
+            )
+          )
+        : [...ALL_ATTENDANCE_MODULE_KEYS]
+      : [];
     const updated: AttendanceRestrictionsMap = {
       ...current,
       [eventCodeOrId]: {
         ...(current[eventCodeOrId] || {}),
         ...extra,
-        disabled: Boolean(isDisabled),
+        disabledModules: nextModules,
+        disabled: Boolean(isDisabled) && nextModules.length > 0,
       },
     };
     attendanceEventRestrictionsStore.saveRestrictions(tenantId, updated);
@@ -70,50 +162,53 @@ export const attendanceEventRestrictionsStore = {
       }
     });
 
+    const nextModules = isDisabled
+      ? Array.isArray(extra.disabledModules) && extra.disabledModules.length > 0
+        ? Array.from(
+            new Set(
+              extra.disabledModules
+                .map((m) => normalizeAttendanceModuleKey(m))
+                .filter((m): m is AttendanceModuleKey => m !== "ALL")
+            )
+          )
+        : [...ALL_ATTENDANCE_MODULE_KEYS]
+      : [];
+
     current[normalizedCode] = {
       ...(current[normalizedCode] || {}),
       ...extra,
       eventType: normalizedCode,
       isTypeRule: true,
-      auto_excuse: Boolean(isDisabled),
-      disabled: Boolean(isDisabled),
+      auto_excuse: Boolean(isDisabled) && nextModules.length > 0,
+      disabledModules: nextModules,
+      disabled: Boolean(isDisabled) && nextModules.length > 0,
     };
 
     return attendanceEventRestrictionsStore.saveRestrictions(tenantId, current);
   },
-  isAttendanceDisabledForType: (tenantId: string | null | undefined, typeCode?: string | null) => {
-    const normalized = String(typeCode || "").trim().toUpperCase();
-    if (!normalized) return false;
-    const restrictions = attendanceEventRestrictionsStore.getRestrictions(tenantId);
-    if (restrictions[normalized] !== undefined) {
-      return Boolean(restrictions[normalized]?.disabled);
-    }
-    return normalized === "HOLIDAY";
-  },
-  isAttendanceDisabledForEvent: (tenantId: string | null | undefined, evt: any): boolean => {
-    if (!evt) return false;
+  /**
+   * Resolves the matched restriction entry (explicit item override first, then parent type, then category).
+   */
+  resolveRestrictionEntryForEvent: (
+    tenantId: string | null | undefined,
+    evt: any
+  ): Partial<AttendanceRestrictionEntry> | null => {
+    if (!evt) return null;
     const restrictions = attendanceEventRestrictionsStore.getRestrictions(tenantId);
 
-    // 1. Explicit per-item override lookup
-    if (evt.id && restrictions[evt.id] !== undefined) {
-      return Boolean(restrictions[evt.id]?.disabled);
-    }
+    if (evt.id && restrictions[evt.id] !== undefined) return restrictions[evt.id];
     if (evt.workingScheduleId && restrictions[evt.workingScheduleId] !== undefined) {
-      return Boolean(restrictions[evt.workingScheduleId]?.disabled);
+      return restrictions[evt.workingScheduleId];
     }
     if (evt.eventTypeId && restrictions[evt.eventTypeId] !== undefined) {
-      return Boolean(restrictions[evt.eventTypeId]?.disabled);
+      return restrictions[evt.eventTypeId];
     }
-    if (evt.code && restrictions[evt.code] !== undefined) {
-      return Boolean(restrictions[evt.code]?.disabled);
-    }
+    if (evt.code && restrictions[evt.code] !== undefined) return restrictions[evt.code];
 
     const titleSlug = String(evt.title || "")
       .toUpperCase()
       .replace(/[^A-Z0-9_]/g, "_");
-    if (titleSlug && restrictions[titleSlug] !== undefined) {
-      return Boolean(restrictions[titleSlug]?.disabled);
-    }
+    if (titleSlug && restrictions[titleSlug] !== undefined) return restrictions[titleSlug];
 
     const normalizedTitle = String(evt.title || "").trim().toLowerCase();
     if (normalizedTitle) {
@@ -124,19 +219,12 @@ export const attendanceEventRestrictionsStore = {
           !entry.isTypeRule &&
           String(entry.eventName || "").trim().toLowerCase() === normalizedTitle
       );
-      if (matchedByName !== undefined) {
-        return Boolean(matchedByName.disabled);
-      }
+      if (matchedByName !== undefined) return matchedByName;
     }
 
-    // 2. Dynamic Type-level lookup (including resolved taxonomy parent type)
     const candidateTypes: string[] = [];
-    if (evt.workingScheduleType) {
-      candidateTypes.push(String(evt.workingScheduleType).toUpperCase());
-    }
-    if (evt.type || evt.rawType) {
-      candidateTypes.push(String(evt.type || evt.rawType).toUpperCase());
-    }
+    if (evt.workingScheduleType) candidateTypes.push(String(evt.workingScheduleType).toUpperCase());
+    if (evt.type || evt.rawType) candidateTypes.push(String(evt.type || evt.rawType).toUpperCase());
 
     if (evt.category === "WORKING_HOURS") {
       const schedules = calendarWorkingSchedulesStore.getSchedules(tenantId);
@@ -145,9 +233,7 @@ export const attendanceEventRestrictionsStore = {
           (evt.workingScheduleId && String(s.id) === String(evt.workingScheduleId)) ||
           (normalizedTitle && String(s.name || "").trim().toLowerCase() === normalizedTitle)
       );
-      if (matchedSchedule?.type) {
-        candidateTypes.push(String(matchedSchedule.type).toUpperCase());
-      }
+      if (matchedSchedule?.type) candidateTypes.push(String(matchedSchedule.type).toUpperCase());
     } else {
       const eventTypes = calendarEventTypesStore.getEventTypes(tenantId);
       const matchedEventType = eventTypes.find(
@@ -155,28 +241,67 @@ export const attendanceEventRestrictionsStore = {
           (evt.eventTypeId && String(et.id) === String(evt.eventTypeId)) ||
           (normalizedTitle && String(et.name || "").trim().toLowerCase() === normalizedTitle)
       );
-      if (matchedEventType?.type) {
-        candidateTypes.push(String(matchedEventType.type).toUpperCase());
-      }
+      if (matchedEventType?.type) candidateTypes.push(String(matchedEventType.type).toUpperCase());
     }
 
     for (const typeCode of candidateTypes) {
-      if (typeCode && restrictions[typeCode] !== undefined) {
-        return Boolean(restrictions[typeCode]?.disabled);
-      }
+      if (typeCode && restrictions[typeCode] !== undefined) return restrictions[typeCode];
     }
 
-    // 3. Category-level lookup
     const eventCategory = String(evt.category || "").toUpperCase();
     if (eventCategory && restrictions[eventCategory] !== undefined) {
-      return Boolean(restrictions[eventCategory]?.disabled);
+      return restrictions[eventCategory];
     }
 
-    // 4. Default statutory holiday fallback
     if (eventCategory === "HOLIDAY" || candidateTypes.includes("HOLIDAY")) {
-      return true;
+      return {
+        disabled: true,
+        disabledModules: [...ALL_ATTENDANCE_MODULE_KEYS],
+        auto_excuse: true,
+      };
     }
-    return false;
+    return null;
+  },
+  isAttendanceDisabledForType: (
+    tenantId: string | null | undefined,
+    typeCode?: string | null,
+    moduleType?: string | null
+  ) => {
+    const normalized = String(typeCode || "").trim().toUpperCase();
+    if (!normalized) return false;
+    const restrictions = attendanceEventRestrictionsStore.getRestrictions(tenantId);
+    if (restrictions[normalized] !== undefined) {
+      return isEntryDisabledForModule(restrictions[normalized], moduleType);
+    }
+    return normalized === "HOLIDAY";
+  },
+  isAttendanceDisabledForEvent: (
+    tenantId: string | null | undefined,
+    evt: any,
+    moduleType?: string | null
+  ): boolean => {
+    const entry = attendanceEventRestrictionsStore.resolveRestrictionEntryForEvent(tenantId, evt);
+    if (!entry) return false;
+    return isEntryDisabledForModule(entry, moduleType);
+  },
+  getDisabledModulesForEvent: (
+    tenantId: string | null | undefined,
+    evt: any
+  ): AttendanceModuleKey[] => {
+    const entry = attendanceEventRestrictionsStore.resolveRestrictionEntryForEvent(tenantId, evt);
+    return getDisabledModulesForEntry(entry);
+  },
+  getDisabledModulesForType: (
+    tenantId: string | null | undefined,
+    typeCode?: string | null
+  ): AttendanceModuleKey[] => {
+    const normalized = String(typeCode || "").trim().toUpperCase();
+    if (!normalized) return [];
+    const restrictions = attendanceEventRestrictionsStore.getRestrictions(tenantId);
+    if (restrictions[normalized] !== undefined) {
+      return getDisabledModulesForEntry(restrictions[normalized]);
+    }
+    return normalized === "HOLIDAY" ? [...ALL_ATTENDANCE_MODULE_KEYS] : [];
   },
 };
 

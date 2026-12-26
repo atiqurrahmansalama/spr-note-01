@@ -89,4 +89,6 @@ export const ur = {
   mistakesResetToast: 'غلطیوں کا حصہ ری سیٹ ہو گیا',
   mistakesStuckResetToast: 'غلطیوں اور اٹکاؤ کے حصے ری سیٹ ہو گئے',
   stuckResetToast: 'اٹکاؤ کا حصہ ری سیٹ ہو گیا',
+  juzPageResetToast: 'پارہ اور صفحہ کا حصہ ری سیٹ ہو گیا',
+  pageResetToast: 'صفحہ کا حصہ ری سیٹ ہو گیا',
 };

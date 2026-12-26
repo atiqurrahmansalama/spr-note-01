@@ -498,26 +498,30 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
     <div className="@container space-y-4">
       <FilterBox
         primaryRow={
-          <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3 items-end">
-            <CustomSelect
-              label={t('registerTypeLabel', 'Register Type')}
-              value={subView}
-              onChange={(val: string) => {
-                setSubView((val as 'receipts' | 'income' | 'invoices') || 'receipts');
-                setStatusFilter('ALL');
-                setCurrentPage(1);
-              }}
-              options={registerOptions}
-            />
-            <CustomSelect
-              label={t('status', 'Status')}
-              value={statusFilter}
-              onChange={(val: string) => {
-                setStatusFilter(val || 'ALL');
-                setCurrentPage(1);
-              }}
-              options={statusOptions}
-            />
+          <div className="grid grid-cols-2 gap-2.5 @[520px]:gap-3 items-end">
+            <div className="min-w-0">
+              <CustomSelect
+                label={t('registerTypeLabel', 'Register Type')}
+                value={subView}
+                onChange={(val: string) => {
+                  setSubView((val as 'receipts' | 'income' | 'invoices') || 'receipts');
+                  setStatusFilter('ALL');
+                  setCurrentPage(1);
+                }}
+                options={registerOptions}
+              />
+            </div>
+            <div className="min-w-0">
+              <CustomSelect
+                label={t('status', 'Status')}
+                value={statusFilter}
+                onChange={(val: string) => {
+                  setStatusFilter(val || 'ALL');
+                  setCurrentPage(1);
+                }}
+                options={statusOptions}
+              />
+            </div>
           </div>
         }
         hasActiveFilters={hasFilters}
@@ -605,8 +609,11 @@ export const StudentBillingDesk: React.FC<StudentBillingDeskProps> = ({
       ) : filteredReceipts.length === 0 ? (
         <EmptyState
           icon={BanknotesIcon}
-          title={t('noRecordsFound', 'No receipts recorded yet')}
-          description="Collected payments appear here with QR print & audit logs."
+          title={t('noReceiptsFoundTitle', 'No receipts recorded yet')}
+          description={t(
+            'receiptsEmptyDesc',
+            'Collected payments appear here with QR print & audit logs.'
+          )}
         />
       ) : (
         <div className="space-y-4">

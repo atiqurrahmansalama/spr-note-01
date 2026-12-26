@@ -19,6 +19,8 @@ import {
   masterCalendarStore,
   weeklyHolidaysStore,
   calendarEventTypesStore,
+  isAutoWeeklyHolidayTitle,
+  isAutoWeeklyHolidayDescription,
   WEEKDAY_OPTIONS,
   type CalendarEventRecord,
   type WeeklyHolidaysConfig,
@@ -269,21 +271,21 @@ export async function syncCalendarEventsFromServer(
           5: "FRIDAY",
           6: "SATURDAY",
         };
-        const codes = weeklyEvent.repeatDays
-          .map((d) => dayIndexToCode[d])
-          .filter(Boolean);
+        const codes = Array.from(
+          new Set(weeklyEvent.repeatDays.map((d) => dayIndexToCode[d]).filter(Boolean))
+        );
         if (codes.length > 0) {
           const currentHol = weeklyHolidaysStore.getHolidays(tenantId);
-          if (JSON.stringify(currentHol.weekendDays) !== JSON.stringify(codes)) {
+          const normCurrent = [...(currentHol.weekendDays || [])].map((d) => String(d).toUpperCase()).sort();
+          const normIncoming = [...codes].sort();
+          if (JSON.stringify(normCurrent) !== JSON.stringify(normIncoming)) {
             const storageKey = `spr_weekly_holidays_${tenantId}`;
             try {
-              localStorage.setItem(
-                storageKey,
-                JSON.stringify({ ...currentHol, weekendDays: codes })
-              );
+              const nextHol = { ...currentHol, weekendDays: codes };
+              localStorage.setItem(storageKey, JSON.stringify(nextHol));
               window.dispatchEvent(
                 new CustomEvent("spr_weekly_holidays_updated", {
-                  detail: { ...currentHol, weekendDays: codes },
+                  detail: nextHol,
                 })
               );
             } catch {}
@@ -332,8 +334,11 @@ export async function pushCalendarEventToServer(
         const replaced = current.map((item) => {
           const isMatch =
             String(item.id) === String(evt.id) ||
-            (canonical.clientUid && item.clientUid === canonical.clientUid) ||
-            (canonical.isWeeklyHolidayEvent && item.isWeeklyHolidayEvent);
+            (Boolean(canonical.clientUid) && item.clientUid === canonical.clientUid) ||
+            (canonical.isWeeklyHolidayEvent &&
+              item.isWeeklyHolidayEvent &&
+              Boolean(canonical.clientUid) &&
+              canonical.clientUid === `weekly_holidays_sync_${tenantId}`);
           if (isMatch) {
             foundExisting = true;
             return canonical;
@@ -343,6 +348,31 @@ export async function pushCalendarEventToServer(
         const finalEvents = foundExisting ? replaced : [canonical, ...replaced];
         masterCalendarStore.saveEvents(tenantId, finalEvents);
         calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(tenantId, finalEvents);
+
+        if (canonical.isWeeklyHolidayEvent && Array.isArray(canonical.repeatDays) && canonical.repeatDays.length > 0) {
+          const dayIndexToCode: Record<number, string> = {
+            0: "SUNDAY",
+            1: "MONDAY",
+            2: "TUESDAY",
+            3: "WEDNESDAY",
+            4: "THURSDAY",
+            5: "FRIDAY",
+            6: "SATURDAY",
+          };
+          const codes = Array.from(
+            new Set(canonical.repeatDays.map((d) => dayIndexToCode[d]).filter(Boolean))
+          );
+          if (codes.length > 0) {
+            const currentHol = weeklyHolidaysStore.getHolidays(tenantId);
+            const nextHol = { ...currentHol, weekendDays: codes };
+            try {
+              localStorage.setItem(`spr_weekly_holidays_${tenantId}`, JSON.stringify(nextHol));
+              window.dispatchEvent(
+                new CustomEvent("spr_weekly_holidays_updated", { detail: nextHol })
+              );
+            } catch {}
+          }
+        }
       }
     } catch (err) {
       console.warn("[CalendarSync] Failed to push event to server, flagged offline:", err);
@@ -429,24 +459,38 @@ export async function syncWeeklyHolidayToServer(
       .map((code) => WEEKDAY_OPTIONS.find((w) => w.code === code)?.label || code)
       .join(", ");
 
+    const nextTitle =
+      existing && !isAutoWeeklyHolidayTitle(existing.title)
+        ? existing.title
+        : `Weekly Holiday (${dayLabels})`;
+    const nextDescription =
+      existing && !isAutoWeeklyHolidayDescription(existing.description)
+        ? existing.description
+        : `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`;
+
     const eventPayload: CalendarEventRecord = {
       ...(existing || {}),
       id: existing?.id || syncClientUid,
-      clientUid: syncClientUid,
-      title: `Weekly Holiday (${dayLabels})`,
-      category: "HOLIDAY",
-      event_type: "INSTITUTIONAL_HOLIDAY",
+      clientUid: existing?.clientUid || syncClientUid,
+      title: nextTitle,
+      category: existing?.category || "HOLIDAY",
+      event_type: existing?.event_type || "INSTITUTIONAL_HOLIDAY",
       color: existing?.color || "radicchio",
-      audience: "ALL",
+      audience: existing?.audience || "ALL",
       startDate: existing?.startDate || `${new Date().getFullYear()}-01-01`,
-      isFullDay: true,
+      isFullDay: existing?.isFullDay !== undefined ? existing.isFullDay : true,
       repeats: true,
-      frequency: "WEEKLY",
+      frequency: existing?.frequency || "WEEKLY",
       repeatDays: dayNumbers,
-      until: "ONGOING",
-      priorityRank: 2,
-      impacts: ["ALL"],
-      description: `Official recurring weekly holiday on ${dayLabels} with automatic attendance excuse.`,
+      until: existing?.until || "ONGOING",
+      untilDate: existing?.untilDate,
+      endDate: existing?.endDate,
+      priorityRank: existing?.priorityRank ?? 2,
+      impacts:
+        Array.isArray(existing?.impacts) && existing.impacts.length > 0
+          ? existing.impacts
+          : ["ALL"],
+      description: nextDescription,
       isWeeklyHolidayEvent: true,
       auto_excuse: true,
       pending_sync: !existing?.server_synced,

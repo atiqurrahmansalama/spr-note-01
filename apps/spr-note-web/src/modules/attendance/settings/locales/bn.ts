@@ -9,7 +9,7 @@ export const attendanceSettingsBn = {
   sectionDefaultViewDesc: 'উপস্থিতি শিটের ডিফল্ট তারিখ পরিসর, রোল-কল মোড এবং অটোমেশন নিয়ম নির্ধারণ করুন।',
   sectionTimingTitle: 'অ্যাটেনডেন্স টাইমিং পলিসি',
   sectionTimingDesc: 'সক্রিয় সময়সীমা, বিলম্বের সময়, শিক্ষকের এডিট সীমা, অটো-অনুপস্থিত ট্রিগার ও পলিসি ইতিহাস কনফিগার করুন।',
-  sectionEventRestrictionsTitle: 'ক্লাস অ্যাটেনডেন্স অফ ইভেন্টস',
+  sectionEventRestrictionsTitle: 'অ্যাটেনডেন্স অফ ইভেন্টস',
   sectionEventRestrictionsDesc: 'কোন ক্যালেন্ডার ইভেন্ট টাইপ এবং ওয়ার্কিং শিডিউল ক্লাস উপস্থিতি বন্ধ রাখবে তা নির্ধারণ করুন।',
   sectionQrSettingsTitle: 'QR ও স্ক্যানার নীতিমালা',
   sectionQrSettingsDesc: 'QR ডুপ্লিকেট স্ক্যান বিরতি, ডাইনামিক ব্যাজ মেয়াদ, সাধারণ আইডি ফলব্যাক এবং নিবন্ধিত স্ক্যানার ডিভাইস কনফিগার করুন।',

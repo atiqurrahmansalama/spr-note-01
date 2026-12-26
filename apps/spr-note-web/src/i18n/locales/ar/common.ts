@@ -225,4 +225,18 @@ export const common = {
     lessons: 'درس',
     users: 'مستخدم',
   },
+  attendanceFooter: {
+    present: 'حاضر',
+    absent: 'غائب',
+    late: 'متأخر',
+    leave: 'إجازة',
+    unmarked: 'غير محدد',
+    rate: 'النسبة',
+    calculatedSince: 'محسوب منذ',
+    totalRecords: 'الإجمالي',
+    presentCode: 'P',
+    absentCode: 'A',
+    lateCode: 'L',
+    leaveCode: 'LV',
+  },
 };

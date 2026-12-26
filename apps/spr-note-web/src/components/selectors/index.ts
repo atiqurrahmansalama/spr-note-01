@@ -85,3 +85,13 @@ export type {
   HierarchyOption,
   HierarchyValues,
 } from './AcademicHierarchyFilter';
+
+export {
+  default as AttendanceScopeSelect,
+  ALL_ATTENDANCE_SCOPES,
+  ATTENDANCE_SCOPE_OPTIONS_DEF,
+} from './AttendanceScopeSelect';
+export type {
+  AttendanceScopeSelectProps,
+  AttendanceScopeKey,
+} from './AttendanceScopeSelect';

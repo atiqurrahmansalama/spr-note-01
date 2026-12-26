@@ -228,6 +228,8 @@ export const navigation = {
     'Finance & Accounts': 'অর্থ ও হিসাব',
     'Finance Overview': 'আর্থিক সারসংক্ষেপ',
     'Income & Billing': 'আয় ও বিলিং',
+    'Money Receipt': 'মানি রসিদ',
+    'Income & Fee Register': 'আয় ও ফি রেজিস্টার',
     'Expenses & Payroll': 'ব্যয় ও পে-রোল',
     'General Ledger & Vouchers': 'সাধারণ খতিয়ান ও ভাউচার',
     'Financial Statements': 'আর্থিক বিবরণী',
