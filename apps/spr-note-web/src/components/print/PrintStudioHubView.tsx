@@ -11,6 +11,17 @@ import {
   SUBJECT_ROUTINE_SCOPE_ID,
   SUBJECT_ROUTINE_DOCLAB_KEYS,
 } from '../../modules/examinations/exam-schedules/subject-routine';
+import {
+  getRegisteredDocLabScope,
+  readDocLabScopeSessionData,
+} from './docLabRegistry';
+import { registerFinanceDocLabScopes } from '../../modules/finance/docLabSchemas';
+import { registerGuardianDocLabScopes } from '../../modules/guardian-management/docLabSchemas';
+import { registerAdmissionDocLabScopes } from '../../modules/student-management/admission/docLabSchemas';
+
+registerFinanceDocLabScopes();
+registerGuardianDocLabScopes();
+registerAdmissionDocLabScopes();
 
 export type PrintStudioTab = 'canvas' | 'templates' | 'history' | 'settings';
 
@@ -38,7 +49,7 @@ export default function PrintStudioHubView({
 
   const isDailyProgressScope = scopeParam === DAILY_PROGRESS_SCOPE_ID;
   const isSubjectRoutineScope = scopeParam === SUBJECT_ROUTINE_SCOPE_ID;
-  const isCustomScoped = isDailyProgressScope || isSubjectRoutineScope;
+  const dynamicScope = useMemo(() => getRegisteredDocLabScope(scopeParam), [scopeParam]);
 
   // Standard SPR Note Placeholder Taxonomy for Docx Templates & Custom Sheets
   const standardPlaceholderKeys: TemplatePlaceholderKey[] = useMemo(
@@ -62,19 +73,9 @@ export default function PrintStudioHubView({
     []
   );
 
-  // Check if session storage has data forwarded from user-picked modal
+  // Check if tenant-scoped session storage has data forwarded from user-picked modal
   const forwardedScopeData = useMemo(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const raw = sessionStorage.getItem(`spr_doclab_scope_data_${scopeParam}`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return null;
+    return readDocLabScopeSessionData(scopeParam);
   }, [scopeParam]);
 
   // Strictly user-picked data: blank if not selected by user
@@ -91,19 +92,25 @@ export default function PrintStudioHubView({
     }
   }, [navigate, returnUrlParam]);
 
-  const studioTitle = isDailyProgressScope
+  const studioTitle = dynamicScope?.name
+    ? `${dynamicScope.name} Studio`
+    : isDailyProgressScope
     ? 'Daily Progress & Hifz Report Studio'
     : isSubjectRoutineScope
     ? 'Examination Subject Routine Studio'
     : 'Universal Print & Document Studio';
 
-  const studioSubtitle = isDailyProgressScope
+  const studioSubtitle = dynamicScope?.description
+    ? dynamicScope.description
+    : isDailyProgressScope
     ? 'Design, Upload, and Customize Daily Progress Document Templates'
     : isSubjectRoutineScope
     ? 'Design, Upload, and Customize Examination Routine Document Templates'
     : 'Universal Document, Template & Report Publishing Studio';
 
-  const activePlaceholderKeys = isDailyProgressScope
+  const activePlaceholderKeys = dynamicScope?.tokens?.length
+    ? (dynamicScope.tokens as TemplatePlaceholderKey[])
+    : isDailyProgressScope
     ? DAILY_PROGRESS_DOCLAB_KEYS
     : isSubjectRoutineScope
     ? SUBJECT_ROUTINE_DOCLAB_KEYS
@@ -134,18 +141,20 @@ export default function PrintStudioHubView({
         showSignaturesSection={true}
         scopeId={scopeParam}
         scopeName={
-          isDailyProgressScope
+          dynamicScope?.name ||
+          (isDailyProgressScope
             ? 'Daily Progress & Hifz Report'
             : isSubjectRoutineScope
             ? 'Examination Subject Routine'
-            : 'General Document'
+            : 'General Document')
         }
         scopeDescription={
-          isDailyProgressScope
+          dynamicScope?.description ||
+          (isDailyProgressScope
             ? 'Daily attendance, memorization progress, and revision report templates.'
             : isSubjectRoutineScope
             ? 'Exam schedule, routine, and session timetable templates.'
-            : 'Universal document templates and print layouts.'
+            : 'Universal document templates and print layouts.')
         }
         activeTemplateId={templateIdParam || undefined}
         showPrint={true}

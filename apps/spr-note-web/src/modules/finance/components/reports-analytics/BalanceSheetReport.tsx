@@ -9,10 +9,17 @@ import {
   ScaleIcon,
   CheckCircleIcon,
   AlertTriangleIcon,
-  PrinterIcon,
   DownloadIcon,
   BuildingLibraryIcon,
 } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import {
+  FINANCE_LEDGER_REPORT_SCOPE_ID,
+  buildFinanceReportDocLabRecord,
+  registerFinanceDocLabScopes,
+} from '../../docLabSchemas';
+
+registerFinanceDocLabScopes();
 import { useFinanceTranslation } from '../../locales';
 import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -144,9 +151,36 @@ export const BalanceSheetReport: React.FC<BalanceSheetReportProps> = ({
             <CustomButton size="xs" variant="sub" icon={DownloadIcon} onClick={handleExportCsv}>
               {t('exportCsv', 'Export CSV')}
             </CustomButton>
-            <CustomButton size="xs" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-              {t('printReceipt', 'Print')}
-            </CustomButton>
+            <DocLabPrintButton
+              scopeId={FINANCE_LEDGER_REPORT_SCOPE_ID}
+              size="xs"
+              variant="sub"
+              label={t('printReceipt', 'Print')}
+              title={t('balanceSheet', 'Balance Sheet')}
+              disabled={!data}
+              records={
+                data
+                  ? [
+                      buildFinanceReportDocLabRecord({
+                        title: t('balanceSheet', 'Balance Sheet'),
+                        period: data.as_of_date || 'Current',
+                        summaryItems: [
+                          { label: t('assets', 'Assets'), value: formatMoney(data.total_assets) },
+                          { label: t('liabilities', 'Liabilities'), value: formatMoney(data.total_liabilities) },
+                          { label: t('equity', 'Equity'), value: formatMoney(data.total_equity) },
+                        ],
+                        headers: ['Section', 'Code', 'Account', 'Balance'],
+                        rows: [
+                          ...data.assets.map((a) => ['ASSET', a.code, a.name, formatMoney(a.amount, { decimals: 2 })]),
+                          ...data.liabilities.map((l) => ['LIABILITY', l.code, l.name, formatMoney(l.amount, { decimals: 2 })]),
+                          ...data.equity.map((e) => ['EQUITY', e.code, e.name, formatMoney(e.amount, { decimals: 2 })]),
+                          ['SURPLUS', '-', 'Retained Surplus / Deficit', formatMoney(data.retained_surplus, { decimals: 2 })],
+                        ],
+                      }),
+                    ]
+                  : []
+              }
+            />
           </div>
         }
       />

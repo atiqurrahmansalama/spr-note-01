@@ -40,6 +40,7 @@ export const calendarEventKindsStore = {
       id: code || `kind_${Date.now()}`,
       value: code || `KIND_${Date.now()}`,
       label: kindData.label || code,
+      ...(kindData.label_i18n ? { label_i18n: kindData.label_i18n } : {}),
       color: kindData.color || "eucalyptus",
     };
     const updated = [...list, newKind];

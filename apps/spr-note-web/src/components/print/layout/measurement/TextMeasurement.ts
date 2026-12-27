@@ -346,6 +346,21 @@ export class TextMeasurement {
         }
       };
 
+      const isSameFormatting = (a: InlineRunFormatting, b: InlineRunFormatting): boolean =>
+        a.bold === b.bold &&
+        a.italic === b.italic &&
+        a.underline === b.underline &&
+        a.strikethrough === b.strikethrough &&
+        a.isLink === b.isLink &&
+        a.linkHref === b.linkHref &&
+        a.isToken === b.isToken &&
+        a.tokenId === b.tokenId &&
+        a.fontSize === b.fontSize &&
+        a.fontFamily === b.fontFamily &&
+        a.color === b.color &&
+        a.backgroundColor === b.backgroundColor &&
+        a.direction === b.direction;
+
       for (const item of textNodes) {
         const tNode = item.node;
         const formatting = item.formatting;
@@ -370,8 +385,17 @@ export class TextMeasurement {
               const r = rects[0];
               const charTop = r.top;
               const charBottom = r.bottom;
+              const charCenterY = (charTop + charBottom) / 2;
+              const currentLineCenterY = (currentLineTop + currentLineBottom) / 2;
+              const currentLineH = Math.max(10, currentLineBottom - currentLineTop);
 
-              // Check if this cluster starts a new visual line (threshold > 4px vertical delta adjusted for scale)
+              // Script-safe visual line break detection:
+              // Avoids falsely splitting Bengali matras / Arabic harakat / Urdu Nastaliq marks on the same baseline
+              const isNewVisualLine =
+                currentLineTop !== -1 &&
+                (charTop >= currentLineBottom - 2 * effectiveScale ||
+                  charCenterY - currentLineCenterY > Math.max(currentLineH * 0.55, 8 * effectiveScale));
+
               if (currentLineTop === -1) {
                 currentLineTop = charTop;
                 currentLineBottom = charBottom;
@@ -387,7 +411,7 @@ export class TextMeasurement {
                 currentRunRight = r.right;
                 currentRunTop = r.top;
                 currentRunBottom = r.bottom;
-              } else if (Math.abs(charTop - currentLineTop) > 4 * effectiveScale) {
+              } else if (isNewVisualLine) {
                 // 1. Flush active run
                 flushCurrentRun(currentLineTop, globalCharPos);
 
@@ -428,12 +452,13 @@ export class TextMeasurement {
               } else {
                 // Continuation of current line
                 currentLineText += seg.segment;
+                currentLineTop = Math.min(currentLineTop, charTop);
                 currentLineBottom = Math.max(currentLineBottom, charBottom);
                 currentLineLeft = Math.min(currentLineLeft, r.left);
                 currentLineRight = Math.max(currentLineRight, r.right);
 
-                // Check formatting run boundary
-                if (currentRunFormatting !== formatting) {
+                // Check formatting run boundary using shallow value equality
+                if (!isSameFormatting(currentRunFormatting, formatting)) {
                   flushCurrentRun(currentLineTop, globalCharPos);
                   currentRunText = seg.segment;
                   currentRunStart = globalCharPos;

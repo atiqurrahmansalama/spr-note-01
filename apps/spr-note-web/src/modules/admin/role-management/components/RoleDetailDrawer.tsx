@@ -46,11 +46,6 @@ export const RoleDetailDrawer: React.FC<RoleDetailDrawerProps> = ({
                   <h3 className="text-base font-bold theme-text-primary truncate">
                     {role.name}
                   </h3>
-                  {role.is_google_default && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-sky-500/10 text-sky-500 dark:text-sky-400">
-                      {t('googleDefault', 'Google Default')}
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-2">

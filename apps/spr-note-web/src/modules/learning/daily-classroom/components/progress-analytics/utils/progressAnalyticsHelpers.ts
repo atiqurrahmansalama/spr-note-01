@@ -30,13 +30,13 @@ export const calculateRecitationAccuracy = (
   return rounded >= 100 ? 99.9 : rounded;
 };
 
-export const formatDayOfWeek = (dateStr: string): string => {
+export const formatDayOfWeek = (dateStr: string, locale: string = "en-US"): string => {
   try {
     const parts = dateStr.split("-");
     if (parts.length === 3) {
       const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
       if (!Number.isNaN(d.getTime())) {
-        return d.toLocaleDateString("en-US", { weekday: "long" });
+        return d.toLocaleDateString(locale, { weekday: "long" });
       }
     }
   } catch {}
@@ -54,12 +54,12 @@ export const getReportPages = (r: ReportItem): number => getTotalPages(r);
 export const getReportMistakes = (r: ReportItem): number => getMistakesCount(r);
 export const getReportStucks = (r: ReportItem): number => getStucksCount(r);
 
-export const formatDayLabel = (dateStr: string): string => {
+export const formatDayLabel = (dateStr: string, locale: string = "en-US"): string => {
   try {
     const parts = dateStr.split("-");
     if (parts.length === 3) {
       const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
     }
   } catch {}
   return dateStr;

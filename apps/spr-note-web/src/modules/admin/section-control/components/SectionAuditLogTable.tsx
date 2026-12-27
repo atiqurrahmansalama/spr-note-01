@@ -127,8 +127,8 @@ export const SectionAuditLogTable: React.FC<SectionAuditLogTableProps> = ({
         sortable: true,
         headerClassName: 'min-w-[180px]',
         render: (log) => (
-          <span className="font-mono text-xs font-semibold theme-text-primary">
-            {log.section_key}
+          <span className="text-xs font-semibold theme-text-primary">
+            {t(`features.${log.section_key}`, log.section_key)}
           </span>
         ),
       },

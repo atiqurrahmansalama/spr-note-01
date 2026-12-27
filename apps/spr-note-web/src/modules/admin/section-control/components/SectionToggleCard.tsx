@@ -41,6 +41,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
 }) => {
   const { t, formatNumber } = useSectionTranslation();
   const { showToast } = useToast();
+  const localizedTitle = t(`features.${section.section_key}`, section.title);
 
   const isBlockedBySource = sourceActive === false;
   const isBlockedByGlobal = !isGlobalScope && section.is_globally_enabled === false;
@@ -51,35 +52,35 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
     switch (origin) {
       case 'USER':
         return (
-          <span className="theme-purple-badge text-[9px] px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1 shadow-2xs shrink-0">
+          <span className="text-purple-600 dark:text-purple-400 text-[9px] font-mono font-bold flex items-center gap-1 bg-transparent border-0 shadow-none p-0 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
             {t('badges.userOverride', 'User Override')}
           </span>
         );
       case 'GROUP':
         return (
-          <span className="theme-success-badge text-[9px] px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1 shadow-2xs shrink-0">
+          <span className="text-emerald-600 dark:text-emerald-400 text-[9px] font-mono font-bold flex items-center gap-1 bg-transparent border-0 shadow-none p-0 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
             {t('badges.groupOverride', 'Group Override')}
           </span>
         );
       case 'ROLE':
         return (
-          <span className="theme-info-badge text-[9px] px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1 shadow-2xs shrink-0">
+          <span className="text-sky-600 dark:text-sky-400 text-[9px] font-mono font-bold flex items-center gap-1 bg-transparent border-0 shadow-none p-0 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
             {t('badges.roleOverride', 'Role Override')}
           </span>
         );
       case 'ACADEMY':
         return (
-          <span className="theme-bg-accent-soft theme-accent text-[9px] px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1 shadow-2xs shrink-0 border-0">
+          <span className="theme-accent text-[9px] font-mono font-bold flex items-center gap-1 bg-transparent border-0 shadow-none p-0 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
             {t('badges.academyOverride', 'Academy Override')}
           </span>
         );
       case 'ACADEMY_ROLE':
         return (
-          <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1 shadow-2xs shrink-0 border-0">
+          <span className="text-amber-600 dark:text-amber-400 text-[9px] font-mono font-bold flex items-center gap-1 bg-transparent border-0 shadow-none p-0 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
             {t('badges.academyRoleOverride', 'Academy Role Override')}
           </span>
@@ -135,9 +136,9 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           : isBlockedByGlobal
           ? t('badges.disabledGloballyTooltip', 'This feature is disabled in Global Defaults. Enable it in the Global Defaults tab first.')
           : isExpandableParent
-          ? section.title
+          ? localizedTitle
           : !hasSwitch
-          ? section.title
+          ? localizedTitle
           : isChild && !parentActive
           ? t('badges.disabledByParentClickToEnable', 'Disabled by parent (Click to enable with parent)')
           : isEffectivelyEnabled
@@ -160,7 +161,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
                 onToggleExpand?.();
               }}
               className="p-1 -ml-1 rounded-lg theme-text-secondary group-hover:theme-text-primary hover:theme-bg-sub transition-colors cursor-pointer flex items-center justify-center shrink-0"
-              aria-label={section.title}
+              aria-label={localizedTitle}
               aria-expanded={isExpanded}
             >
               <ChevronIcon isOpen={isExpanded} className="w-3.5 h-3.5" />
@@ -168,7 +169,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           )}
 
           <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary whitespace-normal break-words leading-snug">
-            {section.title}
+            {localizedTitle}
           </span>
 
           {hasChildren && childrenCount > 0 && (
@@ -188,17 +189,17 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
           )}
 
           {isBlockedBySource ? (
-            <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] px-1.5 py-0.5 rounded font-mono font-bold shrink-0 border-0 flex items-center gap-1 shadow-2xs">
+            <span className="text-amber-600 dark:text-amber-400 text-[9px] font-mono font-bold shrink-0 bg-transparent border-0 shadow-none p-0 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
               {t('badges.requiresSource', `Requires: ${sourceLabel || 'Source Module'} (Disabled)`)}
             </span>
           ) : isBlockedByGlobal ? (
-            <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] px-1.5 py-0.5 rounded font-mono font-bold shrink-0 border-0 flex items-center gap-1 shadow-2xs">
+            <span className="text-amber-600 dark:text-amber-400 text-[9px] font-mono font-bold shrink-0 bg-transparent border-0 shadow-none p-0 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" />
               {t('badges.disabledGlobally', 'Disabled Globally')}
             </span>
           ) : isChild && !parentActive ? (
-            <span className="theme-danger-badge text-[9px] px-1.5 py-0.5 rounded font-mono font-bold shrink-0">
+            <span className="text-rose-600 dark:text-rose-400 text-[9px] font-mono font-bold shrink-0 bg-transparent border-0 shadow-none p-0">
               {t('badges.disabledByParent', 'Disabled by Parent')}
             </span>
           ) : (
@@ -210,7 +211,7 @@ export const SectionToggleCard: React.FC<SectionToggleCardProps> = ({
         {!hideDescription && section.description ? (
           <div className="hidden @[560px]:block text-[11px] theme-text-secondary min-w-0 leading-tight">
             <span className="opacity-85 block whitespace-normal break-words">
-              {section.description}
+              {t(`descriptions.${section.section_key}`, section.description)}
             </span>
           </div>
         ) : null}

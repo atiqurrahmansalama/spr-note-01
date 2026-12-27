@@ -191,9 +191,9 @@ export function StudentSessionTimeline({
               variant="ghost"
               buttonClassName="p-1 rounded-lg theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated transition cursor-pointer"
               title={studentName}
-              subtitle={`${rep.formattedDate || "Date"} · ${rep.session_name || "Session"}`}
+              subtitle={`${rep.formattedDate ? localizeNumericTokens(rep.formattedDate, formatNumber) : t("dateFallback", "Date")} · ${rep.session_name || t("sessionFallback", "Session")}`}
               items={actionItems}
-              ariaLabel="Report Actions"
+              ariaLabel={t("reportActions", "Report Actions")}
             />
           </div>
         );

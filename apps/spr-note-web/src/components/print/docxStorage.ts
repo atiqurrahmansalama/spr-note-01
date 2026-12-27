@@ -6,16 +6,53 @@ import { LegacyMigrationNormalizer } from './layout/migration/LegacyMigrationNor
 import { sanitizeLogicalDocumentHtml } from './layout/logicalDocument';
 import { fetchWithAuth } from '../../utils/authService';
 
+export const LEGACY_TEMPLATES_STORAGE_KEY = 'spr_custom_docx_templates';
 export const TEMPLATES_STORAGE_KEY = 'spr_custom_docx_templates';
 
 /**
- * LocalStorage & Backend Cloud Custom Template Repository
- * Hybrid offline-first: Instant local optimistic storage + seamless backend database persistence
+ * Resolves the active tenant identifier for strict multi-tenant storage isolation (Rule 11).
  */
-export function getSavedDocxTemplates(): CustomDocxTemplate[] {
-  if (typeof window === 'undefined') return [];
+export function getDocLabTenantId(explicitTenantId?: string | null): string {
+  if (explicitTenantId && String(explicitTenantId).trim()) {
+    return String(explicitTenantId).trim();
+  }
+  if (typeof window === 'undefined') return 'default';
   try {
-    const raw = localStorage.getItem(TEMPLATES_STORAGE_KEY);
+    return (
+      localStorage.getItem('active_tenant_id') ||
+      localStorage.getItem('spr_active_tenant_id') ||
+      'default'
+    );
+  } catch {
+    return 'default';
+  }
+}
+
+export function getTemplatesStorageKey(tenantId?: string | null): string {
+  return `${LEGACY_TEMPLATES_STORAGE_KEY}_${getDocLabTenantId(tenantId)}_v2`;
+}
+
+export function getDocLabCanvasDraftKey(scopeId: string = 'general_document', tenantId?: string | null): string {
+  return `${DOCLAB_CANVAS_DRAFT_PREFIX}${getDocLabTenantId(tenantId)}_${scopeId || 'general_document'}`;
+}
+
+/**
+ * LocalStorage & Backend Cloud Custom Template Repository
+ * Hybrid offline-first: strict tenant-scoped local cache + backend database persistence.
+ */
+export function getSavedDocxTemplates(tenantId?: string | null): CustomDocxTemplate[] {
+  if (typeof window === 'undefined') return [];
+  const scopedKey = getTemplatesStorageKey(tenantId);
+  try {
+    let raw = localStorage.getItem(scopedKey);
+    // One-time safe migration: only hydrate legacy unscoped cache if scoped cache does not exist yet
+    if (!raw && getDocLabTenantId(tenantId) === 'default') {
+      const legacyRaw = localStorage.getItem(LEGACY_TEMPLATES_STORAGE_KEY);
+      if (legacyRaw) {
+        raw = legacyRaw;
+        localStorage.setItem(scopedKey, legacyRaw);
+      }
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -88,7 +125,7 @@ export async function fetchCloudDocxTemplates(): Promise<CustomDocxTemplate[]> {
       });
 
       const merged = Array.from(templateMap.values());
-      localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(merged));
+      localStorage.setItem(getTemplatesStorageKey(), JSON.stringify(merged));
 
       window.dispatchEvent(
         new CustomEvent('spr_doclab_template_saved', { detail: { sync: true, count: merged.length } })
@@ -199,7 +236,7 @@ export async function toggleGlobalStickyDocxTemplate(templateId: string, explici
   );
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(updated));
+      localStorage.setItem(getTemplatesStorageKey(), JSON.stringify(updated));
       window.dispatchEvent(
         new CustomEvent('spr_doclab_template_saved', { detail: { templateId, isGlobalSticky: nextSticky } })
       );
@@ -243,7 +280,7 @@ export function saveDocxTemplate(template: Omit<CustomDocxTemplate, 'createdAt' 
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(updated));
+      localStorage.setItem(getTemplatesStorageKey(), JSON.stringify(updated));
       window.dispatchEvent(
         new CustomEvent('spr_doclab_template_saved', { detail: { templateId: newTemplate.id } })
       );
@@ -264,7 +301,7 @@ export function deleteDocxTemplate(id: string): boolean {
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(updated));
+      localStorage.setItem(getTemplatesStorageKey(), JSON.stringify(updated));
       window.dispatchEvent(
         new CustomEvent('spr_doclab_template_saved', { detail: { templateId: id, deleted: true } })
       );
@@ -284,17 +321,19 @@ export const DOCLAB_CANVAS_DRAFT_PREFIX = 'spr_doclab_canvas_draft_';
 export function getDocLabCanvasDraft(scopeId: string = 'general_document'): DocLabCanvasDraft | null {
   if (typeof window === 'undefined') return null;
   const canonicalScope = scopeId || 'general_document';
+  const tenantId = getDocLabTenantId();
   try {
-    let raw = localStorage.getItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}${canonicalScope}`);
+    let raw = localStorage.getItem(getDocLabCanvasDraftKey(canonicalScope, tenantId));
     if (!raw && (canonicalScope === 'general_document' || canonicalScope === 'universal')) {
-      raw = localStorage.getItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}universal`) || localStorage.getItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}general_document`);
+      raw =
+        localStorage.getItem(getDocLabCanvasDraftKey('universal', tenantId)) ||
+        localStorage.getItem(getDocLabCanvasDraftKey('general_document', tenantId));
     }
-    // Also check autoSave storageKey draft as resilient fallback
+    // Also check tenant-scoped autoSave storageKey draft as resilient fallback
     if (!raw) {
       const autoDraft =
-        localStorage.getItem(`draft_doclab_canvas_${canonicalScope}`) ||
-        localStorage.getItem('draft_doclab_canvas_general_document') ||
-        localStorage.getItem('draft_doclab_canvas_universal');
+        localStorage.getItem(`draft_doclab_canvas_${tenantId}_${canonicalScope}`) ||
+        localStorage.getItem(`draft_doclab_canvas_${canonicalScope}`);
       if (autoDraft) {
         try {
           const parsed = JSON.parse(autoDraft);
@@ -353,10 +392,11 @@ export function saveDocLabCanvasDraft(scopeId: string = 'general_document', draf
       updatedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(cleanDraft);
-    localStorage.setItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}${canonicalScope}`, serialized);
+    const tenantId = getDocLabTenantId();
+    localStorage.setItem(getDocLabCanvasDraftKey(canonicalScope, tenantId), serialized);
     if (canonicalScope === 'general_document' || canonicalScope === 'universal') {
-      localStorage.setItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}general_document`, serialized);
-      localStorage.setItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}universal`, serialized);
+      localStorage.setItem(getDocLabCanvasDraftKey('general_document', tenantId), serialized);
+      localStorage.setItem(getDocLabCanvasDraftKey('universal', tenantId), serialized);
     }
   } catch (e) {
     console.warn('[DocLab] Failed to save canvas draft to localStorage:', e);
@@ -364,17 +404,19 @@ export function saveDocLabCanvasDraft(scopeId: string = 'general_document', draf
 }
 
 /**
- * Clears the active canvas draft for a scope
+ * Clears the active canvas draft for a scope (tenant-isolated)
  */
 export function clearDocLabCanvasDraft(scopeId: string = 'general_document'): void {
   if (typeof window === 'undefined') return;
   const canonicalScope = scopeId || 'general_document';
+  const tenantId = getDocLabTenantId();
   try {
-    localStorage.removeItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}${canonicalScope}`);
+    localStorage.removeItem(getDocLabCanvasDraftKey(canonicalScope, tenantId));
     if (canonicalScope === 'general_document' || canonicalScope === 'universal') {
-      localStorage.removeItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}general_document`);
-      localStorage.removeItem(`${DOCLAB_CANVAS_DRAFT_PREFIX}universal`);
+      localStorage.removeItem(getDocLabCanvasDraftKey('general_document', tenantId));
+      localStorage.removeItem(getDocLabCanvasDraftKey('universal', tenantId));
     }
+    localStorage.removeItem(`draft_doclab_canvas_${tenantId}_${canonicalScope}`);
     localStorage.removeItem(`draft_doclab_canvas_${canonicalScope}`);
   } catch (e) {
     console.warn('[DocLab] Failed to clear canvas draft from localStorage:', e);

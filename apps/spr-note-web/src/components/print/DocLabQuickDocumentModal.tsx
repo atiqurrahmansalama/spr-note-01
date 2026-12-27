@@ -6,6 +6,10 @@ import {
   type CustomDocxTemplate,
 } from './scopeTemplateStore';
 import {
+  getRegisteredDocLabScope,
+  writeDocLabScopeSessionData,
+} from './docLabRegistry';
+import {
   mergeTemplateWithData,
   parseDocxDocument,
   saveDocxTemplate,
@@ -38,6 +42,7 @@ export interface DocLabQuickDocumentModalProps {
   scopeId: string;
   scopeName?: string;
   dataRecord?: Record<string, string>;
+  dataRecords?: Array<Record<string, string>>;
   title?: string;
   returnUrl?: string;
   onNavigateToDocLab?: () => void;
@@ -59,6 +64,7 @@ export default function DocLabQuickDocumentModal({
   scopeId,
   scopeName = 'Document',
   dataRecord = {},
+  dataRecords,
   title,
   returnUrl,
   onNavigateToDocLab,
@@ -82,10 +88,38 @@ export default function DocLabQuickDocumentModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const prevDataHashRef = useRef<string>('');
 
-  // 1. Fetch available templates for this scope whenever modal opens
+  // 1. Fetch available templates for this scope (auto-injecting registered starter template when none saved yet)
   const refreshTemplates = React.useCallback(() => {
     if (!scopeId) return;
-    const templates = getSavedTemplatesForScope(scopeId);
+    const saved = getSavedTemplatesForScope(scopeId);
+    const registeredScope = getRegisteredDocLabScope(scopeId);
+    const starterHtml = registeredScope?.starterTemplateHtml;
+
+    const templates: CustomDocxTemplate[] =
+      saved.length > 0
+        ? saved
+        : starterHtml
+        ? [
+            {
+              id: `starter_${scopeId}`,
+              name: `${registeredScope?.name || scopeName} (Default Starter)`,
+              description: registeredScope?.description || '',
+              scopeId,
+              rawHtml: starterHtml,
+              detectedPlaceholders: registeredScope?.requiredKeys || [],
+              isTableDocument: false,
+              sampleColumns: [],
+              sampleData: [],
+              templateType: 'template',
+              pageSize: (registeredScope?.recommendedPaperSize as any) || 'A4',
+              orientation: (registeredScope?.recommendedOrientation as any) || 'PORTRAIT',
+              margin: 'NORMAL',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            } as CustomDocxTemplate,
+          ]
+        : [];
+
     setSavedTemplates(templates);
 
     const defaultTmplId = getDefaultTemplateIdForScope(scopeId);
@@ -99,7 +133,7 @@ export default function DocLabQuickDocumentModal({
       setSelectedTemplateId(null);
       setIsUploadMode(true);
     }
-  }, [scopeId]);
+  }, [scopeId, scopeName]);
 
   useEffect(() => {
     if (!isOpen || !scopeId) {
@@ -234,15 +268,17 @@ export default function DocLabQuickDocumentModal({
     }
   };
 
-  // 9. Navigate to Full DocLab Studio Handoff
+  // 9. Navigate to Full DocLab Studio Handoff (strictly tenant-scoped sessionStorage)
   const handleCustomizeInDocLab = () => {
     onClose();
-    if (dataRecord && Object.keys(dataRecord).length > 0) {
-      try {
-        sessionStorage.setItem(`spr_doclab_scope_data_${scopeId}`, JSON.stringify([dataRecord]));
-      } catch (e) {
-        console.warn('Failed to store doclab scope data in sessionStorage', e);
-      }
+    const stagedRecords =
+      Array.isArray(dataRecords) && dataRecords.length > 0
+        ? dataRecords
+        : dataRecord && Object.keys(dataRecord).length > 0
+        ? [dataRecord]
+        : [];
+    if (stagedRecords.length > 0) {
+      writeDocLabScopeSessionData(scopeId, stagedRecords);
     }
     if (onNavigateToDocLab) {
       onNavigateToDocLab();

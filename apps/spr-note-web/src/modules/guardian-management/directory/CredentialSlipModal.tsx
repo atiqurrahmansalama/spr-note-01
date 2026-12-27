@@ -1,9 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import CustomButton from '@/components/ui/CustomButton';
-import { CheckIcon, CopyIcon, KeyIcon, PrinterIcon, ShieldCheckIcon } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import { useTenant } from '@/context/TenantContext';
+import { CheckIcon, CopyIcon, KeyIcon, ShieldCheckIcon } from '@/components/ui/Icons';
 import { useGuardianTranslation } from '../locales';
+import {
+  GUARDIAN_CREDENTIAL_SLIP_SCOPE_ID,
+  mapGuardianCredentialsToDocLabRecord,
+  registerGuardianDocLabScopes,
+} from '../docLabSchemas';
 import type { GuardianCredentialResetPayload } from '../types';
+
+registerGuardianDocLabScopes();
 
 export interface CredentialSlipModalProps {
   isOpen: boolean;
@@ -21,7 +30,16 @@ export const CredentialSlipModal: React.FC<CredentialSlipModalProps> = ({
   onClose,
 }) => {
   const { t } = useGuardianTranslation();
+  const { currentInstitution } = useTenant() as any;
   const [copied, setCopied] = useState(false);
+
+  const docLabRecords = useMemo(
+    () =>
+      credentials
+        ? [mapGuardianCredentialsToDocLabRecord(credentials, currentInstitution?.name)]
+        : [],
+    [credentials, currentInstitution?.name]
+  );
 
   if (!credentials) return null;
 
@@ -86,15 +104,14 @@ export const CredentialSlipModal: React.FC<CredentialSlipModalProps> = ({
           >
             {copied ? 'Copied!' : t('copyCredentials', 'Copy Credentials')}
           </CustomButton>
-          <CustomButton
-            type="button"
+          <DocLabPrintButton
+            scopeId={GUARDIAN_CREDENTIAL_SLIP_SCOPE_ID}
+            records={docLabRecords}
+            title={t('credentialSlipTitle', 'Guardian Portal Credentials')}
+            label={t('printSlip', 'Print Slip')}
             variant="ghost"
             size="sm"
-            icon={PrinterIcon}
-            onClick={() => window.print()}
-          >
-            {t('printSlip', 'Print Slip')}
-          </CustomButton>
+          />
           <CustomButton type="button" variant="primary" size="sm" onClick={onClose}>
             Done
           </CustomButton>

@@ -140,8 +140,8 @@ export const weeklyHolidaysSectionConfig: InstitutionSettingsSectionItem = {
 export const eventTypesSectionConfig: InstitutionSettingsSectionItem = {
   id: "event-types",
   group: "Calendar & Schedules",
-  title: "Calendar Events & Types",
-  description: "Manage institutional event classifications, exam calendars, holidays, and event types",
+  title: "Calendar Events & Off Rules",
+  description: "Manage event types, calendar events, and attendance off rules in one unified view",
   icon: CalendarIcon,
   featureKey: ["nav_institution", "academy_calendar_events", "calendar_tab_events"],
 };
@@ -377,7 +377,6 @@ export const INSTITUTION_SETTINGS_SECTIONS: InstitutionSettingsSectionItem[] = [
   // Group 4: Attendance Policies
   attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
-  attendanceEventRestrictionsSectionConfig,
   attendanceQrSettingsSectionConfig,
   attendanceHardwareDevicesSectionConfig,
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronIcon } from "@/components/ui/Icons";
+import { useTranslation } from "@/i18n";
 
 export interface TableBatchToolbarProps {
   totalItems: number;
@@ -32,6 +33,7 @@ export function TableBatchToolbar({
   showSelectedBadge = false,
   children,
 }: TableBatchToolbarProps) {
+  const { formatNumber } = useTranslation("progressReports");
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-xs theme-text-secondary">
       <div className="flex items-center gap-2">
@@ -56,7 +58,7 @@ export function TableBatchToolbar({
 
         {showSelectedBadge && selectedCount > 0 && (
           <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg theme-bg-accent-soft theme-accent border border-current/20">
-            {selectedCount} {selectedBadgeLabel}
+            {formatNumber(selectedCount, { useGrouping: false })} {selectedBadgeLabel}
           </span>
         )}
 

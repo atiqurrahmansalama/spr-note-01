@@ -40,7 +40,7 @@ export const AccessUsersHubView: React.FC<AccessUsersHubViewProps> = ({
         ? [
             {
               id: 'users',
-              label: t('accessUsers.tabUsers', 'Users Directory'),
+              label: t('accessUsers.tabUsers', 'Users & Permissions'),
               icon: UsersIcon,
             },
           ]

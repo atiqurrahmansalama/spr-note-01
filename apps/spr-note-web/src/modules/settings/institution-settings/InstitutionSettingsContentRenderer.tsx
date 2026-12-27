@@ -139,8 +139,10 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
         </div>
       )}
 
-      {/* Section 2.5: Calendar Events & Types */}
-      {currentRenderSection === "event-types" && (
+      {/* Section 2.5: Unified Calendar Events, Event Types & Attendance Off Rules */}
+      {(currentRenderSection === "event-types" ||
+        currentRenderSection === "event-restrictions" ||
+        currentRenderSection === "attendance-off-events") && (
         <div className="w-full animate-fade-in">
           <EventTypesPanel activeTenantId={activeTenantId} eventKinds={eventKinds} />
         </div>
@@ -157,13 +159,6 @@ export const InstitutionSettingsContentRenderer: React.FC<InstitutionSettingsCon
       {(currentRenderSection === "timing-rules" || currentRenderSection === "attendance-timing") && (
         <div className="w-full animate-fade-in">
           <AttendanceSettingsView isEmbedded={true} activeSectionOverride="timing-rules" />
-        </div>
-      )}
-
-      {/* Section 2.7: Class Attendance Off Events */}
-      {(currentRenderSection === "event-restrictions" || currentRenderSection === "attendance-off-events") && (
-        <div className="w-full animate-fade-in">
-          <AttendanceSettingsView isEmbedded={true} activeSectionOverride="event-restrictions" />
         </div>
       )}
 

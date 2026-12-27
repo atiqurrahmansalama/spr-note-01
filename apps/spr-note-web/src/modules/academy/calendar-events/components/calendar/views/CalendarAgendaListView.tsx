@@ -1,9 +1,20 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { CalendarEvent } from '../../../types';
-import { formatTime12, getEventColors, resolveLocalizedEventTitle } from '../utils/calendarUtils';
+import { formatTime12, getEventColors, isEventOnDate, resolveLocalizedEventTitle } from '../utils/calendarUtils';
 import { useCalendarTranslation } from '../../../locales';
+import { getClassroomTodayDate } from '../../../../../../constants/calendarConstants';
 import EmptyState from '../../../../../../components/ui/EmptyState';
+import SegmentedSwitch from '../../../../../../components/ui/SegmentedSwitch';
 import { ClockIcon, CalendarIcon, PlusIcon } from '../../../../../../components/ui/Icons';
+
+type AgendaRangeFilter = 'all' | 'today' | 'tomorrow' | 'this_week' | 'this_month';
+
+function formatLocalISO(d: Date): string {
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const dy = String(d.getDate()).padStart(2, '0');
+  return `${yr}-${mo}-${dy}`;
+}
 
 interface CalendarAgendaListViewProps {
   filteredEvents: CalendarEvent[];
@@ -33,15 +44,59 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
   onOpenAddEvent,
 }) => {
   const { t, formatNumber, language } = useCalendarTranslation();
+  const [rangeFilter, setRangeFilter] = useState<AgendaRangeFilter>('all');
+
+  const rangeOptions = useMemo(
+    () => [
+      { value: 'all' as AgendaRangeFilter, label: t('agendaFilterAll', 'All') },
+      { value: 'today' as AgendaRangeFilter, label: t('agendaFilterToday', 'Today') },
+      { value: 'tomorrow' as AgendaRangeFilter, label: t('agendaFilterTomorrow', 'Tomorrow') },
+      { value: 'this_week' as AgendaRangeFilter, label: t('agendaFilterThisWeek', 'This Week') },
+      { value: 'this_month' as AgendaRangeFilter, label: t('agendaFilterThisMonth', 'This Month') },
+    ],
+    [t]
+  );
+
+  // Filter agenda items by quick date range using canonical isEventOnDate resolver
+  const rangedEvents = useMemo(() => {
+    if (rangeFilter === 'all') return filteredEvents;
+
+    const todayStr = getClassroomTodayDate();
+    const [y, m, d] = todayStr.split('-').map(Number);
+    const todayDate = new Date(y, m - 1, d, 12, 0, 0);
+
+    const checkDates: Array<{ dateStr: string; weekday: number }> = [];
+    if (rangeFilter === 'today') {
+      checkDates.push({ dateStr: todayStr, weekday: todayDate.getDay() });
+    } else if (rangeFilter === 'tomorrow') {
+      const tom = new Date(y, m - 1, d + 1, 12, 0, 0);
+      checkDates.push({ dateStr: formatLocalISO(tom), weekday: tom.getDay() });
+    } else if (rangeFilter === 'this_week') {
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(y, m - 1, d + i, 12, 0, 0);
+        checkDates.push({ dateStr: formatLocalISO(dt), weekday: dt.getDay() });
+      }
+    } else if (rangeFilter === 'this_month') {
+      const lastDay = new Date(y, m, 0, 12, 0, 0).getDate();
+      for (let day = 1; day <= lastDay; day++) {
+        const dt = new Date(y, m - 1, day, 12, 0, 0);
+        checkDates.push({ dateStr: formatLocalISO(dt), weekday: dt.getDay() });
+      }
+    }
+
+    return filteredEvents.filter((evt) =>
+      checkDates.some(({ dateStr, weekday }) => isEventOnDate(evt, dateStr, weekday))
+    );
+  }, [filteredEvents, rangeFilter]);
 
   const workingHoursEvents = useMemo(
-    () => filteredEvents.filter((evt) => evt.category === 'WORKING_HOURS'),
-    [filteredEvents]
+    () => rangedEvents.filter((evt) => evt.category === 'WORKING_HOURS'),
+    [rangedEvents]
   );
 
   const academicEvents = useMemo(
-    () => filteredEvents.filter((evt) => evt.category !== 'WORKING_HOURS'),
-    [filteredEvents]
+    () => rangedEvents.filter((evt) => evt.category !== 'WORKING_HOURS'),
+    [rangedEvents]
   );
 
   const isWorkingHoursOnly = selectedCategory === 'WORKING_HOURS';
@@ -72,24 +127,31 @@ export const CalendarAgendaListView: React.FC<CalendarAgendaListViewProps> = ({
           </div>
         </div>
 
-        <div className="text-right shrink-0 pt-0.5">
-          {!isAllDay ? (
+        {!isAllDay && (
+          <div className="text-end shrink-0 pt-0.5">
             <div className={`font-mono font-bold text-[11px] @sm:text-xs whitespace-nowrap ${style.text}`}>
               {formatTime12(evt.startTime)} – {formatTime12(evt.endTime)}
             </div>
-          ) : (
-            <div className="text-[11px] @sm:text-xs font-semibold theme-text-secondary whitespace-nowrap">
-              {t('fullDay', 'Full Day')}
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     );
   };
 
   return (
-    <div className={`@container ${embeddedSurface ? 'p-0 pb-4' : 'p-3 @sm:p-4 pb-5 @sm:pb-6'} space-y-6`}>
-      {filteredEvents.length === 0 ? (
+    <div className={`@container ${embeddedSurface ? 'p-0 pb-4' : 'p-3 @sm:p-4 pb-5 @sm:pb-6'} space-y-5`}>
+      {/* Quick Range Segmented Switch Filter */}
+      <div className="flex items-center justify-start overflow-x-auto scrollbar-none pb-0.5">
+        <SegmentedSwitch<AgendaRangeFilter>
+          options={rangeOptions}
+          value={rangeFilter}
+          onChange={setRangeFilter}
+          size="sm"
+          ariaLabel={t('agendaRangeFilterLabel', 'Filter agenda by date range')}
+        />
+      </div>
+
+      {rangedEvents.length === 0 ? (
         <EmptyState
           variant={embeddedSurface ? 'flat' : 'minimal'}
           size="md"

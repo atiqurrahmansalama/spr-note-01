@@ -75,6 +75,24 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     window.dispatchEvent(new CustomEvent("spr_trend_default_range_changed", { detail: { presetKey } }));
   }, []);
 
+  React.useEffect(() => {
+    const syncRange = (e: Event) => {
+      const next = (e as CustomEvent)?.detail?.presetKey;
+      if (next) setDefaultRangePreset(next as DateRangePresetKey);
+    };
+    const syncStorage = (e: StorageEvent) => {
+      if (e.key === TREND_RANGE_KEY && e.newValue) {
+        setDefaultRangePreset(e.newValue as DateRangePresetKey);
+      }
+    };
+    window.addEventListener("spr_trend_default_range_changed", syncRange);
+    window.addEventListener("storage", syncStorage);
+    return () => {
+      window.removeEventListener("spr_trend_default_range_changed", syncRange);
+      window.removeEventListener("storage", syncStorage);
+    };
+  }, []);
+
   // Controlled vs internal hover state support
   const [internalHoveredIndex, setInternalHoveredIndex] = useState<number | null>(null);
   const isHoverControlled = controlledHoveredIndex !== undefined;
@@ -93,6 +111,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const rawEffectivePoints = dataPoints.length > 0 ? dataPoints : legacyTrendPoints || [];
   const effectivePoints = useMemo(() => {
     if (!showDefaultRangeMenu) {
+      return rawEffectivePoints;
+    }
+    if (defaultRangePreset === "this_month" || defaultRangePreset === "all_time") {
       return rawEffectivePoints;
     }
     const presetMeta = getDateRangePresetCatalog(false, false).find((p) => p.key === defaultRangePreset);

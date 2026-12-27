@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import TabSwitcher from '../../../components/ui/TabSwitcher';
 import CustomButton from '../../../components/ui/CustomButton';
 import ErrorBoundary from '../../../components/ui/ErrorBoundary';
@@ -53,6 +53,7 @@ export default function CalendarEventsHubView() {
   const { openDrawer, closeDrawer } = useRightSidebar();
   const { isSectionEnabled } = useFeatureControl();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const isWorkingHoursEnabled = isSectionEnabled('calendar_tab_working_hours') && isSectionEnabled('calendar_view_working_hours');
   const isEventsEnabled = isSectionEnabled('calendar_tab_events') && isSectionEnabled('calendar_view_events');
@@ -524,6 +525,15 @@ export default function CalendarEventsHubView() {
   };
 
   const actionMenuItems = [
+    ...(activeTab === 'ACADEMIC_EVENT'
+      ? [
+          {
+            label: t('manageAttendanceOffEvents', 'Manage Holidays & Off Events'),
+            icon: CalendarIcon,
+            onClick: () => navigate('/institution-settings?section=event-restrictions'),
+          },
+        ]
+      : []),
     {
       label: t('exportCsv', 'Export Schedule (CSV)'),
       icon: PrintIcon,

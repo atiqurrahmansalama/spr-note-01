@@ -51,7 +51,7 @@ export function getReportMenuItems({
 
   if (onSync && isTargetUnsynced) {
     menuItems.push({
-      label: "Sync to Database",
+      label: t ? t("syncToDb", "Sync to Database") : "Sync to Database",
       icon: CloudIcon,
       iconClassName: "theme-accent",
       onClick: () => onSync(report),
@@ -68,7 +68,7 @@ export function getReportMenuItems({
 
   if (onExportCSV) {
     menuItems.push({
-      label: "Export as CSV / Excel",
+      label: t ? t("exportCsv", "Export as CSV / Excel") : "Export as CSV / Excel",
       icon: CloudIcon,
       iconClassName: "text-emerald-400",
       onClick: () => onExportCSV(targetPayload),
@@ -77,7 +77,7 @@ export function getReportMenuItems({
 
   if (onExportJSON) {
     menuItems.push({
-      label: "Export as JSON",
+      label: t ? t("exportJson", "Export as JSON") : "Export as JSON",
       icon: CloudIcon,
       iconClassName: "text-amber-400",
       onClick: () => onExportJSON(targetPayload),
@@ -86,7 +86,7 @@ export function getReportMenuItems({
 
   if (onPrintPDF) {
     menuItems.push({
-      label: "Print / Save as PDF",
+      label: t ? t("printPdf", "Print / Save as PDF") : "Print / Save as PDF",
       icon: PrinterIcon,
       iconClassName: "text-sky-400",
       onClick: () => onPrintPDF(targetPayload),
@@ -99,7 +99,7 @@ export function getReportMenuItems({
 
   if (onEdit) {
     menuItems.push({
-      label: "Edit Report",
+      label: t ? t("editReport", "Edit Report") : "Edit Report",
       icon: EditIcon,
       iconClassName: "theme-text-secondary",
       onClick: () => onEdit(report),
@@ -108,7 +108,7 @@ export function getReportMenuItems({
 
   if (onDelete) {
     menuItems.push({
-      label: "Delete Report",
+      label: t ? t("deleteReport", "Delete Report") : "Delete Report",
       icon: TrashIcon,
       variant: "danger",
       onClick: () => onDelete(report),

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import CustomSelect from '../ui/CustomSelect';
 import { CheckCircleIcon } from '../ui/Icons';
 import { useTranslation } from '../../i18n';
+import '../../modules/attendance/components/locales';
 
 export type AttendanceScopeKey =
   | 'class_attendance'

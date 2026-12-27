@@ -140,7 +140,9 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           onSetDisplayMode('timeline');
                         }
                       }}
-                      className={`border-0 ring-0 w-full p-1 @[480px]:p-2 flex flex-col items-center justify-center gap-0.5 @[480px]:items-stretch @[480px]:justify-start @[480px]:gap-0 transition-colors cursor-pointer group select-none relative overflow-hidden aspect-square @[480px]:aspect-auto @[480px]:min-h-[96px] ${
+                      className={`border-0 ring-0 w-full p-1 @[480px]:p-2 flex flex-col items-center justify-center gap-0.5 @[480px]:items-stretch @[480px]:justify-start @[480px]:gap-0 transition-colors cursor-pointer group select-none relative overflow-hidden aspect-square @[480px]:aspect-auto ${
+                        hasWeekTasks ? '@[480px]:min-h-[138px]' : '@[480px]:min-h-[114px]'
+                      } ${
                         isToday
                           ? 'rounded-full @[480px]:rounded-lg bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25 hover:bg-[var(--accent-main)]/25 @[480px]:hover:bg-[var(--accent-main)]/30'
                           : cell.isCurrentMonth
@@ -183,9 +185,9 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                         )}
                       </div>
 
-                      {/* Middle Event Spacer: Only present if this day has events */}
+                      {/* Middle Event Spacer: Reserve exact room for up to 3 unclipped 24px event ribbons */}
                       {dayEvents.length > 0 && (
-                        <div className="hidden @[480px]:block flex-1 min-h-[44px] pointer-events-none" />
+                        <div className="hidden @[480px]:block flex-1 min-h-[82px] pointer-events-none" />
                       )}
 
                       {/* Wide Container (>=480px): Standard Task Pill at bottom */}
@@ -261,19 +263,16 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
               {/* Wide Container (>=480px): Continuous Spanning Events Grid Layer across the Week */}
               {hasWeekSpanningEvents && (
                 <div
-                  className={`hidden @[480px]:grid grid-cols-7 gap-x-1.5 gap-y-1 absolute inset-x-0 top-[28px] ${
-                    hasWeekTasks ? 'bottom-[26px]' : 'bottom-[4px]'
-                  } pointer-events-none z-10 overflow-hidden`}
+                  className={`hidden @[480px]:grid grid-cols-7 gap-x-1.5 @[480px]:gap-x-2 gap-y-[3px] absolute inset-x-0 top-[30px] ${
+                    hasWeekTasks ? 'bottom-[30px]' : 'bottom-[6px]'
+                  } pointer-events-none z-10`}
                   style={{
-                    gridTemplateRows: 'repeat(3, minmax(0, 22px))',
-                    maxHeight: '74px',
+                    gridTemplateRows: 'repeat(3, 24px)',
                   }}
                 >
                   {weekEvents.map((item) => {
                     const { event: evt, startCol, span, isStart, isEnd, row } = item;
                     const style = getEventColors(evt, activeTenantId);
-                    const isAllDay = evt.isFullDay || !evt.startTime || !evt.endTime;
-                    const isMultiDay = span > 1 || !isStart || !isEnd;
 
                     const edgeClasses = isStart && isEnd
                       ? 'mx-1 rounded-md'
@@ -295,14 +294,12 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           gridColumn: `${startCol} / span ${span}`,
                           gridRow: row,
                         }}
-                        className={`h-[22px] px-2 py-0.5 text-[10px] font-semibold truncate transition-all cursor-pointer select-none pointer-events-auto flex items-center shadow-2xs ${
+                        className={`h-[24px] px-2 text-[10.5px] font-semibold transition-all cursor-pointer select-none pointer-events-auto flex items-center overflow-hidden shadow-2xs ${
                           style.bannerBg || style.solidBg
                         } ${style.bannerText || style.solidText} hover:brightness-105 ${edgeClasses}`}
-                        title={`${localizedEventTitle}${!isAllDay ? ` (${formatTime12(evt.startTime)} - ${formatTime12(evt.endTime)})` : ` (${t('fullDayLabel', 'Full Day')})`}${
-                          isMultiDay ? ` (${t('multiDayEventLabel', 'Multi-day Event')})` : ''
-                        }`}
+                        title={localizedEventTitle}
                       >
-                        <span className="truncate block font-medium leading-none">
+                        <span className="truncate block w-full font-medium leading-[1.45] py-[1px]">
                           {!isStart && <span className="opacity-70 me-1 text-[9px]">...</span>}
                           {localizedEventTitle}
                         </span>
@@ -337,7 +334,7 @@ export const CalendarMonthGridView: React.FC<CalendarMonthGridViewProps> = ({
                           gridColumn: `${col} / span 1`,
                           gridRow: 3,
                         }}
-                        className="h-[22px] mx-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium theme-bg-elevated hover:theme-bg-surface theme-text-secondary hover:theme-text-primary transition-all cursor-pointer select-none pointer-events-auto flex items-center justify-center border-0 shadow-2xs truncate"
+                        className="h-[24px] mx-1 px-1.5 rounded-md text-[10px] font-medium leading-[1.4] theme-bg-elevated hover:theme-bg-surface theme-text-secondary hover:theme-text-primary transition-all cursor-pointer select-none pointer-events-auto flex items-center justify-center border-0 shadow-2xs truncate"
                         title={t('overflowPillTooltip', '{{count}} total items on this date. Click to view all.', {
                           count: dayEvts.length,
                         })}

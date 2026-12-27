@@ -211,11 +211,8 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
                 </div>
               )}
 
-              {/* Independently scrollable menu container without visible scrollbar */}
-              <div
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pb-10 space-y-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:bg-transparent"
-                style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-              >
+              {/* Independently scrollable menu container using unified global overlay scrollbar */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pb-10 space-y-4">
                 {renderNavigationGroups()}
               </div>
             </div>

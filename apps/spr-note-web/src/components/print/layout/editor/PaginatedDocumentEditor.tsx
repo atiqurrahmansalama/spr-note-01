@@ -16,6 +16,7 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { PageGeometryCalculator, PageGeometry } from '../geometry/PageGeometry';
 import { LayoutDocumentOptions } from '../types/documentTypes';
+import { MeasurementContext } from '../measurement/measurementTypes';
 import { separateDocxStylesAndBody } from '../../docxStyleUtils';
 import { ParagraphFragmenter } from '../fragmentation/ParagraphFragmenter';
 import { TableFragmenter } from '../fragmentation/TableFragmenter';
@@ -145,6 +146,10 @@ function mergeContinuationFragments(host: HTMLElement): void {
       prev.removeAttribute('data-is-continuation');
       prev.removeAttribute('data-fragment-index');
       prev.removeAttribute('data-fragment-total');
+      if (prev.hasAttribute('data-orig-margin-bottom')) {
+        prev.style.marginBottom = prev.getAttribute('data-orig-margin-bottom') || '';
+        prev.removeAttribute('data-orig-margin-bottom');
+      }
     } else if (tag === 'ul' || tag === 'ol') {
       // List recombination:
       // Move all top-level <li> elements from el to prev
@@ -163,6 +168,10 @@ function mergeContinuationFragments(host: HTMLElement): void {
       prev.removeAttribute('data-is-continuation');
       prev.removeAttribute('data-fragment-index');
       prev.removeAttribute('data-fragment-total');
+      if (prev.hasAttribute('data-orig-margin-bottom')) {
+        prev.style.marginBottom = prev.getAttribute('data-orig-margin-bottom') || '';
+        prev.removeAttribute('data-orig-margin-bottom');
+      }
     } else {
       // Paragraph or general block:
       while (el.firstChild) {
@@ -173,337 +182,605 @@ function mergeContinuationFragments(host: HTMLElement): void {
       prev.removeAttribute('data-is-continuation');
       prev.removeAttribute('data-fragment-index');
       prev.removeAttribute('data-fragment-total');
+      if (prev.hasAttribute('data-orig-margin-bottom')) {
+        prev.style.marginBottom = prev.getAttribute('data-orig-margin-bottom') || '';
+        prev.removeAttribute('data-orig-margin-bottom');
+      }
+    }
+  }
+}
+
+const TOP_LEVEL_BLOCK_TAGS = new Set([
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'div',
+  'section',
+  'article',
+  'main',
+  'table',
+  'ul',
+  'ol',
+  'blockquote',
+  'figure',
+  'pre',
+  'hr',
+]);
+
+/**
+ * Groups stray consecutive top-level inline nodes (bare text, <span>, <b>, <br>, etc.)
+ * directly inside the contentEditable host into a single semantic `<p>` block so:
+ * 1. The coordinate paginator never skips raw text.
+ * 2. `<br>`-separated lines are NOT inflated into dozens of margin-padded `<p>` blocks.
+ */
+function ensureTopLevelBlocksWrapped(host: HTMLElement): void {
+  if (!host || typeof document === 'undefined') return;
+
+  const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+  let savedStartContainer: Node | null = null;
+  let savedStartOffset = 0;
+  if (sel && sel.rangeCount > 0 && host.contains(sel.getRangeAt(0).startContainer)) {
+    savedStartContainer = sel.getRangeAt(0).startContainer;
+    savedStartOffset = sel.getRangeAt(0).startOffset;
+  }
+
+  let changed = false;
+  let inlineRun: ChildNode[] = [];
+
+  const flushInlineRun = (insertBeforeNode: ChildNode | null) => {
+    if (inlineRun.length === 0) return;
+    const hasMeaningfulContent = inlineRun.some((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return (n.textContent || '').trim().length > 0;
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        const t = (n as HTMLElement).tagName.toLowerCase();
+        return t !== 'br' || inlineRun.length > 1;
+      }
+      return false;
+    });
+
+    if (hasMeaningfulContent) {
+      const p = document.createElement('p');
+      p.style.margin = '0';
+      host.insertBefore(p, insertBeforeNode);
+      for (const n of inlineRun) {
+        p.appendChild(n);
+      }
+      changed = true;
+    }
+    inlineRun = [];
+  };
+
+  for (const node of Array.from(host.childNodes)) {
+    const isBlockEl =
+      node.nodeType === Node.ELEMENT_NODE &&
+      TOP_LEVEL_BLOCK_TAGS.has((node as HTMLElement).tagName.toLowerCase());
+    if (isBlockEl) {
+      flushInlineRun(node);
+    } else if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.ELEMENT_NODE) {
+      inlineRun.push(node);
+    }
+  }
+  flushInlineRun(null);
+
+  if (changed && savedStartContainer && sel && host.contains(savedStartContainer)) {
+    try {
+      const r = document.createRange();
+      const maxOff =
+        savedStartContainer.nodeType === Node.TEXT_NODE
+          ? savedStartContainer.textContent?.length || 0
+          : savedStartContainer.childNodes.length;
+      r.setStart(savedStartContainer, Math.min(savedStartOffset, maxOff));
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    } catch {
+      // ignore selection restore errors
     }
   }
 }
 
 /**
- * Measures real browser DOM blocks inside the single contentEditable host
- * and places runtime page-jump spacers so content flows onto sequential physical pages.
+ * Unwraps non-atomic container wrappers (<div>, <section>, <article>, <main>) that
+ * wrap block-level children — such as imported `.docx` wrappers, starter templates,
+ * or pasted Word/Docs HTML — so every paragraph, heading, list, and table becomes a
+ * direct paginatable child of `host` instead of trapping an entire multi-page document
+ * inside one giant unsplittable container.
+ */
+function flattenContainerWrappers(host: HTMLElement, availHeight: number): void {
+  if (!host || typeof window === 'undefined') return;
+
+  const isDocWrapperClass = (el: HTMLElement) =>
+    el.classList.contains('docx-blank-canvas') ||
+    el.classList.contains('docx-parsed-body') ||
+    el.classList.contains('docx-preview-content') ||
+    el.classList.contains('docx-wrapper') ||
+    el.classList.contains('docx');
+
+  const hasVisibleBoxStyle = (el: HTMLElement): boolean => {
+    const cs = window.getComputedStyle(el);
+    if (cs.display === 'flex' || cs.display === 'inline-flex' || cs.display === 'grid' || cs.display === 'inline-grid') {
+      return true;
+    }
+    const hasBg = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent';
+    const hasBorder =
+      parseFloat(cs.borderTopWidth) > 0 ||
+      parseFloat(cs.borderRightWidth) > 0 ||
+      parseFloat(cs.borderBottomWidth) > 0 ||
+      parseFloat(cs.borderLeftWidth) > 0;
+    return Boolean(hasBg || hasBorder);
+  };
+
+  const INHERITED_PROPS = ['color', 'fontFamily', 'fontSize', 'lineHeight', 'textAlign', 'direction'] as const;
+
+  let safety = 0;
+  while (safety < 20) {
+    safety += 1;
+    let unwrappedAny = false;
+    const directElements = Array.from(host.children).filter(
+      (c): c is HTMLElement => c instanceof HTMLElement && !isRuntimeSpacer(c)
+    );
+    const isSingleRootWrapper = directElements.length === 1;
+
+    for (const el of directElements) {
+      const tag = el.tagName.toLowerCase();
+      if (!['div', 'section', 'article', 'main'].includes(tag)) continue;
+      if (isAtomicBlock(el) || isExplicitOwnBreak(el)) continue;
+
+      const hasBlockChild = Array.from(el.children).some((ch) =>
+        TOP_LEVEL_BLOCK_TAGS.has(ch.tagName.toLowerCase())
+      );
+      if (!hasBlockChild) continue;
+
+      const elHeight = el.offsetHeight || 0;
+      const shouldUnwrap =
+        isDocWrapperClass(el) ||
+        isSingleRootWrapper ||
+        elHeight > availHeight ||
+        !hasVisibleBoxStyle(el);
+
+      if (!shouldUnwrap) continue;
+
+      // Preserve inline inherited typography on unwrapped child elements
+      const inlineStylesToPropagate: Array<[typeof INHERITED_PROPS[number], string]> = [];
+      for (const prop of INHERITED_PROPS) {
+        if (el.style[prop]) {
+          inlineStylesToPropagate.push([prop, el.style[prop]]);
+        }
+      }
+
+      const parent = el.parentNode;
+      if (!parent) continue;
+
+      const fragmentNodes = Array.from(el.childNodes);
+      for (const childNode of fragmentNodes) {
+        if (childNode instanceof HTMLElement && inlineStylesToPropagate.length > 0) {
+          for (const [prop, val] of inlineStylesToPropagate) {
+            if (!childNode.style[prop]) {
+              childNode.style[prop] = val;
+            }
+          }
+        }
+        parent.insertBefore(childNode, el);
+      }
+      parent.removeChild(el);
+      unwrappedAny = true;
+    }
+
+    if (!unwrappedAny) break;
+  }
+}
+
+function isExplicitOwnBreak(el: HTMLElement): boolean {
+  return (
+    el.getAttribute('data-manual-break') === 'true' ||
+    el.getAttribute('data-doclab-page-break') === 'true' ||
+    el.getAttribute('data-section-break') === 'true' ||
+    el.getAttribute('data-doclab-section-break') === 'true' ||
+    el.classList.contains('spr-page-break') ||
+    el.classList.contains('spr-section-break') ||
+    el.classList.contains('docx_page_break') ||
+    el.classList.contains('docx-page-break') ||
+    el.classList.contains('docx_section_break') ||
+    el.classList.contains('docx-section-break') ||
+    /page-break-(?:after|before)\s*:\s*always/i.test(el.getAttribute('style') || '') ||
+    /break-(?:after|before)\s*:\s*(?:page|section)/i.test(el.getAttribute('style') || '')
+  );
+}
+
+function isManualBreakEl(el: HTMLElement): boolean {
+  return (
+    isExplicitOwnBreak(el) ||
+    el.querySelector?.(
+      '[data-manual-break="true"], [data-doclab-page-break="true"], [data-section-break="true"], .spr-page-break, .spr-section-break, .docx_page_break, .docx-page-break, .docx_section_break'
+    ) !== null
+  );
+}
+
+function isRuntimeSpacer(el: Element | null): el is HTMLElement {
+  return Boolean(el && el.getAttribute('data-spr-runtime-pagination') === 'true');
+}
+
+function removeFollowingSpacers(el: HTMLElement): void {
+  let dup = el.nextElementSibling as HTMLElement | null;
+  while (isRuntimeSpacer(dup)) {
+    const next = dup.nextElementSibling as HTMLElement | null;
+    dup.remove();
+    dup = next;
+  }
+}
+
+function setSpacerBefore(el: HTMLElement, heightPx: number): { inserted: boolean; spacer: HTMLElement | null } {
+  const safeH = Math.max(0, Math.round(heightPx * 10) / 10);
+  const prev = el.previousElementSibling as HTMLElement | null;
+  if (isRuntimeSpacer(prev)) {
+    prev.style.height = `${safeH}px`;
+    let dup = prev.previousElementSibling as HTMLElement | null;
+    while (isRuntimeSpacer(dup)) {
+      const next = dup.previousElementSibling as HTMLElement | null;
+      dup.remove();
+      dup = next;
+    }
+    return { inserted: false, spacer: prev };
+  }
+  const spacer = createRuntimeSpacer(safeH);
+  el.parentNode?.insertBefore(spacer, el);
+  return { inserted: true, spacer };
+}
+
+function setSpacerAfter(el: HTMLElement, heightPx: number): { inserted: boolean; spacer: HTMLElement | null } {
+  const safeH = Math.max(0, Math.round(heightPx * 10) / 10);
+  const next = el.nextElementSibling as HTMLElement | null;
+  if (isRuntimeSpacer(next)) {
+    next.style.height = `${safeH}px`;
+    removeFollowingSpacers(next);
+    return { inserted: false, spacer: next };
+  }
+  if (!next) return { inserted: false, spacer: null };
+  const spacer = createRuntimeSpacer(safeH);
+  el.parentNode?.insertBefore(spacer, next);
+  return { inserted: true, spacer };
+}
+
+/**
+ * Self-calibrates spacer height against the REAL rendered `targetEl.offsetTop`
+ * so Page N+1 ALWAYS starts flush with the top printable margin (`0.0px` drift),
+ * regardless of CSS margin collapsing, Bengali/Arabic line-height, or table borders.
+ */
+function calibrateSpacerToTargetY(spacer: HTMLElement | null, targetEl: HTMLElement | null, expectedTopPx: number): void {
+  if (!spacer || !targetEl) return;
+  const currentH = parseFloat(spacer.style.height) || 0;
+  const drift = targetEl.offsetTop - expectedTopPx;
+  if (Math.abs(drift) > 0.5) {
+    spacer.style.height = `${Math.max(0, Math.round((currentH - drift) * 10) / 10)}px`;
+  }
+}
+
+function getNextContentSibling(el: HTMLElement): HTMLElement | null {
+  let cursor = el.nextElementSibling as HTMLElement | null;
+  while (cursor && isRuntimeSpacer(cursor)) {
+    cursor = cursor.nextElementSibling as HTMLElement | null;
+  }
+  return cursor;
+}
+
+function isAtomicBlock(child: HTMLElement): boolean {
+  const tag = child.tagName.toLowerCase();
+  return (
+    tag === 'img' ||
+    tag === 'svg' ||
+    tag === 'figure' ||
+    child.classList.contains('print-image-container') ||
+    child.classList.contains('print-signature-block') ||
+    child.classList.contains('print-signature-footer-container') ||
+    child.classList.contains('print-avoid-break') ||
+    child.classList.contains('keep-together') ||
+    child.getAttribute('data-atomic') === 'true' ||
+    /page-break-inside\s*:\s*avoid/i.test(child.getAttribute('style') || '') ||
+    (tag === 'p' &&
+      child.children.length === 1 &&
+      ['img', 'svg', 'figure'].includes(child.children[0].tagName.toLowerCase()))
+  );
+}
+
+/**
+ * Measures real browser DOM blocks inside the single contentEditable host using
+ * absolute host-relative page coordinates (ZERO cumulative margin drift across 100+ pages).
+ *
+ * Each physical page p (1-indexed) spans:
+ *   contentTop(p)    = paddingTop + (p - 1) * pageStride
+ *   contentBottom(p) = contentTop(p) + availHeight
+ * where pageStride = paperHeight + PAGE_GAP_PX + SCREEN_HEADER_HEIGHT_PX.
  */
 export function repaginateHostDOM(
   host: HTMLElement,
-  geometry: PageGeometry
+  geometry: PageGeometry,
+  measurementContext?: MeasurementContext
 ): { totalPages: number } {
   if (!host || typeof window === 'undefined') {
     return { totalPages: 1 };
   }
 
-  // 1. Recombine any previous runtime continuation fragments before measuring
+  // 1. Recombine previous runtime continuation fragments before fresh coordinate pass
   mergeContinuationFragments(host);
+
+  // 2. Strip ALL previous runtime auto-spacers upfront so current-pass spacers
+  //    (especially continuation spacers!) are NEVER deleted mid-loop!
+  host.querySelectorAll('[data-spr-runtime-pagination="true"]').forEach((spacer) => {
+    spacer.remove();
+  });
 
   const paperHeight = geometry.paperDimensionsPx.height;
   const marginTop = geometry.marginsPx.top;
   const marginBottom = geometry.marginsPx.bottom;
   const headerHeight = Math.max(0, geometry.headerAreaPx?.height || 0);
   const footerHeight = Math.max(0, geometry.footerAreaPx?.height || 0);
-  const availHeight = geometry.availableContentHeightPx || Math.max(120, paperHeight - marginTop - marginBottom - headerHeight - footerHeight);
-  const baseJump = marginBottom + footerHeight + PAGE_GAP_PX + SCREEN_HEADER_HEIGHT_PX + marginTop + headerHeight;
+  const availHeight =
+    geometry.availableContentHeightPx ||
+    Math.max(120, paperHeight - marginTop - marginBottom - headerHeight - footerHeight);
+  const pageStride = paperHeight + PAGE_GAP_PX + SCREEN_HEADER_HEIGHT_PX;
+  const paddingTop = marginTop + headerHeight;
 
-  // Measure host scale factor (e.g. from canvas zoom transform: scale(...))
-  const hostRect = host.getBoundingClientRect();
-  const hostScale = (host.offsetWidth > 0 && hostRect.width > 0) ? (hostRect.width / host.offsetWidth) : 1;
+  // 3. Unwrap non-atomic container wrappers (<div>, <section>, .docx-parsed-body, etc.)
+  //    so multi-page documents & starter templates paginate block-by-block instead of
+  //    rendering inside a single giant unsplittable wrapper.
+  flattenContainerWrappers(host, availHeight);
 
-  // Clean any leading runtime spacers at the start (page 1 top never needs a runtime spacer)
-  let firstChild = host.firstElementChild as HTMLElement | null;
-  while (firstChild && firstChild.getAttribute('data-spr-runtime-pagination') === 'true') {
-    const next = firstChild.nextElementSibling as HTMLElement | null;
-    firstChild.remove();
-    firstChild = next;
+  // 4. Wrap any top-level inline/bare-text runs (including any exposed by unwrapping)
+  ensureTopLevelBlocksWrapped(host);
+
+  const contentTopOfPage = (pageNum: number) => paddingTop + (pageNum - 1) * pageStride;
+  const contentBottomOfPage = (pageNum: number) => contentTopOfPage(pageNum) + availHeight;
+
+  // Build authoritative measurement context matching the live paper width & typography
+  const computedHost = window.getComputedStyle(host);
+  const ctx: MeasurementContext = measurementContext || {
+    containerWidth: geometry.availableContentWidthPx || host.clientWidth || 602,
+    containerHeight: availHeight,
+    margins: geometry.marginsPx,
+    fontSizePx: parseFloat(computedHost.fontSize) || 14,
+    fontFamily: computedHost.fontFamily || undefined,
+    lineHeight: parseFloat(computedHost.lineHeight)
+      ? parseFloat(computedHost.lineHeight) / Math.max(1, parseFloat(computedHost.fontSize) || 14)
+      : 1.5,
+    scale: 1,
+  };
+
+  // Helper: get real element box top/bottom relative to `host` top edge in unscaled CSS px
+  const getRelMetrics = (el: HTMLElement) => {
+    const cs = window.getComputedStyle(el);
+    const mTop = parseFloat(cs.marginTop) || 0;
+    const mBottom = parseFloat(cs.marginBottom) || 0;
+    const top = el.offsetTop;
+    const height = Math.max(el.offsetHeight || 0, 1);
+    return { top, bottom: top + height, height, mTop, mBottom };
+  };
+
+  // Clean leading spacers on page 1
+  while (isRuntimeSpacer(host.firstElementChild)) {
+    host.firstElementChild.remove();
   }
 
   let currentPage = 1;
-  let currentY = 0;
   let safetyLoop = 0;
+
+  // Helper: push an unsplit block cleanly to top of next page (flush with printable top margin)
+  const pushBlockToNextPage = (el: HTMLElement, blockMetrics: ReturnType<typeof getRelMetrics>): number => {
+    const nextStart = contentTopOfPage(currentPage + 1);
+    const prevVisibleBottom = (() => {
+      let prev = el.previousElementSibling as HTMLElement | null;
+      while (isRuntimeSpacer(prev)) {
+        prev = prev.previousElementSibling as HTMLElement | null;
+      }
+      if (!prev) return paddingTop;
+      return prev.offsetTop + prev.offsetHeight;
+    })();
+    const needed = Math.max(0, nextStart - prevVisibleBottom - blockMetrics.mTop);
+    const { inserted, spacer } = setSpacerBefore(el, needed);
+    calibrateSpacerToTargetY(spacer, el, nextStart);
+    currentPage += 1;
+
+    // Handle genuinely oversized atomic blocks spanning >1 full page
+    if (blockMetrics.height > availHeight) {
+      const pagesSpanned = Math.max(1, Math.ceil(blockMetrics.height / availHeight));
+      currentPage += pagesSpanned - 1;
+      const nextSib = getNextContentSibling(el);
+      if (nextSib) {
+        const afterNextStart = contentTopOfPage(currentPage + 1);
+        const afterNextTopM = parseFloat(window.getComputedStyle(nextSib).marginTop) || 0;
+        const elEnd = el.offsetTop + el.offsetHeight;
+        const afterRes = setSpacerAfter(el, Math.max(0, afterNextStart - elEnd - afterNextTopM));
+        calibrateSpacerToTargetY(afterRes.spacer, nextSib, afterNextStart);
+        currentPage += 1;
+      }
+    }
+    return inserted ? 1 : 0;
+  };
+
+  // Helper: insert a continuation slice right after `child` at the exact top of `currentPage + 1`
+  const insertContinuationAtNextPage = (
+    child: HTMLElement,
+    contEl: HTMLElement
+  ): void => {
+    // Eliminate phantom gap between split halves (restored cleanly on merge)
+    if (!child.hasAttribute('data-orig-margin-bottom')) {
+      child.setAttribute('data-orig-margin-bottom', child.style.marginBottom || '');
+    }
+    child.style.marginBottom = '0px';
+    contEl.style.marginTop = '0px';
+
+    const nextStart = contentTopOfPage(currentPage + 1);
+    const firstBottom = child.offsetTop + child.offsetHeight;
+    const spacerH = Math.max(0, nextStart - firstBottom);
+    const spacer = createRuntimeSpacer(spacerH);
+    child.parentNode?.insertBefore(spacer, child.nextSibling);
+    child.parentNode?.insertBefore(contEl, spacer.nextSibling);
+    calibrateSpacerToTargetY(spacer, contEl, nextStart);
+    currentPage += 1;
+  };
 
   for (let i = 0; i < host.children.length; i++) {
     if (++safetyLoop > 5000) break;
 
     const child = host.children[i] as HTMLElement;
-    if (!child) continue;
+    if (!child || isRuntimeSpacer(child)) continue;
 
-    // If child is a runtime spacer we previously created, skip its height accumulation
-    if (child.getAttribute('data-spr-runtime-pagination') === 'true') {
-      continue;
-    }
-
-    // Check if child is an explicit manual page break (Ctrl+Enter) or Section Break
-    const isManualBreak =
-      child.getAttribute('data-manual-break') === 'true' ||
-      child.getAttribute('data-doclab-page-break') === 'true' ||
-      child.getAttribute('data-section-break') === 'true' ||
-      child.getAttribute('data-doclab-section-break') === 'true' ||
-      child.classList.contains('spr-page-break') ||
-      child.classList.contains('spr-section-break') ||
-      child.classList.contains('docx_page_break') ||
-      child.classList.contains('docx-page-break') ||
-      child.classList.contains('docx_section_break') ||
-      child.classList.contains('docx-section-break') ||
-      /page-break-(?:after|before)\s*:\s*always/i.test(child.getAttribute('style') || '') ||
-      /break-(?:after|before)\s*:\s*(?:page|section)/i.test(child.getAttribute('style') || '') ||
-      child.querySelector?.('[data-manual-break="true"], [data-doclab-page-break="true"], [data-section-break="true"], .spr-page-break, .spr-section-break, .docx_page_break, .docx-page-break, .docx_section_break') !== null;
-
-    if (isManualBreak) {
-      const remainingOnPage = Math.max(0, availHeight - currentY);
-      const spacerHeight = remainingOnPage + baseJump;
-
-      // Ensure runtime spacer immediately follows the manual page break if more content exists
-      const nextSibling = child.nextElementSibling as HTMLElement | null;
-      if (nextSibling && nextSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-        nextSibling.style.height = `${spacerHeight}px`;
-        // Clean any subsequent duplicate spacers
-        let dup = nextSibling.nextElementSibling as HTMLElement | null;
-        while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-          const nextDup = dup.nextElementSibling as HTMLElement | null;
-          dup.remove();
-          dup = nextDup;
-        }
-      } else if (nextSibling) {
-        const spacer = createRuntimeSpacer(spacerHeight);
-        child.parentNode?.insertBefore(spacer, nextSibling);
+    // Manual / Section Page Break
+    if (isManualBreakEl(child)) {
+      const nextSib = getNextContentSibling(child);
+      if (nextSib) {
+        const nextStart = contentTopOfPage(currentPage + 1);
+        const nextTopM = parseFloat(window.getComputedStyle(nextSib).marginTop) || 0;
+        const breakBottom = child.offsetTop + child.offsetHeight;
+        const brRes = setSpacerAfter(child, Math.max(0, nextStart - breakBottom - nextTopM));
+        calibrateSpacerToTargetY(brRes.spacer, nextSib, nextStart);
       }
-
       currentPage += 1;
-      currentY = 0;
       continue;
     }
 
-    // Measure actual rendered block height in the real browser DOM (normalized by host scale)
-    const rect = child.getBoundingClientRect();
-    const computedStyle = window.getComputedStyle(child);
-    const mTop = parseFloat(computedStyle.marginTop) || 0;
-    const mBottom = parseFloat(computedStyle.marginBottom) || 0;
-    const rawHeight = child.offsetHeight > 0 ? child.offsetHeight : (rect.height > 0 ? rect.height / hostScale : 0);
-    const blockHeight = (rawHeight > 0 ? rawHeight : 24) + mTop + mBottom;
+    const metrics = getRelMetrics(child);
+    const pageStart = contentTopOfPage(currentPage);
+    const pageEnd = contentBottomOfPage(currentPage);
+    const isAtPageTop = metrics.top <= pageStart + 4;
+    const remainingOnPage = Math.max(0, pageEnd - metrics.top);
+    const tag = child.tagName.toLowerCase();
 
-    // Check if this block fits on the current page.
-    const fitsOnCurrentPage = currentY + blockHeight <= availHeight;
+    // MS Word / Google Docs keepWithNext orphan heading protection:
+    // If a heading leaves fewer than 48px for its following paragraph/block, push heading down with it.
+    const isHeading = /^h[1-6]$/.test(tag);
+    if (isHeading && !isAtPageTop && metrics.bottom <= pageEnd + 1) {
+      const spaceAfterHeading = pageEnd - metrics.bottom;
+      if (spaceAfterHeading < 48 && getNextContentSibling(child)) {
+        i += pushBlockToNextPage(child, metrics);
+        continue;
+      }
+    }
 
-    if (fitsOnCurrentPage) {
-      // If we are partway through a page (currentY > 0) or at page 1 top,
-      // any preceding runtime spacer is stale and should be removed.
-      if (currentY > 0 || currentPage === 1) {
-        let prevSibling = child.previousElementSibling as HTMLElement | null;
-        while (prevSibling && prevSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-          const prevPrevSibling = prevSibling.previousElementSibling as HTMLElement | null;
-          const isPrevManualBreak =
-            prevPrevSibling &&
-            (prevPrevSibling.getAttribute('data-manual-break') === 'true' ||
-              prevPrevSibling.getAttribute('data-doclab-page-break') === 'true' ||
-              prevPrevSibling.getAttribute('data-section-break') === 'true' ||
-              prevPrevSibling.classList.contains('spr-page-break') ||
-              prevPrevSibling.classList.contains('spr-section-break') ||
-              prevPrevSibling.classList.contains('docx_page_break') ||
-              prevPrevSibling.classList.contains('docx-page-break') ||
-              prevPrevSibling.classList.contains('docx_section_break') ||
-              /page-break-(?:after|before)\s*:\s*always/i.test(prevPrevSibling.getAttribute('style') || '') ||
-              /break-(?:after|before)\s*:\s*(?:page|section)/i.test(prevPrevSibling.getAttribute('style') || '') ||
-              prevPrevSibling.querySelector?.('[data-manual-break="true"], [data-doclab-page-break="true"], [data-section-break="true"], .spr-page-break, .spr-section-break, .docx_page_break, .docx-page-break, .docx_section_break') !== null);
+    // Fits comfortably inside the current physical sheet
+    if (metrics.bottom <= pageEnd + 1) {
+      continue;
+    }
 
-          const nextToRemove = prevSibling.previousElementSibling as HTMLElement | null;
-          if (!isPrevManualBreak) {
-            prevSibling.remove();
-            prevSibling = nextToRemove;
-          } else {
-            break;
-          }
+    // Block overflows current page!
+    let splitSuccess = false;
+
+    if (isAtomicBlock(child)) {
+      if (!isAtPageTop) {
+        i += pushBlockToNextPage(child, metrics);
+      } else if (metrics.height > availHeight) {
+        // Oversized atomic block starting at page top
+        const pagesSpanned = Math.max(1, Math.ceil(metrics.height / availHeight));
+        currentPage += pagesSpanned - 1;
+        const nextSib = getNextContentSibling(child);
+        if (nextSib) {
+          const afterNextStart = contentTopOfPage(currentPage + 1);
+          const afterNextTopM = parseFloat(window.getComputedStyle(nextSib).marginTop) || 0;
+          const afterRes = setSpacerAfter(child, Math.max(0, afterNextStart - metrics.bottom - afterNextTopM));
+          calibrateSpacerToTargetY(afterRes.spacer, nextSib, afterNextStart);
+          currentPage += 1;
         }
       }
+      splitSuccess = true;
+    } else if (tag === 'table') {
+      const targetHeight = isAtPageTop ? availHeight : Math.max(24, remainingOnPage - 2);
+      const splitRes = TableFragmenter.splitTable(child, targetHeight, ctx);
 
-      currentY += blockHeight;
+      if (
+        splitRes.isSplit &&
+        splitRes.firstFragmentHtml &&
+        splitRes.remainingFragmentHtml &&
+        splitRes.rowsOnFirstPage > 0
+      ) {
+        const temp1 = document.createElement('div');
+        temp1.innerHTML = splitRes.firstFragmentHtml;
+        const firstEl = (temp1.querySelector('table') || temp1.firstElementChild) as HTMLElement | null;
+
+        const temp2 = document.createElement('div');
+        temp2.innerHTML = splitRes.remainingFragmentHtml;
+        const contEl = (temp2.querySelector('table') || temp2.firstElementChild) as HTMLElement | null;
+
+        if (firstEl && contEl) {
+          const sourceId =
+            child.getAttribute('data-source-node-id') ||
+            child.getAttribute('data-source-id') ||
+            child.id ||
+            `table_${Date.now()}_${i}`;
+
+          child.innerHTML = firstEl.innerHTML;
+          Array.from(firstEl.attributes).forEach((attr) => {
+            child.setAttribute(attr.name, attr.value);
+          });
+          child.setAttribute('data-source-node-id', sourceId);
+          child.setAttribute('data-source-id', sourceId);
+          child.setAttribute('data-is-fragment', 'true');
+
+          contEl.setAttribute('data-source-node-id', sourceId);
+          contEl.setAttribute('data-source-id', sourceId);
+          contEl.setAttribute('data-is-continuation', 'true');
+          contEl.setAttribute('data-table-continuation', 'true');
+
+          insertContinuationAtNextPage(child, contEl);
+          i += 1; // Advance past spacer so next loop visits contEl
+          splitSuccess = true;
+        }
+      }
+    } else if (tag === 'ul' || tag === 'ol') {
+      const targetHeight = isAtPageTop ? availHeight : Math.max(24, remainingOnPage - 2);
+      const splitRes = ListFragmenter.splitList(child, targetHeight, ctx);
+
+      if (
+        splitRes.isSplit &&
+        splitRes.firstFragmentHtml &&
+        splitRes.remainingFragmentHtml &&
+        splitRes.itemsOnFirstPage > 0
+      ) {
+        const temp1 = document.createElement('div');
+        temp1.innerHTML = splitRes.firstFragmentHtml;
+        const firstEl = temp1.firstElementChild as HTMLElement | null;
+
+        const temp2 = document.createElement('div');
+        temp2.innerHTML = splitRes.remainingFragmentHtml;
+        const contEl = temp2.firstElementChild as HTMLElement | null;
+
+        if (firstEl && contEl) {
+          const sourceId =
+            child.getAttribute('data-source-node-id') ||
+            child.getAttribute('data-source-id') ||
+            child.id ||
+            `list_${Date.now()}_${i}`;
+
+          child.innerHTML = firstEl.innerHTML;
+          Array.from(firstEl.attributes).forEach((attr) => {
+            child.setAttribute(attr.name, attr.value);
+          });
+          child.setAttribute('data-source-node-id', sourceId);
+          child.setAttribute('data-source-id', sourceId);
+          child.setAttribute('data-is-fragment', 'true');
+
+          contEl.setAttribute('data-source-node-id', sourceId);
+          contEl.setAttribute('data-source-id', sourceId);
+          contEl.setAttribute('data-is-continuation', 'true');
+          contEl.setAttribute('data-list-continuation', 'true');
+
+          insertContinuationAtNextPage(child, contEl);
+          i += 1;
+          splitSuccess = true;
+        }
+      }
     } else {
-      // Block overflows current page!
-      const tag = child.tagName.toLowerCase();
-      const remainingOnPage = Math.max(0, availHeight - currentY);
-      let splitSuccess = false;
+      const isSplittable =
+        ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div'].includes(tag) &&
+        !child.querySelector('table, img, svg, figure, .print-signature-block');
 
-      // 1. Identify atomic elements (Images, SVG, Figures, Signature blocks, keep-together)
-      const isAtomic =
-        tag === 'img' ||
-        tag === 'svg' ||
-        tag === 'figure' ||
-        child.classList.contains('print-image-container') ||
-        child.classList.contains('print-signature-block') ||
-        child.classList.contains('print-signature-footer-container') ||
-        child.classList.contains('print-avoid-break') ||
-        child.classList.contains('keep-together') ||
-        child.getAttribute('data-atomic') === 'true' ||
-        /page-break-inside\s*:\s*avoid/i.test(child.getAttribute('style') || '') ||
-        (tag === 'p' &&
-          child.children.length === 1 &&
-          (child.children[0].tagName.toLowerCase() === 'img' ||
-            child.children[0].tagName.toLowerCase() === 'svg' ||
-            child.children[0].tagName.toLowerCase() === 'figure'));
+      if (isSplittable && (remainingOnPage >= 24 || isAtPageTop)) {
+        const targetHeight = isAtPageTop ? availHeight : Math.max(24, remainingOnPage - 2);
+        const splitRes = ParagraphFragmenter.splitParagraph(child, targetHeight, ctx);
 
-      if (isAtomic) {
-        // Atomic block: never split, push whole block to next page if currentY > 0
-        if (currentY > 0) {
-          const spacerHeight = remainingOnPage + baseJump;
-          const prevSibling = child.previousElementSibling as HTMLElement | null;
-          if (prevSibling && prevSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-            prevSibling.style.height = `${spacerHeight}px`;
-            let dup = prevSibling.previousElementSibling as HTMLElement | null;
-            while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-              const nextDup = dup.previousElementSibling as HTMLElement | null;
-              dup.remove();
-              dup = nextDup;
-            }
-          } else {
-            const spacer = createRuntimeSpacer(spacerHeight);
-            child.parentNode?.insertBefore(spacer, child);
-            i += 1; // Spacer was inserted before child, so advance loop index past spacer
-          }
-
-          currentPage += 1;
-
-          if (blockHeight > availHeight) {
-            const pagesSpanned = Math.max(1, Math.ceil(blockHeight / availHeight));
-            currentPage += (pagesSpanned - 1);
-            const nextSibling = child.nextElementSibling as HTMLElement | null;
-            if (nextSibling) {
-              const remainingOnLastPage = (pagesSpanned * availHeight) - blockHeight;
-              const afterSpacerHeight = remainingOnLastPage + (pagesSpanned * baseJump);
-              if (nextSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                nextSibling.style.height = `${afterSpacerHeight}px`;
-                let dup = nextSibling.nextElementSibling as HTMLElement | null;
-                while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-                  const nextDup = dup.nextElementSibling as HTMLElement | null;
-                  dup.remove();
-                  dup = nextDup;
-                }
-              } else {
-                const afterSpacer = createRuntimeSpacer(afterSpacerHeight);
-                child.parentNode?.insertBefore(afterSpacer, nextSibling);
-              }
-              currentPage += 1;
-              currentY = 0;
-            } else {
-              currentY = blockHeight - ((pagesSpanned - 1) * availHeight);
-            }
-          } else {
-            currentY = blockHeight;
-          }
-          splitSuccess = true;
-        } else {
-          // currentY === 0: atomic block starts at top of page
-          if (blockHeight > availHeight) {
-            const pagesSpanned = Math.max(1, Math.ceil(blockHeight / availHeight));
-            currentPage += (pagesSpanned - 1);
-            const nextSibling = child.nextElementSibling as HTMLElement | null;
-            if (nextSibling) {
-              const remainingOnLastPage = (pagesSpanned * availHeight) - blockHeight;
-              const afterSpacerHeight = remainingOnLastPage + (pagesSpanned * baseJump);
-              if (nextSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                nextSibling.style.height = `${afterSpacerHeight}px`;
-                let dup = nextSibling.nextElementSibling as HTMLElement | null;
-                while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-                  const nextDup = dup.nextElementSibling as HTMLElement | null;
-                  dup.remove();
-                  dup = nextDup;
-                }
-              } else {
-                const afterSpacer = createRuntimeSpacer(afterSpacerHeight);
-                child.parentNode?.insertBefore(afterSpacer, nextSibling);
-              }
-              currentPage += 1;
-              currentY = 0;
-            } else {
-              currentY = blockHeight - ((pagesSpanned - 1) * availHeight);
-            }
-          } else {
-            currentY = blockHeight;
-          }
-          splitSuccess = true;
-        }
-      } else if (tag === 'table') {
-        // 2. Table fragmentation: split at row boundaries, repeat <thead> on continuation
-        const targetHeight = currentY === 0 ? availHeight : Math.max(20, remainingOnPage - mTop - mBottom);
-        const splitRes = TableFragmenter.splitTable(child, targetHeight);
-
-        if (
-          splitRes.isSplit &&
-          splitRes.firstFragmentHtml &&
-          splitRes.remainingFragmentHtml &&
-          splitRes.rowsOnFirstPage > 0
-        ) {
-          const temp1 = document.createElement('div');
-          temp1.innerHTML = splitRes.firstFragmentHtml;
-          const firstEl = (temp1.querySelector('table') || temp1.firstElementChild) as HTMLElement | null;
-
-          const temp2 = document.createElement('div');
-          temp2.innerHTML = splitRes.remainingFragmentHtml;
-          const contEl = (temp2.querySelector('table') || temp2.firstElementChild) as HTMLElement | null;
-
-          if (firstEl && contEl) {
-            const sourceId =
-              child.getAttribute('data-source-node-id') ||
-              child.getAttribute('data-source-id') ||
-              child.id ||
-              `table_${Date.now()}_${i}`;
-
-            child.setAttribute('data-source-node-id', sourceId);
-            child.setAttribute('data-source-id', sourceId);
-            child.setAttribute('data-is-fragment', 'true');
-
-            contEl.setAttribute('data-source-node-id', sourceId);
-            contEl.setAttribute('data-source-id', sourceId);
-            contEl.setAttribute('data-is-continuation', 'true');
-            contEl.setAttribute('data-table-continuation', 'true');
-
-            // Apply first fragment in-place to child
-            child.innerHTML = firstEl.innerHTML;
-            Array.from(firstEl.attributes).forEach((attr) => {
-              child.setAttribute(attr.name, attr.value);
-            });
-
-            // Clean any stale spacer before child if currentY > 0 or page 1
-            if (currentY > 0 || currentPage === 1) {
-              let prevSibling = child.previousElementSibling as HTMLElement | null;
-              while (prevSibling && prevSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                const prevPrevSibling = prevSibling.previousElementSibling as HTMLElement | null;
-                const isPrevManualBreak =
-                  prevPrevSibling &&
-                  (prevPrevSibling.getAttribute('data-manual-break') === 'true' ||
-                    prevPrevSibling.classList.contains('spr-page-break') ||
-                    prevPrevSibling.querySelector?.('[data-manual-break="true"], .spr-page-break') !== null);
-
-                const nextToRemove = prevSibling.previousElementSibling as HTMLElement | null;
-                if (!isPrevManualBreak) {
-                  prevSibling.remove();
-                  prevSibling = nextToRemove;
-                } else {
-                  break;
-                }
-              }
-            }
-
-            // Calculate exact spacer height after first table slice
-            const firstMeasuredHeight = child.offsetHeight > 0 ? child.offsetHeight : (splitRes.firstFragmentHeight / hostScale);
-            const remainingAfterFirst = Math.max(0, availHeight - (currentY + firstMeasuredHeight + mTop + mBottom));
-            const spacerHeight = remainingAfterFirst + baseJump;
-            const spacer = createRuntimeSpacer(spacerHeight);
-
-            // Insert spacer and continuation table after child
-            child.parentNode?.insertBefore(spacer, child.nextSibling);
-            child.parentNode?.insertBefore(contEl, spacer.nextSibling);
-
-            currentPage += 1;
-            currentY = 0;
-            i += 1; // Advance loop index to spacer so next iteration visits contEl
-            splitSuccess = true;
-          }
-        }
-      } else if (tag === 'ul' || tag === 'ol') {
-        // 3. List fragmentation: split between <li> items, preserve numbering & bullets
-        const targetHeight = currentY === 0 ? availHeight : Math.max(20, remainingOnPage - mTop - mBottom);
-        const splitRes = ListFragmenter.splitList(child, targetHeight);
-
-        if (
-          splitRes.isSplit &&
-          splitRes.firstFragmentHtml &&
-          splitRes.remainingFragmentHtml &&
-          splitRes.itemsOnFirstPage > 0
-        ) {
+        if (splitRes.isSplit && splitRes.firstFragmentHtml && splitRes.remainingFragmentHtml) {
           const temp1 = document.createElement('div');
           temp1.innerHTML = splitRes.firstFragmentHtml;
           const firstEl = temp1.firstElementChild as HTMLElement | null;
@@ -516,243 +793,48 @@ export function repaginateHostDOM(
             const sourceId =
               child.getAttribute('data-source-node-id') ||
               child.getAttribute('data-source-id') ||
-              child.id ||
-              `list_${Date.now()}_${i}`;
+              child.getAttribute('data-node-id') ||
+              (child.id && !child.id.startsWith('fragment-') ? child.id : null) ||
+              firstEl.getAttribute('data-source-node-id') ||
+              firstEl.getAttribute('data-source-id') ||
+              `p_${Date.now()}_${i}`;
 
-            child.setAttribute('data-source-node-id', sourceId);
-            child.setAttribute('data-source-id', sourceId);
-            child.setAttribute('data-is-fragment', 'true');
+            const isAlreadyContinuation = child.getAttribute('data-is-continuation') === 'true';
 
-            contEl.setAttribute('data-source-node-id', sourceId);
-            contEl.setAttribute('data-source-id', sourceId);
-            contEl.setAttribute('data-is-continuation', 'true');
-            contEl.setAttribute('data-list-continuation', 'true');
-
-            // Apply first fragment in-place to child
             child.innerHTML = firstEl.innerHTML;
             Array.from(firstEl.attributes).forEach((attr) => {
               child.setAttribute(attr.name, attr.value);
             });
-
-            // Clean any stale spacer before child if currentY > 0 or page 1
-            if (currentY > 0 || currentPage === 1) {
-              let prevSibling = child.previousElementSibling as HTMLElement | null;
-              while (prevSibling && prevSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                const prevPrevSibling = prevSibling.previousElementSibling as HTMLElement | null;
-                const isPrevManualBreak =
-                  prevPrevSibling &&
-                  (prevPrevSibling.getAttribute('data-manual-break') === 'true' ||
-                    prevPrevSibling.classList.contains('spr-page-break') ||
-                    prevPrevSibling.querySelector?.('[data-manual-break="true"], .spr-page-break') !== null);
-
-                const nextToRemove = prevSibling.previousElementSibling as HTMLElement | null;
-                if (!isPrevManualBreak) {
-                  prevSibling.remove();
-                  prevSibling = nextToRemove;
-                } else {
-                  break;
-                }
-              }
+            child.setAttribute('data-source-node-id', sourceId);
+            child.setAttribute('data-source-id', sourceId);
+            child.setAttribute('data-is-fragment', 'true');
+            if (isAlreadyContinuation) {
+              child.setAttribute('data-is-continuation', 'true');
+            } else {
+              child.removeAttribute('data-is-continuation');
             }
 
-            // Calculate exact spacer height after first list slice
-            const firstMeasuredHeight = child.offsetHeight > 0 ? child.offsetHeight : (splitRes.firstFragmentHeight / hostScale);
-            const remainingAfterFirst = Math.max(0, availHeight - (currentY + firstMeasuredHeight + mTop + mBottom));
-            const spacerHeight = remainingAfterFirst + baseJump;
-            const spacer = createRuntimeSpacer(spacerHeight);
+            contEl.setAttribute('data-source-node-id', sourceId);
+            contEl.setAttribute('data-source-id', sourceId);
+            contEl.setAttribute('data-is-fragment', 'true');
+            contEl.setAttribute('data-is-continuation', 'true');
 
-            // Insert spacer and continuation list after child
-            child.parentNode?.insertBefore(spacer, child.nextSibling);
-            child.parentNode?.insertBefore(contEl, spacer.nextSibling);
-
-            currentPage += 1;
-            currentY = 0;
-            i += 1; // Advance loop index to spacer so next iteration visits contEl
+            insertContinuationAtNextPage(child, contEl);
+            i += 1;
             splitSuccess = true;
-          }
-        }
-      } else {
-        // 4. Paragraph / Heading / Div line-level fragmentation
-        const isSplittable =
-          ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div'].includes(tag) &&
-          !child.querySelector('table, img, svg, figure, .print-signature-block');
-
-        if (isSplittable && (remainingOnPage >= 24 || currentY === 0)) {
-          const targetHeight = currentY === 0 ? availHeight : Math.max(20, remainingOnPage - mTop - mBottom);
-          const splitRes = ParagraphFragmenter.splitParagraph(child, targetHeight);
-
-          if (splitRes.isSplit && splitRes.firstFragmentHtml && splitRes.remainingFragmentHtml) {
-            const temp1 = document.createElement('div');
-            temp1.innerHTML = splitRes.firstFragmentHtml;
-            const firstEl = temp1.firstElementChild as HTMLElement | null;
-
-            const temp2 = document.createElement('div');
-            temp2.innerHTML = splitRes.remainingFragmentHtml;
-            const contEl = temp2.firstElementChild as HTMLElement | null;
-
-            if (firstEl && contEl) {
-              const sourceId =
-                child.getAttribute('data-source-node-id') ||
-                child.getAttribute('data-source-id') ||
-                child.getAttribute('data-node-id') ||
-                (child.id && !child.id.startsWith('fragment-') ? child.id : null) ||
-                firstEl.getAttribute('data-source-node-id') ||
-                firstEl.getAttribute('data-source-id') ||
-                `p_${Date.now()}_${i}`;
-
-              const isAlreadyContinuation = child.getAttribute('data-is-continuation') === 'true';
-
-              // Apply first fragment in-place to child
-              child.innerHTML = firstEl.innerHTML;
-              Array.from(firstEl.attributes).forEach((attr) => {
-                child.setAttribute(attr.name, attr.value);
-              });
-              child.setAttribute('data-source-node-id', sourceId);
-              child.setAttribute('data-source-id', sourceId);
-              child.setAttribute('data-is-fragment', 'true');
-              if (isAlreadyContinuation) {
-                child.setAttribute('data-is-continuation', 'true');
-              } else {
-                child.removeAttribute('data-is-continuation');
-              }
-
-              contEl.setAttribute('data-source-node-id', sourceId);
-              contEl.setAttribute('data-source-id', sourceId);
-              contEl.setAttribute('data-is-fragment', 'true');
-              contEl.setAttribute('data-is-continuation', 'true');
-
-              // Clean any stale spacer before child if currentY > 0 or page 1
-              if (currentY > 0 || currentPage === 1) {
-                let prevSibling = child.previousElementSibling as HTMLElement | null;
-                while (prevSibling && prevSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                  const prevPrevSibling = prevSibling.previousElementSibling as HTMLElement | null;
-                  const isPrevManualBreak =
-                    prevPrevSibling &&
-                    (prevPrevSibling.getAttribute('data-manual-break') === 'true' ||
-                      prevPrevSibling.getAttribute('data-doclab-page-break') === 'true' ||
-                      prevPrevSibling.getAttribute('data-section-break') === 'true' ||
-                      prevPrevSibling.classList.contains('spr-page-break') ||
-                      prevPrevSibling.classList.contains('spr-section-break') ||
-                      prevPrevSibling.querySelector?.('[data-manual-break="true"], [data-doclab-page-break="true"], [data-section-break="true"], .spr-page-break, .spr-section-break') !== null);
-
-                  const nextToRemove = prevSibling.previousElementSibling as HTMLElement | null;
-                  if (!isPrevManualBreak) {
-                    prevSibling.remove();
-                    prevSibling = nextToRemove;
-                  } else {
-                    break;
-                  }
-                }
-              }
-
-              // Calculate exact spacer height after first fragment
-              const firstMeasuredHeight = child.offsetHeight > 0 ? child.offsetHeight : (splitRes.firstFragmentHeight / hostScale);
-              const remainingAfterFirst = Math.max(0, availHeight - (currentY + firstMeasuredHeight + mTop + mBottom));
-              const spacerHeight = remainingAfterFirst + baseJump;
-              const spacer = createRuntimeSpacer(spacerHeight);
-
-              // Insert spacer and continuation element after child
-              child.parentNode?.insertBefore(spacer, child.nextSibling);
-              child.parentNode?.insertBefore(contEl, spacer.nextSibling);
-
-              currentPage += 1;
-              currentY = 0;
-              i += 1; // Advance loop index to spacer so next iteration visits contEl
-              splitSuccess = true;
-            }
-          }
-        }
-      }
-
-      if (!splitSuccess) {
-        // Fallback for atomic blocks / blocks where split couldn't fit: push whole block to next page
-        if (currentY > 0) {
-          const spacerHeight = remainingOnPage + baseJump;
-
-          const prevSibling = child.previousElementSibling as HTMLElement | null;
-          if (prevSibling && prevSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-            prevSibling.style.height = `${spacerHeight}px`;
-            let dup = prevSibling.previousElementSibling as HTMLElement | null;
-            while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-              const nextDup = dup.previousElementSibling as HTMLElement | null;
-              dup.remove();
-              dup = nextDup;
-            }
-          } else {
-            const spacer = createRuntimeSpacer(spacerHeight);
-            child.parentNode?.insertBefore(spacer, child);
-            i += 1; // Spacer was inserted before child, so advance loop index past spacer
-          }
-
-          currentPage += 1;
-
-          if (blockHeight > availHeight) {
-            const pagesSpanned = Math.max(1, Math.ceil(blockHeight / availHeight));
-            currentPage += (pagesSpanned - 1);
-            const nextSibling = child.nextElementSibling as HTMLElement | null;
-            if (nextSibling) {
-              const remainingOnLastPage = (pagesSpanned * availHeight) - blockHeight;
-              const afterSpacerHeight = remainingOnLastPage + (pagesSpanned * baseJump);
-              if (nextSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                nextSibling.style.height = `${afterSpacerHeight}px`;
-                let dup = nextSibling.nextElementSibling as HTMLElement | null;
-                while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-                  const nextDup = dup.nextElementSibling as HTMLElement | null;
-                  dup.remove();
-                  dup = nextDup;
-                }
-              } else {
-                const afterSpacer = createRuntimeSpacer(afterSpacerHeight);
-                child.parentNode?.insertBefore(afterSpacer, nextSibling);
-              }
-              currentPage += 1;
-              currentY = 0;
-            } else {
-              currentY = blockHeight - ((pagesSpanned - 1) * availHeight);
-            }
-          } else {
-            currentY = blockHeight;
-          }
-        } else {
-          // currentY === 0: atomic oversized block starting at page top
-          if (blockHeight > availHeight) {
-            const pagesSpanned = Math.max(1, Math.ceil(blockHeight / availHeight));
-            currentPage += (pagesSpanned - 1);
-            const nextSibling = child.nextElementSibling as HTMLElement | null;
-            if (nextSibling) {
-              const remainingOnLastPage = (pagesSpanned * availHeight) - blockHeight;
-              const afterSpacerHeight = remainingOnLastPage + (pagesSpanned * baseJump);
-              if (nextSibling.getAttribute('data-spr-runtime-pagination') === 'true') {
-                nextSibling.style.height = `${afterSpacerHeight}px`;
-                let dup = nextSibling.nextElementSibling as HTMLElement | null;
-                while (dup && dup.getAttribute('data-spr-runtime-pagination') === 'true') {
-                  const nextDup = dup.nextElementSibling as HTMLElement | null;
-                  dup.remove();
-                  dup = nextDup;
-                }
-              } else {
-                const afterSpacer = createRuntimeSpacer(afterSpacerHeight);
-                child.parentNode?.insertBefore(afterSpacer, nextSibling);
-              }
-              currentPage += 1;
-              currentY = 0;
-            } else {
-              currentY = blockHeight - ((pagesSpanned - 1) * availHeight);
-            }
-          } else {
-            currentY = blockHeight;
           }
         }
       }
     }
+
+    if (!splitSuccess && !isAtPageTop) {
+      i += pushBlockToNextPage(child, metrics);
+    }
   }
 
-  // Remove any trailing spacers at the very end of host
-  let lastChild = host.lastElementChild as HTMLElement | null;
-  while (lastChild && lastChild.getAttribute('data-spr-runtime-pagination') === 'true') {
-    const prev = lastChild.previousElementSibling as HTMLElement | null;
-    lastChild.remove();
-    lastChild = prev;
+  // Strip trailing empty spacers
+  while (isRuntimeSpacer(host.lastElementChild)) {
+    host.lastElementChild.remove();
   }
 
   return { totalPages: Math.max(1, currentPage) };
@@ -766,6 +848,11 @@ export function createRuntimeSpacer(heightPx: number): HTMLElement {
   spacer.style.height = `${Math.max(0, heightPx)}px`;
   spacer.style.width = '100%';
   spacer.style.display = 'block';
+  spacer.style.flexShrink = '0';
+  spacer.style.fontSize = '0';
+  spacer.style.lineHeight = '0';
+  spacer.style.overflow = 'hidden';
+  spacer.style.border = '0';
   spacer.style.userSelect = 'none';
   spacer.style.pointerEvents = 'none';
   spacer.style.margin = '0';
@@ -914,7 +1001,24 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
 
       if (savedSel && hasFocus) {
         try {
-          EditorPositionMapper.restoreLogicalSelection(host, savedSel);
+          EditorPositionMapper.restoreLogicalSelection(host, savedSel, { restoreScroll: false });
+          // Smoothly scroll caret into view when typing pushes content across a page break (MS Word / Google Docs UX)
+          const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+          if (sel && sel.rangeCount > 0) {
+            const range = sel.getRangeAt(0);
+            const rects = range.getClientRects();
+            const caretRect = rects.length > 0 ? rects[rects.length - 1] : range.getBoundingClientRect();
+            const scrollContainer = host.closest('.universal-print-canvas-wrapper') as HTMLElement | null;
+            if (scrollContainer && caretRect && (caretRect.top !== 0 || caretRect.bottom !== 0)) {
+              const containerRect = scrollContainer.getBoundingClientRect();
+              const pad = 48;
+              if (caretRect.bottom > containerRect.bottom - pad) {
+                scrollContainer.scrollTop += caretRect.bottom - (containerRect.bottom - pad);
+              } else if (caretRect.top < containerRect.top + pad) {
+                scrollContainer.scrollTop -= (containerRect.top + pad) - caretRect.top;
+              }
+            }
+          }
         } catch (selErr) {
           // Selection restoration exception must never crash or block input
           console.warn('Selection restoration warning:', selErr);
@@ -925,7 +1029,7 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
     }
   }, [pageGeometry]);
 
-  const schedulePaginationPass = useCallback(() => {
+  const schedulePaginationPass = useCallback((delayMs: number = 90) => {
     // If actively composing, defer DOM pagination until compositionend
     if (isComposingRef.current) {
       return;
@@ -935,7 +1039,7 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
     }
     repaginateTimerRef.current = setTimeout(() => {
       runPaginationPass();
-    }, 40);
+    }, delayMs);
   }, [runPaginationPass]);
 
   // Centralized Transaction Dispatcher
@@ -960,7 +1064,7 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
         : cleanHtml;
 
       onContentChange?.(finalExportHtml);
-      schedulePaginationPass();
+      schedulePaginationPass(0);
     },
     [activeStyles, onContentChange, schedulePaginationPass]
   );
@@ -1017,11 +1121,16 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
     if (!editorHostRef.current) return;
     const host = editorHostRef.current;
 
-    // 1. ResizeObserver to track container & host dimension changes
+    // 1. ResizeObserver — only re-paginate when WIDTH changes (never on our own spacer height mutations!)
     let ro: ResizeObserver | null = null;
+    let lastObservedWidth = host.offsetWidth;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
-        schedulePaginationPass();
+      ro = new ResizeObserver((entries) => {
+        const nextWidth = entries[0]?.contentRect?.width ?? host.offsetWidth;
+        if (Math.abs(nextWidth - lastObservedWidth) >= 1) {
+          lastObservedWidth = nextWidth;
+          schedulePaginationPass(60);
+        }
       });
       ro.observe(host);
     }
@@ -1261,6 +1370,54 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
         const tx = EditorCommands.insertParagraph(editorHostRef.current);
         dispatchTransaction(tx);
         return;
+      }
+
+      // Backspace at start of a block on Page 2+: cleanly step across runtime auto-spacer onto Page 1
+      if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+        if (sel && sel.isCollapsed && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const host = editorHostRef.current;
+          const blockEl = EditorDomAdapter.findEnclosingBlockElement(host, range.startContainer);
+          if (blockEl && blockEl.parentElement === host) {
+            const preRange = document.createRange();
+            preRange.selectNodeContents(blockEl);
+            preRange.setEnd(range.startContainer, range.startOffset);
+            const atBlockStart = preRange.toString().length === 0;
+            if (atBlockStart && isRuntimeSpacer(blockEl.previousElementSibling)) {
+              const prevSpacer = blockEl.previousElementSibling as HTMLElement;
+              let prevContent = prevSpacer.previousElementSibling as HTMLElement | null;
+              while (isRuntimeSpacer(prevContent)) {
+                prevContent = prevContent.previousElementSibling as HTMLElement | null;
+              }
+              if (prevContent && !isManualBreakEl(prevContent)) {
+                e.preventDefault();
+                e.stopPropagation();
+                prevSpacer.remove();
+                const caretPoint = document.createRange();
+                caretPoint.selectNodeContents(prevContent);
+                caretPoint.collapse(false);
+                sel.removeAllRanges();
+                sel.addRange(caretPoint);
+                const isCont = blockEl.getAttribute('data-is-continuation') === 'true';
+                if (!isCont) {
+                  // Merge non-empty text of blockEl into prevContent cleanly
+                  while (blockEl.firstChild) {
+                    if (blockEl.firstChild.nodeName.toLowerCase() === 'br' && !blockEl.textContent?.trim()) {
+                      blockEl.firstChild.remove();
+                    } else {
+                      prevContent.appendChild(blockEl.firstChild);
+                    }
+                  }
+                  blockEl.remove();
+                }
+                handleInput();
+                schedulePaginationPass(0);
+                return;
+              }
+            }
+          }
+        }
       }
 
       // Ctrl+Z: Undo
@@ -2178,7 +2335,10 @@ export const PaginatedDocumentEditorComponent: React.FC<PaginatedDocumentEditorP
             paddingBottom: `${pageGeometry.marginsPx.bottom + (pageGeometry.footerAreaPx?.height || 0)}px`,
             paddingLeft: `${pageGeometry.marginsPx.left}px`,
             paddingRight: `${pageGeometry.marginsPx.right}px`,
-            minHeight: `${pageGeometry.paperDimensionsPx.height}px`,
+            minHeight: `${
+              totalPagesCount * pageGeometry.paperDimensionsPx.height +
+              Math.max(0, totalPagesCount - 1) * (PAGE_GAP_PX + SCREEN_HEADER_HEIGHT_PX)
+            }px`,
             boxSizing: 'border-box',
             outline: 'none',
             wordBreak: 'break-word',

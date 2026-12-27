@@ -311,11 +311,11 @@ export const DayAgendaDrawer: React.FC<DayAgendaDrawerProps> = ({
                             #{rankVal}
                           </span>
 
-                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-lg theme-bg-surface border-0 theme-text-primary">
-                            {isAllDay
-                              ? t('fullDay', 'Full Day')
-                              : `${formatTime12(evt.startTime)} – ${formatTime12(evt.endTime)}`}
-                          </span>
+                          {!isAllDay && (
+                            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-lg theme-bg-surface border-0 theme-text-primary">
+                              {formatTime12(evt.startTime)} – {formatTime12(evt.endTime)}
+                            </span>
+                          )}
 
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded-lg theme-bg-surface border-0 theme-text-secondary">
                             {getEventDisplayType(evt, activeTenantId)}

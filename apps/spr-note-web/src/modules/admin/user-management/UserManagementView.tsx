@@ -22,6 +22,7 @@ import {
   BanIcon,
   DownloadIcon,
   TrashIcon,
+  ShieldCheckIcon,
 } from '../../../components/ui/Icons';
 
 // Submodule Hooks & Components
@@ -200,7 +201,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     () => [
       {
         id: 'users',
-        label: t('tabs.users', 'Users Directory'),
+        label: t('tabs.users', 'Users & Permissions'),
         icon: UsersIcon,
         badge: formatNumber(users.length),
       },
@@ -355,24 +356,28 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     (params) => {
       const userId = params.get('id');
       const foundUser = userId ? users.find((u) => String(u.id) === String(userId)) : null;
+      const isSingleUser = Boolean(userId && foundUser);
       const userName =
         `${foundUser?.first_name || ''} ${foundUser?.last_name || ''}`.trim() ||
         foundUser?.name ||
         foundUser?.email ||
-        'User';
+        '';
 
       return {
-        title: `${t('permissionAndControl', 'Permission & Control')}: ${userName}`,
+        title: isSingleUser
+          ? `${t('permissionAndControl', 'Permission & Control')}: ${userName}`
+          : t('permissionAndControl', 'Permission & Control'),
         category: t('title', 'User Management'),
         size: 'xl',
         content: (
           <SectionControlView
-            key={`user-permissions-${userId || 'none'}`}
+            key={`user-permissions-${isSingleUser ? userId : 'all'}`}
             embedded={true}
             isolatedMode={true}
             hideTabs={true}
+            hideTargetSelector={isSingleUser}
             forcedScope="user"
-            forcedUser={userId || ''}
+            forcedUser={isSingleUser ? userId || '' : undefined}
           />
         ),
       };
@@ -516,6 +521,11 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               <ActionMenu
                 align="right"
                 items={[
+                  {
+                    label: t('permissionAndControl', 'Permission & Control'),
+                    icon: ShieldCheckIcon,
+                    onClick: () => openDrawer('user-permissions'),
+                  },
                   {
                     label: t('exportCsv', 'Export CSV'),
                     icon: DownloadIcon,

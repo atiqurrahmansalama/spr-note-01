@@ -122,9 +122,12 @@ export default function RecordReportsCardGrid({
           totalItems={totalItems}
           selectedCount={selectedIds.size}
           showExpandAll={false}
-          showingLabel={`Showing ${formatNumber(paginatedReports.length)} of ${formatNumber(totalItems)} reports`}
+          showingLabel={t("showingReports", "Showing {{shown}} of {{total}} reports", {
+            shown: formatNumber(paginatedReports.length, { useGrouping: false }),
+            total: formatNumber(totalItems, { useGrouping: false }),
+          })}
           showSelectedBadge={true}
-          selectedBadgeLabel="selected"
+          selectedBadgeLabel={t("selectedLabel", "selected")}
         />
       )}
 
@@ -170,7 +173,7 @@ export default function RecordReportsCardGrid({
 
           const metaChips = [
             meta.studentId,
-            meta.roll ? `Roll ${meta.roll}` : "",
+            meta.roll ? `${t("roll", "Roll")} ${formatNumber(meta.roll, { useGrouping: false })}` : "",
             meta.group,
           ].filter(Boolean);
 
@@ -208,7 +211,7 @@ export default function RecordReportsCardGrid({
                         className="font-bold theme-text-primary text-sm truncate leading-snug"
                         title={report.student_name}
                       >
-                        {report.student_name || "Unnamed Student"}
+                        {report.student_name || t("unnamedStudent", "Unnamed Student")}
                       </h3>
                       {metaChips.length > 0 && (
                         <div className="text-[11px] font-mono theme-text-secondary truncate mt-0.5">
@@ -222,15 +225,15 @@ export default function RecordReportsCardGrid({
                     {unsynced ? (
                       <span
                         className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center gap-1"
-                        title="Pending sync"
+                        title={t("pendingSync", "Pending Cloud Sync")}
                       >
                         <CloudIcon className="w-3 h-3" />
-                        <span>Offline</span>
+                        <span>{t("offlineBadge", "Offline")}</span>
                       </span>
                     ) : (
                       <span
                         className="w-6 h-6 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"
-                        title="Synced"
+                        title={t("syncedBadge", "Synced")}
                       >
                         <CloudIcon className="w-3.5 h-3.5" />
                       </span>
@@ -249,7 +252,7 @@ export default function RecordReportsCardGrid({
                   </span>
 
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-app theme-text-secondary truncate max-w-[150px]">
-                    {report.session_name || "General Session"}
+                    {report.session_name || t("generalSession", "General Session")}
                   </span>
                 </div>
 
@@ -257,12 +260,12 @@ export default function RecordReportsCardGrid({
                 <div className="p-3 rounded-2xl theme-bg-app text-start space-y-1.5 border-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
-                      {isBook ? "Lesson & Portions" : "Portions Recited"}
+                      {isBook ? t("lessonAndPortions", "Lesson & Portions") : t("portionsRecited", "Portions Recited")}
                     </span>
                     {isEdited && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold theme-accent">
                         <EditIcon className="w-2.5 h-2.5" />
-                        <span>Edited</span>
+                        <span>{t("editedBadge", "Edited")}</span>
                       </span>
                     )}
                   </div>
@@ -325,9 +328,9 @@ export default function RecordReportsCardGrid({
                 {/* 4. Compact 3-Metric Strip (Pages / Mistakes / Stucks) */}
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="py-2 px-2 rounded-2xl bg-[var(--accent-main)]/8">
-                    <span className="text-[10px] theme-text-secondary block font-semibold">Pages</span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">{t("pagesLabel", "Pages")}</span>
                     <span className="text-sm font-extrabold font-mono theme-accent">
-                      {formatNumber(getTotalPages(report))}
+                      {formatNumber(getTotalPages(report), { useGrouping: false })}
                     </span>
                   </div>
 
@@ -336,13 +339,13 @@ export default function RecordReportsCardGrid({
                       mistakes.length > 0 ? "bg-rose-500/10" : "theme-bg-app"
                     }`}
                   >
-                    <span className="text-[10px] theme-text-secondary block font-semibold">Mistakes</span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">{t("mistakes", "Mistakes")}</span>
                     <span
                       className={`text-sm font-extrabold font-mono ${
                         mistakes.length > 0 ? "text-rose-500" : "theme-text-secondary"
                       }`}
                     >
-                      {formatNumber(mistakes.length)}
+                      {formatNumber(mistakes.length, { useGrouping: false })}
                     </span>
                   </div>
 
@@ -351,13 +354,13 @@ export default function RecordReportsCardGrid({
                       stucks.length > 0 ? "bg-amber-500/10" : "theme-bg-app"
                     }`}
                   >
-                    <span className="text-[10px] theme-text-secondary block font-semibold">Stucks</span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">{t("stucks", "Stucks")}</span>
                     <span
                       className={`text-sm font-extrabold font-mono ${
                         stucks.length > 0 ? "text-amber-600 dark:text-amber-400" : "theme-text-secondary"
                       }`}
                     >
-                      {formatNumber(stucks.length)}
+                      {formatNumber(stucks.length, { useGrouping: false })}
                     </span>
                   </div>
                 </div>
@@ -400,7 +403,7 @@ export default function RecordReportsCardGrid({
             setCurrentPage(1);
           }}
           pageSizeOptions={[12, 24, 48, 96]}
-          itemLabel="reports"
+          itemLabel={t("reportsItemLabel", "reports")}
         />
       )}
     </div>

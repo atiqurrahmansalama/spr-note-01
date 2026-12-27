@@ -299,7 +299,9 @@ export const SectionStatsMetaCard: React.FC<SectionStatsMetaCardProps> = ({
                     className="p-2.5 rounded-xl theme-bg-app hover:theme-bg-elevated/40 border-0 transition-colors space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold theme-text-primary">
-                      <span className="whitespace-normal break-words leading-snug">{cat.title}</span>
+                      <span className="whitespace-normal break-words leading-snug">
+                        {t(`categories.${cat.key}`, cat.title)}
+                      </span>
                       <span className="font-mono text-[11px] shrink-0 font-bold">
                         {formatNumber(cat.enabled, { useGrouping: false })} / {formatNumber(cat.total, { useGrouping: false })}
                       </span>

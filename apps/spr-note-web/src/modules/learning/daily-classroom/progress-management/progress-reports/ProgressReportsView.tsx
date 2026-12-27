@@ -72,7 +72,7 @@ export default function ProgressReportsView({
   filterProps = null,
   defaultReportView,
 }: ProgressReportsViewProps) {
-  const { t } = useTranslation("progressReports");
+  const { t, formatNumber } = useTranslation("progressReports");
   const { showToast } = useToast();
   const { activeTenantId } = useTenant();
   const academicData: any = useAcademicData() || {};
@@ -203,7 +203,7 @@ export default function ProgressReportsView({
           ? t("showAllReports", "Show All Reports")
           : t("showUnsyncedOnly", "Show Unsynced Only"),
         icon: filterUnsyncedOnly ? CheckCircleIcon : FilterIcon,
-        badge: pendingSyncCount > 0 ? pendingSyncCount : undefined,
+        badge: pendingSyncCount > 0 ? formatNumber(pendingSyncCount, { useGrouping: false }) : undefined,
         badgeClassName: filterUnsyncedOnly
           ? "!bg-amber-500 !text-black font-bold"
           : "!theme-bg-amber/20 !text-amber-500 font-bold",
@@ -212,12 +212,14 @@ export default function ProgressReportsView({
           if (!filterUnsyncedOnly) {
             showToast(
               pendingSyncCount > 0
-                ? `Filtering ${pendingSyncCount} unsynced report(s)`
-                : "No unsynced reports found",
+                ? t("filteringUnsyncedToast", "Filtering {{count}} unsynced report(s)", {
+                    count: formatNumber(pendingSyncCount, { useGrouping: false }),
+                  })
+                : t("noUnsyncedToast", "No unsynced reports found"),
               "info"
             );
           } else {
-            showToast("Showing all reports", "info");
+            showToast(t("showingAllToast", "Showing all reports"), "info");
           }
         },
       },
@@ -232,7 +234,7 @@ export default function ProgressReportsView({
         icon: isSyncing ? RefreshIcon : CloudIcon,
         iconClassName: isSyncing ? "animate-spin text-amber-400" : "text-amber-400",
         disabled: loading || isSyncing,
-        badge: pendingSyncCount,
+        badge: formatNumber(pendingSyncCount, { useGrouping: false }),
         badgeClassName: "!bg-amber-500/20 !text-amber-500 font-bold",
         onClick: () => handleSyncOfflineReports(),
       });
@@ -243,10 +245,12 @@ export default function ProgressReportsView({
         id: "view_sync_errors",
         label: showSyncErrorsPanel
           ? t("hideSyncIssues", "Hide Sync Issues")
-          : t("viewSyncIssues", "View Sync Issues ({{count}})", { count: derivedSyncErrors.length }),
+          : t("viewSyncIssues", "View Sync Issues ({{count}})", {
+              count: formatNumber(derivedSyncErrors.length, { useGrouping: false }),
+            }),
         icon: AlertTriangleIcon,
         iconClassName: "text-rose-400",
-        badge: derivedSyncErrors.length,
+        badge: formatNumber(derivedSyncErrors.length, { useGrouping: false }),
         badgeClassName: "!bg-rose-500/20 !text-rose-400 font-bold",
         onClick: () => setShowSyncErrorsPanel((prev) => !prev),
       });
@@ -262,6 +266,7 @@ export default function ProgressReportsView({
     derivedSyncErrors.length,
     showSyncErrorsPanel,
     t,
+    formatNumber,
     setFilterUnsyncedOnly,
     showToast,
     handleSyncOfflineReports,
@@ -495,8 +500,12 @@ export default function ProgressReportsView({
           ? [
               {
                 id: "sync",
-                label: `Sync to DB (${unsyncedTargets.length})`,
-                shortLabel: `Sync to DB (${unsyncedTargets.length})`,
+                label: t("syncToDbCount", "Sync to DB ({{count}})", {
+                  count: formatNumber(unsyncedTargets.length, { useGrouping: false }),
+                }),
+                shortLabel: t("syncToDbCount", "Sync to DB ({{count}})", {
+                  count: formatNumber(unsyncedTargets.length, { useGrouping: false }),
+                }),
                 icon: CloudIcon,
                 variant: "sub" as const,
                 disabled: offline || isSyncing,
@@ -507,7 +516,9 @@ export default function ProgressReportsView({
           : []),
         {
           id: "copy",
-          label: t("copyReportCount", `Copy Report (${selectedIds.size})`, { count: selectedIds.size }),
+          label: t("copyReportCount", "Copy Report ({{count}})", {
+            count: formatNumber(selectedIds.size, { useGrouping: false }),
+          }),
           shortLabel: t("copyReport", "Copy Report"),
           icon: CopyIcon,
           variant: "sub" as const,
@@ -515,8 +526,12 @@ export default function ProgressReportsView({
         },
         {
           id: "delete",
-          label: `Delete (${selectedIds.size})`,
-          shortLabel: `Delete (${selectedIds.size})`,
+          label: t("deleteCount", "Delete ({{count}})", {
+            count: formatNumber(selectedIds.size, { useGrouping: false }),
+          }),
+          shortLabel: t("deleteCount", "Delete ({{count}})", {
+            count: formatNumber(selectedIds.size, { useGrouping: false }),
+          }),
           icon: TrashIcon,
           variant: "danger" as const,
           disabled: isDeleting,
@@ -599,7 +614,11 @@ export default function ProgressReportsView({
                 <CloudIcon className="w-3.5 h-3.5 shrink-0" />
               )}
               <span>
-                {isSyncing ? "Syncing to DB..." : `Sync to DB (${pendingSyncCount})`}
+                {isSyncing
+                  ? t("syncing", "Syncing to DB...")
+                  : t("syncToDbCount", "Sync to DB ({{count}})", {
+                      count: formatNumber(pendingSyncCount, { useGrouping: false }),
+                    })}
               </span>
             </button>
           )}
@@ -611,7 +630,7 @@ export default function ProgressReportsView({
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 dark:text-amber-400 text-xs font-semibold shadow-2xs animate-fade-in shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
               <span>
-                {t("unsyncedOnly", "Unsynced Only")} ({filteredReports.length})
+                {t("unsyncedOnly", "Unsynced Only")} ({formatNumber(filteredReports.length, { useGrouping: false })})
               </span>
               <button
                 type="button"
@@ -669,6 +688,11 @@ export default function ProgressReportsView({
         sectionLabel={t("sectionLabel", "Section")}
         groupLabel={t("groupLabel", "Group")}
         teacherLabel={t("teacherLabel", "Teacher")}
+        departmentPlaceholder={t("selectDepartmentPlaceholder", "Select Department...")}
+        classPlaceholder={t("selectClassPlaceholder", "Select Class...")}
+        sectionPlaceholder={t("selectSectionPlaceholder", "Select Section...")}
+        groupPlaceholder={t("allGroups", "All Groups")}
+        teacherPlaceholder={t("selectTeacherPlaceholder", "Select Teacher...")}
         selectedTeacherId={selectedTeacherFilter}
         onTeacherChange={(tId: any) => {
           if (!canViewAllTeachers && currentUser?.id) {
@@ -893,7 +917,7 @@ export default function ProgressReportsView({
         <div className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border-0 text-amber-500 dark:text-amber-400 text-xs shadow-xs">
           <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
           <span className="text-[11px] sm:text-xs">
-            Offline mode active — showing cached reports from LocalStorage.
+            {t("offlineModeNotice", "Offline mode active — showing cached reports from LocalStorage.")}
           </span>
         </div>
       )}
@@ -1020,18 +1044,25 @@ export default function ProgressReportsView({
           confirmLoading={isDeleting}
           title={
             Array.isArray(reportToDelete)
-              ? t("deleteBatchReportsTitle", `Delete ${reportToDelete.length} Progress Reports`)
+              ? t("deleteBatchReportsTitle", "Delete {{count}} Progress Reports", {
+                  count: formatNumber(reportToDelete.length, { useGrouping: false }),
+                })
               : t("deleteReportTitle", "Delete Progress Report")
           }
           subtitle={
             Array.isArray(reportToDelete)
               ? t(
                   "deleteBatchReportsSubtitle",
-                  `Are you sure you want to permanently delete ${reportToDelete.length} selected progress reports? This action cannot be undone.`
+                  "Are you sure you want to permanently delete {{count}} selected progress reports? This action cannot be undone.",
+                  { count: formatNumber(reportToDelete.length, { useGrouping: false }) }
                 )
               : t(
                   "deleteReportSubtitle",
-                  `Are you sure you want to delete report "${reportToDelete.report_unique_id || `#${reportToDelete.id}`}" for ${reportToDelete.student_name}?`
+                  "Are you sure you want to delete report \"{{id}}\" for {{name}}?",
+                  {
+                    id: reportToDelete.report_unique_id || `#${reportToDelete.id}`,
+                    name: reportToDelete.student_name,
+                  }
                 )
           }
           confirmText={t("delete", "Delete")}
@@ -1043,7 +1074,9 @@ export default function ProgressReportsView({
               ? [
                   {
                     label: t("totalSelected", "Total Selected"),
-                    value: `${reportToDelete.length} reports`,
+                    value: t("reportsCount", "{{count}} Reports", {
+                      count: formatNumber(reportToDelete.length, { useGrouping: false }),
+                    }),
                   },
                 ]
               : [
@@ -1052,7 +1085,9 @@ export default function ProgressReportsView({
                     value: reportToDelete.student_name,
                     subLabel:
                       reportToDelete.student_unique_id ||
-                      (reportToDelete.student_roll ? `Roll ${reportToDelete.student_roll}` : undefined),
+                      (reportToDelete.student_roll
+                        ? `${t("roll", "Roll")} ${formatNumber(reportToDelete.student_roll, { useGrouping: false })}`
+                        : undefined),
                   },
                   {
                     label: t("reportId", "Report ID"),
@@ -1060,7 +1095,10 @@ export default function ProgressReportsView({
                   },
                   {
                     label: t("date", "Date"),
-                    value: formatDate(reportToDelete.date || reportToDelete.created_at || ""),
+                    value: formatDate(reportToDelete.date || reportToDelete.created_at || "").replace(
+                      /\d+/g,
+                      (d) => formatNumber(d, { useGrouping: false })
+                    ),
                   },
                 ]
           }

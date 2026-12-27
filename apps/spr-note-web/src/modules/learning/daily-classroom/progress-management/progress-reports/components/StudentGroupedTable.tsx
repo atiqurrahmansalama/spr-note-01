@@ -43,7 +43,7 @@ export default function StudentGroupedTable({
   onToggleExpandAll: propOnToggleExpandAll,
   hideBatchToolbar = false,
 }: StudentGroupedTableProps) {
-  const { t } = useTranslation("progressReports");
+  const { t, formatNumber } = useTranslation("progressReports");
   const { resolveStudentMeta } = useStudentMetaResolver();
 
   const [expandedStudents, setExpandedStudents] = useState<Set<string>>(new Set());
@@ -189,7 +189,10 @@ export default function StudentGroupedTable({
           onToggleExpandAll={handleToggleExpandAll}
           expandAllLabel={t("expandAll", "Expand All")}
           collapseAllLabel={t("collapseAll", "Collapse All")}
-          showingLabel={`Showing ${paginatedStudents.length} of ${totalItems} students`}
+          showingLabel={t("showingStudents", "Showing {{shown}} of {{total}} students", {
+            shown: formatNumber(paginatedStudents.length, { useGrouping: false }),
+            total: formatNumber(totalItems, { useGrouping: false }),
+          })}
         />
       )}
 
@@ -289,7 +292,7 @@ export default function StudentGroupedTable({
             setCurrentPage(1);
           }}
           pageSizeOptions={[10, 25, 50, 100]}
-          itemLabel="students"
+          itemLabel={t("studentsItemLabel", "students")}
         />
       )}
     </div>

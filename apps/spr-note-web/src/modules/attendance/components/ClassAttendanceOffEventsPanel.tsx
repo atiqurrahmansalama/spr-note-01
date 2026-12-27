@@ -1,7 +1,18 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { CalendarIcon, ClockIcon, SearchIcon } from '@/components/ui/Icons';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  CalendarIcon,
+  DotsVerticalIcon,
+  EditIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from '@/components/ui/Icons';
 import CustomInput from '@/components/ui/custom-input';
+import CustomSelect from '@/components/ui/CustomSelect';
+import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
+import ActionMenu, { type ActionMenuItem } from '@/components/ui/ActionMenu';
+import { ConfirmModal } from '@/components/ui/Modal';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import {
   AttendanceScopeSelect,
@@ -10,11 +21,15 @@ import {
   type AttendanceScopeKey,
 } from '@/components/selectors';
 import {
-  calendarWorkingSchedulesStore,
-  calendarWorkingScheduleKindsStore,
   calendarEventTypesStore,
   calendarEventKindsStore,
+  masterCalendarStore,
 } from '@/utils/localStore';
+import {
+  pushCalendarEventToServer,
+  syncCalendarDeleteToServer,
+  syncCalendarEventsFromServer,
+} from '@/utils/sync/calendarSync';
 import {
   attendanceEventRestrictionsStore,
   expandSettingsScopesToModules,
@@ -23,12 +38,24 @@ import {
 import { getEventColors, type CalendarEvent } from '@/modules/academy/calendar-events';
 import { useTenant } from '@/context/TenantContext';
 import { useToast } from '@/context/ToastContext';
+import { useRightSidebar, useDrawerRegistration } from '@/context/RightSidebarContext';
 import { useTranslation } from '@/i18n';
+import { getLocalizedValue } from '@/i18n/localizedEntity';
+import { EventRulesDrawerForm, type EventRuleDrawerMode } from './EventRulesDrawerForm';
 import './locales';
 
 export interface ClassAttendanceOffEventsPanelProps {
   activeTenantId?: string | null;
 }
+
+const FALLBACK_EVENT_KINDS = [
+  { id: 'ACADEMIC', value: 'ACADEMIC', label: 'Academic', color: 'eucalyptus' },
+  { id: 'HOLIDAY', value: 'HOLIDAY', label: 'Holiday', color: 'radicchio' },
+  { id: 'EXAM', value: 'EXAM', label: 'Exam', color: 'flamingo' },
+  { id: 'MEETING', value: 'MEETING', label: 'Meeting', color: 'peacock' },
+  { id: 'ACTIVITY', value: 'ACTIVITY', label: 'Sports & Cultural', color: 'amethyst' },
+  { id: 'GENERAL', value: 'GENERAL', label: 'General', color: 'cocoa' },
+];
 
 interface OffEventRow {
   rowId: string;
@@ -36,22 +63,17 @@ interface OffEventRow {
   id: string;
   code?: string;
   name: string;
-  groupKey: 'WORKING_HOURS' | 'EVENT_TYPES';
+  groupKey: 'EVENT_TYPES';
   parentTypeCode: string;
   colorHex: string;
+  rawRecord: any;
   childItems?: OffEventRow[];
   syntheticEvent?: CalendarEvent & {
-    workingScheduleId?: string;
-    workingScheduleType?: string;
     eventTypeId?: string;
     code?: string;
   };
 }
 
-/**
- * Collapses the 4 internal attendance module keys into the 3 display scopes
- * (Student Class + Teacher Class share the single "Class" scope).
- */
 function collapseModulesToSettingsScopes(modules: AttendanceModuleKey[]): AttendanceScopeKey[] {
   const result: AttendanceScopeKey[] = [];
   if (modules.includes('class_attendance') || modules.includes('teacher_attendance')) {
@@ -67,9 +89,9 @@ function collapseModulesToSettingsScopes(modules: AttendanceModuleKey[]): Attend
 }
 
 /**
- * Attendance Off Events Control Panel
- * Reuses the exact Progress Reports parent/child DataTable pattern (expandOnRowClick + renderExpandedRow nested DataTable).
- * Parent rows = Event Types & Working Schedule Types; Child rows = Events & Working Schedules.
+ * Unified Calendar Events, Event Types & Attendance Off Rules Panel.
+ * Merges the former "Calendar Events & Types" and "Attendance Off Events" screens
+ * into one borderless, @container-responsive parent/child DataTable.
  */
 export default function ClassAttendanceOffEventsPanel({
   activeTenantId: propTenantId,
@@ -77,20 +99,16 @@ export default function ClassAttendanceOffEventsPanel({
   const { activeTenantId: contextTenantId } = useTenant();
   const activeTenantId = propTenantId !== undefined ? propTenantId : contextTenantId;
   const { showToast } = useToast() as any;
-  const { t, formatNumber } = useTranslation('classAttendanceOffEvents');
+  const { openDrawer, closeDrawer } = useRightSidebar() as any;
+  const { t, language, formatNumber } = useTranslation('classAttendanceOffEvents');
 
-  const [workingSchedules, setWorkingSchedules] = useState<any[]>(() =>
-    calendarWorkingSchedulesStore.getSchedules(activeTenantId) || []
-  );
-  const [scheduleKinds, setScheduleKinds] = useState<any[]>(() =>
-    calendarWorkingScheduleKindsStore.getKinds(activeTenantId) || []
-  );
   const [eventTypes, setEventTypes] = useState<any[]>(() =>
     calendarEventTypesStore.getEventTypes(activeTenantId) || []
   );
-  const [eventKinds, setEventKinds] = useState<any[]>(() =>
-    calendarEventKindsStore.getKinds(activeTenantId) || []
-  );
+  const [eventKinds, setEventKinds] = useState<any[]>(() => {
+    const existing = calendarEventKindsStore.getKinds(activeTenantId) || [];
+    return existing.length > 0 ? existing : FALLBACK_EVENT_KINDS;
+  });
   const [restrictions, setRestrictions] = useState<Record<string, any>>(() =>
     attendanceEventRestrictionsStore.getRestrictions(activeTenantId) || {}
   );
@@ -99,39 +117,63 @@ export default function ClassAttendanceOffEventsPanel({
     ...ALL_ATTENDANCE_SCOPES,
   ]);
   const [expandedRowIds, setExpandedRowIds] = useState<Set<string | number>>(() => new Set());
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: 'type' | 'event'; row: OffEventRow } | null>(null);
+  const [reassignTypeCode, setReassignTypeCode] = useState<string>('');
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const reloadDynamicTaxonomies = useCallback(() => {
-    setWorkingSchedules(calendarWorkingSchedulesStore.getSchedules(activeTenantId) || []);
-    setScheduleKinds(calendarWorkingScheduleKindsStore.getKinds(activeTenantId) || []);
     setEventTypes(calendarEventTypesStore.getEventTypes(activeTenantId) || []);
-    setEventKinds(calendarEventKindsStore.getKinds(activeTenantId) || []);
+    const existingKinds = calendarEventKindsStore.getKinds(activeTenantId) || [];
+    const seen = new Set(existingKinds.map((k: any) => String(k.value || k.id || '').toUpperCase()));
+    const merged = [...existingKinds];
+    FALLBACK_EVENT_KINDS.forEach((fb) => {
+      if (!seen.has(fb.value)) merged.push(fb);
+    });
+    setEventKinds(existingKinds.length > 0 ? merged : FALLBACK_EVENT_KINDS);
     setRestrictions(attendanceEventRestrictionsStore.getRestrictions(activeTenantId) || {});
+  }, [activeTenantId]);
+
+  // Initial reconciliation from live calendar events (matching legacy EventTypesPanel behavior)
+  useEffect(() => {
+    let active = true;
+    const reconcile = async () => {
+      try {
+        if (
+          masterCalendarStore.getEvents(activeTenantId).length === 0 &&
+          typeof navigator !== 'undefined' &&
+          navigator.onLine
+        ) {
+          await syncCalendarEventsFromServer(activeTenantId);
+        }
+        const reconciled = calendarEventTypesStore.reconcileCalendarEventsIntoEventTypes(activeTenantId);
+        if (active && Array.isArray(reconciled)) {
+          setEventTypes(reconciled);
+        }
+      } catch {
+        // Safe non-blocking fallback to cached taxonomies
+      }
+    };
+    void reconcile();
+    return () => {
+      active = false;
+    };
   }, [activeTenantId]);
 
   useEffect(() => {
     reloadDynamicTaxonomies();
 
-    const handleSchedulesUpdate = () =>
-      setWorkingSchedules(calendarWorkingSchedulesStore.getSchedules(activeTenantId) || []);
-    const handleScheduleKindsUpdate = () =>
-      setScheduleKinds(calendarWorkingScheduleKindsStore.getKinds(activeTenantId) || []);
     const handleEventTypesUpdate = () =>
       setEventTypes(calendarEventTypesStore.getEventTypes(activeTenantId) || []);
-    const handleEventKindsUpdate = () =>
-      setEventKinds(calendarEventKindsStore.getKinds(activeTenantId) || []);
+    const handleEventKindsUpdate = () => reloadDynamicTaxonomies();
     const handleRestrictionsUpdate = () =>
       setRestrictions(attendanceEventRestrictionsStore.getRestrictions(activeTenantId) || {});
 
-    window.addEventListener('spr_calendar_working_schedules_updated', handleSchedulesUpdate);
-    window.addEventListener('spr_calendar_working_schedule_kinds_updated', handleScheduleKindsUpdate);
     window.addEventListener('spr_calendar_event_types_updated', handleEventTypesUpdate);
     window.addEventListener('spr_calendar_event_kinds_updated', handleEventKindsUpdate);
     window.addEventListener('spr_attendance_event_restrictions_updated', handleRestrictionsUpdate);
     window.addEventListener('spr_tenant_changed', reloadDynamicTaxonomies);
 
     return () => {
-      window.removeEventListener('spr_calendar_working_schedules_updated', handleSchedulesUpdate);
-      window.removeEventListener('spr_calendar_working_schedule_kinds_updated', handleScheduleKindsUpdate);
       window.removeEventListener('spr_calendar_event_types_updated', handleEventTypesUpdate);
       window.removeEventListener('spr_calendar_event_kinds_updated', handleEventKindsUpdate);
       window.removeEventListener('spr_attendance_event_restrictions_updated', handleRestrictionsUpdate);
@@ -144,47 +186,199 @@ export default function ClassAttendanceOffEventsPanel({
     [selectedScopes]
   );
 
-  // Build Parent (Event Types / Working Types) -> Child (Events / Working Schedules) data
-  const parentRows = useMemo<OffEventRow[]>(() => {
-    const buildWorkingChildren = (typeCode: string, fallbackColor?: string): OffEventRow[] =>
-      (workingSchedules || [])
-        .filter((ws: any) => String(ws.type || '').toUpperCase() === typeCode)
-        .map((ws: any) => {
-          const itemId = String(ws.id || ws.code || ws.name);
-          const colorStyle = getEventColors(
-            { id: itemId, title: ws.name || '', category: 'WORKING_HOURS', color: ws.color || fallbackColor, startDate: '' },
-            activeTenantId
-          );
-          return {
-            rowId: `item_working_${itemId}`,
-            isParent: false,
-            id: itemId,
-            code: ws.code,
-            name: ws.name || ws.title || 'Working Schedule',
-            groupKey: 'WORKING_HOURS' as const,
-            parentTypeCode: typeCode,
-            colorHex: colorStyle.hex,
-            syntheticEvent: {
-              id: itemId,
-              workingScheduleId: ws.id,
-              workingScheduleType: typeCode,
-              code: ws.code,
-              title: ws.name || ws.title || '',
-              category: 'WORKING_HOURS',
-              type: typeCode || 'WORKING_HOURS',
-              color: ws.color || fallbackColor,
-              startDate: '',
-            },
-          };
-        });
+  // Refs for drawer handlers so drawer registration never goes stale
+  const eventKindsRef = useRef(eventKinds);
+  eventKindsRef.current = eventKinds;
+  const eventTypesRef = useRef(eventTypes);
+  eventTypesRef.current = eventTypes;
 
+  const handleSaveType = useCallback(
+    async (payload: {
+      mode: 'add' | 'edit';
+      oldValue?: string;
+      value: string;
+      label: string;
+      label_i18n: Record<string, string>;
+      color: string;
+    }): Promise<string | false> => {
+      if (!payload.label.trim()) {
+        showToast(t('validationNameRequired', 'Please enter a name before saving.'), 'error');
+        return false;
+      }
+      const existing = calendarEventKindsStore.getKinds(activeTenantId);
+      const duplicate = existing.find(
+        (k: any) =>
+          String(k.value || '').toUpperCase() === payload.value &&
+          (payload.mode === 'add' || String(k.value || '').toUpperCase() !== String(payload.oldValue || '').toUpperCase())
+      );
+      if (duplicate) {
+        showToast(t('validationDuplicateCode', 'An event type with this code already exists.'), 'error');
+        return false;
+      }
+
+      if (payload.mode === 'add') {
+        const created = calendarEventKindsStore.addKind(activeTenantId, {
+          value: payload.value,
+          label: payload.label,
+          label_i18n: payload.label_i18n,
+          color: payload.color,
+        });
+        showToast(
+          t('typeCreatedToast', 'Event type "{{name}}" created.', {
+            name: getLocalizedValue(payload.label_i18n, language) || payload.label,
+          }),
+          'success'
+        );
+        return String(created.value || payload.value).toUpperCase();
+      } else {
+        calendarEventKindsStore.updateKind(activeTenantId, String(payload.oldValue || payload.value), {
+          value: payload.value,
+          label: payload.label,
+          label_i18n: payload.label_i18n,
+          color: payload.color,
+        });
+        showToast(
+          t('typeUpdatedToast', 'Event type "{{name}}" updated.', {
+            name: getLocalizedValue(payload.label_i18n, language) || payload.label,
+          }),
+          'success'
+        );
+        return String(payload.value).toUpperCase();
+      }
+    },
+    [activeTenantId, language, showToast, t]
+  );
+
+  const handleDeleteTypeInline = useCallback(
+    async (code: string, replacementCode?: string): Promise<boolean> => {
+      const target = eventKindsRef.current.find(
+        (k: any) => String(k.value || k.id || '').toUpperCase() === code.toUpperCase()
+      );
+      const targetName = target ? getLocalizedValue(target.label_i18n, language) || target.label || code : code;
+      calendarEventKindsStore.deleteKind(activeTenantId, code, replacementCode || undefined);
+      showToast(t('typeDeletedToast', 'Event type "{{name}}" deleted.', { name: targetName }), 'success');
+      return true;
+    },
+    [activeTenantId, language, showToast, t]
+  );
+
+  const handleSaveEvent = useCallback(
+    async (payload: {
+      mode: 'add' | 'edit';
+      id?: string;
+      name: string;
+      name_i18n: Record<string, string>;
+      type: string;
+      color: string;
+      description: string;
+      description_i18n: Record<string, string>;
+      sourceEventId?: string;
+    }): Promise<boolean> => {
+      if (!payload.name.trim()) {
+        showToast(t('validationNameRequired', 'Please enter a name before saving.'), 'error');
+        return false;
+      }
+      if (!payload.type) {
+        showToast(t('validationTypeRequired', 'Please select an event type.'), 'error');
+        return false;
+      }
+
+      const displayName = getLocalizedValue(payload.name_i18n, language) || payload.name;
+      if (payload.mode === 'add') {
+        calendarEventTypesStore.addEventType(activeTenantId, {
+          name: payload.name,
+          name_i18n: payload.name_i18n,
+          type: payload.type,
+          color: payload.color,
+          description: payload.description,
+          description_i18n: payload.description_i18n,
+        } as any);
+        showToast(t('eventCreatedToast', 'Event "{{name}}" created.', { name: displayName }), 'success');
+      } else if (payload.id) {
+        calendarEventTypesStore.updateEventType(activeTenantId, payload.id, {
+          name: payload.name,
+          name_i18n: payload.name_i18n,
+          type: payload.type,
+          color: payload.color,
+          description: payload.description,
+          description_i18n: payload.description_i18n,
+        } as any);
+        const matchingCalEvents = masterCalendarStore
+          .getEvents(activeTenantId)
+          .filter(
+            (evt: any) =>
+              evt.eventTypeId === payload.id ||
+              evt.title === payload.name ||
+              String(evt.id) === String(payload.sourceEventId || payload.id)
+          );
+        if (matchingCalEvents.length > 0) {
+          void pushCalendarEventToServer(activeTenantId, matchingCalEvents);
+        }
+        showToast(t('eventUpdatedToast', 'Event "{{name}}" updated.', { name: displayName }), 'success');
+      }
+      return true;
+    },
+    [activeTenantId, language, showToast, t]
+  );
+
+  const DRAWER_KEY = 'calendar-event-rules-editor';
+
+  useDrawerRegistration(
+    DRAWER_KEY,
+    (params: URLSearchParams) => {
+      const mode = (params.get('mode') === 'edit-event' ? 'edit-event' : 'add-event') as EventRuleDrawerMode;
+      const targetId = params.get('id') || '';
+      const presetTypeCode = params.get('type') || '';
+      const manageTypes = params.get('manageTypes') === 'true';
+      const editTypeCode = params.get('editType') || '';
+
+      const initialData =
+        mode === 'edit-event' && targetId
+          ? eventTypesRef.current.find((et: any) => String(et.id) === String(targetId)) || null
+          : null;
+
+      return {
+        title: mode === 'edit-event' ? t('editEvent', 'Edit Event') : t('addEvent', 'Add Event'),
+        category: t('groupEvent', 'Calendar Event'),
+        width: 480,
+        content: (
+          <EventRulesDrawerForm
+            key={`${DRAWER_KEY}-${mode}-${targetId || presetTypeCode || editTypeCode || 'new'}-${Date.now()}`}
+            mode={mode}
+            initialData={initialData}
+            presetTypeCode={presetTypeCode}
+            initialManageTypesOpen={manageTypes}
+            initialEditTypeCode={editTypeCode}
+            eventKinds={eventKindsRef.current}
+            onSaveType={handleSaveType}
+            onDeleteType={handleDeleteTypeInline}
+            onSaveEvent={handleSaveEvent}
+            onCancel={() => closeDrawer()}
+          />
+        ),
+      };
+    },
+    [t, handleSaveType, handleDeleteTypeInline, handleSaveEvent, closeDrawer]
+  );
+
+  // Build Parent (Event Types) -> Child (Events) data
+  const parentRows = useMemo<OffEventRow[]>(() => {
     const buildEventChildren = (typeCode: string, fallbackColor?: string): OffEventRow[] =>
       (eventTypes || [])
         .filter((et: any) => String(et.type || '').toUpperCase() === typeCode)
         .map((et: any) => {
           const itemId = String(et.id || et.code || et.name);
+          const localizedName =
+            getLocalizedValue(et.name_i18n, language) || et.name || et.title || t('groupEvent', 'Calendar Event');
           const colorStyle = getEventColors(
-            { id: itemId, title: et.name || '', category: 'ACADEMIC_EVENT', type: typeCode, color: et.color || fallbackColor, startDate: '' },
+            {
+              id: itemId,
+              title: localizedName,
+              category: 'ACADEMIC_EVENT',
+              type: typeCode,
+              color: et.color || fallbackColor,
+              startDate: '',
+            },
             activeTenantId
           );
           return {
@@ -192,10 +386,11 @@ export default function ClassAttendanceOffEventsPanel({
             isParent: false,
             id: itemId,
             code: et.code,
-            name: et.name || et.title || 'Event',
+            name: localizedName,
             groupKey: 'EVENT_TYPES' as const,
             parentTypeCode: typeCode,
             colorHex: colorStyle.hex,
+            rawRecord: et,
             syntheticEvent: {
               id: itemId,
               eventTypeId: et.id,
@@ -209,10 +404,11 @@ export default function ClassAttendanceOffEventsPanel({
           };
         });
 
-    const eventParents: OffEventRow[] = (eventKinds || []).map((k: any) => {
+    return (eventKinds || []).map((k: any) => {
       const code = String(k.value || k.id || '').toUpperCase();
+      const localizedLabel = getLocalizedValue(k.label_i18n, language) || k.label || code;
       const colorStyle = getEventColors(
-        { id: code, title: k.label || code, category: code, type: code, color: k.color, startDate: '' },
+        { id: code, title: localizedLabel, category: code, type: code, color: k.color, startDate: '' },
         activeTenantId
       );
       return {
@@ -220,35 +416,17 @@ export default function ClassAttendanceOffEventsPanel({
         isParent: true,
         id: code,
         code,
-        name: k.label || code,
+        name: localizedLabel,
         groupKey: 'EVENT_TYPES',
         parentTypeCode: code,
         colorHex: colorStyle.hex,
+        rawRecord: k,
         childItems: buildEventChildren(code, k.color),
       };
     });
+  }, [eventKinds, eventTypes, activeTenantId, language, t]);
 
-    const workingParents: OffEventRow[] = (scheduleKinds || []).map((k: any) => {
-      const code = String(k.value || k.id || '').toUpperCase();
-      const colorStyle = getEventColors(
-        { id: code, title: k.label || code, category: 'WORKING_HOURS', color: k.color, startDate: '' },
-        activeTenantId
-      );
-      return {
-        rowId: `type_working_${code}`,
-        isParent: true,
-        id: code,
-        code,
-        name: k.label || code,
-        groupKey: 'WORKING_HOURS',
-        parentTypeCode: code,
-        colorHex: colorStyle.hex,
-        childItems: buildWorkingChildren(code, k.color),
-      };
-    });
-
-    return [...eventParents, ...workingParents];
-  }, [scheduleKinds, workingSchedules, eventKinds, eventTypes, activeTenantId]);
+  const totalEventsCount = useMemo(() => (eventTypes || []).length, [eventTypes]);
 
   const handleToggleExpand = useCallback((rowKey: string | number) => {
     setExpandedRowIds((prev) => {
@@ -329,7 +507,7 @@ export default function ClassAttendanceOffEventsPanel({
           auto_excuse: nextDisabled,
           code: row.code,
           eventName: row.name,
-          eventType: row.parentTypeCode || (row.groupKey === 'WORKING_HOURS' ? 'WORKING_HOURS' : 'ACADEMIC'),
+          eventType: row.parentTypeCode || 'ACADEMIC',
           disabledModules: nextModules,
         });
         showToast(
@@ -342,6 +520,56 @@ export default function ClassAttendanceOffEventsPanel({
     },
     [activeTenantId, activeExpandedModules, getRowDisabledModules, isRowOffInSelectedScopes, showToast, t]
   );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      if (deleteTarget.kind === 'type') {
+        const codeToDelete = deleteTarget.row.code || deleteTarget.row.id;
+        calendarEventKindsStore.deleteKind(activeTenantId, codeToDelete, reassignTypeCode || undefined);
+        showToast(
+          t('typeDeletedToast', 'Event type "{{name}}" deleted.', { name: deleteTarget.row.name }),
+          'success'
+        );
+      } else {
+        const target = deleteTarget.row.rawRecord;
+        const calEvents = masterCalendarStore.getEvents(activeTenantId);
+        const doomedCalEvents = calEvents.filter(
+          (evt: any) =>
+            (target?.name && evt.title === target.name) ||
+            evt.eventTypeId === deleteTarget.row.id ||
+            (target?.sourceEventId && String(evt.id) === String(target.sourceEventId))
+        );
+        calendarEventTypesStore.deleteEventType(activeTenantId, deleteTarget.row.id);
+        for (const evt of doomedCalEvents) {
+          void syncCalendarDeleteToServer(activeTenantId, String(evt.id), { deleteScope: 'ALL_EVENTS' });
+        }
+        showToast(
+          t('eventDeletedToast', 'Event "{{name}}" deleted.', { name: deleteTarget.row.name }),
+          'success'
+        );
+      }
+      setDeleteTarget(null);
+      setReassignTypeCode('');
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [activeTenantId, deleteTarget, reassignTypeCode, showToast, t]);
+
+  const reassignOptions = useMemo(() => {
+    if (!deleteTarget || deleteTarget.kind !== 'type') return [];
+    const targetCode = String(deleteTarget.row.code || deleteTarget.row.id).toUpperCase();
+    return [
+      { value: '', label: t('moveEventsNone', 'Unassigned') },
+      ...eventKinds
+        .filter((k: any) => String(k.value || k.id || '').toUpperCase() !== targetCode)
+        .map((k: any) => ({
+          value: String(k.value || k.id || '').toUpperCase(),
+          label: getLocalizedValue(k.label_i18n, language) || k.label || k.value,
+        })),
+    ];
+  }, [deleteTarget, eventKinds, language, t]);
 
   const renderScopesCell = useCallback(
     (row: OffEventRow) => {
@@ -379,6 +607,7 @@ export default function ClassAttendanceOffEventsPanel({
   const renderToggleCell = useCallback(
     (row: OffEventRow) => {
       const off = isRowOffInSelectedScopes(row);
+      const isChild = !row.isParent;
       return (
         <div className="flex items-center justify-end" data-no-row-click="true">
           <button
@@ -386,15 +615,17 @@ export default function ClassAttendanceOffEventsPanel({
             role="switch"
             aria-checked={off}
             onClick={() => handleToggleRow(row)}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-0 transition-colors duration-200 focus:outline-none ${
-              off ? 'theme-bg-danger' : 'theme-bg-elevated'
-            }`}
+            className={`relative inline-flex shrink-0 cursor-pointer rounded-full border-0 transition-colors duration-200 focus:outline-none ${
+              isChild ? 'h-5 w-9' : 'h-6 w-11'
+            } ${off ? 'theme-bg-danger' : 'theme-bg-elevated'}`}
             title={row.name}
           >
             <span
               aria-hidden="true"
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full theme-bg-surface shadow-sm transition duration-200 mt-0.5 ${
-                off ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
+              className={`pointer-events-none inline-block transform rounded-full theme-bg-surface shadow-sm transition duration-200 mt-0.5 ${
+                isChild
+                  ? `h-4 w-4 ${off ? 'translate-x-4.5 rtl:-translate-x-4.5' : 'translate-x-0.5 rtl:-translate-x-0.5'}`
+                  : `h-5 w-5 ${off ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'}`
               }`}
             />
           </button>
@@ -404,16 +635,85 @@ export default function ClassAttendanceOffEventsPanel({
     [handleToggleRow, isRowOffInSelectedScopes]
   );
 
+  const renderActionsCell = useCallback(
+    (row: OffEventRow) => {
+      const items: ActionMenuItem[] = row.isParent
+        ? [
+            {
+              id: 'add-event',
+              label: t('addEventUnderType', 'Add Event Under Type'),
+              icon: PlusIcon,
+              onClick: () => openDrawer(DRAWER_KEY, { mode: 'add-event', type: row.code || row.id }),
+            },
+            {
+              id: 'edit-type',
+              label: t('editEventType', 'Edit Event Type'),
+              icon: EditIcon,
+              onClick: () =>
+                openDrawer(DRAWER_KEY, {
+                  mode: 'add-event',
+                  type: row.code || row.id,
+                  manageTypes: 'true',
+                  editType: row.code || row.id,
+                }),
+            },
+            { label: 'divider', divider: true },
+            {
+              id: 'delete-type',
+              label: t('deleteEventType', 'Delete Event Type'),
+              icon: TrashIcon,
+              variant: 'danger',
+              onClick: () => {
+                setReassignTypeCode('');
+                setDeleteTarget({ kind: 'type', row });
+              },
+            },
+          ]
+        : [
+            {
+              id: 'edit-event',
+              label: t('editEvent', 'Edit Event'),
+              icon: EditIcon,
+              onClick: () => openDrawer(DRAWER_KEY, { mode: 'edit-event', id: row.id }),
+            },
+            { label: 'divider', divider: true },
+            {
+              id: 'delete-event',
+              label: t('deleteEvent', 'Delete Event'),
+              icon: TrashIcon,
+              variant: 'danger',
+              onClick: () => setDeleteTarget({ kind: 'event', row }),
+            },
+          ];
+
+      return (
+        <div className="flex items-center justify-center" data-no-row-click="true" onClick={(e) => e.stopPropagation()}>
+          <ActionMenu
+            align="right"
+            variant="ghost"
+            size="xs"
+            showChevron={false}
+            icon={DotsVerticalIcon}
+            buttonClassName="p-1.5 rounded-lg theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated"
+            items={items}
+            ariaLabel={t('colActions', 'Actions')}
+          />
+        </div>
+      );
+    },
+    [openDrawer, t]
+  );
+
   const parentColumns = useMemo<Column<OffEventRow>[]>(
     () => [
       {
         key: 'name',
         header: t('colName', 'Event Type / Event'),
-        headerClassName: 'w-[42%]',
+        headerClassName: 'w-[40%]',
         render: (row) => (
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
+              className="w-2.5 h-2.5 rounded-full shrink-0 border-0"
               style={{ backgroundColor: row.colorHex }}
             />
             <span className="text-xs @[520px]:text-sm font-bold theme-text-primary truncate">
@@ -426,55 +726,43 @@ export default function ClassAttendanceOffEventsPanel({
         ),
       },
       {
-        key: 'groupKey',
-        header: t('colGroup', 'Category'),
-        headerClassName: 'w-[22%]',
-        render: (row) => {
-          const isWorking = row.groupKey === 'WORKING_HOURS';
-          const Icon = isWorking ? ClockIcon : CalendarIcon;
-          return (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl theme-bg-app text-[11px] font-medium theme-text-secondary whitespace-nowrap">
-              <Icon className="w-3.5 h-3.5 theme-accent shrink-0" />
-              <span>
-                {isWorking
-                  ? t('groupWorking', 'Working Hours')
-                  : t('groupEvent', 'Calendar Event')}
-              </span>
-            </span>
-          );
-        },
-      },
-      {
         key: 'scopes',
         header: t('colScopes', 'Applies To'),
-        headerClassName: 'w-[20%]',
+        headerClassName: 'w-[28%]',
         sortable: false,
         render: renderScopesCell,
       },
       {
-        key: 'actions',
+        key: 'toggle',
         header: t('colAction', 'Attendance Off'),
-        headerClassName: 'w-[16%] text-right',
+        headerClassName: 'w-[20%] text-right',
         sortable: false,
         align: 'right',
         render: renderToggleCell,
       },
+      {
+        key: 'actions',
+        header: t('colActions', 'Actions'),
+        headerClassName: 'w-[12%] text-center',
+        sortable: false,
+        align: 'center',
+        render: renderActionsCell,
+      },
     ],
-    [formatNumber, renderScopesCell, renderToggleCell, t]
+    [formatNumber, renderActionsCell, renderScopesCell, renderToggleCell, t]
   );
 
-  // Nested child table columns matching parent column widths 1:1 (single-line event name only, zero description/sublabel)
   const childColumns = useMemo<Column<OffEventRow>[]>(
     () => [
       {
         key: 'name',
         header: '',
-        headerClassName: 'w-[42%]',
-        cellClassName: 'w-[42%] ps-8 sm:ps-10',
+        headerClassName: 'w-[40%]',
+        cellClassName: 'w-[40%] ps-8 sm:ps-10 !py-3',
         render: (row) => (
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              className="w-2 h-2 rounded-full shrink-0"
+              className="w-2 h-2 rounded-full shrink-0 border-0"
               style={{ backgroundColor: row.colorHex }}
             />
             <span className="text-xs font-medium theme-text-primary truncate">{row.name}</span>
@@ -482,51 +770,72 @@ export default function ClassAttendanceOffEventsPanel({
         ),
       },
       {
-        key: 'groupKey',
-        header: '',
-        headerClassName: 'w-[22%]',
-        cellClassName: 'w-[22%]',
-        render: () => null,
-      },
-      {
         key: 'scopes',
         header: '',
-        headerClassName: 'w-[20%]',
-        cellClassName: 'w-[20%]',
+        headerClassName: 'w-[28%]',
+        cellClassName: 'w-[28%] !py-3',
         sortable: false,
         render: renderScopesCell,
       },
       {
-        key: 'actions',
+        key: 'toggle',
         header: '',
-        headerClassName: 'w-[16%]',
-        cellClassName: 'w-[16%]',
+        headerClassName: 'w-[20%]',
+        cellClassName: 'w-[20%] !py-3',
         sortable: false,
         align: 'right',
         render: renderToggleCell,
       },
+      {
+        key: 'actions',
+        header: '',
+        headerClassName: 'w-[12%]',
+        cellClassName: 'w-[12%] !py-3',
+        sortable: false,
+        align: 'center',
+        render: renderActionsCell,
+      },
     ],
-    [renderScopesCell, renderToggleCell]
+    [renderActionsCell, renderScopesCell, renderToggleCell]
   );
 
   return (
     <div className="@container space-y-5 animate-fade-in text-start">
-      {/* Header Card with Reusable 3-Attendance Multi-Select Dropdown */}
+      {/* Unified Borderless Header Card with Create Actions & Filters */}
       <div className="p-4 @[520px]:p-5 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-4">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
-            <CalendarIcon className="w-5 h-5" />
+        <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
+              <CalendarIcon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm @[520px]:text-base font-bold theme-text-primary">
+                  {t('title', 'Calendar Events & Off Rules')}
+                </h3>
+                <span className="px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold theme-bg-app theme-text-secondary">
+                  {formatNumber(totalEventsCount, { useGrouping: false })}
+                </span>
+              </div>
+              <p className="text-xs theme-text-secondary mt-0.5 leading-relaxed">
+                {t(
+                  'subtitle',
+                  'Manage event types, calendar events, and which attendance registers turn off automatically for each.'
+                )}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm @[520px]:text-base font-bold theme-text-primary">
-              {t('title', 'Attendance Off Events')}
-            </h3>
-            <p className="text-xs theme-text-secondary mt-0.5 leading-relaxed">
-              {t(
-                'subtitle',
-                'Select which attendance modules apply and toggle event types or individual events to turn attendance off.'
-              )}
-            </p>
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <CustomButton
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={PlusIcon}
+              onClick={() => openDrawer(DRAWER_KEY, { mode: 'add-event' })}
+            >
+              {t('addEvent', 'Add Event')}
+            </CustomButton>
           </div>
         </div>
 
@@ -537,18 +846,16 @@ export default function ClassAttendanceOffEventsPanel({
             onChange={setSelectedScopes}
             size="md"
           />
-          {parentRows.length > 0 && (
-            <CustomInput
-              value={searchQuery}
-              onChange={(val: string) => setSearchQuery(val)}
-              placeholder={t('searchPlaceholder', 'Search event types or events...')}
-              icon={SearchIcon}
-            />
-          )}
+          <CustomInput
+            value={searchQuery}
+            onChange={(val: string) => setSearchQuery(val)}
+            placeholder={t('searchPlaceholder', 'Search event types or events...')}
+            icon={SearchIcon}
+          />
         </div>
       </div>
 
-      {/* Parent / Child DataTable (Reusing Progress Reports renderExpandedRow + nested DataTable pattern) */}
+      {/* Unified Parent/Child DataTable */}
       {parentRows.length === 0 ? (
         <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-hidden">
           <EmptyState
@@ -556,10 +863,10 @@ export default function ClassAttendanceOffEventsPanel({
             size="md"
             icon={CalendarIcon}
             iconVariant="accent"
-            title={t('emptyTitle', 'No Working Hours or Event Types Configured')}
+            title={t('emptyTitle', 'No Event Types Configured')}
             description={t(
               'emptyDescription',
-              'Add Working Hours & Types or Calendar Events & Types in Institution Settings to manage attendance off rules here.'
+              'Add an event type and calendar events to organize your schedule and manage attendance off rules here.'
             )}
           />
         </div>
@@ -574,17 +881,25 @@ export default function ClassAttendanceOffEventsPanel({
             expandedRowIds={expandedRowIds}
             onToggleExpand={handleToggleExpand}
             expandedDividerClassName="hidden"
-            rowClassName={(row: OffEventRow) =>
-              expandedRowIds.has(row.rowId)
-                ? '[&>td]:!border-b-0 [&>td]:!shadow-[inset_0_1px_0_0_var(--accent-main)]'
-                : ''
-            }
+            rowClassName={(row: OffEventRow, idx: number) => {
+              const isSelfExpanded = expandedRowIds.has(row.rowId);
+              const prevRow = idx > 0 ? filteredParents[idx - 1] : null;
+              const isAfterExpanded = Boolean(prevRow && expandedRowIds.has(prevRow.rowId));
+
+              if (isSelfExpanded) {
+                return '[&>td]:!shadow-[inset_0_1.5px_0_0_var(--accent-main),inset_0_-1px_0_0_color-mix(in_srgb,var(--accent-main)_45%,transparent)]';
+              }
+              if (isAfterExpanded) {
+                return '[&>td]:!shadow-[inset_0_1.5px_0_0_var(--accent-main)]';
+              }
+              return '';
+            }}
             renderExpandedRow={(parent) => {
               const items = parent.childItems || [];
               if (items.length === 0) {
                 return (
-                  <div className="py-3 px-8 text-xs theme-text-secondary">
-                    {t('noSearchResults', 'No matching event types or events found.')}
+                  <div className="py-3.5 px-8 text-xs theme-text-secondary">
+                    {t('emptyChildren', 'No events added under this type yet.')}
                   </div>
                 );
               }
@@ -592,7 +907,7 @@ export default function ClassAttendanceOffEventsPanel({
                 <DataTable
                   nested={true}
                   hideHeader={true}
-                  compact={true}
+                  compact={false}
                   transparent={true}
                   sortable={false}
                   columns={childColumns}
@@ -607,6 +922,62 @@ export default function ClassAttendanceOffEventsPanel({
             emptyTitle={t('noSearchResults', 'No matching event types or events found.')}
           />
         </div>
+      )}
+
+      {/* Confirm Delete Modal */}
+      {deleteTarget && (
+        <ConfirmModal
+          isOpen={Boolean(deleteTarget)}
+          onClose={() => !isDeleting && setDeleteTarget(null)}
+          onConfirm={handleConfirmDelete}
+          confirmLoading={isDeleting}
+          title={
+            deleteTarget.kind === 'type'
+              ? t('confirmDeleteTypeTitle', 'Delete Event Type')
+              : t('confirmDeleteEventTitle', 'Delete Event')
+          }
+          subtitle={
+            deleteTarget.kind === 'type'
+              ? t(
+                  'confirmDeleteTypeSubtitle',
+                  'Are you sure you want to delete "{{name}}"? Existing events under it can be moved to another type.',
+                  { name: deleteTarget.row.name }
+                )
+              : t(
+                  'confirmDeleteEventSubtitle',
+                  'Are you sure you want to permanently delete "{{name}}"? This also removes matching synced calendar presets.',
+                  { name: deleteTarget.row.name }
+                )
+          }
+          confirmText={t('delete', 'Delete')}
+          cancelText={t('cancel', 'Cancel')}
+          confirmVariant="danger"
+          confirmIcon={TrashIcon}
+          summaryItems={
+            deleteTarget.kind === 'type'
+              ? [
+                  {
+                    label: t('affectedEventsCount', 'Affected events'),
+                    value: formatNumber(deleteTarget.row.childItems?.length || 0, { useGrouping: false }),
+                  },
+                ]
+              : undefined
+          }
+        >
+          {deleteTarget.kind === 'type' &&
+            (deleteTarget.row.childItems?.length || 0) > 0 && (
+              <div className="pt-2">
+                <CustomSelect
+                  label={t('moveEventsToLabel', 'Move existing events to')}
+                  options={reassignOptions}
+                  value={reassignTypeCode}
+                  onChange={(val: any) => setReassignTypeCode(String(val || ''))}
+                  searchable={false}
+                  size="sm"
+                />
+              </div>
+            )}
+        </ConfirmModal>
       )}
     </div>
   );

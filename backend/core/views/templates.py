@@ -265,13 +265,31 @@ class CustomDocxTemplateViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
+        """
+        Idempotent upsert strictly isolated by tenant/ownership queryset.
+        Prevents cross-tenant template overwrites when identical client IDs are sent.
+        """
         template_id = request.data.get('id')
-        if template_id and CustomDocxTemplate.objects.filter(id=template_id).exists():
-            instance = CustomDocxTemplate.objects.get(id=template_id)
-            serializer = self.get_serializer(instance, data=request.data, partial=True)
-            serializer.is_valid(raise_exception=True)
-            self.perform_update(serializer)
-            return Response(serializer.data, status=status.HTTP_200_OK)
+        if template_id:
+            authorized_instance = self.get_queryset().filter(id=template_id).first()
+            if authorized_instance:
+                is_super = getattr(request.user, 'user_type', '').upper() == 'SUPER_ADMIN' or request.user.is_superuser
+                if authorized_instance.is_global_sticky and not is_super:
+                    return Response(
+                        {'detail': 'Permission denied. Only Super Admin can modify global sticky templates.'},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
+                serializer = self.get_serializer(authorized_instance, data=request.data, partial=True)
+                serializer.is_valid(raise_exception=True)
+                self.perform_update(serializer)
+                return Response(serializer.data, status=status.HTTP_200_OK)
+
+            # Reject cross-tenant ID collisions instead of silently overwriting or leaking existence
+            if CustomDocxTemplate.objects.filter(id=template_id).exists():
+                return Response(
+                    {'detail': 'Permission denied. Template ID belongs to another workspace.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -294,7 +312,11 @@ class CustomDocxTemplateViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         is_super = getattr(self.request.user, 'user_type', '').upper() == 'SUPER_ADMIN' or self.request.user.is_superuser
-        if is_super and ('is_global_sticky' in self.request.data or 'isGlobalSticky' in self.request.data):
+        if not is_super:
+            # Never allow non-super-admin users to escalate or clear global sticky status
+            serializer.save(is_global_sticky=serializer.instance.is_global_sticky)
+            return
+        if 'is_global_sticky' in self.request.data or 'isGlobalSticky' in self.request.data:
             raw_val = self.request.data.get('is_global_sticky')
             if raw_val is None:
                 raw_val = self.request.data.get('isGlobalSticky')

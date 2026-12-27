@@ -35,6 +35,7 @@ export interface SectionControlViewProps {
   forcedUser?: string;
   forcedAcademy?: string;
   hideTabs?: boolean;
+  hideTargetSelector?: boolean;
 }
 
 export const SectionControlView: React.FC<SectionControlViewProps> = ({
@@ -45,6 +46,7 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({
   forcedUser,
   forcedAcademy,
   hideTabs = false,
+  hideTargetSelector = false,
 }) => {
   const { t, formatNumber } = useSectionTranslation();
   const {
@@ -165,10 +167,16 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({
     if (!searchFilter.trim()) return categories.length > 0;
     const q = searchFilter.toLowerCase();
     const checkMatch = (item: any): boolean => {
+      const localizedTitle = t(`features.${item.section_key}`, item.title || '');
+      const localizedDesc = item.description
+        ? t(`descriptions.${item.section_key}`, item.description)
+        : '';
       if (
         item.section_key?.toLowerCase().includes(q) ||
         item.title?.toLowerCase().includes(q) ||
-        (item.description || '').toLowerCase().includes(q)
+        localizedTitle.toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q) ||
+        localizedDesc.toLowerCase().includes(q)
       ) {
         return true;
       }
@@ -176,7 +184,7 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({
     };
 
     return categories.some((cat) => cat.sections.some(checkMatch));
-  }, [categories, searchFilter]);
+  }, [categories, searchFilter, t]);
 
   // Real-time authoritative feature stats across all active sections
   const featureStats = useMemo(() => {
@@ -252,6 +260,7 @@ export const SectionControlView: React.FC<SectionControlViewProps> = ({
         modifiedCount={modifiedCount}
         categories={categories}
         modifiedFlags={modifiedFlags}
+        hideTargetSelector={hideTargetSelector}
       />
 
       {/* 3. Main Content Viewport */}

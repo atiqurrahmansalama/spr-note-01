@@ -8,11 +8,18 @@ import DateRangePicker from '@/components/selectors/DateRangePicker';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   ScaleIcon,
-  PrinterIcon,
   DownloadIcon,
   CheckCircleIcon,
   AlertTriangleIcon,
 } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import {
+  FINANCE_LEDGER_REPORT_SCOPE_ID,
+  buildFinanceReportDocLabRecord,
+  registerFinanceDocLabScopes,
+} from '../../docLabSchemas';
+
+registerFinanceDocLabScopes();
 import { useFinanceTranslation } from '../../locales';
 import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -218,9 +225,32 @@ export const TrialBalanceReport: React.FC<TrialBalanceReportProps> = ({
             >
               {t('exportCsv', 'Export CSV')}
             </CustomButton>
-            <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-              {t('printReceipt', 'Print')}
-            </CustomButton>
+            <DocLabPrintButton
+              scopeId={FINANCE_LEDGER_REPORT_SCOPE_ID}
+              size="sm"
+              variant="sub"
+              label={t('printReceipt', 'Print')}
+              title={t('trialBalance', 'Trial Balance')}
+              disabled={!filteredAccounts.length}
+              records={
+                filteredAccounts.length
+                  ? [
+                      buildFinanceReportDocLabRecord({
+                        title: t('trialBalance', 'Trial Balance'),
+                        period: `${startDate || 'All'} to ${endDate || 'Current'}`,
+                        headers: ['Code', 'Account Head', 'Category', 'Debit', 'Credit'],
+                        rows: filteredAccounts.map((acc) => [
+                          acc.code,
+                          acc.name,
+                          acc.category,
+                          acc.debit > 0 ? formatMoney(acc.debit) : '—',
+                          acc.credit > 0 ? formatMoney(acc.credit) : '—',
+                        ]),
+                      }),
+                    ]
+                  : []
+              }
+            />
           </div>
         }
       />

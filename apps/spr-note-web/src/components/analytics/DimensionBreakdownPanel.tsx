@@ -120,7 +120,7 @@ export const DimensionBreakdownPanel: React.FC<DimensionBreakdownPanelProps> = (
               {emptyMessage}
             </div>
           ) : (
-            <div className="space-y-2.5 flex-1 overflow-y-auto min-h-[140px] pr-1 scrollbar-thin">
+            <div className="space-y-2.5 flex-1 overflow-y-auto min-h-[140px] pr-1">
               {items.map((item, idx) => {
                 const label = item.label || item.sessionName || `Segment ${idx + 1}`;
                 const val = getValue(item);

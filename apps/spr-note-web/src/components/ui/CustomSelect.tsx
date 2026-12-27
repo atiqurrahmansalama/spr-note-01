@@ -13,6 +13,8 @@ export interface SelectOption {
   description?: string;
   desc?: string;
   subLabel?: string;
+  indent?: boolean;
+  checked?: boolean;
   typeLabel?: string;
   badge?: string;
   [key: string]: any;
@@ -419,7 +421,9 @@ export default function CustomSelect({
             const optDesc =
               typeof opt === 'object' && opt !== null && showDescription ? opt.description || opt.desc : null;
             const isSelected = isMultiple
-              ? currentValues.includes(String(optVal))
+              ? typeof opt === 'object' && opt !== null && typeof opt.checked === 'boolean'
+                ? opt.checked
+                : currentValues.includes(String(optVal))
               : String(optVal) === String(value);
 
             if (compactMode) {
@@ -451,7 +455,9 @@ export default function CustomSelect({
                 key={idx}
                 type="button"
                 onClick={() => handleSelect(opt)}
-                className={`w-full ${itemPaddingClass} transition-colors flex items-center justify-between cursor-pointer group/item border-0 ${
+                className={`w-full ${itemPaddingClass} ${
+                  typeof opt === 'object' && opt !== null && opt.indent ? 'ps-7' : ''
+                } transition-colors flex items-center justify-between cursor-pointer group/item border-0 ${
                   isSelected
                     ? 'theme-bg-accent theme-accent-text font-bold shadow-xs'
                     : 'hover:bg-[var(--accent-main)]/15 hover:theme-accent theme-text-primary'

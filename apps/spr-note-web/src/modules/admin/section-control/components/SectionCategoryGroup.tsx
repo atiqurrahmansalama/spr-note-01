@@ -92,18 +92,26 @@ export interface SectionCategoryGroupProps {
 /**
  * Recursively checks if a section or any of its nested descendants match the search query
  */
-function matchesSearchRecursive(item: SectionItem, query: string): boolean {
+function matchesSearchRecursive(
+  item: SectionItem,
+  query: string,
+  tFn?: (key: string, fallback?: string) => string
+): boolean {
   if (!query.trim()) return true;
   const q = query.toLowerCase().trim();
+  const localizedTitle = tFn ? tFn(`features.${item.section_key}`, item.title) : '';
+  const localizedDesc = tFn && item.description ? tFn(`descriptions.${item.section_key}`, item.description) : '';
   const matchSelf =
     Boolean(item.section_key && item.section_key.toLowerCase().includes(q)) ||
     Boolean(item.title && item.title.toLowerCase().includes(q)) ||
-    Boolean(item.description && item.description.toLowerCase().includes(q));
+    Boolean(localizedTitle && localizedTitle.toLowerCase().includes(q)) ||
+    Boolean(item.description && item.description.toLowerCase().includes(q)) ||
+    Boolean(localizedDesc && localizedDesc.toLowerCase().includes(q));
 
   if (matchSelf) return true;
 
   if (item.children && item.children.length > 0) {
-    return item.children.some((child) => matchesSearchRecursive(child, q));
+    return item.children.some((child) => matchesSearchRecursive(child, q, tFn));
   }
   return false;
 }
@@ -152,14 +160,14 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
   const childrenCount = section.children ? section.children.length : 0;
 
   // Auto-expand if active search matches any descendant
+  const { t, formatNumber } = useSectionTranslation();
   const childMatchesSearch = Boolean(
     searchFilter.trim() &&
-      section.children?.some((child) => matchesSearchRecursive(child, searchFilter))
+      section.children?.some((child) => matchesSearchRecursive(child, searchFilter, t))
   );
 
   // Expanded if search matches descendant or user clicked to expand
   const isExpanded = childMatchesSearch || Boolean(expandedMap[section.section_key]);
-  const { t, formatNumber } = useSectionTranslation();
   const nodeRef = useRef<HTMLDivElement>(null);
 
   const handleExpandAndScroll = () => {
@@ -179,7 +187,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
 
   const visibleChildren =
     searchFilter.trim() && section.children
-      ? section.children.filter((c) => matchesSearchRecursive(c, searchFilter))
+      ? section.children.filter((c) => matchesSearchRecursive(c, searchFilter, t))
       : section.children || [];
 
   const borderClass =
@@ -246,7 +254,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
                 <div key={group.groupTitle} className="space-y-1.5">
                   <div className="px-1 pt-0.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary opacity-85 block">
-                      {group.groupTitle}
+                      {t(`widgetGroups.${group.groupTitle}`, group.groupTitle)}
                     </span>
                   </div>
                   <div className="space-y-1.5">
@@ -319,6 +327,7 @@ const SectionTreeNode: React.FC<SectionTreeNodeProps> = ({
                       hasLocalMod={modifiedQuotas?.[cfg.quotaKey] !== undefined}
                       parentActive={groupActive}
                       multiModeEnabled={groupActive && multiEnabled}
+                      hideDescription={hideDescriptions}
                       onChange={onQuotaChange}
                     />
                   );
@@ -356,7 +365,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
   };
 
   const filteredSections = category.sections.filter((sec) =>
-    matchesSearchRecursive(sec, searchFilter)
+    matchesSearchRecursive(sec, searchFilter, t)
   );
 
   if (filteredSections.length === 0) return null;
@@ -366,7 +375,7 @@ export const SectionCategoryGroup: React.FC<SectionCategoryGroupProps> = ({
       {/* Category Header Row */}
       <div className="pb-1 px-1">
         <h3 className="text-xs font-bold uppercase tracking-wider theme-text-secondary flex items-center gap-2">
-          <span>{category.title}</span>
+          <span>{t(`categories.${category.key}`, category.title)}</span>
         </h3>
       </div>
 

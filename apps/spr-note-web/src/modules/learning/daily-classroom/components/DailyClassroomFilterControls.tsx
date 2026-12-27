@@ -8,6 +8,7 @@ import ClassPeriodSwitcherBar from './ClassPeriodSwitcherBar';
 import { classroomSettings, calendarSettings } from '@/stores';
 import { getSystemTimezone } from '@/constants/calendarConstants';
 import { useAcademicData } from '@/hooks/useAcademicData';
+import { useTranslation } from '@/i18n';
 import { useClassroomTimezone } from '../hooks';
 
 export interface DailyClassroomFilterProps {
@@ -290,6 +291,7 @@ export default function DailyClassroomFilterControls({
   getPeriodSubtitle = filterProps?.getPeriodSubtitle,
 }: DailyClassroomFilterControlsProps) {
   const academicData: any = useAcademicData() || {};
+  const { t } = useTranslation('progressReports');
 
   // Unified Classroom Timezone resolution (configured via /admin-tools/classroom-date-timezone)
   const { isTimezoneEnabled, effectiveTimezone, timezoneLink } = useClassroomTimezone();
@@ -399,15 +401,15 @@ export default function DailyClassroomFilterControls({
   const scopeItems: FilterBoxScopeItem[] = useMemo(() => {
     const items: FilterBoxScopeItem[] = [];
     if (moveDateToSecondary && hasDateControl && selectedDate) {
-      items.push({ label: 'Date', value: selectedDate });
+      items.push({ label: t('dateShort', 'Date'), value: selectedDate });
     }
-    if (activeDepartmentLabel) items.push({ label: 'Dept', value: activeDepartmentLabel });
-    if (activeClassLabel) items.push({ label: 'Class', value: activeClassLabel });
-    if (activeSectionLabel) items.push({ label: 'Sec', value: activeSectionLabel });
-    if (activeGroupLabel) items.push({ label: 'Group', value: activeGroupLabel });
-    if (activeTeacherLabel) items.push({ label: 'Teacher', value: activeTeacherLabel });
+    if (activeDepartmentLabel) items.push({ label: t('deptShort', 'Dept'), value: activeDepartmentLabel });
+    if (activeClassLabel) items.push({ label: t('classShort', 'Class'), value: activeClassLabel });
+    if (activeSectionLabel) items.push({ label: t('secShort', 'Sec'), value: activeSectionLabel });
+    if (activeGroupLabel) items.push({ label: t('groupShort', 'Group'), value: activeGroupLabel });
+    if (activeTeacherLabel) items.push({ label: t('teacherShort', 'Teacher'), value: activeTeacherLabel });
     return items;
-  }, [moveDateToSecondary, hasDateControl, selectedDate, activeDepartmentLabel, activeClassLabel, activeSectionLabel, activeGroupLabel, activeTeacherLabel]);
+  }, [t, moveDateToSecondary, hasDateControl, selectedDate, activeDepartmentLabel, activeClassLabel, activeSectionLabel, activeGroupLabel, activeTeacherLabel]);
 
   const isUnifiedTop = layoutMode === 'unified_top';
   const effectiveStudent = studentControl || searchControl;
@@ -478,7 +480,7 @@ export default function DailyClassroomFilterControls({
         label={teacherLabel}
         placeholder={teacherPlaceholder}
         allowAll={allowAllTeachers}
-        allLabel="All Teachers"
+        allLabel={t('allTeachers', 'All Teachers')}
         hideDesignation={true}
         size="md"
       />
@@ -516,6 +518,10 @@ export default function DailyClassroomFilterControls({
       classPlaceholder={classPlaceholder}
       sectionPlaceholder={sectionPlaceholder}
       groupPlaceholder={groupPlaceholder}
+      allDepartmentLabel={t('allDepartments', 'All Departments')}
+      allClassLabel={t('allClasses', 'All Classes')}
+      allSectionLabel={t('allSections', 'All Sections')}
+      allGroupLabel={t('allGroups', 'All Groups')}
       size="md"
       leadingSlot={moveDateToSecondary && hasDateControl ? dateControlNode : undefined}
       trailingSlot={isUnifiedTop ? dateControlNode : teacherControlNode}
@@ -584,6 +590,10 @@ export default function DailyClassroomFilterControls({
       classPlaceholder={classPlaceholder}
       sectionPlaceholder={sectionPlaceholder}
       groupPlaceholder={groupPlaceholder}
+      allDepartmentLabel={t('allDepartments', 'All Departments')}
+      allClassLabel={t('allClasses', 'All Classes')}
+      allSectionLabel={t('allSections', 'All Sections')}
+      allGroupLabel={t('allGroups', 'All Groups')}
       size="md"
     />
   ) : (

@@ -100,7 +100,12 @@ export function useSectionControl(options: UseSectionControlOptions = {}) {
   });
 
   const selectedRole = useMemo(() => {
-    if (isolatedMode) return forcedRole || localRole;
+    if (isolatedMode) {
+      if (forcedRole) return forcedRole;
+      if (localRole) return localRole;
+      const nonSuper = dbRoles.filter((r) => r.code?.toUpperCase() !== 'SUPER_ADMIN');
+      return nonSuper.length > 0 ? nonSuper[0].code : '';
+    }
     const roleParam = searchParams.get('role');
     if (roleParam && roleParam.toUpperCase() !== 'SUPER_ADMIN') return roleParam;
     const nonSuperRoles = dbRoles.filter((r) => r.code?.toUpperCase() !== 'SUPER_ADMIN');

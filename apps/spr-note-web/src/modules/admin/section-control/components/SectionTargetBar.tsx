@@ -42,6 +42,7 @@ export interface SectionTargetBarProps {
   modifiedCount?: number;
   categories?: SectionCategory[];
   modifiedFlags?: Record<string, boolean>;
+  hideTargetSelector?: boolean;
 }
 
 export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
@@ -73,6 +74,7 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
   modifiedCount = 0,
   categories = [],
   modifiedFlags = {},
+  hideTargetSelector = false,
 }) => {
   const { t, formatNumber } = useSectionTranslation();
   const rolesScrollRef = useHorizontalScroll();
@@ -101,13 +103,12 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
   );
   const activeUserName = currentUser?.name || currentUser?.first_name;
 
-  const roleList: Array<{ id: string; label: string; name?: string }> = useMemo(() => {
+  const roleOptions = useMemo(() => {
     return dbRoles
       .filter((r) => r.code?.toUpperCase() !== 'SUPER_ADMIN')
       .map((r) => ({
-        id: r.code,
-        label: r.code,
-        name: r.name,
+        value: r.code,
+        label: r.name || r.label || r.code,
       }));
   }, [dbRoles]);
 
@@ -242,44 +243,11 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
         </div>
       )}
 
-      {/* 2. Target Role Scope: Scrollable Role Pills (Left) + Search & Stats More Button (Right) */}
+      {/* 2. Target Role Scope: Search-only inside single-role drawer, or FilterBox dropdown + Search when browsing all roles */}
       {activeScope === 'role' && (
-        <div className="flex flex-col @[760px]:flex-row @[760px]:items-center justify-between gap-3 w-full">
-          <div className="flex flex-col @[520px]:flex-row @[520px]:items-center gap-2.5 @[520px]:gap-3 min-w-0 flex-1">
-            <span className="text-xs font-bold theme-text-secondary uppercase tracking-wider shrink-0">
-              {t('targets.targetRole', 'Target Role:')}
-            </span>
-            <div
-              ref={rolesScrollRef}
-              className="flex items-center gap-2 overflow-x-auto min-w-0 flex-1 scrollbar-none py-0.5 cursor-grab active:cursor-grabbing select-none touch-pan-x overscroll-x-contain"
-              style={{ WebkitOverflowScrolling: 'touch' }}
-            >
-              {roleList.length === 0 ? (
-                <span className="text-xs theme-text-secondary italic">
-                  {t('targets.noRolesFound', 'No roles found')}
-                </span>
-              ) : (
-                roleList.map((roleObj) => {
-                  const isSelected = selectedRole === roleObj.id;
-                  return (
-                    <CustomButton
-                      key={roleObj.id}
-                      size="sm"
-                      variant={isSelected ? 'primary' : 'sub'}
-                      onClick={() => onSelectRole(roleObj.id)}
-                      title={roleObj.name || roleObj.label}
-                      className="shrink-0 text-xs select-none max-w-[120px]"
-                    >
-                      <span className="truncate">{roleObj.label}</span>
-                    </CustomButton>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 w-full @[760px]:w-auto shrink-0">
-            <div className="flex-1 @[760px]:flex-none @[760px]:w-80 min-w-0">
+        hideTargetSelector ? (
+          <div className="flex items-center gap-2 w-full">
+            <div className="flex-1 min-w-0">
               <SectionSearchInput value={searchFilter} onChange={onSearchFilterChange} />
             </div>
             <SectionStatsMetaCard
@@ -295,7 +263,60 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
               modifiedCount={modifiedCount}
             />
           </div>
-        </div>
+        ) : (
+        <FilterBox
+          showCardWrapper={false}
+          collapsible={false}
+          className="w-full !p-0"
+          primaryRow={
+            <div className="space-y-2.5 w-full">
+              <div className="min-w-0">
+                <CustomSelect
+                  label={t('targets.targetRole', 'Target Role')}
+                  options={roleOptions}
+                  value={selectedRole}
+                  onChange={(val) => onSelectRole(String(val))}
+                  placeholder={t('targets.noRolesFound', 'Select target role...')}
+                  searchable={false}
+                  size="md"
+                />
+              </div>
+
+              <div className="min-w-0 flex items-end gap-2">
+                <div className="flex-1 min-w-0">
+                  <CustomInput
+                    label={t('targets.searchFeatures', 'Search Features')}
+                    type="search"
+                    size="md"
+                    value={searchFilter}
+                    onChange={(val: any) =>
+                      onSearchFilterChange(typeof val === 'string' ? val : val?.target?.value || '')
+                    }
+                    placeholder={t('search.placeholder', 'Filter features & modules...')}
+                    clearable={true}
+                  />
+                </div>
+                <SectionStatsMetaCard
+                  activeScope={activeScope}
+                  totalCount={totalSectionsCount}
+                  enabledCount={enabledSectionsCount}
+                  disabledCount={disabledSectionsCount}
+                  percentage={activePercentage}
+                  activeRole={selectedRole}
+                  activeRoleName={activeRoleName}
+                  categories={categories}
+                  modifiedFlags={modifiedFlags}
+                  modifiedCount={modifiedCount}
+                  className="shrink-0 mb-[1px]"
+                />
+              </div>
+            </div>
+          }
+          scopeItems={[]}
+          scopeLabel=""
+          hasActiveFilters={false}
+        />
+        )
       )}
 
       {/* 3. Target Academy Scope: Reusable FilterBox with Target Academy, Role Scopes, User Overrides & Search Features */}
@@ -399,45 +420,13 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
         />
       )}
 
-      {/* 4. Target User Scope: Reusable FilterBox (no Selected User ID, no Clear Search text) */}
+      {/* 4. Target User Scope: Search-only inside single-user drawer, or Reusable FilterBox with User Selector */}
       {activeScope === 'user' && (
-        <FilterBox
-          showCardWrapper={false}
-          collapsible={false}
-          className="w-full !p-0"
-          primaryRow={
-            <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-2.5 @[480px]:gap-3 w-full items-end">
-              <div className="min-w-0">
-                <CustomSelect
-                  label={t('targets.targetUser', 'Target User')}
-                  options={userOptions}
-                  value={selectedUser}
-                  onChange={(val) => onSelectUser(String(val))}
-                  placeholder={t('targets.userSearchPlaceholder', 'Select target user...')}
-                  searchable={false}
-                  size="md"
-                />
-              </div>
-
-              <div className="min-w-0">
-                <CustomInput
-                  label={t('targets.searchFeatures', 'Search Features')}
-                  type="search"
-                  size="md"
-                  value={searchFilter}
-                  onChange={(val: any) =>
-                    onSearchFilterChange(typeof val === 'string' ? val : val?.target?.value || '')
-                  }
-                  placeholder={t('search.placeholder', 'Filter features & modules...')}
-                  clearable={true}
-                />
-              </div>
+        hideTargetSelector ? (
+          <div className="flex items-center gap-2 w-full">
+            <div className="flex-1 min-w-0">
+              <SectionSearchInput value={searchFilter} onChange={onSearchFilterChange} />
             </div>
-          }
-          scopeItems={[]}
-          scopeLabel=""
-          hasActiveFilters={false}
-          footerActions={
             <SectionStatsMetaCard
               activeScope={activeScope}
               totalCount={totalSectionsCount}
@@ -450,8 +439,61 @@ export const SectionTargetBar: React.FC<SectionTargetBarProps> = ({
               modifiedFlags={modifiedFlags}
               modifiedCount={modifiedCount}
             />
+          </div>
+        ) : (
+        <FilterBox
+          showCardWrapper={false}
+          collapsible={false}
+          className="w-full !p-0"
+          primaryRow={
+            <div className="space-y-2.5 w-full">
+              <div className="min-w-0">
+                <CustomSelect
+                  label={t('targets.targetUser', 'Target User')}
+                  options={userOptions}
+                  value={selectedUser}
+                  onChange={(val) => onSelectUser(String(val))}
+                  placeholder={t('targets.userSearchPlaceholder', 'Select target user...')}
+                  searchable={true}
+                  size="md"
+                />
+              </div>
+
+              <div className="min-w-0 flex items-end gap-2">
+                <div className="flex-1 min-w-0">
+                  <CustomInput
+                    label={t('targets.searchFeatures', 'Search Features')}
+                    type="search"
+                    size="md"
+                    value={searchFilter}
+                    onChange={(val: any) =>
+                      onSearchFilterChange(typeof val === 'string' ? val : val?.target?.value || '')
+                    }
+                    placeholder={t('search.placeholder', 'Filter features & modules...')}
+                    clearable={true}
+                  />
+                </div>
+                <SectionStatsMetaCard
+                  activeScope={activeScope}
+                  totalCount={totalSectionsCount}
+                  enabledCount={enabledSectionsCount}
+                  disabledCount={disabledSectionsCount}
+                  percentage={activePercentage}
+                  activeUser={selectedUser}
+                  activeUserName={activeUserName}
+                  categories={categories}
+                  modifiedFlags={modifiedFlags}
+                  modifiedCount={modifiedCount}
+                  className="shrink-0 mb-[1px]"
+                />
+              </div>
+            </div>
           }
+          scopeItems={[]}
+          scopeLabel=""
+          hasActiveFilters={false}
         />
+        )
       )}
 
       {/* 5. Target Audit Scope: Scope Filter Dropdown + Refresh Button (Left) + Reused SectionSearchInput (Right) */}

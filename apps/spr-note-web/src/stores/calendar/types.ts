@@ -72,6 +72,7 @@ export interface CalendarTaxonomyKind {
   id: string;
   value: string;
   label: string;
+  label_i18n?: Record<string, string>;
   color: string;
 }
 

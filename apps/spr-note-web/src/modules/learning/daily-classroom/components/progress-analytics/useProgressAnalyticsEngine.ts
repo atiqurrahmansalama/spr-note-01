@@ -36,7 +36,15 @@ export function useProgressAnalyticsEngine(
   endDate?: string,
   _legacyHorizon?: TimeHorizon
 ): ProgressAnalyticsEngineResult {
-  const { t, formatNumber } = useTranslation("progressAnalytics");
+  const { t, formatNumber, language } = useTranslation("progressAnalytics");
+  const dateLocale =
+    language === "bn"
+      ? "bn-BD"
+      : language === "ar"
+      ? "ar-EG"
+      : language === "ur"
+      ? "ur-PK"
+      : "en-US";
 
   return useMemo(() => {
     // 0. Filter reports by date range if explicitly requested
@@ -109,7 +117,7 @@ export function useProgressAnalyticsEngine(
 
     const createEmptyBucket = (d: string): BucketData => ({
       key: d,
-      label: formatDayLabel(d),
+      label: formatDayLabel(d, dateLocale),
       dateStr: d,
       totalPages: 0,
       totalReports: 0,
@@ -197,7 +205,7 @@ export function useProgressAnalyticsEngine(
         key: b.key,
         label: b.label,
         dateStr: b.dateStr,
-        dayName: formatDayOfWeek(b.dateStr),
+        dayName: formatDayOfWeek(b.dateStr, dateLocale),
         totalPages: b.totalPages,
         totalReports: b.totalReports,
         totalMistakes: b.totalMistakes,
@@ -370,7 +378,7 @@ export function useProgressAnalyticsEngine(
       overallSections: Array.from(sectionSet),
       overallTeachers: Array.from(teacherSet),
     };
-  }, [reports, metric, startDate, endDate, t, formatNumber]);
+  }, [reports, metric, startDate, endDate, t, formatNumber, dateLocale]);
 }
 
 export default useProgressAnalyticsEngine;

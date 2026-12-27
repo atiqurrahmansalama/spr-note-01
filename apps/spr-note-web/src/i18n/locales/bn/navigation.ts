@@ -269,7 +269,7 @@ export const navigation = {
     'Notification Console': 'নোটিফিকেশন কনসোল',
     'Event Rules': 'ইভেন্ট রুলস',
     'Access & Users': 'অ্যাক্সেস ও ব্যবহারকারী',
-    'Users Directory': 'ব্যবহারকারী ডিরেক্টরি',
+    'Users Directory': 'ব্যবহারকারী ও পারমিশন',
     'Roles & Permissions': 'রোল ও অনুমতিসমূহ',
     'Academy Onboarding': 'একাডেমি অনবোর্ডিং',
     'Feature & Module Control': 'ফিচার ও মডিউল কন্ট্রোল',

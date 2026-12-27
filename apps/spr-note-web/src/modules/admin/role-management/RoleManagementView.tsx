@@ -16,6 +16,7 @@ import {
   DownloadIcon,
   ArrowLeftIcon,
   TrashIcon,
+  ShieldCheckIcon,
 } from '../../../components/ui/Icons';
 
 // Submodule Hooks & Components
@@ -164,20 +165,24 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
     (params) => {
       const roleId = params.get('id');
       const foundRole = roleId ? roles.find((r) => String(r.id) === String(roleId)) : null;
-      const roleName = foundRole?.name || foundRole?.code || 'Role';
+      const isSingleRole = Boolean(foundRole?.code);
+      const roleName = foundRole?.name || foundRole?.code || '';
 
       return {
-        title: `${t('permissionAndControl', 'Permission & Control')}: ${roleName}`,
+        title: isSingleRole
+          ? `${t('permissionAndControl', 'Permission & Control')}: ${roleName}`
+          : t('permissionAndControl', 'Permission & Control'),
         category: t('title', 'Role & Access Control'),
         size: 'xl',
         content: (
           <SectionControlView
-            key={`role-permissions-${foundRole?.code || roleId || 'none'}`}
+            key={`role-permissions-${foundRole?.code || 'all'}`}
             embedded={true}
             isolatedMode={true}
             hideTabs={true}
+            hideTargetSelector={isSingleRole}
             forcedScope="role"
-            forcedRole={foundRole?.code || ''}
+            forcedRole={isSingleRole ? foundRole?.code || '' : undefined}
           />
         ),
       };
@@ -275,6 +280,11 @@ export const RoleManagementView: React.FC<RoleManagementViewProps> = ({
           <ActionMenu
             align="right"
             items={[
+              {
+                label: t('permissionAndControl', 'Permission & Control'),
+                icon: ShieldCheckIcon,
+                onClick: () => openDrawer('role-permissions'),
+              },
               {
                 label: t('exportCsv', 'Export CSV'),
                 icon: DownloadIcon,

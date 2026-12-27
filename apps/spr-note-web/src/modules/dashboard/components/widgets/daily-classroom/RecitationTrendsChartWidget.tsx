@@ -1,8 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../../../../i18n';
 import { useCanonicalProgressReports } from '../../../hooks/useCanonicalProgressReports';
-import { useRecent7DaysRange } from '../../../hooks/useRecent7DaysRange';
+import {
+  resolveDateRangePresetDates,
+  type DateRangePresetKey,
+} from '../../../../../components/selectors/dateRangePresets';
 import { useProgressAnalyticsEngine } from '../../../../learning/daily-classroom/components/progress-analytics/useProgressAnalyticsEngine';
 import { ProgressTrendsChart } from '../../../../learning/daily-classroom/components/progress-analytics';
 import { DocumentTextIcon } from '../../../../../components/ui/Icons';
@@ -36,8 +39,44 @@ export default function RecitationTrendsChartWidget({
   const { reports: canonicalReports } = useCanonicalProgressReports();
   const effectiveReports = propReports && propReports.length > 0 ? propReports : canonicalReports;
 
-  // Shared 7-day chronological window
-  const { startDate, endDate } = useRecent7DaysRange(effectiveReports);
+  // Listen to TrendChart's canonical Default Range selection (Single Source of Truth)
+  const TREND_RANGE_KEY = 'spr_trend_default_range_v1';
+  const [rangePreset, setRangePreset] = useState<DateRangePresetKey>(() => {
+    try {
+      const saved = localStorage.getItem(TREND_RANGE_KEY);
+      if (saved) return saved as DateRangePresetKey;
+    } catch {}
+    return 'past_2weeks';
+  });
+
+  useEffect(() => {
+    const handleRangeEvent = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.presetKey) {
+        setRangePreset(detail.presetKey as DateRangePresetKey);
+      }
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === TREND_RANGE_KEY && e.newValue) {
+        setRangePreset(e.newValue as DateRangePresetKey);
+      }
+    };
+    window.addEventListener('spr_trend_default_range_changed', handleRangeEvent);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('spr_trend_default_range_changed', handleRangeEvent);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const { startDate, endDate } = useMemo(() => {
+    const resolved = resolveDateRangePresetDates(rangePreset);
+    return {
+      startDate: resolved.start,
+      endDate: resolved.end,
+    };
+  }, [rangePreset]);
+
   const analytics = useProgressAnalyticsEngine(effectiveReports, activeMetric, startDate, endDate);
 
   const extraMenuItems: ActionMenuItem[] = useMemo(

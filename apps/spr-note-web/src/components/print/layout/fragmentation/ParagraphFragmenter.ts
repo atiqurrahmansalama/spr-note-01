@@ -117,9 +117,16 @@ export class ParagraphFragmenter {
       }
 
       const elRect = connectedEl.getBoundingClientRect();
-      const elHeight = Math.max(connectedEl.offsetHeight, elRect.height, 1);
+      const effectiveScale =
+        connectedEl.offsetWidth > 0 && elRect.width > 0
+          ? elRect.width / connectedEl.offsetWidth
+          : context?.scale || 1;
+      const elHeight =
+        connectedEl.offsetHeight > 0
+          ? connectedEl.offsetHeight
+          : Math.max(elRect.height / Math.max(0.01, effectiveScale), 1);
 
-      // If whole paragraph fits, no split needed
+      // If whole paragraph fits (in unscaled CSS px), no split needed
       if (elHeight <= availableHeightPx) {
         return {
           firstFragmentHtml: connectedEl.outerHTML,
@@ -304,6 +311,14 @@ export class ParagraphFragmenter {
       postRange.setEnd(clone, clone.childNodes.length);
 
       const postFragment = postRange.extractContents();
+
+      // Guard: never emit an empty first or second fragment
+      if (!clone.textContent?.trim() && !clone.querySelector('img, svg, br, [data-token]')) {
+        return null;
+      }
+      if (!postFragment.textContent?.trim() && !postFragment.querySelector?.('img, svg, [data-token]')) {
+        return null;
+      }
 
       // Create second paragraph fragment with identical tag and attributes (avoiding duplicate DOM id)
       const p2 = document.createElement(el.tagName.toLowerCase());

@@ -213,10 +213,16 @@ export const TimeScheduleDetailDrawer: React.FC<TimeScheduleDetailDrawerProps> =
                   <span className="font-semibold theme-text-primary text-end break-words">
                     {event.impacts
                       .map((impactId: string) => {
+                        if (String(impactId).toUpperCase() === 'ALL') {
+                          return t('allIntegrations', 'All Attendance');
+                        }
                         const matched = DEFAULT_SYSTEM_IMPACT_SCOPES.find(
                           (i) => i.id === impactId || i.code === impactId
                         );
-                        return matched?.name || matched?.badge || impactId;
+                        if (matched?.id) {
+                          return t(`impact_${matched.id}`, matched.name || matched.badge || impactId);
+                        }
+                        return t(`impact_${impactId}`, impactId);
                       })
                       .join(', ')}
                   </span>

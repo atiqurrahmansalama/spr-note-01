@@ -1,11 +1,17 @@
 import { DocumentScopeDefinition, ScopeValidationResult, KeyTaxonomyItem } from './keyLibrary/types';
 import { CustomDocxTemplate, getSavedDocxTemplates } from './docxTemplateEngine';
+import { getDocLabTenantId } from './docxStorage';
 import { createDynamicKeyItem } from './keyLibrary/universalKeyTaxonomy';
 import { UNIVERSAL_SYNONYM_GROUPS } from './keyLibrary/tokenSynonyms';
+import { getRegisteredDocLabScopes, getRegisteredDocLabScope } from './docLabRegistry';
 
 export type { CustomDocxTemplate };
 
-const SCOPE_DEFAULTS_STORAGE_KEY = 'spr_print_scope_default_templates_v1';
+const LEGACY_SCOPE_DEFAULTS_STORAGE_KEY = 'spr_print_scope_default_templates_v1';
+
+export function getScopeDefaultsStorageKey(tenantId?: string | null): string {
+  return `${LEGACY_SCOPE_DEFAULTS_STORAGE_KEY}_${getDocLabTenantId(tenantId)}_v2`;
+}
 
 export const ALL_DOCUMENT_SCOPES: DocumentScopeDefinition[] = [
   {
@@ -184,19 +190,26 @@ export const SCOPE_ALIASES: Record<string, string> = {
 };
 
 /**
- * Returns list of all defined document scopes
+ * Returns list of all defined document scopes (static core + dynamically registered modules).
  */
 export function getAllDocumentScopes(): DocumentScopeDefinition[] {
-  return ALL_DOCUMENT_SCOPES;
+  const merged = new Map<string, DocumentScopeDefinition>();
+  ALL_DOCUMENT_SCOPES.forEach((s) => merged.set(s.id, s));
+  getRegisteredDocLabScopes().forEach((s) => merged.set(s.id, s));
+  return Array.from(merged.values());
 }
 
 /**
- * Retrieves scope definition by its ID, supporting aliases
+ * Retrieves scope definition by its ID (checks dynamic module registry & aliases).
  */
 export function getScopeById(scopeId?: string | null): DocumentScopeDefinition | undefined {
   if (!scopeId) return undefined;
   const canonicalId = SCOPE_ALIASES[scopeId] || scopeId;
-  return ALL_DOCUMENT_SCOPES.find((s) => s.id === canonicalId);
+  return (
+    getRegisteredDocLabScope(canonicalId) ||
+    getRegisteredDocLabScope(scopeId) ||
+    ALL_DOCUMENT_SCOPES.find((s) => s.id === canonicalId)
+  );
 }
 
 /**
@@ -225,8 +238,9 @@ export function resolveTemplateScopeId(template: any): string {
   const rawScope = template.scopeId || (template as any).scope_id || template.templateMeta?.scopeId;
   const canonicalRaw = rawScope ? (SCOPE_ALIASES[rawScope] || rawScope) : null;
 
+  const allScopes = getAllDocumentScopes();
   // If template already has an explicit canonical scope assigned (other than general_document), honor it directly
-  if (canonicalRaw && ALL_DOCUMENT_SCOPES.some((s) => s.id === canonicalRaw) && canonicalRaw !== 'general_document') {
+  if (canonicalRaw && allScopes.some((s) => s.id === canonicalRaw) && canonicalRaw !== 'general_document') {
     return canonicalRaw;
   }
 
@@ -246,7 +260,7 @@ export function resolveTemplateScopeId(template: any): string {
   let bestScopeId: string | null = null;
   let highestScore = 0;
 
-  ALL_DOCUMENT_SCOPES.forEach((scope) => {
+  allScopes.forEach((scope) => {
     if (scope.id === 'general_document') return;
 
     let score = 0;
@@ -287,7 +301,7 @@ export function resolveTemplateScopeId(template: any): string {
     return bestScopeId;
   }
 
-  if (canonicalRaw && ALL_DOCUMENT_SCOPES.some((s) => s.id === canonicalRaw)) {
+  if (canonicalRaw && allScopes.some((s) => s.id === canonicalRaw)) {
     return canonicalRaw;
   }
 
@@ -483,10 +497,18 @@ export function getSavedTemplatesForScope(scopeId: string, onlyValid: boolean = 
 /**
  * Gets the map of default template IDs assigned to each scope
  */
-export function getScopeDefaultMap(): Record<string, string> {
+export function getScopeDefaultMap(tenantId?: string | null): Record<string, string> {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = localStorage.getItem(SCOPE_DEFAULTS_STORAGE_KEY);
+    const key = getScopeDefaultsStorageKey(tenantId);
+    let raw = localStorage.getItem(key);
+    if (!raw && getDocLabTenantId(tenantId) === 'default') {
+      const legacy = localStorage.getItem(LEGACY_SCOPE_DEFAULTS_STORAGE_KEY);
+      if (legacy) {
+        raw = legacy;
+        localStorage.setItem(key, legacy);
+      }
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') return parsed;
@@ -498,19 +520,19 @@ export function getScopeDefaultMap(): Record<string, string> {
 }
 
 /**
- * Sets a template as the default for a specific scope (with validation warning check)
+ * Sets a template as the default for a specific scope (tenant-isolated)
  */
-export function setDefaultTemplateForScope(scopeId: string, templateId: string | null): void {
+export function setDefaultTemplateForScope(scopeId: string, templateId: string | null, tenantId?: string | null): void {
   if (typeof window === 'undefined') return;
   try {
     const canonicalScope = getScopeById(scopeId)?.id || SCOPE_ALIASES[scopeId] || scopeId;
-    const current = getScopeDefaultMap();
+    const current = getScopeDefaultMap(tenantId);
     if (!templateId) {
       delete current[canonicalScope];
     } else {
       current[canonicalScope] = templateId;
     }
-    localStorage.setItem(SCOPE_DEFAULTS_STORAGE_KEY, JSON.stringify(current));
+    localStorage.setItem(getScopeDefaultsStorageKey(tenantId), JSON.stringify(current));
     window.dispatchEvent(new CustomEvent('spr_print_scope_default_changed', { detail: { scopeId: canonicalScope, templateId } }));
   } catch (e) {
     console.error('Failed to set default template for scope', e);

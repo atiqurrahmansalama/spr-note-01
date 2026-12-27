@@ -394,6 +394,10 @@ export interface AcademicHierarchyFilterProps {
   classPlaceholder?: string;
   sectionPlaceholder?: string;
   groupPlaceholder?: string;
+  allDepartmentLabel?: string;
+  allClassLabel?: string;
+  allSectionLabel?: string;
+  allGroupLabel?: string;
 
   size?: "sm" | "md" | "lg";
   /** Renders fields inline as grid cells (contents) so parent FilterBox owns the grid, or wraps in its own responsive @container grid. */
@@ -449,6 +453,10 @@ export default function AcademicHierarchyFilter({
   classPlaceholder = "Select Class...",
   sectionPlaceholder = "Select Section...",
   groupPlaceholder = "All Groups",
+  allDepartmentLabel = "All Departments",
+  allClassLabel = "All Classes",
+  allSectionLabel = "All Sections",
+  allGroupLabel = "All Groups",
   size = "md",
   inline = false,
   className = "",
@@ -490,9 +498,9 @@ export default function AcademicHierarchyFilter({
           ? propDeptOptions
           : engine.departmentOptions,
         resolvedAllowDept,
-        "All Departments"
+        allDepartmentLabel
       ),
-    [propDeptOptions, engine.departmentOptions, resolvedAllowDept]
+    [propDeptOptions, engine.departmentOptions, resolvedAllowDept, allDepartmentLabel]
   );
 
   const classOpts = useMemo(
@@ -502,9 +510,9 @@ export default function AcademicHierarchyFilter({
           ? propClassOptions
           : engine.classOptions,
         resolvedAllowClass,
-        "All Classes"
+        allClassLabel
       ),
-    [propClassOptions, engine.classOptions, resolvedAllowClass]
+    [propClassOptions, engine.classOptions, resolvedAllowClass, allClassLabel]
   );
 
   const sectionOpts = useMemo(
@@ -514,9 +522,9 @@ export default function AcademicHierarchyFilter({
           ? propSectionOptions
           : engine.sectionOptions,
         resolvedAllowSection,
-        "All Sections"
+        allSectionLabel
       ),
-    [propSectionOptions, engine.sectionOptions, resolvedAllowSection]
+    [propSectionOptions, engine.sectionOptions, resolvedAllowSection, allSectionLabel]
   );
 
   const groupOpts = useMemo(
@@ -526,9 +534,9 @@ export default function AcademicHierarchyFilter({
           ? propGroupOptions
           : engine.groupOptions,
         resolvedAllowGroup,
-        "All Groups"
+        allGroupLabel
       ),
-    [propGroupOptions, engine.groupOptions, resolvedAllowGroup]
+    [propGroupOptions, engine.groupOptions, resolvedAllowGroup, allGroupLabel]
   );
 
   // Strict zero-empty-filter rule: only show levels with actual selectable records

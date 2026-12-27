@@ -828,6 +828,13 @@ export class EditorDomAdapter {
     const postFrag = postRange.extractContents();
 
     const newBlock = document.createElement('p');
+    // Ensure a brand-new paragraph created by Enter inside a split continuation fragment
+    // gets its own unique logical ID so repagination never merges it back into the previous paragraph.
+    newBlock.setAttribute(
+      'data-source-node-id',
+      `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    );
+    newBlock.setAttribute('data-source-id', newBlock.getAttribute('data-source-node-id') || '');
     if (postFrag.textContent?.trim() || postFrag.childNodes.length > 0) {
       newBlock.appendChild(postFrag);
     } else {

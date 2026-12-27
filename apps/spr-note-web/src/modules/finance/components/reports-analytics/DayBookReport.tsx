@@ -11,9 +11,16 @@ import {
   ScaleIcon,
   SearchIcon,
   DownloadIcon,
-  PrinterIcon,
   InvoiceIcon,
 } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import {
+  FINANCE_LEDGER_REPORT_SCOPE_ID,
+  buildFinanceReportDocLabRecord,
+  registerFinanceDocLabScopes,
+} from '../../docLabSchemas';
+
+registerFinanceDocLabScopes();
 import { useFinanceTranslation } from '../../locales';
 import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -216,9 +223,33 @@ export const DayBookReport: React.FC<DayBookReportProps> = ({
             <CustomButton size="xs" variant="sub" icon={DownloadIcon} onClick={handleExportCsv}>
               {t('exportCsv', 'Export CSV')}
             </CustomButton>
-            <CustomButton size="xs" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-              {t('printReceipt', 'Print')}
-            </CustomButton>
+            <DocLabPrintButton
+              scopeId={FINANCE_LEDGER_REPORT_SCOPE_ID}
+              size="xs"
+              variant="sub"
+              label={t('printReceipt', 'Print')}
+              title={t('dayBook', 'Day Book')}
+              disabled={!filteredEntries.length}
+              records={
+                filteredEntries.length
+                  ? [
+                      buildFinanceReportDocLabRecord({
+                        title: t('dayBook', 'Day Book'),
+                        period: `${startDate || 'All'} to ${endDate || 'Current'}`,
+                        headers: ['Date', 'Voucher #', 'Type', 'Debit', 'Credit', 'Amount'],
+                        rows: filteredEntries.map((r) => [
+                          r.date,
+                          r.voucher_number,
+                          r.voucher_type,
+                          r.debit_accounts,
+                          r.credit_accounts,
+                          formatMoney(r.amount, { decimals: 2 }),
+                        ]),
+                      }),
+                    ]
+                  : []
+              }
+            />
           </div>
         }
       />

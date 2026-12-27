@@ -173,11 +173,14 @@ export default function StudentGroupedCardGrid({
           selectedCount={selectedIds.size}
           isAllExpanded={isAllExpanded}
           onToggleExpandAll={handleToggleExpandAll}
-          expandAllLabel={t("expandAll", "Expand All Students")}
-          collapseAllLabel={t("collapseAll", "Collapse All Students")}
-          showingLabel={`Showing ${formatNumber(paginatedStudents.length)} of ${formatNumber(totalItems)} students`}
+          expandAllLabel={t("expandAllStudents", "Expand All Students")}
+          collapseAllLabel={t("collapseAllStudents", "Collapse All Students")}
+          showingLabel={t("showingStudents", "Showing {{shown}} of {{total}} students", {
+            shown: formatNumber(paginatedStudents.length, { useGrouping: false }),
+            total: formatNumber(totalItems, { useGrouping: false }),
+          })}
           showSelectedBadge={true}
-          selectedBadgeLabel="selected"
+          selectedBadgeLabel={t("selectedLabel", "selected")}
         />
       )}
 
@@ -196,7 +199,7 @@ export default function StudentGroupedCardGrid({
 
           const metaChips = [
             stu.meta.studentId,
-            stu.meta.roll ? `Roll ${stu.meta.roll}` : "",
+            stu.meta.roll ? `${t("roll", "Roll")} ${formatNumber(stu.meta.roll, { useGrouping: false })}` : "",
             stu.student_group,
           ].filter(Boolean);
 
@@ -204,8 +207,8 @@ export default function StudentGroupedCardGrid({
             ...(onCopyText
               ? [
                   {
-                    label: t("copyAllReportsCount", `Copy All Reports (${stu.totalReports})`, {
-                      count: stu.totalReports,
+                    label: t("copyAllReportsCount", "Copy All Reports ({{count}})", {
+                      count: formatNumber(stu.totalReports, { useGrouping: false }),
                     }),
                     icon: CopyIcon,
                     onClick: () => onCopyText(stu.reports),
@@ -215,7 +218,9 @@ export default function StudentGroupedCardGrid({
             ...(onDelete
               ? [
                   {
-                    label: `Delete All Reports (${stu.totalReports})`,
+                    label: t("deleteAllReportsCount", "Delete All Reports ({{count}})", {
+                      count: formatNumber(stu.totalReports, { useGrouping: false }),
+                    }),
                     icon: TrashIcon,
                     danger: true,
                     onClick: () => onDelete(stu.reports as any),
@@ -279,9 +284,9 @@ export default function StudentGroupedCardGrid({
                 {/* 2. Aggregate 3-Metric Strip */}
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="py-2 px-2 rounded-2xl bg-[var(--accent-main)]/8">
-                    <span className="text-[10px] theme-text-secondary block font-semibold">Pages</span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">{t("pagesLabel", "Pages")}</span>
                     <span className="text-sm font-extrabold font-mono theme-accent">
-                      {formatNumber(stu.totalPages)}
+                      {formatNumber(stu.totalPages, { useGrouping: false })}
                     </span>
                   </div>
 
@@ -290,13 +295,13 @@ export default function StudentGroupedCardGrid({
                       stu.totalMistakes > 0 ? "bg-rose-500/10" : "theme-bg-app"
                     }`}
                   >
-                    <span className="text-[10px] theme-text-secondary block font-semibold">Mistakes</span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">{t("mistakes", "Mistakes")}</span>
                     <span
                       className={`text-sm font-extrabold font-mono ${
                         stu.totalMistakes > 0 ? "text-rose-500" : "theme-text-secondary"
                       }`}
                     >
-                      {formatNumber(stu.totalMistakes)}
+                      {formatNumber(stu.totalMistakes, { useGrouping: false })}
                     </span>
                   </div>
 
@@ -305,13 +310,13 @@ export default function StudentGroupedCardGrid({
                       stu.totalStucks > 0 ? "bg-amber-500/10" : "theme-bg-app"
                     }`}
                   >
-                    <span className="text-[10px] theme-text-secondary block font-semibold">Stucks</span>
+                    <span className="text-[10px] theme-text-secondary block font-semibold">{t("stucks", "Stucks")}</span>
                     <span
                       className={`text-sm font-extrabold font-mono ${
                         stu.totalStucks > 0 ? "text-amber-600 dark:text-amber-400" : "theme-text-secondary"
                       }`}
                     >
-                      {formatNumber(stu.totalStucks)}
+                      {formatNumber(stu.totalStucks, { useGrouping: false })}
                     </span>
                   </div>
                 </div>
@@ -459,7 +464,9 @@ export default function StudentGroupedCardGrid({
                                     : "theme-bg-surface theme-text-secondary"
                                 }`}
                               >
-                                {formatNumber(repMistakes.length)} Mistakes
+                                {t("mistakesCountBadge", "{{count}} Mistakes", {
+                                  count: formatNumber(repMistakes.length, { useGrouping: false }),
+                                })}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-full ${
@@ -468,7 +475,9 @@ export default function StudentGroupedCardGrid({
                                     : "theme-bg-surface theme-text-secondary"
                                 }`}
                               >
-                                {formatNumber(repStucks.length)} Stucks
+                                {t("stucksCountBadge", "{{count}} Stucks", {
+                                  count: formatNumber(repStucks.length, { useGrouping: false }),
+                                })}
                               </span>
                             </div>
 
@@ -516,7 +525,7 @@ export default function StudentGroupedCardGrid({
             setCurrentPage(1);
           }}
           pageSizeOptions={[12, 24, 48, 96]}
-          itemLabel="students"
+          itemLabel={t("studentsItemLabel", "students")}
         />
       )}
     </div>

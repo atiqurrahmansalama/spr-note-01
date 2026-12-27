@@ -44,6 +44,14 @@ CAMPUS_TAB_PROMOTION_LABELS = {
     'campus_tab_departments': 'Departments',
 }
 
+CAMPUS_TAB_PROMOTION_PARENTS = {
+    'campus_tab_academies': 'campus_profile',
+    'campus_tab_branches': 'campus_profile',
+    'campus_tab_departments': 'student_classes',
+    'departments_action_add_department': 'campus_tab_departments',
+    'departments_action_migrate_delete': 'campus_tab_departments',
+}
+
 
 STRUCTURE_QUOTA_DEFINITIONS = {
     'max_institutions': ('GLOBAL_MAX_INSTITUTIONS', 1, 99),
@@ -538,9 +546,11 @@ class ControlPanelSectionTreeView(APIView):
 
             display_title = sec.title
             display_parent_key = sec.parent_key
-            if not is_structure_scope and key in CAMPUS_TAB_PROMOTION_LABELS:
-                display_title = CAMPUS_TAB_PROMOTION_LABELS[key]
-                display_parent_key = "campus_profile"
+            if not is_structure_scope:
+                if key in CAMPUS_TAB_PROMOTION_LABELS:
+                    display_title = CAMPUS_TAB_PROMOTION_LABELS[key]
+                if key in CAMPUS_TAB_PROMOTION_PARENTS:
+                    display_parent_key = CAMPUS_TAB_PROMOTION_PARENTS[key]
 
             sec_data = {
                 "id": sec.id,

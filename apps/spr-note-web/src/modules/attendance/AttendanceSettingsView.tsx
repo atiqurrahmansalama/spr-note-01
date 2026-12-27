@@ -62,7 +62,6 @@ export const attendanceHardwareDevicesSectionConfig: AttendanceSettingsSectionIt
 const SECTIONS: AttendanceSettingsSectionItem[] = [
   attendanceDefaultViewSectionConfig,
   attendanceTimingSectionConfig,
-  attendanceEventRestrictionsSectionConfig,
   attendanceQrSettingsSectionConfig,
   attendanceHardwareDevicesSectionConfig,
 ];

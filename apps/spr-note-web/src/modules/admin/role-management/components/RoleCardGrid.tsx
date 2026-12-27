@@ -79,14 +79,6 @@ export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
       },
     ];
 
-    if (!role.is_google_default) {
-      items.push({
-        label: t('setGoogleDefault', 'Set as Google Default'),
-        icon: ShieldCheckIcon,
-        onClick: () => onSetGoogleDefault(role),
-      });
-    }
-
     if (!isProtected) {
       items.push({ divider: true });
       items.push({
@@ -121,11 +113,6 @@ export const RoleCardGrid: React.FC<RoleCardGridProps> = ({
               >
                 {role.name}
               </button>
-              {role.is_google_default && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-sky-500/10 text-sky-500 dark:text-sky-400">
-                  {t('googleDefault', 'Google Default')}
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-2">

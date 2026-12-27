@@ -265,26 +265,6 @@ export default function TimeScheduleDrawerForm({
     return opts;
   }, [availableRoles, t]);
 
-  // System Impact Options (strictly attendance integrations only — simple concise names)
-  const impactOptions = useMemo(() => {
-    const opts: Array<{ value: string; label: string; badge: string; description?: string }> = [
-      { value: "ALL", label: t("allIntegrations", "All Attendance"), badge: "ALL", description: "" },
-    ];
-    DEFAULT_SYSTEM_IMPACT_SCOPES.forEach((s) => {
-      const code = s.id || s.code;
-      const localizedName = t(`impact_${s.id}`, s.name || s.code);
-      if (code && !opts.some((o) => o.value === code)) {
-        opts.push({
-          value: code,
-          label: localizedName,
-          badge: localizedName,
-          description: "",
-        });
-      }
-    });
-    return opts;
-  }, [t]);
-
   const collapseModulesToScopes = useCallback((modules: AttendanceModuleKey[]): AttendanceScopeKey[] => {
     const result: AttendanceScopeKey[] = [];
     if (modules.includes("class_attendance") || modules.includes("teacher_attendance")) {
@@ -402,6 +382,55 @@ export default function TimeScheduleDrawerForm({
       color: initialColor,
     };
   });
+
+  // System Impact Options: Initially show ONLY "Attendance". Once Attendance is checked,
+  // reveal the 3 specific attendance scopes inside the exact same dropdown (zero duplicate boxes).
+  const isWorkingHours = formData.category === "WORKING_HOURS";
+
+  const hasAttendanceChecked = useMemo(() => {
+    if (isWorkingHours) return false;
+    if (!Array.isArray(formData.impacts) || formData.impacts.length === 0) return false;
+    return formData.impacts.some((x) => {
+      const upper = String(x).toUpperCase();
+      return upper === "ALL" || ALL_ATTENDANCE_SCOPES.includes(String(x) as AttendanceScopeKey);
+    });
+  }, [formData.impacts, isWorkingHours]);
+
+  const impactOptions = useMemo(() => {
+    if (isWorkingHours) return [];
+    const opts: Array<{
+      value: string;
+      label: string;
+      badge: string;
+      description?: string;
+      indent?: boolean;
+      checked?: boolean;
+    }> = [
+      {
+        value: "ALL",
+        label: t("attendanceCategoryLabel", "Attendance"),
+        badge: "",
+        description: "",
+        checked: hasAttendanceChecked,
+      },
+    ];
+    if (hasAttendanceChecked) {
+      DEFAULT_SYSTEM_IMPACT_SCOPES.forEach((s) => {
+        const code = s.id || s.code;
+        const localizedName = t(`impact_${s.id}`, s.name || s.code);
+        if (code && !opts.some((o) => o.value === code)) {
+          opts.push({
+            value: code,
+            label: localizedName,
+            badge: localizedName,
+            description: "",
+            indent: true,
+          });
+        }
+      });
+    }
+    return opts;
+  }, [hasAttendanceChecked, isWorkingHours, t]);
 
   const priorityRankOptions = useMemo(() => {
     const rawOptions = getDynamicPriorityRankOptions(calendarEvents, event?.id, formData.priorityRank);
@@ -751,7 +780,7 @@ export default function TimeScheduleDrawerForm({
     }
   };
 
-  const isWorkingHours = formData.category === "WORKING_HOURS";
+  // (isWorkingHours already declared above near formData state)
   const scheduleOrEventLabel = isWorkingHours
     ? t("workingSchedule", "Working Schedule")
     : t("academicEvent", "Academic Event");
@@ -952,39 +981,48 @@ export default function TimeScheduleDrawerForm({
             </div>
           </div>
 
-          {/* System Impacts Multi-Select */}
-          <div className="space-y-3">
+          {/* System Impacts Multi-Select (Events only; hidden for Working Hours) */}
+          {!isWorkingHours && (
+          <div className="space-y-2">
             <CustomSelect
               label={t("impacts", "System Impacts")}
               multiple={true}
               value={formData.impacts}
               onChange={(val) => {
-                const nextImpacts = Array.isArray(val) ? val : val ? [val] : [];
-                setFormData({ ...formData, impacts: nextImpacts });
-                const resolvedScopes = resolveSelectedAttendanceScopes(nextImpacts);
-                if (resolvedScopes.length > 0) {
-                  setAttendanceOffScopes(resolvedScopes);
+                const prevImpacts = Array.isArray(formData.impacts) ? formData.impacts : [];
+                const rawNext = Array.isArray(val) ? val : val ? [val] : [];
+                const prevHadAll = prevImpacts.some((x) => String(x).toUpperCase() === "ALL");
+                const nextHasAll = rawNext.some((x) => String(x).toUpperCase() === "ALL");
+
+                let nextImpacts: string[] = [];
+                if (rawNext.length === 0) {
+                  // User unchecked "Attendance" (or unchecked last remaining child)
+                  nextImpacts = [];
+                } else if (!prevHadAll && nextHasAll) {
+                  // User checked "Attendance": select all 3 child scopes
+                  nextImpacts = ["ALL", ...ALL_ATTENDANCE_SCOPES];
+                } else {
+                  // User toggled an individual child scope: CustomSelect strips "ALL" automatically,
+                  // so preserve the exact remaining checked children instead of clearing them.
+                  const chosenScopes = rawNext.filter((x) =>
+                    ALL_ATTENDANCE_SCOPES.includes(String(x) as AttendanceScopeKey)
+                  );
+                  nextImpacts =
+                    chosenScopes.length === ALL_ATTENDANCE_SCOPES.length
+                      ? ["ALL", ...chosenScopes]
+                      : chosenScopes;
                 }
+
+                setFormData({ ...formData, impacts: nextImpacts });
+                setAttendanceOffScopes(resolveSelectedAttendanceScopes(nextImpacts));
               }}
               options={impactOptions}
-              placeholder={t("selectImpactedModules", "Select Impacted Modules...")}
+              placeholder={t("selectImpactedModules", "Select System Impacts...")}
               showBadge={false}
               showDescription={false}
             />
-
-            {/* 3-Scope Attendance Off Dropdown (no extra On/Off button; empty = none turned off) */}
-            {hasAttendanceImpactSelected && (
-              <div className="animate-fade-in">
-                <AttendanceScopeSelect
-                  label={t("attendanceOffModulesLabel", "Attendance Off")}
-                  value={attendanceOffScopes}
-                  onChange={setAttendanceOffScopes}
-                  minSelected={0}
-                  size="md"
-                />
-              </div>
-            )}
           </div>
+          )}
 
           {/* Event Color Swatch */}
           <EventColorPickerDropdown

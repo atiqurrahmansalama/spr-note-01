@@ -38,7 +38,7 @@ export default function RecordReportsTable({
   onToggleExpandAll: propOnToggleExpandAll,
   hideBatchToolbar = false,
 }: RecordReportsTableProps) {
-  const { t } = useTranslation("progressReports");
+  const { t, formatNumber } = useTranslation("progressReports");
   const activeReportsList = reports || reportsList || [];
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -145,7 +145,10 @@ export default function RecordReportsTable({
           onToggleExpandAll={handleToggleExpandAll}
           expandAllLabel={t("expandAll", "Expand All")}
           collapseAllLabel={t("collapseAll", "Collapse All")}
-          showingLabel={`Showing ${paginatedReports.length} of ${totalItems} records`}
+          showingLabel={t("showingRecords", "Showing {{shown}} of {{total}} records", {
+            shown: formatNumber(paginatedReports.length, { useGrouping: false }),
+            total: formatNumber(totalItems, { useGrouping: false }),
+          })}
         />
       )}
 
@@ -238,7 +241,7 @@ export default function RecordReportsTable({
             setCurrentPage(1);
           }}
           pageSizeOptions={[10, 25, 50, 100]}
-          itemLabel="reports"
+          itemLabel={t("reportsItemLabel", "reports")}
         />
       )}
     </div>

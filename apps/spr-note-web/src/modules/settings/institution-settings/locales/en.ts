@@ -117,8 +117,8 @@ const en = {
       description: 'Manage institutional weekends and recurring weekly off-days',
     },
     'event-types': {
-      title: 'Calendar Events & Types',
-      description: 'Manage event classifications, exam calendars, holidays, and event types',
+      title: 'Calendar Events & Off Rules',
+      description: 'Manage event types, calendar events, and attendance off rules in one unified view',
     },
     'default-view': {
       title: 'Register View & Defaults',

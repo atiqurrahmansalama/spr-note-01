@@ -101,7 +101,7 @@ export const en = {
     targetRole: 'Target Role:',
     targetAcademy: 'Target Academy:',
     targetGroup: 'Target Group:',
-    targetUser: 'Target User Search:',
+    targetUser: 'Target User',
     academySearchPlaceholder: 'Select target academy...',
     userSearchPlaceholder: 'Search user by name, phone, or email...',
     selectedAcademyId: 'Selected Academy: #{{id}}',

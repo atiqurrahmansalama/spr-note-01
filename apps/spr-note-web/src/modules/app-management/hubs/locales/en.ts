@@ -2,7 +2,7 @@ export const en = {
   accessUsers: {
     title: 'Access & Users',
     subtitle: 'Manage platform user accounts, invitation tokens, and institutional permission roles',
-    tabUsers: 'Users Directory',
+    tabUsers: 'Users & Permissions',
     tabInvites: 'User Invites',
     tabRoles: 'Roles & Permissions',
     addUser: 'Add User',

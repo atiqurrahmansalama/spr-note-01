@@ -19,6 +19,8 @@ export interface SectionInlineQuotaRowProps {
   hasLocalMod: boolean;
   parentActive: boolean;
   multiModeEnabled: boolean;
+  readOnly?: boolean;
+  hideDescription?: boolean;
   onChange: (key: keyof StructureQuotas, nextValue: number) => void;
 }
 
@@ -108,13 +110,15 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
   hasLocalMod,
   parentActive,
   multiModeEnabled,
+  readOnly = false,
+  hideDescription = false,
   onChange,
 }) => {
   const { t, formatNumber } = useSectionTranslation();
   const meta = QUOTA_META[quotaKey];
   const Icon = meta.icon;
 
-  const isDisabled = !parentActive || !multiModeEnabled;
+  const isDisabled = readOnly || !parentActive || !multiModeEnabled;
   const effectiveValue = multiModeEnabled ? value : 1;
 
   const handleAdjust = (nextVal: number) => {
@@ -136,7 +140,7 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
           </div>
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary truncate">
+              <span className="font-semibold text-xs @[480px]:text-[13px] theme-text-primary whitespace-normal break-words leading-snug">
                 {t(meta.titleKey, meta.titleDefault)}
               </span>
               {hasLocalMod && (
@@ -151,13 +155,15 @@ export const SectionInlineQuotaRow: React.FC<SectionInlineQuotaRowProps> = ({
                 })}
               </span>
             </div>
-            <p className="text-[11px] theme-text-secondary leading-tight truncate">
-              {!parentActive
-                ? t('badges.disabledByParent', 'Disabled by Parent')
-                : !multiModeEnabled
-                ? t(meta.singleHintKey, meta.singleHintDefault)
-                : t(meta.descKey, meta.descDefault)}
-            </p>
+            {!hideDescription && (
+              <p className="hidden @[560px]:block text-[11px] theme-text-secondary leading-tight truncate">
+                {!parentActive
+                  ? t('badges.disabledByParent', 'Disabled by Parent')
+                  : !multiModeEnabled
+                  ? t(meta.singleHintKey, meta.singleHintDefault)
+                  : t(meta.descKey, meta.descDefault)}
+              </p>
+            )}
           </div>
         </div>
 

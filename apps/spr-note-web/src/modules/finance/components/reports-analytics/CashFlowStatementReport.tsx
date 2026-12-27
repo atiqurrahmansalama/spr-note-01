@@ -10,9 +10,16 @@ import {
   TrendingUpIcon,
   TrendingDownIcon,
   WalletIcon,
-  PrinterIcon,
   DownloadIcon,
 } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import {
+  FINANCE_LEDGER_REPORT_SCOPE_ID,
+  buildFinanceReportDocLabRecord,
+  registerFinanceDocLabScopes,
+} from '../../docLabSchemas';
+
+registerFinanceDocLabScopes();
 import { useFinanceTranslation } from '../../locales';
 import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -197,9 +204,31 @@ export const CashFlowStatementReport: React.FC<CashFlowStatementReportProps> = (
             >
               {t('exportCsv', 'Export CSV')}
             </CustomButton>
-            <CustomButton size="xs" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-              {t('printReceipt', 'Print')}
-            </CustomButton>
+            <DocLabPrintButton
+              scopeId={FINANCE_LEDGER_REPORT_SCOPE_ID}
+              size="xs"
+              variant="sub"
+              label={t('printReceipt', 'Print')}
+              title={t('cashFlowStatement', 'Cash Flow Statement')}
+              disabled={!rows.length}
+              records={
+                data && rows.length
+                  ? [
+                      buildFinanceReportDocLabRecord({
+                        title: t('cashFlowStatement', 'Cash Flow Statement'),
+                        period: `${startDate || 'Start'} to ${endDate || 'Current'}`,
+                        summaryItems: [
+                          { label: t('openingCashLabel', 'Opening'), value: formatMoney(data.opening_balance) },
+                          { label: t('netCashChangeLabel', 'Net Change'), value: formatMoney(data.net_cash_change) },
+                          { label: t('closingCashLabel', 'Closing'), value: formatMoney(data.closing_balance) },
+                        ],
+                        headers: ['Section', 'Activity', 'Amount'],
+                        rows: rows.map((r) => [r.section, r.label, formatMoney(r.amount, { decimals: 2 })]),
+                      }),
+                    ]
+                  : []
+              }
+            />
           </div>
         }
       />

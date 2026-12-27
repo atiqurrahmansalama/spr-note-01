@@ -1,10 +1,18 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import Modal from '@/components/ui/Modal';
 import CustomButton from '@/components/ui/CustomButton';
 import QrCodeBadge from '@/components/common/QrCodeBadge';
-import { PrinterIcon, CalculatorIcon } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import { CalculatorIcon } from '@/components/ui/Icons';
 import { useFinanceTranslation } from '../../locales';
+import {
+  STAFF_PAYSLIP_SCOPE_ID,
+  mapStaffPayslipToDocLabRecord,
+  registerFinanceDocLabScopes,
+} from '../../docLabSchemas';
 import type { StaffPayslip } from '../../types';
+
+registerFinanceDocLabScopes();
 
 interface StaffPayslipModalProps {
   isOpen: boolean;
@@ -18,6 +26,11 @@ export const StaffPayslipModal: React.FC<StaffPayslipModalProps> = ({
   payslip,
 }) => {
   const { t, formatNumber } = useFinanceTranslation();
+
+  const docLabRecords = useMemo(
+    () => (payslip ? [mapStaffPayslipToDocLabRecord(payslip)] : []),
+    [payslip]
+  );
 
   if (!payslip) return null;
 
@@ -36,9 +49,13 @@ export const StaffPayslipModal: React.FC<StaffPayslipModalProps> = ({
       size="2xl"
       footer={
         <div className="flex items-center justify-end gap-2">
-          <CustomButton variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-            {t('printReceipt', 'Print Payslip')}
-          </CustomButton>
+          <DocLabPrintButton
+            scopeId={STAFF_PAYSLIP_SCOPE_ID}
+            records={docLabRecords}
+            title={`${t('payslip', 'Monthly Pay Slip')} — ${payslip.payslip_number}`}
+            label={t('printReceipt', 'Print Payslip')}
+            variant="sub"
+          />
           <CustomButton variant="primary" onClick={onClose}>
             Close
           </CustomButton>

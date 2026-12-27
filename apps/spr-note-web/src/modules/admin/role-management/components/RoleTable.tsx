@@ -79,14 +79,6 @@ export const RoleTable: React.FC<RoleTableProps> = ({
       },
     ];
 
-    if (!role.is_google_default) {
-      items.push({
-        label: t('setGoogleDefault', 'Set as Google Default'),
-        icon: ShieldCheckIcon,
-        onClick: () => onSetGoogleDefault(role),
-      });
-    }
-
     if (!isProtected) {
       items.push({ divider: true });
       items.push({
@@ -116,11 +108,6 @@ export const RoleTable: React.FC<RoleTableProps> = ({
               >
                 {role.name}
               </button>
-              {role.is_google_default && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-sky-500/10 text-sky-500 dark:text-sky-400 border border-sky-500/20">
-                  {t('googleDefault', 'Google Default')}
-                </span>
-              )}
             </div>
             {role.description ? (
               <p className="text-xs theme-text-secondary truncate max-w-md font-sans">
@@ -132,16 +119,6 @@ export const RoleTable: React.FC<RoleTableProps> = ({
           </div>
         );
       },
-    },
-    {
-      key: 'code',
-      header: t('roleCode', 'Role Code'),
-      headerClassName: 'min-w-[150px]',
-      render: (role) => (
-        <span className="theme-bg-app font-mono text-xs px-2.5 py-1 rounded-lg inline-block theme-text-secondary">
-          {role.code}
-        </span>
-      ),
     },
     {
       key: 'user_count',

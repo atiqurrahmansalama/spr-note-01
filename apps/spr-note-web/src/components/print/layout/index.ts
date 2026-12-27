@@ -11,7 +11,6 @@ export * from './pagination';
 export * from './chrome';
 export * from './logicalDocument';
 export * from './DocumentLayoutEngine';
-export * from './LayoutContext';
 export * from './performance';
 export * from './render';
 export * from './editor';

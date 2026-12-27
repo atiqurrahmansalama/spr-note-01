@@ -198,7 +198,7 @@ export const ROUTE_TITLE_MAP: Record<string, RouteMeta> = {
   "/institution-profile": { title: "Academy Profile", category: "Institution & Campus" },
   "/my-profile": { title: "My Profile", category: "Settings" },
   "/sp-management": { title: "SP Management", category: "Settings" },
-  "/user-management": { title: "Access & Users", subCategory: "Users Directory", category: "App Management" },
+  "/user-management": { title: "Access & Users", subCategory: "Users & Permissions", category: "App Management" },
   "/app-management/onboarding": { title: "Academy Onboarding", category: "App Management" },
   "/onboarding": { title: "Academy Onboarding", category: "App Management" },
   "/role-management": { title: "Access & Users", subCategory: "Roles & Permissions", category: "App Management" },

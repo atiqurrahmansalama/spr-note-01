@@ -467,11 +467,11 @@ export const UserDrawerForm: React.FC<UserDrawerFormProps> = ({
                       },
                     ]
                   : []),
-                { value: 'permanent', label: t('fields.accessPermanent', 'Permanent (No Expiry)') },
-                { value: '1d', label: t('fields.access1d', '1 Day (24 Hours)') },
-                { value: '7d', label: t('fields.access7d', '7 Days (1 Week)') },
-                { value: '30d', label: t('fields.access30d', '30 Days (1 Month)') },
-                { value: '90d', label: t('fields.access90d', '90 Days (3 Months)') },
+                { value: 'permanent', label: t('fields.accessPermanent', 'Permanent') },
+                { value: '1d', label: t('fields.access1d', '1 Day') },
+                { value: '7d', label: t('fields.access7d', '7 Days') },
+                { value: '30d', label: t('fields.access30d', '30 Days') },
+                { value: '90d', label: t('fields.access90d', '90 Days') },
               ]}
             />
 

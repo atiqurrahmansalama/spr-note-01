@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useToast } from '../../../../../context/ToastContext';
 import {
   KeyIcon,
-  SparklesIcon,
   SaveIcon,
   ClockIcon,
 } from '../../../../../components/ui/Icons';
@@ -42,11 +41,11 @@ export const RoleInviteDrawerForm: React.FC<RoleInviteDrawerFormProps> = ({
   }));
 
   const expiryOptions = [
-    { value: '1h', label: t('invites.expiry1h', '1 Hour Duration') },
-    { value: '24h', label: t('invites.expiry24h', '24 Hours (1 Day)') },
-    { value: '7d', label: t('invites.expiry7d', '7 Days (1 Week)') },
-    { value: '30d', label: t('invites.expiry30d', '30 Days (1 Month)') },
-    { value: 'never', label: t('invites.expiryNever', 'Never Expires (Permanent)') },
+    { value: '1h', label: t('invites.expiry1h', '1 Hour') },
+    { value: '24h', label: t('invites.expiry24h', '24 Hours') },
+    { value: '7d', label: t('invites.expiry7d', '7 Days') },
+    { value: '30d', label: t('invites.expiry30d', '30 Days') },
+    { value: 'never', label: t('invites.expiryNever', 'Never Expires') },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -138,7 +137,7 @@ export const RoleInviteDrawerForm: React.FC<RoleInviteDrawerFormProps> = ({
           >
             <div className="min-w-0">
               <div className="text-xs font-bold theme-text-primary">
-                {t('invites.demoGuestTitle', 'Guest Demo Link (Read-Only Sandbox)')}
+                {t('invites.demoGuestTitle', 'Guest Demo Link')}
               </div>
               <p className="text-[11px] theme-text-secondary mt-0.5 leading-snug">
                 {t(
@@ -159,18 +158,6 @@ export const RoleInviteDrawerForm: React.FC<RoleInviteDrawerFormProps> = ({
               />
             </span>
           </button>
-
-          <div className="p-3.5 rounded-2xl theme-bg-app border-0 flex items-start gap-3">
-            <div className="p-2 rounded-xl theme-bg-surface theme-accent border-0 shrink-0 mt-0.5">
-              <SparklesIcon className="w-4 h-4" />
-            </div>
-            <p className="text-xs theme-text-secondary leading-relaxed">
-              {t(
-                'invites.drawerHelpInfo',
-                'Once generated, users scanning the QR code or opening the join link will automatically be onboarded into your academy with the selected role.'
-              )}
-            </p>
-          </div>
         </div>
       </DrawerSection>
 

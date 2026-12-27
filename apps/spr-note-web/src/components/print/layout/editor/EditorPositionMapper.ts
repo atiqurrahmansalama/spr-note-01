@@ -115,10 +115,13 @@ export class EditorPositionMapper {
 
   /**
    * Restores a logical selection { anchor, head } into the single editing host.
+   * Pass `{ restoreScroll: false }` during live typing/pagination reflow so the
+   * viewport never snaps backward above the user's active caret.
    */
   public static restoreLogicalSelection(
     host: HTMLElement,
-    selection: LogicalSelection | null
+    selection: LogicalSelection | null,
+    options?: { restoreScroll?: boolean }
   ): boolean {
     if (typeof window === 'undefined' || !host || !selection || !selection.anchor) return false;
     const sel = window.getSelection();
@@ -145,8 +148,9 @@ export class EditorPositionMapper {
       sel.removeAllRanges();
       sel.addRange(range);
 
-      // Scroll position restoration
-      if (selection.scrollTop !== undefined || selection.scrollLeft !== undefined) {
+      // Scroll position restoration (opt-out during live typing across page breaks)
+      const shouldRestoreScroll = options?.restoreScroll !== false;
+      if (shouldRestoreScroll && (selection.scrollTop !== undefined || selection.scrollLeft !== undefined)) {
         const scrollContainer = host.closest('.universal-print-canvas-wrapper') || host.parentElement;
         if (scrollContainer) {
           if (selection.scrollTop !== undefined) scrollContainer.scrollTop = selection.scrollTop;

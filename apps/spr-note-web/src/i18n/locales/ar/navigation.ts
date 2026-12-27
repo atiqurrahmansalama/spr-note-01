@@ -269,7 +269,7 @@ export const navigation = {
     'Notification Console': 'وحدة تحكم الإشعارات',
     'Event Rules': 'قواعد الأحداث',
     'Access & Users': 'الوصول والمستخدمون',
-    'Users Directory': 'دليل المستخدمين',
+    'Users Directory': 'المستخدمون والصلاحيات',
     'Roles & Permissions': 'الأدوار والصلاحيات',
     'Academy Onboarding': 'تهيئة الأكاديمية',
     'Feature & Module Control': 'التحكم في الميزات والوحدات',

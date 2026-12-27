@@ -42,6 +42,7 @@ export * from './docxTemplateEngine';
 export * from './caretInsertManager';
 export * from './keyLibrary';
 export * from './scopeTemplateStore';
+export * from './docLabRegistry';
 export * from './docLabExportUtils';
 export * from './vectorPDFCompiler';
 export * from './vectorDocxCompiler';

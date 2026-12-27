@@ -1,11 +1,18 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTenant } from '@/context/TenantContext';
 import CustomButton from '@/components/ui/CustomButton';
-import { CloseIcon, PrintIcon } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import { CloseIcon } from '@/components/ui/Icons';
 import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { useStudentAdmissionTranslation } from './locales';
+import {
+  ADMISSION_SLIP_SCOPE_ID,
+  registerAdmissionDocLabScopes,
+} from './docLabSchemas';
 import type { AdmissionSuccessStudent } from './AdmissionSuccessModal';
+
+registerAdmissionDocLabScopes();
 
 export interface AdmissionSlipDocumentProps {
   student: AdmissionSuccessStudent;
@@ -82,6 +89,36 @@ export default function AdmissionSlipDocument({
     : '';
 
   const qrValue = `${window.location.origin}/verify-admission/${student.uniq_id || student.id || studentId}`;
+
+  const docLabRecords = useMemo(
+    () => [
+      {
+        institution_name: instName,
+        institution_address: instAddress,
+        institution_phone: instPhone,
+        student_name: displayName,
+        student_id: studentId,
+        class_section: classSectionDisplay,
+        department_name: departmentName || '—',
+        guardian_name: guardianName,
+        guardian_phone: guardianPhone,
+        address: formattedAddress || '—',
+        issue_date: new Date().toLocaleDateString('en-GB'),
+      },
+    ],
+    [
+      instName,
+      instAddress,
+      instPhone,
+      displayName,
+      studentId,
+      classSectionDisplay,
+      departmentName,
+      guardianName,
+      guardianPhone,
+      formattedAddress,
+    ]
+  );
 
   const renderHalf = (title: string, subtitle: string) => (
     <div className="w-full p-6 rounded-3xl bg-white text-zinc-900 border border-dashed border-zinc-300 flex flex-col justify-between min-h-[460px]">
@@ -212,15 +249,14 @@ export default function AdmissionSlipDocument({
             </p>
           </div>
           <div className="flex gap-2.5">
-            <CustomButton
-              type="button"
+            <DocLabPrintButton
+              scopeId={ADMISSION_SLIP_SCOPE_ID}
+              records={docLabRecords}
+              title={t('slip.previewTitle', 'Official Admission Slip')}
+              label={t('slip.printDocument', 'Print Document')}
               variant="primary"
               size="sm"
-              icon={PrintIcon}
-              onClick={() => window.print()}
-            >
-              {t('slip.printDocument', 'Print Document')}
-            </CustomButton>
+            />
             {onClose && (
               <CustomButton
                 type="button"

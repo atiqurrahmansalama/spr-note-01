@@ -10,9 +10,16 @@ import {
   TrendingUpIcon,
   TrendingDownIcon,
   WalletIcon,
-  PrinterIcon,
   DownloadIcon,
 } from '@/components/ui/Icons';
+import { DocLabPrintButton } from '@/components/print/components/DocLabPrintButton';
+import {
+  FINANCE_LEDGER_REPORT_SCOPE_ID,
+  buildFinanceReportDocLabRecord,
+  registerFinanceDocLabScopes,
+} from '../../docLabSchemas';
+
+registerFinanceDocLabScopes();
 import { useFinanceTranslation } from '../../locales';
 import { useFinanceCurrency } from '../../hooks/useFinanceCurrency';
 import { FinanceSkeleton } from '../FinanceSkeleton';
@@ -193,9 +200,29 @@ export const IncomeExpenseReport: React.FC<IncomeExpenseReportProps> = ({
             >
               {t('exportCsv', 'Export CSV')}
             </CustomButton>
-            <CustomButton size="sm" variant="sub" icon={PrinterIcon} onClick={() => window.print()}>
-              {t('printReceipt', 'Print')}
-            </CustomButton>
+            <DocLabPrintButton
+              scopeId={FINANCE_LEDGER_REPORT_SCOPE_ID}
+              size="sm"
+              variant="sub"
+              label={t('printReceipt', 'Print')}
+              title={t('incomeExpense', 'Income & Expense Statement')}
+              disabled={!data}
+              records={
+                data
+                  ? [
+                      buildFinanceReportDocLabRecord({
+                        title: t('incomeExpense', 'Income & Expense Statement'),
+                        period: `${startDate || 'All'} to ${endDate || 'Current'}`,
+                        headers: ['Type', 'Code', 'Account', 'Amount'],
+                        rows: [
+                          ...filteredRevenues.map((r) => ['REVENUE', r.code, r.name, formatMoney(r.amount)]),
+                          ...filteredExpenses.map((ex) => ['EXPENSE', ex.code, ex.name, formatMoney(ex.amount)]),
+                        ],
+                      }),
+                    ]
+                  : []
+              }
+            />
           </div>
         }
       />
