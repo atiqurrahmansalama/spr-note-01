@@ -27,7 +27,7 @@ import {
   ExamLifecycleUpdatePayload,
   SelectOption,
 } from './types';
-import { resolveEffectiveExamStatus } from './utils';
+import { EXAM_LIFECYCLE_STAGES, resolveEffectiveExamStatus } from './utils';
 
 /**
  * ExamDetailsView
@@ -61,11 +61,10 @@ export default function ExamDetailsView({
   const statusOptions = useMemo<SelectOption[]>(
     () => [
       { value: 'ALL', label: t('allStatuses', 'All Statuses') },
-      { value: 'DRAFT', label: t('stageDraftTitle', 'Draft Setup') },
-      { value: 'MARK_ENTRY', label: t('stageMarkEntryTitle', 'Mark Entry') },
-      { value: 'UNDER_REVIEW', label: t('stageReviewTitle', 'Academic Review') },
-      { value: 'CERTIFIED', label: t('statusCertified', 'Certified') },
-      { value: 'FINAL_PUBLISHED', label: t('stagePublishedTitle', 'Published') },
+      ...EXAM_LIFECYCLE_STAGES.map((stage) => ({
+        value: stage.key,
+        label: t(stage.titleKey, stage.defaultTitle),
+      })),
     ],
     [t]
   );
@@ -234,7 +233,7 @@ export default function ExamDetailsView({
         subtitle: foundExam
           ? t(
               'lifecycleDrawerSubtitle',
-              'Manage 5 lifecycle stages and automatic effective dates for {name}',
+              'Manage 6 lifecycle stages and automatic effective dates for {name}',
               { name: getExamTitle(foundExam.name) }
             )
           : undefined,

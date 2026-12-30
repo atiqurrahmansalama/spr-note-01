@@ -4,6 +4,7 @@ import {
   CheckCircleIcon,
   ClockIcon,
   EditIcon,
+  EyeIcon,
   ShieldCheckIcon,
 } from '../../../../../components/ui/Icons';
 import { formatLocalIsoDate } from '../../utils/examScheduleUtils';
@@ -26,8 +27,8 @@ export interface LifecycleStageDefinition {
 }
 
 /**
- * Canonical 5-stage Examination Lifecycle definition (Single Source of Truth).
- * Ordered strictly: Draft Setup -> Mark Entry -> Academic Review -> Certified -> Published.
+ * Canonical 6-stage Examination Lifecycle definition (Single Source of Truth).
+ * Ordered strictly: Draft -> Mark Entry -> Preview -> Publish -> Review -> Certified.
  */
 export const EXAM_LIFECYCLE_STAGES: LifecycleStageDefinition[] = [
   {
@@ -61,49 +62,64 @@ export const EXAM_LIFECYCLE_STAGES: LifecycleStageDefinition[] = [
     icon: ChartBarIcon,
   },
   {
-    key: 'UNDER_REVIEW',
+    key: 'PREVIEW',
     stageNumber: 3,
+    labelKey: 'stagePreview',
+    defaultLabel: 'Preview',
+    titleKey: 'stagePreviewTitle',
+    defaultTitle: 'Preview',
+    descKey: 'stagePreviewDesc',
+    defaultDesc: 'Internal tabulation preview for checking totals and discrepancies before publishing.',
+    helperKey: 'stagePreviewHelper',
+    defaultHelper: 'Generates internal draft results for pre-publication verification.',
+    dateLabelKey: 'stageDatePreview',
+    defaultDateLabel: 'Preview Effective Date',
+    icon: EyeIcon,
+  },
+  {
+    key: 'PUBLISHED',
+    stageNumber: 4,
+    labelKey: 'stagePublished',
+    defaultLabel: 'Publish',
+    titleKey: 'stagePublishedTitle',
+    defaultTitle: 'Publish',
+    descKey: 'stagePublishedDesc',
+    defaultDesc: 'Official results and report cards published to students and guardians.',
+    helperKey: 'stagePublishedHelper',
+    defaultHelper: 'Makes results visible according to the scheduled Result Publish Date.',
+    dateLabelKey: 'stageDatePublished',
+    defaultDateLabel: 'Result Publish Date',
+    icon: CheckCircleIcon,
+  },
+  {
+    key: 'UNDER_REVIEW',
+    stageNumber: 5,
     labelKey: 'stageReview',
     defaultLabel: 'Review',
     titleKey: 'stageReviewTitle',
-    defaultTitle: 'Academic Review',
+    defaultTitle: 'Review',
     descKey: 'stageReviewDesc',
-    defaultDesc: 'Preliminary tabulation open for academic committee verification.',
+    defaultDesc: 'Post-publish review window open for re-evaluation and committee corrections.',
     helperKey: 'stageReviewHelper',
-    defaultHelper: 'Flags submitted marks for review and suspends routine changes.',
+    defaultHelper: 'Opens the academic review window for any requested grade corrections.',
     dateLabelKey: 'stageDateReview',
-    defaultDateLabel: 'Academic Review Start Date',
+    defaultDateLabel: 'Review Effective Date',
     icon: ClockIcon,
   },
   {
     key: 'CERTIFIED',
-    stageNumber: 4,
+    stageNumber: 6,
     labelKey: 'stageCertified',
     defaultLabel: 'Certified',
     titleKey: 'stageCertifiedTitle',
     defaultTitle: 'Certified',
     descKey: 'stageCertifiedDesc',
-    defaultDesc: 'Final marks verified and certified. Locked against routine edits.',
+    defaultDesc: 'Final results verified and permanently certified. Locked against further edits.',
     helperKey: 'stageCertifiedHelper',
-    defaultHelper: 'Locks marks after committee sign-off before public release.',
+    defaultHelper: 'Permanently locks marks and officially certifies all published records.',
     dateLabelKey: 'stageDateCertified',
     defaultDateLabel: 'Certification Effective Date',
     icon: ShieldCheckIcon,
-  },
-  {
-    key: 'FINAL_PUBLISHED',
-    stageNumber: 5,
-    labelKey: 'stagePublished',
-    defaultLabel: 'Published',
-    titleKey: 'stagePublishedTitle',
-    defaultTitle: 'Published',
-    descKey: 'stagePublishedDesc',
-    defaultDesc: 'Official results and report cards published to students and guardians.',
-    helperKey: 'stagePublishedHelper',
-    defaultHelper: 'Publishes final results and locks all records permanently.',
-    dateLabelKey: 'stageDatePublished',
-    defaultDateLabel: 'Result Publish Date',
-    icon: CheckCircleIcon,
   },
 ];
 
@@ -120,20 +136,23 @@ export function normalizeIsoDate(value?: string | null): string {
 }
 
 /**
- * Normalizes legacy and current status strings into one of the 5 canonical stage keys.
+ * Normalizes legacy and current status strings into one of the 6 canonical stage keys.
  */
 export function normalizeLifecycleStatus(status?: string): ExamLifecycleStageKey {
   switch (status) {
     case 'MARK_ENTRY':
       return 'MARK_ENTRY';
+    case 'PREVIEW':
     case 'FIRST_PUBLISHED':
+      return 'PREVIEW';
+    case 'PUBLISHED':
+    case 'FINAL_PUBLISHED':
+      return 'PUBLISHED';
     case 'UNDER_REVIEW':
       return 'UNDER_REVIEW';
     case 'CERTIFIED':
-      return 'CERTIFIED';
-    case 'FINAL_PUBLISHED':
     case 'LOCKED':
-      return 'FINAL_PUBLISHED';
+      return 'CERTIFIED';
     case 'DRAFT':
     default:
       return 'DRAFT';
@@ -150,10 +169,10 @@ export function getLifecycleStageIndexFromKey(status?: string): number {
 }
 
 /**
- * Returns the normalized lifecycle date map for an exam, including legacy publishDate fallback.
+ * Returns the normalized lifecycle date map for an exam, including legacy key fallbacks.
  */
 export function getNormalizedLifecycleDates(exam?: Exam | null): ExamLifecycleDates {
-  const raw = exam?.lifecycleDates || {};
+  const raw = (exam?.lifecycleDates || {}) as Record<string, string | undefined>;
   const result: ExamLifecycleDates = {};
 
   EXAM_LIFECYCLE_STAGES.forEach((stage) => {
@@ -163,10 +182,17 @@ export function getNormalizedLifecycleDates(exam?: Exam | null): ExamLifecycleDa
     }
   });
 
-  if (!result.FINAL_PUBLISHED && exam?.publishDate) {
+  if (!result.PUBLISHED && raw.FINAL_PUBLISHED) {
+    const legacyPub = normalizeIsoDate(raw.FINAL_PUBLISHED);
+    if (legacyPub) {
+      result.PUBLISHED = legacyPub;
+    }
+  }
+
+  if (!result.PUBLISHED && exam?.publishDate) {
     const fallbackPub = normalizeIsoDate(exam.publishDate);
     if (fallbackPub) {
-      result.FINAL_PUBLISHED = fallbackPub;
+      result.PUBLISHED = fallbackPub;
     }
   }
 
@@ -178,7 +204,7 @@ export function getNormalizedLifecycleDates(exam?: Exam | null): ExamLifecycleDa
  */
 export function getExamResultPublishDate(exam?: Exam | null): string {
   const dates = getNormalizedLifecycleDates(exam);
-  return dates.FINAL_PUBLISHED || '';
+  return dates.PUBLISHED || '';
 }
 
 /**

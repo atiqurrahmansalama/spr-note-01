@@ -67,7 +67,7 @@ export default function ExamLifecycleDrawer({
       status: selectedStatus,
       lifecycleDates,
       autoLifecycleEnabled,
-      publishDate: lifecycleDates.FINAL_PUBLISHED || null,
+      publishDate: lifecycleDates.PUBLISHED || null,
     }),
     [exam, selectedStatus, lifecycleDates, autoLifecycleEnabled]
   );
@@ -104,7 +104,7 @@ export default function ExamLifecycleDrawer({
       status: selectedStatus,
       lifecycleDates,
       autoLifecycleEnabled,
-      publishDate: lifecycleDates.FINAL_PUBLISHED || null,
+      publishDate: lifecycleDates.PUBLISHED || null,
     });
   };
 

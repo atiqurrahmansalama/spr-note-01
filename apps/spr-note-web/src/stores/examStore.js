@@ -933,10 +933,7 @@ export const examStore = {
     const list = examStore.getExams(safeTenant);
     const updated = list.map((e) => {
       if (String(e.id) === String(examId)) {
-        const isLocked =
-          newStatus === 'LOCKED' ||
-          newStatus === 'CERTIFIED' ||
-          newStatus === 'FINAL_PUBLISHED';
+        const isLocked = newStatus === 'LOCKED' || newStatus === 'CERTIFIED';
         return {
           ...e,
           status: newStatus,
@@ -967,11 +964,8 @@ export const examStore = {
         const nextPublishDate =
           lifecyclePayload.publishDate !== undefined
             ? lifecyclePayload.publishDate
-            : nextDates.FINAL_PUBLISHED || e.publishDate || null;
-        const isLocked =
-          nextStatus === 'LOCKED' ||
-          nextStatus === 'CERTIFIED' ||
-          nextStatus === 'FINAL_PUBLISHED';
+            : nextDates.PUBLISHED || nextDates.FINAL_PUBLISHED || e.publishDate || null;
+        const isLocked = nextStatus === 'LOCKED' || nextStatus === 'CERTIFIED';
 
         updatedRecord = {
           ...e,

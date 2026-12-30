@@ -73,15 +73,17 @@ export interface RankingConfig {
 export type ExamLifecycleStageKey =
   | 'DRAFT'
   | 'MARK_ENTRY'
+  | 'PREVIEW'
+  | 'PUBLISHED'
   | 'UNDER_REVIEW'
-  | 'CERTIFIED'
-  | 'FINAL_PUBLISHED';
+  | 'CERTIFIED';
 
 export type ExamLifecycleDates = Partial<Record<ExamLifecycleStageKey, string>>;
 
 export type ExamStatus =
   | ExamLifecycleStageKey
   | 'FIRST_PUBLISHED'
+  | 'FINAL_PUBLISHED'
   | 'LOCKED'
   | string;
 

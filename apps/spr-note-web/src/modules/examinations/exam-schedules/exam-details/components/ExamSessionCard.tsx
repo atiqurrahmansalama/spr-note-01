@@ -7,24 +7,22 @@ import {
   BookOpenIcon,
   ChartBarIcon,
   CheckCircleIcon,
-  ClockIcon,
   CopyIcon,
-  DepartmentIcon,
   EditIcon,
   EyeIcon,
   TrashIcon,
 } from '../../../../../components/ui/Icons';
 import { useExamSchedulesTranslation } from '../../../locales';
 import { ExamSessionCardProps } from '../types';
-import { buildExamCardMetrics, getExamResultPublishDate } from '../utils';
+import { buildExamCardMetrics } from '../utils';
 
 /**
  * ExamSessionCard
- * Streamlined borderless soft-surface examination card (Rule 14):
- * - Header & identity (clickable to open ExamDetailsDrawer)
- * - 4-tile KPI metrics grid (Department Windows intentionally moved to Details Drawer)
- * - Bottom 5-stage Lifecycle Pipeline footer (clickable to open ExamLifecycleDrawer)
- * - Complete upgraded 3-dot ActionMenu
+ * Minimal borderless soft-surface examination card (Rule 14):
+ * - Header: Exam Name (line 1) + Academic Year & Term Name (line 2) only
+ * - 4-tile KPI metrics grid
+ * - Bottom 6-stage Lifecycle Pipeline footer (clickable to open ExamLifecycleDrawer)
+ * - Complete 3-dot ActionMenu
  */
 export default function ExamSessionCard({
   exam,
@@ -40,7 +38,6 @@ export default function ExamSessionCard({
   onNavigateToTabulation,
 }: ExamSessionCardProps) {
   const { t } = useExamSchedulesTranslation();
-  const publishDate = getExamResultPublishDate(exam);
 
   return (
     <div className="@container space-y-3 text-start animate-fade-in">
@@ -58,57 +55,23 @@ export default function ExamSessionCard({
           }}
           className="p-4 @[580px]:p-6 space-y-5 cursor-pointer group focus:outline-none"
         >
-          {/* Header Row: Identity, Code, Scope, Publish Date & ActionMenu */}
+          {/* Header Row: Exam Name + Academic Year & Term Name only */}
           <div className="flex items-start justify-between gap-3 sm:gap-4">
-            <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft border-0 theme-accent flex items-center justify-center font-bold shrink-0 mt-0.5 shadow-2xs transition-transform duration-150 group-hover:scale-[1.03]">
+            <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft border-0 theme-accent flex items-center justify-center font-bold shrink-0 shadow-2xs transition-transform duration-150 group-hover:scale-[1.03]">
                 <AcademicCapIcon className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
 
-              <div className="space-y-1 min-w-0 flex-1">
-                {/* 1st Line: Title, Code, Academic Year & Semester */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-bold theme-text-primary group-hover:theme-accent transition-colors tracking-tight truncate">
-                    {getExamTitle(exam.name)}
-                  </h2>
-                  {exam.code && (
-                    <span className="text-xs font-mono font-medium theme-text-secondary opacity-75">
-                      {exam.code}
-                    </span>
-                  )}
-                  <span className="text-xs theme-text-secondary opacity-30">|</span>
-                  <span className="text-xs font-semibold theme-text-secondary">
-                    {exam.academicYearName}
-                    {exam.semesterName ? ` · ${exam.semesterName}` : ''}
-                  </span>
-                </div>
+              <div className="space-y-0.5 min-w-0 flex-1">
+                {/* Line 1: Exam Name only */}
+                <h2 className="text-base sm:text-lg font-bold theme-text-primary group-hover:theme-accent transition-colors tracking-tight truncate">
+                  {getExamTitle(exam.name)}
+                </h2>
 
-                {/* 2nd Line: Scope, Exam Dates & Result Publish Date */}
-                <div className="flex items-center gap-2.5 text-xs theme-text-secondary flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <DepartmentIcon className="w-3.5 h-3.5 opacity-70 shrink-0" />
-                    <span>
-                      {exam.isMultiDepartmentSchedule
-                        ? t('multiDept', 'Multi-Dept')
-                        : t('allDeptsScope', 'All Departments')}
-                    </span>
-                  </span>
-
-                  {(exam.startDate || exam.endDate) && (
-                    <span className="inline-flex items-center gap-1.5 font-mono font-medium theme-text-primary">
-                      <ClockIcon className="w-3.5 h-3.5 theme-accent opacity-85 shrink-0" />
-                      <span>
-                        {exam.startDate} — {exam.endDate}
-                      </span>
-                    </span>
-                  )}
-
-                  {publishDate && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full theme-bg-app theme-text-primary">
-                      <span>{t('lifecycleResultPublishLabel', 'Result Publish Date')}:</span>
-                      <span className="theme-accent">{publishDate}</span>
-                    </span>
-                  )}
+                {/* Line 2: Academic Year and Term Name only */}
+                <div className="text-xs font-semibold theme-text-secondary truncate">
+                  {exam.academicYearName}
+                  {exam.semesterName ? ` · ${exam.semesterName}` : ''}
                 </div>
               </div>
             </div>
@@ -136,7 +99,7 @@ export default function ExamSessionCard({
                   },
                   {
                     label: t('examLifecycle', 'Exam Lifecycle'),
-                    subtitle: t('examLifecycleSub', 'Manage 5 stages & result publish date'),
+                    subtitle: t('examLifecycleSub', 'Manage 6 stages & result publish date'),
                     icon: CheckCircleIcon,
                     onClick: () => onOpenLifecycle(exam),
                   },
@@ -198,7 +161,7 @@ export default function ExamSessionCard({
           />
         </div>
 
-        {/* 5-Stage Lifecycle Pipeline Footer — clicking opens Lifecycle Right Drawer */}
+        {/* 6-Stage Lifecycle Pipeline Footer — clicking opens Lifecycle Right Drawer */}
         <div
           className="px-4 @[580px]:px-6 py-3 theme-bg-app/55 hover:theme-bg-app border-0 flex items-center justify-between gap-3 text-xs transition-colors"
         >
