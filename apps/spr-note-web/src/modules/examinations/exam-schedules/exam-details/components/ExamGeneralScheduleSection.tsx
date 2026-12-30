@@ -1,33 +1,33 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
-import { CustomTimePicker } from '@repo/ui';
-import IconButton from '../../../../../components/ui/IconButton';
-import ReusableCalendar from '../../../../../components/common/ReusableCalendar';
 import { DrawerSection } from '../../../../../components/layout';
 import {
   CalendarIcon,
-  ClockIcon,
   DocumentTextIcon,
-  PlusIcon,
-  TrashIcon,
+  SparklesIcon,
 } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
+import {
+  countDateSpanDays,
+  generateDateRange,
+} from '../../utils/examScheduleUtils';
 import { ExamGeneralScheduleSectionProps } from '../types';
-import ExamDateMappingGrid from './ExamDateMappingGrid';
+import ExamShiftsAndDatesFields from './ExamShiftsAndDatesFields';
 
 /**
  * ExamGeneralScheduleSection
- * Step 1 Master Form Component: Examination Information, Session Scope, Shifts & Day-by-Day Schedule.
- * 
- * Follows SPR Note Enterprise Engineering Guidelines:
- * - 100% Theme Tokens & Zero Hardcoded Colors
- * - Container Queries (@container, @[480px]:grid-cols-2)
- * - Clean Complementary Field Pairing
- * - Reusable DrawerSection & Collapsible CustomInput wrappers
+ * Step 1 organized into three distinct borderless sections:
+ * 1. Examination Details (Name, Code, Academic Year, Term, Grading Policy)
+ * 2. Examination Shifts & Dates (Date Ranges, Shifts, Day-by-Day Schedule & Study Gaps)
+ * 3. Description & Instructions
  */
 export default function ExamGeneralScheduleSection({
   name = '',
   onNameChange,
+  code = '',
+  onCodeChange,
+  onAutoGenerateCode,
   academicYearOptions = [],
   academicYearId = '',
   onAcademicYearChange,
@@ -43,6 +43,7 @@ export default function ExamGeneralScheduleSection({
   prepStartDate = '',
   prepEndDate = '',
   onPrepDateRangeSelect,
+  weekendDayIndexes = [],
   shifts = [],
   onAddShift,
   onRemoveShift,
@@ -51,46 +52,121 @@ export default function ExamGeneralScheduleSection({
   onScheduleDaysChange,
   description = '',
   onDescriptionChange,
+  errors,
 }: ExamGeneralScheduleSectionProps) {
+  const { t, formatNumber } = useExamSchedulesTranslation();
+
+  const totalDays = useMemo(() => countDateSpanDays(startDate, endDate), [startDate, endDate]);
+  const allDates = useMemo(() => generateDateRange(startDate, endDate), [startDate, endDate]);
+
+  const scheduleStats = useMemo(() => {
+    const gapSet = new Set(
+      (scheduleDays || [])
+        .filter((d) => d.type === 'PREPARATION_GAP' || d.type === 'EXAM_BREAK')
+        .map((d) => d.date)
+    );
+    let examSlots = 0;
+    let gaps = 0;
+    allDates.forEach((dt) => {
+      if (gapSet.has(dt)) {
+        gaps += 1;
+      } else {
+        const entry = (scheduleDays || []).find((d) => d.date === dt);
+        const count =
+          typeof entry?.shiftCount === 'number'
+            ? Math.max(1, Math.min(entry.shiftCount, Math.max(1, shifts.length)))
+            : entry?.type === 'DUAL_EXAM'
+            ? Math.min(2, Math.max(1, shifts.length))
+            : 1;
+        examSlots += count;
+      }
+    });
+    return { examSlots, gaps };
+  }, [allDates, scheduleDays, shifts.length]);
+
   return (
-    <div className="space-y-6">
-      {/* â”€â”€ Sub-Section 1: Examination Information & Dates â”€â”€ */}
+    <div className="space-y-6 animate-fade-in">
+      {/* Live Schedule Overview Strip */}
+      <div className="grid grid-cols-2 @[440px]:grid-cols-4 gap-2.5">
+        <div className="p-3 rounded-2xl theme-bg-surface border-0 shadow-2xs text-start">
+          <div className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
+            {t('examFormScheduleStripDays', 'Duration')}
+          </div>
+          <div className="text-sm font-bold theme-text-primary mt-0.5 font-mono">
+            {t('examFormDurationDays', '{days} days', {
+              days: formatNumber(totalDays, { useGrouping: false }),
+            })}
+          </div>
+        </div>
+        <div className="p-3 rounded-2xl theme-bg-surface border-0 shadow-2xs text-start">
+          <div className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
+            {t('examFormScheduleStripShifts', 'Shifts')}
+          </div>
+          <div className="text-sm font-bold theme-text-primary mt-0.5 font-mono">
+            {formatNumber(shifts.length, { useGrouping: false })}
+          </div>
+        </div>
+        <div className="p-3 rounded-2xl theme-bg-surface border-0 shadow-2xs text-start">
+          <div className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
+            {t('examFormScheduleStripExams', 'Exam Slots')}
+          </div>
+          <div className="text-sm font-bold theme-accent mt-0.5 font-mono">
+            {formatNumber(scheduleStats.examSlots, { useGrouping: false })}
+          </div>
+        </div>
+        <div className="p-3 rounded-2xl theme-bg-surface border-0 shadow-2xs text-start">
+          <div className="text-[10px] font-bold uppercase tracking-wider theme-text-secondary">
+            {t('examFormScheduleStripGaps', 'Study Gaps')}
+          </div>
+          <div className="text-sm font-bold theme-text-primary mt-0.5 font-mono">
+            {formatNumber(scheduleStats.gaps, { useGrouping: false })}
+          </div>
+        </div>
+      </div>
+
+      {/* Section 1: Examination Details */}
       <DrawerSection
-        title="Examination Information Details"
-        icon={CalendarIcon}
+        icon={DocumentTextIcon}
+        title={t('examFormSectionInfo', 'Examination Details')}
         className="!pt-0"
       >
         <div className="space-y-3.5">
-          {/* Row 1: Examination Name & Academic Year */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
-            <CustomInput
-              label="Exam Name"
-              placeholder="e.g. Annual Final Examination 2026"
-              value={name}
-              onChange={onNameChange}
-              required
-              multiLanguage={true}
-            />
-            <CustomSelect
-              label="Academic Year"
-              options={academicYearOptions}
-              value={academicYearId}
-              onChange={onAcademicYearChange}
-              required
-            />
-          </div>
+          {/* Full-width multi-language exam name */}
+          <CustomInput
+            label={t('examFormNameLabel', 'Exam Name')}
+            placeholder={t('examFormNamePlaceholder', 'e.g. Annual Final Examination 2026')}
+            value={name}
+            onChange={onNameChange}
+            error={errors?.name}
+            required
+            multiLanguage={true}
+          />
 
-          {/* Row 2: Term / Semester & Grading Policy Scale */}
-          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
-            <CustomSelect
-              label="Examination Term"
-              options={semesterOptions}
-              value={semesterId}
-              onChange={onSemesterChange}
-              required
+          {/* Exam Code & Grading Policy */}
+          <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5 items-end">
+            <CustomInput
+              label={t('examFormCodeLabel', 'Exam Code')}
+              placeholder={t('examFormCodePlaceholder', 'Auto-generated if left blank')}
+              value={code}
+              error={errors?.code}
+              onChange={(val: string) =>
+                onCodeChange(String(val || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '_'))
+              }
+              headerAction={
+                onAutoGenerateCode ? (
+                  <button
+                    type="button"
+                    onClick={onAutoGenerateCode}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold theme-accent hover:underline cursor-pointer border-0 bg-transparent"
+                  >
+                    <SparklesIcon className="w-3 h-3" />
+                    <span>{t('examFormCodeAutoBtn', 'Generate')}</span>
+                  </button>
+                ) : undefined
+              }
             />
             <CustomSelect
-              label="Grading Policy"
+              label={t('examFormGradingPolicyLabel', 'Grading Policy')}
               options={gradingSystemOptions}
               value={gradingSystemId}
               onChange={onGradingSystemChange}
@@ -98,125 +174,65 @@ export default function ExamGeneralScheduleSection({
             />
           </div>
 
-          {/* Row 3: Preparation Gap Range & Exam Date Range */}
+          {/* Academic Year & Examination Term */}
           <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
-            <ReusableCalendar
-              label="Preparation Date Range"
-              placeholder="Select Preparation Dates"
-              isRange={true}
-              startDate={prepStartDate}
-              endDate={prepEndDate}
-              onRangeSelect={onPrepDateRangeSelect}
-              clearable
+            <CustomSelect
+              label={t('academicYear', 'Academic Year')}
+              options={academicYearOptions}
+              value={academicYearId}
+              onChange={onAcademicYearChange}
+              error={errors?.academicYearId}
+              required
             />
-            <ReusableCalendar
-              label="Exam Date Range"
-              placeholder="Select Exam Dates"
-              isRange={true}
-              startDate={startDate}
-              endDate={endDate}
-              onRangeSelect={onExamDateRangeSelect}
+            <CustomSelect
+              label={t('examFormTermLabel', 'Examination Term')}
+              options={semesterOptions}
+              value={semesterId}
+              onChange={onSemesterChange}
               required
             />
           </div>
         </div>
       </DrawerSection>
 
-      {/* â”€â”€ Sub-Section 2: Reusable Collapsible Examination Shifts Box â”€â”€ */}
-      <CustomInput
-        label="Examination Shifts"
-        icon={ClockIcon}
-        value={
-          shifts.length === 0
-            ? 'No shifts configured'
-            : shifts.length === 1
-            ? `1 Shift (${shifts[0]?.name || 'Shift 1'})`
-            : `${shifts.length} Shifts (${shifts.map((s, idx) => s.name || `Shift ${idx + 1}`).join(', ')})`
-        }
-        collapsible={true}
-        defaultExpanded={false}
-      >
-        <div className="space-y-3">
-          {shifts.map((shift, idx) => (
-            <div
-              key={shift.id || `shift-${idx}`}
-              className="p-3.5 rounded-xl border theme-border theme-bg-surface space-y-3 shadow-2xs transition-all duration-150 animate-fade-in"
-            >
-              {/* Shift Row Header */}
-              <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <span className="w-2 h-2 rounded-full theme-bg-accent shrink-0" />
-                  <input
-                    type="text"
-                    value={shift.name}
-                    onChange={(e) => onShiftChange(idx, 'name', e.target.value)}
-                    placeholder={`Shift ${idx + 1}`}
-                    className="text-xs font-bold theme-text-primary bg-transparent border-b border-dashed theme-border hover:border-[var(--accent-main)]/60 focus:border-solid focus:border-[var(--accent-main)] focus:outline-none px-1 py-0.5 transition-colors w-full max-w-[200px]"
-                  />
-                </div>
-
-                {shifts.length > 1 && (
-                  <IconButton
-                    icon={TrashIcon}
-                    size="xs"
-                    variant="danger"
-                    onClick={() => onRemoveShift(idx)}
-                    title="Remove this shift"
-                    ariaLabel="Remove this shift"
-                  />
-                )}
-              </div>
-
-              {/* Start & End Time Inputs */}
-              <div className="grid grid-cols-2 gap-2.5 @[480px]:gap-3">
-                <CustomTimePicker
-                  label="Start Time"
-                  placeholder="09:00 AM"
-                  value={shift.startTime}
-                  onChange={(val: string) => onShiftChange(idx, 'startTime', val)}
-                />
-                <CustomTimePicker
-                  label="End Time"
-                  placeholder="11:00 AM"
-                  value={shift.endTime}
-                  onChange={(val: string) => onShiftChange(idx, 'endTime', val)}
-                />
-              </div>
-            </div>
-          ))}
-
-          {/* Add Shift Button */}
-          <button
-            type="button"
-            onClick={onAddShift}
-            className="w-full py-2.5 px-3 rounded-xl border border-dashed theme-border hover:border-[var(--accent-main)]/60 theme-bg-surface/50 hover:theme-bg-accent-soft/20 theme-text-secondary hover:theme-accent text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer shadow-2xs active:scale-[0.99]"
-          >
-            <PlusIcon className="w-3.5 h-3.5" />
-            <span>Add Shift</span>
-          </button>
-        </div>
-      </CustomInput>
-
-      {/* â”€â”€ Sub-Section 3: Interactive Day-by-Day Schedule & Study Gap Mapper â”€â”€ */}
-      <ExamDateMappingGrid
-        startDate={startDate}
-        endDate={endDate}
-        scheduleDays={scheduleDays}
-        shifts={shifts}
-        onAddShift={onAddShift}
-        onChange={onScheduleDaysChange}
-        defaultExpanded={false}
-      />
-
-      {/* â”€â”€ Sub-Section 4: Description & General Guidelines â”€â”€ */}
+      {/* Section 2: Examination Shifts & Dates */}
       <DrawerSection
-        title="Description & Instructions"
+        icon={CalendarIcon}
+        title={t('examFormSectionShiftsDates', 'Examination Shifts & Dates')}
+      >
+        <ExamShiftsAndDatesFields
+          startDate={startDate}
+          endDate={endDate}
+          onExamDateRangeSelect={onExamDateRangeSelect}
+          prepStartDate={prepStartDate}
+          prepEndDate={prepEndDate}
+          onPrepDateRangeSelect={onPrepDateRangeSelect}
+          weekendDayIndexes={weekendDayIndexes}
+          shifts={shifts}
+          onAddShift={onAddShift}
+          onRemoveShift={onRemoveShift}
+          onShiftChange={onShiftChange}
+          scheduleDays={scheduleDays}
+          onScheduleDaysChange={onScheduleDaysChange}
+          dateError={errors?.startDate}
+          prepDateError={errors?.prepDate}
+          defaultShiftsExpanded={false}
+          defaultScheduleExpanded={false}
+        />
+      </DrawerSection>
+
+      {/* Section 3: Description & Instructions */}
+      <DrawerSection
         icon={DocumentTextIcon}
+        title={t('examFormDescriptionTitle', 'Description & Instructions')}
       >
         <CustomInput
           type="textarea"
-          rows={2}
-          placeholder="Type Description here..."
+          rows={3}
+          placeholder={t(
+            'examFormDescriptionPlaceholder',
+            'Optional instructions or remarks for this examination...'
+          )}
           value={description}
           onChange={onDescriptionChange}
         />

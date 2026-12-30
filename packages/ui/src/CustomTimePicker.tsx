@@ -581,9 +581,13 @@ export default function CustomTimePicker({
           if (disabled || readOnly) return;
           setIsOpen((prev) => !prev);
         }}
-        className={`w-full ${heightClass} flex items-center justify-between font-semibold rounded-2xl border-0 shadow-xs transition focus:outline-none ${
-          error ? 'theme-bg-danger-soft' : 'theme-bg-surface hover:theme-bg-elevated/40'
-        } ${disabled || readOnly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+        className={`w-full ${heightClass} flex items-center justify-between font-semibold theme-radius-input-md border-0 ring-0 transition-all duration-150 focus:outline-none ${
+          error
+            ? 'theme-input-error focus-within:theme-input-error-focus'
+            : isOpen
+            ? 'theme-input-focus theme-text-primary'
+            : 'theme-input-surface hover:theme-input-hover theme-text-primary'
+        } ${disabled || readOnly ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         <div className="flex items-center gap-2 min-w-0">
           <ClockIcon className="w-3.5 h-3.5 theme-accent shrink-0" />

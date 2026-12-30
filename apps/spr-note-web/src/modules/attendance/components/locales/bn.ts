@@ -26,6 +26,8 @@ export const bn = {
   inactivePreset: 'নিষ্ক্রিয়',
   addEventType: 'ইভেন্ট টাইপ যোগ করুন',
   addEvent: 'ইভেন্ট যোগ করুন',
+  expandAll: 'সবগুলো প্রসারিত করুন',
+  collapseAll: 'সবগুলো সংকুচিত করুন',
   editEventType: 'ইভেন্ট টাইপ সম্পাদনা',
   editEvent: 'ইভেন্ট সম্পাদনা',
   deleteEventType: 'ইভেন্ট টাইপ মুছুন',

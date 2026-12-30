@@ -264,6 +264,16 @@ html[data-mode="dark"] .right-drawer-body {
   --bg-input-hover: var(--bg-input-hover-base);
   --bg-input-focus: var(--bg-input-focus-base);
 }
+.right-drawer-body .theme-bg-app {
+  --bg-input-rest: var(--bg-surface);
+  --bg-input-hover: color-mix(in srgb, var(--text-primary) 4%, var(--bg-surface));
+  --bg-input-focus: var(--bg-surface);
+}
+html[data-mode="dark"] .right-drawer-body .theme-bg-app {
+  --bg-input-rest: var(--bg-surface);
+  --bg-input-hover: var(--bg-elevated);
+  --bg-input-focus: color-mix(in srgb, var(--accent-main) 6%, var(--bg-elevated));
+}
 @utility theme-input-error {
   background-color: color-mix(in srgb, var(--danger-main) 5%, var(--bg-surface));
   box-shadow: none;

@@ -138,6 +138,7 @@ export const attendanceEventRestrictionsStore = {
       [eventCodeOrId]: {
         ...(current[eventCodeOrId] || {}),
         ...extra,
+        isTypeRule: false,
         disabledModules: nextModules,
         disabled: Boolean(isDisabled) && nextModules.length > 0,
       },
@@ -159,6 +160,19 @@ export const attendanceEventRestrictionsStore = {
     childIdsToReset.forEach((cid) => {
       if (cid && current[cid] !== undefined) {
         delete current[cid];
+      }
+    });
+
+    // Clear any remaining child-level overrides belonging to this parent type so toggling the parent applies uniformly
+    Object.keys(current).forEach((entryKey) => {
+      const entry = current[entryKey];
+      if (
+        entry &&
+        typeof entry === "object" &&
+        !entry.isTypeRule &&
+        String(entry.eventType || "").trim().toUpperCase() === normalizedCode
+      ) {
+        delete current[entryKey];
       }
     });
 

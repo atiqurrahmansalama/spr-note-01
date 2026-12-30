@@ -370,18 +370,20 @@ export const EventRulesDrawerForm: React.FC<EventRulesDrawerFormProps> = ({
                       placeholder={t('quickAddTypePlaceholder', 'New event type name...')}
                       compact
                     />
-                    <div className="grid grid-cols-1 @[420px]:grid-cols-[1fr_auto] gap-2 items-end">
-                      <EventColorPickerDropdown
-                        label={t('eventColorLabel', 'Color')}
-                        value={newTypeColor}
-                        onChange={setNewTypeColor}
-                      />
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1 min-w-0">
+                        <EventColorPickerDropdown
+                          label={t('eventColorLabel', 'Color')}
+                          value={newTypeColor}
+                          onChange={setNewTypeColor}
+                        />
+                      </div>
                       <CustomButton
                         type="button"
                         variant="primary"
                         size="sm"
                         icon={PlusIcon}
-                        className="h-[46px]"
+                        className="h-[44px] px-4 shrink-0 whitespace-nowrap"
                         onClick={handleAddInlineType}
                       >
                         {t('addTypeBtn', 'Add Type')}
@@ -466,17 +468,19 @@ export const EventRulesDrawerForm: React.FC<EventRulesDrawerFormProps> = ({
                               autoFocus
                               compact
                             />
-                            <div className="grid grid-cols-1 @[420px]:grid-cols-[1fr_auto] gap-2 items-end">
-                              <EventColorPickerDropdown
-                                label={t('eventColorLabel', 'Color')}
-                                value={editKindColor}
-                                onChange={setEditKindColor}
-                              />
-                              <div className="flex items-center gap-1.5">
+                            <div className="flex items-end gap-2">
+                              <div className="flex-1 min-w-0">
+                                <EventColorPickerDropdown
+                                  label={t('eventColorLabel', 'Color')}
+                                  value={editKindColor}
+                                  onChange={setEditKindColor}
+                                />
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => handleSaveInlineEditKind(code)}
-                                  className="h-[46px] px-3.5 rounded-2xl theme-bg-accent theme-accent-text text-xs font-bold border-0 cursor-pointer flex items-center gap-1.5 shrink-0"
+                                  className="h-[44px] px-3.5 rounded-2xl theme-bg-accent theme-accent-text text-xs font-bold border-0 cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                                 >
                                   <CheckIcon className="w-3.5 h-3.5" />
                                   <span>{t('saveTypeBtn', 'Save')}</span>
@@ -484,7 +488,7 @@ export const EventRulesDrawerForm: React.FC<EventRulesDrawerFormProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setEditingKindCode(null)}
-                                  className="h-[46px] w-[46px] rounded-2xl theme-bg-app theme-text-secondary border-0 cursor-pointer flex items-center justify-center shrink-0"
+                                  className="h-[44px] w-[44px] rounded-2xl theme-bg-app theme-text-secondary border-0 cursor-pointer flex items-center justify-center shrink-0"
                                   aria-label={t('cancel', 'Cancel')}
                                 >
                                   <CloseIcon className="w-4 h-4" />

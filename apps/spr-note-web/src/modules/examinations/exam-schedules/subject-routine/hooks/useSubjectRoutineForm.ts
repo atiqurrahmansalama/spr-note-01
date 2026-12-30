@@ -226,19 +226,51 @@ export default function useSubjectRoutineForm({
     if (!currentDeptId || currentDeptId === 'ALL') return null;
     return (
       activeExam.departmentSchedules.find(
-        (ds: any) => String(ds.departmentId).trim() === currentDeptId
+        (ds: any) => ds?.enabled !== false && String(ds.departmentId).trim() === currentDeptId
       ) || null
     );
   }, [activeExam, formData.departmentId]);
 
-  // Date Options (Designated days or dynamic range, with department window highlighting)
+  // Effective shifts: prefer department-specific shifts when configured
+  const effectiveShifts = useMemo(() => {
+    if (
+      departmentSchedule &&
+      Array.isArray(departmentSchedule.shifts) &&
+      departmentSchedule.shifts.length > 0
+    ) {
+      return departmentSchedule.shifts;
+    }
+    return examShifts;
+  }, [departmentSchedule, examShifts]);
+
+  // Date Options: prefer department-specific scheduleDays (excluding study gaps) and date window
   const dateOptions = useMemo(() => {
-    const rawDays =
-      designatedExamDays.length > 0
-        ? designatedExamDays
-        : activeExam?.startDate && activeExam?.endDate
-        ? generateDateRange(activeExam.startDate, activeExam.endDate)
-        : [];
+    let rawDays: string[] = [];
+
+    if (departmentSchedule) {
+      if (
+        Array.isArray(departmentSchedule.scheduleDays) &&
+        departmentSchedule.scheduleDays.length > 0
+      ) {
+        rawDays = departmentSchedule.scheduleDays
+          .filter(
+            (d: any) =>
+              d?.date && d.type !== 'PREPARATION_GAP' && d.type !== 'EXAM_BREAK'
+          )
+          .map((d: any) => d.date);
+      } else if (departmentSchedule.startDate && departmentSchedule.endDate) {
+        rawDays = generateDateRange(departmentSchedule.startDate, departmentSchedule.endDate);
+      }
+    }
+
+    if (rawDays.length === 0) {
+      rawDays =
+        designatedExamDays.length > 0
+          ? designatedExamDays
+          : activeExam?.startDate && activeExam?.endDate
+          ? generateDateRange(activeExam.startDate, activeExam.endDate)
+          : [];
+    }
 
     return rawDays.map((d: string) => {
       const isWithinDeptWindow = departmentSchedule
@@ -252,14 +284,14 @@ export default function useSubjectRoutineForm({
     });
   }, [designatedExamDays, activeExam, departmentSchedule]);
 
-  // Shift Options
+  // Shift Options (synced to department-specific shifts when available)
   const shiftOptions = useMemo(() => {
-    return examShifts.map((s: any) => ({
+    return effectiveShifts.map((s: any) => ({
       value: s.id,
       label: `${s.name} (${s.startTime} – ${s.endTime})`,
       shiftObj: s,
     }));
-  }, [examShifts]);
+  }, [effectiveShifts]);
 
   // ─── Scope & Timing Handlers ──────────────────────────────────────────────
   const handleDepartmentChange = (deptId: string, deptObj?: any) => {
@@ -333,7 +365,7 @@ export default function useSubjectRoutineForm({
   };
 
   const handleShiftChange = (shiftId: string, opt?: any) => {
-    const shift = opt?.shiftObj || examShifts.find((s: any) => String(s.id) === String(shiftId));
+    const shift = opt?.shiftObj || effectiveShifts.find((s: any) => String(s.id) === String(shiftId));
     if (shift) {
       setFormData((prev) => ({
         ...prev,

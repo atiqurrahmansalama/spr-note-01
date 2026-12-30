@@ -26,6 +26,8 @@ export const en = {
   inactivePreset: 'Inactive',
   addEventType: 'Add Event Type',
   addEvent: 'Add Event',
+  expandAll: 'Expand All',
+  collapseAll: 'Collapse All',
   editEventType: 'Edit Event Type',
   editEvent: 'Edit Event',
   deleteEventType: 'Delete Event Type',

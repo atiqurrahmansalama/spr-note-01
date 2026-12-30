@@ -933,18 +933,89 @@ export const examStore = {
     const list = examStore.getExams(safeTenant);
     const updated = list.map((e) => {
       if (String(e.id) === String(examId)) {
-        const isLocked = newStatus === 'LOCKED' || newStatus === 'FINAL_PUBLISHED';
+        const isLocked =
+          newStatus === 'LOCKED' ||
+          newStatus === 'CERTIFIED' ||
+          newStatus === 'FINAL_PUBLISHED';
         return {
           ...e,
           status: newStatus,
           isLocked,
-          publishDate: newStatus.includes('PUBLISHED') ? (e.publishDate || new Date().toISOString()) : e.publishDate,
+          publishDate: newStatus.includes('PUBLISHED')
+            ? e.publishDate || new Date().toISOString().slice(0, 10)
+            : e.publishDate,
           updatedAt: new Date().toISOString(),
         };
       }
       return e;
     });
     examStore.saveExams(safeTenant, updated);
+  },
+
+  updateExamLifecycle: (tenantId = 'default', examId, lifecyclePayload = {}) => {
+    const safeTenant = getSafeTenantId(tenantId);
+    const list = examStore.getExams(safeTenant);
+    let updatedRecord = null;
+    const updated = list.map((e) => {
+      if (String(e.id) === String(examId)) {
+        const nextStatus = lifecyclePayload.status || e.status || 'DRAFT';
+        const nextDates = lifecyclePayload.lifecycleDates || e.lifecycleDates || {};
+        const nextAuto =
+          lifecyclePayload.autoLifecycleEnabled !== undefined
+            ? Boolean(lifecyclePayload.autoLifecycleEnabled)
+            : e.autoLifecycleEnabled !== false;
+        const nextPublishDate =
+          lifecyclePayload.publishDate !== undefined
+            ? lifecyclePayload.publishDate
+            : nextDates.FINAL_PUBLISHED || e.publishDate || null;
+        const isLocked =
+          nextStatus === 'LOCKED' ||
+          nextStatus === 'CERTIFIED' ||
+          nextStatus === 'FINAL_PUBLISHED';
+
+        updatedRecord = {
+          ...e,
+          status: nextStatus,
+          isLocked,
+          lifecycleDates: nextDates,
+          autoLifecycleEnabled: nextAuto,
+          publishDate: nextPublishDate,
+          updatedAt: new Date().toISOString(),
+        };
+        return updatedRecord;
+      }
+      return e;
+    });
+    examStore.saveExams(safeTenant, updated);
+    return updatedRecord;
+  },
+
+  duplicateExam: (tenantId = 'default', sourceExam) => {
+    if (!sourceExam) return null;
+    const safeTenant = getSafeTenantId(tenantId);
+    const copyName =
+      typeof sourceExam.name === 'string'
+        ? `${sourceExam.name} (Copy)`
+        : {
+            ...sourceExam.name,
+            en: `${sourceExam.name?.en || 'Examination'} (Copy)`,
+          };
+    const baseCode = String(sourceExam.code || 'EXAM').replace(/_COPY(_\d+)?$/i, '');
+    const copyData = {
+      ...sourceExam,
+      id: undefined,
+      name: copyName,
+      code: `${baseCode}_COPY`,
+      status: 'DRAFT',
+      isLocked: false,
+      publishDate: null,
+      lifecycleDates: {},
+      autoLifecycleEnabled: true,
+    };
+    delete copyData.id;
+    delete copyData.createdAt;
+    delete copyData.updatedAt;
+    return examStore.addExam(safeTenant, copyData);
   },
 
   deleteExam: (tenantId = 'default', examId) => {

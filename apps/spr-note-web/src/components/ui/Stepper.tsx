@@ -5,6 +5,7 @@ export interface StepItem {
   id?: string | number;
   label: string;
   description?: string;
+  hasError?: boolean;
   [key: string]: any;
 }
 
@@ -156,6 +157,12 @@ export default function Stepper({
                       <span className="w-2 h-2 rounded-full theme-bg-tile opacity-70" />
                     )}
                   </button>
+                  {step.hasError && (
+                    <span
+                      aria-label="Validation error"
+                      className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full theme-bg-danger shadow-xs"
+                    />
+                  )}
                 </div>
 
                 <span

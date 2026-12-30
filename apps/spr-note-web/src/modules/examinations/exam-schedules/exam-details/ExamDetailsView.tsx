@@ -8,6 +8,8 @@ import EmptyState from '../../../../components/ui/EmptyState';
 import DeleteImpactModal from '../../../../components/common/DeleteImpactModal';
 import ExamFormDrawer from './ExamFormDrawer';
 import ExamSessionCard from './components/ExamSessionCard';
+import ExamDetailsDrawer from './components/ExamDetailsDrawer';
+import ExamLifecycleDrawer from './components/ExamLifecycleDrawer';
 import {
   CalendarIcon,
   PlusIcon,
@@ -19,7 +21,13 @@ import { getLocalizedValue } from '@/i18n/localizedEntity';
 import { examStore } from '@/stores/examStore';
 import useExamData from '../../hooks/useExamData';
 import { useExamSchedulesTranslation } from '../../locales';
-import { Exam, ExamDetailsViewProps, SelectOption } from './types';
+import {
+  Exam,
+  ExamDetailsViewProps,
+  ExamLifecycleUpdatePayload,
+  SelectOption,
+} from './types';
+import { resolveEffectiveExamStatus } from './utils';
 
 /**
  * ExamDetailsView
@@ -53,11 +61,11 @@ export default function ExamDetailsView({
   const statusOptions = useMemo<SelectOption[]>(
     () => [
       { value: 'ALL', label: t('allStatuses', 'All Statuses') },
-      { value: 'DRAFT', label: t('statusDraft', 'Draft Setup') },
-      { value: 'MARK_ENTRY', label: t('statusMarkEntry', 'Mark Entry Open') },
-      { value: 'FIRST_PUBLISHED', label: t('statusFirstPublished', '1st Published (Review Window)') },
-      { value: 'UNDER_REVIEW', label: t('statusUnderReview', 'Under Review') },
-      { value: 'FINAL_PUBLISHED', label: t('statusFinalPublished', 'Final Published & Certified') },
+      { value: 'DRAFT', label: t('stageDraftTitle', 'Draft Setup') },
+      { value: 'MARK_ENTRY', label: t('stageMarkEntryTitle', 'Mark Entry') },
+      { value: 'UNDER_REVIEW', label: t('stageReviewTitle', 'Academic Review') },
+      { value: 'CERTIFIED', label: t('statusCertified', 'Certified') },
+      { value: 'FINAL_PUBLISHED', label: t('stagePublishedTitle', 'Published') },
     ],
     [t]
   );
@@ -84,12 +92,20 @@ export default function ExamDetailsView({
       const foundExam = examId ? exams.find((e: Exam) => String(e.id) === String(examId)) : null;
 
       return {
-        title: mode === 'edit' ? 'Edit Examination Session' : 'Create Examination Session',
+        title:
+          mode === 'edit'
+            ? t('examFormEditTitle', 'Edit Examination Session')
+            : t('examFormCreateTitle', 'Create Examination Session'),
         subtitle:
           mode === 'edit'
-            ? `Update details for ${getExamTitle(foundExam?.name)}`
-            : 'Configure institutional scope, grading scale, and CA weightage',
-        category: 'Examination & Results',
+            ? t('examFormEditSubtitle', 'Update details for {name}', {
+                name: getExamTitle(foundExam?.name),
+              })
+            : t(
+                'examFormCreateSubtitle',
+                'Configure schedule, classes, grading scale, and evaluation policy'
+              ),
+        category: t('examFormCategory', 'Examination & Results'),
         size: 'lg',
         width: 'lg',
         content: (
@@ -121,7 +137,122 @@ export default function ExamDetailsView({
       classOptions,
       refreshExamData,
       closeDrawer,
+      t,
     ]
+  );
+
+  const handleSaveLifecycle = (examId: string, payload: ExamLifecycleUpdatePayload) => {
+    examStore.updateExamLifecycle(tenantId, examId, payload);
+    refreshExamData();
+    showToast(
+      t('lifecycleSavedToast', 'Lifecycle stage and effective dates updated.'),
+      'success'
+    );
+    closeDrawer();
+  };
+
+  // Global Drawer Registration: Examination Details (Read-only overview)
+  useDrawerRegistration(
+    'exam_details',
+    (params) => {
+      const examId = params.get('id');
+      const foundExam = examId ? exams.find((e: Exam) => String(e.id) === String(examId)) : null;
+      const subjectCount = foundExam
+        ? examSubjects.filter((s: any) => String(s.examId) === String(foundExam.id)).length
+        : 0;
+
+      return {
+        title: t('detailsDrawerTitle', 'Examination Session Details'),
+        subtitle: foundExam
+          ? t('detailsDrawerSubtitle', 'Complete overview of {name}', {
+              name: getExamTitle(foundExam.name),
+            })
+          : undefined,
+        category: t('examFormCategory', 'Examination & Results'),
+        size: 'lg',
+        width: 'lg',
+        content: foundExam ? (
+          <ExamDetailsDrawer
+            key={`exam-details-drawer-${foundExam.id}`}
+            exam={foundExam}
+            examTitle={getExamTitle(foundExam.name)}
+            subjectCount={subjectCount}
+            classOptions={classOptions}
+            gradingSystemOptions={gradingSystemOptions}
+            allExams={exams}
+            onEdit={(target) => openDrawer('exam_session', { mode: 'edit', id: target.id })}
+            onOpenLifecycle={(target) => openDrawer('exam_lifecycle', { id: target.id })}
+            onNavigateToMatrix={(id) => {
+              closeDrawer();
+              onNavigateToMatrix?.(id);
+            }}
+            onNavigateToMarkEntry={
+              onNavigateToMarkEntry
+                ? (id) => {
+                    closeDrawer();
+                    onNavigateToMarkEntry(id);
+                  }
+                : undefined
+            }
+            onNavigateToTabulation={
+              onNavigateToTabulation
+                ? (id) => {
+                    closeDrawer();
+                    onNavigateToTabulation(id);
+                  }
+                : undefined
+            }
+            onClose={closeDrawer}
+          />
+        ) : null,
+      };
+    },
+    [
+      exams,
+      examSubjects,
+      classOptions,
+      gradingSystemOptions,
+      openDrawer,
+      closeDrawer,
+      onNavigateToMatrix,
+      onNavigateToMarkEntry,
+      onNavigateToTabulation,
+      t,
+      language,
+    ]
+  );
+
+  // Global Drawer Registration: Examination Lifecycle & Scheduled Dates
+  useDrawerRegistration(
+    'exam_lifecycle',
+    (params) => {
+      const examId = params.get('id');
+      const foundExam = examId ? exams.find((e: Exam) => String(e.id) === String(examId)) : null;
+
+      return {
+        title: t('lifecycleDrawerTitle', 'Examination Lifecycle & Dates'),
+        subtitle: foundExam
+          ? t(
+              'lifecycleDrawerSubtitle',
+              'Manage 5 lifecycle stages and automatic effective dates for {name}',
+              { name: getExamTitle(foundExam.name) }
+            )
+          : undefined,
+        category: t('examFormCategory', 'Examination & Results'),
+        size: 'lg',
+        width: 'lg',
+        content: foundExam ? (
+          <ExamLifecycleDrawer
+            key={`exam-lifecycle-drawer-${foundExam.id}`}
+            exam={foundExam}
+            examTitle={getExamTitle(foundExam.name)}
+            onSave={handleSaveLifecycle}
+            onCancel={closeDrawer}
+          />
+        ) : null,
+      };
+    },
+    [exams, tenantId, refreshExamData, closeDrawer, t, language]
   );
 
   // Filter Active Check
@@ -140,11 +271,13 @@ export default function ExamDetailsView({
     setSelectedStatusFilter('ALL');
   };
 
-  // Filtered Examinations
+  // Filtered Examinations (uses canonical effective lifecycle resolver)
   const filteredExams = useMemo<Exam[]>(() => {
     return exams.filter((e: Exam) => {
       if (selectedYearFilter && String(e.academicYearId) !== String(selectedYearFilter)) return false;
-      if (selectedStatusFilter && selectedStatusFilter !== 'ALL' && e.status !== selectedStatusFilter) return false;
+      if (selectedStatusFilter && selectedStatusFilter !== 'ALL') {
+        if (resolveEffectiveExamStatus(e) !== selectedStatusFilter) return false;
+      }
       return true;
     });
   }, [exams, selectedYearFilter, selectedStatusFilter]);
@@ -153,8 +286,27 @@ export default function ExamDetailsView({
     openDrawer('exam_session', { mode: 'add' });
   };
 
+  const handleViewDetails = (exam: Exam) => {
+    openDrawer('exam_details', { id: exam.id });
+  };
+
   const handleEditExam = (exam: Exam) => {
     openDrawer('exam_session', { mode: 'edit', id: exam.id });
+  };
+
+  const handleOpenLifecycle = (exam: Exam) => {
+    openDrawer('exam_lifecycle', { id: exam.id });
+  };
+
+  const handleDuplicateExam = (exam: Exam) => {
+    const duplicated = examStore.duplicateExam(tenantId, exam);
+    if (duplicated) {
+      refreshExamData();
+      showToast(
+        t('duplicatedToast', 'Examination session duplicated as a draft.'),
+        'success'
+      );
+    }
   };
 
   const handleConfirmDeleteExam = () => {
@@ -163,12 +315,6 @@ export default function ExamDetailsView({
     refreshExamData();
     showToast(`Examination session "${getExamTitle(examToDelete.name)}" deleted.`, 'success');
     setExamToDelete(null);
-  };
-
-  const handleStatusChange = (examId: string, newStatus: string) => {
-    examStore.updateExamStatus(tenantId, examId, newStatus);
-    refreshExamData();
-    showToast(`Exam status updated to ${newStatus.replace(/_/g, ' ')}.`, 'success');
   };
 
   const handleNavigateToMatrixInternal = (examId: string) => {
@@ -260,12 +406,14 @@ export default function ExamDetailsView({
                 exam={exam}
                 currentSubjects={currentSubjects}
                 getExamTitle={getExamTitle}
+                onViewDetails={handleViewDetails}
                 onEdit={handleEditExam}
+                onOpenLifecycle={handleOpenLifecycle}
+                onDuplicate={handleDuplicateExam}
                 onDelete={(e) => setExamToDelete(e)}
                 onNavigateToMatrix={handleNavigateToMatrixInternal}
                 onNavigateToMarkEntry={onNavigateToMarkEntry}
                 onNavigateToTabulation={onNavigateToTabulation}
-                onStatusChange={handleStatusChange}
               />
             );
           })}

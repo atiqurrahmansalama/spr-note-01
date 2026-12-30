@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   CalendarIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   DotsVerticalIcon,
   EditIcon,
   PlusIcon,
-  SearchIcon,
   TrashIcon,
 } from '@/components/ui/Icons';
-import CustomInput from '@/components/ui/custom-input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import CustomButton from '@/components/ui/CustomButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -31,8 +31,10 @@ import {
   syncCalendarEventsFromServer,
 } from '@/utils/sync/calendarSync';
 import {
+  ALL_ATTENDANCE_MODULE_KEYS,
   attendanceEventRestrictionsStore,
   expandSettingsScopesToModules,
+  getDisabledModulesForEntry,
   type AttendanceModuleKey,
 } from '@/stores/calendar';
 import { getEventColors, type CalendarEvent } from '@/modules/academy/calendar-events';
@@ -112,7 +114,6 @@ export default function ClassAttendanceOffEventsPanel({
   const [restrictions, setRestrictions] = useState<Record<string, any>>(() =>
     attendanceEventRestrictionsStore.getRestrictions(activeTenantId) || {}
   );
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedScopes, setSelectedScopes] = useState<AttendanceScopeKey[]>([
     ...ALL_ATTENDANCE_SCOPES,
   ]);
@@ -367,7 +368,16 @@ export default function ClassAttendanceOffEventsPanel({
       (eventTypes || [])
         .filter((et: any) => String(et.type || '').toUpperCase() === typeCode)
         .map((et: any) => {
-          const itemId = String(et.id || et.code || et.name);
+          const rawId = String(et.id || '').trim();
+          const fallbackSlug = String(et.code || et.name || '')
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, '_');
+          // Prevent a child override key from colliding with its parent type code (e.g. "HOLIDAY").
+          const itemId =
+            rawId && rawId.toUpperCase() !== typeCode
+              ? rawId
+              : `event_${fallbackSlug || Date.now()}`;
           const localizedName =
             getLocalizedValue(et.name_i18n, language) || et.name || et.title || t('groupEvent', 'Calendar Event');
           const colorStyle = getEventColors(
@@ -428,23 +438,57 @@ export default function ClassAttendanceOffEventsPanel({
 
   const totalEventsCount = useMemo(() => (eventTypes || []).length, [eventTypes]);
 
+  const allParentRowIds = useMemo(() => parentRows.map((row) => row.rowId), [parentRows]);
+  const isAllExpanded =
+    allParentRowIds.length > 0 && allParentRowIds.every((id) => expandedRowIds.has(id));
+
+  // Single-row accordion toggle: expanding one row collapses any other expanded row.
   const handleToggleExpand = useCallback((rowKey: string | number) => {
     setExpandedRowIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(rowKey)) next.delete(rowKey);
-      else next.add(rowKey);
-      return next;
+      if (prev.has(rowKey)) {
+        const next = new Set(prev);
+        next.delete(rowKey);
+        return next;
+      }
+      return new Set([rowKey]);
     });
   }, []);
 
+  const handleToggleExpandAll = useCallback(() => {
+    setExpandedRowIds((prev) => {
+      const currentlyAllOpen =
+        allParentRowIds.length > 0 && allParentRowIds.every((id) => prev.has(id));
+      return currentlyAllOpen ? new Set() : new Set(allParentRowIds);
+    });
+  }, [allParentRowIds]);
+
+  // Pure Single-Source-of-Truth lookup against live React `restrictions` state so child overrides
+  // always toggle independently from their parent type rule with zero stale-cache desync.
   const getRowDisabledModules = useCallback(
     (row: OffEventRow): AttendanceModuleKey[] => {
+      const typeCode = String(row.parentTypeCode || row.code || row.id || '').trim().toUpperCase();
       if (row.isParent) {
-        return attendanceEventRestrictionsStore.getDisabledModulesForType(activeTenantId, row.code || row.id);
+        if (restrictions[typeCode] !== undefined) {
+          return getDisabledModulesForEntry(restrictions[typeCode]);
+        }
+        return typeCode === 'HOLIDAY' ? [...ALL_ATTENDANCE_MODULE_KEYS] : [];
       }
-      return attendanceEventRestrictionsStore.getDisabledModulesForEvent(activeTenantId, row.syntheticEvent);
+
+      // 1. Explicit child override takes priority over parent type (independent toggle)
+      if (row.id && restrictions[row.id] !== undefined) {
+        return getDisabledModulesForEntry(restrictions[row.id]);
+      }
+      if (row.code && String(row.code).toUpperCase() !== typeCode && restrictions[row.code] !== undefined) {
+        return getDisabledModulesForEntry(restrictions[row.code]);
+      }
+
+      // 2. Otherwise inherit from parent type rule
+      if (typeCode && restrictions[typeCode] !== undefined) {
+        return getDisabledModulesForEntry(restrictions[typeCode]);
+      }
+      return typeCode === 'HOLIDAY' ? [...ALL_ATTENDANCE_MODULE_KEYS] : [];
     },
-    [activeTenantId, restrictions]
+    [restrictions]
   );
 
   const isRowOffInSelectedScopes = useCallback(
@@ -454,24 +498,6 @@ export default function ClassAttendanceOffEventsPanel({
     },
     [getRowDisabledModules, activeExpandedModules]
   );
-
-  const filteredParents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return parentRows;
-    return parentRows
-      .map((parent) => {
-        const parentMatches = parent.name.toLowerCase().includes(q);
-        const matchingChildren = (parent.childItems || []).filter((child) =>
-          child.name.toLowerCase().includes(q)
-        );
-        if (parentMatches) return parent;
-        if (matchingChildren.length > 0) {
-          return { ...parent, childItems: matchingChildren };
-        }
-        return null;
-      })
-      .filter(Boolean) as OffEventRow[];
-  }, [parentRows, searchQuery]);
 
   const handleToggleRow = useCallback(
     (row: OffEventRow) => {
@@ -489,13 +515,14 @@ export default function ClassAttendanceOffEventsPanel({
 
       if (row.isParent) {
         const childIdsToReset = (row.childItems || []).flatMap((c) => (c.code ? [c.id, c.code] : [c.id]));
-        attendanceEventRestrictionsStore.setTypeDisabled(
+        const updatedRestrictions = attendanceEventRestrictionsStore.setTypeDisabled(
           activeTenantId,
           row.code || row.id,
           nextDisabled,
           childIdsToReset,
           { eventName: row.name, disabledModules: nextModules }
         );
+        setRestrictions({ ...updatedRestrictions });
         showToast(
           !currentlyOff
             ? t('typeToggledToastOff', 'All items under "{{name}}" set to Attendance Off', { name: row.name })
@@ -503,13 +530,19 @@ export default function ClassAttendanceOffEventsPanel({
           !currentlyOff ? 'warning' : 'success'
         );
       } else {
-        attendanceEventRestrictionsStore.setEventDisabled(activeTenantId, row.id, nextDisabled, {
-          auto_excuse: nextDisabled,
-          code: row.code,
-          eventName: row.name,
-          eventType: row.parentTypeCode || 'ACADEMIC',
-          disabledModules: nextModules,
-        });
+        const updatedRestrictions = attendanceEventRestrictionsStore.setEventDisabled(
+          activeTenantId,
+          row.id,
+          nextDisabled,
+          {
+            auto_excuse: nextDisabled,
+            code: row.code,
+            eventName: row.name,
+            eventType: row.parentTypeCode || 'ACADEMIC',
+            disabledModules: nextModules,
+          }
+        );
+        setRestrictions({ ...updatedRestrictions });
         showToast(
           !currentlyOff
             ? t('toggledToastOff', '"{{name}}" attendance set to Off', { name: row.name })
@@ -609,23 +642,30 @@ export default function ClassAttendanceOffEventsPanel({
       const off = isRowOffInSelectedScopes(row);
       const isChild = !row.isParent;
       return (
-        <div className="flex items-center justify-end" data-no-row-click="true">
+        <div
+          className="flex items-center justify-end"
+          data-no-row-click="true"
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             role="switch"
             aria-checked={off}
-            onClick={() => handleToggleRow(row)}
-            className={`relative inline-flex shrink-0 cursor-pointer rounded-full border-0 transition-colors duration-200 focus:outline-none ${
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleRow(row);
+            }}
+            className={`relative inline-flex items-center shrink-0 cursor-pointer rounded-full border-0 transition-colors duration-200 focus:outline-none ${
               isChild ? 'h-5 w-9' : 'h-6 w-11'
             } ${off ? 'theme-bg-danger' : 'theme-bg-elevated'}`}
             title={row.name}
           >
             <span
               aria-hidden="true"
-              className={`pointer-events-none inline-block transform rounded-full theme-bg-surface shadow-sm transition duration-200 mt-0.5 ${
+              className={`pointer-events-none inline-block transform rounded-full theme-bg-surface shadow-sm transition-transform duration-200 ${
                 isChild
-                  ? `h-4 w-4 ${off ? 'translate-x-4.5 rtl:-translate-x-4.5' : 'translate-x-0.5 rtl:-translate-x-0.5'}`
-                  : `h-5 w-5 ${off ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5 rtl:-translate-x-0.5'}`
+                  ? `h-4 w-4 ${off ? 'translate-x-[18px] rtl:-translate-x-[18px]' : 'translate-x-[2px] rtl:-translate-x-[2px]'}`
+                  : `h-5 w-5 ${off ? 'translate-x-[22px] rtl:-translate-x-[22px]' : 'translate-x-[2px] rtl:-translate-x-[2px]'}`
               }`}
             />
           </button>
@@ -791,6 +831,7 @@ export default function ClassAttendanceOffEventsPanel({
         header: '',
         headerClassName: 'w-[12%]',
         cellClassName: 'w-[12%] !py-3',
+        sticky: false,
         sortable: false,
         align: 'center',
         render: renderActionsCell,
@@ -801,57 +842,63 @@ export default function ClassAttendanceOffEventsPanel({
 
   return (
     <div className="@container space-y-5 animate-fade-in text-start">
-      {/* Unified Borderless Header Card with Create Actions & Filters */}
+      {/* Unified Borderless Header Card with Attendance Filter & Primary Actions */}
       <div className="p-4 @[520px]:p-5 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-4">
-        <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
-              <CalendarIcon className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm @[520px]:text-base font-bold theme-text-primary">
-                  {t('title', 'Calendar Events & Off Rules')}
-                </h3>
-                <span className="px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold theme-bg-app theme-text-secondary">
-                  {formatNumber(totalEventsCount, { useGrouping: false })}
-                </span>
-              </div>
-              <p className="text-xs theme-text-secondary mt-0.5 leading-relaxed">
-                {t(
-                  'subtitle',
-                  'Manage event types, calendar events, and which attendance registers turn off automatically for each.'
-                )}
-              </p>
-            </div>
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
+            <CalendarIcon className="w-5 h-5" />
           </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm @[520px]:text-base font-bold theme-text-primary">
+                {t('title', 'Calendar Events & Off Rules')}
+              </h3>
+              <span className="px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold theme-bg-app theme-text-secondary">
+                {formatNumber(totalEventsCount, { useGrouping: false })}
+              </span>
+            </div>
+            <p className="text-xs theme-text-secondary mt-0.5 leading-relaxed">
+              {t(
+                'subtitle',
+                'Manage event types, calendar events, and which attendance registers turn off automatically for each.'
+              )}
+            </p>
+          </div>
+        </div>
 
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+        <div className="flex flex-col @[560px]:flex-row @[560px]:items-end gap-3">
+          <AttendanceScopeSelect
+            label={t('scopeFilterLabel', 'Attendance')}
+            value={selectedScopes}
+            onChange={setSelectedScopes}
+            size="md"
+            className="flex-1 min-w-0"
+          />
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <CustomButton
+              type="button"
+              variant="app"
+              size="sm"
+              icon={isAllExpanded ? ChevronUpIcon : ChevronDownIcon}
+              disabled={allParentRowIds.length === 0}
+              onClick={handleToggleExpandAll}
+              className="min-h-[44px] h-[44px] px-4 whitespace-nowrap"
+            >
+              {isAllExpanded
+                ? t('collapseAll', 'Collapse All')
+                : t('expandAll', 'Expand All')}
+            </CustomButton>
             <CustomButton
               type="button"
               variant="primary"
               size="sm"
               icon={PlusIcon}
               onClick={() => openDrawer(DRAWER_KEY, { mode: 'add-event' })}
+              className="min-h-[44px] h-[44px] px-4 whitespace-nowrap"
             >
               {t('addEvent', 'Add Event')}
             </CustomButton>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 @[540px]:grid-cols-2 gap-3 items-end">
-          <AttendanceScopeSelect
-            label={t('scopeFilterLabel', 'Attendance')}
-            value={selectedScopes}
-            onChange={setSelectedScopes}
-            size="md"
-          />
-          <CustomInput
-            value={searchQuery}
-            onChange={(val: string) => setSearchQuery(val)}
-            placeholder={t('searchPlaceholder', 'Search event types or events...')}
-            icon={SearchIcon}
-          />
         </div>
       </div>
 
@@ -874,7 +921,7 @@ export default function ClassAttendanceOffEventsPanel({
         <div className="rounded-3xl theme-bg-surface border-0 shadow-xs overflow-hidden">
           <DataTable
             columns={parentColumns}
-            data={filteredParents}
+            data={parentRows}
             keyExtractor={(row) => row.rowId}
             idField="rowId"
             expandOnRowClick={true}
@@ -883,13 +930,10 @@ export default function ClassAttendanceOffEventsPanel({
             expandedDividerClassName="hidden"
             rowClassName={(row: OffEventRow, idx: number) => {
               const isSelfExpanded = expandedRowIds.has(row.rowId);
-              const prevRow = idx > 0 ? filteredParents[idx - 1] : null;
+              const prevRow = idx > 0 ? parentRows[idx - 1] : null;
               const isAfterExpanded = Boolean(prevRow && expandedRowIds.has(prevRow.rowId));
 
-              if (isSelfExpanded) {
-                return '[&>td]:!shadow-[inset_0_1.5px_0_0_var(--accent-main),inset_0_-1px_0_0_color-mix(in_srgb,var(--accent-main)_45%,transparent)]';
-              }
-              if (isAfterExpanded) {
+              if (isSelfExpanded || isAfterExpanded) {
                 return '[&>td]:!shadow-[inset_0_1.5px_0_0_var(--accent-main)]';
               }
               return '';

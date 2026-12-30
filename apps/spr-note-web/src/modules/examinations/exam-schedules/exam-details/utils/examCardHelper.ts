@@ -6,6 +6,10 @@ import {
   SparklesIcon,
 } from '../../../../../components/ui/Icons';
 import { Exam, ExamAssessmentComponent } from '../types';
+import {
+  EXAM_LIFECYCLE_STAGES,
+  getLifecycleStageIndexFromKey,
+} from './examLifecycleUtils';
 
 export interface GroupedDepartmentSchedule {
   startDate: string;
@@ -13,12 +17,10 @@ export interface GroupedDepartmentSchedule {
   departments: string[];
 }
 
-export const LIFECYCLE_STAGES = [
-  { key: 'DRAFT', label: 'Draft' },
-  { key: 'MARK_ENTRY', label: 'Mark Entry' },
-  { key: 'REVIEW', label: 'Review' },
-  { key: 'FINAL', label: 'Certified' },
-];
+export const LIFECYCLE_STAGES = EXAM_LIFECYCLE_STAGES.map((stage) => ({
+  key: stage.key,
+  label: stage.defaultLabel,
+}));
 
 /**
  * Normalizes single, array, comma-separated or missing department IDs into a clean string array.
@@ -73,20 +75,7 @@ export function getDefaultComponents(
 }
 
 export function getLifecycleStageIndex(status?: string): number {
-  switch (status) {
-    case 'DRAFT':
-      return 0;
-    case 'MARK_ENTRY':
-      return 1;
-    case 'FIRST_PUBLISHED':
-    case 'UNDER_REVIEW':
-      return 2;
-    case 'FINAL_PUBLISHED':
-    case 'LOCKED':
-      return 3;
-    default:
-      return 0;
-  }
+  return getLifecycleStageIndexFromKey(status);
 }
 
 /**

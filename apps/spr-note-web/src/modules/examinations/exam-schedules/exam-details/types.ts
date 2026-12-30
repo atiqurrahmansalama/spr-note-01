@@ -26,10 +26,13 @@ export interface DepartmentSchedule {
   departmentId: string;
   departmentName: string;
   departmentCode?: string;
+  enabled?: boolean;
   startDate: string;
   endDate: string;
   prepStartDate?: string;
   prepEndDate?: string;
+  shifts?: ExamShift[];
+  scheduleDays?: ExamScheduleDay[];
 }
 
 export interface ExamAssessmentComponent {
@@ -67,12 +70,18 @@ export interface RankingConfig {
   failSubjectRule: FailSubjectRule;
 }
 
-export type ExamStatus =
+export type ExamLifecycleStageKey =
   | 'DRAFT'
   | 'MARK_ENTRY'
-  | 'FIRST_PUBLISHED'
   | 'UNDER_REVIEW'
-  | 'FINAL_PUBLISHED'
+  | 'CERTIFIED'
+  | 'FINAL_PUBLISHED';
+
+export type ExamLifecycleDates = Partial<Record<ExamLifecycleStageKey, string>>;
+
+export type ExamStatus =
+  | ExamLifecycleStageKey
+  | 'FIRST_PUBLISHED'
   | 'LOCKED'
   | string;
 
@@ -91,6 +100,7 @@ export interface Exam {
   targetClassIds?: string[];
   startDate: string;
   endDate: string;
+  publishDate?: string | null;
   prepStartDate?: string | null;
   prepEndDate?: string | null;
   isMultiDepartmentSchedule?: boolean;
@@ -117,6 +127,9 @@ export interface Exam {
   rankingConfig?: RankingConfig;
   description?: string;
   status?: ExamStatus;
+  lifecycleDates?: ExamLifecycleDates;
+  autoLifecycleEnabled?: boolean;
+  isLocked?: boolean;
   updatedAt?: string;
   createdAt?: string;
 }
@@ -139,16 +152,25 @@ export interface ExamDetailsViewProps {
   onNavigateToTabulation?: (examId: string) => void;
 }
 
+export interface ExamLifecycleUpdatePayload {
+  status: ExamLifecycleStageKey;
+  lifecycleDates: ExamLifecycleDates;
+  autoLifecycleEnabled: boolean;
+  publishDate?: string | null;
+}
+
 export interface ExamSessionCardProps {
   exam: Exam;
   currentSubjects: any[];
   getExamTitle: (name: any) => string;
+  onViewDetails: (exam: Exam) => void;
   onEdit: (exam: Exam) => void;
+  onOpenLifecycle: (exam: Exam) => void;
+  onDuplicate: (exam: Exam) => void;
   onDelete: (exam: Exam) => void;
   onNavigateToMatrix: (examId: string) => void;
   onNavigateToMarkEntry?: (examId: string) => void;
   onNavigateToTabulation?: (examId: string) => void;
-  onStatusChange: (examId: string, newStatus: string) => void;
 }
 
 export interface ExamFormDrawerProps {
@@ -168,14 +190,63 @@ export interface ExamDateMappingGridProps {
   endDate: string;
   scheduleDays?: ExamScheduleDay[];
   shifts?: ExamShift[];
-  onAddShift?: () => void;
+  weekendDayIndexes?: number[];
   onChange?: (days: ExamScheduleDay[]) => void;
   defaultExpanded?: boolean;
+  nestedInSurface?: boolean;
+}
+
+export interface ExamShiftsAndDatesFieldsProps {
+  startDate: string;
+  endDate: string;
+  onExamDateRangeSelect: (start: string, end: string) => void;
+  prepStartDate?: string;
+  prepEndDate?: string;
+  onPrepDateRangeSelect: (start: string, end: string) => void;
+  weekendDayIndexes?: number[];
+  shifts: ExamShift[];
+  onAddShift: () => void;
+  onRemoveShift: (idx: number) => void;
+  onShiftChange: (idx: number, field: keyof ExamShift, val: string) => void;
+  scheduleDays: ExamScheduleDay[];
+  onScheduleDaysChange: (days: ExamScheduleDay[]) => void;
+  dateError?: string;
+  prepDateError?: string;
+  defaultShiftsExpanded?: boolean;
+  defaultScheduleExpanded?: boolean;
+  nestedInSurface?: boolean;
+}
+
+export interface ExamFormValidationErrors {
+  name?: string;
+  code?: string;
+  academicYearId?: string;
+  startDate?: string;
+  prepDate?: string;
+  targetClassIds?: string;
+  departmentScheduleErrors?: Record<string, string>;
+  components?: string;
+  weightage?: string;
+  previousExams?: string;
+  shifts?: string;
+}
+
+export interface ExamReviewSummary {
+  displayName: string;
+  dateRangeLabel: string;
+  totalDays: number;
+  selectedClassesCount: number;
+  totalClassesCount: number;
+  fullMarks: number;
+  gradingLabel: string;
 }
 
 export interface ExamGeneralScheduleSectionProps {
   name: LocalizedFieldInput;
   onNameChange: (val: any) => void;
+  code: string;
+  onCodeChange: (val: string) => void;
+  onAutoGenerateCode?: () => void;
   academicYearOptions: SelectOption[];
   academicYearId: string;
   onAcademicYearChange: (val: string) => void;
@@ -191,6 +262,7 @@ export interface ExamGeneralScheduleSectionProps {
   prepStartDate: string;
   prepEndDate: string;
   onPrepDateRangeSelect: (start: string, end: string) => void;
+  weekendDayIndexes?: number[];
   shifts: ExamShift[];
   onAddShift: () => void;
   onRemoveShift: (idx: number) => void;
@@ -199,6 +271,7 @@ export interface ExamGeneralScheduleSectionProps {
   onScheduleDaysChange: (days: ExamScheduleDay[]) => void;
   description: string;
   onDescriptionChange: (val: string) => void;
+  errors?: ExamFormValidationErrors;
 }
 
 export interface ExamClassesSectionProps {
@@ -212,15 +285,29 @@ export interface ExamClassesSectionProps {
   isMultiDepartmentSchedule?: boolean;
   onMultiDepartmentScheduleToggle: (val: boolean) => void;
   departmentSchedules?: DepartmentSchedule[];
+  onDepartmentScheduleToggleEnabled: (deptId: string, enabled: boolean) => void;
   onDepartmentScheduleChange: (
     deptId: string,
     fieldOrObject: Partial<DepartmentSchedule> | string,
     value?: any
   ) => void;
+  onDepartmentAddShift: (deptId: string) => void;
+  onDepartmentRemoveShift: (deptId: string, shiftIdx: number) => void;
+  onDepartmentShiftChange: (
+    deptId: string,
+    shiftIdx: number,
+    field: keyof ExamShift,
+    val: string
+  ) => void;
+  onDepartmentReset: (deptId: string) => void;
+  weekendDayIndexes?: number[];
   globalStartDate?: string;
   globalEndDate?: string;
   globalPrepStartDate?: string;
   globalPrepEndDate?: string;
+  globalShifts?: ExamShift[];
+  errorMessage?: string;
+  departmentScheduleErrors?: Record<string, string>;
 }
 
 export interface ExamEvaluationSectionProps {
@@ -232,6 +319,8 @@ export interface ExamEvaluationSectionProps {
   onAddComponent: () => void;
   onRemoveComponent: (index: number) => void;
   onUpdateComponent: (index: number, field: keyof ExamAssessmentComponent, val: any) => void;
+  onAutoScaleComponents?: () => void;
+  onApplyBreakdownPreset?: (presetKey: 'written_oral' | 'written_mcq' | 'written_mcq_practical' | 'single') => void;
 
   caEnabled?: boolean;
   onCaEnabledChange: (val: boolean) => void;
@@ -259,4 +348,6 @@ export interface ExamEvaluationSectionProps {
   onRankingScopeChange: (val: RankingScope) => void;
   failSubjectRule?: FailSubjectRule;
   onFailSubjectRuleChange: (val: FailSubjectRule) => void;
+  reviewSummary?: ExamReviewSummary;
+  errors?: ExamFormValidationErrors;
 }

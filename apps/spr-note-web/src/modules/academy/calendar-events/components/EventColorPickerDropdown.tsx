@@ -69,20 +69,20 @@ export function EventColorPickerDropdown({
 
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
-      <div className="flex items-center justify-between mb-1.5">
+      <div className="flex items-center justify-between mb-2">
         <label className="block text-xs font-bold uppercase tracking-wider theme-text-secondary truncate">
           {displayLabel}
         </label>
       </div>
 
-      {/* Selected Event Color Trigger Card (Exact input height h-[46px] matching CustomInput) */}
+      {/* Selected Event Color Trigger (Matches CustomInput / CustomSelect height, radius & surface tokens) */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full h-[46px] flex items-center justify-between px-3.5 py-2.5 rounded-2xl border-0 ring-0 transition cursor-pointer text-left focus:outline-hidden shadow-xs ${
+        className={`w-full min-h-[44px] h-[44px] flex items-center justify-between px-4 py-2 theme-radius-input-md border-0 ring-0 transition-all duration-150 cursor-pointer text-left focus:outline-hidden ${
           isOpen
-            ? 'bg-[var(--accent-main)]/15 dark:bg-[var(--accent-main)]/25'
-            : 'theme-bg-surface hover:theme-bg-elevated/40'
+            ? 'theme-input-focus theme-text-primary'
+            : 'theme-input-surface hover:theme-input-hover theme-text-primary'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -102,7 +102,7 @@ export function EventColorPickerDropdown({
       {/* Borderless Curated Enterprise Palette Dropdown */}
       {isOpen && (
         <div
-          className={`mt-1.5 p-3 rounded-3xl theme-bg-surface border-0 ring-0 shadow-xl animate-fade-in space-y-3 z-40 w-[calc(100vw-3rem)] max-w-xs sm:w-80 absolute ${
+          className={`mt-1.5 p-3 rounded-3xl theme-bg-surface border-0 ring-0 shadow-xl animate-fade-in space-y-3 z-40 w-[min(calc(100vw-3rem),20rem)] absolute ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

@@ -15,6 +15,31 @@ const THUMB_THICKNESS = 4;
 const THUMB_HOVER_THICKNESS = 7;
 const EDGE_INSET = 2;
 const HIDE_DELAY_MS = 1400;
+const BASE_PAGE_SCROLLBAR_Z = 20;
+
+/**
+ * Resolves the floating thumb z-index so page-level scroll containers (e.g. Settings split menus)
+ * stay underneath global chrome/search bars (z-30 / z-40), while scroll containers inside modals,
+ * drawers, or popovers stay visible just above their own host stacking layer.
+ */
+function resolveThumbZIndex(el: Element, isDoc: boolean): string {
+  if (isDoc) return String(BASE_PAGE_SCROLLBAR_Z);
+
+  let highestOverlayZ = 0;
+  let current: Element | null = el;
+  while (current && current !== document.body && current !== document.documentElement) {
+    const rawZ = window.getComputedStyle(current).zIndex;
+    if (rawZ && rawZ !== 'auto') {
+      const parsed = parseInt(rawZ, 10);
+      if (Number.isFinite(parsed) && parsed > highestOverlayZ) {
+        highestOverlayZ = parsed;
+      }
+    }
+    current = current.parentElement;
+  }
+
+  return String(highestOverlayZ >= 40 ? highestOverlayZ + 1 : BASE_PAGE_SCROLLBAR_Z);
+}
 
 interface ScrollState {
   lastScrollTop: number;
@@ -141,7 +166,7 @@ export function initGlobalOverlayScrollbar(): () => void {
       pointerEvents: 'auto',
       cursor: 'grab',
       touchAction: 'none',
-      zIndex: '2147483000',
+      zIndex: String(BASE_PAGE_SCROLLBAR_Z),
       opacity: '0',
       transition: 'opacity 0.22s ease, width 0.14s ease, height 0.14s ease, background-color 0.14s ease',
       background:
@@ -391,6 +416,7 @@ export function initGlobalOverlayScrollbar(): () => void {
         isRTL,
       };
 
+      vThumb.style.zIndex = resolveThumbZIndex(el, isDoc);
       vThumb.style.height = `${thumbH}px`;
       vThumb.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
       vThumb.style.opacity = '1';
@@ -427,6 +453,7 @@ export function initGlobalOverlayScrollbar(): () => void {
         isRTL,
       };
 
+      hThumb.style.zIndex = resolveThumbZIndex(el, isDoc);
       hThumb.style.width = `${thumbW}px`;
       hThumb.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
       hThumb.style.opacity = '1';

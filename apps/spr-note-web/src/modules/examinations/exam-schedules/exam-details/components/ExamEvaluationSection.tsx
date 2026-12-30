@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
 import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
-import CustomCheckbox from '../../../../../components/ui/CustomCheckbox';
+import CustomButton from '../../../../../components/ui/CustomButton';
 import EmptyState from '../../../../../components/ui/EmptyState';
 import { DrawerSection } from '../../../../../components/layout';
 import {
+  AlertCircleIcon,
   BookOpenIcon,
+  CheckCircleIcon,
   HistoryIcon,
   PlusIcon,
   RefreshIcon,
@@ -13,32 +15,20 @@ import {
   TrashIcon,
   TrophyIcon,
 } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { ExamEvaluationSectionProps, RankingScope, FailSubjectRule } from '../types';
-
-const RANKING_SCOPE_OPTIONS = [
-  { value: 'CLASS_AND_SECTION', label: 'Class & Section Positions' },
-  { value: 'CLASS_ONLY', label: 'Class Overall Position Only' },
-];
-
-const FAILED_SUBJECT_RULE_OPTIONS = [
-  { value: 'EXCLUDE_FROM_MERIT', label: 'Exclude Failed Students from Top Merit List' },
-  { value: 'NORMAL', label: 'Rank by Total Marks Regardless of Failed Subjects' },
-];
+import {
+  ExamFormToggleCard,
+  ExamToggleSwitch,
+} from './ExamFormToggleCard';
 
 /**
  * ExamEvaluationSection
- * Wizard Step 3: Marks Breakdown Template, Continuous Assessment (CA), Previous Exam Merger, and Merit Ranking Rules.
- * 
- * Synchronized Evaluation Architecture:
- * - Real-time calculation of effective final grade weightage from exam breakdown components
- * - Bidirectional auto-balance between continuous assessment, previous exam terms, and current exam paper
- * - Integrated live Evaluation & Result Summary Matrix
- * - Reusable DrawerSection components
- * - 100% Theme Tokens & Zero Hardcoded Colors
- * - Container Queries (@container, @[480px]:grid-cols-2 / @[480px]:grid-cols-3)
+ * Step 3: Live Weightage Split, Marks Breakdown Presets & Auto-Scale,
+ * Continuous Assessment (CA), Previous Exam Merger (with independent Term Exam weight),
+ * Merit Ranking Rules, and Final Session Ready Summary.
  */
 export default function ExamEvaluationSection({
-  // Marks Breakdown Template Props
   breakdownEnabled = true,
   onBreakdownEnabledChange,
   targetFullMarks = 100,
@@ -47,8 +37,9 @@ export default function ExamEvaluationSection({
   onAddComponent,
   onRemoveComponent,
   onUpdateComponent,
+  onAutoScaleComponents,
+  onApplyBreakdownPreset,
 
-  // Continuous Assessment (CA) Props
   caEnabled = false,
   onCaEnabledChange,
   dailyEnabled = true,
@@ -63,7 +54,6 @@ export default function ExamEvaluationSection({
   onCaChange,
   onAutoBalanceCa,
 
-  // Previous Exams Marks Merger Props
   previousExamsEnabled = false,
   onPreviousExamsEnabledChange,
   previousExams = [],
@@ -72,406 +62,601 @@ export default function ExamEvaluationSection({
   onUpdatePreviousExam,
   otherExamsOptions = [],
 
-  // Merit Ranking Props
   rankingScope = 'CLASS_AND_SECTION',
   onRankingScopeChange,
   failSubjectRule = 'EXCLUDE_FROM_MERIT',
   onFailSubjectRuleChange,
+  reviewSummary,
+  errors,
 }: ExamEvaluationSectionProps) {
-  const componentsTotalMarks = useMemo(() => {
-    return components.reduce((acc, c) => acc + (Number(c.maxMarks) || 0), 0);
-  }, [components]);
+  const { t, formatNumber } = useExamSchedulesTranslation();
+
+  const rankingScopeOptions = useMemo(
+    () => [
+      {
+        value: 'CLASS_AND_SECTION',
+        label: t('examFormRankingClassSection', 'Class & Section Positions'),
+      },
+      {
+        value: 'CLASS_ONLY',
+        label: t('examFormRankingClassOnly', 'Class Overall Position Only'),
+      },
+    ],
+    [t]
+  );
+
+  const failedSubjectRuleOptions = useMemo(
+    () => [
+      {
+        value: 'EXCLUDE_FROM_MERIT',
+        label: t('examFormFailExclude', 'Exclude Failed Students from Merit List'),
+      },
+      {
+        value: 'NORMAL',
+        label: t('examFormFailNormal', 'Rank by Total Marks Regardless of Fails'),
+      },
+    ],
+    [t]
+  );
+
+  const componentsTotalMarks = useMemo(
+    () => components.reduce((acc, c) => acc + (Number(c.maxMarks) || 0), 0),
+    [components]
+  );
 
   const parsedTargetMarks = Number(targetFullMarks) || 0;
   const isBalanced = Number(componentsTotalMarks) === parsedTargetMarks;
 
-  const activeExamPct = caEnabled && examWeightageEnabled ? Number(examPct) || 0 : 100;
-
+  const hasWeightedMode = caEnabled || previousExamsEnabled;
+  const activeDailyPct = caEnabled && dailyEnabled ? Number(dailyClassroomPct) || 0 : 0;
+  const activeAttendancePct = caEnabled && attendanceEnabled ? Number(attendancePct) || 0 : 0;
   const previousExamsTotalPct = useMemo(() => {
     if (!previousExamsEnabled || !Array.isArray(previousExams)) return 0;
     return previousExams.reduce((sum, e) => sum + (Number(e.weightagePct) || 0), 0);
   }, [previousExamsEnabled, previousExams]);
 
-  const totalWeightage = useMemo(() => {
-    let sum = 0;
-    if (caEnabled && dailyEnabled) sum += Number(dailyClassroomPct) || 0;
-    if (caEnabled && attendanceEnabled) sum += Number(attendancePct) || 0;
-    if (previousExamsEnabled) sum += previousExamsTotalPct;
-    if (caEnabled && examWeightageEnabled) sum += Number(examPct) || 0;
-    return sum;
-  }, [
-    caEnabled,
-    dailyEnabled,
-    dailyClassroomPct,
-    attendanceEnabled,
-    attendancePct,
-    previousExamsEnabled,
-    previousExamsTotalPct,
-    examWeightageEnabled,
-    examPct,
-  ]);
+  const activeExamPct = hasWeightedMode
+    ? examWeightageEnabled
+      ? Number(examPct) || 0
+      : 0
+    : 100;
 
-  const isCaBalanced = totalWeightage === 100;
+  const totalWeightage =
+    activeDailyPct + activeAttendancePct + previousExamsTotalPct + activeExamPct;
+  const isWeightageBalanced = totalWeightage === 100;
+  const ptsSuffix = t('examFormPtsSuffix', 'pts');
 
   const handleAutoBalance = () => {
     if (onAutoBalanceCa) {
       onAutoBalanceCa();
     } else {
-      let otherSum = 0;
-      if (caEnabled && dailyEnabled) otherSum += Number(dailyClassroomPct) || 0;
-      if (caEnabled && attendanceEnabled) otherSum += Number(attendancePct) || 0;
-      if (previousExamsEnabled) otherSum += previousExamsTotalPct;
-      const remainder = Math.max(0, 100 - otherSum);
+      const remainder = Math.max(
+        0,
+        100 - activeDailyPct - activeAttendancePct - previousExamsTotalPct
+      );
       onCaChange('exam', remainder);
     }
   };
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* â”€â”€ Sub-Section 1: Marks Breakdown Template â”€â”€ */}
+      {/* Live Final Result Weightage Distribution Summary */}
+      <div className="p-4 rounded-3xl theme-bg-surface border-0 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs font-bold uppercase tracking-wider theme-text-secondary">
+            {t('examFormEvalSummaryTitle', 'Final Result Weightage Split')}
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border-0 ${
+              isWeightageBalanced
+                ? 'theme-bg-accent-soft theme-accent'
+                : 'theme-bg-danger-soft theme-danger'
+            }`}
+          >
+            {isWeightageBalanced
+              ? t('examFormEvalBalanced', 'Balanced 100%')
+              : t('examFormEvalUnbalanced', '{total}% / 100%', {
+                  total: formatNumber(totalWeightage, { useGrouping: false }),
+                })}
+          </span>
+        </div>
+
+        {/* Multi-segment soft progress bar */}
+        <div className="w-full h-2.5 rounded-full theme-bg-app overflow-hidden flex gap-0.5">
+          {activeDailyPct > 0 && (
+            <div
+              className="h-full bg-emerald-500 transition-all duration-300 first:rounded-s-full last:rounded-e-full"
+              style={{ width: `${Math.min(100, activeDailyPct)}%` }}
+            />
+          )}
+          {activeAttendancePct > 0 && (
+            <div
+              className="h-full bg-sky-500 transition-all duration-300 first:rounded-s-full last:rounded-e-full"
+              style={{ width: `${Math.min(100, activeAttendancePct)}%` }}
+            />
+          )}
+          {previousExamsTotalPct > 0 && (
+            <div
+              className="h-full bg-amber-500 transition-all duration-300 first:rounded-s-full last:rounded-e-full"
+              style={{ width: `${Math.min(100, previousExamsTotalPct)}%` }}
+            />
+          )}
+          {activeExamPct > 0 && (
+            <div
+              className="h-full theme-bg-accent transition-all duration-300 first:rounded-s-full last:rounded-e-full"
+              style={{ width: `${Math.min(100, activeExamPct)}%` }}
+            />
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap text-[11px] font-medium theme-text-secondary">
+            {activeDailyPct > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                {t('examFormEvalDailyShort', 'Daily')}:{' '}
+                <strong className="theme-text-primary font-mono">
+                  {formatNumber(activeDailyPct, { useGrouping: false })}%
+                </strong>
+              </span>
+            )}
+            {activeAttendancePct > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
+                {t('examFormEvalAttendanceShort', 'Attendance')}:{' '}
+                <strong className="theme-text-primary font-mono">
+                  {formatNumber(activeAttendancePct, { useGrouping: false })}%
+                </strong>
+              </span>
+            )}
+            {previousExamsTotalPct > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                {t('examFormEvalPreviousShort', 'Prior Exams')}:{' '}
+                <strong className="theme-text-primary font-mono">
+                  {formatNumber(previousExamsTotalPct, { useGrouping: false })}%
+                </strong>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full theme-bg-accent shrink-0" />
+              {t('examFormEvalTermShort', 'Term Exam')}:{' '}
+              <strong className="theme-text-primary font-mono">
+                {formatNumber(activeExamPct, { useGrouping: false })}%
+              </strong>
+            </span>
+          </div>
+
+          {hasWeightedMode && !isWeightageBalanced && (
+            <CustomButton
+              type="button"
+              variant="ghost"
+              size="xs"
+              icon={RefreshIcon}
+              onClick={handleAutoBalance}
+              className="theme-accent shrink-0"
+            >
+              {t('examFormAutoBalance', 'Auto-Balance to 100%')}
+            </CustomButton>
+          )}
+        </div>
+      </div>
+
+      {/* Sub-Section 1: Marks Breakdown Template */}
       <DrawerSection
-        title="Marks Breakdown Template"
         icon={BookOpenIcon}
-        badge={caEnabled && examWeightageEnabled ? `Synced with CA (${activeExamPct}% Final Weight)` : null}
+        title={t('examFormBreakdownTitle', 'Marks Breakdown Template')}
+        badge={
+          hasWeightedMode
+            ? t('examFormSyncedWithCa', 'Synced ({pct}% Final Weight)', {
+                pct: formatNumber(activeExamPct, { useGrouping: false }),
+              })
+            : null
+        }
         className="!pt-0"
       >
-        {/* Dynamic Full Marks Baseline Setting Card */}
-        <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-4 shadow-2xs">
-          <div>
-            <span className="text-xs font-bold theme-text-primary block">
-              Full Marks (Max Marks Scale)
-            </span>
+
+        {/* Full Marks Baseline Row */}
+        <div className="p-4 rounded-2xl theme-bg-surface border-0 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <span className="text-xs font-bold theme-text-primary block">
+                {t('examFormFullMarksLabel', 'Full Marks Scale')}
+              </span>
+              <span className="text-[11px] theme-text-secondary block mt-0.5">
+                {t(
+                  'examFormFullMarksDesc',
+                  'Default maximum marks per subject for this examination.'
+                )}
+              </span>
+            </div>
+            <div className="w-32 shrink-0">
+              <CustomInput
+                type="number"
+                min={1}
+                max={1000}
+                allowDecimals={false}
+                suffix={ptsSuffix}
+                value={targetFullMarks}
+                onChange={onTargetFullMarksChange}
+                required
+              />
+            </div>
           </div>
-          <div className="w-28 shrink-0">
-            <CustomInput
-              type="number"
-              min={1}
-              max={1000}
-              allowDecimals={false}
-              suffix="pts"
-              value={targetFullMarks}
-              onChange={onTargetFullMarksChange}
-              required
-            />
-          </div>
+
+          {/* Quick Breakdown Presets */}
+          {onApplyBreakdownPreset && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              {(
+                [
+                  ['written_oral', t('examFormPresetWrittenOral', 'Written + Oral (70/30)')],
+                  ['written_mcq', t('examFormPresetWrittenMcq', 'Written + MCQ (80/20)')],
+                  [
+                    'written_mcq_practical',
+                    t('examFormPresetWrittenMcqPrac', 'Written + MCQ + Practical'),
+                  ],
+                  ['single', t('examFormPresetSingleTotal', 'Single Total (100%)')],
+                ] as const
+              ).map(([presetKey, presetLabel]) => (
+                <button
+                  key={presetKey}
+                  type="button"
+                  onClick={() => onApplyBreakdownPreset(presetKey)}
+                  className="px-2.5 py-1 rounded-xl text-[10.5px] font-semibold theme-bg-app hover:bg-[var(--accent-main)]/15 theme-text-secondary hover:theme-accent transition-colors border-0 cursor-pointer"
+                >
+                  {presetLabel}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Enable Toggle Card for Marks Breakdown */}
-        <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-3 shadow-2xs">
-          <div className="space-y-0.5 pr-2 min-w-0">
-            <span className="text-xs font-bold theme-text-primary block">
-              Enable Assessment Components Breakdown
-            </span>
-            <span className="text-[11px] theme-text-secondary block">
-              Divide subject full marks into separate components like Written, Oral, Practical, MCQ.
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            {breakdownEnabled && (
-              <button
+        {/* Enable Assessment Components Breakdown */}
+        <ExamFormToggleCard
+          title={t('examFormBreakdownToggleTitle', 'Enable Assessment Components')}
+          description={t(
+            'examFormBreakdownToggleDesc',
+            'Split full marks into Written, Oral, MCQ, or Practical components.'
+          )}
+          checked={breakdownEnabled}
+          onChange={onBreakdownEnabledChange}
+          action={
+            breakdownEnabled ? (
+              <CustomButton
                 type="button"
+                variant="surface"
+                size="xs"
+                icon={PlusIcon}
                 onClick={onAddComponent}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold theme-bg-sub border theme-border hover:border-[var(--accent-main)]/60 theme-text-primary hover:theme-accent transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+                className="border-0 ring-0 theme-bg-surface shrink-0"
               >
-                <PlusIcon className="w-3.5 h-3.5" />
-                <span className="hidden @[480px]:inline text-[11px]">Add Component</span>
-                <span className="@[480px]:hidden text-[11px]">Add</span>
-              </button>
-            )}
-            <CustomCheckbox
-              checked={breakdownEnabled}
-              onChange={onBreakdownEnabledChange}
-              size="md"
-            />
+                {t('examFormAddComponent', 'Add Component')}
+              </CustomButton>
+            ) : undefined
+          }
+        />
+
+        {errors?.components && (
+          <div className="p-3 rounded-2xl theme-bg-danger-soft theme-danger text-xs font-medium flex items-center gap-2">
+            <AlertCircleIcon className="w-4 h-4 shrink-0" />
+            <span>{errors.components}</span>
           </div>
-        </div>
+        )}
 
-        {/* Dynamic Assessment Component Rows (When breakdown is enabled) */}
         {breakdownEnabled && (
-          <div className="space-y-3.5 p-3.5 rounded-xl border theme-border theme-bg-sub/30 shadow-2xs animate-fade-in">
-            <div className="space-y-2.5">
-              {components.map((comp, idx) => {
-                const compMarks = Number(comp.maxMarks) || 0;
-                const effectivePct =
-                  caEnabled && examWeightageEnabled && parsedTargetMarks > 0
-                    ? ((compMarks / parsedTargetMarks) * activeExamPct).toFixed(1)
-                    : null;
+          <div className="space-y-2.5 animate-fade-in">
+            {components.map((comp, idx) => {
+              const compMarks = Number(comp.maxMarks) || 0;
+              const effectivePct =
+                hasWeightedMode && parsedTargetMarks > 0
+                  ? ((compMarks / parsedTargetMarks) * activeExamPct).toFixed(1)
+                  : null;
 
-                return (
-                  <div
-                    key={comp.id || `comp-${idx}`}
-                    className="p-3.5 rounded-xl border theme-border theme-bg-surface space-y-3 shadow-2xs hover:shadow-xs transition-all duration-150 animate-fade-in"
-                  >
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shrink-0">
-                          {idx + 1}
+              return (
+                <div
+                  key={comp.id || `comp-${idx}`}
+                  className="p-4 rounded-2xl theme-bg-surface border-0 space-y-3 shadow-xs animate-fade-in"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold theme-bg-accent-soft theme-accent shrink-0">
+                        {formatNumber(idx + 1, { useGrouping: false })}
+                      </span>
+                      <span className="text-xs font-bold theme-text-primary">
+                        {t('examFormComponentLabel', 'Component {index}', {
+                          index: formatNumber(idx + 1, { useGrouping: false }),
+                        })}
+                      </span>
+                      {effectivePct !== null && (
+                        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full theme-bg-app theme-accent">
+                          {t('examFormEffectiveWeight', 'Effective: {pct}%', {
+                            pct: effectivePct,
+                          })}
                         </span>
-                        <span className="text-xs font-bold theme-text-primary">
-                          Assessment Component {idx + 1}
-                        </span>
-                        {effectivePct !== null && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md theme-bg-sub theme-text-secondary border theme-border font-mono">
-                            Effective: <strong className="theme-accent">{effectivePct}%</strong> of Final Result
-                          </span>
-                        )}
-                      </div>
-
-                      {components.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => onRemoveComponent(idx)}
-                          title="Remove component"
-                          className="text-[11px] font-semibold theme-text-secondary hover:theme-danger cursor-pointer flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:theme-bg-danger-soft active:scale-95"
-                        >
-                          <TrashIcon className="w-3.5 h-3.5" />
-                          <span className="hidden @[480px]:inline">Remove</span>
-                        </button>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-2.5">
-                      <div className="@[480px]:col-span-2">
-                        <CustomInput
-                          label="Component Title"
-                          placeholder="e.g. Written Exam, Oral, MCQ, Practical"
-                          value={comp.name}
-                          onChange={(val) => onUpdateComponent(idx, 'name', val)}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <CustomInput
-                          label="Max Marks"
-                          type="number"
-                          min={0}
-                          max={1000}
-                          allowDecimals={false}
-                          suffix="pts"
-                          value={comp.maxMarks}
-                          onChange={(val) => onUpdateComponent(idx, 'maxMarks', val)}
-                          required
-                        />
-                      </div>
-                    </div>
+                    {components.length > 1 && (
+                      <CustomButton
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        icon={TrashIcon}
+                        onClick={() => onRemoveComponent(idx)}
+                        className="hover:theme-danger shrink-0"
+                      >
+                        {t('examFormRemove', 'Remove')}
+                      </CustomButton>
+                    )}
                   </div>
-                );
-              })}
-            </div>
 
-            {/* Total Balance Indicator Footer */}
-            <div className="flex items-center justify-between text-xs pt-2 border-t theme-border">
-              <span className="font-semibold theme-text-secondary">Components Sum:</span>
-              <span
-                className={`font-bold px-2.5 py-0.5 rounded-full font-mono text-[11px] shadow-2xs border transition-all ${
-                  isBalanced
-                    ? 'theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20'
-                    : 'theme-bg-danger-soft theme-danger border border-[var(--danger-main)]/25'
-                }`}
-              >
-                {componentsTotalMarks} / {targetFullMarks} pts{' '}
-                {componentsTotalMarks !== Number(targetFullMarks) && '(Must equal Full Marks)'}
-              </span>
-            </div>
-          </div>
-        )}
-      </DrawerSection>
-
-      {/* â”€â”€ Sub-Section 2: Continuous Assessment (CA) & Weightage â”€â”€ */}
-      <DrawerSection
-        title="Continuous Assessment (CA) Weightage"
-        icon={SparklesIcon}
-      >
-        {/* Enable Toggle Card */}
-        <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between shadow-2xs">
-          <div className="space-y-0.5 pr-3">
-            <span className="text-xs font-bold theme-text-primary block">
-              Enable Continuous Assessment (CA) Weightage
-            </span>
-            <span className="text-[11px] theme-text-secondary block">
-              Automatically merge daily classroom scores, attendance percentage, and written exam marks into final result.
-            </span>
-          </div>
-          <CustomCheckbox
-            checked={caEnabled}
-            onChange={onCaEnabledChange}
-            size="md"
-          />
-        </div>
-
-        {/* Inputs when CA is Enabled */}
-        {caEnabled && (
-          <div className="space-y-3.5 p-3.5 rounded-xl border theme-border theme-bg-sub/30 shadow-2xs animate-fade-in">
-            <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-3">
-              {/* 1. Daily Performance */}
-              <div
-                className={`p-3 rounded-xl border theme-border theme-bg-surface space-y-2.5 transition-all shadow-2xs ${
-                  !dailyEnabled ? 'opacity-60 bg-transparent' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
-                  <span className="text-xs font-bold theme-text-primary">
-                    Daily Performance
-                  </span>
-                  <CustomCheckbox
-                    checked={dailyEnabled}
-                    onChange={onDailyEnabledChange}
-                    size="sm"
-                  />
+                  <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-3">
+                    <div className="@[480px]:col-span-2">
+                      <CustomInput
+                        label={t('examFormComponentTitleLabel', 'Component Title')}
+                        placeholder={t(
+                          'examFormComponentTitlePlaceholder',
+                          'e.g. Written, Oral, MCQ, Practical'
+                        )}
+                        value={comp.name}
+                        onChange={(val: string) => onUpdateComponent(idx, 'name', val)}
+                        required
+                      />
+                    </div>
+                    <CustomInput
+                      label={t('examFormMaxMarksLabel', 'Max Marks')}
+                      type="number"
+                      min={0}
+                      max={1000}
+                      allowDecimals={false}
+                      suffix={ptsSuffix}
+                      value={comp.maxMarks}
+                      onChange={(val: any) => onUpdateComponent(idx, 'maxMarks', val)}
+                      required
+                    />
+                  </div>
                 </div>
-                <CustomInput
-                  type="number"
-                  min={0}
-                  max={100}
-                  allowDecimals={false}
-                  suffix="%"
-                  disabled={!dailyEnabled}
-                  value={dailyEnabled ? dailyClassroomPct : 0}
-                  onChange={(val) => onCaChange('daily', val)}
-                />
-              </div>
+              );
+            })}
 
-              {/* 2. Attendance */}
-              <div
-                className={`p-3 rounded-xl border theme-border theme-bg-surface space-y-2.5 transition-all shadow-2xs ${
-                  !attendanceEnabled ? 'opacity-60 bg-transparent' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
-                  <span className="text-xs font-bold theme-text-primary">
-                    Attendance
-                  </span>
-                  <CustomCheckbox
-                    checked={attendanceEnabled}
-                    onChange={onAttendanceEnabledChange}
-                    size="sm"
-                  />
-                </div>
-                <CustomInput
-                  type="number"
-                  min={0}
-                  max={100}
-                  allowDecimals={false}
-                  suffix="%"
-                  disabled={!attendanceEnabled}
-                  value={attendanceEnabled ? attendancePct : 0}
-                  onChange={(val) => onCaChange('attendance', val)}
-                />
-              </div>
-
-              {/* 3. Term Exam */}
-              <div
-                className={`p-3 rounded-xl border theme-border theme-bg-surface space-y-2.5 transition-all shadow-2xs ${
-                  !examWeightageEnabled ? 'opacity-60 bg-transparent' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
-                  <span
-                    className="text-xs font-bold theme-text-primary truncate"
-                    title={`Term Exam (${targetFullMarks} pts)`}
-                  >
-                    Term Exam ({targetFullMarks} pts)
-                  </span>
-                  <CustomCheckbox
-                    checked={examWeightageEnabled}
-                    onChange={onExamWeightageEnabledChange}
-                    size="sm"
-                  />
-                </div>
-                <CustomInput
-                  type="number"
-                  min={0}
-                  max={100}
-                  allowDecimals={false}
-                  suffix="%"
-                  disabled={!examWeightageEnabled}
-                  value={examWeightageEnabled ? examPct : 0}
-                  onChange={(val) => onCaChange('exam', val)}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs pt-2 border-t theme-border">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold theme-text-secondary">Total Weightage Ratio:</span>
-                {!isCaBalanced && examWeightageEnabled && (
-                  <button
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs px-2 pt-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold theme-text-secondary">
+                  {t('examFormComponentsSum', 'Components Sum')}
+                </span>
+                {!isBalanced && onAutoScaleComponents && (
+                  <CustomButton
                     type="button"
-                    onClick={handleAutoBalance}
-                    className="text-[11px] font-bold theme-accent hover:underline flex items-center gap-1 cursor-pointer transition-colors"
+                    variant="ghost"
+                    size="xs"
+                    icon={RefreshIcon}
+                    onClick={onAutoScaleComponents}
+                    className="theme-accent"
                   >
-                    <RefreshIcon className="w-3 h-3" />
-                    <span>Auto-Balance to 100%</span>
-                  </button>
+                    {t('examFormAutoScale', 'Auto-Scale')}
+                  </CustomButton>
                 )}
               </div>
               <span
-                className={`font-bold px-2.5 py-0.5 rounded-full font-mono text-[11px] shadow-2xs border transition-all ${
-                  isCaBalanced
-                    ? 'theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20'
-                    : 'theme-bg-danger-soft theme-danger border border-[var(--danger-main)]/25'
+                className={`font-bold px-3 py-1 rounded-full font-mono text-[11px] border-0 ${
+                  isBalanced
+                    ? 'theme-bg-accent-soft theme-accent'
+                    : 'theme-bg-danger-soft theme-danger'
                 }`}
               >
-                {totalWeightage}% / 100% {!isCaBalanced && '(Must equal 100%)'}
+                {formatNumber(componentsTotalMarks, { useGrouping: false })} /{' '}
+                {formatNumber(parsedTargetMarks, { useGrouping: false })} {ptsSuffix}
+                {!isBalanced && ` - ${t('examFormMustEqualFullMarks', 'Must equal Full Marks')}`}
               </span>
             </div>
           </div>
         )}
       </DrawerSection>
 
-      {/* â”€â”€ Sub-Section 3: Previous Exams Marks Merger â”€â”€ */}
+      {/* Sub-Section 2: Continuous Assessment (CA) Weightage */}
       <DrawerSection
-        title="Previous Exams Marks Merger"
+        icon={SparklesIcon}
+        title={t('examFormCaTitle', 'Continuous Assessment (CA)')}
+      >
+
+        <ExamFormToggleCard
+          title={t('examFormCaToggleTitle', 'Enable CA Weightage')}
+          description={t(
+            'examFormCaToggleDesc',
+            'Merge daily classroom scores and attendance percentage into final results.'
+          )}
+          checked={caEnabled}
+          onChange={onCaEnabledChange}
+        />
+
+        {caEnabled && (
+          <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-3 animate-fade-in">
+            {/* Daily Performance */}
+            <div
+              className={`p-3.5 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3 transition-opacity ${
+                !dailyEnabled ? 'opacity-60' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold theme-text-primary truncate">
+                  {t('examFormDailyPerfLabel', 'Daily Performance')}
+                </span>
+                <ExamToggleSwitch
+                  size="sm"
+                  checked={dailyEnabled}
+                  onChange={onDailyEnabledChange}
+                  ariaLabel={t('examFormDailyPerfLabel', 'Daily Performance')}
+                />
+              </div>
+              <CustomInput
+                type="number"
+                min={0}
+                max={100}
+                allowDecimals={false}
+                suffix="%"
+                disabled={!dailyEnabled}
+                value={dailyEnabled ? dailyClassroomPct : 0}
+                onChange={(val: any) => onCaChange('daily', val)}
+              />
+            </div>
+
+            {/* Attendance */}
+            <div
+              className={`p-3.5 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3 transition-opacity ${
+                !attendanceEnabled ? 'opacity-60' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold theme-text-primary truncate">
+                  {t('examFormAttendanceLabel', 'Attendance')}
+                </span>
+                <ExamToggleSwitch
+                  size="sm"
+                  checked={attendanceEnabled}
+                  onChange={onAttendanceEnabledChange}
+                  ariaLabel={t('examFormAttendanceLabel', 'Attendance')}
+                />
+              </div>
+              <CustomInput
+                type="number"
+                min={0}
+                max={100}
+                allowDecimals={false}
+                suffix="%"
+                disabled={!attendanceEnabled}
+                value={attendanceEnabled ? attendancePct : 0}
+                onChange={(val: any) => onCaChange('attendance', val)}
+              />
+            </div>
+
+            {/* Term Exam */}
+            <div
+              className={`p-3.5 rounded-2xl theme-bg-surface border-0 shadow-xs space-y-3 transition-opacity ${
+                !examWeightageEnabled ? 'opacity-60' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold theme-text-primary truncate">
+                  {t('examFormTermExamLabel', 'Term Exam ({pts} pts)', {
+                    pts: formatNumber(parsedTargetMarks, { useGrouping: false }),
+                  })}
+                </span>
+                <ExamToggleSwitch
+                  size="sm"
+                  checked={examWeightageEnabled}
+                  onChange={onExamWeightageEnabledChange}
+                  ariaLabel={t('examFormEvalTermShort', 'Term Exam')}
+                />
+              </div>
+              <CustomInput
+                type="number"
+                min={0}
+                max={100}
+                allowDecimals={false}
+                suffix="%"
+                disabled={!examWeightageEnabled}
+                value={examWeightageEnabled ? examPct : 0}
+                onChange={(val: any) => onCaChange('exam', val)}
+              />
+            </div>
+          </div>
+        )}
+      </DrawerSection>
+
+      {/* Sub-Section 3: Previous Exams Marks Merger */}
+      <DrawerSection
+        icon={HistoryIcon}
+        title={t('examFormPrevExamsTitle', 'Previous Exams Marks Merger')}
         subtitle={
           previousExamsEnabled
-            ? `${previousExams.length} prior ${previousExams.length === 1 ? 'exam' : 'exams'} linked (${previousExamsTotalPct}% total weight)`
-            : 'Merge marks from 1st Term, Mid-Term, or prior evaluations'
+            ? t('examFormPrevExamsSub', '{count} linked ({pct}% total weight)', {
+                count: formatNumber(previousExams.length, { useGrouping: false }),
+                pct: formatNumber(previousExamsTotalPct, { useGrouping: false }),
+              })
+            : t(
+                'examFormPrevExamsDefaultSub',
+                'Merge marks from prior terms into the final result'
+              )
         }
-        icon={HistoryIcon}
         headerRight={
           previousExamsEnabled ? (
-            <button
+            <CustomButton
               type="button"
+              variant="app"
+              size="xs"
+              icon={PlusIcon}
               onClick={onAddPreviousExam}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold theme-bg-surface border theme-border hover:border-[var(--accent-main)]/60 theme-text-primary hover:theme-accent transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
             >
-              <PlusIcon className="w-3.5 h-3.5" />
-              <span className="hidden @[480px]:inline text-[11px]">Add Exam</span>
-              <span className="@[480px]:hidden text-[11px]">Add</span>
-            </button>
+              {t('examFormAddExam', 'Add Exam')}
+            </CustomButton>
           ) : undefined
         }
       >
-        {/* Enable Toggle Card */}
-        <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-3 shadow-2xs">
-          <div className="space-y-0.5 pr-2 min-w-0">
-            <span className="text-xs font-bold theme-text-primary block">
-              Enable Previous Examination Marks Merger
-            </span>
-            <span className="text-[11px] theme-text-secondary block">
-              Incorporate and scale marks from previous examination sessions (e.g. 1st Term, Mid-Term) into the final result calculation.
-            </span>
-          </div>
-          <CustomCheckbox
-            checked={previousExamsEnabled}
-            onChange={onPreviousExamsEnabledChange}
-            size="md"
-          />
-        </div>
 
-        {/* Previous Exams List */}
+        <ExamFormToggleCard
+          title={t('examFormPrevExamsToggleTitle', 'Enable Previous Exams Merger')}
+          description={t(
+            'examFormPrevExamsToggleDesc',
+            'Scale and include marks from earlier exams (e.g. 1st Term, Mid-Term).'
+          )}
+          checked={previousExamsEnabled}
+          onChange={onPreviousExamsEnabledChange}
+        />
+
+        {errors?.previousExams && (
+          <div className="p-3 rounded-2xl theme-bg-danger-soft theme-danger text-xs font-medium flex items-center gap-2">
+            <AlertCircleIcon className="w-4 h-4 shrink-0" />
+            <span>{errors.previousExams}</span>
+          </div>
+        )}
+
         {previousExamsEnabled && (
-          <div className="space-y-3.5 p-3.5 rounded-xl border theme-border theme-bg-sub/30 shadow-2xs animate-fade-in">
+          <div className="space-y-2.5 animate-fade-in">
+            {/* Independent Term Exam Weight control when Previous Exams Merger is active without CA */}
+            {!caEnabled && (
+              <div className="p-4 rounded-2xl theme-bg-surface border-0 flex items-center justify-between gap-4 shadow-xs">
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-bold theme-text-primary block">
+                    {t('examFormTermExamWeightTitle', 'Current Term Exam Weight')}
+                  </span>
+                  <span className="text-[11px] theme-text-secondary block mt-0.5">
+                    {t(
+                      'examFormTermExamWeightHint',
+                      'Balances the remaining weight after prior exams and CA.'
+                    )}
+                  </span>
+                </div>
+                <div className="w-28 shrink-0">
+                  <CustomInput
+                    type="number"
+                    min={0}
+                    max={100}
+                    allowDecimals={false}
+                    suffix="%"
+                    value={examWeightageEnabled ? examPct : 0}
+                    onChange={(val: any) => {
+                      if (!examWeightageEnabled) onExamWeightageEnabledChange(true);
+                      onCaChange('exam', val);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             {previousExams.length === 0 ? (
               <EmptyState
                 icon={HistoryIcon}
                 iconVariant="default"
-                title="No previous exam terms linked yet"
-                description="Link a prior examination (e.g. 1st Term, Mid-Term) to merge marks into the final result."
-                variant="dashed"
+                title={t('examFormNoPrevExamsTitle', 'No previous exams linked')}
+                description={t(
+                  'examFormNoPrevExamsDesc',
+                  'Link a prior examination session to include its marks in final results.'
+                )}
+                variant="minimal"
                 size="sm"
+                className="rounded-3xl theme-bg-surface"
                 action={{
-                  label: 'Link a Previous Exam',
+                  label: t('examFormLinkPrevExam', 'Link Previous Exam'),
                   icon: PlusIcon,
                   onClick: onAddPreviousExam,
                   variant: 'primary',
@@ -479,94 +664,163 @@ export default function ExamEvaluationSection({
                 }}
               />
             ) : (
-              <div className="space-y-2.5">
-                {previousExams.map((prevExam, idx) => (
-                  <div
-                    key={prevExam.id || `prev-exam-${idx}`}
-                    className="p-3.5 rounded-xl border theme-border theme-bg-surface space-y-3 shadow-2xs hover:shadow-xs transition-all duration-150 animate-fade-in"
-                  >
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span className="text-xs font-bold theme-text-primary truncate">
-                          Previous Exam Term #{idx + 1}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onRemovePreviousExam(idx)}
-                        title="Remove linked exam"
-                        className="text-[11px] font-semibold theme-text-secondary hover:theme-danger cursor-pointer flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:theme-bg-danger-soft active:scale-95 shrink-0"
-                      >
-                        <TrashIcon className="w-3.5 h-3.5" />
-                        <span className="hidden @[480px]:inline">Remove</span>
-                      </button>
+              previousExams.map((prevExam, idx) => (
+                <div
+                  key={prevExam.id || `prev-exam-${idx}`}
+                  className="p-4 rounded-2xl theme-bg-surface border-0 space-y-3 shadow-xs animate-fade-in"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold theme-bg-accent-soft theme-accent shrink-0">
+                        {formatNumber(idx + 1, { useGrouping: false })}
+                      </span>
+                      <span className="text-xs font-bold theme-text-primary truncate">
+                        {t('examFormPrevExamLabel', 'Previous Exam #{index}', {
+                          index: formatNumber(idx + 1, { useGrouping: false }),
+                        })}
+                      </span>
                     </div>
-
-                    <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-2.5">
-                      <div className="@[480px]:col-span-2">
-                        <CustomSelect
-                          label="Select Previous Examination Session"
-                          placeholder={otherExamsOptions.length === 0 ? 'No prior exams found' : 'Select Prior Exam Term'}
-                          options={otherExamsOptions}
-                          value={prevExam.examId}
-                          onChange={(val) => onUpdatePreviousExam(idx, 'examId', val)}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <CustomInput
-                          type="number"
-                          label="Weightage Ratio"
-                          min={1}
-                          max={100}
-                          allowDecimals={false}
-                          suffix="%"
-                          value={prevExam.weightagePct}
-                          onChange={(val) => onUpdatePreviousExam(idx, 'weightagePct', val)}
-                          required
-                        />
-                      </div>
-                    </div>
+                    <CustomButton
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      icon={TrashIcon}
+                      onClick={() => onRemovePreviousExam(idx)}
+                      className="hover:theme-danger shrink-0"
+                    >
+                      {t('examFormRemove', 'Remove')}
+                    </CustomButton>
                   </div>
-                ))}
-              </div>
+
+                  <div className="grid grid-cols-1 @[480px]:grid-cols-3 gap-3">
+                    <div className="@[480px]:col-span-2">
+                      <CustomSelect
+                        label={t('examFormSelectPrevExamLabel', 'Previous Examination Session')}
+                        placeholder={
+                          otherExamsOptions.length === 0
+                            ? t('examFormNoPriorExamsFound', 'No prior exams found')
+                            : t('examFormSelectPriorExam', 'Select prior exam...')
+                        }
+                        options={otherExamsOptions}
+                        value={prevExam.examId}
+                        onChange={(val: string) => onUpdatePreviousExam(idx, 'examId', val)}
+                        required
+                      />
+                    </div>
+                    <CustomInput
+                      type="number"
+                      label={t('examFormWeightageRatioLabel', 'Weightage')}
+                      min={1}
+                      max={100}
+                      allowDecimals={false}
+                      suffix="%"
+                      value={prevExam.weightagePct}
+                      onChange={(val: any) => onUpdatePreviousExam(idx, 'weightagePct', val)}
+                      required
+                    />
+                  </div>
+                </div>
+              ))
             )}
 
-            {/* Previous Exams Total Weight Indicator */}
-            <div className="flex items-center justify-between text-xs pt-2 border-t theme-border">
-              <span className="font-semibold theme-text-secondary">Previous Exams Aggregate Weight:</span>
-              <span className="font-bold px-2.5 py-0.5 rounded-full font-mono text-[11px] theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shadow-2xs">
-                {previousExamsTotalPct}% of Final Grade
+            <div className="flex items-center justify-between text-xs px-2 pt-1">
+              <span className="font-semibold theme-text-secondary">
+                {t('examFormPrevAggregateWeight', 'Previous Exams Total')}
+              </span>
+              <span className="font-bold px-3 py-1 rounded-full font-mono text-[11px] theme-bg-accent-soft theme-accent border-0">
+                {formatNumber(previousExamsTotalPct, { useGrouping: false })}%
               </span>
             </div>
           </div>
         )}
+
+        {errors?.weightage && (
+          <div className="p-3 rounded-2xl theme-bg-danger-soft theme-danger text-xs font-medium flex items-center gap-2">
+            <AlertCircleIcon className="w-4 h-4 shrink-0" />
+            <span>{errors.weightage}</span>
+          </div>
+        )}
       </DrawerSection>
 
-      {/* â”€â”€ Sub-Section 4: Merit Ranking & Promotion Rules â”€â”€ */}
+      {/* Sub-Section 4: Merit Ranking & Promotion Rules */}
       <DrawerSection
-        title="Merit Ranking & Promotion Rules"
         icon={TrophyIcon}
+        title={t('examFormRankingTitle', 'Merit Ranking & Promotion Rules')}
       >
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
           <CustomSelect
-            label="Ranking Calculation Scope"
-            options={RANKING_SCOPE_OPTIONS}
+            label={t('examFormRankingScopeLabel', 'Ranking Scope')}
+            options={rankingScopeOptions}
             value={rankingScope}
-            onChange={(val) => onRankingScopeChange(val as RankingScope)}
+            onChange={(val: string) => onRankingScopeChange(val as RankingScope)}
           />
-
           <CustomSelect
-            label="Failed Subject Rule"
-            options={FAILED_SUBJECT_RULE_OPTIONS}
+            label={t('examFormFailRuleLabel', 'Failed Subject Rule')}
+            options={failedSubjectRuleOptions}
             value={failSubjectRule}
-            onChange={(val) => onFailSubjectRuleChange(val as FailSubjectRule)}
+            onChange={(val: string) => onFailSubjectRuleChange(val as FailSubjectRule)}
           />
         </div>
       </DrawerSection>
+
+      {/* Live Final Session Ready Summary */}
+      {reviewSummary && (
+        <div className="p-4 rounded-3xl bg-[var(--accent-main)]/10 dark:bg-[var(--accent-main)]/18 border-0 space-y-3">
+          <div className="flex items-center gap-2">
+            <CheckCircleIcon className="w-4 h-4 theme-accent shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-wider theme-accent">
+              {t('examFormReviewTitle', 'Session Ready Summary')}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 @[460px]:grid-cols-2 gap-2.5 text-xs">
+            <div className="p-2.5 rounded-2xl theme-bg-surface/85">
+              <div className="text-[10px] font-bold uppercase theme-text-secondary">
+                {t('examFormReviewExam', 'Exam')}
+              </div>
+              <div className="font-bold theme-text-primary truncate mt-0.5">
+                {reviewSummary.displayName}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-2xl theme-bg-surface/85">
+              <div className="text-[10px] font-bold uppercase theme-text-secondary">
+                {t('examFormReviewDates', 'Schedule')}
+              </div>
+              <div className="font-mono font-semibold theme-text-primary truncate mt-0.5">
+                {reviewSummary.dateRangeLabel}
+                {reviewSummary.totalDays > 0
+                  ? ` (${t('examFormDurationDays', '{days} days', {
+                      days: formatNumber(reviewSummary.totalDays, { useGrouping: false }),
+                    })})`
+                  : ''}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-2xl theme-bg-surface/85">
+              <div className="text-[10px] font-bold uppercase theme-text-secondary">
+                {t('examFormReviewClasses', 'Scope')}
+              </div>
+              <div className="font-semibold theme-text-primary truncate mt-0.5">
+                {t('examFormClassesCountValue', '{selected} of {total} classes', {
+                  selected: formatNumber(reviewSummary.selectedClassesCount, {
+                    useGrouping: false,
+                  }),
+                  total: formatNumber(reviewSummary.totalClassesCount, {
+                    useGrouping: false,
+                  }),
+                })}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-2xl theme-bg-surface/85">
+              <div className="text-[10px] font-bold uppercase theme-text-secondary">
+                {t('examFormReviewMarks', 'Marks & Scale')}
+              </div>
+              <div className="font-semibold theme-text-primary truncate mt-0.5">
+                {formatNumber(reviewSummary.fullMarks, { useGrouping: false })} {ptsSuffix} ·{' '}
+                {reviewSummary.gradingLabel}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

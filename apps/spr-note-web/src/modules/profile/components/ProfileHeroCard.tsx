@@ -17,42 +17,85 @@ export const ProfileHeroCard: React.FC<ProfileHeroCardProps> = ({
   user,
   onVerifyEmail,
 }) => {
-  const { t } = useTranslation('profile');
+  const { t, localizeEntity, language } = useTranslation('profile');
   const { currentInstitution, activeTenantId, isMultiTenantAdmin } = useTenant();
 
   if (!user) return null;
 
-  const fullName =
+  const localizedUserName = localizeEntity(
+    user,
+    ['name_i18n', 'full_name_i18n', 'first_name_i18n'],
+    ''
+  );
+  const localizedStaffName = user.staff_profile
+    ? localizeEntity(user.staff_profile, ['name_i18n', 'full_name_i18n'], '')
+    : '';
+  const combinedFirstLast =
     user.first_name || user.last_name
       ? `${user.first_name || ''} ${user.last_name || ''}`.trim()
-      : user.phone_number || user.username || t('userFallback', 'User Profile');
+      : '';
+  const fullName =
+    localizedUserName ||
+    localizedStaffName ||
+    combinedFirstLast ||
+    user.name ||
+    user.phone_number ||
+    user.username ||
+    t('userFallback', 'User Profile');
 
   const avatarInitial = fullName.charAt(0).toUpperCase();
 
-  // Clean role format dynamically (Students & Guardians always resolve their portal role directly)
+  // Resolve localized role/designation dynamically (Students & Guardians always resolve their portal role directly)
   const roleCode = extractRoleCode(user);
   const isNonStaffPortalRole = roleCode === 'STUDENT' || roleCode === 'GUARDIAN';
   const rawRole = isNonStaffPortalRole
     ? extractRoleName(user)
     : user.staff_profile?.designation || extractRoleName(user);
+  const localizedDesignation =
+    !isNonStaffPortalRole && user.staff_profile
+      ? localizeEntity(user.staff_profile, ['designation_i18n'], '')
+      : '';
 
-  const roleName = rawRole
+  const formattedFallbackRole = rawRole
     .replace(/_/g, ' ')
     .split(' ')
+    .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 
+  const roleKey = String(rawRole || roleCode || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  const roleName =
+    localizedDesignation ||
+    (roleKey ? t(`role_${roleKey}`, formattedFallbackRole) : '') ||
+    (roleCode ? t(`role_${roleCode}`, formattedFallbackRole) : formattedFallbackRole);
+
   const isGlobalScope = activeTenantId === 'ALL' && isMultiTenantAdmin;
+  const resolveInstitutionName = (inst: any): string => {
+    if (!inst || typeof inst !== 'object') return '';
+    const localized = localizeEntity(
+      inst,
+      ['name_i18n', 'name', 'name_en'],
+      language === 'bn' ? inst.bangla_name || inst.name_bn || '' : ''
+    );
+    if (localized) return localized;
+    return (
+      (language === 'bn' ? inst.bangla_name || inst.name_bn : '') ||
+      inst.name_en ||
+      inst.name ||
+      ''
+    );
+  };
   const academyName = isGlobalScope
     ? t('allInstitutionsScope', 'All Academies (Global Scope)')
-    : (
-        currentInstitution?.name ||
-        user.institution_details?.name ||
-        user.institution_name ||
-        user.campus ||
-        user.branch ||
-        (user.staff_profile?.institution_id || user.is_academy_admin ? 'Darus Salam Islamic School (DS)' : '')
-      );
+    : resolveInstitutionName(currentInstitution) ||
+      resolveInstitutionName(user.institution_details) ||
+      user.institution_name ||
+      user.campus ||
+      user.branch ||
+      '';
 
   return (
     <div className="theme-bg-surface border-0 ring-0 rounded-3xl p-6 sm:p-7 text-center shadow-xs relative overflow-hidden select-none">

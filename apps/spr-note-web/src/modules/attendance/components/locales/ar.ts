@@ -26,6 +26,8 @@ export const ar = {
   inactivePreset: 'غير نشط',
   addEventType: 'إضافة نوع فعالية',
   addEvent: 'إضافة فعالية',
+  expandAll: 'توسيع الكل',
+  collapseAll: 'طي الكل',
   editEventType: 'تعديل نوع الفعالية',
   editEvent: 'تعديل الفعالية',
   deleteEventType: 'حذف نوع الفعالية',

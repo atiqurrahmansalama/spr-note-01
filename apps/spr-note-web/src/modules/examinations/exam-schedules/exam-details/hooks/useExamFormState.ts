@@ -1,7 +1,8 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useToast } from '../../../../../context/ToastContext';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { examStore } from '@/stores/examStore';
-import { masterCalendarStore } from '@/stores/calendar';
+import { masterCalendarStore, weeklyHolidaysStore } from '@/stores/calendar';
 import { readJSON, writeJSON } from '@/stores/coreStore';
 import {
   getLocalizedValue,
@@ -9,13 +10,22 @@ import {
   type LocalizedFieldInput,
   type LocalizedValue,
 } from '@/i18n/localizedEntity';
-import { DEFAULT_SHIFT_PRESETS } from '../../utils/examScheduleUtils';
+import {
+  DEFAULT_SHIFT_PRESETS,
+  countDateSpanDays,
+  formatLocalIsoDate,
+  getShiftDurationMinutes,
+  pruneScheduleDays,
+  resolveWeekendDayIndexes,
+} from '../../utils/examScheduleUtils';
 import {
   Exam,
   ExamShift,
   ExamScheduleDay,
   DepartmentSchedule,
   ExamAssessmentComponent,
+  ExamFormValidationErrors,
+  ExamReviewSummary,
   PreviousExamItem,
   RankingScope,
   FailSubjectRule,
@@ -50,9 +60,12 @@ export default function useExamFormState({
   onSaveSuccess,
 }: ExamFormDrawerProps) {
   const { showToast } = useToast();
+  const { t, formatNumber } = useExamSchedulesTranslation();
 
   const draftKey = `spr_exam_form_draft_${tenantId}_${exam?.id || 'new'}`;
   const isSavedRef = useRef(false);
+  const hasHydratedAutoSaveRef = useRef(false);
+  const hasAutoSelectedClassesRef = useRef(false);
   const savedDraft = useMemo(() => {
     return readJSON(draftKey, null);
   }, [draftKey]);
@@ -60,7 +73,7 @@ export default function useExamFormState({
   const [step, setStep] = useState<number>(1);
   const [isDraftRestored, setIsDraftRestored] = useState<boolean>(() => Boolean(savedDraft));
   const [saving, setSaving] = useState<boolean>(false);
-  const [autoSaveStatus, setAutoSaveStatus] = useState<string>('saved');
+  const [autoSaveStatus, setAutoSaveStatus] = useState<string>(savedDraft ? 'saved' : 'idle');
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(() =>
     savedDraft?.updatedAt
       ? new Date(savedDraft.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -93,21 +106,22 @@ export default function useExamFormState({
       return [
         {
           value: 'annual_term',
-          label: 'Full Academic Year / Annual Session',
+          label: t('examFormAnnualSession', 'Full Academic Year / Annual Session'),
           term: null,
         },
       ];
     }
 
-    return selectedYear.terms.map((t: any, idx: number) => {
-      const dateRange = t.startDate && t.endDate ? ` (${t.startDate} — ${t.endDate})` : '';
+    return selectedYear.terms.map((term: any, idx: number) => {
+      const dateRange = term.startDate && term.endDate ? ` (${term.startDate} — ${term.endDate})` : '';
+      const activeSuffix = term.isCurrent ? ` ${t('examFormActiveTermSuffix', '(Active Term)')}` : '';
       return {
-        value: String(t.id || `term_${idx + 1}`),
-        label: `${t.name}${dateRange}${t.isCurrent ? ' (Active Term)' : ''}`,
-        term: t,
+        value: String(term.id || `term_${idx + 1}`),
+        label: `${term.name}${dateRange}${activeSuffix}`,
+        term,
       };
     });
-  }, [selectedYear]);
+  }, [selectedYear, t]);
 
   const [semesterId, setSemesterId] = useState<string>(() => {
     if (savedDraft?.semesterId) return String(savedDraft.semesterId);
@@ -121,10 +135,10 @@ export default function useExamFormState({
   );
 
   const [startDate, setStartDate] = useState<string>(
-    savedDraft?.startDate ?? exam?.startDate ?? new Date().toISOString().split('T')[0]
+    savedDraft?.startDate ?? exam?.startDate ?? formatLocalIsoDate(new Date())
   );
   const [endDate, setEndDate] = useState<string>(
-    savedDraft?.endDate ?? exam?.endDate ?? new Date().toISOString().split('T')[0]
+    savedDraft?.endDate ?? exam?.endDate ?? formatLocalIsoDate(new Date())
   );
   const [prepStartDate, setPrepStartDate] = useState<string>(
     savedDraft?.prepStartDate ?? exam?.prepStartDate ?? ''
@@ -138,6 +152,32 @@ export default function useExamFormState({
   const [description, setDescription] = useState<string>(
     savedDraft?.description ?? exam?.description ?? ''
   );
+  const [validationErrors, setValidationErrors] = useState<ExamFormValidationErrors>({});
+
+  // Resolve active institution weekly holidays for schedule grid highlighting & presets
+  const weekendDayIndexes = useMemo<number[]>(() => {
+    try {
+      const config = weeklyHolidaysStore.getHolidays(tenantId);
+      return resolveWeekendDayIndexes(config?.weekendDays);
+    } catch {
+      return [];
+    }
+  }, [tenantId]);
+
+  const handleAutoGenerateCode = () => {
+    const rawTitle =
+      typeof name === 'string'
+        ? name
+        : getLocalizedValue(name, 'en') || Object.values(name || {}).find((v) => String(v || '').trim()) || 'EXAM';
+    const slug = String(rawTitle)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18);
+    const yearMatch = String(startDate || '').slice(0, 4);
+    const generated = [slug || 'EXAM', yearMatch].filter(Boolean).join('_');
+    setCode(generated || `EXAM_${Date.now().toString(36).toUpperCase()}`);
+  };
 
   const [shifts, setShifts] = useState<ExamShift[]>(() => {
     if (Array.isArray(savedDraft?.shifts) && savedDraft.shifts.length > 0) {
@@ -224,7 +264,9 @@ export default function useExamFormState({
   const handleRemoveShift = (indexToRemove: number) => {
     setShifts((prev) => {
       if (prev.length <= 1) return prev;
-      return prev.filter((_, idx) => idx !== indexToRemove);
+      const next = prev.filter((_, idx) => idx !== indexToRemove);
+      setScheduleDays((days) => pruneScheduleDays(days, startDate, endDate, next.length));
+      return next;
     });
   };
 
@@ -259,7 +301,20 @@ export default function useExamFormState({
     return [];
   });
 
-  // Extract all participating departments based on departmentOptions and selected departmentId
+  // Keep global scheduleDays pruned whenever exam dates shrink or shift count changes
+  useEffect(() => {
+    if (!startDate || !endDate || endDate < startDate) return;
+    setScheduleDays((prev) => {
+      if (!prev.length) return prev;
+      const pruned = pruneScheduleDays(prev, startDate, endDate, shifts.length);
+      const changed =
+        pruned.length !== prev.length ||
+        pruned.some((d, i) => d.date !== prev[i]?.date || d.shiftCount !== prev[i]?.shiftCount);
+      return changed ? pruned : prev;
+    });
+  }, [startDate, endDate, shifts.length]);
+  // Synchronize departmentSchedules when active departments change.
+  // Existing custom/enabled entries keep their settings; newly listed departments start unchecked.
   const activeDepartments = useMemo(() => {
     const deptsMap = new Map<string, { label: string; code: string }>();
     const cleanDepts = (departmentOptions || []).filter((d) => d.value && d.value !== 'ALL');
@@ -285,25 +340,88 @@ export default function useExamFormState({
     }));
   }, [departmentOptions, departmentId]);
 
-  // Synchronize departmentSchedules when active departments or exam dates change
+  // Synchronize departmentSchedules when active departments change.
+  // Existing custom/enabled entries keep their settings; newly listed departments start unchecked.
   useEffect(() => {
     if (!isMultiDepartmentSchedule) return;
 
     setDepartmentSchedules((prev) => {
       return activeDepartments.map((dept) => {
         const existing = prev.find((p) => String(p.departmentId) === String(dept.value));
+        if (existing) {
+          const inferredEnabled =
+            existing.enabled !== undefined
+              ? Boolean(existing.enabled)
+              : Boolean(
+                  (existing.startDate && existing.startDate !== startDate) ||
+                    (existing.endDate && existing.endDate !== endDate) ||
+                    (existing.prepStartDate && existing.prepStartDate !== (prepStartDate || '')) ||
+                    (existing.prepEndDate && existing.prepEndDate !== (prepEndDate || '')) ||
+                    (Array.isArray(existing.shifts) && existing.shifts.length > 0) ||
+                    (Array.isArray(existing.scheduleDays) && existing.scheduleDays.length > 0)
+                );
+          return {
+            ...existing,
+            departmentId: String(dept.value),
+            departmentName: dept.label || existing.departmentName || 'Department',
+            departmentCode: dept.code || existing.departmentCode || '',
+            enabled: inferredEnabled,
+            startDate: existing.startDate || startDate,
+            endDate: existing.endDate || endDate,
+            prepStartDate: existing.prepStartDate ?? prepStartDate ?? '',
+            prepEndDate: existing.prepEndDate ?? prepEndDate ?? '',
+          };
+        }
         return {
           departmentId: String(dept.value),
           departmentName: dept.label || 'Department',
           departmentCode: dept.code || '',
-          startDate: existing?.startDate || startDate,
-          endDate: existing?.endDate || endDate,
-          prepStartDate: existing?.prepStartDate || prepStartDate || '',
-          prepEndDate: existing?.prepEndDate || prepEndDate || '',
+          enabled: false,
+          startDate,
+          endDate,
+          prepStartDate: prepStartDate || '',
+          prepEndDate: prepEndDate || '',
+          shifts: [],
+          scheduleDays: [],
         };
       });
     });
   }, [isMultiDepartmentSchedule, activeDepartments, startDate, endDate, prepStartDate, prepEndDate]);
+
+  const cloneShifts = (source: ExamShift[]): ExamShift[] =>
+    source.map((s, idx) => ({
+      id: s.id ? `${s.id}` : `shift_${idx + 1}`,
+      name: s.name || `Shift ${idx + 1}`,
+      startTime: s.startTime || '09:00 AM',
+      endTime: s.endTime || '11:00 AM',
+    }));
+
+  const handleToggleDepartmentScheduleEnabled = (deptId: string, enabled: boolean) => {
+    setDepartmentSchedules((prev) =>
+      prev.map((ds) => {
+        if (String(ds.departmentId) !== String(deptId)) return ds;
+        if (enabled) {
+          return {
+            ...ds,
+            enabled: true,
+            startDate: ds.startDate || startDate,
+            endDate: ds.endDate || endDate,
+            prepStartDate: ds.prepStartDate ?? prepStartDate ?? '',
+            prepEndDate: ds.prepEndDate ?? prepEndDate ?? '',
+            shifts:
+              Array.isArray(ds.shifts) && ds.shifts.length > 0
+                ? ds.shifts
+                : cloneShifts(shifts),
+            scheduleDays:
+              Array.isArray(ds.scheduleDays) && ds.scheduleDays.length > 0
+                ? ds.scheduleDays
+                : scheduleDays.map((d) => ({ ...d })),
+          };
+        }
+        return { ...ds, enabled: false };
+      })
+    );
+  };
 
   const handleUpdateDepartmentSchedule = (
     deptId: string,
@@ -313,12 +431,115 @@ export default function useExamFormState({
     setDepartmentSchedules((prev) =>
       prev.map((ds) => {
         if (String(ds.departmentId) === String(deptId)) {
-          if (typeof fieldOrObject === 'object' && fieldOrObject !== null) {
-            return { ...ds, ...fieldOrObject };
+          const updated: DepartmentSchedule =
+            typeof fieldOrObject === 'object' && fieldOrObject !== null
+              ? { ...ds, ...fieldOrObject }
+              : { ...ds, [fieldOrObject as keyof DepartmentSchedule]: value };
+          const maxShiftLen = Math.max(
+            1,
+            Array.isArray(updated.shifts) && updated.shifts.length > 0
+              ? updated.shifts.length
+              : shifts.length
+          );
+          if (Array.isArray(updated.scheduleDays) && updated.scheduleDays.length > 0) {
+            updated.scheduleDays = pruneScheduleDays(
+              updated.scheduleDays,
+              updated.startDate || startDate,
+              updated.endDate || endDate,
+              maxShiftLen
+            );
           }
-          return { ...ds, [fieldOrObject as keyof DepartmentSchedule]: value };
+          return updated;
         }
         return ds;
+      })
+    );
+  };
+
+  const handleDepartmentAddShift = (deptId: string) => {
+    setDepartmentSchedules((prev) =>
+      prev.map((ds) => {
+        if (String(ds.departmentId) !== String(deptId)) return ds;
+        const currentShifts =
+          Array.isArray(ds.shifts) && ds.shifts.length > 0 ? ds.shifts : cloneShifts(shifts);
+        const nextIndex = currentShifts.length;
+        const preset = DEFAULT_SHIFT_PRESETS[nextIndex] || {
+          name: `Shift ${nextIndex + 1}`,
+          startTime: '09:00 AM',
+          endTime: '11:00 AM',
+        };
+        return {
+          ...ds,
+          shifts: [
+            ...currentShifts,
+            {
+              id: `dept_${deptId}_shift_${Date.now()}_${nextIndex + 1}`,
+              name: preset.name || `Shift ${nextIndex + 1}`,
+              startTime: preset.startTime || '09:00 AM',
+              endTime: preset.endTime || '11:00 AM',
+            },
+          ],
+        };
+      })
+    );
+  };
+
+  const handleDepartmentRemoveShift = (deptId: string, shiftIndex: number) => {
+    setDepartmentSchedules((prev) =>
+      prev.map((ds) => {
+        if (String(ds.departmentId) !== String(deptId)) return ds;
+        const currentShifts =
+          Array.isArray(ds.shifts) && ds.shifts.length > 0 ? ds.shifts : cloneShifts(shifts);
+        if (currentShifts.length <= 1) return ds;
+        const nextShifts = currentShifts.filter((_, idx) => idx !== shiftIndex);
+        return {
+          ...ds,
+          shifts: nextShifts,
+          scheduleDays: pruneScheduleDays(
+            ds.scheduleDays,
+            ds.startDate || startDate,
+            ds.endDate || endDate,
+            nextShifts.length
+          ),
+        };
+      })
+    );
+  };
+
+  const handleDepartmentShiftChange = (
+    deptId: string,
+    shiftIndex: number,
+    field: keyof ExamShift,
+    val: string
+  ) => {
+    setDepartmentSchedules((prev) =>
+      prev.map((ds) => {
+        if (String(ds.departmentId) !== String(deptId)) return ds;
+        const currentShifts =
+          Array.isArray(ds.shifts) && ds.shifts.length > 0 ? ds.shifts : cloneShifts(shifts);
+        return {
+          ...ds,
+          shifts: currentShifts.map((s, idx) =>
+            idx === shiftIndex ? { ...s, [field]: val } : s
+          ),
+        };
+      })
+    );
+  };
+
+  const handleResetDepartmentSchedule = (deptId: string) => {
+    setDepartmentSchedules((prev) =>
+      prev.map((ds) => {
+        if (String(ds.departmentId) !== String(deptId)) return ds;
+        return {
+          ...ds,
+          startDate,
+          endDate,
+          prepStartDate: prepStartDate || '',
+          prepEndDate: prepEndDate || '',
+          shifts: cloneShifts(shifts),
+          scheduleDays: scheduleDays.map((d) => ({ ...d })),
+        };
       })
     );
   };
@@ -358,21 +579,25 @@ export default function useExamFormState({
   }, [classOptions, departmentId]);
 
   useEffect(() => {
-    if (!exam?.id && !savedDraft && classOptions.length > 0 && targetClassIds.length === 0) {
-      const currentDeptList = normalizeDepartmentIdList(departmentId);
-      const hasAll = currentDeptList.includes('ALL') || currentDeptList.length === 0;
+    if (hasAutoSelectedClassesRef.current) return;
+    if (!exam?.id && !savedDraft && classOptions.length > 0) {
+      hasAutoSelectedClassesRef.current = true;
+      if (targetClassIds.length === 0) {
+        const currentDeptList = normalizeDepartmentIdList(departmentId);
+        const hasAll = currentDeptList.includes('ALL') || currentDeptList.length === 0;
 
-      if (hasAll) {
-        setTargetClassIds(classOptions.map((c) => String(c.value)));
-      } else {
-        const matching = classOptions.filter(
-          (c) => c.departmentId && currentDeptList.includes(String(c.departmentId))
-        );
-        setTargetClassIds(
-          matching.length > 0
-            ? matching.map((c) => String(c.value))
-            : classOptions.map((c) => String(c.value))
-        );
+        if (hasAll) {
+          setTargetClassIds(classOptions.map((c) => String(c.value)));
+        } else {
+          const matching = classOptions.filter(
+            (c) => c.departmentId && currentDeptList.includes(String(c.departmentId))
+          );
+          setTargetClassIds(
+            matching.length > 0
+              ? matching.map((c) => String(c.value))
+              : classOptions.map((c) => String(c.value))
+          );
+        }
       }
     }
   }, [classOptions, departmentId, exam?.id, savedDraft, targetClassIds.length]);
@@ -441,7 +666,7 @@ export default function useExamFormState({
         ...prev,
         {
           id: `comp_${Date.now()}_${nextIdx}`,
-          name: `Component ${nextIdx}`,
+          name: t('examFormDefaultCompFallback', 'Component {index}', { index: nextIdx }),
           maxMarks: remaining > 0 ? remaining : 10,
         },
       ];
@@ -476,6 +701,81 @@ export default function useExamFormState({
   const handleTargetFullMarksChange = (val: string | number) => {
     const num = Math.max(1, parseInt(String(val), 10) || 0);
     setTargetFullMarks(num);
+  };
+
+  // Proportionally scales all assessment components so their sum equals targetFullMarks.
+  const handleAutoScaleComponents = () => {
+    const target = Math.max(1, Number(targetFullMarks) || 100);
+    setDefaultComponents((prev) => {
+      if (!prev.length) {
+        return [
+          {
+            id: 'comp_1',
+            name: t('examFormDefaultCompWritten', 'Written Exam'),
+            maxMarks: target,
+          },
+        ];
+      }
+      const sum = prev.reduce((acc, c) => acc + (Number(c.maxMarks) || 0), 0);
+      if (sum <= 0) {
+        const base = Math.floor(target / prev.length);
+        const rem = target - base * prev.length;
+        return prev.map((c, idx) => ({ ...c, maxMarks: base + (idx === 0 ? rem : 0) }));
+      }
+      let allocated = 0;
+      return prev.map((c, idx) => {
+        if (idx === prev.length - 1) {
+          return { ...c, maxMarks: Math.max(0, target - allocated) };
+        }
+        const scaled = Math.round(((Number(c.maxMarks) || 0) / sum) * target);
+        allocated += scaled;
+        return { ...c, maxMarks: scaled };
+      });
+    });
+  };
+
+  // Applies standard academic assessment breakdown templates scaled to current targetFullMarks.
+  const handleApplyBreakdownPreset = (
+    presetKey: 'written_oral' | 'written_mcq' | 'written_mcq_practical' | 'single'
+  ) => {
+    const target = Math.max(1, Number(targetFullMarks) || 100);
+    const ratioMap: Record<typeof presetKey, Array<{ name: string; pct: number }>> = {
+      written_oral: [
+        { name: t('examFormDefaultCompWritten', 'Written Exam'), pct: 0.7 },
+        { name: t('examFormDefaultCompOral', 'Oral'), pct: 0.3 },
+      ],
+      written_mcq: [
+        { name: t('examFormDefaultCompWritten', 'Written Exam'), pct: 0.8 },
+        { name: t('examFormDefaultCompMcq', 'MCQ'), pct: 0.2 },
+      ],
+      written_mcq_practical: [
+        { name: t('examFormDefaultCompWritten', 'Written Exam'), pct: 0.6 },
+        { name: t('examFormDefaultCompMcq', 'MCQ'), pct: 0.2 },
+        { name: t('examFormDefaultCompPractical', 'Practical'), pct: 0.2 },
+      ],
+      single: [{ name: t('examFormDefaultCompTotal', 'Total Marks'), pct: 1 }],
+    };
+
+    const spec = ratioMap[presetKey];
+    setBreakdownEnabled(presetKey !== 'single');
+    let allocated = 0;
+    const next = spec.map((item, idx) => {
+      if (idx === spec.length - 1) {
+        return {
+          id: `comp_${Date.now()}_${idx + 1}`,
+          name: item.name,
+          maxMarks: Math.max(0, target - allocated),
+        };
+      }
+      const marks = Math.round(target * item.pct);
+      allocated += marks;
+      return {
+        id: `comp_${Date.now()}_${idx + 1}`,
+        name: item.name,
+        maxMarks: marks,
+      };
+    });
+    setDefaultComponents(next);
   };
 
   // CA & Mark Distribution Weightage
@@ -521,11 +821,22 @@ export default function useExamFormState({
             : getLocalizedValue(e.name, 'en') || 'Exam';
         return {
           value: String(e.id),
-          label: `${examTitle} (${e.semesterName || 'Term'} — Full Marks: ${e.defaultFullMarks || e.targetFullMarks || 100} pts)`,
+          label: t(
+            'examFormPriorExamOptionLabel',
+            '{title} ({term} — Full Marks: {marks} {unit})',
+            {
+              title: examTitle,
+              term: e.semesterName || t('examFormTermLabel', 'Examination Term'),
+              marks: formatNumber(e.defaultFullMarks || e.targetFullMarks || 100, {
+                useGrouping: false,
+              }),
+              unit: t('examFormPtsSuffix', 'pts'),
+            }
+          ),
           exam: e,
         };
       });
-  }, [allExams, exam?.id, academicYearId]);
+  }, [allExams, exam?.id, academicYearId, t, formatNumber]);
 
   const [previousExamsEnabled, setPreviousExamsEnabled] = useState<boolean>(
     savedDraft?.previousExamsEnabled ?? exam?.previousExamsConfig?.enabled ?? false
@@ -592,21 +903,46 @@ export default function useExamFormState({
     if (field === 'exam') setExamPct(num);
   };
 
+  const hasWeightedMode = caEnabled || previousExamsEnabled;
+
   const handleAutoBalanceCa = () => {
-    if (examWeightageEnabled) {
-      const activeDaily = caEnabled && dailyEnabled ? Number(dailyClassroomPct) || 0 : 0;
-      const activeAtt = caEnabled && attendanceEnabled ? Number(attendancePct) || 0 : 0;
-      const activePrev = previousExamsEnabled ? previousExamsTotalPct : 0;
-      const remaining = Math.max(0, 100 - activeDaily - activeAtt - activePrev);
-      setExamPct(remaining);
-    }
+    const activeDaily = caEnabled && dailyEnabled ? Number(dailyClassroomPct) || 0 : 0;
+    const activeAtt = caEnabled && attendanceEnabled ? Number(attendancePct) || 0 : 0;
+    const activePrev = previousExamsEnabled ? previousExamsTotalPct : 0;
+    const remaining = Math.max(0, 100 - activeDaily - activeAtt - activePrev);
+    setExamWeightageEnabled(true);
+    setExamPct(remaining);
   };
+
+  const activeExamPctValue = hasWeightedMode
+    ? examWeightageEnabled
+      ? Number(examPct) || 0
+      : 0
+    : 100;
 
   const totalWeightage =
     (caEnabled && dailyEnabled ? Number(dailyClassroomPct) || 0 : 0) +
     (caEnabled && attendanceEnabled ? Number(attendancePct) || 0 : 0) +
     (previousExamsEnabled ? previousExamsTotalPct : 0) +
-    (caEnabled && examWeightageEnabled ? Number(examPct) || 0 : 0);
+    activeExamPctValue;
+
+  const reviewSummary = useMemo<ExamReviewSummary>(() => {
+    const displayName =
+      (typeof name === 'string'
+        ? name
+        : getLocalizedValue(name, 'en') || Object.values(name || {}).find((v) => String(v || '').trim())) ||
+      '-';
+    const selectedGrading = gradingSystemOptions.find((g) => String(g.value) === String(gradingSystemId));
+    return {
+      displayName: String(displayName),
+      dateRangeLabel: startDate && endDate ? `${startDate} - ${endDate}` : startDate || endDate || '-',
+      totalDays: countDateSpanDays(startDate, endDate),
+      selectedClassesCount: targetClassIds.length,
+      totalClassesCount: visibleClasses.length,
+      fullMarks: Number(targetFullMarks) || 100,
+      gradingLabel: selectedGrading?.label || '-',
+    };
+  }, [name, startDate, endDate, targetClassIds.length, visibleClasses.length, targetFullMarks, gradingSystemOptions, gradingSystemId]);
 
   // Ranking & Merit Rules
   const [rankingScope, setRankingScope] = useState<RankingScope>(
@@ -616,31 +952,48 @@ export default function useExamFormState({
     savedDraft?.failSubjectRule ?? exam?.rankingConfig?.failSubjectRule ?? 'EXCLUDE_FROM_MERIT'
   );
 
-  // ── Auto-Save Draft to Local Storage (Debounced 300ms) ──────────────────────
+  // Real-time Auto-Save Draft to Local Storage with live 'saving' -> 'saved' status transitions
   useEffect(() => {
     if (isSavedRef.current) return;
 
+    // Skip the very first hydration run so opening a pristine form does not create a fake draft
+    if (!hasHydratedAutoSaveRef.current) {
+      hasHydratedAutoSaveRef.current = true;
+      return;
+    }
+
+    const deptList = normalizeDepartmentIdList(departmentId);
+    const hasCustomDept = deptList.length > 0 && !deptList.includes('ALL');
+    const hasName = typeof name === 'string' ? Boolean(name.trim()) : hasAnyLanguageContent(name);
+    const hasContent = Boolean(
+      hasName ||
+      code.trim() ||
+      description.trim() ||
+      (scheduleDays && scheduleDays.length > 0) ||
+      prepStartDate ||
+      prepEndDate ||
+      caEnabled ||
+      previousExamsEnabled ||
+      isMultiDepartmentSchedule ||
+      (shifts && shifts.length > 1) ||
+      (targetFullMarks && Number(targetFullMarks) !== 100) ||
+      (defaultComponents && defaultComponents.length > 2) ||
+      hasCustomDept ||
+      Boolean(savedDraft)
+    );
+
+    if (!hasContent) {
+      return;
+    }
+
+    setAutoSaveStatus('saving');
+
     const timer = setTimeout(() => {
       if (isSavedRef.current) return;
-      const hasName = typeof name === 'string' ? Boolean(name.trim()) : hasAnyLanguageContent(name);
-      const hasContent = Boolean(
-        hasName ||
-        code.trim() ||
-        description.trim() ||
-        (scheduleDays && scheduleDays.length > 0) ||
-        prepStartDate ||
-        prepEndDate ||
-        caEnabled ||
-        previousExamsEnabled ||
-        (shifts && shifts.length > 1) ||
-        (targetFullMarks && targetFullMarks !== 100) ||
-        (defaultComponents && defaultComponents.length > 2) ||
-        (departmentId && departmentId !== 'ALL')
-      );
-
-      if (hasContent) {
-        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        writeJSON(draftKey, {
+      try {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const draftPayload = {
           name,
           code,
           academicYearId,
@@ -671,16 +1024,20 @@ export default function useExamFormState({
           previousExams,
           rankingScope,
           failSubjectRule,
-          updatedAt: new Date().toISOString(),
-        });
+          updatedAt: now.toISOString(),
+        };
+        writeJSON(draftKey, draftPayload);
         setAutoSaveStatus('saved');
         setLastSavedAt(timeStr);
+      } catch {
+        setAutoSaveStatus('error');
       }
-    }, 300);
+    }, 400);
 
     return () => clearTimeout(timer);
   }, [
     draftKey,
+    savedDraft,
     name,
     code,
     academicYearId,
@@ -731,11 +1088,16 @@ export default function useExamFormState({
     setSemesterId(exam?.semesterId ? String(exam.semesterId) : (semesterOptions[0]?.value || 'annual_term'));
     setGradingSystemId(exam?.gradingSystemId || gradingSystemOptions[0]?.value || 'dars_e_nizami_standard');
     setDepartmentId(normalizeDepartmentIdList(exam?.departmentIds ?? exam?.departmentId));
+    setIsMultiDepartmentSchedule(Boolean(exam?.isMultiDepartmentSchedule));
+    setDepartmentSchedules(
+      Array.isArray(exam?.departmentSchedules) ? exam.departmentSchedules : []
+    );
     setTargetClassIds(Array.isArray(exam?.targetClassIds) ? exam.targetClassIds.map(String) : []);
-    setStartDate(exam?.startDate || new Date().toISOString().split('T')[0]);
-    setEndDate(exam?.endDate || new Date().toISOString().split('T')[0]);
+    setStartDate(exam?.startDate || formatLocalIsoDate(new Date()));
+    setEndDate(exam?.endDate || formatLocalIsoDate(new Date()));
     setPrepStartDate(exam?.prepStartDate || '');
     setPrepEndDate(exam?.prepEndDate || '');
+    setValidationErrors({});
     setScheduleDays(exam?.scheduleDays || []);
     setDescription(exam?.description || '');
     setShifts(
@@ -770,23 +1132,170 @@ export default function useExamFormState({
     setRankingScope((exam?.rankingConfig?.scope as RankingScope) || 'CLASS_AND_SECTION');
     setFailSubjectRule((exam?.rankingConfig?.failSubjectRule as FailSubjectRule) || 'EXCLUDE_FROM_MERIT');
 
-    showToast('Draft discarded and form reset.', 'info');
+    showToast(t('examFormDraftDiscarded', 'Draft discarded and form reset.'), 'info');
   };
 
-  // ── Form Submission ───────────────────────────────────────────────────────
+  // Comprehensive step-aware validation with auto-jump to failing step
   const handleSubmit = (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
+    const errors: ExamFormValidationErrors = {};
     const hasName = typeof name === 'string' ? Boolean(name.trim()) : hasAnyLanguageContent(name);
+
     if (!hasName) {
-      showToast('Examination Name is required.', 'warning');
-      return;
+      errors.name = t('examFormNameRequired', 'Examination name is required.');
     }
     if (!academicYearId) {
-      showToast('Academic Year is required.', 'warning');
+      errors.academicYearId = t('examFormYearRequired', 'Academic year is required.');
+    }
+    const trimmedCode = code.trim();
+    if (trimmedCode) {
+      const duplicateExam = allExams.find(
+        (existing) =>
+          String(existing.id) !== String(exam?.id) &&
+          String(existing.academicYearId) === String(academicYearId) &&
+          String(existing.code || '').trim().toUpperCase() === trimmedCode.toUpperCase()
+      );
+      if (duplicateExam) {
+        errors.code = t(
+          'examFormDuplicateCodeError',
+          'Exam code "{code}" is already used in this academic year.',
+          { code: trimmedCode }
+        );
+      }
+    }
+    if (prepStartDate && prepEndDate && prepEndDate < prepStartDate) {
+      errors.prepDate = t(
+        'examFormPrepEndDateBeforeStart',
+        'Preparation end date cannot be earlier than start date.'
+      );
+    }
+    if (startDate && endDate && endDate < startDate) {
+      errors.startDate = t('examFormEndDateBeforeStart', 'Exam end date cannot be earlier than start date.');
+    }
+    const hasInvalidShift = shifts.some((s) => {
+      const dur = getShiftDurationMinutes(s.startTime, s.endTime);
+      return dur !== null && dur <= 0;
+    });
+    if (hasInvalidShift) {
+      errors.shifts = t('examFormShiftInvalidTime', 'End time must be after start time');
+    }
+
+    if (visibleClasses.length > 0 && targetClassIds.length === 0) {
+      errors.targetClassIds = t('examFormNoClassesError', 'Please select at least one participating class.');
+    }
+
+    if (isMultiDepartmentSchedule) {
+      const deptErrors: Record<string, string> = {};
+      departmentSchedules
+        .filter((ds) => ds.enabled)
+        .forEach((ds) => {
+          if (ds.prepStartDate && ds.prepEndDate && ds.prepEndDate < ds.prepStartDate) {
+            deptErrors[ds.departmentId] = t(
+              'examFormPrepEndDateBeforeStart',
+              'Preparation end date cannot be earlier than start date.'
+            );
+          } else if (ds.startDate && ds.endDate && ds.endDate < ds.startDate) {
+            deptErrors[ds.departmentId] = t(
+              'examFormEndDateBeforeStart',
+              'Exam end date cannot be earlier than start date.'
+            );
+          } else if (
+            (ds.shifts || []).some((s) => {
+              const dur = getShiftDurationMinutes(s.startTime, s.endTime);
+              return dur !== null && dur <= 0;
+            })
+          ) {
+            deptErrors[ds.departmentId] = t(
+              'examFormShiftInvalidTime',
+              'End time must be after start time'
+            );
+          }
+        });
+      if (Object.keys(deptErrors).length > 0) {
+        errors.departmentScheduleErrors = deptErrors;
+      }
+    }
+
+    if (breakdownEnabled) {
+      const compSum = defaultComponents.reduce((acc, c) => acc + (Number(c.maxMarks) || 0), 0);
+      const targetNum = Number(targetFullMarks) || 0;
+      if (compSum !== targetNum) {
+        errors.components = t(
+          'examFormBreakdownMismatchError',
+          'Assessment components sum ({sum}) must equal Full Marks ({target}).',
+          {
+            sum: formatNumber(compSum, { useGrouping: false }),
+            target: formatNumber(targetNum, { useGrouping: false }),
+          }
+        );
+      }
+    }
+
+    if (previousExamsEnabled) {
+      if (previousExams.length === 0) {
+        errors.previousExams = t(
+          'examFormPrevExamsEmptyError',
+          'Add at least one previous examination or disable this option.'
+        );
+      } else {
+        const hasBlankExam = previousExams.some((p) => !p.examId);
+        const uniqueIds = new Set(previousExams.map((p) => String(p.examId || '')).filter(Boolean));
+        if (hasBlankExam) {
+          errors.previousExams = t(
+            'examFormPrevExamUnselectedError',
+            'Please select an examination for every linked previous exam row.'
+          );
+        } else if (uniqueIds.size < previousExams.length) {
+          errors.previousExams = t(
+            'examFormPrevExamDuplicateError',
+            'The same previous examination cannot be linked more than once.'
+          );
+        }
+      }
+    }
+
+    if (hasWeightedMode && totalWeightage !== 100) {
+      errors.weightage = t(
+        'examFormWeightError',
+        'Evaluation weightage must equal 100% (currently {total}%).',
+        { total: formatNumber(totalWeightage, { useGrouping: false }) }
+      );
+    }
+
+    setValidationErrors(errors);
+
+    if (
+      errors.name ||
+      errors.code ||
+      errors.academicYearId ||
+      errors.prepDate ||
+      errors.startDate ||
+      errors.shifts
+    ) {
+      setStep(1);
+      showToast(
+        errors.name ||
+          errors.code ||
+          errors.academicYearId ||
+          errors.prepDate ||
+          errors.startDate ||
+          errors.shifts ||
+          '',
+        'warning'
+      );
       return;
     }
-    if ((caEnabled || previousExamsEnabled) && totalWeightage !== 100) {
-      showToast(`Evaluation weightage ratio must equal 100% (currently ${totalWeightage}%).`, 'warning');
+    if (errors.targetClassIds || errors.departmentScheduleErrors) {
+      setStep(2);
+      const firstDeptErr = errors.departmentScheduleErrors
+        ? Object.values(errors.departmentScheduleErrors)[0]
+        : undefined;
+      showToast(errors.targetClassIds || firstDeptErr || '', 'warning');
+      return;
+    }
+    if (errors.components || errors.previousExams || errors.weightage) {
+      setStep(3);
+      showToast(errors.components || errors.previousExams || errors.weightage || '', 'warning');
       return;
     }
 
@@ -799,12 +1308,14 @@ export default function useExamFormState({
       const currentDeptList = normalizeDepartmentIdList(departmentId);
       const hasAllDepts = currentDeptList.includes('ALL') || currentDeptList.length === 0;
 
-      let resolvedDeptName = 'All Departments';
+      let resolvedDeptName = t('allDeptsScope', 'All Departments');
       if (!hasAllDepts) {
         const selectedDeptNames = departmentOptions
           .filter((d) => currentDeptList.includes(String(d.value)))
           .map((d) => d.label);
-        resolvedDeptName = selectedDeptNames.join(', ') || 'Selected Departments';
+        resolvedDeptName =
+          selectedDeptNames.join(', ') ||
+          t('examFormSelectedDepartments', 'Selected Departments');
       }
 
       const finalDeptId = hasAllDepts
@@ -818,9 +1329,66 @@ export default function useExamFormState({
           ? targetClassIds.map(String)
           : visibleClasses.map((c) => String(c.value));
 
+      const cleanedScheduleDays = pruneScheduleDays(
+        scheduleDays,
+        startDate,
+        endDate,
+        shifts.length
+      );
+
+      const enabledDepartmentSchedules = isMultiDepartmentSchedule
+        ? departmentSchedules
+            .filter((ds) => ds.enabled)
+            .map((ds) => {
+              const cleanedShifts =
+                Array.isArray(ds.shifts) && ds.shifts.length > 0
+                  ? ds.shifts.map((s, idx) => ({
+                      id: s.id || `shift_${idx + 1}`,
+                      name: s.name?.trim() || `Shift ${idx + 1}`,
+                      startTime: s.startTime || '09:00 AM',
+                      endTime: s.endTime || '11:00 AM',
+                    }))
+                  : undefined;
+              return {
+                ...ds,
+                enabled: true,
+                shifts: cleanedShifts,
+                scheduleDays: pruneScheduleDays(
+                  ds.scheduleDays,
+                  ds.startDate || startDate,
+                  ds.endDate || endDate,
+                  cleanedShifts?.length || shifts.length
+                ),
+              };
+            })
+        : [];
+
+      const numericFullMarks = Number(targetFullMarks) || 100;
+      const normalizedComponents = breakdownEnabled
+        ? defaultComponents.map((c) => ({
+            id: c.id,
+            name: c.name?.trim() || t('examFormDefaultCompTotal', 'Total Marks'),
+            maxMarks: Number(c.maxMarks) || 0,
+          }))
+        : [
+            {
+              id: 'comp_1',
+              name: t('examFormDefaultCompTotal', 'Total Marks'),
+              maxMarks: numericFullMarks,
+            },
+          ];
+
+      const primaryComponentMarks = Number(normalizedComponents[0]?.maxMarks) || 0;
+      const secondaryComponentMarks =
+        normalizedComponents.length > 1
+          ? normalizedComponents
+              .slice(1)
+              .reduce((sum, c) => sum + (Number(c.maxMarks) || 0), 0)
+          : 0;
+
       const payload: Partial<Exam> = {
         name: typeof name === 'string' ? name.trim() : (name as LocalizedValue),
-        code: code.trim() || `EXAM_${Date.now().toString(36).toUpperCase()}`,
+        code: trimmedCode || `EXAM_${Date.now().toString(36).toUpperCase()}`,
         academicYearId: String(academicYearId),
         academicYearName: selectedYearObj?.name || selectedYearObj?.academic_year || 'Academic Year',
         semesterId: String(semesterId || (semesterOptions[0]?.value || 'annual_term')),
@@ -834,9 +1402,9 @@ export default function useExamFormState({
         endDate,
         prepStartDate: prepStartDate || null,
         prepEndDate: prepEndDate || null,
-        isMultiDepartmentSchedule: Boolean(isMultiDepartmentSchedule),
-        departmentSchedules: isMultiDepartmentSchedule ? departmentSchedules : [],
-        scheduleDays,
+        isMultiDepartmentSchedule: Boolean(isMultiDepartmentSchedule && enabledDepartmentSchedules.length > 0),
+        departmentSchedules: enabledDepartmentSchedules,
+        scheduleDays: cleanedScheduleDays,
         description: description.trim(),
         shifts: shifts.map((s, idx) => ({
           id: s.id || `shift_${idx + 1}`,
@@ -847,41 +1415,20 @@ export default function useExamFormState({
         defaultStartTime: shifts[0]?.startTime || '09:00 AM',
         defaultEndTime: shifts[0]?.endTime || '11:00 AM',
         breakdownEnabled,
-        defaultFullMarks: Number(targetFullMarks) || 100,
+        defaultFullMarks: numericFullMarks,
         defaultBreakdown: {
-          written:
-            Number(
-              (defaultComponents.find((c) => c.name.toLowerCase().includes('written')) || defaultComponents[0])
-                ?.maxMarks
-            ) || 70,
-          oral:
-            Number(
-              (
-                defaultComponents.find(
-                  (c) =>
-                    c.name.toLowerCase().includes('oral') ||
-                    c.name.toLowerCase().includes('nazera') ||
-                    c.name.toLowerCase().includes('viva') ||
-                    c.name.toLowerCase().includes('mcq')
-                ) || (defaultComponents.length > 1 ? defaultComponents[1] : { maxMarks: 0 })
-              )?.maxMarks
-            ) || 30,
+          written: primaryComponentMarks,
+          oral: secondaryComponentMarks,
         },
-        defaultComponents: breakdownEnabled
-          ? defaultComponents.map((c) => ({
-              id: c.id,
-              name: c.name?.trim() || 'Component',
-              maxMarks: Number(c.maxMarks) || 0,
-            }))
-          : [{ id: 'comp_1', name: 'Total Marks', maxMarks: Number(targetFullMarks) || 100 }],
+        defaultComponents: normalizedComponents,
         caWeightage: {
           enabled: caEnabled,
           dailyEnabled,
           attendanceEnabled,
-          examWeightageEnabled,
-          dailyClassroomPct: dailyEnabled ? Number(dailyClassroomPct) || 0 : 0,
-          attendancePct: attendanceEnabled ? Number(attendancePct) || 0 : 0,
-          examPct: examWeightageEnabled ? Number(examPct) || 0 : 0,
+          examWeightageEnabled: hasWeightedMode ? examWeightageEnabled : true,
+          dailyClassroomPct: caEnabled && dailyEnabled ? Number(dailyClassroomPct) || 0 : 0,
+          attendancePct: caEnabled && attendanceEnabled ? Number(attendancePct) || 0 : 0,
+          examPct: hasWeightedMode ? (examWeightageEnabled ? Number(examPct) || 0 : 0) : 100,
         },
         previousExamsConfig: {
           enabled: Boolean(previousExamsEnabled),
@@ -902,10 +1449,10 @@ export default function useExamFormState({
       let savedExam;
       if (exam?.id) {
         savedExam = examStore.updateExam(tenantId, exam.id, payload);
-        showToast('Examination session updated successfully.', 'success');
+        showToast(t('examFormUpdatedToast', 'Examination session updated successfully.'), 'success');
       } else {
         savedExam = examStore.addExam(tenantId, payload);
-        showToast('New examination session created.', 'success');
+        showToast(t('examFormCreatedToast', 'New examination session created.'), 'success');
       }
 
       // Sync with Master Institutional Event Calendar
@@ -917,8 +1464,29 @@ export default function useExamFormState({
           (e: any) => e.id === examEventId || (e.examId && String(e.examId) === String(savedId))
         );
 
-        const examDaysList = scheduleDays.filter((d) => d.type === 'EXAM_DAY').map((d) => d.date);
-        const prepDaysList = scheduleDays.filter((d) => d.type === 'PREPARATION_GAP').map((d) => d.date);
+        const examDaysList = cleanedScheduleDays
+          .filter(
+            (d) => d.type === 'EXAM_DAY' || d.type === 'DUAL_EXAM' || d.type === 'MULTI_EXAM'
+          )
+          .map((d) => d.date);
+        const prepDaysList = cleanedScheduleDays
+          .filter((d) => d.type === 'PREPARATION_GAP' || d.type === 'EXAM_BREAK')
+          .map((d) => d.date);
+
+        // Expand synced calendar window across all enabled department schedules when multi-dept is enabled
+        let syncStart = payload.startDate || startDate;
+        let syncEnd = payload.endDate || endDate;
+        const activeDeptOverrides = isMultiDepartmentSchedule
+          ? departmentSchedules.filter((d) => d.enabled)
+          : [];
+        if (activeDeptOverrides.length > 0) {
+          const allStarts = activeDeptOverrides.map((d) => d.startDate).filter(Boolean).sort();
+          const allEnds = activeDeptOverrides.map((d) => d.endDate).filter(Boolean).sort();
+          if (allStarts.length > 0 && allStarts[0] < syncStart) syncStart = allStarts[0];
+          if (allEnds.length > 0 && allEnds[allEnds.length - 1] > syncEnd) {
+            syncEnd = allEnds[allEnds.length - 1];
+          }
+        }
 
         const calendarTitle =
           typeof payload.name === 'string'
@@ -929,20 +1497,22 @@ export default function useExamFormState({
           id: examEventId,
           examId: savedId,
           title: `${calendarTitle} (Examination)`,
-          category: 'EXAM',
-          audience: 'STUDENTS',
-          startDate: payload.startDate,
-          endDate: payload.endDate,
+          category: 'ACADEMIC_EVENT',
+          type: 'EXAM',
+          color: 'flamingo',
+          audience: ['ALL'],
+          startDate: syncStart,
+          endDate: syncEnd,
           isFullDay: true,
           repeats: false,
           priorityRank: 1,
-          impacts: ['ATTENDANCE'],
+          impacts: ['ALL'],
           description:
             payload.description ||
             `Official Examination Session for ${selectedYearObj?.name || 'Academic Year'} - ${selectedSemObj?.label || 'Semester'}`,
           examDays: examDaysList,
           preparationDays: prepDaysList,
-          scheduleDays: scheduleDays,
+          scheduleDays: cleanedScheduleDays,
         };
 
         if (existingIdx >= 0) {
@@ -963,7 +1533,7 @@ export default function useExamFormState({
 
       onSaveSuccess?.();
     } catch {
-      showToast('Failed to save examination session.', 'error');
+      showToast(t('examFormSaveError', 'Failed to save examination session.'), 'error');
     } finally {
       setSaving(false);
     }
@@ -981,6 +1551,9 @@ export default function useExamFormState({
     // Step 1: General Info
     name,
     setName,
+    code,
+    setCode,
+    handleAutoGenerateCode,
     academicYearId,
     setAcademicYearId,
     academicYearOptions,
@@ -997,6 +1570,7 @@ export default function useExamFormState({
     prepEndDate,
     setPrepStartDate,
     setPrepEndDate,
+    weekendDayIndexes,
     shifts,
     handleAddShift,
     handleRemoveShift,
@@ -1014,7 +1588,12 @@ export default function useExamFormState({
     departmentSchedules,
     setDepartmentSchedules,
     activeDepartments,
+    handleToggleDepartmentScheduleEnabled,
     handleUpdateDepartmentSchedule,
+    handleDepartmentAddShift,
+    handleDepartmentRemoveShift,
+    handleDepartmentShiftChange,
+    handleResetDepartmentSchedule,
     visibleClasses,
     targetClassIds,
     handleClassToggle,
@@ -1025,6 +1604,8 @@ export default function useExamFormState({
     setBreakdownEnabled,
     targetFullMarks,
     handleTargetFullMarksChange,
+    handleAutoScaleComponents,
+    handleApplyBreakdownPreset,
     defaultComponents,
     handleAddComponent,
     handleRemoveComponent,
@@ -1053,7 +1634,10 @@ export default function useExamFormState({
     setRankingScope,
     failSubjectRule,
     setFailSubjectRule,
+    reviewSummary,
+    validationErrors,
     autoSaveStatus,
     lastSavedAt,
+    hasUnsavedDraft: Boolean(isDraftRestored || lastSavedAt || autoSaveStatus === 'saving'),
   };
 }

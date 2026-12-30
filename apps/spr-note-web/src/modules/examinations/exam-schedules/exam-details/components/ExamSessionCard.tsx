@@ -1,78 +1,81 @@
-import React, { useState } from 'react';
+import React from 'react';
 import MetricsGrid from '../../../../../components/ui/MetricsGrid';
 import ActionMenu from '../../../../../components/ui/ActionMenu';
-import ExamLifecycleModal from './ExamLifecycleModal';
 import ExamLifecyclePipeline from './ExamLifecyclePipeline';
 import {
-  CalendarIcon,
-  EditIcon,
-  TrashIcon,
-  BookOpenIcon,
-  ClockIcon,
-  ChartBarIcon,
   AcademicCapIcon,
-  DepartmentIcon,
+  BookOpenIcon,
+  ChartBarIcon,
   CheckCircleIcon,
+  ClockIcon,
+  CopyIcon,
+  DepartmentIcon,
+  EditIcon,
+  EyeIcon,
+  TrashIcon,
 } from '../../../../../components/ui/Icons';
 import { useExamSchedulesTranslation } from '../../../locales';
-import { Exam } from '../types';
-import {
-  buildExamCardMetrics,
-  getGroupedDepartmentSchedules,
-} from '../utils';
-
-export interface ExamSessionCardProps {
-  exam: Exam;
-  currentSubjects: any[];
-  getExamTitle: (name: any) => string;
-  onEdit: (exam: Exam) => void;
-  onDelete: (exam: Exam) => void;
-  onNavigateToMatrix: (examId: string) => void;
-  onNavigateToMarkEntry?: (examId: string) => void;
-  onNavigateToTabulation?: (examId: string) => void;
-  onStatusChange: (examId: string, newStatus: string) => void;
-}
+import { ExamSessionCardProps } from '../types';
+import { buildExamCardMetrics, getExamResultPublishDate } from '../utils';
 
 /**
  * ExamSessionCard
- * Borderless soft-surface card displaying an examination session (Rule 14).
+ * Streamlined borderless soft-surface examination card (Rule 14):
+ * - Header & identity (clickable to open ExamDetailsDrawer)
+ * - 4-tile KPI metrics grid (Department Windows intentionally moved to Details Drawer)
+ * - Bottom 5-stage Lifecycle Pipeline footer (clickable to open ExamLifecycleDrawer)
+ * - Complete upgraded 3-dot ActionMenu
  */
 export default function ExamSessionCard({
   exam,
   currentSubjects,
   getExamTitle,
+  onViewDetails,
   onEdit,
+  onOpenLifecycle,
+  onDuplicate,
   onDelete,
   onNavigateToMatrix,
   onNavigateToMarkEntry,
   onNavigateToTabulation,
-  onStatusChange,
 }: ExamSessionCardProps) {
   const { t } = useExamSchedulesTranslation();
-  const [isLifecycleModalOpen, setIsLifecycleModalOpen] = useState(false);
-  const groupedDepartmentSchedules = getGroupedDepartmentSchedules(exam);
+  const publishDate = getExamResultPublishDate(exam);
 
   return (
     <div className="@container space-y-3 text-start animate-fade-in">
-      <div className="rounded-3xl border-0 ring-0 theme-bg-surface shadow-xs transition-shadow duration-200 hover:shadow-md overflow-hidden">
-        {/* Card Main Body */}
-        <div className="p-4 @[580px]:p-6 space-y-5">
-          {/* Header Row: Identity, Code, Status & Top Actions */}
+      <div className="rounded-3xl border-0 ring-0 theme-bg-surface shadow-xs transition-all duration-200 hover:shadow-md overflow-hidden">
+        {/* Card Main Body — clicking opens Exam Details Drawer */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onViewDetails(exam)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onViewDetails(exam);
+            }
+          }}
+          className="p-4 @[580px]:p-6 space-y-5 cursor-pointer group focus:outline-none"
+        >
+          {/* Header Row: Identity, Code, Scope, Publish Date & ActionMenu */}
           <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft border-0 theme-accent flex items-center justify-center font-bold shrink-0 mt-0.5 shadow-2xs">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl theme-bg-accent-soft border-0 theme-accent flex items-center justify-center font-bold shrink-0 mt-0.5 shadow-2xs transition-transform duration-150 group-hover:scale-[1.03]">
                 <AcademicCapIcon className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
 
               <div className="space-y-1 min-w-0 flex-1">
                 {/* 1st Line: Title, Code, Academic Year & Semester */}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-bold theme-text-primary tracking-tight truncate">
+                  <h2 className="text-base sm:text-lg font-bold theme-text-primary group-hover:theme-accent transition-colors tracking-tight truncate">
                     {getExamTitle(exam.name)}
                   </h2>
-                  <span className="text-xs font-mono font-medium theme-text-secondary opacity-75">
-                    {exam.code}
-                  </span>
+                  {exam.code && (
+                    <span className="text-xs font-mono font-medium theme-text-secondary opacity-75">
+                      {exam.code}
+                    </span>
+                  )}
                   <span className="text-xs theme-text-secondary opacity-30">|</span>
                   <span className="text-xs font-semibold theme-text-secondary">
                     {exam.academicYearName}
@@ -80,7 +83,7 @@ export default function ExamSessionCard({
                   </span>
                 </div>
 
-                {/* 2nd Line: Scope & Schedule Dates */}
+                {/* 2nd Line: Scope, Exam Dates & Result Publish Date */}
                 <div className="flex items-center gap-2.5 text-xs theme-text-secondary flex-wrap">
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <DepartmentIcon className="w-3.5 h-3.5 opacity-70 shrink-0" />
@@ -99,34 +102,56 @@ export default function ExamSessionCard({
                       </span>
                     </span>
                   )}
+
+                  {publishDate && (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full theme-bg-app theme-text-primary">
+                      <span>{t('lifecycleResultPublishLabel', 'Result Publish Date')}:</span>
+                      <span className="theme-accent">{publishDate}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Top Right ActionMenu */}
-            <div className="shrink-0 flex items-center self-start mt-0.5">
+            {/* Top Right 3-Dot ActionMenu (stopPropagation so card click isn't triggered) */}
+            <div
+              className="shrink-0 flex items-center self-start mt-0.5"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
               <ActionMenu
                 variant="ghost"
                 actions={[
                   {
+                    label: t('viewDetails', 'View Details'),
+                    subtitle: t('viewDetailsSub', 'Inspect full configuration, shifts & policy'),
+                    icon: EyeIcon,
+                    onClick: () => onViewDetails(exam),
+                  },
+                  {
                     label: t('editExamination', 'Edit Examination'),
+                    subtitle: t('editExaminationSub', 'Update schedule, classes & marks'),
                     icon: EditIcon,
                     onClick: () => onEdit(exam),
                   },
                   {
+                    label: t('examLifecycle', 'Exam Lifecycle'),
+                    subtitle: t('examLifecycleSub', 'Manage 5 stages & result publish date'),
+                    icon: CheckCircleIcon,
+                    onClick: () => onOpenLifecycle(exam),
+                  },
+                  { divider: true },
+                  {
                     label: t('subjectRoutineMatrix', 'Subject Routine Matrix'),
+                    subtitle: t('subjectRoutineMatrixSub', 'Assign subjects, dates & rooms'),
                     icon: BookOpenIcon,
                     onClick: () => onNavigateToMatrix(exam.id),
-                  },
-                  {
-                    label: t('examLifecycle', 'Exam Lifecycle'),
-                    icon: CheckCircleIcon,
-                    onClick: () => setIsLifecycleModalOpen(true),
                   },
                   ...(onNavigateToMarkEntry
                     ? [
                         {
                           label: t('markEntry', 'Mark Entry'),
+                          subtitle: t('markEntrySub', 'Enter & verify student marks'),
                           icon: EditIcon,
                           onClick: () => onNavigateToMarkEntry(exam.id),
                         },
@@ -136,15 +161,24 @@ export default function ExamSessionCard({
                     ? [
                         {
                           label: t('tabulationLedger', 'Tabulation Ledger'),
+                          subtitle: t('tabulationLedgerSub', 'View merit list & results'),
                           icon: ChartBarIcon,
                           onClick: () => onNavigateToTabulation(exam.id),
                         },
                       ]
                     : []),
+                  {
+                    label: t('duplicateExamination', 'Duplicate Session'),
+                    subtitle: t('duplicateExaminationSub', 'Clone setup as a new draft'),
+                    icon: CopyIcon,
+                    onClick: () => onDuplicate(exam),
+                  },
                   { divider: true },
                   {
                     label: t('deleteExamination', 'Delete Examination'),
+                    subtitle: t('deleteExaminationSub', 'Remove exam, routines & marks'),
                     icon: TrashIcon,
+                    variant: 'danger',
                     danger: true,
                     onClick: () => onDelete(exam),
                   },
@@ -155,67 +189,29 @@ export default function ExamSessionCard({
             </div>
           </div>
 
-          {/* Policy & Key Specifications 4-Tile Borderless Grid */}
+          {/* Policy & Key Specifications 4-Tile Borderless KPI Grid */}
           <MetricsGrid
             cols={4}
             variant="sub"
             density="compact"
             items={buildExamCardMetrics(exam, currentSubjects.length)}
           />
-
-          {/* Department Specific Date Windows Row (Borderless Soft Surface) */}
-          {exam.isMultiDepartmentSchedule && groupedDepartmentSchedules.length > 0 && (
-            <div className="p-3.5 rounded-2xl theme-bg-app border-0 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider theme-text-secondary">
-                <DepartmentIcon className="w-3.5 h-3.5 theme-accent opacity-85 shrink-0" />
-                <span>{t('departmentWindows', 'Department Windows')}</span>
-              </div>
-              <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-x-8 gap-y-3">
-                {groupedDepartmentSchedules.map((group, gIdx) => (
-                  <div
-                    key={`${group.startDate}_${group.endDate}_${gIdx}`}
-                    className="space-y-1 text-xs"
-                  >
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold theme-text-primary">
-                      <CalendarIcon className="w-3.5 h-3.5 theme-accent opacity-85 shrink-0" />
-                      <span>
-                        {group.startDate} — {group.endDate}
-                      </span>
-                    </div>
-                    <div className="space-y-0.5 ps-5">
-                      {group.departments.map((deptName, dIdx) => (
-                        <div
-                          key={dIdx}
-                          className="flex items-center gap-1.5 font-medium theme-text-secondary"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-main)] opacity-70 shrink-0" />
-                          <span className="truncate">{deptName}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Lifecycle Management Stepper Footer (Borderless Soft Tint) */}
-        <div className="px-4 @[580px]:px-6 py-3 theme-bg-app/55 border-0 flex items-center justify-between gap-3 text-xs">
-          <ExamLifecyclePipeline status={exam.status} showLabel={true} />
+        {/* 5-Stage Lifecycle Pipeline Footer — clicking opens Lifecycle Right Drawer */}
+        <div
+          className="px-4 @[580px]:px-6 py-3 theme-bg-app/55 hover:theme-bg-app border-0 flex items-center justify-between gap-3 text-xs transition-colors"
+        >
+          <ExamLifecyclePipeline
+            exam={exam}
+            showLabel={true}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenLifecycle(exam);
+            }}
+          />
         </div>
       </div>
-
-      {/* Examination Lifecycle Management Modal */}
-      <ExamLifecycleModal
-        isOpen={isLifecycleModalOpen}
-        onClose={() => setIsLifecycleModalOpen(false)}
-        exam={exam}
-        examTitle={getExamTitle(exam.name)}
-        onStatusChange={onStatusChange}
-      />
     </div>
   );
 }
-
-

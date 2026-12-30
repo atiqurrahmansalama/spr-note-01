@@ -26,6 +26,8 @@ export const ur = {
   inactivePreset: 'غیر فعال',
   addEventType: 'ایونٹ کی قسم شامل کریں',
   addEvent: 'ایونٹ شامل کریں',
+  expandAll: 'سب کو کھولیں',
+  collapseAll: 'سب کو بند کریں',
   editEventType: 'ایونٹ کی قسم ترمیم کریں',
   editEvent: 'ایونٹ ترمیم کریں',
   deleteEventType: 'ایونٹ کی قسم حذف کریں',
