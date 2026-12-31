@@ -1,17 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useSubjectMatrixState from './hooks/useSubjectMatrixState';
 import SubjectMatrixHeader from './components/SubjectMatrixHeader';
 import SubjectMatrixTable from './components/SubjectMatrixTable';
+import RoutineLockBanner from './components/RoutineLockBanner';
+import UnscheduledSubjectsTray, { UnscheduledBookItem } from './components/UnscheduledSubjectsTray';
+import RoutineBulkEditBar from './components/RoutineBulkEditBar';
+import RoutineTimelineView from './components/RoutineTimelineView';
 import SubjectRoutineDrawerForm from './SubjectRoutineDrawerForm';
 import SubjectRoutineStudioView from './SubjectRoutineStudioView';
+import CustomButton from '../../../../components/ui/CustomButton';
+import { BookOpenIcon } from '../../../../components/ui/Icons';
 import { UniversalAutoPopulateDrawer } from '../../../../components/ui/auto-populate';
 import DeleteImpactModal from '../../../../components/common/DeleteImpactModal';
 import { useRightSidebar, useDrawerRegistration } from '../../../../context/RightSidebarContext';
+import { useToast } from '../../../../context/ToastContext';
 import { examStore } from '@/stores/examStore';
 import { getSavedTemplatesForScope } from '../../../../components/print/scopeTemplateStore';
 import { SUBJECT_ROUTINE_SCOPE_ID, buildSubjectRoutineReportData } from './subjectRoutineDocLabKeys';
 import SubjectRoutinePrintModal from './SubjectRoutinePrintModal';
+import { getExamScheduleLockState } from '../utils/scheduleConflictEngine';
+import { useExamSchedulesTranslation } from '../../locales';
 import { SubjectRoutineItem, SubjectRoutineMatrixViewProps } from './types';
 
 /**
@@ -24,13 +33,19 @@ export default function SubjectRoutineMatrixView({
   initialExamId = null,
   initialViewMode = 'table',
   onNavigateToExamSessions = null,
+  onNavigateToInvigilation = null,
   onPrint = null,
   isPrintOpen = false,
   onClosePrint = undefined,
   actionMenuItems = undefined,
 }: SubjectRoutineMatrixViewProps) {
+  const { t, formatNumber } = useExamSchedulesTranslation();
+  const { showToast } = useToast();
   const { openDrawer, closeDrawer } = useRightSidebar();
   const [viewMode, setViewMode] = useState<string>(initialViewMode || 'table');
+  const [overrideUnlocked, setOverrideUnlocked] = useState<boolean>(false);
+  const [showUnscheduledTray, setShowUnscheduledTray] = useState<boolean>(false);
+  const [prefillRoutineData, setPrefillRoutineData] = useState<Partial<SubjectRoutineItem> | null>(null);
 
   useEffect(() => {
     if (initialViewMode) {
@@ -74,6 +89,137 @@ export default function SubjectRoutineMatrixView({
     handleDuplicateRow,
     executeBulkDelete,
   } = matrixState;
+
+  // Shared Lifecycle Lock State & Conflict / Readiness Analytics
+  const lockState = useMemo(() => getExamScheduleLockState(activeExam), [activeExam]);
+  const isEditingLocked = lockState.isLocked && !overrideUnlocked;
+
+  useEffect(() => {
+    setOverrideUnlocked(false);
+    setShowUnscheduledTray(false);
+  }, [selectedExamId]);
+
+  // Unscheduled curriculum subjects for participating classes
+  const unscheduledItems = useMemo<UnscheduledBookItem[]>(() => {
+    if (!Array.isArray(availableCurriculumBooks) || availableCurriculumBooks.length === 0) {
+      return [];
+    }
+    const scheduledKeys = new Set<string>();
+    rows.forEach((r) => {
+      if (r.curriculumBookId) {
+        scheduledKeys.add(`${String(r.classId)}___book___${String(r.curriculumBookId)}`);
+      }
+      if (r.subjectName) {
+        scheduledKeys.add(`${String(r.classId)}___subj___${String(r.subjectName).toLowerCase().trim()}`);
+      }
+    });
+
+    const classMap = new Map<string, any>();
+    const scopedClasses =
+      participatingClasses && participatingClasses.length > 0
+        ? participatingClasses
+        : allAvailableClasses;
+    (scopedClasses || []).forEach((c: any) => classMap.set(String(c.id), c));
+
+    const result: UnscheduledBookItem[] = [];
+    availableCurriculumBooks.forEach((book: any) => {
+      const bClassId = String(
+        book.classId ||
+          book.class_id ||
+          (typeof book.class === 'object' ? book.class?.id : book.class) ||
+          ''
+      ).trim();
+      if (!bClassId || !classMap.has(bClassId)) return;
+      const cls = classMap.get(bClassId);
+      const bookId = String(book.id || '');
+      const subjectName = String(book.subject || book.name || book.title || '').trim();
+      const isAlreadyScheduled =
+        (bookId && scheduledKeys.has(`${bClassId}___book___${bookId}`)) ||
+        (subjectName && scheduledKeys.has(`${bClassId}___subj___${subjectName.toLowerCase()}`));
+      if (!isAlreadyScheduled) {
+        result.push({
+          key: `${bClassId}___${bookId || subjectName}`,
+          bookId,
+          bookName: book.name || book.title || subjectName,
+          subjectName,
+          subjectCode: book.code || book.subject_code || '',
+          classId: bClassId,
+          className: cls?.name || cls?.class_name || cls?.label || 'Class',
+          departmentId: cls?.departmentId || cls?.department_id || '',
+          departmentName: cls?.departmentName || cls?.department_name || '',
+          teacherId: book.teacherId || book.teacher_id || '',
+          teacherName: book.teacherName || book.teacher_name || book.teacher || '',
+          fullMarks: Number(book.fullMarks || book.full_marks || activeExam?.defaultFullMarks || 100),
+        });
+      }
+    });
+    return result;
+  }, [availableCurriculumBooks, participatingClasses, allAvailableClasses, rows, activeExam]);
+
+  const shiftSelectOptions = useMemo(
+    () =>
+      (examShifts || []).map((s: any) => ({
+        value: String(s.id),
+        label: s.name || s.id,
+      })),
+    [examShifts]
+  );
+
+  const handleApplyBulkRoom = (roomNo: string) => {
+    if (isEditingLocked || selectedRowIds.size === 0) return;
+    const updatedRows = rows
+      .filter((r) => selectedRowIds.has(String(r.id)))
+      .map((r) => ({ ...r, roomNo }));
+    handleBulkUpsertRows(updatedRows);
+    setSelectedRowIds(new Set());
+    showToast(
+      t('routineBulkUpdatedToast', 'Updated {count} routine entries.', {
+        count: formatNumber(updatedRows.length, { useGrouping: false }),
+      }),
+      'success'
+    );
+  };
+
+  const handleApplyBulkShift = (shiftId: string) => {
+    if (isEditingLocked || selectedRowIds.size === 0) return;
+    const matchedShift = (examShifts || []).find((s: any) => String(s.id) === String(shiftId));
+    if (!matchedShift) return;
+    const updatedRows = rows
+      .filter((r) => selectedRowIds.has(String(r.id)))
+      .map((r) => ({
+        ...r,
+        shiftId: matchedShift.id,
+        shiftName: matchedShift.name,
+        startTime: matchedShift.startTime,
+        endTime: matchedShift.endTime,
+      }));
+    handleBulkUpsertRows(updatedRows);
+    setSelectedRowIds(new Set());
+    showToast(
+      t('routineBulkUpdatedToast', 'Updated {count} routine entries.', {
+        count: formatNumber(updatedRows.length, { useGrouping: false }),
+      }),
+      'success'
+    );
+  };
+
+  const handleScheduleUnscheduledItem = (item: UnscheduledBookItem) => {
+    if (isEditingLocked) return;
+    setPrefillRoutineData({
+      classId: item.classId,
+      className: item.className,
+      departmentId: item.departmentId,
+      departmentName: item.departmentName,
+      curriculumBookId: item.bookId,
+      curriculumBookName: item.bookName,
+      subjectName: item.subjectName,
+      subjectCode: item.subjectCode,
+      teacherId: item.teacherId,
+      teacherName: item.teacherName,
+      fullMarks: item.fullMarks,
+    });
+    openDrawer('subject_routine', { mode: 'add', prefill: item.bookId || '1' });
+  };
 
   // Delete Impact Modal States
   const [rowToDelete, setRowToDelete] = useState<SubjectRoutineItem | null>(null);
@@ -130,7 +276,7 @@ export default function SubjectRoutineMatrixView({
           ? rows.find((r: SubjectRoutineItem) => String(r.id) === String(rowId)) ||
             (examStore.getExamSubjects(tenantId, selectedExamId) || []).find((r: SubjectRoutineItem) => String(r.id) === String(rowId)) ||
             null
-          : null;
+          : prefillRoutineData;
 
       return {
         title: mode === 'edit' ? 'Edit Routine' : 'Add Routine',
@@ -143,7 +289,7 @@ export default function SubjectRoutineMatrixView({
         width: 'lg',
         content: (
           <SubjectRoutineDrawerForm
-            key={`subject-routine-drawer-${mode}-${rowId || 'new'}`}
+            key={`subject-routine-drawer-${mode}-${rowId || prefillRoutineData?.curriculumBookId || 'new'}`}
             mode={mode}
             initialData={foundRow}
             activeExam={activeExam}
@@ -153,9 +299,13 @@ export default function SubjectRoutineMatrixView({
             designatedExamDays={designatedExamDays}
             onSave={(savedRow: SubjectRoutineItem) => {
               handleUpsertRow(savedRow);
+              setPrefillRoutineData(null);
               closeDrawer();
             }}
-            onCancel={closeDrawer}
+            onCancel={() => {
+              setPrefillRoutineData(null);
+              closeDrawer();
+            }}
           />
         ),
       };
@@ -170,6 +320,7 @@ export default function SubjectRoutineMatrixView({
       availableCurriculumBooks,
       examShifts,
       designatedExamDays,
+      prefillRoutineData,
       handleUpsertRow,
       closeDrawer,
     ]
@@ -252,6 +403,11 @@ export default function SubjectRoutineMatrixView({
   if (viewMode === 'studio') {
     return (
       <div className="space-y-4 animate-fade-in text-left">
+        <RoutineLockBanner
+          lockState={lockState}
+          overrideUnlocked={overrideUnlocked}
+          onToggleOverride={() => setOverrideUnlocked((prev) => !prev)}
+        />
         <SubjectRoutineStudioView
           matrixState={matrixState}
           onToggleViewMode={() => {
@@ -284,7 +440,14 @@ export default function SubjectRoutineMatrixView({
 
   return (
     <div className="space-y-4 animate-fade-in text-left">
-      {/* ── 1. Unified Control Header: Session Selector, Actions, Search, Filters & Counters ── */}
+      {/* ── Lifecycle Read-Only Lock Guard ── */}
+      <RoutineLockBanner
+        lockState={lockState}
+        overrideUnlocked={overrideUnlocked}
+        onToggleOverride={() => setOverrideUnlocked((prev) => !prev)}
+      />
+
+      {/* ── 1. Unified Control Header (FilterBox): Session Selector, 3-View Switcher, Filters ── */}
       <SubjectMatrixHeader
         examOptions={examOptions}
         selectedExamId={selectedExamId}
@@ -293,13 +456,30 @@ export default function SubjectRoutineMatrixView({
           setSelectedRowIds(new Set());
         }}
         viewMode={viewMode}
-        onToggleViewMode={() => {
+        onViewModeChange={(nextMode) => {
           closeDrawer();
-          setViewMode('studio');
+          setViewMode(nextMode);
         }}
-        onAddRow={handleOpenAddDrawer}
+        onAddRow={isEditingLocked ? undefined : handleOpenAddDrawer}
         onPrint={handleTriggerPrint}
         actionMenuItems={actionMenuItems}
+        rightActions={
+          unscheduledItems.length > 0 ? (
+            <CustomButton
+              type="button"
+              variant={showUnscheduledTray ? 'card' : 'app'}
+              size="sm"
+              icon={BookOpenIcon}
+              onClick={() => setShowUnscheduledTray((prev) => !prev)}
+              className="border-0 ring-0"
+            >
+              {`${t('routineUnscheduledTitle', 'Unscheduled')} (${formatNumber(
+                unscheduledItems.length,
+                { useGrouping: false }
+              )})`}
+            </CustomButton>
+          ) : undefined
+        }
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         filterDepartmentId={filterDepartmentId}
@@ -318,18 +498,53 @@ export default function SubjectRoutineMatrixView({
         onBulkDelete={() => setShowBulkDeleteConfirm(true)}
       />
 
-      {/* ── 2. Subject Routine Matrix Read-Only Presentation Table ── */}
-      <SubjectMatrixTable
-        activeExam={activeExam}
-        filteredRows={filteredRows}
-        onEditRow={handleOpenEditDrawer}
-        onOpenComponentModal={handleOpenEditDrawer}
-        onDuplicateRow={handleDuplicateRow}
-        onDeleteRow={(rowId: string) => {
-          const found = rows.find((r) => String(r.id) === String(rowId));
-          setRowToDelete(found || ({ id: rowId, subjectName: 'Subject' } as SubjectRoutineItem));
-        }}
+      {/* ── Unscheduled Curriculum Subjects Panel (only shown when toggled from FilterBox footer) ── */}
+      <UnscheduledSubjectsTray
+        items={unscheduledItems}
+        isOpen={showUnscheduledTray}
+        disabled={isEditingLocked}
+        onScheduleItem={handleScheduleUnscheduledItem}
       />
+
+      {/* ── Bulk Edit Bar (shown when table rows are selected) ── */}
+      {viewMode === 'table' && !isEditingLocked && selectedRowIds.size > 0 && (
+        <RoutineBulkEditBar
+          selectedCount={selectedRowIds.size}
+          shiftOptions={shiftSelectOptions}
+          onApplyBulkRoom={handleApplyBulkRoom}
+          onApplyBulkShift={handleApplyBulkShift}
+          onBulkDelete={() => setShowBulkDeleteConfirm(true)}
+          onClearSelection={() => setSelectedRowIds(new Set())}
+        />
+      )}
+
+      {/* ── 2. Active View: Daily Timeline or Subject Routine Table ── */}
+      {viewMode === 'timeline' ? (
+        <RoutineTimelineView
+          activeExam={activeExam}
+          examShifts={examShifts}
+          rows={filteredRows}
+          onOpenInvigilation={
+            onNavigateToInvigilation
+              ? () => onNavigateToInvigilation(selectedExamId)
+              : undefined
+          }
+          onEditRow={isEditingLocked ? undefined : handleOpenEditDrawer}
+        />
+      ) : (
+        <SubjectMatrixTable
+          activeExam={activeExam}
+          filteredRows={filteredRows}
+          showActions={!isEditingLocked}
+          onEditRow={handleOpenEditDrawer}
+          onOpenComponentModal={handleOpenEditDrawer}
+          onDuplicateRow={handleDuplicateRow}
+          onDeleteRow={(rowId: string) => {
+            const found = rows.find((r) => String(r.id) === String(rowId));
+            setRowToDelete(found || ({ id: rowId, subjectName: 'Subject' } as SubjectRoutineItem));
+          }}
+        />
+      )}
 
       {/* ── 4. Single Row Delete Confirmation Modal ── */}
       <DeleteImpactModal

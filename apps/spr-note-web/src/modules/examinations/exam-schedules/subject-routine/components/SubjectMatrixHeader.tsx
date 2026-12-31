@@ -32,6 +32,7 @@ export default function SubjectMatrixHeader({
   setSelectedExamId,
   viewMode = 'table',
   onToggleViewMode,
+  onViewModeChange,
   onAutoPopulate,
   autoPopulateLabel,
   autoPopulateTitle,
@@ -216,7 +217,33 @@ export default function SubjectMatrixHeader({
         </CustomButton>
       )}
 
-      {onToggleViewMode && (
+      {onViewModeChange ? (
+        <div className="inline-flex items-center p-0.5 rounded-xl theme-bg-app border-0 gap-0.5">
+          {[
+            { id: 'table' as const, label: t('routineViewTable', 'Table'), icon: TableIcon },
+            { id: 'studio' as const, label: t('routineViewMatrix', 'Matrix'), icon: Squares2X2Icon },
+            { id: 'timeline' as const, label: t('routineViewTimeline', 'Timeline'), icon: CalendarIcon },
+          ].map((mode) => {
+            const Icon = mode.icon;
+            const isActive = viewMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => onViewModeChange(mode.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border-0 transition-all cursor-pointer ${
+                  isActive
+                    ? 'theme-bg-surface theme-accent shadow-2xs'
+                    : 'bg-transparent theme-text-secondary hover:theme-text-primary'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{mode.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : onToggleViewMode ? (
         <CustomButton
           type="button"
           variant="app"
@@ -229,7 +256,7 @@ export default function SubjectMatrixHeader({
             ? t('matrixTable', 'Matrix Table')
             : t('routineGenerator', 'Routine Generator')}
         </CustomButton>
-      )}
+      ) : null}
 
       {rightActions}
     </div>

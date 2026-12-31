@@ -120,6 +120,12 @@ export default function ExamSchedulesHubView({
     navigate('/examinations/routine-matrix');
   };
 
+  const handleNavigateToInvigilation = (examId) => {
+    if (examId) setSelectedExamContext(examId);
+    setActiveTab('INVIGILATION_SCHEDULE');
+    navigate('/examinations/invigilation');
+  };
+
   // Dynamic right-side primary action button integrated in TabSwitcher
   const renderTabAction = () => {
     if (activeTab === 'SCHEDULES') {
@@ -236,6 +242,7 @@ export default function ExamSchedulesHubView({
           <SubjectRoutineMatrixView
             initialExamId={selectedExamContext}
             onNavigateToExamSessions={() => handleTabChange('SCHEDULES')}
+            onNavigateToInvigilation={handleNavigateToInvigilation}
             isPrintOpen={isRoutinePrintOpen}
             onClosePrint={() => setIsRoutinePrintOpen(false)}
           />

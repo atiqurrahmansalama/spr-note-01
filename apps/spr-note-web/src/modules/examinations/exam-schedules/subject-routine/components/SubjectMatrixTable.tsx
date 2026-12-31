@@ -159,23 +159,58 @@ export default function SubjectMatrixTable({
         },
       },
 
-      // ─── 5. Full Marks ────────────────────────────────────────────────────
+      // ─── 5. Full Marks & Breakdown (Merged) ───────────────────────────────
       {
         key: 'marks',
-        title: t('colFullMarks', 'Full Marks'),
+        title: isBreakdownEnabled
+          ? `${t('colFullMarks', 'Full Marks')} & ${t('colBreakdown', 'Breakdown')}`
+          : t('colFullMarks', 'Full Marks'),
         align: 'center',
         sortValue: (row: SubjectRoutineItem) => Number(row.fullMarks) || 100,
-        headerClassName: 'w-20 min-w-[75px] text-center',
-        className: 'w-20 min-w-[75px] text-center align-middle',
-        render: (row: SubjectRoutineItem) => (
-          <div
-            className="inline-flex items-center justify-center gap-1 font-mono text-xs whitespace-nowrap py-1"
-            title={row.passMarks ? `Full Marks: ${row.fullMarks ?? 100} pts (Pass Mark: ${row.passMarks} pts)` : `Full Marks: ${row.fullMarks ?? 100} pts`}
-          >
-            <span className="theme-text-primary font-bold text-xs">{row.fullMarks ?? 100}</span>
-            <span className="text-[11px] theme-text-secondary opacity-70">pts</span>
-          </div>
-        ),
+        headerClassName: 'min-w-[130px] text-center',
+        className: 'min-w-[130px] text-center align-middle',
+        render: (row: SubjectRoutineItem) => {
+          const count = row.components?.length || 0;
+          const markLabels =
+            row.components && row.components.length > 0
+              ? row.components.map((c) => c.maxMarks).join('/')
+              : `${row.fullMarks || 100}`;
+
+          return (
+            <div className="flex flex-col items-center justify-center gap-1 py-1">
+              {/* Line 1: Full Marks */}
+              <div
+                className="inline-flex items-center justify-center gap-1 font-mono text-xs whitespace-nowrap"
+                title={
+                  row.passMarks
+                    ? `Full Marks: ${row.fullMarks ?? 100} pts (Pass Mark: ${row.passMarks} pts)`
+                    : `Full Marks: ${row.fullMarks ?? 100} pts`
+                }
+              >
+                <span className="theme-text-primary font-bold text-xs">
+                  {row.fullMarks ?? 100}
+                </span>
+                <span className="text-[11px] theme-text-secondary opacity-70">pts</span>
+              </div>
+
+              {/* Line 2: Breakdown */}
+              {isBreakdownEnabled && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenComponentModal ? onOpenComponentModal(row) : onEditRow?.(row)
+                  }
+                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold theme-bg-app hover:theme-bg-elevated/70 border-0 transition-all cursor-pointer truncate max-w-[125px] inline-flex items-center gap-1 shadow-2xs group whitespace-nowrap"
+                >
+                  <SparklesIcon className="w-3 h-3 theme-accent shrink-0 group-hover:rotate-12 transition-transform" />
+                  <span className="truncate">
+                    {count > 0 ? `${count}P (${markLabels})` : t('defaultLabel', 'Default')}
+                  </span>
+                </button>
+              )}
+            </div>
+          );
+        },
       },
     ];
 
@@ -222,38 +257,7 @@ export default function SubjectMatrixTable({
       });
     }
 
-    // ─── 7. Breakdown (Conditionally shown if breakdownEnabled is true) ───
-    if (isBreakdownEnabled) {
-      list.push({
-        key: 'breakdown',
-        title: t('colBreakdown', 'Breakdown'),
-        align: 'center',
-        headerClassName: 'w-28 min-w-[95px] text-center',
-        className: 'w-28 min-w-[95px] text-center align-middle',
-        render: (row: SubjectRoutineItem) => {
-          const count = row.components?.length || 0;
-          const markLabels =
-            row.components && row.components.length > 0
-              ? row.components.map((c) => c.maxMarks).join('/')
-              : `${row.fullMarks || 100}`;
-
-          return (
-            <div className="flex items-center justify-center py-1">
-              <button
-                type="button"
-                onClick={() => (onOpenComponentModal ? onOpenComponentModal(row) : onEditRow?.(row))}
-                className="px-2.5 py-1 rounded-xl text-xs font-bold theme-bg-app hover:theme-bg-elevated/70 border-0 transition-all cursor-pointer truncate max-w-[120px] inline-flex items-center gap-1.5 shadow-2xs group whitespace-nowrap"
-              >
-                <SparklesIcon className="w-3.5 h-3.5 theme-accent shrink-0 group-hover:rotate-12 transition-transform" />
-                <span className="truncate">{count > 0 ? `${count}P (${markLabels})` : t('defaultLabel', 'Default')}</span>
-              </button>
-            </div>
-          );
-        },
-      });
-    }
-
-    // ─── 8. Actions (Matching background color, borderless) ─────────────────
+    // ─── 7. Actions (Matching background color, borderless) ─────────────────
     if (showActions) {
       list.push({
         key: 'actions',

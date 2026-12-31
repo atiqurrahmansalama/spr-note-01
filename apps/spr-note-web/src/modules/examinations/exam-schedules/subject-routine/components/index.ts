@@ -1,4 +1,9 @@
 export { default as RoutineConflictBadge } from './RoutineConflictBadge';
+export { default as RoutineLockBanner } from './RoutineLockBanner';
+export { default as RoutineReadinessStrip } from './RoutineReadinessStrip';
+export { default as UnscheduledSubjectsTray } from './UnscheduledSubjectsTray';
+export { default as RoutineBulkEditBar } from './RoutineBulkEditBar';
+export { default as RoutineTimelineView } from './RoutineTimelineView';
 export { default as SubjectAcademicScopeSection } from './SubjectAcademicScopeSection';
 export { default as SubjectCurriculumSection } from './SubjectCurriculumSection';
 export { default as SubjectEvaluationSection } from './SubjectEvaluationSection';

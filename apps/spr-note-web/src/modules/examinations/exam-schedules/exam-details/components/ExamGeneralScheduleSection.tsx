@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import { DrawerSection } from '../../../../../components/layout';
@@ -7,6 +8,7 @@ import {
   DocumentTextIcon,
   SparklesIcon,
 } from '../../../../../components/ui/Icons';
+import { useRightSidebar } from '../../../../../context/RightSidebarContext';
 import { useExamSchedulesTranslation } from '../../../locales';
 import {
   countDateSpanDays,
@@ -55,6 +57,8 @@ export default function ExamGeneralScheduleSection({
   errors,
 }: ExamGeneralScheduleSectionProps) {
   const { t, formatNumber } = useExamSchedulesTranslation();
+  const navigate = useNavigate();
+  const { closeDrawer } = useRightSidebar();
 
   const totalDays = useMemo(() => countDateSpanDays(startDate, endDate), [startDate, endDate]);
   const allDates = useMemo(() => generateDateRange(startDate, endDate), [startDate, endDate]);
@@ -170,6 +174,15 @@ export default function ExamGeneralScheduleSection({
               options={gradingSystemOptions}
               value={gradingSystemId}
               onChange={onGradingSystemChange}
+              onActionClick={() => {
+                closeDrawer();
+                navigate('/institution-settings/grading-policies');
+              }}
+              actionLabel={t('examFormManageGradingPolicies', 'Manage Policies')}
+              actionTitle={t(
+                'examFormManageGradingPoliciesTitle',
+                'Open Grading Policies & GPA Scales in Institution Settings'
+              )}
               required
             />
           </div>

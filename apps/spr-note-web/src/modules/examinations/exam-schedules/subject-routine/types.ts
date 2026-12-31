@@ -106,8 +106,9 @@ export interface ActionMenuItem {
 
 export interface SubjectRoutineMatrixViewProps {
   initialExamId?: string | null;
-  initialViewMode?: 'table' | 'studio' | 'matrix' | string;
+  initialViewMode?: 'table' | 'studio' | 'matrix' | 'timeline' | string;
   onNavigateToExamSessions?: (() => void) | null;
+  onNavigateToInvigilation?: ((examId?: string | null) => void) | null;
   onPrint?: (() => void) | null;
   isPrintOpen?: boolean;
   onClosePrint?: () => void;
@@ -140,8 +141,9 @@ export interface SubjectMatrixHeaderProps {
   selectedExamId?: string;
   setSelectedExamId?: (examId: string) => void;
   activeExam?: any;
-  viewMode?: 'table' | 'studio' | string;
+  viewMode?: 'table' | 'studio' | 'timeline' | string;
   onToggleViewMode?: () => void;
+  onViewModeChange?: (mode: 'table' | 'studio' | 'timeline') => void;
   onAutoPopulate?: () => void;
   autoPopulateLabel?: string;
   autoPopulateTitle?: string;

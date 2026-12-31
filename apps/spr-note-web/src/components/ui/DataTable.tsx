@@ -1035,6 +1035,49 @@ function DataTable<T = any>({
           </>
         )}
 
+        {/* Standalone Reusable Row Footer (when no expandedCells/expandedColumns/renderExpandedRow are used) */}
+        {isExpanded &&
+          !expandedColumns?.length &&
+          !renderExpandedCells &&
+          !renderExpandedRow &&
+          renderExpandedFooter && (
+            <>
+              <ExpandedDividerRow
+                rowKey={`footer-${rowKey}`}
+                totalColCount={totalColCount}
+                className={expandedDividerClassName}
+                level={level}
+                indentPerLevel={indentPerLevel}
+              />
+              <tr
+                key={`expanded-footer-${rowKey}`}
+                className={`theme-bg-sub/30 border-0 animate-fade-in ${expandedFooterRowClassName}`}
+              >
+                {selectable && (
+                  <td
+                    style={{ width: '48px', minWidth: '48px', maxWidth: '48px' }}
+                    className={`${selectionCellClassName} p-0 border-b theme-border`}
+                  />
+                )}
+                {shouldShowSerial && (
+                  <td className={`${indexCellClassName} p-0 border-b theme-border`} />
+                )}
+                <td
+                  colSpan={expandedFooterColSpan ?? columns.length}
+                  className={expandedFooterClassName || "pl-0 pr-4 sm:pr-6 pt-2 pb-3 border-b theme-border"}
+                >
+                  {renderExpandedFooter(item, rowIdx, () => toggleExpand(rowKey), level)}
+                </td>
+                {expandedFooterColSpan !== undefined && expandedFooterColSpan < columns.length && (
+                  <td
+                    colSpan={columns.length - expandedFooterColSpan}
+                    className={expandedFooterSpacerClassName || "!w-[70px] !min-w-[70px] !max-w-[70px] p-0 border-b theme-border pointer-events-none select-none"}
+                  />
+                )}
+              </tr>
+            </>
+          )}
+
         {/* Fallback Single-Cell Custom Expanded Row */}
         {!expandedColumns?.length &&
           !renderExpandedCells &&

@@ -1555,4 +1555,54 @@ export const examStore = {
         : 0,
     };
   },
+
+  // ── 7. ROOM-BASED INVIGILATION ASSIGNMENTS & RESERVE POOL ───────────────────
+  getInvigilationAssignments: (tenantId = 'default', examId = '') => {
+    const safeTenant = getSafeTenantId(tenantId);
+    const key = `spr_exam_invigilation_${safeTenant}`;
+    const all = readJSON(key, []);
+    const list = Array.isArray(all) ? all : [];
+    if (!examId) return list;
+    return list.filter((item) => String(item.examId) === String(examId));
+  },
+
+  saveInvigilationAssignments: (tenantId = 'default', examId = '', assignments = []) => {
+    const safeTenant = getSafeTenantId(tenantId);
+    const key = `spr_exam_invigilation_${safeTenant}`;
+    const existing = readJSON(key, []);
+    const otherExams = Array.isArray(existing)
+      ? existing.filter((item) => String(item.examId) !== String(examId))
+      : [];
+    const normalized = (Array.isArray(assignments) ? assignments : []).map((item) => ({
+      ...item,
+      examId: String(examId),
+      id: item.id || `INV-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      updatedAt: item.updatedAt || new Date().toISOString(),
+    }));
+    writeJSON(key, [...otherExams, ...normalized]);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('spr_exam_invigilation_updated', { detail: { examId } }));
+    }
+    return normalized;
+  },
+
+  getReservePool: (tenantId = 'default', examId = '') => {
+    const safeTenant = getSafeTenantId(tenantId);
+    const key = `spr_exam_reserve_pool_${safeTenant}`;
+    const map = readJSON(key, {});
+    return Array.isArray(map?.[examId]) ? map[examId] : [];
+  },
+
+  saveReservePool: (tenantId = 'default', examId = '', pool = []) => {
+    const safeTenant = getSafeTenantId(tenantId);
+    const key = `spr_exam_reserve_pool_${safeTenant}`;
+    const map = readJSON(key, {});
+    const safeMap = map && typeof map === 'object' ? { ...map } : {};
+    safeMap[examId] = Array.isArray(pool) ? pool : [];
+    writeJSON(key, safeMap);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('spr_exam_invigilation_updated', { detail: { examId } }));
+    }
+    return safeMap[examId];
+  },
 };

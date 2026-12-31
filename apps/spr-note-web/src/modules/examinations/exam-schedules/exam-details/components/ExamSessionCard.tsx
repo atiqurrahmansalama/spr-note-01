@@ -87,26 +87,22 @@ export default function ExamSessionCard({
                 actions={[
                   {
                     label: t('viewDetails', 'View Details'),
-                    subtitle: t('viewDetailsSub', 'Inspect full configuration, shifts & policy'),
                     icon: EyeIcon,
                     onClick: () => onViewDetails(exam),
                   },
                   {
                     label: t('editExamination', 'Edit Examination'),
-                    subtitle: t('editExaminationSub', 'Update schedule, classes & marks'),
                     icon: EditIcon,
                     onClick: () => onEdit(exam),
                   },
                   {
                     label: t('examLifecycle', 'Exam Lifecycle'),
-                    subtitle: t('examLifecycleSub', 'Manage 6 stages & result publish date'),
                     icon: CheckCircleIcon,
                     onClick: () => onOpenLifecycle(exam),
                   },
                   { divider: true },
                   {
                     label: t('subjectRoutineMatrix', 'Subject Routine Matrix'),
-                    subtitle: t('subjectRoutineMatrixSub', 'Assign subjects, dates & rooms'),
                     icon: BookOpenIcon,
                     onClick: () => onNavigateToMatrix(exam.id),
                   },
@@ -114,7 +110,6 @@ export default function ExamSessionCard({
                     ? [
                         {
                           label: t('markEntry', 'Mark Entry'),
-                          subtitle: t('markEntrySub', 'Enter & verify student marks'),
                           icon: EditIcon,
                           onClick: () => onNavigateToMarkEntry(exam.id),
                         },
@@ -124,7 +119,6 @@ export default function ExamSessionCard({
                     ? [
                         {
                           label: t('tabulationLedger', 'Tabulation Ledger'),
-                          subtitle: t('tabulationLedgerSub', 'View merit list & results'),
                           icon: ChartBarIcon,
                           onClick: () => onNavigateToTabulation(exam.id),
                         },
@@ -132,14 +126,12 @@ export default function ExamSessionCard({
                     : []),
                   {
                     label: t('duplicateExamination', 'Duplicate Session'),
-                    subtitle: t('duplicateExaminationSub', 'Clone setup as a new draft'),
                     icon: CopyIcon,
                     onClick: () => onDuplicate(exam),
                   },
                   { divider: true },
                   {
                     label: t('deleteExamination', 'Delete Examination'),
-                    subtitle: t('deleteExaminationSub', 'Remove exam, routines & marks'),
                     icon: TrashIcon,
                     variant: 'danger',
                     danger: true,

@@ -4,10 +4,12 @@ import PageHeader from '../../../../components/ui/PageHeader';
 import CustomButton from '../../../../components/ui/CustomButton';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import FilterBox, { FILTER_GRID_COMPACT_CLASS } from '../../../../components/ui/FilterBox';
+import ViewModeToggle from '../../../../components/ui/ViewModeToggle';
 import EmptyState from '../../../../components/ui/EmptyState';
 import DeleteImpactModal from '../../../../components/common/DeleteImpactModal';
 import ExamFormDrawer from './ExamFormDrawer';
 import ExamSessionCard from './components/ExamSessionCard';
+import ExamSessionsTable from './components/ExamSessionsTable';
 import ExamDetailsDrawer from './components/ExamDetailsDrawer';
 import ExamLifecycleDrawer from './components/ExamLifecycleDrawer';
 import {
@@ -75,9 +77,10 @@ export default function ExamDetailsView({
     return getLocalizedValue(name, language as any) || 'Examination';
   };
 
-  // Filters State (Search bar intentionally removed — use Global Search Ctrl+K)
+  // Filters & View Mode State (Search bar intentionally removed — use Global Search Ctrl+K)
   const [selectedYearFilter, setSelectedYearFilter] = useState<string>('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('ALL');
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
   // Delete Impact Modal States
   const [examToDelete, setExamToDelete] = useState<Exam | null>(null);
@@ -344,13 +347,19 @@ export default function ExamDetailsView({
         />
       )}
 
-      {/* 2. Modern Borderless Soft-Surface FilterBox (No Search Bar) */}
+      {/* 2. Modern Borderless Soft-Surface FilterBox (No Search Bar) with Table / Card View Toggle */}
       <FilterBox
         inlineActions={true}
         hasActiveFilters={isFilterActive}
         activeFilterCount={activeFilterCount}
         onResetFilters={handleResetFilters}
         resetLabel={t('reset', 'Reset')}
+        footerActions={
+          <ViewModeToggle
+            viewMode={viewMode}
+            onChange={setViewMode}
+          />
+        }
         primaryRow={
           <div className={FILTER_GRID_COMPACT_CLASS}>
             <CustomSelect
@@ -371,7 +380,7 @@ export default function ExamDetailsView({
         }
       />
 
-      {/* 3. Examination Cards List */}
+      {/* 3. Examination Sessions: Parent/Child Table View (default) or Card Grid View */}
       {filteredExams.length === 0 ? (
         <EmptyState
           icon={CalendarIcon}
@@ -393,6 +402,21 @@ export default function ExamDetailsView({
             variant: isFilterActive ? 'app' : 'primary',
             size: 'sm',
           }}
+        />
+      ) : viewMode === 'table' ? (
+        <ExamSessionsTable
+          exams={filteredExams}
+          examSubjects={examSubjects}
+          academicYears={academicYears}
+          getExamTitle={getExamTitle}
+          onViewDetails={handleViewDetails}
+          onEdit={handleEditExam}
+          onOpenLifecycle={handleOpenLifecycle}
+          onDuplicate={handleDuplicateExam}
+          onDelete={(e) => setExamToDelete(e)}
+          onNavigateToMatrix={handleNavigateToMatrixInternal}
+          onNavigateToMarkEntry={onNavigateToMarkEntry}
+          onNavigateToTabulation={onNavigateToTabulation}
         />
       ) : (
         <div className="space-y-5">
