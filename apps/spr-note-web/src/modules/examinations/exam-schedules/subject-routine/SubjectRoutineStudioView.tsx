@@ -38,6 +38,7 @@ export default function SubjectRoutineStudioView({
   matrixState: externalMatrixState = null,
   initialExamId = null,
   onToggleViewMode = null,
+  onViewModeChange = null,
   onNavigateToExamSessions = null,
   onPrint = null,
   actionMenuItems = undefined,
@@ -426,7 +427,9 @@ export default function SubjectRoutineStudioView({
         setSelectedExamId={setSelectedExamId}
         activeExam={activeExam}
         viewMode="studio"
+        inlineSessionSelector={true}
         onToggleViewMode={onToggleViewMode || undefined}
+        onViewModeChange={onViewModeChange || undefined}
         onAutoPopulate={() => openDrawer('auto_populate_routine')}
         onClearRoutine={() => setShowClearAllConfirm(true)}
         onPrint={onPrint || (() => window.print())}

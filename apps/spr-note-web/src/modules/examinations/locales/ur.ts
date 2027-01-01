@@ -458,9 +458,10 @@ export const ur = {
   examFormManageGradingPolicies: 'پالیسیز منظم کریں',
   examFormManageGradingPoliciesTitle: 'ادارہ جاتی ترتیبات میں گریڈنگ پالیسی اور GPA اسکیل کھولیں',
   // Phase 2: Subject Routine Enterprise Upgrades
-  routineViewTable: 'ٹیبل',
-  routineViewMatrix: 'میٹرکس',
-  routineViewTimeline: 'ٹائم لائن',
+  routineViewTable: 'فہرست',
+  routineViewMatrix: 'بورڈ',
+  routineViewTimeline: 'روزانہ',
+  routineDisplayLabel: 'دکھائیں:',
   routineReadinessScheduled: 'شیڈول شدہ',
   routineReadinessCoverage: 'کوریج',
   routineReadinessConflicts: 'تعارضات',

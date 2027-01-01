@@ -1,12 +1,15 @@
 import React from 'react';
 import CustomInput from '../../../../../components/ui/custom-input';
-import CustomCheckbox from '../../../../../components/ui/CustomCheckbox';
+import CustomButton from '../../../../../components/ui/CustomButton';
+import { DrawerSection } from '../../../../../components/layout';
 import {
   SparklesIcon,
   HistoryIcon,
   PlusIcon,
   TrashIcon,
 } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
+import { ExamFormToggleCard } from '../../exam-details/components/ExamFormToggleCard';
 import { RoutineAssessmentComponent, RoutinePreviousExamMark } from '../types';
 
 export interface SubjectEvaluationSectionProps {
@@ -29,9 +32,10 @@ export interface SubjectEvaluationSectionProps {
 
 /**
  * SubjectEvaluationSection
- * Handles Full Marks baseline, Marks Breakdown Components (with auto-balance),
- * and Previous Exams Marks Merger configuration.
- * Streamlined Enterprise Section Headers (Zero Boxed Cards).
+ * Borderless soft-surface evaluation controls:
+ * - Full Marks baseline
+ * - Assessment Components Breakdown with auto-balance
+ * - Previous Exams Marks Merger
  */
 export default function SubjectEvaluationSection({
   formData,
@@ -50,31 +54,31 @@ export default function SubjectEvaluationSection({
   handleTogglePreviousExams,
   handleUpdatePreviousExamWeight,
 }: SubjectEvaluationSectionProps) {
+  const { t, formatNumber } = useExamSchedulesTranslation();
+
   const previousExamsList: RoutinePreviousExamMark[] =
     Array.isArray(formData.previousExams) && formData.previousExams.length > 0
       ? formData.previousExams
       : defaultPreviousExamsList;
 
-  return (
-    <div className="space-y-6 text-left">
-      {/* â”€â”€â”€ SECTION 1: Marks & Assessment Components Breakdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="space-y-3.5">
-        <div className="flex items-center gap-2 pb-2 border-b theme-border">
-          <SparklesIcon className="w-4 h-4 theme-accent shrink-0" />
-          <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-            Marks & Assessment Evaluation
-          </h3>
-        </div>
+  const ptsSuffix = t('examFormPtsSuffix', 'pts');
 
-        <div className="space-y-3.5 pt-1">
-          {/* Dynamic Full Marks Baseline Setting Card */}
-          <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-4 shadow-2xs">
-            <div className="space-y-0.5">
+  return (
+    <div className="space-y-6 text-start">
+      {/* Marks & Assessment Components Breakdown */}
+      <DrawerSection
+        icon={SparklesIcon}
+        title={t('detailsMarksBreakdown', 'Marks & Assessment Evaluation')}
+      >
+        <div className="space-y-3.5">
+          {/* Baseline Full Marks Card */}
+          <div className="p-3.5 rounded-2xl theme-bg-surface border-0 shadow-2xs flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0">
               <span className="text-xs font-bold theme-text-primary block">
-                Full Marks (Max Marks Scale)
+                {t('colFullMarks', 'Full Marks')}
               </span>
               <span className="text-[11px] theme-text-secondary block">
-                Set baseline examination marks scale (e.g. 50, 75, 100 pts).
+                Baseline examination marks scale (e.g. 50, 75, 100 {ptsSuffix}).
               </span>
             </div>
             <div className="w-28 shrink-0">
@@ -83,7 +87,7 @@ export default function SubjectEvaluationSection({
                 min={1}
                 max={1000}
                 allowDecimals={false}
-                suffix="pts"
+                suffix={ptsSuffix}
                 value={formData.fullMarks}
                 onChange={(val: string | number) => {
                   const fVal = Math.max(1, Number(val) || 100);
@@ -98,67 +102,46 @@ export default function SubjectEvaluationSection({
             </div>
           </div>
 
-          {/* Enable Toggle Card for Marks Breakdown (Only if enabled on active exam) */}
           {isBreakdownEnabledOnExam && (
             <>
-              <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-3 shadow-2xs">
-                <div className="space-y-0.5 pr-2 min-w-0">
-                  <span className="text-xs font-bold theme-text-primary block">
-                    Enable Assessment Components Breakdown
-                  </span>
-                  <span className="text-[11px] theme-text-secondary block">
-                    Divide subject full marks into separate components like Written, Oral, Practical, MCQ.
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  {breakdownEnabled && (
-                    <button
-                      type="button"
-                      onClick={handleAddComponent}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold theme-bg-sub border theme-border hover:border-[var(--accent-main)]/60 theme-text-primary hover:theme-accent transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
-                    >
-                      <PlusIcon className="w-3.5 h-3.5" />
-                      <span className="hidden @[480px]:inline text-[11px]">Add Component</span>
-                      <span className="@[480px]:hidden text-[11px]">Add</span>
-                    </button>
-                  )}
-                  <CustomCheckbox
-                    checked={breakdownEnabled}
-                    onChange={handleToggleBreakdown}
-                    size="md"
-                  />
-                </div>
-              </div>
+              <ExamFormToggleCard
+                title={t('colBreakdown', 'Assessment Components Breakdown')}
+                description="Divide subject full marks into Written, Oral, MCQ, or Practical components."
+                checked={breakdownEnabled}
+                onChange={handleToggleBreakdown}
+              />
 
-              {/* Dynamic Assessment Component Rows */}
               {breakdownEnabled && (
-                <div className="space-y-3.5 p-3.5 rounded-xl border theme-border theme-bg-sub/30 shadow-2xs animate-fade-in">
-                  <div className="space-y-2.5">
-                    {(formData.components || []).map((comp: RoutineAssessmentComponent, idx: number) => (
+                <div className="space-y-2.5 animate-fade-in">
+                  {(formData.components || []).map(
+                    (comp: RoutineAssessmentComponent, idx: number) => (
                       <div
                         key={comp.id || `comp-${idx}`}
-                        className="p-3.5 rounded-xl border theme-border theme-bg-surface space-y-3 shadow-2xs hover:shadow-xs transition-all duration-150 animate-fade-in"
+                        className="p-3.5 rounded-2xl theme-bg-surface border-0 shadow-2xs space-y-2.5"
                       >
-                        <div className="flex items-center justify-between gap-2 pb-2 border-b theme-border">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shrink-0">
-                              {idx + 1}
+                            <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold theme-bg-accent-soft theme-accent shrink-0">
+                              {formatNumber(idx + 1, { useGrouping: false })}
                             </span>
                             <span className="text-xs font-bold theme-text-primary">
-                              Assessment Component {idx + 1}
+                              {t('examFormDefaultCompFallback', 'Component {index}', {
+                                index: formatNumber(idx + 1, { useGrouping: false }),
+                              })}
                             </span>
                           </div>
 
                           {(formData.components || []).length > 1 && (
-                            <button
+                            <CustomButton
                               type="button"
+                              variant="ghost"
+                              size="xs"
+                              icon={TrashIcon}
                               onClick={() => handleRemoveComponent(idx)}
-                              title="Remove component"
-                              className="text-[11px] font-semibold theme-text-secondary hover:theme-danger cursor-pointer flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:theme-bg-danger-soft active:scale-95 shrink-0"
+                              className="hover:theme-danger shrink-0"
                             >
-                              <TrashIcon className="w-3.5 h-3.5" />
-                              <span className="hidden @[480px]:inline">Remove</span>
-                            </button>
+                              {t('examFormRemove', 'Remove')}
+                            </CustomButton>
                           )}
                         </div>
 
@@ -166,7 +149,7 @@ export default function SubjectEvaluationSection({
                           <div className="@[480px]:col-span-2">
                             <CustomInput
                               label="Component Title"
-                              placeholder="e.g. Written Exam, Oral, MCQ, Practical"
+                              placeholder="e.g. Written Exam, Oral, MCQ"
                               value={comp.name}
                               onChange={(val: string) => handleUpdateComponent(idx, 'name', val)}
                               required
@@ -179,40 +162,56 @@ export default function SubjectEvaluationSection({
                               min={0}
                               max={1000}
                               allowDecimals={false}
-                              suffix="pts"
+                              suffix={ptsSuffix}
                               value={comp.maxMarks}
-                              onChange={(val: string | number) => handleUpdateComponent(idx, 'maxMarks', val)}
+                              onChange={(val: string | number) =>
+                                handleUpdateComponent(idx, 'maxMarks', val)
+                              }
                               required
                             />
                           </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    )
+                  )}
 
-                  {/* Total Balance Indicator Footer */}
-                  <div className="flex items-center justify-between text-xs pt-2 border-t theme-border">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold theme-text-secondary">Components Sum:</span>
+                  {/* Footer: Add Component + Balance Indicator */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <CustomButton
+                        type="button"
+                        variant="card"
+                        size="xs"
+                        icon={PlusIcon}
+                        onClick={handleAddComponent}
+                        className="h-8 px-3"
+                      >
+                        Add Component
+                      </CustomButton>
                       {!isMarksSumBalanced && (
-                        <button
+                        <CustomButton
                           type="button"
+                          variant="ghost"
+                          size="xs"
+                          icon={SparklesIcon}
                           onClick={handleAutoBalance}
-                          className="text-[11px] font-bold theme-accent hover:underline flex items-center gap-1 cursor-pointer transition-colors"
+                          className="theme-accent h-8 px-2.5"
                         >
-                          <SparklesIcon className="w-3 h-3" />
-                          <span>Auto-Balance to {formData.fullMarks} pts</span>
-                        </button>
+                          {t('examFormAutoScale', 'Auto-Balance')}
+                        </CustomButton>
                       )}
                     </div>
+
                     <span
-                      className={`font-bold px-2.5 py-0.5 rounded-full font-mono text-[11px] shadow-2xs border transition-all ${
+                      className={`font-bold px-2.5 py-1 rounded-full font-mono text-[11px] border-0 ${
                         isMarksSumBalanced
-                          ? 'theme-bg-accent-soft theme-accent border-[var(--accent-main)]/20'
-                          : 'theme-bg-danger-soft theme-danger border border-[var(--danger-main)]/25'
+                          ? 'theme-bg-accent-soft theme-accent'
+                          : 'theme-bg-danger-soft theme-danger'
                       }`}
                     >
-                      {componentsTotalMarks} / {formData.fullMarks} pts {!isMarksSumBalanced && '(Must equal Full Marks)'}
+                      {formatNumber(componentsTotalMarks, { useGrouping: false })} /{' '}
+                      {formatNumber(Number(formData.fullMarks) || 0, { useGrouping: false })}{' '}
+                      {ptsSuffix}
                     </span>
                   </div>
                 </div>
@@ -220,59 +219,48 @@ export default function SubjectEvaluationSection({
             </>
           )}
         </div>
-      </div>
+      </DrawerSection>
 
-      {/* â”€â”€â”€ SECTION 2: Previous Exams Marks Merger (If enabled on active exam) â”€â”€â”€ */}
+      {/* Previous Exams Marks Merger */}
       {isPreviousExamsEnabledOnExam && (
-        <div className="space-y-3.5">
-          <div className="flex items-center gap-2 pb-2 border-b theme-border">
-            <HistoryIcon className="w-4 h-4 theme-accent shrink-0" />
-            <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-              Previous Exams Marks Merger ({previousExamsList.length} linked)
-            </h3>
-          </div>
+        <DrawerSection
+          icon={HistoryIcon}
+          title={t('detailsPriorExams', 'Previous Exams Marks Merger')}
+          badge={`${formatNumber(previousExamsList.length, { useGrouping: false })}`}
+        >
+          <div className="space-y-3">
+            <ExamFormToggleCard
+              title="Include Previous Exam Marks"
+              description="Merge marks from earlier evaluation terms into this subject's final result."
+              checked={Boolean(formData.previousExamsEnabled)}
+              onChange={handleTogglePreviousExams}
+            />
 
-          <div className="space-y-3.5 pt-1">
-            {/* Include Toggle Card */}
-            <div className="p-3.5 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-3 shadow-2xs">
-              <div className="space-y-0.5 pr-2 min-w-0">
-                <span className="text-xs font-bold theme-text-primary block">
-                  Include Previous Exam Marks for this Subject
-                </span>
-                <span className="text-[11px] theme-text-secondary block">
-                  Merge marks from earlier evaluation terms (e.g. 1st Term, Mid-Term) into this subject's final result.
-                </span>
-              </div>
-              <CustomCheckbox
-                checked={formData.previousExamsEnabled}
-                onChange={handleTogglePreviousExams}
-                size="md"
-              />
-            </div>
-
-            {/* Linked Previous Exams List */}
             {formData.previousExamsEnabled && (
-              <div className="space-y-2.5 p-3.5 rounded-xl border theme-border theme-bg-sub/30 shadow-2xs animate-fade-in">
+              <div className="space-y-2.5 animate-fade-in">
                 {previousExamsList.length === 0 ? (
-                  <div className="p-4 text-center border border-dashed theme-border rounded-xl text-xs theme-text-secondary">
+                  <div className="p-4 text-center rounded-2xl theme-bg-surface text-xs theme-text-secondary">
                     No linked previous exams configured in this examination session.
                   </div>
                 ) : (
                   previousExamsList.map((prevExam: RoutinePreviousExamMark, idx: number) => (
                     <div
                       key={prevExam.id || `prev-${idx}`}
-                      className="p-3 rounded-xl border theme-border theme-bg-surface flex items-center justify-between gap-3 shadow-2xs"
+                      className="p-3 rounded-2xl theme-bg-surface border-0 shadow-2xs flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-6 h-6 rounded-lg theme-bg-accent-soft theme-accent flex items-center justify-center text-xs font-bold shrink-0 border border-[var(--accent-main)]/20">
+                        <div className="w-7 h-7 rounded-xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
                           <HistoryIcon className="w-3.5 h-3.5" />
                         </div>
                         <div className="min-w-0">
                           <span className="text-xs font-bold theme-text-primary truncate block">
-                            {prevExam.examName || `Previous Exam Term #${idx + 1}`}
+                            {prevExam.examName ||
+                              t('examFormPrevExamLabel', 'Previous Exam #{index}', {
+                                index: formatNumber(idx + 1, { useGrouping: false }),
+                              })}
                           </span>
                           <span className="text-[10px] theme-text-secondary font-mono block">
-                            Session Default: {prevExam.weightagePct || 0}% weight
+                            Default: {formatNumber(Number(prevExam.weightagePct) || 0, { useGrouping: false })}%
                           </span>
                         </div>
                       </div>
@@ -292,16 +280,22 @@ export default function SubjectEvaluationSection({
                   ))
                 )}
 
-                <div className="flex items-center justify-between text-xs pt-2 border-t theme-border">
-                  <span className="font-semibold theme-text-secondary">Aggregate Prior Weight:</span>
-                  <span className="font-bold px-2.5 py-0.5 rounded-full font-mono text-[11px] theme-bg-accent-soft theme-accent border border-[var(--accent-main)]/20 shadow-2xs">
-                    {previousExamsList.reduce((acc, e) => acc + (Number(e.weightagePct) || 0), 0)}% of Final Result
+                <div className="flex items-center justify-between text-xs px-1 pt-1">
+                  <span className="font-semibold theme-text-secondary">
+                    {t('examFormPrevAggregateWeight', 'Previous Exams Total')}
+                  </span>
+                  <span className="font-bold px-2.5 py-0.5 rounded-full font-mono text-[11px] theme-bg-accent-soft theme-accent border-0">
+                    {formatNumber(
+                      previousExamsList.reduce((acc, e) => acc + (Number(e.weightagePct) || 0), 0),
+                      { useGrouping: false }
+                    )}
+                    %
                   </span>
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </DrawerSection>
       )}
     </div>
   );

@@ -6,20 +6,23 @@ import GradingRulesView from './grading-rules/GradingRulesView';
 import ExamHallLogisticsHubView from './hall-logistics/ExamHallLogisticsHubView';
 import NaziraTajwidExamSheetView from './nazira-tajwid-sheet/NaziraTajwidExamSheetView';
 
+export interface ExaminationsHubViewProps {
+  defaultTab?: string;
+}
+
 /**
  * ExaminationsHubView
  * Master Router / Delegate Hub for Examinations Module.
- * Delegates Exam Scheduling, Subject Matrix, Invigilation,
- * Mark Entry, Marksheets, and Admit Cards & Hall Logistics.
  */
-export default function ExaminationsHubView({ defaultTab = 'SCHEDULES' }) {
+export default function ExaminationsHubView({
+  defaultTab = 'SCHEDULES',
+}: ExaminationsHubViewProps): React.ReactElement {
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
   const path = location.pathname.toLowerCase();
   const tabParam = searchParams.get('tab')?.toLowerCase();
 
-  // 1. Check for Mark Sheet Hub sub-tabs (query param takes highest priority)
   if (
     tabParam === 'entry' ||
     tabParam === 'mark-entry' ||
@@ -102,7 +105,7 @@ export default function ExaminationsHubView({ defaultTab = 'SCHEDULES' }) {
     path.includes('hall-attendance') ||
     path.includes('hall-logistics')
   ) {
-    let resolvedInitialTab = 'ADMIT_CARDS';
+    let resolvedInitialTab: 'ADMIT_CARDS' | 'SEAT_PLAN' | 'ATTENDANCE_SHEETS' = 'ADMIT_CARDS';
     if (
       tabParam === 'seat-plan' ||
       tabParam === 'seat_plan' ||
@@ -128,11 +131,5 @@ export default function ExaminationsHubView({ defaultTab = 'SCHEDULES' }) {
     return <ExamHallLogisticsHubView initialTab={resolvedInitialTab} />;
   }
 
-
-  return (
-    <ExamSchedulesHubView
-      defaultTab={defaultTab}
-    />
-  );
+  return <ExamSchedulesHubView defaultTab={defaultTab} />;
 }
-

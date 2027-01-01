@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTenant } from '../../../context/TenantContext';
 import { useAcademicData } from '@/hooks/useAcademicData';
 import { examStore } from '@/stores/examStore';
@@ -8,17 +8,41 @@ import {
   curriculumStore,
 } from '@/stores/academic';
 
+export interface UseExamDataResult {
+  tenantId: string;
+  students: any[];
+  classes: any[];
+  sections: any[];
+  departments: any[];
+  teachers: any[];
+  staff: any[];
+  curriculumBooks: any[];
+  periodSlots: any[];
+  academicYears: any[];
+  activeYear: any | null;
+  academicYearOptions: any[];
+  branchOptions: any[];
+  departmentOptions: any[];
+  classOptions: any[];
+  sectionOptions: any[];
+  gradingSystemOptions: any[];
+  exams: any[];
+  gradingSystems: any[];
+  examSubjects: any[];
+  academicLoading: boolean;
+  refreshExamData: () => void;
+}
+
 /**
  * useExamData
- * Central custom hook supplying academic scope (Academy, Year, Semester, Departments, Classes, Subjects, Exams)
- * to examination views and forms.
- * 100% Zero Hardcoded fallback — dynamically synchronizes with the live backend database & local store.
+ * Central custom hook supplying academic scope (Year, Semester, Departments, Classes,
+ * Subjects, Grading Systems, Exams) to examination views and forms.
  */
-export default function useExamData() {
+export default function useExamData(): UseExamDataResult {
   const { activeTenantId } = useTenant();
   const tenantId = activeTenantId || 'default';
 
-  const academicData = useAcademicData() || {};
+  const academicData: any = useAcademicData() || {};
   const {
     students = [],
     classes = [],
@@ -28,20 +52,22 @@ export default function useExamData() {
     staff = [],
     branches = [],
     loading: academicLoading = false,
-    refetch: refetchAcademic,
   } = academicData;
 
-  // Immediate synchronous retrieval for academic years and local curriculum
-  const [localAcademicYears, setLocalAcademicYears] = useState(() =>
+  const [localAcademicYears, setLocalAcademicYears] = useState<any[]>(() =>
     academicYearsStore.getAcademicYears(tenantId)
   );
-  const [localCurriculumBooks, setLocalCurriculumBooks] = useState(() =>
+  const [localCurriculumBooks, setLocalCurriculumBooks] = useState<any[]>(() =>
     curriculumStore.getItems(tenantId)
   );
 
-  const [exams, setExams] = useState(() => examStore.getExams(tenantId));
-  const [gradingSystems, setGradingSystems] = useState(() => examStore.getGradingSystems(tenantId));
-  const [examSubjects, setExamSubjects] = useState(() => examStore.getExamSubjects(tenantId));
+  const [exams, setExams] = useState<any[]>(() => examStore.getExams(tenantId));
+  const [gradingSystems, setGradingSystems] = useState<any[]>(() =>
+    examStore.getGradingSystems(tenantId)
+  );
+  const [examSubjects, setExamSubjects] = useState<any[]>(() =>
+    examStore.getExamSubjects(tenantId)
+  );
 
   const refreshExamData = useCallback(() => {
     setLocalAcademicYears(academicYearsStore.getAcademicYears(tenantId));
@@ -51,81 +77,61 @@ export default function useExamData() {
     setExamSubjects(examStore.getExamSubjects(tenantId));
   }, [tenantId]);
 
-  // Sync state when tenantId changes
   useEffect(() => {
-    setLocalAcademicYears(academicYearsStore.getAcademicYears(tenantId));
-    setLocalCurriculumBooks(curriculumStore.getItems(tenantId));
-    setExams(examStore.getExams(tenantId));
-    setGradingSystems(examStore.getGradingSystems(tenantId));
-    setExamSubjects(examStore.getExamSubjects(tenantId));
-  }, [tenantId]);
+    refreshExamData();
+  }, [refreshExamData]);
 
-  // System-wide update listener for real-time reactivity
   useEffect(() => {
-    const handleUpdate = () => {
-      refreshExamData();
-    };
+    const handleUpdate = () => refreshExamData();
+    const events = [
+      'spr_academic_years_updated',
+      'spr_departments_updated',
+      'spr_department_updated',
+      'spr_classes_updated',
+      'spr_class_updated',
+      'spr_sections_updated',
+      'spr_section_updated',
+      'spr_branches_updated',
+      'spr_teachers_updated',
+      'spr_staff_updated',
+      'spr_curriculum_updated',
+      'spr_curriculum_kitabs_updated',
+      'spr_exams_updated',
+      'spr_grading_systems_updated',
+      'spr_exam_subjects_updated',
+    ];
 
-    window.addEventListener('spr_academic_years_updated', handleUpdate);
-    window.addEventListener('spr_departments_updated', handleUpdate);
-    window.addEventListener('spr_department_updated', handleUpdate);
-    window.addEventListener('spr_classes_updated', handleUpdate);
-    window.addEventListener('spr_class_updated', handleUpdate);
-    window.addEventListener('spr_sections_updated', handleUpdate);
-    window.addEventListener('spr_section_updated', handleUpdate);
-    window.addEventListener('spr_branches_updated', handleUpdate);
-    window.addEventListener('spr_teachers_updated', handleUpdate);
-    window.addEventListener('spr_staff_updated', handleUpdate);
-    window.addEventListener('spr_curriculum_updated', handleUpdate);
-    window.addEventListener('spr_curriculum_kitabs_updated', handleUpdate);
-    window.addEventListener('spr_exams_updated', handleUpdate);
-    window.addEventListener('spr_grading_systems_updated', handleUpdate);
-    window.addEventListener('spr_exam_subjects_updated', handleUpdate);
-
+    events.forEach((ev) => window.addEventListener(ev, handleUpdate));
     return () => {
-      window.removeEventListener('spr_academic_years_updated', handleUpdate);
-      window.removeEventListener('spr_departments_updated', handleUpdate);
-      window.removeEventListener('spr_department_updated', handleUpdate);
-      window.removeEventListener('spr_classes_updated', handleUpdate);
-      window.removeEventListener('spr_class_updated', handleUpdate);
-      window.removeEventListener('spr_sections_updated', handleUpdate);
-      window.removeEventListener('spr_section_updated', handleUpdate);
-      window.removeEventListener('spr_branches_updated', handleUpdate);
-      window.removeEventListener('spr_teachers_updated', handleUpdate);
-      window.removeEventListener('spr_staff_updated', handleUpdate);
-      window.removeEventListener('spr_curriculum_updated', handleUpdate);
-      window.removeEventListener('spr_curriculum_kitabs_updated', handleUpdate);
-      window.removeEventListener('spr_exams_updated', handleUpdate);
-      window.removeEventListener('spr_grading_systems_updated', handleUpdate);
-      window.removeEventListener('spr_exam_subjects_updated', handleUpdate);
+      events.forEach((ev) => window.removeEventListener(ev, handleUpdate));
     };
   }, [refreshExamData]);
 
-  // Academic Years: Priority to locally stored years with terms
-  const academicYears = useMemo(() => {
+  const academicYears = useMemo<any[]>(() => {
     if (localAcademicYears && localAcademicYears.length > 0) return localAcademicYears;
-    if (academicData.academicYears && academicData.academicYears.length > 0) return academicData.academicYears;
+    if (academicData.academicYears && academicData.academicYears.length > 0) {
+      return academicData.academicYears;
+    }
     return DEFAULT_ACADEMIC_YEARS;
   }, [localAcademicYears, academicData.academicYears]);
 
-  // Active academic year
   const activeYear = useMemo(() => {
-    return academicYears.find((y) => y.isCurrent || y.is_active) || academicYears[0] || null;
+    return academicYears.find((y: any) => y.isCurrent || y.is_active) || academicYears[0] || null;
   }, [academicYears]);
 
-  // Options for Academic Years
   const academicYearOptions = useMemo(() => {
-    return academicYears.map((y) => ({
+    return academicYears.map((y: any) => ({
       value: String(y.id || y.academic_year || y.year_code),
-      label: `${y.name || y.academic_year || y.year_code}${y.isCurrent || y.is_active ? ' (Current Active)' : ''}`,
+      label: `${y.name || y.academic_year || y.year_code}${
+        y.isCurrent || y.is_active ? ' (Current Active)' : ''
+      }`,
       year: y,
       terms: y.terms || [],
     }));
   }, [academicYears]);
 
-  // Options for Branches / Campuses
   const branchOptions = useMemo(() => {
-    const list = branches.map((b) => ({
+    const list = (branches || []).map((b: any) => ({
       value: String(b.id),
       label: b.name || b.branch_name || 'Main Campus',
       branch: b,
@@ -133,25 +139,16 @@ export default function useExamData() {
     return [{ value: '', label: 'All Branches (Main Campus)' }, ...list];
   }, [branches]);
 
-  // Options for Departments - 100% Dynamic from Academy + Exam Matrix
   const departmentOptions = useMemo(() => {
-    const map = new Map();
-    (departments || []).forEach((d) => {
+    const map = new Map<string, any>();
+    (departments || []).forEach((d: any) => {
       const id = String(d.id !== undefined && d.id !== null ? d.id : d.value || '');
       const name = d.name || d.department_name || d.label || 'Department';
       const code = d.code || d.department_code || '';
-      map.set(id, {
-        id,
-        name,
-        value: id,
-        label: name,
-        code,
-        department: d,
-      });
+      map.set(id, { id, name, value: id, label: name, code, department: d });
     });
 
-    // Also collect any distinct departments from examSubjects
-    (examSubjects || []).forEach((s) => {
+    (examSubjects || []).forEach((s: any) => {
       if (s.departmentId && s.departmentId !== 'ALL') {
         const id = String(s.departmentId);
         if (!map.has(id)) {
@@ -171,11 +168,10 @@ export default function useExamData() {
     return Array.from(map.values());
   }, [departments, examSubjects]);
 
-  // Options for Classes - 100% Dynamic from Academy + Exam Matrix with robust department link
   const classOptions = useMemo(() => {
-    const map = new Map();
-    (classes || []).forEach((c) => {
-      let deptId = null;
+    const map = new Map<string, any>();
+    (classes || []).forEach((c: any) => {
+      let deptId: any = null;
       if (c.department !== undefined && c.department !== null) {
         deptId = typeof c.department === 'object' ? c.department.id : c.department;
       } else if (c.department_id !== undefined && c.department_id !== null) {
@@ -197,14 +193,14 @@ export default function useExamData() {
         value: id,
         label: name,
         departmentId: deptId !== null && deptId !== undefined ? String(deptId) : null,
-        departmentName: c.department_name || (typeof c.department === 'object' ? c.department?.name : '') || '',
+        departmentName:
+          c.department_name || (typeof c.department === 'object' ? c.department?.name : '') || '',
         code,
         classObj: c,
       });
     });
 
-    // Also enrich from examSubjects to ensure classes in exams have departmentId linkage
-    (examSubjects || []).forEach((s) => {
+    (examSubjects || []).forEach((s: any) => {
       if (s.classId) {
         const id = String(s.classId);
         const existing = map.get(id);
@@ -215,7 +211,8 @@ export default function useExamData() {
             name,
             value: id,
             label: name,
-            departmentId: s.departmentId && s.departmentId !== 'ALL' ? String(s.departmentId) : null,
+            departmentId:
+              s.departmentId && s.departmentId !== 'ALL' ? String(s.departmentId) : null,
             departmentName: s.departmentName || '',
             code: '',
             classObj: { id: s.classId, name: s.className, department_id: s.departmentId },
@@ -232,12 +229,18 @@ export default function useExamData() {
     return Array.from(map.values());
   }, [classes, examSubjects]);
 
-  // Options for Sections - 100% Dynamic from Academy + Exam Matrix
   const sectionOptions = useMemo(() => {
-    const map = new Map();
-    (sections || []).forEach((s) => {
-      const rawClassId = s.class !== undefined ? (typeof s.class === 'object' ? s.class.id : s.class) : (s.class_id || s.student_class_id || s.student_class || s.classId);
-      const classId = rawClassId ? String(typeof rawClassId === 'object' ? rawClassId.id : rawClassId) : null;
+    const map = new Map<string, any>();
+    (sections || []).forEach((s: any) => {
+      const rawClassId =
+        s.class !== undefined
+          ? typeof s.class === 'object'
+            ? s.class.id
+            : s.class
+          : s.class_id || s.student_class_id || s.student_class || s.classId;
+      const classId = rawClassId
+        ? String(typeof rawClassId === 'object' ? rawClassId.id : rawClassId)
+        : null;
       const id = String(s.id !== undefined && s.id !== null ? s.id : s.value || '');
       const name = s.section_name || s.name || s.label || 'Section';
       map.set(id, {
@@ -252,7 +255,7 @@ export default function useExamData() {
       });
     });
 
-    (examSubjects || []).forEach((s) => {
+    (examSubjects || []).forEach((s: any) => {
       if (s.sectionId && s.sectionId !== 'ALL') {
         const id = String(s.sectionId);
         if (!map.has(id)) {
@@ -274,8 +277,7 @@ export default function useExamData() {
     return Array.from(map.values());
   }, [sections, examSubjects]);
 
-  // Curriculum Books - Direct resolution from active tenant store
-  const resolvedCurriculumBooks = useMemo(() => {
+  const resolvedCurriculumBooks = useMemo<any[]>(() => {
     if (Array.isArray(localCurriculumBooks) && localCurriculumBooks.length > 0) {
       return localCurriculumBooks;
     }
@@ -284,9 +286,8 @@ export default function useExamData() {
     return curriculumStore.getItems('default') || [];
   }, [localCurriculumBooks, tenantId]);
 
-  // Options for Grading Systems
   const gradingSystemOptions = useMemo(() => {
-    return gradingSystems.map((g) => ({
+    return (gradingSystems || []).map((g: any) => ({
       value: g.id,
       label: `${g.name} (${g.code})`,
       system: g,

@@ -1,5 +1,5 @@
 /**
- * markEntrySheetGenerator.js
+ * markEntrySheetGenerator.ts
  * Domain Generator for Examination Student Mark Entry Sheets & Grading Rosters.
  * Pre-populates student mark entry sheets from active student enrollment rosters.
  */
@@ -23,7 +23,7 @@ export class MarkEntrySheetGenerator extends BaseGenerator {
     });
   }
 
-  getSchema(context = {}) {
+  getSchema(context: Record<string, any> = {}) {
     const { subjectName = 'Subject', className = 'Class' } = context;
     return {
       title: 'Auto-Populate Mark Entry Roster',
@@ -44,8 +44,14 @@ export class MarkEntrySheetGenerator extends BaseGenerator {
           label: 'Existing Marks Handling',
           type: 'select',
           options: [
-            { value: CONFLICT_MODES.APPEND_MISSING, label: 'Preserve Entered Marks & Add Missing Students (Recommended)' },
-            { value: CONFLICT_MODES.REPLACE_ALL, label: 'Reset All (Clear All Entered Marks)' },
+            {
+              value: CONFLICT_MODES.APPEND_MISSING,
+              label: 'Preserve Entered Marks & Add Missing Students (Recommended)',
+            },
+            {
+              value: CONFLICT_MODES.REPLACE_ALL,
+              label: 'Reset All (Clear All Entered Marks)',
+            },
           ],
           default: CONFLICT_MODES.APPEND_MISSING,
         },
@@ -53,20 +59,20 @@ export class MarkEntrySheetGenerator extends BaseGenerator {
     };
   }
 
-  validate(context = {}) {
+  validate(context: Record<string, any> = {}) {
     const { students = [] } = context;
-    const errors = [];
+    const errors: string[] = [];
     if (!students || students.length === 0) {
       errors.push('No enrolled students found for the target class/section.');
     }
     return {
       isValid: errors.length === 0,
       errors,
-      warnings: [],
+      warnings: [] as string[],
     };
   }
 
-  simulate(context = {}, options = {}) {
+  simulate(context: Record<string, any> = {}, options: Record<string, any> = {}) {
     const {
       examId,
       subjectId,
@@ -81,7 +87,7 @@ export class MarkEntrySheetGenerator extends BaseGenerator {
       overwriteMode = CONFLICT_MODES.APPEND_MISSING,
     } = options;
 
-    const generatedItems = students.map((student, idx) => ({
+    const generatedItems = students.map((student: any, idx: number) => ({
       id: `mark_${examId}_${subjectId}_${student.id}`,
       examId: String(examId || ''),
       subjectId: String(subjectId || ''),
@@ -105,9 +111,9 @@ export class MarkEntrySheetGenerator extends BaseGenerator {
     const resolved = resolveConflicts({
       existingItems: existingMarks,
       generatedItems,
-      keyExtractor: (item) => `${item.studentId}`,
+      keyExtractor: (item: any) => `${item.studentId}`,
       conflictMode: overwriteMode,
-      customMerger: (exist, gen) => ({
+      customMerger: (exist: any, gen: any) => ({
         ...gen,
         ...exist,
         id: exist.id || gen.id,
@@ -133,7 +139,11 @@ export class MarkEntrySheetGenerator extends BaseGenerator {
     };
   }
 
-  execute(context = {}, options = {}, simulationResult = null) {
+  execute(
+    context: Record<string, any> = {},
+    options: Record<string, any> = {},
+    simulationResult: any = null
+  ) {
     const sim = simulationResult || this.simulate(context, options);
     const finalItems = sim.items || [];
 

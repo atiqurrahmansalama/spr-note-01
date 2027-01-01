@@ -1,6 +1,21 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import { examStore } from '@/stores/examStore';
 import { useToast } from '../../../context/ToastContext';
+
+export interface UseTabulationDataParams {
+  tenantId?: string;
+  examId?: string;
+  departmentId?: string;
+  classId?: string;
+  sectionId?: string;
+  students?: any[];
+}
+
+export interface TabulationStats {
+  highestMarks: number;
+  averageMarks: number;
+  averageGpa: number;
+}
 
 /**
  * useTabulationData
@@ -13,10 +28,10 @@ export default function useTabulationData({
   classId = '',
   sectionId = 'ALL',
   students = [],
-}) {
+}: UseTabulationDataParams) {
   const { showToast } = useToast();
 
-  const tabulationResult = useMemo(() => {
+  const tabulationResult = useMemo<any>(() => {
     if (!examId) {
       return {
         exam: null,
@@ -39,9 +54,8 @@ export default function useTabulationData({
     });
   }, [tenantId, examId, departmentId, classId, sectionId, students]);
 
-  // Overall metrics
-  const stats = useMemo(() => {
-    const data = tabulationResult.studentsData || [];
+  const stats = useMemo<TabulationStats>(() => {
+    const data: any[] = tabulationResult.studentsData || [];
     if (data.length === 0) return { highestMarks: 0, averageMarks: 0, averageGpa: 0 };
 
     let totalMarksSum = 0;
@@ -61,7 +75,6 @@ export default function useTabulationData({
     };
   }, [tabulationResult.studentsData]);
 
-  // Export Tabulation to CSV
   const exportToCsv = useCallback(() => {
     const { exam, subjects, studentsData } = tabulationResult;
     if (!studentsData || studentsData.length === 0) {
@@ -74,7 +87,7 @@ export default function useTabulationData({
       'Roll',
       'Student Name',
       'Section',
-      ...subjects.map((s) => `${s.subjectName} (${s.fullMarks})`),
+      ...subjects.map((s: any) => `${s.subjectName} (${s.fullMarks})`),
       'Total Marks',
       'Percentage (%)',
       'GPA',
@@ -82,12 +95,12 @@ export default function useTabulationData({
       'Result Status',
     ];
 
-    const rows = studentsData.map((st) => [
+    const rows = studentsData.map((st: any) => [
       st.classRank,
       `"${st.rollNumber}"`,
       `"${st.studentName}"`,
       `"${st.studentSection || 'General'}"`,
-      ...st.subjectMarks.map((sm) => (sm.isAbsent ? 'ABS' : sm.obtained)),
+      ...st.subjectMarks.map((sm: any) => (sm.isAbsent ? 'ABS' : sm.obtained)),
       st.totalObtained,
       `${st.overallPercentage}%`,
       st.overallGpa,
@@ -95,7 +108,7 @@ export default function useTabulationData({
       st.isOverallPass ? 'PASSED' : 'FAILED',
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent = [headers.join(','), ...rows.map((r: any[]) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

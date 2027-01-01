@@ -1,8 +1,8 @@
 export const bn = {
   // Hub Header & Tabs
-  hubTitle: 'পরীক্ষার সময়সূচি ও রুটিন ম্যাট্রিক্স',
+  hubTitle: 'পরীক্ষার সময়সূচি ও রুটিন',
   hubSubtitle:
-    'প্রাতিষ্ঠানিক পরীক্ষা সেশন, মাল্টি-ক্লাস রুটিন ম্যাট্রিক্স, ভিজ্যুয়াল টাইমটেবিল বোর্ড এবং হল গার্ডের ডিউটি রোস্টার পরিচালনা করুন।',
+    'প্রাতিষ্ঠানিক পরীক্ষা সেশন, বিষয়ভিত্তিক রুটিন, ভিজ্যুয়াল টাইমটেবিল বোর্ড এবং হল গার্ডের ডিউটি রোস্টার পরিচালনা করুন।',
   tabDetails: 'পরীক্ষার বিবরণ',
   tabRoutine: 'বিষয়ভিত্তিক রুটিন',
   tabInvigilation: 'হল গার্ড রোস্টার',
@@ -42,8 +42,8 @@ export const bn = {
   // Actions
   autoPopulate: 'অটো-পপুলেট',
   autoPopulateRoster: 'অটো রোস্টার তৈরি',
-  matrixTable: 'ম্যাট্রিক্স টেবিল',
-  routineGenerator: 'রুটিন জেনারেটর',
+  matrixTable: 'তালিকা ভিউ',
+  routineGenerator: 'বোর্ড ভিউ',
   selectedCount: '{count}টি নির্বাচিত',
   deleteSelectedRoutines: 'নির্বাচিত রুটিন মুছে ফেলুন',
 
@@ -57,7 +57,7 @@ export const bn = {
   stageReview: 'পর্যালোচনা',
   stageCertified: 'চূড়ান্ত',
   editExamination: 'পরীক্ষা সম্পাদনা করুন',
-  subjectRoutineMatrix: 'বিষয়ভিত্তিক রুটিন ম্যাট্রিক্স',
+  subjectRoutineMatrix: 'সাবজেক্ট রুটিন',
   examLifecycle: 'পরীক্ষার ধাপ পরিবর্তন',
   markEntry: 'নম্বর এন্ট্রি',
   tabulationLedger: 'ট্যাবুলেশন লেজার',
@@ -458,9 +458,10 @@ export const bn = {
   examFormManageGradingPolicies: 'নীতিমালা পরিচালনা',
   examFormManageGradingPoliciesTitle: 'ইনস্টিটিউশন সেটিংসে গ্রেডিং নীতিমালা ও GPA স্কেল খুলুন',
   // Phase 2: Subject Routine Enterprise Upgrades
-  routineViewTable: 'টেবিল',
-  routineViewMatrix: 'ম্যাট্রিক্স',
-  routineViewTimeline: 'টাইমলাইন',
+  routineViewTable: 'তালিকা ভিউ',
+  routineViewMatrix: 'বোর্ড ভিউ',
+  routineViewTimeline: 'দৈনিক ভিউ',
+  routineDisplayLabel: 'দেখান:',
   routineReadinessScheduled: 'নির্ধারিত',
   routineReadinessCoverage: 'কভারেজ',
   routineReadinessConflicts: 'কনফ্লিক্ট',

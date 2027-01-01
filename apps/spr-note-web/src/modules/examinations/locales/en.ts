@@ -1,8 +1,8 @@
 export const en = {
   // Hub Header & Tabs
-  hubTitle: 'Examination Schedules & Routine Matrix',
+  hubTitle: 'Examination Schedules & Routine',
   hubSubtitle:
-    'Configure institutional exam sessions, multi-class routine matrix, 2D visual timetable board, and daily hall invigilation rosters.',
+    'Configure institutional exam sessions, subject routines, 2D visual timetable board, and daily hall invigilation rosters.',
   tabDetails: 'Exam Details',
   tabRoutine: 'Subject Routine',
   tabInvigilation: 'Invigilation Schedule',
@@ -42,8 +42,8 @@ export const en = {
   // Actions
   autoPopulate: 'Auto-Populate',
   autoPopulateRoster: 'Auto-Populate Roster',
-  matrixTable: 'Matrix Table',
-  routineGenerator: 'Routine Generator',
+  matrixTable: 'List View',
+  routineGenerator: 'Board View',
   selectedCount: '{count} selected',
   deleteSelectedRoutines: 'Delete Selected Subject Routines',
 
@@ -57,7 +57,7 @@ export const en = {
   stageReview: 'Review',
   stageCertified: 'Certified',
   editExamination: 'Edit Examination',
-  subjectRoutineMatrix: 'Subject Routine Matrix',
+  subjectRoutineMatrix: 'Subject Routine',
   examLifecycle: 'Exam Lifecycle',
   markEntry: 'Mark Entry',
   tabulationLedger: 'Tabulation Ledger',
@@ -458,9 +458,10 @@ export const en = {
   examFormManageGradingPolicies: 'Manage Policies',
   examFormManageGradingPoliciesTitle: 'Open Grading Policies & GPA Scales in Institution Settings',
   // Phase 2: Subject Routine Enterprise Upgrades
-  routineViewTable: 'Table',
-  routineViewMatrix: 'Matrix',
-  routineViewTimeline: 'Timeline',
+  routineViewTable: 'List View',
+  routineViewMatrix: 'Board View',
+  routineViewTimeline: 'Daily View',
+  routineDisplayLabel: 'Show:',
   routineReadinessScheduled: 'Scheduled',
   routineReadinessCoverage: 'Coverage',
   routineReadinessConflicts: 'Conflicts',

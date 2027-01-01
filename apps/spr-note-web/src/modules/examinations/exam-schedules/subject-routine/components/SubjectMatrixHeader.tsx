@@ -56,7 +56,7 @@ export default function SubjectMatrixHeader({
   allAvailableClasses = [],
   selectedCount = 0,
   onBulkDelete,
-  inlineSessionSelector = false,
+  inlineSessionSelector = true,
   activeLens = LENS_MODES.ALL,
   setActiveLens,
 }: SubjectMatrixHeaderProps) {
@@ -95,8 +95,8 @@ export default function SubjectMatrixHeader({
     inlineSessionSelector,
     showDepartmentFilter,
     showClassFilter,
-    showExamDateFilter,
-    showTeacherFilter,
+    isTableMode && showExamDateFilter,
+    isTableMode && showTeacherFilter,
   ].filter(Boolean).length;
 
   const handleResetFilters = () => {
@@ -185,8 +185,20 @@ export default function SubjectMatrixHeader({
     </>
   );
 
-  const actionControls = (
-    <div className="flex items-center gap-2 flex-wrap">
+  const footerLeftControls = (
+    <>
+      {!isTableMode && setActiveLens && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] font-bold uppercase tracking-wider theme-text-secondary shrink-0">
+            {t('routineDisplayLabel', 'Show:')}
+          </span>
+          <TimetableLensSelector
+            activeLens={activeLens}
+            onChange={setActiveLens}
+          />
+        </div>
+      )}
+
       {selectedCount > 0 && isTableMode && (
         <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl theme-bg-danger-soft border-0 theme-danger animate-fade-in text-xs font-semibold shadow-2xs">
           <span className="font-bold font-mono">
@@ -202,7 +214,11 @@ export default function SubjectMatrixHeader({
           </button>
         </div>
       )}
+    </>
+  );
 
+  const footerRightControls = (
+    <>
       {onAutoPopulate && (
         <CustomButton
           type="button"
@@ -220,9 +236,9 @@ export default function SubjectMatrixHeader({
       {onViewModeChange ? (
         <div className="inline-flex items-center p-0.5 rounded-xl theme-bg-app border-0 gap-0.5">
           {[
-            { id: 'table' as const, label: t('routineViewTable', 'Table'), icon: TableIcon },
-            { id: 'studio' as const, label: t('routineViewMatrix', 'Matrix'), icon: Squares2X2Icon },
-            { id: 'timeline' as const, label: t('routineViewTimeline', 'Timeline'), icon: CalendarIcon },
+            { id: 'table' as const, label: t('routineViewTable', 'List View'), icon: TableIcon },
+            { id: 'studio' as const, label: t('routineViewMatrix', 'Board View'), icon: Squares2X2Icon },
+            { id: 'timeline' as const, label: t('routineViewTimeline', 'Daily View'), icon: CalendarIcon },
           ].map((mode) => {
             const Icon = mode.icon;
             const isActive = viewMode === mode.id;
@@ -253,24 +269,34 @@ export default function SubjectMatrixHeader({
           className="border-0 ring-0"
         >
           {!isTableMode
-            ? t('matrixTable', 'Matrix Table')
-            : t('routineGenerator', 'Routine Generator')}
+            ? t('matrixTable', 'List View')
+            : t('routineGenerator', 'Board View')}
         </CustomButton>
       ) : null}
 
       {rightActions}
-    </div>
+    </>
   );
+
+  const hasLeftControls =
+    Boolean(!isTableMode && setActiveLens) || Boolean(selectedCount > 0 && isTableMode);
+
+  const hasRightControls =
+    Boolean(onAutoPopulate) ||
+    Boolean(onViewModeChange) ||
+    Boolean(onToggleViewMode) ||
+    Boolean(rightActions);
 
   return (
     <FilterBox
       className="print:hidden"
-      inlineActions={inlineSessionSelector || visibleFilterCount < 3}
+      inlineActions={false}
       hasActiveFilters={isFilterActive}
       activeFilterCount={activeFilterCount}
       onResetFilters={handleResetFilters}
       resetLabel={t('reset', 'Reset')}
-      footerActions={actionControls}
+      footerActions={hasLeftControls ? footerLeftControls : undefined}
+      footerRightActions={hasRightControls ? footerRightControls : undefined}
       actionMenu={
         menuItems.length > 0 ? (
           <ActionMenu
@@ -286,18 +312,8 @@ export default function SubjectMatrixHeader({
       primaryRow={
         <div className="space-y-3 w-full">
           {!inlineSessionSelector && (
-            <div className="flex flex-col @[640px]:flex-row @[640px]:items-end justify-between gap-3">
-              <div className="w-full @[640px]:max-w-sm">
-                {sessionSelector}
-              </div>
-              {!isTableMode && setActiveLens && (
-                <div className="flex items-center gap-2 shrink-0 justify-end">
-                  <TimetableLensSelector
-                    activeLens={activeLens}
-                    onChange={setActiveLens}
-                  />
-                </div>
-              )}
+            <div className="w-full @[640px]:max-w-sm">
+              {sessionSelector}
             </div>
           )}
 
@@ -305,6 +321,10 @@ export default function SubjectMatrixHeader({
             className={
               visibleFilterCount <= 2
                 ? FILTER_GRID_COMPACT_CLASS
+                : visibleFilterCount === 3
+                ? 'grid grid-cols-2 @[760px]:grid-cols-3 gap-3 w-full items-end'
+                : visibleFilterCount >= 5
+                ? 'grid grid-cols-2 @[760px]:grid-cols-3 @[1020px]:grid-cols-5 gap-3 w-full items-end'
                 : FILTER_GRID_4COL_CLASS
             }
           >

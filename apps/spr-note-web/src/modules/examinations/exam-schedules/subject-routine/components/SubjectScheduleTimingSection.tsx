@@ -2,7 +2,9 @@ import React from 'react';
 import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
 import ReusableCalendar from '../../../../../components/common/ReusableCalendar';
+import { DrawerSection } from '../../../../../components/layout';
 import { CalendarIcon, ClockIcon } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { SelectOption } from '../types';
 
 export interface SubjectScheduleTimingSectionProps {
@@ -16,8 +18,7 @@ export interface SubjectScheduleTimingSectionProps {
 
 /**
  * SubjectScheduleTimingSection
- * Handles Department Window Info Banner, Designated Examination Date, and Exam Shift Slot.
- * Streamlined Enterprise Section Headers (Zero Boxed Cards).
+ * Department Window Info Banner (borderless soft surface), Exam Date, and Shift Slot.
  */
 export default function SubjectScheduleTimingSection({
   formData,
@@ -27,23 +28,23 @@ export default function SubjectScheduleTimingSection({
   shiftOptions = [],
   handleShiftChange,
 }: SubjectScheduleTimingSectionProps) {
-  return (
-    <div className="space-y-3.5 text-left">
-      <div className="flex items-center gap-2 pb-2 border-b theme-border">
-        <CalendarIcon className="w-4 h-4 theme-accent shrink-0" />
-        <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-          Schedule & Time Slot
-        </h3>
-      </div>
+  const { t } = useExamSchedulesTranslation();
 
-      <div className="space-y-3.5 pt-1">
-        {/* Department-Specific Schedule Window Banner (if active) */}
+  return (
+    <DrawerSection
+      icon={CalendarIcon}
+      title={t('detailsScheduleSection', 'Schedule & Time Slot')}
+    >
+      <div className="space-y-3.5 text-start">
         {departmentSchedule && (
-          <div className="flex items-center gap-2 p-2.5 rounded-xl border border-[var(--accent-main)]/30 theme-bg-accent-soft text-xs theme-accent shadow-2xs">
+          <div className="flex items-center gap-2 p-3 rounded-2xl border-0 theme-bg-accent-soft text-xs theme-accent">
             <CalendarIcon className="w-4 h-4 shrink-0" />
             <span>
-              <strong className="font-bold">{departmentSchedule.departmentName || formData.departmentName}</strong> Department Window:{' '}
-              <span className="font-mono font-bold">{departmentSchedule.startDate}</span> to{' '}
+              <strong className="font-bold">
+                {departmentSchedule.departmentName || formData.departmentName}
+              </strong>{' '}
+              Window:{' '}
+              <span className="font-mono font-bold">{departmentSchedule.startDate}</span> -{' '}
               <span className="font-mono font-bold">{departmentSchedule.endDate}</span>
             </span>
           </div>
@@ -52,7 +53,7 @@ export default function SubjectScheduleTimingSection({
         <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3.5">
           {dateOptions.length > 0 ? (
             <CustomSelect
-              label="Designated Examination Date"
+              label={t('examDate', 'Designated Examination Date')}
               value={formData.examDate}
               options={dateOptions}
               icon={CalendarIcon}
@@ -61,7 +62,7 @@ export default function SubjectScheduleTimingSection({
             />
           ) : (
             <ReusableCalendar
-              label="Examination Date"
+              label={t('examDate', 'Examination Date')}
               selectedDate={formData.examDate}
               onSelectDate={(val: string) => setFormData((prev: any) => ({ ...prev, examDate: val }))}
               required
@@ -70,7 +71,7 @@ export default function SubjectScheduleTimingSection({
 
           {shiftOptions.length > 0 ? (
             <CustomSelect
-              label="Exam Shift"
+              label={t('invigDrawerShiftLabel', 'Exam Shift')}
               value={formData.shiftId}
               options={shiftOptions}
               icon={ClockIcon}
@@ -78,14 +79,14 @@ export default function SubjectScheduleTimingSection({
             />
           ) : (
             <CustomInput
-              label="Shift Name"
-              value={formData.shiftName || 'Shift 1 (Morning)'}
+              label={t('invigDrawerShiftLabel', 'Shift Name')}
+              value={formData.shiftName || 'Shift 1'}
               onChange={(val: string) => setFormData((prev: any) => ({ ...prev, shiftName: val }))}
               icon={ClockIcon}
             />
           )}
         </div>
       </div>
-    </div>
+    </DrawerSection>
   );
 }

@@ -1,21 +1,28 @@
 /**
- * Global Overlay Scrollbar Indicator (Draggable)
- * ----------------------------------------------
- * Replaces inconsistent browser-native scrollbars (and their long thumbs / arrows)
- * with a single sleek, short (32px–56px), theme-tinted draggable pill bar that:
- *  - Travels the full height/width of the actively scrolled container (no artificial track gap)
- *  - Appears while scrolling and stays visible long enough (2.5s) to hover & drag smoothly
+ * Global Overlay Scrollbar Indicator (Draggable, Zero-Jump Anchoring)
+ * -------------------------------------------------------------------
+ * Single sleek, compact (44px–96px), theme-tinted draggable pill bar that:
+ *  - Stays pinned to the exact container edge on hover/drag (zero jump!)
+ *  - Smoothly expands thickness & opacity with silky cubic-bezier transitions
  *  - Adapts automatically to LTR/RTL direction and active theme accent tokens
  *  - Works uniformly for window/document scroll AND every inner container (drawers, modals, tables)
  */
 
-const MIN_THUMB_LENGTH = 32;
-const MAX_THUMB_LENGTH = 56;
+const MIN_THUMB_LENGTH = 44;
+const MAX_THUMB_LENGTH = 96;
 const THUMB_THICKNESS = 4;
 const THUMB_HOVER_THICKNESS = 7;
 const EDGE_INSET = 2;
 const HIDE_DELAY_MS = 1400;
 const BASE_PAGE_SCROLLBAR_Z = 20;
+const SMOOTH_TRANSITION =
+  'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.16s cubic-bezier(0.22, 1, 0.36, 1), height 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease';
+const DRAG_TRANSITION =
+  'opacity 0.12s ease, background-color 0.12s ease';
+const REST_BG =
+  'color-mix(in srgb, var(--accent-main, #6366f1) 46%, rgba(148, 163, 184, 0.32))';
+const ACTIVE_BG =
+  'color-mix(in srgb, var(--accent-main, #6366f1) 76%, rgba(148, 163, 184, 0.42))';
 
 /**
  * Resolves the floating thumb z-index so page-level scroll containers (e.g. Settings split menus)
@@ -57,6 +64,7 @@ interface ActiveTarget {
   trackSpan: number;
   maxScroll: number;
   isRTL: boolean;
+  lastPos: number;
 }
 
 export function initGlobalOverlayScrollbar(): () => void {
@@ -64,7 +72,6 @@ export function initGlobalOverlayScrollbar(): () => void {
     return () => {};
   }
 
-  // Prevent double initialization in StrictMode / HMR
   if (document.getElementById('spr-overlay-scrollbar-v')) {
     return () => {};
   }
@@ -82,6 +89,34 @@ export function initGlobalOverlayScrollbar(): () => void {
   let pendingDragScroll: number | null = null;
   let activeV: ActiveTarget | null = null;
   let activeH: ActiveTarget | null = null;
+
+  /**
+   * Computes exact anchor coordinates for a thumb using its current thickness so
+   * expanding on hover/drag ALWAYS grows inward from the container edge (zero jump).
+   */
+  const applyThumbGeometry = (axis: 'v' | 'h', thickness: number, primaryPos?: number) => {
+    const target = axis === 'v' ? activeV : activeH;
+    const thumb = axis === 'v' ? vThumb : hThumb;
+    if (!target || !thumb) return;
+
+    if (axis === 'v') {
+      const y = primaryPos !== undefined ? primaryPos : target.lastPos;
+      const x = target.isRTL
+        ? target.rectLeft + EDGE_INSET
+        : target.rectLeft + target.rectWidth - EDGE_INSET - thickness;
+      target.lastPos = y;
+      thumb.style.width = `${thickness}px`;
+      thumb.style.height = `${target.thumbLen}px`;
+      thumb.style.transform = `translate3d(${Math.round(x)}px, ${y.toFixed(1)}px, 0)`;
+    } else {
+      const x = primaryPos !== undefined ? primaryPos : target.lastPos;
+      const y = target.rectTop + target.rectHeight - EDGE_INSET - thickness;
+      target.lastPos = x;
+      thumb.style.height = `${thickness}px`;
+      thumb.style.width = `${target.thumbLen}px`;
+      thumb.style.transform = `translate3d(${x.toFixed(1)}px, ${Math.round(y)}px, 0)`;
+    }
+  };
 
   const cancelDragRaf = () => {
     if (dragRafId !== null) {
@@ -112,12 +147,12 @@ export function initGlobalOverlayScrollbar(): () => void {
       if (!thumb) return;
       if (a === 'v') {
         vHovering = false;
+        if (activeV) applyThumbGeometry('v', THUMB_THICKNESS);
         activeV = null;
-        thumb.style.width = `${THUMB_THICKNESS}px`;
       } else {
         hHovering = false;
+        if (activeH) applyThumbGeometry('h', THUMB_THICKNESS);
         activeH = null;
-        thumb.style.height = `${THUMB_THICKNESS}px`;
       }
       thumb.style.opacity = '0';
       thumb.style.pointerEvents = 'none';
@@ -163,42 +198,33 @@ export function initGlobalOverlayScrollbar(): () => void {
       width: axis === 'v' ? `${THUMB_THICKNESS}px` : `${MIN_THUMB_LENGTH}px`,
       height: axis === 'h' ? `${THUMB_THICKNESS}px` : `${MIN_THUMB_LENGTH}px`,
       borderRadius: '9999px',
-      pointerEvents: 'auto',
+      pointerEvents: 'none',
       cursor: 'grab',
       touchAction: 'none',
       zIndex: String(BASE_PAGE_SCROLLBAR_Z),
       opacity: '0',
-      transition: 'opacity 0.22s ease, width 0.14s ease, height 0.14s ease, background-color 0.14s ease',
-      background:
-        'color-mix(in srgb, var(--accent-main, #6366f1) 48%, rgba(148, 163, 184, 0.35))',
-      willChange: 'transform, opacity',
+      transition: SMOOTH_TRANSITION,
+      background: REST_BG,
+      willChange: 'transform, opacity, width, height',
     });
 
     el.addEventListener('pointerenter', () => {
       if (el.style.opacity === '0') return;
-      if (axis === 'v') {
-        vHovering = true;
-        el.style.width = `${THUMB_HOVER_THICKNESS}px`;
-      } else {
-        hHovering = true;
-        el.style.height = `${THUMB_HOVER_THICKNESS}px`;
-      }
-      el.style.background =
-        'color-mix(in srgb, var(--accent-main, #6366f1) 72%, rgba(148, 163, 184, 0.45))';
+      if (axis === 'v') vHovering = true;
+      else hHovering = true;
+      el.style.transition = SMOOTH_TRANSITION;
+      applyThumbGeometry(axis, THUMB_HOVER_THICKNESS);
+      el.style.background = ACTIVE_BG;
       clearHideTimer(axis);
     });
 
     el.addEventListener('pointerleave', () => {
-      if (axis === 'v') {
-        vHovering = false;
-        if (draggingAxis !== 'v') el.style.width = `${THUMB_THICKNESS}px`;
-      } else {
-        hHovering = false;
-        if (draggingAxis !== 'h') el.style.height = `${THUMB_THICKNESS}px`;
-      }
+      if (axis === 'v') vHovering = false;
+      else hHovering = false;
       if (draggingAxis !== axis) {
-        el.style.background =
-          'color-mix(in srgb, var(--accent-main, #6366f1) 48%, rgba(148, 163, 184, 0.35))';
+        el.style.transition = SMOOTH_TRANSITION;
+        applyThumbGeometry(axis, THUMB_THICKNESS);
+        el.style.background = REST_BG;
         scheduleHide(axis);
       }
     });
@@ -213,20 +239,13 @@ export function initGlobalOverlayScrollbar(): () => void {
       draggingAxis = axis;
       dragStartCoord = axis === 'v' ? e.clientY : e.clientX;
       dragStartScroll = axis === 'v' ? target.el.scrollTop : target.el.scrollLeft;
-
-      if (axis === 'v') {
-        const progress = Math.max(0, Math.min(1, dragStartScroll / target.maxScroll));
-        dragStartThumbPos = target.rectTop + EDGE_INSET + progress * target.trackSpan;
-      } else {
-        const progress = Math.max(0, Math.min(1, Math.abs(dragStartScroll) / target.maxScroll));
-        dragStartThumbPos = target.isRTL
-          ? target.rectLeft + target.rectWidth - EDGE_INSET - target.thumbLen - progress * target.trackSpan
-          : target.rectLeft + EDGE_INSET + progress * target.trackSpan;
-      }
+      dragStartThumbPos = target.lastPos;
 
       el.style.cursor = 'grabbing';
       el.style.opacity = '1';
-      el.style.transition = 'opacity 0.12s ease, background-color 0.12s ease';
+      el.style.transition = DRAG_TRANSITION;
+      applyThumbGeometry(axis, THUMB_HOVER_THICKNESS, dragStartThumbPos);
+      el.style.background = ACTIVE_BG;
       el.setPointerCapture?.(e.pointerId);
       clearHideTimer(axis);
     });
@@ -276,27 +295,19 @@ export function initGlobalOverlayScrollbar(): () => void {
     const currentCoord = draggingAxis === 'v' ? e.clientY : e.clientX;
     const deltaPx = currentCoord - dragStartCoord;
 
-    if (draggingAxis === 'v' && vThumb) {
+    if (draggingAxis === 'v') {
       const minY = target.rectTop + EDGE_INSET;
       const maxY = minY + target.trackSpan;
       const nextY = Math.max(minY, Math.min(maxY, dragStartThumbPos + deltaPx));
-      const x = target.isRTL
-        ? target.rectLeft + EDGE_INSET
-        : target.rectLeft + target.rectWidth - EDGE_INSET - THUMB_HOVER_THICKNESS;
-
-      // Direct 1:1 GPU transform update (zero scroll-event echo jitter)
-      vThumb.style.transform = `translate3d(${Math.round(x)}px, ${nextY.toFixed(1)}px, 0)`;
+      applyThumbGeometry('v', THUMB_HOVER_THICKNESS, nextY);
 
       const progress = target.trackSpan > 0 ? (nextY - minY) / target.trackSpan : 0;
       pendingDragScroll = Math.max(0, Math.min(target.maxScroll, progress * target.maxScroll));
-    } else if (draggingAxis === 'h' && hThumb) {
+    } else {
       const minX = target.rectLeft + EDGE_INSET;
       const maxX = target.rectLeft + target.rectWidth - EDGE_INSET - target.thumbLen;
       const nextX = Math.max(minX, Math.min(maxX, dragStartThumbPos + deltaPx));
-      const y = target.rectTop + target.rectHeight - EDGE_INSET - THUMB_HOVER_THICKNESS;
-
-      // Direct 1:1 GPU transform update (zero scroll-event echo jitter)
-      hThumb.style.transform = `translate3d(${nextX.toFixed(1)}px, ${Math.round(y)}px, 0)`;
+      applyThumbGeometry('h', THUMB_HOVER_THICKNESS, nextX);
 
       const progress = target.isRTL
         ? target.trackSpan > 0
@@ -325,17 +336,12 @@ export function initGlobalOverlayScrollbar(): () => void {
     const released = draggingAxis;
     draggingAxis = null;
     const thumb = released === 'v' ? vThumb : hThumb;
+    const isStillHovered = released === 'v' ? vHovering : hHovering;
     if (thumb) {
       thumb.style.cursor = 'grab';
-      thumb.style.transition =
-        'opacity 0.22s ease, width 0.14s ease, height 0.14s ease, background-color 0.14s ease';
-      if (released === 'v' && !vHovering) {
-        thumb.style.width = `${THUMB_THICKNESS}px`;
-      } else if (released === 'h' && !hHovering) {
-        thumb.style.height = `${THUMB_THICKNESS}px`;
-      }
-      thumb.style.background =
-        'color-mix(in srgb, var(--accent-main, #6366f1) 48%, rgba(148, 163, 184, 0.35))';
+      thumb.style.transition = SMOOTH_TRANSITION;
+      applyThumbGeometry(released, isStillHovered ? THUMB_HOVER_THICKNESS : THUMB_THICKNESS);
+      thumb.style.background = isStillHovered ? ACTIVE_BG : REST_BG;
     }
     scheduleHide(released);
   };
@@ -388,20 +394,17 @@ export function initGlobalOverlayScrollbar(): () => void {
       document.documentElement.dir === 'rtl' ||
       getComputedStyle(el).direction === 'rtl';
 
-    // Vertical compact short draggable pill bar (skip repositioning while user drags this thumb)
+    // Vertical compact sleek pill bar (44px–96px)
     if (maxScrollY > 1 && (deltaY > 0 || deltaX === 0) && !(draggingAxis === 'v' && activeV?.el === el)) {
       const ratio = clientHeight / scrollHeight;
       const thumbH = Math.max(
         MIN_THUMB_LENGTH,
-        Math.min(MAX_THUMB_LENGTH, Math.round(clientHeight * ratio * 0.45))
+        Math.min(MAX_THUMB_LENGTH, Math.round(clientHeight * ratio))
       );
       const trackSpan = Math.max(0, rect.height - EDGE_INSET * 2 - thumbH);
       const progress = Math.max(0, Math.min(1, scrollTop / maxScrollY));
       const y = rect.top + EDGE_INSET + progress * trackSpan;
       const thickness = vHovering || draggingAxis === 'v' ? THUMB_HOVER_THICKNESS : THUMB_THICKNESS;
-      const x = isRTL
-        ? rect.left + EDGE_INSET
-        : rect.right - EDGE_INSET - thickness;
 
       activeV = {
         el,
@@ -414,22 +417,23 @@ export function initGlobalOverlayScrollbar(): () => void {
         trackSpan,
         maxScroll: maxScrollY,
         isRTL,
+        lastPos: y,
       };
 
       vThumb.style.zIndex = resolveThumbZIndex(el, isDoc);
-      vThumb.style.height = `${thumbH}px`;
-      vThumb.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+      vThumb.style.transition = SMOOTH_TRANSITION;
+      applyThumbGeometry('v', thickness, y);
       vThumb.style.opacity = '1';
       vThumb.style.pointerEvents = 'auto';
       scheduleHide('v');
     }
 
-    // Horizontal compact short draggable pill bar (skip repositioning while user drags this thumb)
+    // Horizontal compact sleek pill bar (44px–96px)
     if (maxScrollX > 1 && deltaX > 0 && !(draggingAxis === 'h' && activeH?.el === el)) {
       const ratio = clientWidth / scrollWidth;
       const thumbW = Math.max(
         MIN_THUMB_LENGTH,
-        Math.min(MAX_THUMB_LENGTH, Math.round(clientWidth * ratio * 0.45))
+        Math.min(MAX_THUMB_LENGTH, Math.round(clientWidth * ratio))
       );
       const trackSpan = Math.max(0, rect.width - EDGE_INSET * 2 - thumbW);
       const absLeft = Math.abs(scrollLeft);
@@ -438,7 +442,6 @@ export function initGlobalOverlayScrollbar(): () => void {
       const x = isRTL
         ? rect.right - EDGE_INSET - thumbW - progress * trackSpan
         : rect.left + EDGE_INSET + progress * trackSpan;
-      const y = rect.bottom - EDGE_INSET - thickness;
 
       activeH = {
         el,
@@ -451,18 +454,18 @@ export function initGlobalOverlayScrollbar(): () => void {
         trackSpan,
         maxScroll: maxScrollX,
         isRTL,
+        lastPos: x,
       };
 
       hThumb.style.zIndex = resolveThumbZIndex(el, isDoc);
-      hThumb.style.width = `${thumbW}px`;
-      hThumb.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+      hThumb.style.transition = SMOOTH_TRANSITION;
+      applyThumbGeometry('h', thickness, x);
       hThumb.style.opacity = '1';
       hThumb.style.pointerEvents = 'auto';
       scheduleHide('h');
     }
   };
 
-  // Immediately hide thumbs when their scroll container unmounts, hides, or route changes
   const validateActiveContainers = () => {
     if (activeV && !activeV.isDoc) {
       const r = activeV.el.getBoundingClientRect();
@@ -494,36 +497,36 @@ export function initGlobalOverlayScrollbar(): () => void {
     return origReplaceState.apply(this, args);
   };
 
-  const observer = new MutationObserver(() => {
+  const domObserver = new MutationObserver(() => {
     if (activeV || activeH) validateActiveContainers();
   });
   if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
-  } else {
-    window.addEventListener('DOMContentLoaded', () => {
-      if (document.body) observer.observe(document.body, { childList: true, subtree: true });
-    }, { once: true });
+    domObserver.observe(document.body, { childList: true, subtree: true });
   }
 
-  window.addEventListener('scroll', onScroll, { capture: true, passive: true });
-  window.addEventListener('pointermove', onPointerMove, { passive: true });
-  window.addEventListener('pointerup', onPointerUp, { passive: true });
-  window.addEventListener('pointercancel', onPointerUp, { passive: true });
+  window.addEventListener('scroll', onScroll, true);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   window.addEventListener('popstate', handleRouteOrDismiss);
   window.addEventListener('hashchange', handleRouteOrDismiss);
-  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('resize', handleRouteOrDismiss);
+  window.addEventListener('blur', handleRouteOrDismiss);
+  document.addEventListener('keydown', handleKeyDown, true);
 
   return () => {
-    observer.disconnect();
-    window.history.pushState = origPushState;
-    window.history.replaceState = origReplaceState;
     window.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
     window.removeEventListener('popstate', handleRouteOrDismiss);
     window.removeEventListener('hashchange', handleRouteOrDismiss);
-    window.removeEventListener('keydown', handleKeyDown);
+    window.removeEventListener('resize', handleRouteOrDismiss);
+    window.removeEventListener('blur', handleRouteOrDismiss);
+    document.removeEventListener('keydown', handleKeyDown, true);
+    domObserver.disconnect();
+    window.history.pushState = origPushState;
+    window.history.replaceState = origReplaceState;
     clearHideTimer('v');
     clearHideTimer('h');
     cancelDragRaf();

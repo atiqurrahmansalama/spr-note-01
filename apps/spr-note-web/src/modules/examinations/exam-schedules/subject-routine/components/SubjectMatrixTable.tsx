@@ -3,12 +3,13 @@ import DataTable, { Column } from '../../../../../components/ui/DataTable';
 import ActionMenu, { ActionMenuItem } from '../../../../../components/ui/ActionMenu';
 import { formatShortDateLabel } from '../../utils/examScheduleUtils';
 import {
+  AlertCircleIcon,
   CalendarIcon,
   ClockIcon,
   BookOpenIcon,
+  CopyIcon,
   SparklesIcon,
   HistoryIcon,
-  PlusIcon,
   EditIcon,
   TrashIcon,
   UserCheckIcon,
@@ -30,6 +31,11 @@ export default function SubjectMatrixTable({
   activeExam = null,
   filteredRows = [],
   showActions = true,
+  selectable = false,
+  selectedIds,
+  onSelectRow,
+  onSelectAll,
+  conflictMap,
   onEditRow,
   onOpenComponentModal,
   onDuplicateRow,
@@ -110,22 +116,42 @@ export default function SubjectMatrixTable({
         sortValue: (row: SubjectRoutineItem) => `${row.examDate || ''} ${row.startTime || ''}`,
         headerClassName: 'w-[18%] min-w-[130px]',
         className: 'w-[18%] min-w-[130px] align-middle',
-        render: (row: SubjectRoutineItem) => (
-          <div className="space-y-1 py-1">
-            <div className="flex items-center gap-1.5">
-              <CalendarIcon className="w-3.5 h-3.5 theme-accent shrink-0 opacity-85" />
-              <span className="font-bold text-xs theme-text-primary font-mono whitespace-nowrap">
-                {formatShortDateLabel(row.examDate)}
-              </span>
+        render: (row: SubjectRoutineItem) => {
+          const rowConflicts = conflictMap?.get(String(row.id)) || [];
+          const hasDanger = rowConflicts.some((c: any) => c.severity === 'danger');
+
+          return (
+            <div className="space-y-1 py-1">
+              <div className="flex items-center gap-1.5">
+                <CalendarIcon className="w-3.5 h-3.5 theme-accent shrink-0 opacity-85" />
+                <span className="font-bold text-xs theme-text-primary font-mono whitespace-nowrap">
+                  {formatShortDateLabel(row.examDate)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] theme-text-secondary font-mono">
+                <ClockIcon className="w-3 h-3 theme-text-secondary shrink-0 opacity-60" />
+                <span className="font-medium whitespace-nowrap">
+                  {row.startTime || '09:00 AM'} - {row.endTime || '11:00 AM'}
+                </span>
+              </div>
+              {rowConflicts.length > 0 && (
+                <div
+                  title={rowConflicts[0]?.message}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                    hasDanger
+                      ? 'theme-bg-danger-soft theme-danger'
+                      : 'theme-bg-warning-soft theme-warning'
+                  }`}
+                >
+                  <AlertCircleIcon className="w-3 h-3 shrink-0" />
+                  <span className="truncate max-w-[140px]">
+                    {rowConflicts[0]?.title || t('routineReadinessConflicts', 'Conflict')}
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] theme-text-secondary font-mono">
-              <ClockIcon className="w-3 h-3 theme-text-secondary shrink-0 opacity-60" />
-              <span className="font-medium whitespace-nowrap">
-                {row.startTime || '09:00 AM'} – {row.endTime || '11:00 AM'}
-              </span>
-            </div>
-          </div>
-        ),
+          );
+        },
       },
 
       // ─── 4. Paper Setter & Examiner ───────────────────────────────────────
@@ -278,7 +304,7 @@ export default function SubjectMatrixTable({
           if (onDuplicateRow) {
             actions.push({
               label: t('duplicateRoutineRow', 'Duplicate Routine Row'),
-              icon: PlusIcon,
+              icon: CopyIcon,
               onClick: () => onDuplicateRow(row),
             });
           }
@@ -312,14 +338,19 @@ export default function SubjectMatrixTable({
     }
 
     return list;
-  }, [isPreviousExamsEnabled, isBreakdownEnabled, activeExam, showActions, onEditRow, onOpenComponentModal, onDuplicateRow, onDeleteRow, t]);
+  }, [isPreviousExamsEnabled, isBreakdownEnabled, activeExam, showActions, conflictMap, onEditRow, onOpenComponentModal, onDuplicateRow, onDeleteRow, t]);
 
   return (
     <DataTable
       columns={columns as any}
       data={filteredRows}
       keyExtractor={(item: SubjectRoutineItem) => item.id}
-      selectable={false}
+      showIndex={true}
+      showSerial={true}
+      selectable={selectable}
+      selectedIds={selectedIds ? Array.from(selectedIds) : []}
+      onSelectRow={onSelectRow}
+      onSelectAll={onSelectAll}
       onRowClick={onEditRow ? (row: SubjectRoutineItem) => onEditRow(row) : undefined}
       emptyTitle={t('noRoutinesTitle', 'No Subject Routines Found')}
       emptySubMessage={t('noRoutinesSub', "Click 'Add Subject Routine' or 'Auto-Populate' to configure subject schedules.")}

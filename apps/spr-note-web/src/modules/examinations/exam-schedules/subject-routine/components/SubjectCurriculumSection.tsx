@@ -1,7 +1,9 @@
 import React from 'react';
 import CustomInput from '../../../../../components/ui/custom-input';
 import CustomSelect from '../../../../../components/ui/CustomSelect';
+import { DrawerSection } from '../../../../../components/layout';
 import { BookOpenIcon } from '../../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../../locales';
 import { SelectOption } from '../types';
 
 export interface SubjectCurriculumSectionProps {
@@ -14,8 +16,8 @@ export interface SubjectCurriculumSectionProps {
 
 /**
  * SubjectCurriculumSection
- * Handles Curriculum Book selection, Subject Examination Title, and Subject Code.
- * Streamlined Enterprise Section Headers (Zero Boxed Cards).
+ * Curriculum Book selection, Subject Examination Title, and Subject Code.
+ * Reuses DrawerSection with borderless container-responsive layout.
  */
 export default function SubjectCurriculumSection({
   formData,
@@ -24,16 +26,14 @@ export default function SubjectCurriculumSection({
   classMatchingBooks = [],
   handleBookChange,
 }: SubjectCurriculumSectionProps) {
-  return (
-    <div className="space-y-3.5 text-left">
-      <div className="flex items-center gap-2 pb-2 border-b theme-border">
-        <BookOpenIcon className="w-4 h-4 theme-accent shrink-0" />
-        <h3 className="text-xs font-bold uppercase tracking-wider theme-text-primary">
-          Subject & Curriculum Book
-        </h3>
-      </div>
+  const { t } = useExamSchedulesTranslation();
 
-      <div className="space-y-3.5 pt-1">
+  return (
+    <DrawerSection
+      icon={BookOpenIcon}
+      title={t('colCurriculumSubject', 'Subject & Curriculum Book')}
+    >
+      <div className="space-y-3.5 text-start">
         <CustomSelect
           label="Curriculum Textbook"
           value={formData.curriculumBookId || (formData.subjectName ? 'CUSTOM' : '')}
@@ -70,6 +70,6 @@ export default function SubjectCurriculumSection({
           </div>
         </div>
       </div>
-    </div>
+    </DrawerSection>
   );
 }

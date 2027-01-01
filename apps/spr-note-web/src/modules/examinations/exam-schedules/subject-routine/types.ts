@@ -119,6 +119,7 @@ export interface SubjectRoutineStudioViewProps {
   matrixState?: any;
   initialExamId?: string | null;
   onToggleViewMode?: (() => void) | null;
+  onViewModeChange?: ((mode: 'table' | 'studio' | 'timeline') => void) | null;
   onNavigateToExamSessions?: (() => void) | null;
   onPrint?: (() => void) | null;
   actionMenuItems?: ActionMenuItem[];
@@ -189,6 +190,11 @@ export interface SubjectMatrixTableProps {
   activeExam?: any;
   filteredRows?: SubjectRoutineItem[];
   showActions?: boolean;
+  selectable?: boolean;
+  selectedIds?: Set<string> | string[];
+  onSelectRow?: (id: string, item?: SubjectRoutineItem, checked?: boolean) => void;
+  onSelectAll?: (ids: string[], checked: boolean) => void;
+  conflictMap?: Map<string, any[]>;
   onEditRow?: (item: SubjectRoutineItem) => void;
   onOpenComponentModal?: (item: SubjectRoutineItem) => void;
   onDuplicateRow?: (item: SubjectRoutineItem) => void;

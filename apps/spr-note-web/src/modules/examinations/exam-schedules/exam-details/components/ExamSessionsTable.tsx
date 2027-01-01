@@ -279,12 +279,13 @@ export default function ExamSessionsTable({
       {
         key: 'actions',
         title: t('colActions', 'Actions'),
-        align: 'right',
-        headerClassName: 'w-14 text-end',
-        className: 'w-14 text-end align-middle',
+        sticky: false,
+        align: 'center',
+        headerClassName: 'w-14 text-center !bg-transparent',
+        className: 'w-14 text-center align-middle !bg-transparent',
         render: (exam) => (
           <div
-            className="flex justify-end"
+            className="flex justify-center"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
@@ -311,7 +312,7 @@ export default function ExamSessionsTable({
                 },
                 { divider: true },
                 {
-                  label: t('subjectRoutineMatrix', 'Subject Routine Matrix'),
+                  label: t('subjectRoutineMatrix', 'Subject Routine'),
                   icon: BookOpenIcon,
                   onClick: () => onNavigateToMatrix(exam.id),
                 },
@@ -393,7 +394,7 @@ export default function ExamSessionsTable({
           return (
             <DataTable
               nested={true}
-              hideHeader={true}
+              hideHeader={false}
               compact={false}
               transparent={true}
               sortable={false}
@@ -408,6 +409,7 @@ export default function ExamSessionsTable({
               onRowClick={(exam) => onViewDetails(exam)}
               renderExpandedFooter={(exam) => (
                 <ExamLifecyclePipeline
+                  key={`${exam.id}-${exam.status || ''}-${exam.updatedAt || ''}-${exam.publishDate || ''}`}
                   exam={exam}
                   showLabel={true}
                   onClick={(e) => {

@@ -1,5 +1,5 @@
 /**
- * examinations/auto-populate/index.js
+ * examinations/auto-populate/index.ts
  * Domain Auto-Populate Plugin Module for Examinations.
  * Registers domain generators with the universal AutoPopulateEngine.
  */
@@ -9,7 +9,6 @@ import examRoutineGenerator from './examRoutineGenerator';
 import invigilationRosterGenerator from './invigilationRosterGenerator';
 import markEntrySheetGenerator from './markEntrySheetGenerator';
 
-// Register examination domain generator plugins
 autoPopulateEngine.register(examRoutineGenerator);
 autoPopulateEngine.register(invigilationRosterGenerator);
 autoPopulateEngine.register(markEntrySheetGenerator);

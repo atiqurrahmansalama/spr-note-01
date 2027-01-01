@@ -1,10 +1,10 @@
 /**
- * invigilationRosterGenerator.js
+ * invigilationRosterGenerator.ts
  * Enterprise Domain Generator for Examination Hall Invigilator Duty Roster.
  * Automatically distributes, balances, and rotates faculty hall supervision duties across exam dates & shifts.
- * 
+ *
  * Follows SPR Note Enterprise Engineering Guidelines:
- * - 100% Zero Hardcoded Logic: dynamic staff harvesting from context, API, and active stores
+ * - Zero Hardcoded Logic: dynamic staff harvesting from context, API, and active stores
  * - Supports multiple duty strategies: BALANCED_ROTATION, SUBJECT_TEACHER_EXCLUSION, SPECIFIC_TEACHER, CLEAR_ALL
  * - Supports conflict & overwrite policies: REPLACE vs FILL_EMPTY_ONLY
  * - Synchronizes with activeExam.dutyRoster and all subject routine entries in examStore
@@ -16,7 +16,67 @@ import BaseGenerator from '@/utils/auto-populate/BaseGenerator';
 import { balanceDailyGuardByDateShift } from '@/utils/auto-populate/workloadBalancer';
 import { examStore } from '@/stores/examStore';
 import { readJSON } from '@/stores/coreStore';
-import { generateDateRange, formatShortDateLabel } from '@/modules/examinations/exam-schedules/utils/examScheduleUtils';
+import { generateDateRange } from '@/modules/examinations/exam-schedules/utils/examScheduleUtils';
+
+export interface InvigilationTeacherItem {
+  id: string;
+  name: string;
+  departmentId?: string | number;
+  raw?: Record<string, any>;
+}
+
+export interface InvigilationDutySlot {
+  date: string;
+  shiftId: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  existingInvigilatorId: string;
+  existingInvigilatorName: string;
+  existingRoomNo: string;
+  subjects: string[];
+  subjectTeacherIds: string[];
+}
+
+export interface InvigilationRosterContext {
+  tenantId?: string;
+  activeExam?: Record<string, any> | null;
+  teachers?: Array<Record<string, any>>;
+  examShifts?: Array<{ id: string; name: string; startTime: string; endTime: string }>;
+  dutySlots?: Array<Record<string, any>>;
+  [key: string]: any;
+}
+
+export interface InvigilationRosterOptions {
+  invigilatorStrategy?: 'BALANCED_ROTATION' | 'SUBJECT_TEACHER_EXCLUSION' | 'SPECIFIC_TEACHER' | 'CLEAR_ALL';
+  invigilatorTeacherId?: string;
+  invigilatorTeacherName?: string;
+  overwriteMode?: 'REPLACE' | 'FILL_EMPTY_ONLY';
+  roomNo?: string;
+  [key: string]: any;
+}
+
+export interface InvigilationPreviewSlot {
+  id: string;
+  examDate: string;
+  shiftId: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  invigilatorId: string;
+  invigilatorName: string;
+  previousInvigilatorId: string;
+  previousInvigilatorName: string;
+  roomNo: string;
+  subjects: string[];
+}
+
+export interface InvigilationDutyRecord {
+  invigilatorId: string;
+  invigilatorName: string;
+  roomNo: string;
+  notes: string;
+}
 
 export class InvigilationRosterGenerator extends BaseGenerator {
   constructor() {
@@ -36,7 +96,7 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     });
   }
 
-  getSchema(context = {}) {
+  getSchema(context: InvigilationRosterContext = {}) {
     const { activeExam = null } = context;
     return {
       title: 'Auto-Populate Invigilation Roster',
@@ -99,11 +159,11 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     };
   }
 
-  validate(context = {}, options = {}) {
+  validate(context: InvigilationRosterContext = {}, options: InvigilationRosterOptions = {}) {
     const { activeExam } = context;
     const { invigilatorStrategy = 'BALANCED_ROTATION', invigilatorTeacherId = '' } = options;
-    const errors = [];
-    const warnings = [];
+    const errors: string[] = [];
+    const warnings: string[] = [];
 
     if (!activeExam || !activeExam.id) {
       errors.push('No active examination session selected.');
@@ -114,7 +174,7 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     }
 
     const tenantId = context.tenantId || 'default';
-    const storedSubjects = activeExam?.id ? (examStore.getExamSubjects(tenantId, activeExam.id) || []) : [];
+    const storedSubjects = activeExam?.id ? examStore.getExamSubjects(tenantId, activeExam.id) || [] : [];
     const hasScheduleDays = Array.isArray(activeExam?.scheduleDays) && activeExam.scheduleDays.length > 0;
     const hasDateRange = Boolean(activeExam?.startDate && activeExam?.endDate);
 
@@ -129,7 +189,7 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     };
   }
 
-  simulate(context = {}, options = {}) {
+  simulate(context: InvigilationRosterContext = {}, options: InvigilationRosterOptions = {}) {
     const { tenantId = 'default', activeExam, teachers = [], examShifts = [], dutySlots = [] } = context;
     const {
       invigilatorStrategy = 'BALANCED_ROTATION',
@@ -140,9 +200,12 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     } = options;
 
     // ── 1. Dynamically Harvest & Normalize Teaching Staff Pool ───────────────
-    const rawStaffList = (Array.isArray(teachers) && teachers.length > 0)
-      ? teachers
-      : (typeof window !== 'undefined' ? readJSON(`spr_staff_cache_${tenantId}`, []) : []);
+    const rawStaffList: Array<Record<string, any>> =
+      Array.isArray(teachers) && teachers.length > 0
+        ? teachers
+        : typeof window !== 'undefined'
+        ? readJSON(`spr_staff_cache_${tenantId}`, [])
+        : [];
 
     const teachingStaff = rawStaffList.filter((t) => {
       const type = t.staff_type || t.type;
@@ -151,33 +214,55 @@ export class InvigilationRosterGenerator extends BaseGenerator {
 
     const effectiveStaffList = teachingStaff.length > 0 ? teachingStaff : rawStaffList;
 
-    let teacherPool = effectiveStaffList.map((t) => {
-      const name = (
-        t.name_en ||
-        t.name ||
-        t.full_name ||
-        (t.first_name ? `${t.first_name} ${t.last_name || ''}`.trim() : '') ||
-        (t.user ? `${t.user.first_name || ''} ${t.user.last_name || ''}`.trim() || t.user.username : '') ||
-        t.user_name ||
-        t.username ||
-        (t.employee_id ? `Teacher (${t.employee_id})` : `Teacher #${t.id || '1'}`)
-      );
-      return {
-        id: String(t.id || t.user_id || t.userId || (typeof t.user === 'object' ? t.user?.id : t.user) || ''),
-        name: name || 'Teacher',
-        departmentId: t.department_id || (typeof t.department === 'object' ? t.department?.id : t.department) || '',
-        raw: t,
-      };
-    }).filter((t) => t.id && t.name);
+    let teacherPool: InvigilationTeacherItem[] = effectiveStaffList
+      .map((t) => {
+        const name =
+          t.name_en ||
+          t.name ||
+          t.full_name ||
+          (t.first_name ? `${t.first_name} ${t.last_name || ''}`.trim() : '') ||
+          (t.user ? `${t.user.first_name || ''} ${t.user.last_name || ''}`.trim() || t.user.username : '') ||
+          t.user_name ||
+          t.username ||
+          (t.employee_id ? `Teacher (${t.employee_id})` : `Teacher #${t.id || '1'}`);
+        return {
+          id: String(t.id || t.user_id || t.userId || (typeof t.user === 'object' ? t.user?.id : t.user) || ''),
+          name: String(name || 'Teacher'),
+          departmentId: t.department_id || (typeof t.department === 'object' ? t.department?.id : t.department) || '',
+          raw: t,
+        };
+      })
+      .filter((t) => t.id && t.name);
 
     // Fallback: Harvest assigned teachers from curriculum books
     if (teacherPool.length === 0) {
-      const harvested = [];
-      const allBooks = typeof window !== 'undefined' ? readJSON(`spr_curriculum_syllabus_${tenantId}`, []) : [];
+      const harvested: InvigilationTeacherItem[] = [];
+      const allBooks: Array<Record<string, any>> =
+        typeof window !== 'undefined' ? readJSON(`spr_curriculum_syllabus_${tenantId}`, []) : [];
       allBooks.forEach((b) => {
         const rawTeacher = b.teacher;
-        const tId = String(b.teacherId || b.teacher_id || b.assignedTeacherId || (typeof rawTeacher === 'object' ? (rawTeacher?.id || rawTeacher?.user_id) : (typeof rawTeacher === 'number' ? String(rawTeacher) : '')) || '');
-        const tName = b.teacherName || b.teacher_name || b.assignedTeacherName || (typeof rawTeacher === 'object' ? (rawTeacher?.name || rawTeacher?.name_en || rawTeacher?.full_name) : (typeof rawTeacher === 'string' && isNaN(Number(rawTeacher)) ? rawTeacher : ''));
+        const tId = String(
+          b.teacherId ||
+            b.teacher_id ||
+            b.assignedTeacherId ||
+            (typeof rawTeacher === 'object'
+              ? rawTeacher?.id || rawTeacher?.user_id
+              : typeof rawTeacher === 'number'
+              ? String(rawTeacher)
+              : '') ||
+            ''
+        );
+        const tName = String(
+          b.teacherName ||
+            b.teacher_name ||
+            b.assignedTeacherName ||
+            (typeof rawTeacher === 'object'
+              ? rawTeacher?.name || rawTeacher?.name_en || rawTeacher?.full_name
+              : typeof rawTeacher === 'string' && isNaN(Number(rawTeacher))
+              ? rawTeacher
+              : '') ||
+            ''
+        );
 
         if (tName && !harvested.some((h) => h.name.toLowerCase() === tName.toLowerCase())) {
           harvested.push({
@@ -193,12 +278,18 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     }
 
     // ── 2. Resolve Active Shifts ──────────────────────────────────────────────
-    const resolvedShifts = (Array.isArray(examShifts) && examShifts.length > 0)
-      ? examShifts
-      : (Array.isArray(activeExam?.shifts) && activeExam.shifts.length > 0)
-        ? activeExam.shifts
+    const resolvedShifts: Array<{ id: string; name: string; startTime: string; endTime: string }> =
+      Array.isArray(examShifts) && examShifts.length > 0
+        ? [...examShifts]
+        : Array.isArray(activeExam?.shifts) && activeExam.shifts.length > 0
+        ? [...activeExam.shifts]
         : [
-            { id: 'shift_1', name: 'Shift 1 (Morning)', startTime: activeExam?.defaultStartTime || '09:00 AM', endTime: activeExam?.defaultEndTime || '11:00 AM' },
+            {
+              id: 'shift_1',
+              name: 'Shift 1 (Morning)',
+              startTime: activeExam?.defaultStartTime || '09:00 AM',
+              endTime: activeExam?.defaultEndTime || '11:00 AM',
+            },
           ];
 
     if (activeExam?.hasSecondShift || activeExam?.secondStartTime) {
@@ -213,8 +304,10 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     }
 
     // ── 3. Harvest All Unique Exam Date & Shift Duty Slots ─────────────────────
-    const slotMap = new Map();
-    const storedSubjects = activeExam?.id ? (examStore.getExamSubjects(tenantId, activeExam.id) || []) : [];
+    const slotMap = new Map<string, InvigilationDutySlot>();
+    const storedSubjects: Array<Record<string, any>> = activeExam?.id
+      ? examStore.getExamSubjects(tenantId, activeExam.id) || []
+      : [];
 
     // 3a. Ingest existing duty slots passed via context
     if (Array.isArray(dutySlots) && dutySlots.length > 0) {
@@ -238,11 +331,14 @@ export class InvigilationRosterGenerator extends BaseGenerator {
 
     // 3b. Ingest from activeExam.scheduleDays
     if (activeExam?.scheduleDays && Array.isArray(activeExam.scheduleDays)) {
-      activeExam.scheduleDays.forEach((d) => {
+      activeExam.scheduleDays.forEach((d: Record<string, any>) => {
         if (d.type !== 'PREPARATION_GAP' && d.type !== 'EXAM_BREAK') {
-          const shiftCount = typeof d.shiftCount === 'number'
-            ? Math.max(1, Math.min(d.shiftCount, resolvedShifts.length))
-            : (d.type === 'DUAL_EXAM' ? Math.min(2, resolvedShifts.length) : 1);
+          const shiftCount =
+            typeof d.shiftCount === 'number'
+              ? Math.max(1, Math.min(d.shiftCount, resolvedShifts.length))
+              : d.type === 'DUAL_EXAM'
+              ? Math.min(2, resolvedShifts.length)
+              : 1;
 
           resolvedShifts.slice(0, shiftCount).forEach((shift) => {
             const key = `${d.date}___${shift.id}`;
@@ -315,7 +411,7 @@ export class InvigilationRosterGenerator extends BaseGenerator {
 
     // 3d. Fallback date range if slot map is empty
     if (slotMap.size === 0) {
-      let dates = [];
+      let dates: string[] = [];
       if (activeExam?.startDate && activeExam?.endDate) {
         dates = generateDateRange(activeExam.startDate, activeExam.endDate);
       }
@@ -357,9 +453,9 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     });
 
     // ── 4. Apply Multi-Strategy Invigilator Distribution ──────────────────────
-    const guardMap = balanceDailyGuardByDateShift(slots, teacherPool);
-    const updatedRoster = {};
-    const previewSlots = [];
+    const guardMap: Map<string, InvigilationTeacherItem> = balanceDailyGuardByDateShift(slots, teacherPool);
+    const updatedRoster: Record<string, InvigilationDutyRecord> = {};
+    const previewSlots: InvigilationPreviewSlot[] = [];
     let rotationIndex = 0;
 
     slots.forEach((slot) => {
@@ -369,7 +465,6 @@ export class InvigilationRosterGenerator extends BaseGenerator {
       let invId = '';
       let invName = '';
 
-      // Check if we should preserve existing assignment
       if (overwriteMode === 'FILL_EMPTY_ONLY' && prevId) {
         invId = prevId;
         invName = prevName;
@@ -381,7 +476,6 @@ export class InvigilationRosterGenerator extends BaseGenerator {
         invId = String(invigilatorTeacherId || (matched ? matched.id : ''));
         invName = invigilatorTeacherName || matched?.name || (invId ? `Teacher #${invId}` : '');
       } else if (invigilatorStrategy === 'SUBJECT_TEACHER_EXCLUSION') {
-        // Find a teacher in the pool who is NOT a subject teacher for this slot
         const candidates = teacherPool.filter((t) => !slot.subjectTeacherIds.includes(String(t.id)));
         const effectiveCandidates = candidates.length > 0 ? candidates : teacherPool;
 
@@ -390,12 +484,8 @@ export class InvigilationRosterGenerator extends BaseGenerator {
           rotationIndex++;
           invId = String(teacher.id);
           invName = teacher.name;
-        } else {
-          invId = '';
-          invName = '';
         }
       } else {
-        // BALANCED_ROTATION (Default)
         const guard = guardMap.get(slotKey);
         invId = guard?.id || '';
         invName = guard?.name || '';
@@ -428,9 +518,11 @@ export class InvigilationRosterGenerator extends BaseGenerator {
 
     // ── 5. Generate Diff Metrics ──────────────────────────────────────────────
     const toCreate = previewSlots.filter((s) => s.invigilatorId && !s.previousInvigilatorId);
-    const toUpdate = previewSlots.filter((s) => s.invigilatorId && s.previousInvigilatorId && s.invigilatorId !== s.previousInvigilatorId);
+    const toUpdate = previewSlots.filter(
+      (s) => s.invigilatorId && s.previousInvigilatorId && s.invigilatorId !== s.previousInvigilatorId
+    );
     const toRemove = previewSlots.filter((s) => !s.invigilatorId && s.previousInvigilatorId);
-    const preserved = previewSlots.filter((s) => s.previousInvigilatorId && (s.invigilatorId === s.previousInvigilatorId));
+    const preserved = previewSlots.filter((s) => s.previousInvigilatorId && s.invigilatorId === s.previousInvigilatorId);
 
     return {
       domainKey: this.domainKey,
@@ -455,27 +547,29 @@ export class InvigilationRosterGenerator extends BaseGenerator {
     };
   }
 
-  execute(context = {}, options = {}, simulationResult = null) {
+  execute(
+    context: InvigilationRosterContext = {},
+    options: InvigilationRosterOptions = {},
+    simulationResult: any = null
+  ) {
     const { tenantId = 'default', activeExam } = context;
     if (!activeExam || !activeExam.id) {
       throw new Error('Active exam session is missing.');
     }
 
     const sim = simulationResult || this.simulate(context, options);
-    const updatedRoster = sim.rosterMap || {};
+    const updatedRoster: Record<string, InvigilationDutyRecord> = sim.rosterMap || {};
 
     // 1. Update session-level duty roster in examStore
     examStore.updateExam(tenantId, activeExam.id, { dutyRoster: updatedRoster });
 
     // 2. Synchronize all matching subject routine rows in examStore
-    const currentRows = examStore.getExamSubjects(tenantId, activeExam.id) || [];
-    let syncedCount = 0;
+    const currentRows: Array<Record<string, any>> = examStore.getExamSubjects(tenantId, activeExam.id) || [];
 
     const updatedRows = currentRows.map((r) => {
       const key = `${r.examDate}___${r.shiftId || 'shift_1'}`;
       const duty = updatedRoster[key];
       if (duty) {
-        syncedCount++;
         return {
           ...r,
           invigilatorId: duty.invigilatorId || '',
@@ -503,4 +597,3 @@ export class InvigilationRosterGenerator extends BaseGenerator {
 
 export const invigilationRosterGenerator = new InvigilationRosterGenerator();
 export default invigilationRosterGenerator;
-

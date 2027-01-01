@@ -425,11 +425,11 @@ export default function QuickActionsWidget({
         )}
       </div>
 
-      {/* Configure Display Limits Modal */}
+      {/* Configure Display Limits Modal (Compact) */}
       <Modal
         isOpen={isLimitsModalOpen}
         onClose={() => setIsLimitsModalOpen(false)}
-        size="md"
+        size="sm"
         icon={AdjustmentsHorizontalIcon}
         title={t('displayLimitsTitle', 'Quick Command Desk Display Limits')}
         subtitle={t('displayLimitsSub', 'Choose how many Pinned Shortcuts and Recently Visited Pages appear on this widget.')}
@@ -437,7 +437,7 @@ export default function QuickActionsWidget({
           <div className="flex items-center justify-end gap-2 w-full">
             <CustomButton
               type="button"
-              variant="ghost"
+              variant="card"
               size="sm"
               onClick={() => setIsLimitsModalOpen(false)}
             >
@@ -454,98 +454,44 @@ export default function QuickActionsWidget({
           </div>
         }
       >
-        <form onSubmit={handleSaveLimits} className="space-y-4 @container">
-          {/* Pinned Shortcuts Count */}
-          <div className="p-4 theme-radius-card theme-bg-app space-y-3 border-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-[var(--accent-main)]/12 theme-accent flex items-center justify-center">
-                  <PinIcon className="w-3.5 h-3.5" />
-                </div>
-                <span className="text-xs font-bold theme-text-primary">
-                  {t('pinnedShortcuts', 'Pinned Shortcuts')}
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-[var(--accent-main)]/12 theme-accent">
-                {formatNumber(Math.max(1, Number(draftMaxPinned) || 6))}
+        <form onSubmit={handleSaveLimits} className="grid grid-cols-2 gap-3 text-start">
+          {/* Pinned Shortcuts Limit */}
+          <div className="p-3 rounded-2xl theme-bg-app space-y-2 border-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <PinIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span className="text-xs font-bold theme-text-primary truncate">
+                {t('pinnedShortcuts', 'Pinned Shortcuts')}
               </span>
             </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {[3, 4, 6].map((preset) => {
-                const isSelected = Number(draftMaxPinned) === preset;
-                return (
-                  <button
-                    key={`pin-preset-${preset}`}
-                    type="button"
-                    onClick={() => setDraftMaxPinned(String(preset))}
-                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer border-0 transition-all tabular-nums ${
-                      isSelected
-                        ? 'theme-bg-accent theme-accent-text shadow-xs'
-                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/40'
-                    }`}
-                  >
-                    {formatNumber(preset)}
-                  </button>
-                );
-              })}
-            </div>
-
             <CustomInput
               type="number"
               variant="card"
               min={1}
               max={15}
-              label={t('customLimitLabelCompact', 'Custom limit (1-15)')}
+              allowDecimals={false}
               value={draftMaxPinned}
               onChange={(val: string) => setDraftMaxPinned(val)}
+              aria-label={t('pinnedShortcuts', 'Pinned Shortcuts')}
             />
           </div>
 
-          {/* Recently Visited Pages Count */}
-          <div className="p-4 theme-radius-card theme-bg-app space-y-3 border-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-[var(--accent-main)]/12 theme-accent flex items-center justify-center">
-                  <ClockIcon className="w-3.5 h-3.5" />
-                </div>
-                <span className="text-xs font-bold theme-text-primary">
-                  {t('recentPages', 'Recently Visited')}
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-[var(--accent-main)]/12 theme-accent">
-                {formatNumber(Math.max(1, Number(draftMaxRecents) || 6))}
+          {/* Recently Visited Limit */}
+          <div className="p-3 rounded-2xl theme-bg-app space-y-2 border-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <ClockIcon className="w-3.5 h-3.5 theme-accent shrink-0" />
+              <span className="text-xs font-bold theme-text-primary truncate">
+                {t('recentPages', 'Recently Visited')}
               </span>
             </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {[3, 4, 6].map((preset) => {
-                const isSelected = Number(draftMaxRecents) === preset;
-                return (
-                  <button
-                    key={`recent-preset-${preset}`}
-                    type="button"
-                    onClick={() => setDraftMaxRecents(String(preset))}
-                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer border-0 transition-all tabular-nums ${
-                      isSelected
-                        ? 'theme-bg-accent theme-accent-text shadow-xs'
-                        : 'theme-bg-surface theme-text-secondary hover:theme-text-primary hover:theme-bg-elevated/40'
-                    }`}
-                  >
-                    {formatNumber(preset)}
-                  </button>
-                );
-              })}
-            </div>
-
             <CustomInput
               type="number"
               variant="card"
               min={1}
               max={10}
-              label={t('customRecentsLimitLabelCompact', 'Custom limit (1-10)')}
+              allowDecimals={false}
               value={draftMaxRecents}
               onChange={(val: string) => setDraftMaxRecents(val)}
+              aria-label={t('recentPages', 'Recently Visited')}
             />
           </div>
         </form>

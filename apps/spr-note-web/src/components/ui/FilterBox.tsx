@@ -144,6 +144,9 @@ export interface FilterBoxProps {
   /** Primary left-aligned action controls rendered before the Reset button */
   footerActions?: React.ReactNode;
 
+  /** Right-aligned action controls rendered in the footer before More/ActionMenu */
+  footerRightActions?: React.ReactNode;
+
   /** Overflow 3-dot ActionMenu rendered strictly as the rightmost control in the footer toolbar */
   actionMenu?: React.ReactNode;
 
@@ -190,6 +193,7 @@ export default function FilterBox({
   isRefreshing = false,
   refreshLabel,
   footerActions,
+  footerRightActions,
   actionMenu,
   inlineActions = false,
   children,
@@ -320,6 +324,7 @@ export default function FilterBox({
   const hasFooterControls =
     (collapsible && hasSecondary) ||
     Boolean(footerActions) ||
+    Boolean(footerRightActions) ||
     Boolean(actionMenu) ||
     ((hasActiveFilters || effectiveCount > 0) && Boolean(effectiveReset));
 
@@ -335,6 +340,7 @@ export default function FilterBox({
               {renderResetButton()}
             </div>
             <div className="flex items-center gap-2 flex-wrap ms-auto @[760px]:ms-0">
+              {footerRightActions}
               {renderMoreButton()}
               {actionMenu}
             </div>
@@ -377,6 +383,7 @@ export default function FilterBox({
             {renderResetButton()}
           </div>
           <div className="flex items-center gap-2 flex-wrap ms-auto">
+            {footerRightActions}
             {renderMoreButton()}
             {actionMenu}
           </div>

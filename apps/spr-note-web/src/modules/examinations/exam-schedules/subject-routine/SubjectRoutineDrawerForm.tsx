@@ -1,6 +1,8 @@
 import React from 'react';
-import { DrawerContainer, DrawerBanner, DrawerFooter } from '../../../../components/layout';
-import { AcademicCapIcon } from '../../../../components/ui/Icons';
+import CustomButton from '../../../../components/ui/CustomButton';
+import { DrawerContainer, DrawerFooter } from '../../../../components/layout';
+import { AcademicCapIcon, CheckIcon } from '../../../../components/ui/Icons';
+import { useExamSchedulesTranslation } from '../../locales';
 import useSubjectRoutineForm from './hooks/useSubjectRoutineForm';
 import { SubjectRoutineDrawerFormProps } from './types';
 
@@ -11,18 +13,9 @@ import SubjectEvaluationSection from './components/SubjectEvaluationSection';
 
 /**
  * SubjectRoutineDrawerForm
- * Enterprise Right Sidebar Drawer Form for Creating and Editing Exam Subject Routines.
- * Modularized Architecture:
- * - State and validation encapsulated in `useSubjectRoutineForm`
- * - Academic Scope & Invigilation in `SubjectAcademicScopeSection`
- * - Curriculum & Subject Title in `SubjectCurriculumSection`
- * - Schedule & Timing in `SubjectScheduleTimingSection`
- * - Evaluation, Breakdown & Previous Exams Merger in `SubjectEvaluationSection`
- * Follows SPR Note Enterprise Engineering Guidelines:
- * - 100% Theme Tokens & Zero Hardcoded Colors
- * - Container Queries (@container, @[480px]:grid-cols-2)
- * - Zero double-padding (padding="none")
- * - Streamlined Section Separation (No boxed cards)
+ * Borderless soft-surface Right Sidebar Drawer Form for Creating and Editing Exam Subject Routines.
+ * Follows Rules 5, 14, and 17: zero double-padding, @container grids, DrawerSection reuse,
+ * live auto-save badge, and theme-token surface layering.
  */
 export default function SubjectRoutineDrawerForm({
   mode = 'add',
@@ -35,6 +28,8 @@ export default function SubjectRoutineDrawerForm({
   onSave,
   onCancel,
 }: SubjectRoutineDrawerFormProps) {
+  const { t } = useExamSchedulesTranslation();
+
   const {
     isEditMode,
     isBreakdownEnabledOnExam,
@@ -76,18 +71,40 @@ export default function SubjectRoutineDrawerForm({
     onSave,
   });
 
+  const examNameLabel =
+    typeof activeExam?.name === 'string'
+      ? activeExam.name
+      : activeExam?.name?.en || '';
+
   return (
     <DrawerContainer padding="none" spacing="none">
-      <form onSubmit={handleSubmit} className="@container p-4 @[480px]:p-6 space-y-6 text-left">
-        {/* Top Context Banner */}
-        <DrawerBanner
-          icon={AcademicCapIcon}
-          title={isEditMode ? `Edit Subject: ${formData.subjectName || 'Subject Routine'}` : 'Add New Subject Routine'}
-          subtitle={activeExam ? `Exam Session: ${activeExam.name} (${activeExam.academicYearName || 'Term'})` : 'Institutional Examination Routine'}
-          badge={isEditMode ? 'Edit Mode' : 'New Routine'}
-        />
+      <form onSubmit={handleSubmit} className="@container space-y-6 pt-1 pb-2 text-start">
+        {/* Borderless Context Header Card */}
+        <div className="p-4 rounded-3xl theme-bg-surface border-0 shadow-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-2xl theme-bg-accent-soft theme-accent flex items-center justify-center shrink-0">
+              <AcademicCapIcon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold theme-text-primary truncate">
+                {isEditMode
+                  ? formData.subjectName || t('editRoutineRow', 'Edit Subject Routine')
+                  : t('addSubjectRoutine', 'Add Subject Routine')}
+              </div>
+              <div className="text-[11px] theme-text-secondary truncate">
+                {examNameLabel
+                  ? `${examNameLabel}${activeExam?.academicYearName ? ` · ${activeExam.academicYearName}` : ''}`
+                  : t('tabRoutine', 'Subject Routine')}
+              </div>
+            </div>
+          </div>
 
-        {/* ─── SECTION 1: Academic Scope & Location (Dept, Class, Section, Hall, Invigilator) ─── */}
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold theme-bg-accent-soft theme-accent shrink-0">
+            {isEditMode ? t('editExamination', 'Edit') : t('routineUnscheduledScheduleBtn', 'New')}
+          </span>
+        </div>
+
+        {/* Section 1: Academic Scope, Hall & Invigilation */}
         <SubjectAcademicScopeSection
           formData={formData}
           setFormData={setFormData}
@@ -97,7 +114,7 @@ export default function SubjectRoutineDrawerForm({
           handleSectionChange={handleSectionChange}
         />
 
-        {/* ─── SECTION 2: Subject & Curriculum Book ─────────────────────────── */}
+        {/* Section 2: Subject & Curriculum Book */}
         <SubjectCurriculumSection
           formData={formData}
           setFormData={setFormData}
@@ -106,7 +123,7 @@ export default function SubjectRoutineDrawerForm({
           handleBookChange={handleBookChange}
         />
 
-        {/* ─── SECTION 3: Schedule & Shift Timing ───────────────────────────── */}
+        {/* Section 3: Schedule & Shift Timing */}
         <SubjectScheduleTimingSection
           formData={formData}
           setFormData={setFormData}
@@ -116,7 +133,7 @@ export default function SubjectRoutineDrawerForm({
           handleShiftChange={handleShiftChange}
         />
 
-        {/* ─── SECTION 4: Marks Breakdown & Previous Exams Marks Merger ─────── */}
+        {/* Section 4: Marks Breakdown & Previous Exams Merger */}
         <SubjectEvaluationSection
           formData={formData}
           setFormData={setFormData}
@@ -135,17 +152,30 @@ export default function SubjectRoutineDrawerForm({
           handleUpdatePreviousExamWeight={handleUpdatePreviousExamWeight}
         />
 
-        {/* ─── Drawer Action Footer ─────────────────────────────────────────── */}
+        {/* Borderless Drawer Footer */}
         <DrawerFooter
-          onCancel={onCancel}
-          cancelLabel="Cancel"
-          onSubmit={true}
-          onSave={handleSubmit}
           autoSaveStatus={autoSaveStatus}
           lastSavedAt={lastSavedAt}
-          saveLabel={isEditMode ? 'Update Subject Routine' : 'Create Subject Routine'}
-          isSaveDisabled={isBreakdownEnabledOnExam && breakdownEnabled && !isMarksSumBalanced}
-        />
+          showAutoSave={Boolean(lastSavedAt)}
+          className="!mt-2 !pt-4 border-t-0"
+        >
+          <div className="flex items-center justify-between gap-3 w-full">
+            <CustomButton type="button" variant="card" size="md" onClick={onCancel}>
+              {t('examFormCancel', 'Cancel')}
+            </CustomButton>
+            <CustomButton
+              type="submit"
+              variant="primary"
+              size="md"
+              icon={CheckIcon}
+              disabled={isBreakdownEnabledOnExam && breakdownEnabled && !isMarksSumBalanced}
+            >
+              {isEditMode
+                ? t('editRoutineRow', 'Update Subject Routine')
+                : t('addSubjectRoutine', 'Create Subject Routine')}
+            </CustomButton>
+          </div>
+        </DrawerFooter>
       </form>
     </DrawerContainer>
   );

@@ -19,7 +19,10 @@ import { examStore } from '@/stores/examStore';
 import { getSavedTemplatesForScope } from '../../../../components/print/scopeTemplateStore';
 import { SUBJECT_ROUTINE_SCOPE_ID, buildSubjectRoutineReportData } from './subjectRoutineDocLabKeys';
 import SubjectRoutinePrintModal from './SubjectRoutinePrintModal';
-import { getExamScheduleLockState } from '../utils/scheduleConflictEngine';
+import {
+  detectSharedRoutineConflicts,
+  getExamScheduleLockState,
+} from '../utils/scheduleConflictEngine';
 import { useExamSchedulesTranslation } from '../../locales';
 import { SubjectRoutineItem, SubjectRoutineMatrixViewProps } from './types';
 
@@ -98,6 +101,11 @@ export default function SubjectRoutineMatrixView({
     setOverrideUnlocked(false);
     setShowUnscheduledTray(false);
   }, [selectedExamId]);
+
+  const conflictSummary = useMemo(
+    () => detectSharedRoutineConflicts(rows, activeExam),
+    [rows, activeExam]
+  );
 
   // Unscheduled curriculum subjects for participating classes
   const unscheduledItems = useMemo<UnscheduledBookItem[]>(() => {
@@ -414,6 +422,10 @@ export default function SubjectRoutineMatrixView({
             closeDrawer();
             setViewMode('table');
           }}
+          onViewModeChange={(nextMode) => {
+            closeDrawer();
+            setViewMode(nextMode);
+          }}
           onNavigateToExamSessions={onNavigateToExamSessions}
           onPrint={handleTriggerPrint}
           actionMenuItems={actionMenuItems}
@@ -456,6 +468,7 @@ export default function SubjectRoutineMatrixView({
           setSelectedRowIds(new Set());
         }}
         viewMode={viewMode}
+        inlineSessionSelector={true}
         onViewModeChange={(nextMode) => {
           closeDrawer();
           setViewMode(nextMode);
@@ -536,6 +549,30 @@ export default function SubjectRoutineMatrixView({
           activeExam={activeExam}
           filteredRows={filteredRows}
           showActions={!isEditingLocked}
+          selectable={!isEditingLocked}
+          selectedIds={selectedRowIds}
+          onSelectRow={(id: string, _item?: SubjectRoutineItem, checked?: boolean) => {
+            setSelectedRowIds((prev: Set<string>) => {
+              const next = new Set(prev);
+              const strId = String(id);
+              const shouldCheck = checked !== undefined ? checked : !next.has(strId);
+              if (shouldCheck) next.add(strId);
+              else next.delete(strId);
+              return next;
+            });
+          }}
+          onSelectAll={(ids: string[], checked: boolean) => {
+            setSelectedRowIds((prev: Set<string>) => {
+              const next = new Set(prev);
+              ids.forEach((id) => {
+                const strId = String(id);
+                if (checked) next.add(strId);
+                else next.delete(strId);
+              });
+              return next;
+            });
+          }}
+          conflictMap={conflictSummary.conflictMap}
           onEditRow={handleOpenEditDrawer}
           onOpenComponentModal={handleOpenEditDrawer}
           onDuplicateRow={handleDuplicateRow}

@@ -458,9 +458,10 @@ export const ar = {
   examFormManageGradingPolicies: 'إدارة السياسات',
   examFormManageGradingPoliciesTitle: 'فتح سياسات التقدير ومقياس GPA في إعدادات المؤسسة',
   // Phase 2: Subject Routine Enterprise Upgrades
-  routineViewTable: 'جدول',
-  routineViewMatrix: 'مصفوفة',
-  routineViewTimeline: 'الجدول الزمني',
+  routineViewTable: 'قائمة',
+  routineViewMatrix: 'لوحة',
+  routineViewTimeline: 'يومي',
+  routineDisplayLabel: 'عرض:',
   routineReadinessScheduled: 'مجدول',
   routineReadinessCoverage: 'التغطية',
   routineReadinessConflicts: 'تعارضات',

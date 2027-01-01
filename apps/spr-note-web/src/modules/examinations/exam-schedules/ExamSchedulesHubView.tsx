@@ -22,18 +22,33 @@ import { getSavedTemplatesForScope } from '../../../components/print/scopeTempla
 import { SUBJECT_ROUTINE_SCOPE_ID } from './subject-routine/subjectRoutineDocLabKeys';
 import { useExamSchedulesTranslation } from '../locales';
 
+export type ExamSchedulesTabKey =
+  | 'SCHEDULES'
+  | 'SUBJECT_MATRIX'
+  | 'INVIGILATION_SCHEDULE';
+
+export interface ExamSchedulesHubViewProps {
+  defaultTab?: ExamSchedulesTabKey | string;
+  hideHeader?: boolean;
+  isEmbedded?: boolean;
+  onNavigateToMarkEntry?: ((examId?: string) => void) | null;
+  onNavigateToTabulation?: ((examId?: string) => void) | null;
+  onNavigateToTranscripts?: ((examId?: string) => void) | null;
+}
+
+interface HubTabDefinition {
+  id: ExamSchedulesTabKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  featureKey: string;
+}
+
 /**
  * ExamSchedulesHubView
- * Dedicated Enterprise Parent Hub for Examination Schedules & Matrix Workspace.
- * Unites:
- * 1. Exam Schedules & Sessions (`ExamSchedulesView`)
- * 2. Subject Routine Matrix & Routine Studio (`SubjectRoutineMatrixView`)
- * 3. Invigilation Schedule & Duty Roster (`InvigilationScheduleView`)
- * 
- * Follows SPR Note Enterprise Engineering Guidelines:
- * - Clean modular folder hierarchy inside `src/modules/examinations/exam-schedules/`
- * - 100% Theme Tokens & Zero Hardcoded Colors
- * - Real-time state synchronization
+ * Enterprise Parent Hub for Examination Schedules & Routine Workspace:
+ * 1. Exam Details (`ExamDetailsView`)
+ * 2. Subject Routine (`SubjectRoutineMatrixView`)
+ * 3. Invigilation Schedule (`InvigilationScheduleView`)
  */
 export default function ExamSchedulesHubView({
   defaultTab = 'SCHEDULES',
@@ -41,8 +56,7 @@ export default function ExamSchedulesHubView({
   isEmbedded = false,
   onNavigateToMarkEntry = null,
   onNavigateToTabulation = null,
-  onNavigateToTranscripts = null,
-}) {
+}: ExamSchedulesHubViewProps): React.ReactElement {
   const { t } = useExamSchedulesTranslation();
   const { openDrawer } = useRightSidebar();
   const { isSectionEnabled } = useFeatureControl();
@@ -50,12 +64,15 @@ export default function ExamSchedulesHubView({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // Resolve active tab from URL pathname or searchParams
-  const resolveActiveTab = () => {
+  const resolveActiveTab = (): ExamSchedulesTabKey => {
     const path = location.pathname.toLowerCase();
     const tabParam = searchParams.get('tab')?.toLowerCase();
 
-    if (path.includes('invigilation') || tabParam === 'invigilation' || tabParam === 'invigilation-schedule') {
+    if (
+      path.includes('invigilation') ||
+      tabParam === 'invigilation' ||
+      tabParam === 'invigilation-schedule'
+    ) {
       return 'INVIGILATION_SCHEDULE';
     }
     if (
@@ -76,57 +93,76 @@ export default function ExamSchedulesHubView({
     if (path.includes('schedules') || path.includes('exams') || tabParam === 'schedules') {
       return 'SCHEDULES';
     }
-    return defaultTab || 'SCHEDULES';
+    return (defaultTab as ExamSchedulesTabKey) || 'SCHEDULES';
   };
 
-  const [activeTab, setActiveTab] = useState(resolveActiveTab);
-  const [selectedExamContext, setSelectedExamContext] = useState(null);
-  const [isRoutinePrintOpen, setIsRoutinePrintOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<ExamSchedulesTabKey>(resolveActiveTab);
+  const [selectedExamContext, setSelectedExamContext] = useState<string | null>(null);
+  const [isRoutinePrintOpen, setIsRoutinePrintOpen] = useState<boolean>(false);
 
   useEffect(() => {
     setActiveTab(resolveActiveTab());
   }, [location.pathname, searchParams, defaultTab]);
 
-  const allTabs = useMemo(() => [
-    { id: 'SCHEDULES', label: t('tabDetails', 'Exam Details'), icon: CalendarIcon, featureKey: 'exam_tab_details' },
-    { id: 'SUBJECT_MATRIX', label: t('tabRoutine', 'Subject Routine'), icon: BookOpenIcon, featureKey: 'exam_tab_routine' },
-    { id: 'INVIGILATION_SCHEDULE', label: t('tabInvigilation', 'Invigilation Schedule'), icon: UserCheckIcon, featureKey: 'exam_tab_invigilation' },
-  ], [t]);
+  const allTabs = useMemo<HubTabDefinition[]>(
+    () => [
+      {
+        id: 'SCHEDULES',
+        label: t('tabDetails', 'Exam Details'),
+        icon: CalendarIcon,
+        featureKey: 'exam_tab_details',
+      },
+      {
+        id: 'SUBJECT_MATRIX',
+        label: t('tabRoutine', 'Subject Routine'),
+        icon: BookOpenIcon,
+        featureKey: 'exam_tab_routine',
+      },
+      {
+        id: 'INVIGILATION_SCHEDULE',
+        label: t('tabInvigilation', 'Invigilation Schedule'),
+        icon: UserCheckIcon,
+        featureKey: 'exam_tab_invigilation',
+      },
+    ],
+    [t]
+  );
 
-  const tabs = useMemo(() => {
-    return allTabs.filter(tab => !tab.featureKey || isSectionEnabled(tab.featureKey));
-  }, [allTabs, isSectionEnabled]);
+  const tabs = useMemo(
+    () => allTabs.filter((tab) => !tab.featureKey || isSectionEnabled(tab.featureKey)),
+    [allTabs, isSectionEnabled]
+  );
 
   useEffect(() => {
-    if (tabs.length > 0 && !tabs.some(t => t.id === activeTab)) {
+    if (tabs.length > 0 && !tabs.some((tb) => tb.id === activeTab)) {
       setActiveTab(tabs[0].id);
     }
   }, [tabs, activeTab]);
 
-  const handleTabChange = (newTab) => {
-    setActiveTab(newTab);
-    if (newTab === 'SCHEDULES') {
+  const handleTabChange = (newTab: string) => {
+    const next = newTab as ExamSchedulesTabKey;
+    setActiveTab(next);
+    if (next === 'SCHEDULES') {
       navigate('/examinations/schedules');
-    } else if (newTab === 'SUBJECT_MATRIX') {
+    } else if (next === 'SUBJECT_MATRIX') {
       navigate('/examinations/routine-matrix');
-    } else if (newTab === 'INVIGILATION_SCHEDULE') {
+    } else if (next === 'INVIGILATION_SCHEDULE') {
       navigate('/examinations/invigilation');
     }
   };
 
-  const handleNavigateToMatrix = (examId) => {
+  const handleNavigateToMatrix = (examId: string) => {
     setSelectedExamContext(examId);
     setActiveTab('SUBJECT_MATRIX');
     navigate('/examinations/routine-matrix');
   };
 
-  const handleNavigateToInvigilation = (examId) => {
+  const handleNavigateToInvigilation = (examId?: string | null) => {
     if (examId) setSelectedExamContext(examId);
     setActiveTab('INVIGILATION_SCHEDULE');
     navigate('/examinations/invigilation');
   };
 
-  // Dynamic right-side primary action button integrated in TabSwitcher
   const renderTabAction = () => {
     if (activeTab === 'SCHEDULES') {
       return (
@@ -159,7 +195,6 @@ export default function ExamSchedulesHubView({
     return null;
   };
 
-  // Dynamic three-dot action menu items tailored for each active schedule tab
   const headerActionItems = useMemo(() => {
     if (activeTab === 'SUBJECT_MATRIX') {
       return [
@@ -169,7 +204,9 @@ export default function ExamSchedulesHubView({
           onClick: () => {
             const saved = getSavedTemplatesForScope(SUBJECT_ROUTINE_SCOPE_ID);
             if (!saved || saved.length === 0) {
-              navigate(`/print-studio?scope=${SUBJECT_ROUTINE_SCOPE_ID}&returnUrl=/examinations/routine-matrix`);
+              navigate(
+                `/print-studio?scope=${SUBJECT_ROUTINE_SCOPE_ID}&returnUrl=/examinations/routine-matrix`
+              );
             } else {
               setIsRoutinePrintOpen(true);
             }
@@ -197,11 +234,13 @@ export default function ExamSchedulesHubView({
 
   const content = (
     <div className="@container space-y-4 text-start animate-fade-in">
-      {/* 1. Page Header (shown when not hidden) */}
       {!hideHeader && (
         <PageHeader
-          title={t('hubTitle', 'Examination Schedules & Routine Matrix')}
-          subtitle={t('hubSubtitle', 'Configure institutional exam sessions, multi-class routine matrix, 2D visual timetable board, and daily hall invigilation rosters.')}
+          title={t('hubTitle', 'Examination Schedules & Routine')}
+          subtitle={t(
+            'hubSubtitle',
+            'Configure institutional exam sessions, subject routines, 2D visual timetable board, and daily hall invigilation rosters.'
+          )}
           icon={AcademicCapIcon}
           actions={
             <div className="flex items-center gap-2 flex-wrap">
@@ -218,7 +257,6 @@ export default function ExamSchedulesHubView({
         />
       )}
 
-      {/* 2. Unified TabSwitcher with Dynamic Action Button */}
       <TabSwitcher
         tabs={tabs}
         activeTab={activeTab}
@@ -226,15 +264,14 @@ export default function ExamSchedulesHubView({
         rightContent={renderTabAction()}
       />
 
-      {/* 3. Active Tab Workspace */}
       <div className="w-full min-h-[480px]">
         {activeTab === 'SCHEDULES' && (
           <ExamDetailsView
             isEmbedded={true}
             hideHeader={true}
             onNavigateToMatrix={handleNavigateToMatrix}
-            onNavigateToMarkEntry={onNavigateToMarkEntry}
-            onNavigateToTabulation={onNavigateToTabulation}
+            onNavigateToMarkEntry={onNavigateToMarkEntry || undefined}
+            onNavigateToTabulation={onNavigateToTabulation || undefined}
           />
         )}
 
@@ -249,9 +286,7 @@ export default function ExamSchedulesHubView({
         )}
 
         {activeTab === 'INVIGILATION_SCHEDULE' && (
-          <InvigilationScheduleView
-            initialExamId={selectedExamContext}
-          />
+          <InvigilationScheduleView initialExamId={selectedExamContext} />
         )}
       </div>
     </div>
@@ -261,9 +296,5 @@ export default function ExamSchedulesHubView({
     return content;
   }
 
-  return (
-    <PageContainer maxWidth="7xl">
-      {content}
-    </PageContainer>
-  );
+  return <PageContainer maxWidth="7xl">{content}</PageContainer>;
 }
